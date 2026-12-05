@@ -1,0 +1,175 @@
+# Strategiebrief CheckIt (Neuaufbau)
+
+Status: Entwurf zur Übergabe an `@product-owner` / `@agile-manager`
+Geltungsbereich: Gesamtprodukt (Masterplan). Detailplanung erfolgt je Etappe (siehe `roadmap.md`).
+
+## 1. Kontext
+
+CheckIt ist eine Anwendung zur Qualitätsprüfung im Reinigungsgewerbe. Ein Mandant (z. B. ein Dienstleister bzw. ein Kunde/Objekt eines Dienstleisters) definiert, **was** geprüft wird (Prüfschema), **welche Anforderungen** davon gelten (Prüfprofil) und führt **Prüfungen** durch, deren **Bewertungen** ausgewertet werden.
+
+Dieses Repository ist ein Greenfield-Neuaufbau. Das Altsystem (`../checkit`, Branch `develop`) dient ausschließlich als fachliche Referenz. Es gibt keine Datenmigration und keine produktiven Altdaten. Android-App und REST-Schnittstelle des Altsystems entfallen und werden durch eine responsive Web-Oberfläche ersetzt.
+
+Bekannte Fakten (aus Altsystem-Recherche und `AGENTS.md`):
+- Rollen im Altsystem: Administrator (Systemadmin), Manager, Prüfer.
+- Fachmodell (siehe Glossar): Mandant besitzt Prüfschemata, Prüfprofile und Prüfungen.
+- Fachregeln im Altsystem: Löschen nur mit Referenzintegrität, Namen eindeutig je Elternobjekt, Feldvalidierung mit feldbezogenen Fehlermeldungen (inkl. Min-/Max-Länge), fehlende Bewertungen werden aus Schema × Profil berechnet, Schema kopieren und einseitig abgleichen.
+- Excel-Berichte (Qualitätsmerkmale, ausführlicher Bericht) existierten.
+- Zielstack und Betriebsform sind vom Auftraggeber entschieden (`AGENTS.md`); sie sind hier nicht Gegenstand der Strategie, nur Randbedingung.
+
+## 2. Zielgruppe und Problem
+
+| Rolle | Aufgabe | Kernproblem heute (Hypothese aus Altsystem) |
+|---|---|---|
+| Administrator | Betreibt das System, legt Benutzer und Mandanten an | Altsystem an veralteten Stack und eine native App gebunden; Pflege aufwendig |
+| Manager | Pflegt je Mandant Schemata und Profile, wertet Prüfungen aus | Prüfvorgaben konsistent halten, Ergebnisse nachvollziehbar auswerten/exportieren |
+| Prüfer | Führt Prüfungen vor Ort durch, meist mobil | Bewertungen schnell und fehlerarm erfassen, ohne native App |
+
+Problem: Qualitätsprüfungen im Reinigungsgewerbe müssen vor Ort schnell, vollständig und vergleichbar erfasst werden. Die Vorgaben (was wird mit welchem Gewicht geprüft) müssen pflegbar und nachvollziehbar sein, die Ergebnisse auswertbar. Das Altsystem ist technisch nicht mehr zukunftsfähig; die mobile Erfassung hing an einer eigenen App.
+
+## 3. Nutzenhypothese
+
+Wenn Prüfer Prüfungen in einer responsiven Web-Anwendung auf Smartphone/Tablet durchführen und Manager Vorgaben sowie Auswertungen in derselben Anwendung pflegen, dann
+- entfällt die Pflege einer separaten Native-App und einer Schnittstelle,
+- werden Prüfungen vollständiger erfasst (die Anwendung zeigt, welche Bewertungen noch fehlen),
+- sind Ergebnisse je Mandant nachvollziehbar und exportierbar,
+- ist die Anwendung lokal wie beim Kunden leicht zu betreiben.
+
+Dies sind Hypothesen; sie werden an den Erfolgssignalen (Abschnitt 7) überprüft. Es werden bewusst keine Zahlenziele erfunden.
+
+## 4. Domänengrenzen
+
+Zwei fachliche Kontexte mit klarer Verantwortung:
+
+### 4.1 Identität und Zugriff (Identity & Access)
+Verantwortung: Wer ist der Benutzer, was darf er? Benutzer, Gruppen, Rollen, Rechte, objektbezogene Berechtigungen, Anmeldung/Sitzung, Schutz des Administratorzugangs, Audit sicherheitsrelevanter Vorgänge.
+- Wird vollständig von der Bibliothek oopsecurity bereitgestellt; die Anwendung baut **keine eigene Rechtelogik** daneben.
+- Kennt keine Prüfungsfachlichkeit. Der Mandant erscheint hier nur als schützbares Objekt, auf dem Berechtigungen (Manager, Prüfer) vergeben werden (ab E6).
+
+### 4.2 Qualitätsdomäne (Quality)
+Verantwortung: Mandanten und deren Prüffachlichkeit.
+- **Vorgaben:** Prüfschema (Kategorien, Prüfmerkmaltypen, Prüfobjekte, Prüfmerkmale mit Gewichtung/Maximalwert) und Prüfprofil (Qualitätsmerkmaltypen, Qualitätsmerkmale).
+- **Durchführung:** Prüfung mit Bewertungen; Berechnung fehlender Bewertungen aus Schema × Profil.
+- **Auswertung:** Ergebnisse und Berichte (Excel).
+- Fachliche Querschnittsregeln: Referenzintegrität beim Löschen, Eindeutigkeit von Namen je Elternobjekt, Feldvalidierung mit feldbezogenen Fehlern, Änderungsstempel (Nachvollziehbarkeit). Diese Regeln werden in der Anwendung neu und sauber umgesetzt (kein Code-Transfer aus dem Altprojekt `general`).
+
+### 4.3 Beziehung
+Identity & Access entscheidet über Zugriff; Quality fragt dort an („darf dieser Benutzer auf diesem Mandanten Prüfschemata ändern / Prüfungen durchführen?"). Quality speichert keine Benutzer- oder Rechtefachlichkeit. Der Rollenbegriff Manager/Prüfer ist ein Quality-Begriff, der auf Berechtigungen abgebildet wird, nicht umgekehrt.
+
+## 5. Scope
+
+### IN
+- Anmeldung, Passwortwechsel beim Erstlogin, Benutzerverwaltung (Administrator).
+- Mandanten und deren Stammdaten: Prüfschema (Kategorien, Prüfmerkmaltypen, Prüfobjekte, Gewichtung, Maximalwerte), Prüfprofil (Qualitätsmerkmaltypen, Qualitätsmerkmale), Vorschau notwendiger Bewertungen.
+- Prüfung durchführen (mobil-first), fehlende Bewertungen sichtbar machen, Ad-hoc-Maximalwert je Bewertung.
+- Auswertung und Excel-Export (Qualitätsmerkmale, ausführlicher Bericht).
+- Rollen je Mandant (Manager, Prüfer), Prüfschema kopieren und einseitig abgleichen.
+- Mehrsprachigkeit von Anfang an (Oberfläche Deutsch, weitere Sprachen ergänzbar).
+- Lokaler Betrieb mit Docker Compose; reproduzierbarer Build; Härtung und Packaging (E7).
+
+### OUT
+- Datenmigration aus dem Altsystem; Weiterbetrieb der Android-App; die alte REST-Schnittstelle.
+- Offline-Betrieb/Synchronisation der mobilen Erfassung (siehe offene Entscheidungen).
+- Andere Datenbanken als PostgreSQL (MySQL verworfen).
+- Eigene Benutzer-/Rechteverwaltung neben oopsecurity; externe Identity-Provider (SSO/OIDC), solange nicht ausdrücklich gefordert.
+- Abrechnung, Vertragsverwaltung, Terminplanung/Einsatzplanung, Foto-/Dateianhänge an Prüfungen (nicht im Altsystem belegt; bei Bedarf eigene Strategiebewertung).
+- Produktiver Cloud-Betrieb, Hochverfügbarkeit, Mehr-Instanz-Betrieb (E7 klärt höchstens das Packaging).
+
+## 6. Fachliche Qualitätsziele
+
+- **Bedienbarkeit mobil:** Prüfer können eine Prüfung auf einem Smartphone mit Touch-Bedienung zügig und fehlerarm durchführen; Desktop bleibt für Pflege und Auswertung gut nutzbar. Es gelten die UI/UX-Standards des Projekts (keine technischen IDs in Formularen, verständliche Feldfehler).
+- **Sicherheit:** Nur angemeldete Benutzer mit passender Berechtigung greifen auf Mandantendaten zu; Mandanten sind voneinander getrennt. Schutz vor typischen Web-Angriffen bei Anmeldung und Änderungen. Erstanmeldung erzwingt Passwortwechsel.
+- **Datenschutz:** Personenbezogene Daten beschränken sich auf Benutzerdaten und das Nötigste; keine Zugangsdaten in Repos/Logs.
+- **Nachvollziehbarkeit:** Änderungen an Vorgaben und Prüfungen sind (wer/wann) erkennbar; sicherheitsrelevante Vorgänge sind auditierbar.
+- **Datenkonsistenz:** Löschen nur ohne abhängige Daten, Namen eindeutig je Elternobjekt, klare feldbezogene Rückmeldungen.
+- **Internationalisierung:** Alle Benutzertexte sind übersetzbar; Deutsch ist Ausgangssprache; weitere Sprachen ohne Fachänderung ergänzbar.
+- **Betreibbarkeit:** Lokaler Start mit einem Befehl, reproduzierbar; Zustand von Anwendung und Datenbank ist einsehbar.
+- **Zugänglichkeit:** Grundlegende Barrierefreiheit (Tastatur, Kontrast, Beschriftungen) gemäß UI/UX-Standards.
+
+## 7. Erfolgssignale
+
+Je Etappe zählt das ausprobierbare Ergebnis (Demo-Anleitung in `roadmap.md`). Produktweit:
+- Ein Prüfer kann ohne Schulung am Smartphone eine vollständige Prüfung erfassen (beobachtet in Demo/Usability-Check).
+- Eine Prüfung zeigt verlässlich, welche Bewertungen fehlen; das Ergebnis deckt sich mit den Berechnungsregeln des Altsystems (Stichprobenvergleich an fachlichen Beispielen).
+- Der Excel-Export liefert inhaltlich die Kernaussagen der Altberichte (fachliche Abnahme durch Auftraggeber).
+- Mandantentrennung und Rollenrechte sind durch Tests nachweisbar (kein Zugriff über Mandantengrenzen).
+- Frischer Checkout startet mit `docker compose up` und `npm ci`/Build ohne manuelle Zusatzschritte.
+- Jede Etappe wurde vom Auftraggeber anhand der Demo-Anleitung abgenommen.
+
+## 8. Annahmen
+
+- A1: Das Altsystem ist fachliche Referenz, aber nicht bindend; Abweichungen werden bewusst entschieden und dokumentiert.
+- A2: Rollen Administrator/Manager/Prüfer sind ausreichend; Manager/Prüfer gelten je Mandant, Administrator systemweit.
+- A3: Ein Benutzer kann mehreren Mandanten angehören (ggf. mit unterschiedlicher Rolle).
+- A4: oopsecurity 1.0.0 deckt Benutzer-, Rollen-, Berechtigungs- und Sitzungsbedarf ab, ohne dass die Bibliothek erweitert werden muss.
+- A5: Prüfungen werden online erfasst (Netzverbindung vor Ort vorhanden).
+- A6: Eine einzelne Anwendungsinstanz mit einer Datenbank genügt.
+
+## 9. Risiken
+
+| # | Risiko | Wirkung | Gegenmaßnahme (fachlich/organisatorisch) |
+|---|---|---|---|
+| R1 | Security-Sitzungskontext (Thread-Kontext) muss je Anfrage gebunden und sicher gelöst werden | Rechteverwechslung zwischen Anfragen, Sicherheitslücke | Früh in E1 als Spike/Nachweis mit Test; Regel in `AGENTS.md` |
+| R2 | oopdi-Proxy-Regeln (ein Konstruktor, nicht-final, Selbstaufrufe umgehen Proxy) | Schwer auffindbare Fehler, z. B. fehlende Transaktions-/Security-Wirkung | Früh in E0 kleinen Durchstich mit den Regeln absichern; Regeln im Review prüfen |
+| R3 | Zusammenspiel Javalin und oopdi (Lebenszyklus, Anfrage-Scope) ungeprüft | Verzögerung im Fundament | E0 als Durchstich; Ergebnis in `architecture.md` festhalten |
+| R4 | Security-Bibliothek ist für Java 17 gebaut, Anwendung läuft auf Java 21 | Laufzeit-/Kompatibilitätsprobleme | Kompatibilität in E0/E1 durch Integrationstest belegen |
+| R5 | Bibliothek kennt nur InMemory/PostgreSQL | Bindung an PostgreSQL | Akzeptiert (Entscheidung des Auftraggebers) |
+| R6 | Fachliche Berechnung (fehlende Bewertungen, Gewichtung) wird anders als im Altsystem verstanden | Falsche Auswertungen | Altsystem gezielt bei der jeweiligen Story als Referenz lesen; Beispiele mit Auftraggeber abnehmen |
+| R7 | Mobile Bedienung wird erst spät erprobt | Teure Nacharbeit an E4 | Mobil-first-Standards ab E2 in allen Masken; frühe Demo auf echtem Gerät |
+| R8 | Umfang der Excel-Berichte unklar | Aufwand in E5 | Berichtsumfang vor E5 mit Auftraggeber festlegen |
+| R9 | Mandanten-Rollenmodell (Abbildung auf Security-Permissions) erst in E6 | Spätes Umbauen der Zugriffsprüfung | Mandant von Anfang an als Zugriffsgrenze denken; in E1/E2 vorbereitende Entscheidung (siehe O3) |
+
+## 10. Offene Entscheidungen
+
+| # | Frage | Relevanz / Termin |
+|---|---|---|
+| O1 | Genaue Berichtsinhalte und -layout der Excel-Exporte (Altberichte als Vorlage?) | vor E5 |
+| O2 | Offline-Fähigkeit für Prüfer erforderlich? (Annahme: nein) | vor E4 |
+| O3 | Wie wird der Zugriff in E2–E5 bis zur Rollenabbildung in E6 geregelt (z. B. nur Administrator/angemeldeter Benutzer mit vorläufiger Regel)? | vor E2 |
+| O4 | Dürfen Benutzer mehreren Mandanten mit unterschiedlichen Rollen angehören? (Annahme: ja) | vor E6 |
+| O5 | Soll ein Prüfer Prüfungen nachträglich ändern/löschen dürfen, und wer darf abgeschlossene Prüfungen korrigieren? | vor E4 |
+| O6 | Bedeutung und Berechnungsvorschrift von Gewichtung/Maximalwert/Ad-hoc-Maximalwert für die Auswertung (Ergebnisformel) | vor E4/E5 |
+| O7 | Selbstregistrierung/Passwort-vergessen nötig oder nur Administrator-getriebene Benutzeranlage? (Annahme: nur Administrator) | vor E1 |
+| O8 | Zusätzliche UI-Sprachen jenseits Deutsch (z. B. Englisch) in welcher Etappe? | vor E7 |
+| O9 | Soll das Prüfschema-Abgleichen (einseitig) auch bestehende Prüfprofile/Prüfungen beeinflussen dürfen? | vor E6 |
+
+## 11. Glossar (Deutsch UI → Englisch Code)
+
+Verbindlich für UI-Texte (Deutsch) und Code-Bezeichner (Englisch). Nicht abweichend benennen. Neue Begriffe hier ergänzen.
+
+| DE (UI) | EN (Code) | Bedeutung |
+|---|---|---|
+| Mandant | `Client` | Organisationseinheit/Kunde, dem alle Prüffachdaten gehören; Zugriffs- und Datentrennungsgrenze |
+| Prüfschema | `CheckSchema` | Vorgaben, was in welcher Struktur geprüft wird; gehört einem Mandanten |
+| Kategorie | `Category` | Gliederungsebene eines Prüfschemas (z. B. Bereich/Raumgruppe) |
+| Prüfmerkmaltyp | `CheckElementType` | Art des Merkmals, das bewertet wird; mit Einheit |
+| Einheit | `unit` | Maßeinheit eines Prüfmerkmaltyps |
+| Prüfobjekt | `UnitUnderTest` | Konkret geprüftes Objekt; gehört zu einer Kategorie |
+| Kategorisierter Prüfmerkmaltyp | `CategorizedCheckElementType` | Zuordnung Kategorie ↔ Prüfmerkmaltyp mit Gewichtung |
+| Gewichtung | `importance` | Bedeutung eines kategorisierten Prüfmerkmaltyps in der Auswertung |
+| Prüfmerkmal | `CheckElement` | Prüfobjekt × kategorisierter Prüfmerkmaltyp, mit Maximalwert |
+| Maximalwert | `maxValue` | Höchster erreichbarer Bewertungswert eines Prüfmerkmals |
+| Prüfprofil | `CheckProfile` | Anforderungsprofil auf Basis eines Prüfschemas; legt fest, was bei Prüfungen verlangt wird |
+| Qualitätsmerkmaltyp | `QualityElementType` | Art eines Qualitätsmerkmals innerhalb eines Prüfprofils |
+| Qualitätsmerkmal | `QualityElement` | Qualitätsanforderung eines Prüfprofils, bezogen auf einen kategorisierten Prüfmerkmaltyp |
+| Prüfung | `Check` | Durchführung einer Qualitätsprüfung (Datum, Prüfprofil, Bewertungen) |
+| Prüfdatum | `date` | Datum der Prüfung |
+| Bewertung | `Rating` | Erfasster Wert für Qualitätsmerkmal, Prüfmerkmaltyp und Prüfobjekt innerhalb einer Prüfung |
+| Bewertungswert | `value` | Der erfasste Zahlenwert einer Bewertung |
+| Ad-hoc-Maximalwert | `adHocMaxValue` | Für eine einzelne Bewertung abweichend festgelegter Maximalwert |
+| Fehlende Bewertung | `MissingRating` | Aus Prüfschema × Prüfprofil berechnete, noch nicht erfasste Bewertung |
+| Schema abgleichen (einseitig) | `synchronizeOneWay` | Änderungen eines Quellschemas auf ein Zielschema übertragen |
+| Schema kopieren | `copy` | Neues Prüfschema als Kopie eines bestehenden |
+| Benutzer | `User` | Anmeldekonto (Identity & Access, oopsecurity) |
+| Administrator | `Administrator` | Systemweite Rolle: Benutzer, Mandanten, Systemeinstellungen |
+| Manager | `Manager` | Rolle je Mandant: pflegt Vorgaben, wertet aus |
+| Prüfer | `Inspector` | Rolle je Mandant: führt Prüfungen durch |
+| Berechtigung | `permission` | Recht eines Benutzers auf ein Objekt (z. B. Mandant) |
+| Referenzintegritätsfehler | `DeleteReferenceIntegrityException` | Löschen verweigert, weil abhängige Daten existieren |
+| Existiert bereits | `AlreadyExists` | Name im Elternobjekt nicht eindeutig |
+| Feldfehler | `FieldError` | Feldbezogene Validierungsmeldung (z. B. Mindest-/Maximallänge) |
+| Änderungsstempel | `ChangeStamp` | Wer/wann zuletzt angelegt oder geändert |
+
+Hinweise:
+- UI-Wort „Prüfung" = `Check`; das Verb „prüfen" im Code nicht mit `Check` verwechseln (Validierung heißt `validate`/`FieldError`).
+- Rollenbezeichnung im Code: `Inspector` für „Prüfer" (Altsystemname „Pruefer"); Abweichung ist bewusst, da Code-Bezeichner Englisch sind. Falls der Auftraggeber `Checker` bevorzugt, hier entscheiden und festschreiben.
+- Technische IDs werden in der UI nie angezeigt (siehe UI/UX-Standards).

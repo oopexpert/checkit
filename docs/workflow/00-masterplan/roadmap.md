@@ -1,0 +1,83 @@
+# Roadmap CheckIt (Neuaufbau)
+
+Grundlage: `strategy.md` (Kontext, Domänengrenzen, Glossar) und `AGENTS.md` (Zielstack, Arbeitsweise).
+
+## Planungsregeln
+
+- Der Plan ist grob. **Detail-Stories und Design entstehen nur für die jeweils nächste Etappe** (`docs/workflow/E<n>-<slug>/`). Spätere Etappen werden erst kurz vor Beginn konkretisiert und können sich nach Erkenntnissen aus früheren Etappen ändern.
+- Jede Etappe liefert ein **sichtbares, ausprobierbares Ergebnis** mit **Demo-Anleitung** (in `orchestration-summary.md` der Etappe).
+- Eine Story ist erst mit Tests und geprüften Akzeptanzkriterien „Done"; ein Commit je Story.
+- Am Etappenende: AGENTS.md gegen verifizierte Erkenntnisse prüfen (Skill `session-reflection-agents-md`).
+- Abnahme der Etappe durch den Auftraggeber anhand der Demo-Anleitung.
+
+## Etappenübersicht
+
+| Etappe | Ziel | Sichtbares Ergebnis | Demo-Skizze | Abhängigkeiten |
+|---|---|---|---|---|
+| **E0 Fundament** | Lauffähiges technisches Gerüst, auf dem alle weiteren Etappen aufsetzen | Eine Web-Seite zeigt Status von Backend und Datenbank; Sprache kommt aus Sprachdateien | `docker compose up` → Browser öffnen → Seite zeigt „Backend: ok, Datenbank: ok" (Deutsch); DB stoppen → Seite zeigt Fehlerstatus | – |
+| **E1 Login & Benutzerverwaltung** | Anmeldung und Benutzerpflege über oopsecurity | Anmelden, Erstlogin mit Passwortwechsel, Administrator legt Benutzer an/ändert sie | Als Administrator anmelden → Passwort ändern → Benutzer anlegen → abmelden → als neuer Benutzer anmelden (Passwortwechsel) → geschützte Seite nur eingeloggt erreichbar | E0 |
+| **E2 Mandanten & Schema-Stammdaten** | Mandanten und Prüfschema pflegen | Mandant anlegen; Kategorien, Prüfmerkmaltypen (mit Einheit), Prüfobjekte, Gewichtung und Maximalwerte pflegen | Mandant anlegen → Kategorie, Prüfmerkmaltyp, Prüfobjekt erfassen → Gewichtung/Maximalwert setzen → Doppelter Name und Löschen mit Abhängigkeit zeigen verständliche Fehler | E1 |
+| **E3 Prüfprofile & Qualitätsmerkmale** | Prüfprofil auf Basis eines Prüfschemas | Prüfprofil mit Qualitätsmerkmaltypen/-merkmalen; Vorschau der notwendigen Bewertungen | Profil zu Schema anlegen → Qualitätsmerkmale wählen → Vorschau listet die daraus folgenden notwendigen Bewertungen | E2 |
+| **E4 Prüfung durchführen** | Kernnutzen: mobile Erfassung | Auf dem Smartphone Prüfung anlegen, Bewertungen erfassen, fehlende Bewertungen sehen | Am Handy (oder Geräte-Emulation) Prüfung starten → Bewertungen erfassen → Anzeige der noch fehlenden Bewertungen → Prüfung speichern/ansehen | E3 |
+| **E5 Auswertung & Excel-Export** | Ergebnisse auswerten und exportieren | Auswertungsansicht; Excel-Dateien für Qualitätsmerkmale und ausführlichen Bericht | Prüfung(en) auswählen → Auswertung ansehen → Excel herunterladen und öffnen | E4; O1, O6 geklärt |
+| **E6 Rollen je Mandant & Schema-Pflege** | Manager/Prüfer je Mandant; Schema kopieren/abgleichen | Benutzer erhalten Manager-/Prüferrechte pro Mandant; Schema kopieren und einseitig abgleichen | Prüfer sieht/ändert nur, was erlaubt ist; Mandantengrenze zeigbar; Schema kopieren → Quelle ändern → abgleichen | E1–E5; O4, O9 geklärt |
+| **E7 Härtung & Packaging** | Betriebsreife | Reproduzierbarer Build/Start, dokumentierte Konfiguration, Fehler-/Lastgrenzen geprüft, weitere Sprachen (falls beschlossen) | Frischer Checkout → dokumentierte Schritte → System läuft; Sicherheits-/Regressionscheck | E0–E6 |
+
+Hinweis zur Reihenfolge: E6 kommt bewusst nach den Fachfunktionen, damit die Zugriffsregeln an realen Abläufen entworfen werden. Bis dahin gilt eine vorläufige Zugriffsregel (offene Entscheidung O3 in `strategy.md`, vor E2 zu klären). Die Mandantengrenze ist ab E2 als Zugriffsgrenze mitzudenken, damit E6 keinen Umbau erzwingt.
+
+## E0 Fundament – Umfangsabgrenzung
+
+Ziel: Ein neuer Entwickler (oder der Auftraggeber) startet das gesamte System mit einem Befehl und sieht eine funktionierende Seite mit echtem Backend- und Datenbankstatus.
+
+IN
+- Lokaler Start über Docker Compose (Projektpräfix `checkit`, eigene Host-Ports): Datenbank, Backend, Frontend.
+- Backend-Durchstich: Webserver, Dependency Injection nach den oopdi-Regeln, Statusabfrage inkl. Datenbankprüfung.
+- Frontend-Gerüst: responsive Grundlayout, Anzeige des Status, i18n-Grundgerüst mit deutscher Sprachdatei (keine hartkodierten Benutzertexte).
+- Versionierte Datenbankmigrationen mit einer ersten (technischen) Migration.
+- Build-/Test-Grundlage für Backend und Frontend (reproduzierbar, `npm ci`, Maven); Tests laufen mit einem Befehl; Beispieltest je Seite.
+- Konfiguration ohne Geheimnisse (Beispiel-Umgebungsdatei mit Dummy-Werten).
+- Architekturdokument (`architecture.md`) mit Schichtenregeln und gewonnenen Erkenntnissen zu Javalin+oopdi und Java 17/21-Kompatibilität (Risiken R2–R4).
+
+OUT
+- Anmeldung, Benutzer, Rechte (E1).
+- Jegliche Fachdaten (Mandant, Schema etc.).
+- Produktionshärtung, CI-Pipeline, Observability über den Statusendpunkt hinaus, weitere Sprachen.
+- Mehr als eine technische Migration.
+
+Demo-Anleitung (Skizze): Voraussetzungen prüfen → `docker compose up` → Frontend-URL öffnen → Status „ok" für Backend und Datenbank → Datenbank-Container stoppen → Status zeigt Fehler → wieder starten → ok. Zusätzlich: Testbefehle laufen grün.
+
+Erfolgssignal: Frischer Checkout startet ohne manuelle Zusatzschritte; Risiken R2–R4 sind mit einem Nachweis (Test/Doku) bewertet.
+
+## E1 Login & Benutzerverwaltung – Umfangsabgrenzung
+
+Ziel: Nur angemeldete Benutzer erreichen die Anwendung; der Administrator verwaltet Benutzer. Die Sicherheitsfachlichkeit kommt vollständig aus oopsecurity.
+
+IN
+- Anmelden/Abmelden mit sicherer Sitzung (HttpOnly-Cookie), CSRF-Schutz für Änderungen, Bindung und Lösen des Sicherheitskontexts je Anfrage (Risiko R1).
+- Initialer Administrator (Dummy-Zugangsdaten nur für Entwicklung, Erstlogin erzwingt Passwortwechsel).
+- Passwort ändern (eigener Benutzer).
+- Benutzer anlegen, ändern, sperren/entsperren oder löschen (Umfang je nach Bibliotheksfunktion; in der Detailplanung festlegen), Liste der Benutzer.
+- Verständliche Fehlermeldungen (falsches Passwort, gesperrter Benutzer, Feldfehler), alle Texte über i18n.
+- Geschützte Bereiche der Oberfläche; Routing vor/nach Login.
+- Grundlegende Absicherung: Administrator kann sich nicht selbst aussperren (soweit durch oopsecurity unterstützt).
+
+OUT
+- Mandanten, Rollen Manager/Prüfer je Mandant, objektbezogene Berechtigungen (E2/E6).
+- Selbstregistrierung, „Passwort vergessen"/E-Mail-Versand, Single Sign-on, Zwei-Faktor-Authentifizierung (siehe O7).
+- Gruppen-/Rollen-Feinverwaltung über die für Benutzerpflege nötigen Teile hinaus.
+- Auswertung des Audit-Protokolls in der Oberfläche (Audit selbst läuft in der Bibliothek).
+
+Demo-Anleitung (Skizze): `docker compose up` → mit Start-Administrator anmelden → Passwortwechsel → Benutzer „Test" anlegen → abmelden → als „Test" anmelden, Passwortwechsel → Zugriff ohne Anmeldung (direkter Aufruf einer geschützten Seite) wird auf die Anmeldung umgeleitet; falsches Passwort zeigt verständliche Meldung.
+
+Erfolgssignal: Tests belegen, dass der Sicherheitskontext je Anfrage gebunden und danach gelöst wird (keine Übernahme zwischen Anfragen), und dass Änderungen ohne gültigen CSRF-Nachweis abgelehnt werden.
+
+## Offene Punkte, die vor der jeweiligen Etappe zu klären sind
+
+- Vor E1: O7 (Selbstregistrierung/Passwort-vergessen).
+- Vor E2: O3 (vorläufige Zugriffsregel bis E6).
+- Vor E4: O2, O5, O6.
+- Vor E5: O1, O6.
+- Vor E6: O4, O9.
+- Vor E7: O8.
+
+Details und Begründungen: `strategy.md`, Abschnitt 10.

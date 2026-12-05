@@ -1,0 +1,20 @@
+# Agent-Konfiguration (lokal)
+.opencode/
+
+# Build-Ausgaben
+target/
+dist/
+node_modules/
+*.tsbuildinfo
+
+# Lokale Umgebung / Secrets
+.env
+*.local
+
+# IDE
+.idea/
+.vscode/
+.classpath
+.project
+.settings/
+*.iml
