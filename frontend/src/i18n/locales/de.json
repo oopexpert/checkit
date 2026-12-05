@@ -1,0 +1,17 @@
+{
+  "status": {
+    "documentTitle": "Systemstatus – CheckIt",
+    "heading": "Systemstatus",
+    "refresh": "Status aktualisieren",
+    "loading": "Status wird geladen…",
+    "backend": "Backend: {{state}}",
+    "database": "Datenbank: {{state}}",
+    "state": {
+      "ok": "ok",
+      "unreachable": "nicht erreichbar",
+      "unknown": "unbekannt"
+    },
+    "checkedAt": "Zuletzt geprüft: {{time}}",
+    "announcement": "Status aktualisiert. {{backend}}. {{database}}."
+  }
+}

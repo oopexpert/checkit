@@ -1,6 +1,6 @@
 # US-0.3: Statusseite im Frontend mit Sprachdateien (i18n)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E0 Fundament
 - **Priorität:** Must
 - **Abhängigkeiten:** US-0.2 (Statusendpunkt)
@@ -39,8 +39,35 @@ Nutzt nur den Statusendpunkt; ein sichtbares, einzeln abnehmbares Ergebnis. Klei
 - Keine technischen IDs in der UI (hier ohnehin nicht vorhanden).
 - Für den Architekten: Wie ruft das Frontend das Backend auf (Proxy/Same-Origin), wie sind Frontend-Ordner und i18n-Bibliothek gewählt; im Entwicklungsmodus soll kein CORS-Sonderweg nötig sein, der später bleibt.
 
+## Verifikation
+
+Stand 2026-12-05. Befehle (je im Ordner `frontend/`): `npm ci` (0 Schwachstellen), `npm run typecheck`, `npm test` (`vitest run`: **66 Tests in 4 Dateien grün** – `StatusPage.test.tsx` 25, `health.test.ts` 15, `styles.test.ts` 22, `i18n.test.ts` 4; keine Warnungen auf stderr), `npm run build` (grün, `dist/` ca. 382 kB JS / 3,6 kB CSS).
+
+Rauchtest im echten Browser (nicht Teil der Testsuite): Compose-DB (`docker compose up -d --wait db`), Backend-Jar im Hintergrund (Port 18080), Vite-Dev (Port 5173, Proxy `/api`), Chrome headless per DevTools-Protokoll mit Viewport 1280/640/320/160 px. Alle Prozesse wurden danach beendet, `docker compose down` (ohne `-v`) lief, fremde Container (`aitest-db-1`) blieben unberührt. Die Messwerte stammen aus den Läufen mit allen drei Zuständen.
+
+| AC | Beleg | Ergebnis |
+|---|---|---|
+| AC1 | Test „zeigt Hauptüberschrift sowie Backend und Datenbank mit ok" (h1 „Systemstatus", „Backend: ok", „Datenbank: ok"). Browser gegen echten Stack über den Vite-Proxy: `GET /api/health` → 200 `{"status":"ok",…}`; Seite zeigte beide Zeilen auf Deutsch. | **Erfüllt** |
+| AC2 | Test mit 503-Antwort: „Datenbank: nicht erreichbar", SVG-Symbol `data-symbol="unreachable"` (`aria-hidden`) neben anderem Symbol der ok-Zeile, Text ohne „503/exception/stack/error". Browser mit echt gestoppter DB: Proxy 503, Seite zeigte „Backend: ok" und „Datenbank: nicht erreichbar" (Screenshot gesichtet: rotes Kreuz plus Text). | **Erfüllt** |
+| AC3 | Tests: Netzwerkfehler, 502 mit HTML-Körper, Zeitüberschreitung (Fake-Timer, 8 s) → „Backend: nicht erreichbar", „Datenbank: unbekannt", Fragezeichen-Symbol, kein technischer Text. `health.test.ts` prüft Parser (ungültige Körper, andere Statuscodes, Abbruch). Browser mit gestopptem Backend (Proxy liefert 502): beide Zeilen wie gefordert. | **Erfüllt** |
+| AC4 | Tests: „Status wird geladen…" während des Abrufs, `aria-busy`, Live-Region `role="status"`/`aria-live="polite"` leer, danach „Status aktualisiert. Backend: ok. Datenbank: ok."; Ergebniscontainer bleibt dasselbe Element. Browser-Messung: Höhe von `.status-results` im Ladezustand und im Ergebniszustand jeweils 168 px (Breiten 320–1280 px), Button-Position unverändert (Lauf mit DB-Ausfall: Ladezustand erfasst, Layout identisch). Grenze: bei 160 px (extremer Zoom) umbrechen die Texte so stark, dass der reservierte Platz überschritten wird (200–296 px). **Die tatsächliche Ansage durch einen Screenreader wurde nicht geprüft** (durch Auftraggeber zu bestätigen). | **Erfüllt** (Screenreader offen) |
+| AC5 | Tests: Klick löst genau einen weiteren Abruf aus, Button währenddessen `disabled`, zweiter Klick löst nichts aus, `document.activeElement` bleibt der Button (auch wenn der Browser den Fokus beim Sperren verliert: Fokus-Rückgabe getestet); Folge 503 → 200 zeigt „Datenbank: ok" ohne Neuladen und mit Ansage; Position des Buttons vor den Ergebnissen in jedem Zustand. Der Klick im echten Browser samt DB-Neustart wurde nicht durchgespielt (nur Mock-Tests plus Einzelabrufe im Browser); gehört zur Demo in US-0.4. | **Erfüllt** (automatisch) |
+| AC6 | `i18n.test.ts`: in allen `.tsx`/`.ts` kein JSX-Text und keine festen Textattribute, jeder Schlüssel von `de.json` wird verwendet. `StatusPage.test.tsx`: zusätzliche Testsprache `xx` wirkt ohne Komponentenänderung (Überschrift, Zustände, `document.title`, `lang="xx"`, Rückfall auf Deutsch für fehlende Schlüssel); Standard `de` (`Systemstatus – CheckIt`, `lang="de"`); unbekannte Browsersprache (fr) fällt auf Deutsch zurück; Browsersprache wird erkannt. `index.html` trägt `lang="de"` und Titel „CheckIt" als Vorbelegung bis zum Rendern. | **Erfüllt** |
+| AC7 | Browser-Messung (Chrome headless): `scrollWidth == clientWidth` bei 1280, 640, 320 und 160 px Viewportbreite in allen drei Zuständen, also kein horizontaler Seitenscroll; 320 CSS-px entsprechen 400 % Zoom auf 1280 px, 160 px gehen darüber hinaus. Alle Inhalte (Überschrift, Button, Zeilen, Zeitangabe) vorhanden und umbrechend. Button 44 px hoch (Soll ≥ 24 px, Ziel 44 px, auch `styles.test.ts`). Bei 160 px wird mitten im Wort umgebrochen (`overflow-wrap: anywhere`; nur extremer Grenzfall). Echte Geräte, Touch und Zoom über Browseroberfläche nicht geprüft. | **Erfüllt** (Gerätetest durch Auftraggeber zu bestätigen) |
+| AC8 | Tests: genau eine `h1` in allen Zuständen, Landmarke `main`, Button per `Tab` erster Fokus und per Enter bedienbar, `axe-core` ohne Verstöße in Laden/ok/Datenbank/Backend-Ausfall (Kontrastregel in jsdom nicht möglich). `styles.test.ts`: Fokusring über `:focus-visible` (3 px, kein `outline: none`), `prefers-reduced-motion` beachtet. **Kontraste rechnerisch** (WCAG-Formel, aus `tokens.css` gelesen): Text/Hintergrund 15,96:1; Text/Fläche 14,47:1; Hinweistext 8,15:1 bzw. 7,39:1 (auch deaktivierter Button); Buttontext 6,67:1 (Hover 9,58:1); Button-Rand 6,67:1; Rand deaktivierter Button 4,56:1; Fokusring 10,84:1 bzw. 9,83:1; Symbole auf Fläche 6,14/5,93/5,76:1; Haken/Kreuz in Symbolen 6,78/6,54/6,36:1. Alle über 4,5:1 (Text) bzw. 3:1 (Bedienelemente). Nicht geprüft: sichtbarer Fokusring am echten Bildschirm, Bildschirmleser, Systemmodus „Hoher Kontrast". | **Erfüllt** (Sichtprüfung des Fokus durch Auftraggeber zu bestätigen) |
+| AC9 | Test: „Systemstatus" kommt im sichtbaren Inhalt genau einmal vor (Live-Region ausgenommen, da nur für Hilfstechnologien); jede Zeile beginnt mit Bezugswort („Backend: …"/„Datenbank: …"); kein freistehendes „ok/nicht erreichbar/unbekannt". Es gibt keine Eyebrow, keinen Untertitel und keine zweite Überschrift. | **Erfüllt** |
+| AC10 | `npm ci`, `npm run typecheck`, `npm test`, `npm run build` ohne Fehler (siehe oben); Beispieltests für Laden, ok, Datenbank ausgefallen, Backend nicht erreichbar mit ersetztem `fetch`. | **Erfüllt** |
+| AC11 | Tests: „Zuletzt geprüft: {{time}}" über `Intl.DateTimeFormat(navigator.language, { timeStyle: 'medium' })`; mit `en-US` (PM-Format) und `de-DE` (15:04:05) unterschiedliche Ergebnisse, keine festen Muster. | **Erfüllt** |
+
+Abweichungen und Hinweise:
+- Zusätzlich zum Design: Zeile „Zuletzt geprüft" (optional laut Design 5.2), Live-Ansage „Status aktualisiert. …" (Schlüssel `status.announcement`), `useDocumentTitle`, `formatTime`.
+- Die Routen `/` und `*` leiten per `<Navigate replace>` statt per Loader auf `/status` (Loader ohne Element erzeugte Warnungen in React Router).
+- Fremdbezeichner „Backend"/„Datenbank" stehen nur hier (dokumentierte Produktentscheidung, siehe Annahmen).
+- Nicht geprüft (ehrlich): Bildschirmleser-Ausgabe, echte Geräte/Touch, Firefox/Safari, Sichtprüfung der Fokusdarstellung, vollständiger Klick-Durchlauf mit DB-Neustart im Browser, Docker-Image/nginx des Frontends (US-0.4).
+
 ## Verlauf
 
 | Datum | Status | Anmerkung |
 |---|---|---|
 | 2026-12-05 | Ready | Story erstellt (Product Owner) |
+| 2026-12-05 | Done | Umgesetzt (Frontend-Entwickler): `frontend/` (Vite, React 19, TypeScript 7, i18next) mit Statusseite, de.json, Tokens-CSS und 66 Tests; `npm ci`/`typecheck`/`test`/`build` grün; Rauchtest mit echtem Stack und Chrome headless (Layout 160–1280 px); AC1–AC11 belegt, manuelle Restpunkte (Screenreader, Gerätetest, Fokus-Sichtprüfung) beim Auftraggeber zu bestätigen; Commit durch den Orchestrator |

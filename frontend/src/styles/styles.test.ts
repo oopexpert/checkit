@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Vitest laeuft im Projektverzeichnis (frontend/); jsdom-URLs sind fuer node:fs ungeeignet.
+const read = (name: string) => readFileSync(join(process.cwd(), 'src', 'styles', name), 'utf8');
+const tokensCss = read('tokens.css');
+const baseCss = read('base.css');
+
+/** Liest `--name: #rrggbb;` aus tokens.css. */
+function colorToken(name: string): string {
+  const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(tokensCss);
+  if (!match) throw new Error(`Farb-Token --${name} nicht gefunden`);
+  return match[1];
+}
+
+function channel(value: number): number {
+  const c = value / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+function contrast(foreground: string, background: string): number {
+  const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+const pairs: Array<{ name: string; fg: string; bg: string; min: number }> = [
+  { name: 'Text auf Hintergrund', fg: 'color-text', bg: 'color-background', min: 4.5 },
+  { name: 'Text auf Flaeche (Statuszeile)', fg: 'color-text', bg: 'color-surface', min: 4.5 },
+  { name: 'Hinweistext auf Hintergrund', fg: 'color-text-muted', bg: 'color-background', min: 4.5 },
+  { name: 'Hinweistext auf Flaeche (deaktivierter Button)', fg: 'color-text-muted', bg: 'color-surface', min: 4.5 },
+  { name: 'Buttontext auf Aktionsfarbe', fg: 'color-on-action', bg: 'color-action', min: 4.5 },
+  { name: 'Buttontext auf Aktionsfarbe (Hover)', fg: 'color-on-action', bg: 'color-action-hover', min: 4.5 },
+  { name: 'Button-Rand auf Hintergrund', fg: 'color-action', bg: 'color-background', min: 3 },
+  { name: 'Rand des deaktivierten Buttons auf Hintergrund', fg: 'color-border', bg: 'color-background', min: 3 },
+  { name: 'Fokusring auf Hintergrund', fg: 'color-focus', bg: 'color-background', min: 3 },
+  { name: 'Fokusring auf Flaeche', fg: 'color-focus', bg: 'color-surface', min: 3 },
+  { name: 'Symbol ok auf Flaeche', fg: 'color-status-ok', bg: 'color-surface', min: 3 },
+  { name: 'Symbol Fehler auf Flaeche', fg: 'color-status-error', bg: 'color-surface', min: 3 },
+  { name: 'Symbol unbekannt auf Flaeche', fg: 'color-status-unknown', bg: 'color-surface', min: 3 },
+  { name: 'Haken/Kreuz auf Symbol ok', fg: 'color-on-status', bg: 'color-status-ok', min: 3 },
+  { name: 'Haken/Kreuz auf Symbol Fehler', fg: 'color-on-status', bg: 'color-status-error', min: 3 },
+  { name: 'Haken/Kreuz auf Symbol unbekannt', fg: 'color-on-status', bg: 'color-status-unknown', min: 3 },
+];
+
+describe('Kontraste der Design-Tokens (WCAG 2.x)', () => {
+  it.each(pairs)('$name erreicht mindestens $min:1', ({ fg, bg, min }) => {
+    expect(contrast(colorToken(fg), colorToken(bg))).toBeGreaterThanOrEqual(min);
+  });
+
+  it('gibt die berechneten Verhaeltnisse aus (Dokumentation)', () => {
+    const table = pairs.map(
+      ({ name, fg, bg, min }) =>
+        `${name}: ${colorToken(fg)} auf ${colorToken(bg)} = ${contrast(colorToken(fg), colorToken(bg)).toFixed(2)}:1 (Soll ${min}:1)`,
+    );
+    console.info(table.join('\n'));
+    expect(table).toHaveLength(pairs.length);
+  });
+});
+
+describe('Stylesheet-Regeln (UI-Standards)', () => {
+  it('Komponenten-CSS enthaelt keine Rohfarben, nur Tokens', () => {
+    expect(baseCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(baseCss).not.toMatch(/\brgba?\(|\bhsla?\(/);
+  });
+
+  it('Fokus ist sichtbar und wird nie ohne Ersatz entfernt', () => {
+    expect(baseCss).toMatch(/:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)/);
+    expect(baseCss).not.toMatch(/outline:\s*(none|0)\b/);
+  });
+
+  it('respektiert prefers-reduced-motion', () => {
+    expect(baseCss).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transition:\s*none/);
+  });
+
+  it('Bedienelemente sind mindestens 24 px gross (Ziel 44 px) und Basisschrift 16 px', () => {
+    const target = /--target-size:\s*([\d.]+)rem/.exec(tokensCss);
+    const body = /--font-size-body:\s*([\d.]+)rem/.exec(tokensCss);
+    expect(Number(target?.[1]) * 16).toBeGreaterThanOrEqual(44);
+    expect(Number(body?.[1]) * 16).toBeGreaterThanOrEqual(16);
+    expect(baseCss).toMatch(/\.button\s*\{[^}]*min-height:\s*var\(--target-size\)/);
+  });
+
+  it('Seite hat keine feste Breite und der Ergebnisbereich reserviert Platz', () => {
+    const withoutVisuallyHidden = baseCss.replace(/\.visually-hidden\s*\{[^}]*\}/, '');
+    expect(withoutVisuallyHidden).not.toMatch(/(^|[\s;{])width:\s*\d+(px|rem)/);
+    expect(baseCss).toMatch(/\.status-results\s*\{[^}]*min-height:/);
+  });
+});

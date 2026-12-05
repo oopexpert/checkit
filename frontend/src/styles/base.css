@@ -1,0 +1,174 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+}
+
+/* Seite: einspaltig, mobile-first, ohne feste Breiten */
+.page {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+.page-heading {
+  margin: 0 0 var(--space-6);
+  font-size: var(--font-size-heading-1);
+  font-weight: var(--font-weight-heading);
+  line-height: var(--line-height-heading);
+  text-wrap: balance;
+}
+
+/* Aktionsbereich: steht vor den Ergebnissen und bleibt in jedem Zustand an gleicher Stelle */
+.status-actions {
+  margin: 0 0 var(--space-6);
+}
+
+.button {
+  min-width: var(--target-size);
+  min-height: var(--target-size);
+  padding: var(--space-2) var(--space-6);
+  border: var(--border-width) solid var(--color-action);
+  border-radius: var(--radius-1);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font: inherit;
+  font-weight: var(--font-weight-action);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-action-hover);
+  border-color: var(--color-action-hover);
+}
+
+.button:disabled {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+  cursor: progress;
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Ergebnisbereich: reservierter Platz fuer zwei Zeilen plus Zeitangabe, damit nichts springt */
+.status-results {
+  min-height: calc(var(--row-height) * 2 + var(--space-2) + var(--space-4) + var(--row-height));
+}
+
+.status-loading {
+  margin: 0;
+  min-height: var(--row-height);
+  display: flex;
+  align-items: center;
+  color: var(--color-text-muted);
+}
+
+.status-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.status-row {
+  min-height: var(--row-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+}
+
+.status-row__text {
+  min-width: 0;
+}
+
+.status-meta {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+}
+
+/* Symbole: Form (Haken/Kreuz/Fragezeichen) ergaenzt die Farbe */
+.status-icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.status-icon__mark {
+  fill: none;
+  stroke: var(--color-on-status);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+circle.status-icon__mark {
+  fill: var(--color-on-status);
+  stroke: none;
+}
+
+.status-icon--ok .status-icon__disc {
+  fill: var(--color-status-ok);
+}
+
+.status-icon--unreachable .status-icon__disc {
+  fill: var(--color-status-error);
+}
+
+.status-icon--unknown .status-icon__disc {
+  fill: var(--color-status-unknown);
+}
+
+/* Nur fuer Hilfstechnologien sichtbar */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (min-width: 40rem) {
+  .page {
+    padding: var(--space-8) var(--space-6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
