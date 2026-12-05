@@ -66,4 +66,11 @@ describe('API-Client', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/login');
     expect(fetchMock.mock.calls[2][0]).toBe('/api/auth/session');
   });
+
+  it('mappt Aktionsfehler auf nutzerverstaendliche, nicht technische Meldungen', async () => {
+    const { createI18n } = await import('../i18n');
+    const i18n = createI18n({}, { language: 'de' });
+    expect(i18n.t('errors.action.CSRF_INVALID')).toBe('Die Aktion konnte nicht ausgeführt werden. Laden Sie die Seite neu und versuchen Sie es erneut.');
+    expect(i18n.t('errors.action.GENERIC')).toBe('Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut.');
+  });
 });

@@ -21,10 +21,18 @@ export interface LoginResponse {
   csrfToken: string;
 }
 
+export interface LogoutResponse {
+  csrfToken: string;
+}
+
 export function fetchAuthSession(): Promise<AuthSessionResponse> {
   return getSession<AuthSessionResponse>();
 }
 
 export function login(username: string, password: string): Promise<LoginResponse> {
   return postJson<LoginResponse>('/api/auth/login', { username, password });
+}
+
+export function logout(): Promise<LogoutResponse> {
+  return postJson<LogoutResponse>('/api/auth/logout', {});
 }

@@ -17,6 +17,15 @@ public class SessionCookies {
     public String csrf(Context context) { return context.cookie(CSRF); }
     public void setSession(Context context, String token) { context.cookie(new Cookie(SESSION, token, "/", SESSION_MAX_AGE, settings.cookieSecure(), true, null, SameSite.STRICT)); }
     public void setCsrf(Context context, String token) { context.cookie(new Cookie(CSRF, token, "/", -1, settings.cookieSecure(), true, null, SameSite.STRICT)); }
-    public void clearSession(Context context) { context.cookie(new Cookie(SESSION, "", "/", 0, settings.cookieSecure(), true, null, SameSite.STRICT)); }
-    public void clearCsrf(Context context) { context.cookie(new Cookie(CSRF, "", "/", 0, settings.cookieSecure(), true, null, SameSite.STRICT)); }
+    public void setCsrfHeader(Context context, String token) {
+        String secure = settings.cookieSecure() ? "; Secure" : "";
+        context.res().addHeader("Set-Cookie", CSRF + "=" + token + "; Path=/; HttpOnly; SameSite=Strict" + secure);
+    }
+    public void clearSession(Context context) { clear(context, SESSION); }
+    public void clearCsrf(Context context) { clear(context, CSRF); }
+
+    private void clear(Context context, String name) {
+        String secure = settings.cookieSecure() ? "; Secure" : "";
+        context.res().addHeader("Set-Cookie", name + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" + secure);
+    }
 }

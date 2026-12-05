@@ -79,6 +79,7 @@ async function send<T>(path: string, method: string, body?: unknown, allowCsrfBo
 
   if (!response.ok) {
     const error = await responseError(response);
+    if (error.status === 401 && error.code === 'SESSION_EXPIRED') window.dispatchEvent(new CustomEvent('checkit:session-expired'));
     if (error.code === 'CSRF_INVALID' && allowCsrfBootstrap) {
       try {
         await getSession();

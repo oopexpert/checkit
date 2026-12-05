@@ -191,4 +191,13 @@ describe('LoginPage', () => {
     expect(router.state.location.pathname).toBe('/');
     expect(router.state.location.search).toBe('?section=home');
   });
+
+  it('zeigt den Ablaufhinweis bei einer abgelaufenen Sitzung', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sessionResponse()));
+    const { router } = renderLogin();
+    await screen.findByRole('heading', { name: 'Anmelden' });
+    await act(async () => router.navigate('/login', { state: { from: '/?section=home', sessionExpired: true } }));
+    expect(await screen.findByText('Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.')).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('heading', { name: 'Anmelden' })).toHaveFocus();
+  });
 });

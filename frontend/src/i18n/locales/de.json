@@ -1,5 +1,6 @@
 {
   "auth": {
+    "sessionExpired": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
     "skipToMain": "Zum Hauptinhalt springen",
     "loadingSession": "Anmeldung wird geprüft…",
     "login": {
@@ -21,12 +22,28 @@
       "signedInAs": "Angemeldet als {{username}}"
     }
   },
+  "app": {
+    "name": "CheckIt",
+    "navigation": "Hauptnavigation",
+    "start": "Start",
+    "logout": "Abmelden"
+  },
   "errors": {
     "SERVICE_UNAVAILABLE": "Die Anmeldung ist zurzeit nicht möglich. Versuchen Sie es später erneut.",
     "BACKEND_UNREACHABLE": "Die Anmeldung ist zurzeit nicht möglich. Versuchen Sie es später erneut.",
     "CSRF_INVALID": "Die Anmeldung konnte nicht abgesichert werden. Versuchen Sie es erneut.",
+    "CSRF_INVALID": "Die Anmeldung konnte nicht abgesichert werden. Versuchen Sie es erneut.",
     "NOT_FOUND": "Seite nicht gefunden",
-    "NOT_FOUND_DOCUMENT_TITLE": "Seite nicht gefunden – CheckIt"
+    "NOT_FOUND_DOCUMENT_TITLE": "Seite nicht gefunden – CheckIt",
+    "goToStart": "Zur Startseite",
+    "forbidden": {
+      "heading": "Keine Berechtigung",
+      "explanation": "Sie dürfen diese Seite nicht aufrufen."
+    },
+    "action": {
+      "CSRF_INVALID": "Die Aktion konnte nicht ausgeführt werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
+      "GENERIC": "Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut."
+    }
   },
   "status": {
     "documentTitle": "Systemstatus – CheckIt",

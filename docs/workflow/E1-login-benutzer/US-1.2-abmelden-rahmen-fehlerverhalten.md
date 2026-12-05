@@ -1,6 +1,6 @@
 # US-1.2: Abmelden, Anwendungsrahmen und Sitzungs-/Fehlerverhalten
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E1 Login & Benutzerverwaltung
 - **Priorität:** Must
 - **Abhängigkeiten:** US-1.1
@@ -51,3 +51,32 @@ Setzt nur auf der Anmeldung auf; einzeln prüfbar (Abmelden, Rahmen, Fehlerseite
 | Datum | Status | Anmerkung |
 |---|---|---|
 | 2026-12-05 | Ready | Story erstellt (Product Owner) |
+| 2026-12-05 | In Progress | Backend-Implementierung für Logout und serverseitige Akzeptanzkriterien begonnen. |
+| 2026-12-05 | Done | Frontend (Anwendungsrahmen, Abmelden, Fehlerseiten, Sitzungshinweis) umgesetzt. Im Browser-Rauchtest gefundener Fehler (erster Login nach „Sitzung abgelaufen“ lieferte 403 CSRF_INVALID) behoben: `AuthController` gibt bei abgelaufener Sitzung CSRF-Cookie und ungebundenes Token gemeinsam frisch aus; Regressionstest in `AuthApiIT`. Siehe Abschnitt „Verifikation (Frontend und Browser)“. |
+
+## Verifikation (Backend)
+
+- **AC1/AC2:** `POST /api/auth/logout` ist `SESSION_OPTIONAL`, widerruft ein vorhandenes Sitzungstoken explizit, entfernt Sitzungscookie, rotiert den CSRF-Nachweis und ist idempotent. `AuthApiIT` prüft Login → Logout → anonyme Sitzung, Logout ohne Sitzungscookie und wiederholtes Logout; `SecurityContextWrapperTest` prüft `401 SESSION_EXPIRED` bei fehlgeschlagener Bindung mit altem Cookie. Ein geschützter HTTP-Endpunkt für einen echten 401-Integrationsaufruf ist im aktuellen Backend-Scope noch nicht implementiert.
+- **AC5:** Origin-/CSRF-Schutz wird vor jeder Logout-Wirkung geprüft. `AuthApiIT` prüft fehlenden und falschen CSRF-Nachweis sowie fortbestehende Anmeldung; wiederholte lesende Sitzungsabfragen ändern den Zustand nicht. Cookie-Löschung (Max-Age=0) ist mit `SessionCookiesTest` geprüft.
+- **AC6:** `ExceptionMapperTest` prüft `403 FORBIDDEN` ohne technische Ausnahme-Details. Ein geschützter HTTP-Verwaltungsendpunkt ist im aktuellen Backend-Scope noch nicht vorhanden.
+- **AC8:** `HealthControllerTest.unexpectedFailureYieldsGenericProblemWithoutDetails` prüft `500 INTERNAL_ERROR` ohne technische Fehlerdetails.
+
+## Verifikation (Frontend und Browser)
+
+Stand 2026-12-05: Backend `mvn test` 80 Tests, `mvn test "-DexcludedGroups=integration"` 65 Tests; Frontend `typecheck`, `npm test` (98 Tests, 3x wiederholt ohne Fehlschlag), `build` grün. Browser-Rauchtest in Chrome headless gegen den Compose-Stack (`http://127.0.0.1:18081`); Skripte und Ergebnisse liegen außerhalb des Repositorys.
+
+| Kriterium | Prüfung / Stand |
+|---|---|
+| AC1 | Browser: genau ein `POST /api/auth/logout`, danach `/login` mit Fokus auf `h1`, keine Erfolgsmeldung, `checkit_session` entfernt. Backend: `AuthApiIT`, `SessionCookiesTest`, `AuthServiceTest`. |
+| AC2 | Browser: Zurück-Taste zeigt keine geschützten Daten (Neuladen, Umleitung nach `/login`); altes Cookie liefert `authenticated=false`. Backend: `SecurityContextWrapperTest` (401 bei altem Token). |
+| AC3 | Browser: `/?x=1` und `/?x=1#abc` führen nach Anmeldung zurück; externe Ziele (`//evil.example`) werden verworfen. Test: `guards.test.tsx`. |
+| AC4 | Browser: ungültiges Cookie sowie serverseitig widerrufene Sitzung führen nach `/login` mit „Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.“; der erste Login danach gelingt direkt (nach Fehlerbehebung, siehe Verlauf). **Einschränkung:** über eine echte geschützte Datenaktion nicht prüfbar, da noch kein geschützter Daten-Endpunkt existiert (kommt mit US-1.4); Auslöser ist hier das Laden der Sitzung. |
+| AC5 | Backend: `AuthApiIT` (fehlender/falscher Nachweis 403, Sitzung bleibt gültig; gültiger Nachweis gelingt). Frontend: `client.test.ts` (Text nach `CSRF_INVALID`). Im Browser nicht ausgelöst. |
+| AC6 | Backend-Test (403 ohne Preisgabe) und Frontend-Test der `ForbiddenPage` (axe). Im Browser nicht ausgelöst. |
+| AC7 | Browser: angemeldet „Seite nicht gefunden“ im Rahmen mit Link zur Startseite, abgemeldet ohne Rahmen. |
+| AC8 | Backend: `INTERNAL_ERROR` ohne Details (Test). Frontend: Meldungstext und Erhalt der Eingaben per Komponententest. Im Browser nicht ausgelöst. |
+| AC9 | Browser: „Angemeldet als security_admin“ im Rahmen, keine technische ID. |
+| AC10 | Browser: Doppelklick (echte Mausereignisse) löst genau eine Anfrage aus, keine Fehlermeldung. |
+| UX1–UX6 | Browser und Tests: Navigations-Landmark mit `aria-current`, Abmelden als Button, Skip-Link und Tabreihenfolge, sichtbarer Fokus (3 px), Ziele 40 px (Link) und 44 px (Button), 320 px ohne horizontalen Scroll, Texte über i18n, `axe` ohne Verstöße. |
+
+Nicht prüfbar bzw. durch den Auftraggeber zu bestätigen: Screenreader-Ausgabe, optische Einblendung des Skip-Links, Firefox/Safari, echte Mobilgeräte, 200 %-Zoom, Kontrastmessung am Bildschirm. Ein Klick auf „Abmelden“ bei bereits beendeter Sitzung führt ohne Hinweis zur Anmeldeseite (Abmelden ist idempotent) – bewusst so belassen.

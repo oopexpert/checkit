@@ -37,7 +37,7 @@ public class CsrfProtection {
 
     public String rotateAndIssue(Context context, String sessionToken) {
         String cookie = randomSecret();
-        cookies.setCsrf(context, cookie);
+        cookies.setCsrfHeader(context, cookie);
         return token(cookie, sessionToken);
     }
     public void requireValid(Context context) {

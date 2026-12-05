@@ -91,6 +91,7 @@ public class HttpServer {
         apiAccess.get(config.routes, "/api/policies", policyController::get, RouteRole.PUBLIC);
         apiAccess.get(config.routes, AuthController.SESSION_PATH, authController::session, RouteRole.SESSION_OPTIONAL);
         apiAccess.post(config.routes, AuthController.LOGIN_PATH, authController::login, RouteRole.SESSION_OPTIONAL);
+        apiAccess.post(config.routes, AuthController.LOGOUT_PATH, authController::logout, RouteRole.SESSION_OPTIONAL);
         config.routes.error(404, ctx -> exceptionMapper.handleStatus(ctx, 404));
         config.routes.exception(Exception.class, exceptionMapper::handle);
     }

@@ -11,6 +11,7 @@ import java.util.Map;
 public class AuthController {
     public static final String SESSION_PATH = "/api/auth/session";
     public static final String LOGIN_PATH = "/api/auth/login";
+    public static final String LOGOUT_PATH = "/api/auth/logout";
     private final AuthService auth;
     private final SessionContext session;
     private final SessionCookies cookies;
@@ -46,8 +47,7 @@ public class AuthController {
             }
         }
         if (expired) cookies.clearSession(context);
-        if (expired) csrf.rotate(context);
-        String csrfToken = csrf.token(context);
+        String csrfToken = expired ? csrf.rotateAndIssue(context, null) : csrf.token(context);
         Map<String, Object> response = new java.util.LinkedHashMap<>();
         response.put("authenticated", user != null);
         response.put("sessionExpired", expired);
@@ -103,6 +103,16 @@ public class AuthController {
                 csrf.clear(context);
             }
         }
+    }
+
+    public void logout(Context context) {
+        csrf.requireValid(context);
+        auth.logout(cookies.session(context));
+        cookies.clearSession(context);
+        cookies.clearCsrf(context);
+        String csrfToken = csrf.rotateAndIssue(context, null);
+        context.contentType("application/json; charset=utf-8")
+                .result(json.write(Map.of("csrfToken", csrfToken)));
     }
 
     private static Map<String, Object> userView(AuthenticatedUser user) {

@@ -1,0 +1,58 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { I18nextProvider } from 'react-i18next';
+import { RouterProvider, createMemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetApiClientForTests } from '../api/client';
+import { AuthProvider } from '../auth/AuthProvider';
+import { createI18n } from '../i18n';
+import { PageHeading } from './PageHeading';
+import { AppFrame } from './AppFrame';
+
+const session = () => new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf',
+  user: { username: 'admin', passwordChangeRequired: false, permissions: { manageUsers: true } } }), { status: 200 });
+
+function renderFrame(fetchMock: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal('fetch', fetchMock);
+  const router = createMemoryRouter([
+    { path: '/', element: <AppFrame><PageHeading focusOnMount>Start</PageHeading></AppFrame> },
+    { path: '/login', element: <PageHeading focusOnMount>Anmelden</PageHeading> },
+  ], { initialEntries: ['/'] });
+  render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}>
+    <AuthProvider><RouterProvider router={router} /></AuthProvider>
+  </I18nextProvider>);
+  return router;
+}
+
+describe('AppFrame', () => {
+  afterEach(() => { vi.unstubAllGlobals(); resetApiClientForTests(); });
+
+  it('zeigt Navigation, angemeldeten Namen, Skip-Link und semantische Hauptregion', async () => {
+    renderFrame(vi.fn().mockResolvedValue(session()));
+    await screen.findByRole('heading', { name: 'Start' });
+    expect(screen.getByRole('link', { name: 'CheckIt' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('Angemeldet als admin')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abmelden' })).toHaveAttribute('type', 'button');
+    expect(screen.getByRole('link', { name: 'Zum Hauptinhalt springen' })).toHaveAttribute('href', '#main-content');
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content');
+  });
+
+  it('meldet ab, fokussiert die Folgeseite und blockiert Doppelklick-Anfragen', async () => {
+    let resolveLogout: ((response: Response) => void) | undefined;
+    const fetchMock = vi.fn().mockResolvedValueOnce(session()).mockImplementationOnce(
+      () => new Promise<Response>((resolve) => { resolveLogout = resolve; }),
+    );
+    const router = renderFrame(fetchMock);
+    const button = await screen.findByRole('button', { name: 'Abmelden' });
+    await userEvent.dblClick(button);
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/logout')).toHaveLength(1);
+    expect(button).toBeDisabled();
+    await act(async () => resolveLogout?.(new Response(JSON.stringify({ csrfToken: 'rotated' }), { status: 200 })));
+    expect(await screen.findByRole('heading', { name: 'Anmelden' })).toHaveFocus();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'POST', headers: { 'X-CSRF-Token': 'csrf' } });
+  });
+});

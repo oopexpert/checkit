@@ -17,7 +17,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (state.status === 'loading') return <p className="page-loading" role="status">{t('auth.loadingSession')}</p>;
   if (state.status === 'anonymous') {
     const from = `${location.pathname}${location.search}${location.hash}`;
-    return <Navigate to="/login" replace state={{ from }} />;
+    return <Navigate to="/login" replace state={state.sessionExpired ? { from, sessionExpired: true } : { from }} />;
   }
   return children;
 }

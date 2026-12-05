@@ -5,7 +5,7 @@ import { resetApiClientForTests } from '../api/client';
 
 function StateOutput() {
   const { state, refresh } = useAuth();
-  return <><output>{state.status === 'authenticated' ? state.user.username : state.status}</output>
+  return <><output data-expired={state.status === 'anonymous' ? state.sessionExpired : false}>{state.status === 'authenticated' ? state.user.username : state.status}</output>
     <button onClick={() => void refresh()}>refresh</button></>;
 }
 
@@ -23,6 +23,7 @@ describe('AuthProvider', () => {
     render(<AuthProvider><StateOutput /></AuthProvider>);
     expect(screen.getByText('loading')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('anonymous')).toBeInTheDocument());
+    expect(screen.getByText('anonymous')).toHaveAttribute('data-expired', 'false');
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/session', expect.objectContaining({ method: 'GET' }));
   });
 
@@ -47,5 +48,19 @@ describe('AuthProvider', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await act(async () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('zeigt einen Ablaufstatus nur, wenn zuvor eine Sitzung bestand', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ authenticated: true, sessionExpired: false, csrfToken: 'x', user: {
+        username: 'admin', passwordChangeRequired: false, permissions: { manageUsers: false },
+      } }))
+      .mockResolvedValueOnce(response({ authenticated: false, sessionExpired: true, csrfToken: 'y' }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AuthProvider><StateOutput /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('admin')).toBeInTheDocument());
+    await act(async () => screen.getByRole('button', { name: 'refresh' }).click());
+    await waitFor(() => expect(screen.getByText('anonymous')).toBeInTheDocument());
+    expect(screen.getByText('anonymous')).toHaveAttribute('data-expired', 'true');
   });
 });

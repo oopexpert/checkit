@@ -49,7 +49,8 @@ public class SecurityContextWrapper implements HandlerWrapper {
 
     private RouteRole roleFor(Endpoint endpoint) {
         if (endpoint.path.equals("/api/health") || endpoint.path.equals("/api/policies")) return RouteRole.PUBLIC;
-        if (endpoint.path.equals(AuthController.SESSION_PATH) || endpoint.path.equals(AuthController.LOGIN_PATH)) {
+        if (endpoint.path.equals(AuthController.SESSION_PATH) || endpoint.path.equals(AuthController.LOGIN_PATH)
+                || endpoint.path.equals(AuthController.LOGOUT_PATH)) {
             return RouteRole.SESSION_OPTIONAL;
         }
         if (endpoint.path.equals("*") || !endpoint.path.startsWith("/api/")) return RouteRole.PUBLIC;

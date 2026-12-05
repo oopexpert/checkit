@@ -10,7 +10,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { authenticate } = useAuth();
+  const { authenticate, state: authState } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const usernameRef = useRef<HTMLInputElement>(null);
@@ -21,6 +21,9 @@ export function LoginPage() {
   const [usernameError, setUsernameError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [formError, setFormError] = useState('');
+  const sessionExpired = authState.status === 'anonymous' && authState.sessionExpired
+    || (typeof location.state === 'object' && location.state !== null && 'sessionExpired' in location.state
+      && location.state.sessionExpired === true);
 
   useDocumentTitle('auth.login.documentTitle');
 
@@ -29,7 +32,6 @@ export function LoginPage() {
       case 'CSRF_INVALID': return t('errors.CSRF_INVALID');
       case 'SERVICE_UNAVAILABLE': return t('errors.SERVICE_UNAVAILABLE');
       case 'BACKEND_UNREACHABLE': return t('errors.BACKEND_UNREACHABLE');
-      case 'CSRF_INVALID': return t('errors.CSRF_INVALID');
       default: return t('auth.login.systemError');
     }
   };
@@ -76,7 +78,8 @@ export function LoginPage() {
     <RequireAnonymous>
       <a className="skip-link" href="#main-content">{t('auth.skipToMain')}</a>
       <main className="page login-page" id="main-content">
-        <PageHeading>{t('auth.login.heading')}</PageHeading>
+        <PageHeading focusOnMount>{t('auth.login.heading')}</PageHeading>
+        {sessionExpired && <p className="form-error" role="status">{t('auth.sessionExpired')}</p>}
         <form
           className="login-form"
           onSubmit={submit}

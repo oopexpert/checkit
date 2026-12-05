@@ -37,6 +37,11 @@ public class AuthService {
         authentication.logout();
     }
 
+    public void logout(String token) {
+        if (token != null) authentication.revoke(token);
+        authentication.logout();
+    }
+
     public void unbind() { authentication.unbind(); }
 
     public String issueToken() {
