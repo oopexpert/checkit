@@ -9,7 +9,7 @@ Alle Aussagen mit „(verifiziert)“ wurden vor dem Schreiben in zwei Wegwerf-S
 
 - Java: `oopdi-core:2.0.0`, `security:1.0.0`, Javalin 7.3.0, HikariCP 7.1.0, Flyway 13.13.0, PostgreSQL-JDBC 42.7.15, Testcontainers 2.0.5, ArchUnit 1.5.1, JUnit 6.1.3 lösen sich gemeinsam auf (`mvn dependency:tree`) und laufen zusammen in einem Testlauf (10 Tests grün).
 - Frontend: React 19.3.1, react-router 8.5.3, i18next 27.2.11 / react-i18next 18.0.3, Vite 8.4.1, Vitest 5.1.2, TypeScript 7.0.2, Testing Library, axe-core: `npm install`, `tsc --noEmit`, `vitest run`, `vite build` laufen grün.
-- Nicht verifiziert: Verhalten unter Last, Browser-/Gerätetests, Docker-Builds der Images (Dockerfiles sind Entwurf), Maven-Plugins `jar`/`dependency`/`enforcer` (nur Metadaten geprüft).
+- Nicht verifiziert: Verhalten unter Last, Browser-/Gerätetests auf echten Geräten. Die Docker-Builds beider Images und der Gesamtstart sind seit US-0.4 verifiziert (Backend-Image 328 MB, Frontend-Image 102 MB; Dockerfiles im Repo).
 
 ## 1. Leitplanken und Überblick
 
@@ -57,7 +57,7 @@ Ein Modul `de.oopexpert.checkit:checkit-backend:0.1.0-SNAPSHOT`, Packaging `jar`
 
 Abhängigkeiten (Versionen verifiziert, siehe Abschnitt 8): `oopdi-core`, `security`, `javalin`, `jackson-databind` (für Javalins JSON-Mapper, in Javalin nur optional), `slf4j-api`, `slf4j-simple`, `slf4j-jdk-platform-logging`, `postgresql`, `HikariCP`, `flyway-core`, `flyway-database-postgresql`. Test: `junit-jupiter`, `archunit-junit5`, `testcontainers-postgresql`, `testcontainers-junit-jupiter`.
 
-Packaging für den Betrieb: **kein Shade-Jar**, sondern `target/checkit-backend.jar` plus `target/lib/*.jar` (`maven-dependency-plugin:copy-dependencies`), Start mit `java -cp "app.jar:lib/*" de.oopexpert.checkit.bootstrap.Main`. Begründung: Flyway und Jetty nutzen `META-INF/services`; Shade bräuchte Transformer und ist fehleranfällig; oopdi scannt die Einträge von `java.class.path` (verifiziert für Verzeichnisse und Jars im Surefire-Lauf). Dass der Java-Launcher das `lib/*`-Wildcard vor dem Scan in Einzeleinträge expandiert, ist im Docker-Build (US-0.4) zu bestätigen; Rückfall ist eine explizit aufgezählte Klassenpfadliste.
+Packaging für den Betrieb: **kein Shade-Jar**, sondern `target/checkit-backend.jar` plus `target/lib/*.jar` (`maven-dependency-plugin:copy-dependencies`), Start mit `java -cp "app.jar:lib/*" de.oopexpert.checkit.bootstrap.Main`. Begründung: Flyway und Jetty nutzen `META-INF/services`; Shade bräuchte Transformer und ist fehleranfällig; oopdi scannt die Einträge von `java.class.path` (verifiziert für Verzeichnisse und Jars im Surefire-Lauf). Dass der Java-Launcher das `lib/*`-Wildcard vor dem Scan in Einzeleinträge expandiert, ist im Docker-Build (US-0.4) **bestätigt (verifiziert)**: Der ENTRYPOINT `java -cp /app/checkit-backend.jar:/app/lib/* …Main` (Exec-Form, ohne Shell) unter `eclipse-temurin:21-jre-alpine` findet alle oopdi-Beans; eine explizit aufgezählte Klassenpfadliste ist nicht nötig.
 
 `maven-enforcer-plugin`: JDK ≥ 21 und Maven ≥ 3.9 erzwingen. Surefire: `argLine -Dfile.encoding=UTF-8`, Umgebungsvariablen für Tests über `environmentVariables`.
 
@@ -110,7 +110,7 @@ Daraus folgen **verbindliche Konventionen**:
   ```
   Ein Adapter ohne Testersatz braucht kein Profil (aktiv in `prod` und `test`; die Port-Klasse bleibt über `port` inaktiv). Das Wurzelpackage enthält **nur** Port-Klassen (ArchUnit prüft: jede Klasse dort ist `@Injectable(profiles="port")` und hat keine Abhängigkeit zu `application`/`adapters`). Wertobjekte, die in Port-Signaturen vorkommen, liegen in `domain`.
 - **K3 – Profile:** `Main` startet `prod`; Integrations-/Verdrahtungstests starten `test`. Es ist immer genau ein Profil aktiv.
-- **K4 – Eine Wurzel-Bean.** `bootstrap.ApplicationRoot` bekommt alles per Konstruktor und wird einmal per `getInstance` geholt; `startup()` und `validate()` laufen beim Start, Fehler führen zum Abbruch mit verständlicher Meldung.
+- **K4 – Eine Wurzel-Bean.** `bootstrap.ApplicationRoot` bekommt alles per Konstruktor und wird einmal per `getInstance` geholt; `startup()` und `validate()` laufen beim Start, Fehler führen zum Abbruch mit verständlicher Meldung. Beachten (verifiziert in US-0.2/0.4): `getInstance` liefert einen Proxy; Konfigurations- und Verdrahtungsfehler der Bean zeigen sich erst beim ersten Aufruf (`root.start()`), nicht beim `getInstance` – `Main` fängt daher alles ab dem Containerstart bis `start()` in einem gemeinsamen `try`.
 - **K5 – Falls doch ein Proxy-Aufruf entsteht** (z. B. Zugriff aus Tests über `getInstance`), entpackt der zentrale Fehlerabbildner `InvocationTargetException`-Ketten bis zur eigentlichen Ursache.
 - **K6 – Konfiguration:** nur über `Settings` (3.8), nicht über `@InjectVariable`, weil Systemeigenschaften und Umgebung in Tests pro Testklasse unterschiedlich sein müssen.
 - **K7 – Externe, nicht verwaltete Objekte** (`HikariDataSource`, `SecurityAssembly`, `Javalin`) werden in einer verwalteten Hüllklasse im `@PostConstruct` bzw. in einer expliziten `start()`-Methode gebaut und über Methoden herausgegeben; Aufräumen in `@PreDestroy`.
@@ -207,6 +207,7 @@ Javalin-Einstellungen: `jetty.host=0.0.0.0` (im Container), `jetty.port=8080`, J
 | `CHECKIT_DB_URL` | ja | – | JDBC-URL (ohne Zugangsdaten) |
 | `CHECKIT_DB_USER`, `CHECKIT_DB_PASSWORD` | ja | – | Datenbankzugang |
 | `CHECKIT_DB_STARTUP_TIMEOUT_SECONDS` | nein | 60 | Wartezeit auf die Datenbank beim Start |
+| `CHECKIT_HTTP_HOST`, `CHECKIT_HTTP_PORT` | nein | `0.0.0.0`, `8080` | Bindeadresse/Port des HTTP-Servers (Tests: Port 0) |
 | `SECURITY_ADMIN_PASSWORD` (E1) | ja | – | Initialpasswort Seed-Administrator, ≥ 12 Zeichen (nur beim ersten Anlegen wirksam) |
 | `CHECKIT_ALLOWED_ORIGINS` (E1) | nein | `http://localhost:18081,http://127.0.0.1:18081,http://localhost:5173,http://127.0.0.1:5173` | erlaubte `Origin`-Werte für Änderungen |
 | `CHECKIT_COOKIE_SECURE` (E1) | nein | `false` | `Secure`-Attribut der Cookies |
@@ -214,7 +215,7 @@ Javalin-Einstellungen: `jetty.host=0.0.0.0` (im Container), `jetty.port=8080`, J
 
 ### 3.9 Logging
 
-`slf4j-simple` (Konfiguration über Systemeigenschaften im Image: Level `info`, `org.eclipse.jetty` und `com.zaxxer.hikari` `warn`, Zeitstempel), `slf4j-jdk-platform-logging` leitet die `System.Logger`-Audit-Ausgabe der Bibliothek (`de.oopexpert.security.audit`: Logins, Zugriffsentscheidungen, nie Passwörter) in dieselbe Senke. Regeln: nie Passwörter, Token, JDBC-URL, Cookie- oder Header-Werte loggen; Datenbankfehler nur als Klassenname + `SQLState`; Fehlerantworten tragen eine `requestId`, die auch in der Logzeile steht. Zugriffsprotokoll ohne Query-String.
+`slf4j-simple` (Konfiguration über `simplelogger.properties` im Jar: Level `info`, `org.eclipse.jetty` und `org.flywaydb` `warn`, `com.zaxxer.hikari` **`error`** – Hikari meldet Verbindungsfehler als WARN mit Stacktrace und Host/Port, die eigenen Logzeilen (Klassenname + `SQLState`) genügen –, Zeitstempel), `slf4j-jdk-platform-logging` leitet die `System.Logger`-Audit-Ausgabe der Bibliothek (`de.oopexpert.security.audit`: Logins, Zugriffsentscheidungen, nie Passwörter) in dieselbe Senke. Regeln: nie Passwörter, Token, JDBC-URL, Cookie- oder Header-Werte loggen; Datenbankfehler nur als Klassenname + `SQLState`; Fehlerantworten tragen eine `requestId`, die auch in der Logzeile steht. Zugriffsprotokoll ohne Query-String.
 
 ## 4. Frontend
 
@@ -262,7 +263,7 @@ Projektname `checkit` (`name: checkit`), Netz und Volumes automatisch mit Präfi
 |---|---|---|---|---|---|
 | `db` | `postgres:18-alpine` (18.6) | 55440 (`CHECKIT_DB_PORT`) | 5432 | `pg_isready -U $POSTGRES_USER -d $POSTGRES_DB`, 5 s, 12 Versuche, `start_period` 10 s | – |
 | `backend` | Build `backend/Dockerfile` (`maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre-alpine`) | 18080 (`CHECKIT_BACKEND_PORT`) | 8080 | `wget -qO- http://127.0.0.1:8080/api/health`, `start_period` 40 s | `db` healthy |
-| `frontend` | Build `frontend/Dockerfile` (`node:24-slim` → `nginx:1.30-alpine`) | 18081 (`CHECKIT_FRONTEND_PORT`) | 80 | `wget -qO- http://127.0.0.1/` | `backend` healthy |
+| `frontend` | Build `frontend/Dockerfile` (`node:24-slim` → `nginx:1.30-alpine`, läuft als Benutzer `nginx`) | 18081 (`CHECKIT_FRONTEND_PORT`) | 8080 (Nicht-Root, kein Port 80) | `wget -qO- http://127.0.0.1:8080/` | `backend` healthy |
 
 - Volume `db-data` auf **`/var/lib/postgresql`** (PostgreSQL 18 legt Daten unter `/var/lib/postgresql/18/docker` ab; ein Mount auf den alten Pfad `/var/lib/postgresql/data` würde nicht persistieren; Image geprüft).
 - Pflichtwerte ohne Standard: `${POSTGRES_PASSWORD:?…Hinweis…}`, `${SECURITY_ADMIN_PASSWORD:?…}` – Compose bricht mit der Meldung ab, wenn `.env` fehlt oder der Wert leer ist. Nicht geheime Werte haben Standardwerte.

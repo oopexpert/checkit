@@ -7,7 +7,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-0.1 | Lokale Datenbank per Docker Compose mit Konfiguration ohne Geheimnisse | E0 Fundament | Done | [US-0.1](../workflow/E0-fundament/US-0.1-datenbank-docker-compose.md) |
 | US-0.2 | Backend mit Statusabfrage (inkl. Datenbankstatus) und versionierten Migrationen | E0 Fundament | Done | [US-0.2](../workflow/E0-fundament/US-0.2-backend-status-migrationen.md) |
 | US-0.3 | Statusseite im Frontend mit Sprachdateien (i18n) | E0 Fundament | Done | [US-0.3](../workflow/E0-fundament/US-0.3-frontend-statusseite-i18n.md) |
-| US-0.4 | Gesamtstart mit einem Befehl, Testbefehle und README mit Demo-Anleitung | E0 Fundament | Ready | [US-0.4](../workflow/E0-fundament/US-0.4-gesamtstart-readme-demo.md) |
+| US-0.4 | Gesamtstart mit einem Befehl, Testbefehle und README mit Demo-Anleitung | E0 Fundament | Done | [US-0.4](../workflow/E0-fundament/US-0.4-gesamtstart-readme-demo.md) |
 | US-1.1 | Anmelden mit dem Start-Administrator | E1 Login & Benutzerverwaltung | Ready | [US-1.1](../workflow/E1-login-benutzer/US-1.1-anmelden-start-administrator.md) |
 | US-1.2 | Abmelden, Anwendungsrahmen und Sitzungs-/Fehlerverhalten | E1 Login & Benutzerverwaltung | Ready | [US-1.2](../workflow/E1-login-benutzer/US-1.2-abmelden-rahmen-fehlerverhalten.md) |
 | US-1.3 | Passwort ändern (Pflicht beim Erstlogin, freiwillig unter „Mein Konto") | E1 Login & Benutzerverwaltung | Ready | [US-1.3](../workflow/E1-login-benutzer/US-1.3-passwort-aendern-erstlogin.md) |

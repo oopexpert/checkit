@@ -19,5 +19,48 @@ services:
       retries: 12
       start_period: 10s
 
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: checkit-backend:local
+    restart: on-failure
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      CHECKIT_DB_URL: "jdbc:postgresql://db:5432/${POSTGRES_DB:-checkit}?connectTimeout=2&socketTimeout=30&ApplicationName=checkit-backend"
+      CHECKIT_DB_USER: ${POSTGRES_USER:-checkit}
+      CHECKIT_DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt oder ist leer. Abhilfe: Datei .env aus .env.example anlegen (Copy-Item .env.example .env) und POSTGRES_PASSWORD setzen}"
+      CHECKIT_ALLOWED_ORIGINS: ${CHECKIT_ALLOWED_ORIGINS:-http://localhost:18081,http://127.0.0.1:18081,http://localhost:5173,http://127.0.0.1:5173}
+      CHECKIT_COOKIE_SECURE: ${CHECKIT_COOKIE_SECURE:-false}
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+    ports:
+      - "${CHECKIT_BIND_ADDRESS:-127.0.0.1}:${CHECKIT_BACKEND_PORT:-18080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: checkit-frontend:local
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${CHECKIT_BIND_ADDRESS:-127.0.0.1}:${CHECKIT_FRONTEND_PORT:-18081}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
 volumes:
   db-data:

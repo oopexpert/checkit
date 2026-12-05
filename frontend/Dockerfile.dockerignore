@@ -1,0 +1,12 @@
+# Wird von BuildKit fuer frontend/Dockerfile verwendet (Build-Kontext = Repo-Wurzel).
+# Alles ausschliessen, nur frontend/ zulassen, dann Build-Ausgaben und lokale Dateien wieder ausnehmen.
+*
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/*.tsbuildinfo
+frontend/Dockerfile.dockerignore
+**/.env
+**/.env.*
+**/*.local
+**/target

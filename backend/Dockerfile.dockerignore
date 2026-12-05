@@ -1,0 +1,11 @@
+# Wird von BuildKit fuer backend/Dockerfile verwendet (Build-Kontext = Repo-Wurzel).
+# Alles ausschliessen, nur backend/ zulassen, dann Build-Ausgaben und lokale Dateien wieder ausnehmen.
+*
+!backend
+backend/target
+backend/Dockerfile.dockerignore
+**/.env
+**/.env.*
+**/*.local
+**/node_modules
+**/dist
