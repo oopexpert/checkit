@@ -1,0 +1,23 @@
+name: checkit
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-checkit}
+      POSTGRES_USER: ${POSTGRES_USER:-checkit}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt oder ist leer. Abhilfe: Datei .env aus .env.example anlegen (Copy-Item .env.example .env) und POSTGRES_PASSWORD setzen}"
+    ports:
+      - "${CHECKIT_BIND_ADDRESS:-127.0.0.1}:${CHECKIT_DB_PORT:-55440}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  db-data:
