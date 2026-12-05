@@ -19,7 +19,7 @@ Greenfield-Neuaufbau von CheckIt auf dem Zielstack (React/TypeScript, Java 21 mi
 | US-0.1 | Lokale Datenbank per Docker Compose mit Konfiguration ohne Geheimnisse | Done | `e5734b7` |
 | US-0.2 | Backend mit Statusabfrage und versionierten Migrationen | Done | `8e0fe4d` |
 | US-0.3 | Statusseite im Frontend mit Sprachdateien (i18n) | Done | `29b27b4` |
-| US-0.4 | Gesamtstart mit einem Befehl, Testbefehle und README mit Demo-Anleitung | Done | `<Hash vom Orchestrator nachzutragen>` |
+| US-0.4 | Gesamtstart mit einem Befehl, Testbefehle und README mit Demo-Anleitung | Done | `f88c33f` |
 
 Vorangestellt: `95b5973` (docs: Masterplan, Architektur und Stories für E0 und E1).
 

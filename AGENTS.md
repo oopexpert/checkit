@@ -26,14 +26,18 @@ CheckIt ist eine Anwendung zur Qualitaetspruefung im Reinigungsgewerbe (Mandante
 ## Shell und Umgebung (Windows PowerShell 5.1)
 - Kein `&&` (stattdessen `cmd1; if ($?) { cmd2 }`), Pfade mit `\`, Classpaths mit `;` in Anfuehrungszeichen. Mehrzeilige Textaenderungen mit edit/write-Tool, nicht per PowerShell-Replace.
 - Vor dem ersten `mvn`-Aufruf jeder Session: `. $env:USERPROFILE\.agent-env\java-maven.ps1` (setzt JDK 21 und Maven 3.9.15) im selben Befehl wie `mvn`. Maven-Ausgabe kompakt filtern: `mvn test 2>&1 | Select-String 'Tests run:|ERROR|BUILD'`; nicht mit `-q` laufen lassen.
-- Node >= 22.12, npm ist der einzige Paketmanager; Installation reproduzierbar mit `npm ci`.
+- Node ^22.22.2 oder ^24.15.0 oder >= 26 (so in `frontend/package.json` unter `engines`), npm ist der einzige Paketmanager; Installation reproduzierbar mit `npm ci`.
+- `mvn test` im Backend braucht laufendes Docker (Testcontainers startet eigene Container, nie fremde); ohne Integrationstests: `mvn test "-DexcludedGroups=integration"`.
+- Dauerprozesse (Backend, Vite, Chrome headless) nie im Vordergrund starten (blockiert den Agentenlauf): `Start-Process -PassThru -WindowStyle Hidden` mit Ausgabe in Dateien, per Polling mit Zeitlimit auf Bereitschaft warten, PID merken und in `finally` beenden; `docker compose up` nur mit `-d`. Am Ende `docker compose down` (ohne `-v`, ausser fuer frischen Lauf des eigenen Projekts).
+- Quelldateien nur mit dem Write-/Edit-Tool schreiben; `Set-Content -Encoding UTF8` fuegt in Windows PowerShell 5.1 eine BOM ein (javac: "Unzulaessiges Zeichen \ufeff").
+- Die Bibliotheken `oopdi-core` und `security` liegen als Maven-Dateirepository in `backend/libs-repo` (eingecheckt, mit SHA-256 in dessen README); spaeter Umstellung auf ein Repository mit Zugangsdaten ist vorgesehen. Docker-Builds brauchen deshalb keine Zugangsdaten.
 - `~\.m2\settings.xml` enthaelt Zugangsdaten: nie lesen oder ausgeben. `oopdi-core:2.0.0` und `security:1.0.0` liegen im lokalen `~\.m2\repository`; neue Versionen nur auf ausdrueckliche Anweisung.
 - Docker: Auf dem Rechner laufen fremde Container (`aitest-*`, `security-postgres-test*`); diese nie anfassen, stoppen oder loeschen. Eigene Compose-Projekte verwenden das Projektpraefix `checkit` und eigene Host-Ports (nicht 5432, 55433, 3306).
 - Keine Credentials in Dateien, Logs oder Commits. Entwicklungs-Zugangsdaten nur in `.env.example`-artigen Dateien mit offensichtlichen Dummy-Werten.
 
 ## Harte Architekturregeln (Kurzfassung, Details: `docs/workflow/00-masterplan/architecture.md`)
 - Schichten zeigen nur nach innen: `adapters`/`bootstrap` -> `application` -> `domain`. Fachentscheidungen zur Sicherheit laufen ausschliesslich ueber die oeffentliche API von oopsecurity (`SecurityUseCase`, Commands, Views); keine eigene Rechtelogik daneben.
-- oopdi: genau ein Konstruktor je verwalteter Klasse, Klassen nicht `final`, keine `new`-Konstruktion verwalteter Klassen, Selbstaufrufe umgehen den Proxy.
+- oopdi: genau ein Konstruktor je verwalteter Klasse, Klassen nicht `final`, keine `new`-Konstruktion verwalteter Klassen, Selbstaufrufe umgehen den Proxy. Interfaces sind nicht injizierbar: Ports sind konkrete Vertragsklassen im Wurzelpackage `de.oopexpert.checkit` (Profil `port`), Adapter Unterklassen (Profil `prod`), Testdoubles (Profil `test`). `getInstance` liefert einen Proxy; Konfigurationsfehler in `@PostConstruct` erscheinen erst beim ersten Aufruf. `ArchitectureTest` (ArchUnit) erzwingt diese Regeln und muss gruen bleiben.
 - Persistenz-Schema nur ueber versionierte Migrationen, nie manuell.
 - Authentifizierung: HttpOnly-Cookie, CSRF-Schutz fuer Mutationen; Thread-Kontext der Security-Sitzung wird je Request gebunden und in `finally` geloest.
 
