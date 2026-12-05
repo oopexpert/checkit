@@ -1,0 +1,69 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, getSession, postJson, resetApiClientForTests } from './client';
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+describe('API-Client', () => {
+  afterEach(() => {
+    resetApiClientForTests();
+    vi.unstubAllGlobals();
+  });
+
+  it('holt CSRF vor Mutationen und sendet den Token im vorgesehenen Header', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ authenticated: false, sessionExpired: false, csrfToken: 'csrf-before' }))
+      .mockResolvedValueOnce(json({ user: { username: 'admin' }, csrfToken: 'csrf-after' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await postJson('/api/auth/login', { username: 'admin', password: 'secret' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/session');
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': 'csrf-before' },
+    });
+  });
+
+  it('bildet Problemcodes und verstaendliche Feldfehler ab', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({
+      status: 422,
+      code: 'VALIDATION_FAILED',
+      requestId: 'private-ref',
+      fieldErrors: [{ field: 'username', code: 'USERNAME_REQUIRED', params: { min: 3 } }],
+    }, 422)));
+
+    await expect(getSession()).rejects.toMatchObject({
+      status: 422,
+      code: 'VALIDATION_FAILED',
+      requestId: 'private-ref',
+      fieldErrors: [{ field: 'username', code: 'USERNAME_REQUIRED', params: { min: 3 } }],
+    });
+  });
+
+  it('ordnet nicht lesbare Antworten und Netzwerkfehler auf einen sicheren Code ab', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>bad gateway</html>', { status: 502 })));
+    await expect(getSession()).rejects.toMatchObject({ code: 'BACKEND_UNREACHABLE' });
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('secret backend detail')));
+    await expect(getSession()).rejects.toMatchObject({ code: 'BACKEND_UNREACHABLE' });
+    await expect(getSession()).rejects.not.toThrow('secret backend detail');
+  });
+
+  it('holt ein Token nach CSRF_INVALID neu, sendet die Mutation aber nicht automatisch erneut', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ authenticated: false, csrfToken: 'old' }))
+      .mockResolvedValueOnce(json({ status: 403, code: 'CSRF_INVALID' }, 403))
+      .mockResolvedValueOnce(json({ authenticated: false, csrfToken: 'new' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(postJson('/api/auth/login', { username: 'a', password: 'b' }))
+      .rejects.toBeInstanceOf(ApiError);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/login');
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/auth/session');
+  });
+});

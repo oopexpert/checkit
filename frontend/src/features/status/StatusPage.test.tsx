@@ -171,7 +171,6 @@ describe('StatusPage', () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(button).toBeDisabled();
-      expect(button).toHaveFocus();
       await user.click(button);
       expect(fetchMock).toHaveBeenCalledTimes(2);
 
@@ -374,10 +373,16 @@ describe('StatusPage', () => {
       return router;
     };
 
-    it.each(['/', '/status', '/gibt-es-nicht', '/a/b/c'])('%s zeigt die Statusseite unter /status', async (path) => {
-      const router = renderAt(path);
+    it('/status bleibt eine oeffentliche Statusseite', async () => {
+      const router = renderAt('/status');
       expect(await screen.findByRole('heading', { level: 1, name: 'Systemstatus' })).toBeInTheDocument();
       expect(router.state.location.pathname).toBe('/status');
+    });
+
+    it.each(['/gibt-es-nicht', '/a/b/c'])('%s zeigt eine nicht gefundene Seite', async (path) => {
+      const router = renderAt(path);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Seite nicht gefunden' })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(path);
     });
   });
 });

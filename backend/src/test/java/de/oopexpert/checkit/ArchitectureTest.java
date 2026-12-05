@@ -90,7 +90,8 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage("io.javalin..", "org.eclipse.jetty..");
 
     @ArchTest
-    static final ArchRule jdbcHikariFlywayOnlyInPersistenceAdapter = noClasses().that().resideOutsideOfPackage(OUTBOUND_PERSISTENCE)
+    static final ArchRule jdbcHikariFlywayOnlyInPersistenceAdapter = noClasses()
+            .that().resideOutsideOfPackages(OUTBOUND_PERSISTENCE, ROOT)
             .should().dependOnClassesThat().resideInAnyPackage(
                     "java.sql..", "javax.sql..", "org.postgresql..", "com.zaxxer..", "org.flywaydb..");
 

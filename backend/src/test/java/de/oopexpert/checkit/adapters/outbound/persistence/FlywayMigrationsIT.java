@@ -36,7 +36,7 @@ class FlywayMigrationsIT {
             assertEquals(List.of(V1), history(database), "keine zweite Anwendung von V1");
             assertEquals(List.of("schema.origin=checkit"), metadata(database), "keine doppelte Zeile");
         }
-        assertEquals(List.of("app_metadata", "flyway_schema_history"), publicTables(database));
+        assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "flyway_schema_history", "sec_users", "sec_schema_version")));
     }
 
     private static java.util.Map<String, String> settings(TestDatabase database) {

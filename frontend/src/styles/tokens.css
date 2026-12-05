@@ -13,6 +13,7 @@
   --color-status-ok: #17692f;
   --color-status-error: #b3261e;
   --color-status-unknown: #566070;
+  --color-error-surface: #fff1f0;
   --color-on-status: #ffffff;
 
   /* Typografie */
@@ -41,6 +42,7 @@
   --row-height: 3rem;
   --icon-size: 1.5rem;
   --content-max-width: 40rem;
+  --form-max-width: 28rem;
 
   /* Bewegung */
   --transition-fast: 120ms ease-out;

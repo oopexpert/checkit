@@ -1,6 +1,6 @@
 # US-1.1: Anmelden mit dem Start-Administrator
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E1 Login & Benutzerverwaltung
 - **Priorität:** Must (Sicherheitsdurchstich, Risiko R1)
 - **Abhängigkeiten:** E0 komplett (insbesondere US-0.2 Migrationen/Koexistenz mit `sec_*`, US-0.3 Frontend-Gerüst)
@@ -69,3 +69,49 @@ Vertikaler Durchstich: Start-Administrator → Anmeldeseite → sichere Sitzung 
 | 2026-12-05 | Ready | Story erstellt (Product Owner) |
 | 2026-12-05 | Ready (Rückfrage an PO) | Architekt: **AC7 ist mit `security:1.0.0` technisch nicht erfüllbar.** Die Bibliothek kennt keine administrative Sperre, nur die automatische Anmeldesperre (5 Fehlversuche/15 min ⇒ 15 min je Konto) und liefert bei falschem Passwort, unbekanntem Namen und gesperrtem Konto dieselbe `LoginException` (bewusst, kein Benutzer-Erkennen). Vorschlag zur Neufassung von AC7 und Begründung: `docs/workflow/E1-login-benutzer/design.md`, Abschnitte 1 und 3. AC1: Anmeldename des Start-Administrators ist fest `security_admin` (Bibliothek), nur das Passwort ist Konfiguration (`SECURITY_ADMIN_PASSWORD`). Übrige Kriterien erfüllbar. |
 | 2026-12-05 | Ready | AC7/AC1 gemäß Architektur angepasst, Auftraggeber akzeptiert. AC7 jetzt „Vorübergehende Anmeldesperre" (gleiche Meldung wie AC6, keine Sitzung, statischer Hinweis „Nach mehreren Fehlversuchen wird das Konto vorübergehend gesperrt."); AC1: fester Anmeldename `security_admin`, nur Passwort aus `.env`; AC2, UX1 und Notizen konsistent nachgezogen (Architektur-Festlegungen zum Initialpasswort übernommen). Administrative Sperre mit eigener Meldung nach US-1.7 (Backlog) verschoben. |
+| 2026-12-05 | In Progress | Backend umgesetzt und verifiziert: Unit-/Architekturtests, Integrationstests und Compose-Rauchtest grün. Frontend-Anteile bleiben offen. |
+| 2026-12-05 | Done | Frontend umgesetzt (Anmeldeseite, Startseite, Routenschutz, i18n); Frontend-Tests 89/89, Browser-Rauchtest in Chrome headless gegen den Compose-Stack bestanden. Siehe Abschnitt Verifikation (Frontend). |
+
+## Verifikation (Backend)
+
+| Kriterium | Backend-Prüfung / Stand |
+|---|---|
+| AC1 | `SeedAdminIT` bestanden: Seed-Administrator `security_admin` in PostgreSQL; Compose-Rauchtest mit konfiguriertem Passwort bestanden. |
+| AC2 | `SettingsTest`, `SeedAdminIT`, `AuthApiIT` bestanden; Compose-Rauchtest bestätigte Antwort-/Log-Geheimhaltung und Pflichtkonfiguration. Repository-Suche wurde nicht als Geheimnisprüfung ausgewertet. |
+| AC3 | `SeedAdminIT` und `StartupOrderIT` bestanden: Wiederstart idempotent, Passwortzustand nicht überschrieben. |
+| AC4 | `AuthApiIT` und Compose-Rauchtest: API-Login mit gültigen Zugangsdaten erfolgreich. Geschützte UI, Navigation und Fokus folgen im Frontend-Teil. |
+| AC5 | `SessionCookiesTest`, `AuthApiIT` und Compose-Rauchtest bestanden: HttpOnly, SameSite=Strict, Secure konfigurierbar, kein Token im Antwortkörper. URL-/Skriptverhalten folgt im Frontend-Teil. |
+| AC6 | `AuthApiIT` und Compose-Rauchtest bestanden: falsche Zugangsdaten liefern dieselbe generische `LOGIN_FAILED`-Antwort wie unbekannte Konten. Meldung, Beibehaltung des Anmeldenamens, Leeren/Fokus des Passwortfelds folgen im Frontend-Teil. |
+| AC7 | `AuthApiIT` erzeugt fünf Fehlversuche und prüft danach mit korrektem Passwort 401 `LOGIN_FAILED` ohne Sitzung; Test mit PostgreSQL bestanden. Es wird keine eigene Sperrlogik ergänzt. Hinweis und Formverhalten folgen im Frontend-Teil. |
+| AC8 | Backend mappt unerwartete Fehler auf stabile, textfreie Fehlercodes; keine gezielte Fehlerzustands-UI-Prüfung. Verständliche Meldung und Erhalt der Eingaben folgen im Frontend-Teil. |
+| AC9 | `AuthApiIT` prüft serverseitige Pflichtfeldfehler. Feldanzeigen, keine Anfrage bei leerer Eingabe und Fokus folgen im Frontend-Teil. |
+| AC10 | `SecurityContextWrapperTest`/`AuthApiIT` bestanden: geschützte API antwortet anonym ohne Fachdaten; UI-Weiterleitung folgt im Frontend-Teil. |
+| AC12 | `AuthApiIT` und Compose-Rauchtest bestanden: fehlender CSRF-Nachweis 403, gültiger Nachweis ermöglicht Login. Erneut-versuchen-Anzeige folgt im Frontend-Teil. |
+| AC13 | `SecurityContextWrapperTest` und `SecurityContextIsolationIT` bestanden: Unbind bei Fehlern sowie 400 parallele gemischte Requests ohne Identitätsverwechslung. |
+| AC15 | `HealthEndpointIT` und Compose-Rauchtest bestanden: `/api/health` bleibt anonym öffentlich (200). |
+
+Backend-Verifikation am 2026-12-05: `mvn test "-DexcludedGroups=integration"` (61 Tests), `mvn test` (73 Tests), Compose-Neubau und HTTP-Rauchtest gegen echten Hasher. Kein Frontend-Code oder Frontend-Verhalten wurde in dieser Backend-Arbeit verifiziert.
+
+## Verifikation (Frontend)
+
+Stand 2026-12-05: `npm ci`/`typecheck`/`test` (89 Tests, 8 Dateien, mehrfach wiederholt ohne Fehlschlag)/`build` grün. Browser-Rauchtest in Chrome headless (DevTools-Protokoll) gegen den Compose-Stack `http://127.0.0.1:18081` mit echtem Backend und PostgreSQL; Skript und Ergebnis liegen außerhalb des Repositorys.
+
+| Kriterium | Frontend-Prüfung / Stand |
+|---|---|
+| AC4 | Test `LoginPage AC4/AC11` und Browser: nach Anmeldung Startseite, Fokus auf `h1` „Start“, „Angemeldet als security_admin“, keine Erfolgsmeldung. |
+| AC5 | Browser: `checkit_session` HttpOnly, SameSite=Strict, `document.cookie` leer, kein Token in Antwort oder Adresse. |
+| AC6 | Test `LoginPage AC6` und Browser: gleiche Meldung, Name bleibt, Passwortfeld leer, Fokus im Passwortfeld, `role=alert`. |
+| AC7 | Test und Browser: statischer Hinweis zur Anmeldesperre dauerhaft sichtbar. Die Sperre selbst wurde im Browser bewusst nicht ausgelöst (Backend-Test mit PostgreSQL belegt sie). |
+| AC8 | Tests `AC8` (Netzwerkfehler und 503): sichere Meldung, beide Eingaben bleiben erhalten, keine Rohmeldung. Im Browser nicht ausgelöst. |
+| AC9 | Test und Browser: Inline-Meldungen, Fokus im ersten fehlerhaften Feld, 0 Anfragen. |
+| AC10 | Tests (Routenschutz) und Browser: `/` ohne Sitzung führt nach `/login`. |
+| AC11 | Test und Browser: `/login` bei bestehender Sitzung führt zur Startseite. |
+| AC12 | Test `AC12`: nach `CSRF_INVALID` verständliche Meldung, Nachweis wird neu geholt, erneuter Versuch gelingt. Im Browser nicht ausgelöst. |
+| AC14 | Test `UX3/AC14`: Ladezustand, keine Doppelsendung, Enter sendet. |
+| AC15 | Browser: `/status` ohne Sitzung weiter erreichbar. |
+| UX1–UX3, UX6, UX7 | Per Test und Browser belegt (Überschrift, Labels, Autocomplete, `axe` ohne Verstöße, Texte über i18n). |
+| UX5 | Browser: bei 320 px `scrollWidth` = `clientWidth` = 320 auf `/login`. |
+
+Nicht prüfbar bzw. durch den Auftraggeber zu bestätigen: Screenreader-Ausgabe, Tastaturbedienung über den Fokus hinaus, Firefox/Safari, echte Mobilgeräte, 200 %-Zoom, Kontrastmessung am Bildschirm (rechnerisch durch `styles.test.ts` belegt).
+
+Hinweis: Der Erstlogin des Start-Administrators führt vorläufig direkt zur Startseite. Der Passwortwechsel-Zwang folgt mit US-1.3.

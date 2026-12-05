@@ -25,13 +25,25 @@ public class HttpServer {
     private final HealthController healthController;
     private final ExceptionMapper exceptionMapper;
     private final JsonSupport json;
+    private final AuthController authController;
+    private final PolicyController policyController;
+    private final SecurityContextWrapper contextWrapper;
+    private final OriginGuard originGuard;
+    private final ApiAccess apiAccess;
     private Javalin app;
 
-    public HttpServer(Settings settings, HealthController healthController, ExceptionMapper exceptionMapper, JsonSupport json) {
+    public HttpServer(Settings settings, HealthController healthController, ExceptionMapper exceptionMapper, JsonSupport json,
+            AuthController authController, PolicyController policyController, SecurityContextWrapper contextWrapper,
+            OriginGuard originGuard, ApiAccess apiAccess) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
         this.json = json;
+        this.authController = authController;
+        this.policyController = policyController;
+        this.contextWrapper = contextWrapper;
+        this.originGuard = originGuard;
+        this.apiAccess = apiAccess;
     }
 
     public void start() {
@@ -68,12 +80,17 @@ public class HttpServer {
         config.http.maxRequestSize = MAX_REQUEST_SIZE_BYTES;
         config.http.strictContentTypes = true;
         config.jsonMapper(json.javalinMapper());
+        config.router.handlerWrapper(contextWrapper);
 
         config.routes.before(ctx -> {
             ctx.header("Cache-Control", "no-store");
             ctx.header("X-Content-Type-Options", "nosniff");
         });
-        config.routes.get(HealthController.PATH, healthController::health);
+        config.routes.before(originGuard::before);
+        apiAccess.get(config.routes, HealthController.PATH, healthController::health, RouteRole.PUBLIC);
+        apiAccess.get(config.routes, "/api/policies", policyController::get, RouteRole.PUBLIC);
+        apiAccess.get(config.routes, AuthController.SESSION_PATH, authController::session, RouteRole.SESSION_OPTIONAL);
+        apiAccess.post(config.routes, AuthController.LOGIN_PATH, authController::login, RouteRole.SESSION_OPTIONAL);
         config.routes.error(404, ctx -> exceptionMapper.handleStatus(ctx, 404));
         config.routes.exception(Exception.class, exceptionMapper::handle);
     }

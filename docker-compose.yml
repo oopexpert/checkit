@@ -32,8 +32,10 @@ services:
       CHECKIT_DB_URL: "jdbc:postgresql://db:5432/${POSTGRES_DB:-checkit}?connectTimeout=2&socketTimeout=30&ApplicationName=checkit-backend"
       CHECKIT_DB_USER: ${POSTGRES_USER:-checkit}
       CHECKIT_DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt oder ist leer. Abhilfe: Datei .env aus .env.example anlegen (Copy-Item .env.example .env) und POSTGRES_PASSWORD setzen}"
+      SECURITY_ADMIN_PASSWORD: "${SECURITY_ADMIN_PASSWORD:?SECURITY_ADMIN_PASSWORD fehlt oder ist leer. Abhilfe: Datei .env aus .env.example anlegen und SECURITY_ADMIN_PASSWORD setzen}"
       CHECKIT_ALLOWED_ORIGINS: ${CHECKIT_ALLOWED_ORIGINS:-http://localhost:18081,http://127.0.0.1:18081,http://localhost:5173,http://127.0.0.1:5173}
       CHECKIT_COOKIE_SECURE: ${CHECKIT_COOKIE_SECURE:-false}
+      CHECKIT_CSRF_SECRET: ${CHECKIT_CSRF_SECRET:-}
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
     ports:
       - "${CHECKIT_BIND_ADDRESS:-127.0.0.1}:${CHECKIT_BACKEND_PORT:-18080}:8080"

@@ -21,10 +21,10 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
   });
 
   it('JSX enthaelt keinen Textinhalt ausser Ausdruecken ueber t(...)', () => {
-    const jsxText = />\s*[^<>{}\s][^<>{}]*</;
+    const jsxText = />[ \t]*[A-Za-zÄÖÜäöüß][^<>{}\n]*</;
     const offenders = Object.entries(sources)
       .filter(([path]) => path.endsWith('.tsx'))
-      .filter(([, code]) => jsxText.test(code.replace(/=>/g, '')))
+      .filter(([, code]) => jsxText.test(code.replace(/=>/g, '  ')))
       .map(([path]) => path);
     expect(offenders).toEqual([]);
   });

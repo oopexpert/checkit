@@ -1,0 +1,57 @@
+package de.oopexpert.checkit.application;
+
+import de.oopexpert.checkit.AuthenticationPort;
+import de.oopexpert.checkit.domain.AuthenticatedUser;
+import de.oopexpert.checkit.domain.AuthenticationFailedException;
+import de.oopexpert.checkit.domain.Username;
+import de.oopexpert.checkit.domain.Validation;
+import de.oopexpert.oopdi.annotation.Injectable;
+
+@Injectable
+public class AuthService {
+
+    private final AuthenticationPort authentication;
+    public AuthService(AuthenticationPort authentication) {
+        this.authentication = authentication;
+    }
+
+    public AuthenticatedUser login(String username, String password) {
+        Validation validation = new Validation();
+        if (username == null || username.isBlank()) validation.add("username", "USERNAME_REQUIRED");
+        if (password == null || password.isBlank()) validation.add("password", "PASSWORD_REQUIRED");
+        validation.throwIfInvalid();
+        if (username.length() > 128 || password.length() > 1024) throw new AuthenticationFailedException();
+        String normalized = Username.normalize(username);
+        return authentication.login(normalized, password);
+    }
+
+    public boolean bind(String token) {
+        return authentication.bind(token);
+    }
+
+    public AuthenticatedUser currentUser() {
+        return authentication.currentUser();
+    }
+
+    public void logout() {
+        authentication.logout();
+    }
+
+    public void unbind() { authentication.unbind(); }
+
+    public String issueToken() {
+        return authentication.issueToken();
+    }
+
+    public String currentToken() {
+        return authentication.currentToken();
+    }
+
+    public String usernameForCurrentSession() {
+        return authentication.usernameForCurrentSession();
+    }
+
+    public void revoke(String token) {
+        authentication.revoke(token);
+    }
+}

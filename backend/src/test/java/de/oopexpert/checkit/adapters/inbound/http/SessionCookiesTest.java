@@ -1,0 +1,28 @@
+package de.oopexpert.checkit.adapters.inbound.http;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.oopexpert.checkit.adapters.shared.Settings;
+import io.javalin.http.Context;
+import io.javalin.http.Cookie;
+import java.lang.reflect.Proxy;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+class SessionCookiesTest {
+    @AfterEach void clear() { System.clearProperty(Settings.COOKIE_SECURE); }
+    @Test void sessionCookieHasHttpOnlyStrictSecureAndEightHours() {
+        System.setProperty(Settings.COOKIE_SECURE, "true");
+        AtomicReference<Cookie> cookie = new AtomicReference<>();
+        Context context = (Context) Proxy.newProxyInstance(Context.class.getClassLoader(), new Class<?>[] {Context.class},
+                (proxy, method, args) -> { if (method.getName().equals("cookie") && args[0] instanceof Cookie value) cookie.set(value); return proxy; });
+        new SessionCookies(new Settings()).setSession(context, "opaque-test-token");
+        assertEquals(SessionCookies.SESSION, cookie.get().getName());
+        assertEquals(SessionCookies.SESSION_MAX_AGE, cookie.get().getMaxAge());
+        assertTrue(cookie.get().isHttpOnly());
+        assertTrue(cookie.get().getSecure());
+        assertEquals(io.javalin.http.SameSite.STRICT, cookie.get().getSameSite());
+    }
+}

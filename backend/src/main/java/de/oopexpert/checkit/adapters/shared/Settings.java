@@ -18,6 +18,11 @@ public class Settings {
     public static final String DB_STARTUP_TIMEOUT_SECONDS = "CHECKIT_DB_STARTUP_TIMEOUT_SECONDS";
     public static final String HTTP_HOST = "CHECKIT_HTTP_HOST";
     public static final String HTTP_PORT = "CHECKIT_HTTP_PORT";
+    public static final String SECURITY_ADMIN_PASSWORD = "SECURITY_ADMIN_PASSWORD";
+    public static final String ALLOWED_ORIGINS = "CHECKIT_ALLOWED_ORIGINS";
+    public static final String COOKIE_SECURE = "CHECKIT_COOKIE_SECURE";
+    public static final String CSRF_SECRET = "CHECKIT_CSRF_SECRET";
+    public static final String DEFAULT_ALLOWED_ORIGINS = "http://localhost:18081,http://127.0.0.1:18081,http://localhost:5173,http://127.0.0.1:5173";
 
     public static final int DEFAULT_DB_STARTUP_TIMEOUT_SECONDS = 60;
     public static final String DEFAULT_HTTP_HOST = "0.0.0.0";
@@ -74,7 +79,7 @@ public class Settings {
     /** Prueft alle Pflichtwerte und meldet fehlende Namen gesammelt. */
     public void requireAll() {
         List<String> missing = new ArrayList<>();
-        for (String key : List.of(DB_URL, DB_USER, DB_PASSWORD)) {
+        for (String key : List.of(DB_URL, DB_USER, DB_PASSWORD, SECURITY_ADMIN_PASSWORD)) {
             if (get(key).isEmpty()) {
                 missing.add(key);
             }
@@ -82,11 +87,48 @@ public class Settings {
         if (!missing.isEmpty()) {
             throw new ConfigurationException("Pflichteinstellungen fehlen: " + String.join(", ", missing));
         }
+        if (get(SECURITY_ADMIN_PASSWORD).isPresent() && require(SECURITY_ADMIN_PASSWORD).length() < 12) {
+            throw new ConfigurationException("Einstellung muss mindestens 12 Zeichen enthalten: " + SECURITY_ADMIN_PASSWORD);
+        }
         if (!require(DB_URL).startsWith(JDBC_POSTGRESQL_PREFIX)) {
             throw new ConfigurationException("Einstellung ist keine PostgreSQL-JDBC-Adresse: " + DB_URL);
         }
         dbStartupTimeoutSeconds();
         httpPort();
+        cookieSecure();
+        allowedOrigins();
+    }
+
+    public String securityAdminPassword() {
+        return require(SECURITY_ADMIN_PASSWORD);
+    }
+
+    public boolean cookieSecure() {
+        String value = get(COOKIE_SECURE).orElse("false");
+        if (value.equalsIgnoreCase("true")) return true;
+        if (value.equalsIgnoreCase("false")) return false;
+        throw new ConfigurationException("Einstellung muss true oder false sein: " + COOKIE_SECURE);
+    }
+
+    public java.util.Set<String> allowedOrigins() {
+        return java.util.Arrays.stream(get(ALLOWED_ORIGINS).orElse(DEFAULT_ALLOWED_ORIGINS).split(","))
+                .map(String::trim).filter(origin -> !origin.isEmpty()).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    public String csrfSecret() {
+        return get(CSRF_SECRET).orElse("");
+    }
+
+    public String csrfSecretOrNull() {
+        return get(CSRF_SECRET).orElse(null);
+    }
+
+    public String csrfKey() {
+        String configured = csrfSecret();
+        if (!configured.isEmpty()) return configured;
+        byte[] bytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private static boolean isBlank(String value) {

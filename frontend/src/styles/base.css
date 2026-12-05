@@ -36,6 +36,78 @@ body {
   text-wrap: balance;
 }
 
+.skip-link {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  transform: translateY(-160%);
+  border-radius: var(--radius-1);
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.login-form {
+  display: grid;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: var(--form-max-width);
+}
+
+.form-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.form-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.form-field label {
+  font-weight: var(--font-weight-action);
+}
+
+.form-field input {
+  width: 100%;
+  min-height: var(--target-size);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-background);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.form-field input[aria-invalid='true'] {
+  border-color: var(--color-status-error);
+}
+
+.field-error,
+.form-error {
+  margin: 0;
+  color: var(--color-status-error);
+}
+
+.form-error {
+  padding: var(--space-3);
+  border-inline-start: var(--focus-ring-width) solid var(--color-status-error);
+  background: var(--color-error-surface);
+}
+
+.login-form .button {
+  justify-self: start;
+}
+
+.page-loading {
+  margin: var(--space-4);
+}
+
 /* Aktionsbereich: steht vor den Ergebnissen und bleibt in jedem Zustand an gleicher Stelle */
 .status-actions {
   margin: 0 0 var(--space-6);

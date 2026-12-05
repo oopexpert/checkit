@@ -2,6 +2,7 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.adapters.shared.Settings;
 import de.oopexpert.checkit.adapters.shared.StartupException;
 import de.oopexpert.oopdi.annotation.Injectable;
@@ -18,8 +19,8 @@ import org.slf4j.LoggerFactory;
  * Huellklasse um den (nicht verwalteten) Verbindungspool (Konvention K7). Der Pool wird ohne Verbindungsversuch gebaut;
  * die Datenbank darf beim Start fehlen und spaeter erscheinen.
  */
-@Injectable
-public class HikariDatabaseAccess {
+@Injectable(profiles = "prod")
+public class HikariDatabaseAccess extends DataSourcePort {
 
     private static final Logger LOG = LoggerFactory.getLogger(HikariDatabaseAccess.class);
 
@@ -44,6 +45,7 @@ public class HikariDatabaseAccess {
         config.setUsername(settings.require(Settings.DB_USER));
         config.setPassword(settings.require(Settings.DB_PASSWORD));
         config.setMaximumPoolSize(MAX_POOL_SIZE);
+        config.setMinimumIdle(0);
         config.setConnectionTimeout(CONNECTION_TIMEOUT_MILLIS);
         config.setInitializationFailTimeout(-1);
         config.addDataSourceProperty("connectTimeout", "2");
@@ -61,6 +63,14 @@ public class HikariDatabaseAccess {
 
     public DataSource dataSource() {
         return dataSource;
+    }
+
+    public void evict(Connection connection) throws SQLException {
+        dataSource.evictConnection(connection);
+    }
+
+    public void invalidateConnections() {
+        dataSource.getHikariPoolMXBean().softEvictConnections();
     }
 
     /** Der konkrete Pool (nur innerhalb des Adapters), z. B. um tote Verbindungen auszusondern. */

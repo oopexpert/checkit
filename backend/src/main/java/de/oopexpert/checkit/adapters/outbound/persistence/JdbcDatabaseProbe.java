@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
-import com.zaxxer.hikari.HikariDataSource;
 import de.oopexpert.checkit.DatabaseProbePort;
+import com.zaxxer.hikari.HikariDataSource;
 import de.oopexpert.checkit.domain.DatabaseState;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.Connection;
@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 public class JdbcDatabaseProbe extends DatabaseProbePort {
 
     private static final Logger LOG = LoggerFactory.getLogger(JdbcDatabaseProbe.class);
+    static final int VALIDATION_TIMEOUT_SECONDS = 1;
 
     private final HikariDatabaseAccess databaseAccess;
 
@@ -29,7 +30,7 @@ public class JdbcDatabaseProbe extends DatabaseProbePort {
     public DatabaseState check() {
         HikariDataSource pool = databaseAccess.pool();
         try (Connection connection = pool.getConnection()) {
-            if (connection.isValid(HikariDatabaseAccess.VALIDATION_TIMEOUT_SECONDS)) {
+            if (connection.isValid(VALIDATION_TIMEOUT_SECONDS)) {
                 return DatabaseState.UP;
             }
             pool.evictConnection(connection);

@@ -34,6 +34,7 @@ class SecurityLibraryCompatibilityTest {
 
     @Test
     void inMemoryAssemblySupportsLoginAndPasswordChange() {
+        de.oopexpert.checkit.support.TestPasswordHasher.enabled(true);
         SecurityConfig config = SecurityConfig.defaults()
                 .withInitialAdminPassword(INITIAL_PASSWORD)
                 .withPasswordHasher(new TestPasswordHasher());
@@ -45,6 +46,7 @@ class SecurityLibraryCompatibilityTest {
 
         security.changeOwnPassword(new ChangeOwnPasswordCommand(INITIAL_PASSWORD, NEW_PASSWORD));
         security.logout();
+        de.oopexpert.checkit.support.TestPasswordHasher.enabled(false);
 
         LoginSessionView again = security.login(new LoginCommand(SecurityDefaults.ADMIN_USERNAME, NEW_PASSWORD));
         assertEquals(SecurityDefaults.ADMIN_USERNAME, again.username());

@@ -51,7 +51,7 @@ class ApplicationRootStartupTest {
             Throwable failure = assertThrows(Throwable.class, application::start);
 
             String message = StartupFailureMessage.describe(failure);
-            assertEquals("Start abgebrochen: Pflichteinstellungen fehlen: CHECKIT_DB_URL, CHECKIT_DB_USER, CHECKIT_DB_PASSWORD",
+            assertEquals("Start abgebrochen: Pflichteinstellungen fehlen: CHECKIT_DB_URL, CHECKIT_DB_USER, CHECKIT_DB_PASSWORD, SECURITY_ADMIN_PASSWORD",
                     message);
             assertFalse(log.text().contains("\tat "));
         }

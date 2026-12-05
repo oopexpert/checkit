@@ -3,6 +3,7 @@ package de.oopexpert.checkit.bootstrap;
 import de.oopexpert.checkit.adapters.inbound.http.HttpServer;
 import de.oopexpert.checkit.adapters.outbound.persistence.FlywayMigrations;
 import de.oopexpert.checkit.adapters.outbound.persistence.HikariDatabaseAccess;
+import de.oopexpert.checkit.adapters.outbound.security.LibrarySecurity;
 import de.oopexpert.checkit.adapters.shared.Settings;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.time.Duration;
@@ -21,13 +22,15 @@ public class ApplicationRoot {
     private final Settings settings;
     private final HikariDatabaseAccess databaseAccess;
     private final FlywayMigrations migrations;
+    private final LibrarySecurity security;
     private final HttpServer httpServer;
 
     public ApplicationRoot(Settings settings, HikariDatabaseAccess databaseAccess, FlywayMigrations migrations,
-            HttpServer httpServer) {
+            LibrarySecurity security, HttpServer httpServer) {
         this.settings = settings;
         this.databaseAccess = databaseAccess;
         this.migrations = migrations;
+        this.security = security;
         this.httpServer = httpServer;
     }
 
@@ -35,6 +38,7 @@ public class ApplicationRoot {
         settings.requireAll();
         databaseAccess.awaitReady(Duration.ofSeconds(settings.dbStartupTimeoutSeconds()));
         migrations.migrate();
+        security.initialize();
         httpServer.start();
         LOG.info("Backend bereit");
     }

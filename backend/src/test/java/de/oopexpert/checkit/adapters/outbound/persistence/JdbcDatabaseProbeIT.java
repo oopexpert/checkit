@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 @Tag("integration")
 class JdbcDatabaseProbeIT {
 
-    private static final List<String> KEYS = List.of(Settings.DB_URL, Settings.DB_USER, Settings.DB_PASSWORD);
+    private static final List<String> KEYS = List.of(Settings.DB_URL, Settings.DB_USER, Settings.DB_PASSWORD, Settings.SECURITY_ADMIN_PASSWORD);
     private static final Duration LIMIT = Duration.ofMillis(3500);
 
     private HikariDatabaseAccess access;
@@ -83,6 +83,7 @@ class JdbcDatabaseProbeIT {
         System.setProperty(Settings.DB_URL, url);
         System.setProperty(Settings.DB_USER, user);
         System.setProperty(Settings.DB_PASSWORD, password);
+        System.setProperty(Settings.SECURITY_ADMIN_PASSWORD, "Dummy-Initial-Admin-Password-1");
         access = new HikariDatabaseAccess(new Settings());
         access.openPool();
         return new JdbcDatabaseProbe(access);

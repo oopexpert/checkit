@@ -3,6 +3,13 @@ package de.oopexpert.checkit.adapters.inbound.http;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import io.javalin.http.HttpResponseException;
+import de.oopexpert.checkit.domain.AccessDeniedException;
+import de.oopexpert.checkit.domain.AlreadyExistsException;
+import de.oopexpert.checkit.domain.AuthenticationFailedException;
+import de.oopexpert.checkit.domain.NotAuthenticatedException;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
+import de.oopexpert.checkit.domain.ValidationException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.util.UUID;
@@ -28,8 +35,26 @@ public class ExceptionMapper {
     /** Handler fuer {@code Exception.class}. */
     public void handle(Exception error, Context ctx) {
         Throwable cause = unwrap(error);
+        if (cause instanceof HttpProblemException problem) {
+            respond(ctx, problem.status(), problem.code());
+            return;
+        }
         if (cause instanceof HttpResponseException http) {
             respond(ctx, http.getStatus(), codeForStatus(http.getStatus()));
+            return;
+        }
+        if (hasSqlCause(cause)) { respond(ctx, 503, "SERVICE_UNAVAILABLE"); return; }
+        if (cause instanceof AuthenticationFailedException) { respond(ctx, 401, "LOGIN_FAILED"); return; }
+        if (cause instanceof NotAuthenticatedException unauthenticated) { respond(ctx, 401, unauthenticated.code()); return; }
+        if (cause instanceof PasswordChangeRequiredException) { respond(ctx, 403, "PASSWORD_CHANGE_REQUIRED"); return; }
+        if (cause instanceof AccessDeniedException) { respond(ctx, 403, "FORBIDDEN"); return; }
+        if (cause instanceof NotFoundException notFound) { respond(ctx, 404, notFound.code()); return; }
+        if (cause instanceof AlreadyExistsException alreadyExists) { respond(ctx, 409, alreadyExists.code()); return; }
+        if (cause instanceof ValidationException validation) {
+            String requestId = newRequestId();
+            ctx.status(422);
+            ctx.contentType(ProblemResponse.CONTENT_TYPE);
+            ctx.result(json.write(new ValidationProblem(422, validation.code(), validation.fieldErrors(), requestId)));
             return;
         }
         String requestId = newRequestId();
@@ -54,6 +79,9 @@ public class ExceptionMapper {
     static String codeForStatus(int status) {
         return switch (status) {
             case 400 -> "BAD_REQUEST";
+            case 409 -> "CONFLICT";
+            case 401 -> "NOT_AUTHENTICATED";
+            case 403 -> "FORBIDDEN";
             case 404 -> "NOT_FOUND";
             case 405 -> "METHOD_NOT_ALLOWED";
             case 413 -> "PAYLOAD_TOO_LARGE";
@@ -74,5 +102,20 @@ public class ExceptionMapper {
 
     private static String newRequestId() {
         return UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    private static boolean hasSqlCause(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause.getClass().getName().equals("java.sql.SQLException")) return true;
+        }
+        return false;
+    }
+
+    private record ValidationProblem(String type, int status, String code,
+            java.util.List<de.oopexpert.checkit.domain.FieldError> fieldErrors, String requestId) {
+        private ValidationProblem(int status, String code,
+                java.util.List<de.oopexpert.checkit.domain.FieldError> fieldErrors, String requestId) {
+            this("about:blank", status, code, fieldErrors, requestId);
+        }
     }
 }

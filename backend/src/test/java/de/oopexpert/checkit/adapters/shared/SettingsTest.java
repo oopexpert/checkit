@@ -13,7 +13,7 @@ class SettingsTest {
 
     private static final List<String> KEYS = List.of(
             Settings.DB_URL, Settings.DB_USER, Settings.DB_PASSWORD, Settings.DB_STARTUP_TIMEOUT_SECONDS,
-            Settings.HTTP_HOST, Settings.HTTP_PORT, "CHECKIT_TEST_ONLY");
+            Settings.HTTP_HOST, Settings.HTTP_PORT, Settings.SECURITY_ADMIN_PASSWORD, "CHECKIT_TEST_ONLY");
 
     private final Settings settings = new Settings();
 
@@ -65,6 +65,7 @@ class SettingsTest {
         System.setProperty(Settings.DB_URL, "jdbc:mysql://geheimhost/db");
         System.setProperty(Settings.DB_USER, "u");
         System.setProperty(Settings.DB_PASSWORD, "p");
+        System.setProperty(Settings.SECURITY_ADMIN_PASSWORD, "Dummy-Initial-Admin-Password-1");
 
         ConfigurationException error = assertThrows(ConfigurationException.class, settings::requireAll);
 
@@ -77,6 +78,7 @@ class SettingsTest {
         System.setProperty(Settings.DB_URL, "jdbc:postgresql://localhost:5432/x");
         System.setProperty(Settings.DB_USER, "u");
         System.setProperty(Settings.DB_PASSWORD, "p");
+        System.setProperty(Settings.SECURITY_ADMIN_PASSWORD, "Dummy-Initial-Admin-Password-1");
 
         settings.requireAll();
 
@@ -95,5 +97,16 @@ class SettingsTest {
 
         System.setProperty(Settings.HTTP_PORT, "70000");
         assertThrows(ConfigurationException.class, settings::httpPort);
+    }
+
+    @Test
+    void seedPasswordMustBeAtLeastTwelveCharactersAndOnlyItsNameIsReported() {
+        System.setProperty(Settings.DB_URL, "jdbc:postgresql://localhost:5432/x");
+        System.setProperty(Settings.DB_USER, "u");
+        System.setProperty(Settings.DB_PASSWORD, "p");
+        System.setProperty(Settings.SECURITY_ADMIN_PASSWORD, "short");
+        ConfigurationException error = assertThrows(ConfigurationException.class, settings::requireAll);
+        assertTrue(error.getMessage().contains(Settings.SECURITY_ADMIN_PASSWORD));
+        assertFalse(error.getMessage().contains("short"));
     }
 }

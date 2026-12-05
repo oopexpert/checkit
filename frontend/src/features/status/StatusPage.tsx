@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Announcer } from '../../components/Announcer';
 import { PageHeading } from '../../components/PageHeading';
@@ -27,7 +27,7 @@ export function StatusPage() {
 
   // Manche Browser verlieren den Fokus, wenn der fokussierte Button deaktiviert wird;
   // nach dem Abruf geben wir ihn dem Button zurueck, sofern er nicht woanders hingewandert ist.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (loading || !restoreFocus.current) return;
     restoreFocus.current = false;
     const active = document.activeElement;

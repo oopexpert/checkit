@@ -16,6 +16,7 @@ public class TestApplication implements AutoCloseable {
     private ApplicationRoot root;
 
     public TestApplication(Map<String, String> settings) {
+        TestPasswordHasher.enabled(true);
         settings.forEach((key, value) -> {
             previousProperties.put(key, System.getProperty(key));
             System.setProperty(key, value);
@@ -30,6 +31,7 @@ public class TestApplication implements AutoCloseable {
         settings.put("CHECKIT_DB_URL", jdbcUrl);
         settings.put("CHECKIT_DB_USER", user);
         settings.put("CHECKIT_DB_PASSWORD", password);
+        settings.put("SECURITY_ADMIN_PASSWORD", "Dummy-Initial-Admin-Password-1");
         settings.put("CHECKIT_HTTP_HOST", "127.0.0.1");
         settings.put("CHECKIT_HTTP_PORT", "0");
         return settings;
@@ -73,6 +75,7 @@ public class TestApplication implements AutoCloseable {
                         System.setProperty(key, value);
                     }
                 });
+                TestPasswordHasher.enabled(false);
             }
         }
     }
