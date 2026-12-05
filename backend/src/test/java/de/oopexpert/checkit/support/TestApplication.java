@@ -1,0 +1,79 @@
+package de.oopexpert.checkit.support;
+
+import de.oopexpert.checkit.bootstrap.ApplicationRoot;
+import de.oopexpert.oopdi.OOPDI;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Startet die Anwendung im Profil {@code prod} wie {@code Main}, aber mit Testkonfiguration (Systemeigenschaften, HTTP auf
+ * Port 0) und liefert den tatsaechlichen HTTP-Port. {@link #close()} stellt die Systemeigenschaften wieder her.
+ */
+public class TestApplication implements AutoCloseable {
+
+    private final Map<String, String> previousProperties = new LinkedHashMap<>();
+    private final OOPDI<ApplicationRoot> container;
+    private ApplicationRoot root;
+
+    public TestApplication(Map<String, String> settings) {
+        settings.forEach((key, value) -> {
+            previousProperties.put(key, System.getProperty(key));
+            System.setProperty(key, value);
+        });
+        container = new OOPDI<>(ApplicationRoot.class, "prod");
+        container.startup();
+        container.validate();
+    }
+
+    public static Map<String, String> settingsFor(String jdbcUrl, String user, String password) {
+        Map<String, String> settings = new LinkedHashMap<>();
+        settings.put("CHECKIT_DB_URL", jdbcUrl);
+        settings.put("CHECKIT_DB_USER", user);
+        settings.put("CHECKIT_DB_PASSWORD", password);
+        settings.put("CHECKIT_HTTP_HOST", "127.0.0.1");
+        settings.put("CHECKIT_HTTP_PORT", "0");
+        return settings;
+    }
+
+    public static TestApplication started(Map<String, String> settings) {
+        TestApplication application = new TestApplication(settings);
+        try {
+            application.start();
+        } catch (RuntimeException e) {
+            application.close();
+            throw e;
+        }
+        return application;
+    }
+
+    public void start() {
+        ApplicationRoot proxy = container.getInstance(ApplicationRoot.class);
+        proxy.start();
+        root = proxy;
+    }
+
+    public int httpPort() {
+        return root.httpPort();
+    }
+
+    @Override
+    public void close() {
+        try {
+            if (root != null) {
+                root.stop();
+            }
+        } finally {
+            try {
+                container.shutdown();
+            } finally {
+                previousProperties.forEach((key, value) -> {
+                    if (value == null) {
+                        System.clearProperty(key);
+                    } else {
+                        System.setProperty(key, value);
+                    }
+                });
+            }
+        }
+    }
+}

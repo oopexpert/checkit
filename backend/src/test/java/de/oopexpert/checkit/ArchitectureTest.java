@@ -1,0 +1,179 @@
+package de.oopexpert.checkit;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaConstructorCall;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import de.oopexpert.oopdi.Scope;
+import de.oopexpert.oopdi.annotation.InjectInstance;
+import de.oopexpert.oopdi.annotation.InjectSet;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.util.Arrays;
+
+/**
+ * Erzwingt die Architekturregeln aus {@code docs/workflow/00-masterplan/architecture.md} (Abschnitte 3.2 und 3.3).
+ * Gilt fuer den Produktionscode (Tests ausgenommen).
+ */
+@AnalyzeClasses(packages = "de.oopexpert.checkit", importOptions = ImportOption.DoNotIncludeTests.class)
+class ArchitectureTest {
+
+    private static final String ROOT = "de.oopexpert.checkit";
+    private static final String DOMAIN = ROOT + ".domain..";
+    private static final String APPLICATION = ROOT + ".application..";
+    private static final String INBOUND_HTTP = ROOT + ".adapters.inbound.http..";
+    private static final String OUTBOUND_PERSISTENCE = ROOT + ".adapters.outbound.persistence..";
+    private static final String OUTBOUND_SECURITY = ROOT + ".adapters.outbound.security..";
+    private static final String SHARED = ROOT + ".adapters.shared..";
+    private static final String BOOTSTRAP = ROOT + ".bootstrap..";
+
+    // ---------------------------------------------------------------- Schichten
+
+    /** Abhaengigkeiten zeigen nur nach innen; das Wurzelpackage (exakt) ist die Port-Schicht. */
+    @ArchTest
+    static final ArchRule layers = layeredArchitecture()
+            .consideringOnlyDependenciesInLayers()
+            .withOptionalLayers(true)
+            .layer("Domain").definedBy(DOMAIN)
+            .layer("Ports").definedBy(ROOT)
+            .layer("Application").definedBy(APPLICATION)
+            .layer("Inbound").definedBy(INBOUND_HTTP)
+            .layer("Persistence").definedBy(OUTBOUND_PERSISTENCE)
+            .layer("SecurityAdapter").definedBy(OUTBOUND_SECURITY)
+            .layer("Shared").definedBy(SHARED)
+            .layer("Bootstrap").definedBy(BOOTSTRAP)
+            .whereLayer("Bootstrap").mayNotBeAccessedByAnyLayer()
+            .whereLayer("Inbound").mayOnlyBeAccessedByLayers("Bootstrap")
+            .whereLayer("Persistence").mayOnlyBeAccessedByLayers("Bootstrap")
+            .whereLayer("SecurityAdapter").mayOnlyBeAccessedByLayers("Bootstrap")
+            .whereLayer("Shared").mayOnlyBeAccessedByLayers("Inbound", "Persistence", "SecurityAdapter", "Bootstrap")
+            .whereLayer("Application").mayOnlyBeAccessedByLayers("Inbound", "Bootstrap")
+            .whereLayer("Ports").mayOnlyBeAccessedByLayers("Application", "Inbound", "Persistence", "SecurityAdapter", "Bootstrap")
+            .whereLayer("Domain").mayOnlyBeAccessedByLayers("Ports", "Application", "Inbound", "Persistence", "SecurityAdapter", "Bootstrap")
+            .whereLayer("Domain").mayNotAccessAnyLayer()
+            .whereLayer("Ports").mayOnlyAccessLayers("Domain")
+            .whereLayer("Application").mayOnlyAccessLayers("Domain", "Ports")
+            .whereLayer("Shared").mayNotAccessAnyLayer();
+
+    /** Adapter haengen nie von anderen Adaptern ab (nur ueber Ports oder adapters.shared). */
+    @ArchTest
+    static final ArchRule adaptersDoNotDependOnEachOther = slices()
+            .matching(ROOT + ".adapters.(*).(*)..")
+            .should().notDependOnEachOther();
+
+    /** Die Domaene ist reines Java. */
+    @ArchTest
+    static final ArchRule domainIsPlainJava = classes().that().resideInAPackage(DOMAIN)
+            .should().onlyDependOnClassesThat().resideInAnyPackage("java..", DOMAIN);
+
+    /** Die Anwendungsschicht kennt keine Frameworks und keine Infrastruktur. */
+    @ArchTest
+    static final ArchRule applicationIsFrameworkFree = noClasses().that().resideInAPackage(APPLICATION)
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "io.javalin..", "org.eclipse.jetty..", "java.sql..", "javax.sql..", "org.flywaydb..",
+                    "com.zaxxer..", "org.postgresql..", "com.fasterxml..", "de.oopexpert.security..");
+
+    @ArchTest
+    static final ArchRule javalinOnlyInHttpAdapter = noClasses().that().resideOutsideOfPackage(INBOUND_HTTP)
+            .should().dependOnClassesThat().resideInAnyPackage("io.javalin..", "org.eclipse.jetty..");
+
+    @ArchTest
+    static final ArchRule jdbcHikariFlywayOnlyInPersistenceAdapter = noClasses().that().resideOutsideOfPackage(OUTBOUND_PERSISTENCE)
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "java.sql..", "javax.sql..", "org.postgresql..", "com.zaxxer..", "org.flywaydb..");
+
+    @ArchTest
+    static final ArchRule securityLibraryOnlyInSecurityAdapter = noClasses().that().resideOutsideOfPackage(OUTBOUND_SECURITY)
+            .should().dependOnClassesThat().resideInAPackage("de.oopexpert.security..");
+
+    // ---------------------------------------------------------------- Ports (K2)
+
+    /** Das Wurzelpackage enthaelt nur Ports: konkrete Vertragsklassen mit {@code @Injectable(profiles = "port")}. */
+    @ArchTest
+    static final ArchRule rootPackageContainsOnlyPorts = classes().that().resideInAPackage(ROOT)
+            .should(bePortClasses());
+
+    // ---------------------------------------------------------------- oopdi-Regeln (K1)
+
+    @ArchTest
+    static final ArchRule managedClassesAreNotFinal = classes().that().areAnnotatedWith(Injectable.class)
+            .should().notHaveModifier(JavaModifier.FINAL);
+
+    @ArchTest
+    static final ArchRule managedClassesHaveExactlyOneConstructor = classes().that().areAnnotatedWith(Injectable.class)
+            .should(haveExactlyOneConstructor());
+
+    @ArchTest
+    static final ArchRule managedClassesUseGlobalScopeOnly = classes().that().areAnnotatedWith(Injectable.class)
+            .should(haveGlobalScope());
+
+    @ArchTest
+    static final ArchRule noFieldInjection = fields().should().notBeAnnotatedWith(InjectInstance.class)
+            .andShould().notBeAnnotatedWith(InjectSet.class);
+
+    /** Verwaltete Klassen werden nie mit {@code new} gebaut; ausgenommen ist der implizite {@code super()}-Aufruf in Unterklassen. */
+    @ArchTest
+    static final ArchRule noNewOfManagedClasses = noClasses().should().callConstructorWhere(
+            new DescribedPredicate<JavaConstructorCall>("the target is a managed class (not a super constructor call)") {
+                @Override
+                public boolean test(JavaConstructorCall call) {
+                    return call.getTargetOwner().isAnnotatedWith(Injectable.class)
+                            && !call.getOriginOwner().isAssignableTo(call.getTargetOwner().getName());
+                }
+            });
+
+    // ---------------------------------------------------------------- Bedingungen
+
+    private static ArchCondition<JavaClass> bePortClasses() {
+        return new ArchCondition<>("be a concrete @Injectable(profiles = \"port\") class") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                boolean isPort = javaClass.isAnnotatedWith(Injectable.class)
+                        && !javaClass.getModifiers().contains(JavaModifier.ABSTRACT)
+                        && Arrays.equals(javaClass.getAnnotationOfType(Injectable.class).profiles(), new String[] {"port"});
+                if (!isPort) {
+                    events.add(SimpleConditionEvent.violated(javaClass,
+                            javaClass.getName() + " liegt im Wurzelpackage, ist aber kein Port"));
+                }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> haveExactlyOneConstructor() {
+        return new ArchCondition<>("have exactly one constructor") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                int count = javaClass.getConstructors().size();
+                if (count != 1) {
+                    events.add(SimpleConditionEvent.violated(javaClass,
+                            javaClass.getName() + " hat " + count + " Konstruktoren"));
+                }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> haveGlobalScope() {
+        return new ArchCondition<>("use Scope.GLOBAL") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                Scope scope = javaClass.getAnnotationOfType(Injectable.class).scope();
+                if (scope != Scope.GLOBAL) {
+                    events.add(SimpleConditionEvent.violated(javaClass,
+                            javaClass.getName() + " verwendet Scope " + scope));
+                }
+            }
+        };
+    }
+}

@@ -1,0 +1,56 @@
+package de.oopexpert.checkit.adapters.inbound.http;
+
+import de.oopexpert.checkit.application.HealthService;
+import de.oopexpert.checkit.domain.ComponentState;
+import de.oopexpert.checkit.domain.Overall;
+import de.oopexpert.checkit.domain.StatusReport;
+import de.oopexpert.oopdi.annotation.Injectable;
+import io.javalin.http.Context;
+import java.util.Locale;
+
+/**
+ * {@code GET /api/health}: anonym, nur Statuswerte. 200 bei Gesamtstatus ok, sonst 503; der Koerper ist in beiden Faellen
+ * gleich aufgebaut ({@code {"status":"ok|error","components":{"backend":"ok|unreachable","database":"ok|unreachable"}}}).
+ */
+@Injectable
+public class HealthController {
+
+    public static final String PATH = "/api/health";
+    static final String CONTENT_TYPE = "application/json; charset=utf-8";
+
+    private final HealthService healthService;
+    private final JsonSupport json;
+
+    public HealthController(HealthService healthService, JsonSupport json) {
+        this.healthService = healthService;
+        this.json = json;
+    }
+
+    public void health(Context ctx) {
+        StatusReport report = healthService.check();
+        ctx.status(report.isOk() ? 200 : 503);
+        ctx.contentType(CONTENT_TYPE);
+        ctx.result(json.write(HealthResponse.from(report)));
+    }
+
+    /** Antwortkoerper laut Statusvertrag; keine weiteren Felder. */
+    public record HealthResponse(String status, Components components) {
+
+        public record Components(String backend, String database) {
+        }
+
+        static HealthResponse from(StatusReport report) {
+            return new HealthResponse(
+                    lower(report.overall()),
+                    new Components(lower(report.backend()), lower(report.database())));
+        }
+
+        private static String lower(Overall overall) {
+            return overall.name().toLowerCase(Locale.ROOT);
+        }
+
+        private static String lower(ComponentState state) {
+            return state.name().toLowerCase(Locale.ROOT);
+        }
+    }
+}

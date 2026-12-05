@@ -1,0 +1,76 @@
+package de.oopexpert.checkit.adapters.outbound.persistence;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import de.oopexpert.checkit.support.SharedPostgres;
+import de.oopexpert.checkit.support.TestApplication;
+import de.oopexpert.checkit.support.TestDatabase;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/** AC6: Migration beim Start in leerer Datenbank, in der Historie sichtbar, bei erneutem Start nicht wiederholt. */
+@Tag("integration")
+class FlywayMigrationsIT {
+
+    /** Flyway wandelt den Unterstrich der Beschreibung in ein Leerzeichen. */
+    private static final String V1 = "1:app metadata:true";
+
+    @Test
+    void firstStartAppliesV1AndSecondStartAppliesNothing() throws SQLException {
+        TestDatabase database = SharedPostgres.newDatabase();
+        assertEquals(List.of(), publicTables(database));
+
+        try (TestApplication first = TestApplication.started(settings(database))) {
+            assertEquals(List.of(V1), history(database));
+            assertEquals(List.of("schema.origin=checkit"), metadata(database));
+        }
+
+        try (TestApplication second = TestApplication.started(settings(database))) {
+            assertEquals(List.of(V1), history(database), "keine zweite Anwendung von V1");
+            assertEquals(List.of("schema.origin=checkit"), metadata(database), "keine doppelte Zeile");
+        }
+        assertEquals(List.of("app_metadata", "flyway_schema_history"), publicTables(database));
+    }
+
+    private static java.util.Map<String, String> settings(TestDatabase database) {
+        return TestApplication.settingsFor(database.jdbcUrl(), database.user(), database.password());
+    }
+
+    private static List<String> publicTables(TestDatabase database) throws SQLException {
+        return query(database, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1",
+                rs -> rs.getString(1));
+    }
+
+    private static List<String> history(TestDatabase database) throws SQLException {
+        return query(database, "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank",
+                rs -> rs.getString(1) + ":" + rs.getString(2) + ":" + rs.getBoolean(3));
+    }
+
+    private static List<String> metadata(TestDatabase database) throws SQLException {
+        return query(database, "SELECT key, value FROM app_metadata ORDER BY key",
+                rs -> rs.getString(1) + "=" + rs.getString(2));
+    }
+
+    private interface RowMapper {
+        String map(ResultSet resultSet) throws SQLException;
+    }
+
+    private static List<String> query(TestDatabase database, String sql, RowMapper mapper) throws SQLException {
+        List<String> rows = new ArrayList<>();
+        try (Connection connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery(sql)) {
+            while (resultSet.next()) {
+                rows.add(mapper.map(resultSet));
+            }
+        }
+        return rows;
+    }
+}

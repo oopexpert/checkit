@@ -1,0 +1,57 @@
+package de.oopexpert.checkit.adapters.outbound.persistence;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/** AC6 (Dateisystem): das Anwendungsschema beruehrt nie die Tabellen der Sicherheitsbibliothek (Architektur 3.5, ADR-05). */
+class MigrationRulesTest {
+
+    private static final Path MIGRATIONS = Path.of("src", "main", "resources", "db", "migration");
+    private static final Pattern FILE_NAME = Pattern.compile("V\\d+__[a-z0-9_]+\\.sql");
+    private static final List<String> FORBIDDEN_PREFIXES = List.of("sec_", "security_", "flyway_");
+
+    @Test
+    void firstMigrationExistsAndFollowsNamingConvention() throws IOException {
+        List<String> names = migrationFileNames();
+
+        assertTrue(names.contains("V1__app_metadata.sql"), names.toString());
+        names.forEach(name -> assertTrue(FILE_NAME.matcher(name).matches(), "Dateiname: " + name));
+    }
+
+    @Test
+    void noMigrationMentionsLibraryOrFlywayTables() throws IOException {
+        for (Path file : migrationFiles()) {
+            String sql = Files.readString(file).toLowerCase(Locale.ROOT);
+            for (String prefix : FORBIDDEN_PREFIXES) {
+                assertFalse(sql.contains(prefix), file.getFileName() + " enthaelt '" + prefix + "'");
+            }
+        }
+    }
+
+    @Test
+    void migrationNumbersAreUnique() throws IOException {
+        List<String> versions = migrationFileNames().stream().map(name -> name.substring(0, name.indexOf("__"))).toList();
+
+        assertEquals(versions.size(), versions.stream().distinct().count());
+    }
+
+    private static List<String> migrationFileNames() throws IOException {
+        return migrationFiles().stream().map(path -> path.getFileName().toString()).toList();
+    }
+
+    private static List<Path> migrationFiles() throws IOException {
+        try (Stream<Path> files = Files.list(MIGRATIONS)) {
+            return files.filter(path -> path.toString().endsWith(".sql")).sorted().toList();
+        }
+    }
+}
