@@ -26,10 +26,11 @@ describe('UsersPage', () => {
     expect(await screen.findByText('2 Benutzer')).toBeInTheDocument();
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Anmeldename' })).toBeInTheDocument();
-    expect(screen.getByText('admin')).toHaveTextContent('(Sie)');
+    expect(screen.getByRole('cell', { name: 'admin (Sie)' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Benutzer' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Benutzerliste/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Benutzer anlegen' })).toHaveAttribute('href', '/users/new');
+    expect(screen.getByRole('link', { name: 'anna' })).toHaveAttribute('href', '/users/anna');
   });
 
   it('sagt Laden, Fehler und Leerzustand an und bietet erneuten Versuch', async () => {
@@ -42,12 +43,12 @@ describe('UsersPage', () => {
     expect(await screen.findByText('Es sind noch keine Benutzer vorhanden.')).toBeInTheDocument();
   });
 
-  it('markiert Neuanlage mit Text und fokussiert den Listeneintrag auch bei langem Anmeldenamen', async () => {
+  it('markiert Neuanlage mit Text und fokussiert die Seitenüberschrift auch bei langem Anmeldenamen', async () => {
     const username = 'a'.repeat(200);
     vi.mocked(fetchUsers).mockResolvedValue({ users: [{ username, passwordChangeRequired: true, self: false }] });
     renderPage({ newlyCreated: username });
     expect(await screen.findByText('Neu angelegt')).toBeInTheDocument();
-    expect(screen.getByText(username).closest('tr')).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Benutzer' })).toHaveFocus();
     expect(screen.getByText(username).closest('td')).toBeInTheDocument();
   });
 
@@ -57,5 +58,6 @@ describe('UsersPage', () => {
     await screen.findByText('Neu angelegt');
     expect(screen.getByRole('cell')).toHaveTextContent('anna Neu angelegt');
     expect(screen.getByRole('cell', { name: 'anna Neu angelegt' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'anna' })).toHaveAttribute('href', '/users/anna');
   });
 });

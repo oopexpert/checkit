@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { logout } from '../api/auth';
@@ -12,7 +12,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { state, expireSession, clearSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { pending, submit } = useSubmit();
+  const logoutButtonRef = useRef<HTMLButtonElement>(null);
+  const { pending, submit } = useSubmit(logoutButtonRef);
   const [error, setError] = useState<string>();
 
   if (state.status !== 'authenticated') return null;
@@ -49,7 +50,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         </>}
         <div className="app-account">
           <span>{t('auth.start.signedInAs', { username: state.user.username })}</span>
-          <button type="button" className="button button--secondary" disabled={pending} onClick={() => void signOut()}>
+          <button ref={logoutButtonRef} type="button" className="button button--secondary" disabled={pending} onClick={() => void signOut()}>
             {t('app.logout')}
           </button>
           {error && <ErrorNotice code={error} />}

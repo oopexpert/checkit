@@ -10,6 +10,14 @@ export function fetchUsers(): Promise<{ users: UserSummary[] }> {
   return getJson('/api/users');
 }
 
+export function getUser(username: string): Promise<UserSummary> {
+  return getJson(`/api/users/${encodeURIComponent(username)}`);
+}
+
+export function resetPassword(username: string, newInitialPassword: string): Promise<void> {
+  return postJson(`/api/users/${encodeURIComponent(username)}/password-reset`, { newInitialPassword });
+}
+
 export function createUser(username: string, initialPassword: string): Promise<{ username: string; passwordChangeRequired: boolean }> {
   return postJson('/api/users', { username, initialPassword });
 }

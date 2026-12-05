@@ -31,7 +31,6 @@ function fieldError(code: string, params: Record<string, string | number> | unde
 export function UserCreatePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { pending, submit } = useSubmit();
   const [username, setUsername] = useState('');
   const [initialPassword, setInitialPassword] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -41,7 +40,9 @@ export function UserCreatePage() {
   const [formError, setFormError] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLAnchorElement>(null);
+  const { pending, submit } = useSubmit(submitButtonRef);
   const allowNavigation = useRef(false);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !pending
     && !allowNavigation.current && currentLocation.pathname !== nextLocation.pathname);
@@ -121,7 +122,7 @@ export function UserCreatePage() {
       <p className="form-hint">{t('users.firstLoginHint')}</p>
       {formError && <ErrorNotice code="GENERIC" />}
       <div className="user-form__actions">
-        <button className="button" type="submit" disabled={pending}>{pending ? t('users.pending') : t('users.create')}</button>
+        <button ref={submitButtonRef} className="button" type="submit" disabled={pending}>{pending ? t('users.pending') : t('users.create')}</button>
         <Link ref={cancelRef} className="button button--secondary" to="/users">{t('users.cancel')}</Link>
       </div>
     </form>

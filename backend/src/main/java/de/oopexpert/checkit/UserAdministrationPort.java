@@ -15,5 +15,6 @@ public class UserAdministrationPort {
     public Optional<User> find(String username) { throw new UnsupportedOperationException(); }
     public User create(String username, String initialPassword) { throw new UnsupportedOperationException(); }
     public void requirePasswordChange(String username, String initialPassword) { throw new UnsupportedOperationException(); }
+    public void resetPassword(String username, String newInitialPassword) { throw new UnsupportedOperationException(); }
     public void delete(String username) { throw new UnsupportedOperationException(); }
 }

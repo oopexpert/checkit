@@ -21,12 +21,13 @@ function fieldMessage(code: string, params: Record<string, string | number> | un
   return t(keys[code as keyof typeof keys] ?? 'auth.password.genericFieldError', params ?? {});
 }
 
-export function ChangePasswordForm({ onSuccess, showSuccess = false }: { onSuccess: () => void; showSuccess?: boolean }) {
+export function ChangePasswordForm({ onSuccess, showSuccess = false }: { onSuccess: () => void | Promise<void>; showSuccess?: boolean }) {
   const { t } = useTranslation();
-  const { pending, submit } = useSubmit();
   const currentRef = useRef<HTMLInputElement>(null);
   const newRef = useRef<HTMLInputElement>(null);
   const repeatRef = useRef<HTMLInputElement>(null);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
+  const { pending, submit } = useSubmit(submitButtonRef);
   const [values, setValues] = useState<Record<PasswordField, string>>({ currentPassword: '', newPassword: '', repeatPassword: '' });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
@@ -78,7 +79,7 @@ export function ChangePasswordForm({ onSuccess, showSuccess = false }: { onSucce
       try {
         await changePassword(values.currentPassword, values.newPassword);
         setValues({ currentPassword: '', newPassword: '', repeatPassword: '' });
-        onSuccess();
+        await onSuccess();
         if (showSuccess) setSuccess(true);
       } catch (reason) {
         setValues({ currentPassword: '', newPassword: '', repeatPassword: '' });
@@ -130,7 +131,7 @@ export function ChangePasswordForm({ onSuccess, showSuccess = false }: { onSucce
       </div>
       {formError && <ErrorNotice code={formError} id="password-form-error" />}
       <div className="password-form__actions">
-        <button className="button" type="submit" disabled={pending}>{pending ? t('auth.password.pending') : t('auth.password.submit')}</button>
+        <button ref={submitButtonRef} className="button" type="submit" disabled={pending}>{pending ? t('auth.password.pending') : t('auth.password.submit')}</button>
         {showSuccess && <p className="password-success" role="status" aria-live="polite">{success ? t('auth.password.success') : ''}</p>}
       </div>
       <p className="visually-hidden" role="status" aria-live="polite">{pending ? t('auth.password.pending') : ''}</p>

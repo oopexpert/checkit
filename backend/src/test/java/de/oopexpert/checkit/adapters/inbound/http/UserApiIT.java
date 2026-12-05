@@ -47,7 +47,10 @@ class UserApiIT {
             assertEquals(200, list.statusCode());
             assertTrue(list.body().indexOf("anna") < list.body().indexOf("security_admin"));
             assertTrue(list.body().contains("\"self\":true"));
-            assertEquals(200, get(app.httpPort(), "/api/users/anna", admin).statusCode());
+            HttpResponse<String> detail = get(app.httpPort(), "/api/users/anna", admin);
+            assertTrue(detail.body().contains("\"self\":false"));
+            HttpResponse<String> ownDetail = get(app.httpPort(), "/api/users/security_admin", admin);
+            assertTrue(ownDetail.body().contains("\"self\":true"));
             HttpResponse<String> missing = get(app.httpPort(), "/api/users/no-such-user", admin);
             assertEquals(404, missing.statusCode());
             assertTrue(missing.body().contains("USER_NOT_FOUND"), missing.body());
@@ -77,6 +80,36 @@ class UserApiIT {
             assertTrue(firstLoginRestriction.body().contains("PASSWORD_CHANGE_REQUIRED"));
             assertEquals(204, changePassword(app.httpPort(), basic, INITIAL, CHANGED).statusCode());
             basic = login(app.httpPort(), "anna", CHANGED, null);
+            HttpResponse<String> reset = post(app.httpPort(), "/api/users/anna/password-reset", admin,
+                    "{\"newInitialPassword\":\"Reset-User-Password-5\"}");
+            assertEquals(204, reset.statusCode(), reset.body());
+            assertFalse(reset.body().contains("Reset-User-Password-5"));
+            assertEquals(401, get(app.httpPort(), "/api/users", basic).statusCode());
+            assertEquals(401, loginStatus(app.httpPort(), "anna", CHANGED));
+            Session resetLogin = login(app.httpPort(), "anna", "Reset-User-Password-5", null);
+            HttpResponse<String> requiredChange = get(app.httpPort(), "/api/users", resetLogin);
+            assertEquals(403, requiredChange.statusCode());
+            assertTrue(requiredChange.body().contains("PASSWORD_CHANGE_REQUIRED"));
+            assertEquals(204, changePassword(app.httpPort(), resetLogin, "Reset-User-Password-5", CHANGED).statusCode());
+            basic = login(app.httpPort(), "anna", CHANGED, null);
+            HttpResponse<String> invalidReset = post(app.httpPort(), "/api/users/anna/password-reset", admin,
+                    "{\"newInitialPassword\":\"short\"}");
+            assertEquals(422, invalidReset.statusCode());
+            assertTrue(invalidReset.body().contains("newInitialPassword"));
+            HttpResponse<String> ownReset = post(app.httpPort(), "/api/users/security_admin/password-reset", admin,
+                    "{\"newInitialPassword\":\"Never-Logged-Password-7\"}");
+            assertEquals(409, ownReset.statusCode());
+            assertTrue(ownReset.body().contains("OWN_ACCOUNT_PROTECTED"));
+            HttpResponse<String> missingReset = post(app.httpPort(), "/api/users/missing/password-reset", admin,
+                    "{\"newInitialPassword\":\"Valid-Initial-Password-8\"}");
+            assertEquals(404, missingReset.statusCode());
+            assertEquals(403, post(app.httpPort(), "/api/users/anna/password-reset", basic,
+                    "{\"newInitialPassword\":\"Valid-Initial-Password-8\"}").statusCode());
+            Session anonymousReset = anonymousSession(app.httpPort());
+            assertEquals(401, post(app.httpPort(), "/api/users/anna/password-reset", anonymousReset,
+                    "{\"newInitialPassword\":\"Valid-Initial-Password-8\"}").statusCode());
+            assertFalse(logs.text().contains("Reset-User-Password-5"));
+            assertFalse(logs.text().contains("Never-Logged-Password-7"));
             assertEquals(403, get(app.httpPort(), "/api/users", basic).statusCode());
             assertEquals(403, get(app.httpPort(), "/api/users/security_admin", basic).statusCode());
             assertEquals(403, post(app.httpPort(), "/api/users", basic,
@@ -87,6 +120,15 @@ class UserApiIT {
     private static HttpResponse<String> changePassword(int port, Session session, String oldPassword, String newPassword) throws Exception {
         return send(port, "POST", AuthController.PASSWORD_PATH,
                 "{\"currentPassword\":\"" + oldPassword + "\",\"newPassword\":\"" + newPassword + "\"}", session);
+    }
+
+    private static int loginStatus(int port, String username, String password) throws Exception {
+        HttpResponse<String> csrfSession = send(port, "GET", AuthController.SESSION_PATH, null, null);
+        String csrfCookie = cookie(csrfSession, "checkit_csrf");
+        String csrfToken = csrfSession.body().split("\"csrfToken\":\"")[1].split("\"")[0];
+        return send(port, "POST", AuthController.LOGIN_PATH,
+                "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}",
+                new Session(csrfCookie, csrfToken, null)).statusCode();
     }
 
     private static Session login(int port, String username, String password, String oldCsrfCookie) throws Exception {

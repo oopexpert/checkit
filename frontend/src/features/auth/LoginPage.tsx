@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { RequireAnonymous, safeReturnPath } from '../../auth/guards';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useSubmit } from '../../hooks/useSubmit';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -15,9 +16,10 @@ export function LoginPage() {
   const navigate = useNavigate();
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
+  const { pending, submit: runSubmit } = useSubmit(submitButtonRef);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [pending, setPending] = useState(false);
   const [usernameError, setUsernameError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [formError, setFormError] = useState('');
@@ -53,25 +55,24 @@ export function LoginPage() {
       return;
     }
 
-    setPending(true);
-    try {
-      const result = await login(username, password);
-      authenticate(result.user);
-      const from = typeof location.state === 'object' && location.state !== null && 'from' in location.state
-        ? location.state.from
-        : undefined;
-      navigate(result.user.passwordChangeRequired ? '/password' : safeReturnPath(from), { replace: true });
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'LOGIN_FAILED') {
-        setPassword('');
-        setFormError(t('auth.login.failed'));
-        passwordRef.current?.focus();
-      } else {
-        setFormError(error instanceof ApiError ? messageForApiError(error) : t('auth.login.systemError'));
+    await runSubmit(async () => {
+      try {
+        const result = await login(username, password);
+        authenticate(result.user);
+        const from = typeof location.state === 'object' && location.state !== null && 'from' in location.state
+          ? location.state.from
+          : undefined;
+        navigate(result.user.passwordChangeRequired ? '/password' : safeReturnPath(from), { replace: true });
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'LOGIN_FAILED') {
+          setPassword('');
+          setFormError(t('auth.login.failed'));
+          passwordRef.current?.focus();
+        } else {
+          setFormError(error instanceof ApiError ? messageForApiError(error) : t('auth.login.systemError'));
+        }
       }
-    } finally {
-      setPending(false);
-    }
+    });
   };
 
   return (
@@ -118,7 +119,7 @@ export function LoginPage() {
             {passwordError && <p className="field-error" id="password-error">{passwordError}</p>}
           </div>
           {formError && <p className="form-error" role="alert" id="login-error">{formError}</p>}
-          <button className="button" type="submit" disabled={pending} aria-describedby={formError ? 'login-error' : undefined}>
+          <button ref={submitButtonRef} className="button" type="submit" disabled={pending} aria-describedby={formError ? 'login-error' : undefined}>
             {pending ? t('auth.login.pending') : t('auth.login.submit')}
           </button>
           <p className="visually-hidden" role="status" aria-live="polite">

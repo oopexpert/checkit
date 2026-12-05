@@ -12,7 +12,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-1.2 | Abmelden, Anwendungsrahmen und Sitzungs-/Fehlerverhalten | E1 Login & Benutzerverwaltung | Done | [US-1.2](../workflow/E1-login-benutzer/US-1.2-abmelden-rahmen-fehlerverhalten.md) |
 | US-1.3 | Passwort ändern (Pflicht beim Erstlogin, freiwillig unter „Mein Konto") | E1 Login & Benutzerverwaltung | Done | [US-1.3](../workflow/E1-login-benutzer/US-1.3-passwort-aendern-erstlogin.md) |
 | US-1.4 | Benutzerliste und Benutzer anlegen | E1 Login & Benutzerverwaltung | Done | [US-1.4](../workflow/E1-login-benutzer/US-1.4-benutzerliste-anlegen.md) |
-| US-1.5 | Benutzer-Passwort zurücksetzen | E1 Login & Benutzerverwaltung | Ready | [US-1.5](../workflow/E1-login-benutzer/US-1.5-passwort-zuruecksetzen.md) |
+| US-1.5 | Benutzer-Passwort zurücksetzen | E1 Login & Benutzerverwaltung | Done | [US-1.5](../workflow/E1-login-benutzer/US-1.5-passwort-zuruecksetzen.md) |
 | US-1.6 | Benutzer löschen | E1 Login & Benutzerverwaltung | Ready | [US-1.6](../workflow/E1-login-benutzer/US-1.6-benutzer-loeschen.md) |
 | US-1.7 | Benutzer sperren und entsperren | Backlog (E1-Folge, benötigt Erweiterung von oopsecurity um administrative Sperre) | Draft | [US-1.7](../workflow/E1-login-benutzer/US-1.7-benutzer-sperren-entsperren.md) |
 

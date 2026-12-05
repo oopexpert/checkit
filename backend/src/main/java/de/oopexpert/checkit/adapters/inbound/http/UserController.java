@@ -26,7 +26,22 @@ public class UserController {
         try {
             var user = users.find(context.pathParam("username"));
             context.contentType("application/json; charset=utf-8").result(json.write(
-                    Map.of("username", user.username(), "passwordChangeRequired", user.passwordChangeRequired())));
+                    Map.of("username", user.username(), "passwordChangeRequired", user.passwordChangeRequired(), "self", user.self())));
+        } catch (de.oopexpert.checkit.domain.NotFoundException missing) {
+            throw new HttpProblemException(404, "USER_NOT_FOUND");
+        }
+    }
+
+    public void resetPassword(Context context) {
+        users.requireUserManager();
+        csrf.requireValid(context);
+        PasswordResetRequest request;
+        try { request = context.bodyAsClass(PasswordResetRequest.class); }
+        catch (RuntimeException error) { throw new HttpProblemException(400, "BAD_REQUEST"); }
+        if (request == null) throw new HttpProblemException(400, "BAD_REQUEST");
+        try {
+            users.resetPassword(context.pathParam("username"), request.newInitialPassword());
+            context.status(204);
         } catch (de.oopexpert.checkit.domain.NotFoundException missing) {
             throw new HttpProblemException(404, "USER_NOT_FOUND");
         }
@@ -46,4 +61,5 @@ public class UserController {
     }
 
     public record UserRequest(String username, String initialPassword) { }
+    public record PasswordResetRequest(String newInitialPassword) { }
 }

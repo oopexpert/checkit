@@ -8,6 +8,7 @@ import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
 import { UserCreatePage } from './UserCreatePage';
 import { UsersPage } from './UsersPage';
+import { PageHeading } from '../../components/PageHeading';
 
 vi.mock('../../components/AppFrame', () => ({ AppFrame: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../api/users', async (importOriginal) => {
@@ -22,7 +23,7 @@ function renderPage(fetchMock: ReturnType<typeof vi.fn>) {
   vi.stubGlobal('fetch', fetchMock);
   const router = createMemoryRouter([
     { path: '/users/new', element: <UserCreatePage /> },
-    { path: '/users', element: <h1>Benutzer</h1> },
+    { path: '/users', element: <PageHeading focusOnMount>Benutzer</PageHeading> },
   ], { initialEntries: ['/users/new'] });
   return { router, ...renderWithI18n(<RouterProvider router={router} />) };
 }
@@ -83,7 +84,7 @@ describe('UserCreatePage', () => {
     expect(screen.getByRole('link', { name: 'Abbrechen' })).toHaveFocus();
   });
 
-  it('verwendet den normalisierten Benutzernamen aus der Serverantwort für die Markierung', async () => {
+  it('verwendet den normalisierten Benutzernamen für die Markierung und fokussiert die Zielüberschrift', async () => {
     vi.mocked(fetchUsers).mockResolvedValue({ users: [{ username: 'erna', passwordChangeRequired: true, self: false }] });
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(policies), { status: 200 }))
@@ -102,7 +103,7 @@ describe('UserCreatePage', () => {
     await waitFor(() => expect(router.state.location.state).toEqual({ newlyCreated: 'erna' }));
     expect(router.state.location.pathname).toBe('/users');
     expect(await screen.findByText('Neu angelegt')).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: 'erna Neu angelegt' }).closest('tr')).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Benutzer' })).toHaveFocus();
   });
 
   it('verhindert Doppelsendungen', async () => {

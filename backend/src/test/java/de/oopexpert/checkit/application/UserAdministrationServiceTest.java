@@ -49,6 +49,41 @@ class UserAdministrationServiceTest {
         assertEquals("USERNAME_TAKEN", error.fieldErrors().getFirst().code());
     }
 
+    @Test void checksPermissionBeforeUserLookupOrPasswordValidation() {
+        var users = new RecordingUsers();
+        var error = assertThrows(AccessDeniedException.class,
+                () -> new UserAdministrationService(users, new RecordingAuth(false)).resetPassword("missing", "short"));
+        assertEquals("FORBIDDEN", error.getMessage());
+        assertEquals(0, users.calls);
+    }
+
+    @Test void protectsOwnAccountBeforeLookupAndValidation() {
+        var users = new RecordingUsers(); users.rows.add(new User("anna", false));
+        assertThrows(OwnAccountProtectedException.class,
+                () -> new UserAdministrationService(users, new AuthenticationPort() {
+                    @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("anna", false, true); }
+                }).resetPassword(" ANNA ", "short"));
+        assertEquals(0, users.calls);
+    }
+
+    @Test void reportsMissingUserBeforeValidatingPassword() {
+        var users = new RecordingUsers();
+        assertEquals("USER_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> new UserAdministrationService(users, new RecordingAuth(true)).resetPassword("missing", "short")).code());
+        assertEquals(1, users.calls);
+    }
+
+    @Test void validatesPasswordThenUpdatesAndRevokesInOrder() {
+        var users = new RecordingUsers(); users.rows.add(new User("other", false));
+        var service = new UserAdministrationService(users, new RecordingAuth(true));
+        var invalid = assertThrows(ValidationException.class, () -> service.resetPassword("other", "short"));
+        assertEquals("newInitialPassword", invalid.fieldErrors().getFirst().field());
+        assertEquals(List.of("find:other"), users.events);
+        users.events.clear();
+        service.resetPassword("other", "New-Initial-Password-1");
+        assertEquals(List.of("find:other", "reset:other"), users.events);
+    }
+
     private static class RecordingAuth extends AuthenticationPort {
         private final boolean manager;
         RecordingAuth(boolean manager) { this.manager = manager; }
@@ -57,9 +92,10 @@ class UserAdministrationServiceTest {
     private static class RecordingUsers extends UserAdministrationPort {
         final List<User> rows = new ArrayList<>(); final List<String> events = new ArrayList<>(); int calls; boolean failUpdate;
         @Override public List<User> list() { calls++; return List.copyOf(rows); }
-        @Override public Optional<User> find(String name) { calls++; return rows.stream().filter(user -> user.username().equals(name)).findFirst(); }
-        @Override public User create(String name, String password) { calls++; events.add("create:" + name); if (find(name).isPresent()) throw new AlreadyExistsException("USER_ALREADY_EXISTS"); User u = new User(name, false); rows.add(u); return u; }
+        @Override public Optional<User> find(String name) { calls++; events.add("find:" + name); return rows.stream().filter(user -> user.username().equals(name)).findFirst(); }
+        @Override public User create(String name, String password) { calls++; events.add("create:" + name); if (rows.stream().anyMatch(user -> user.username().equals(name))) throw new AlreadyExistsException("USER_ALREADY_EXISTS"); User u = new User(name, false); rows.add(u); return u; }
         @Override public void requirePasswordChange(String name, String password) { calls++; events.add("require:" + name); if (failUpdate) throw new IllegalStateException("update failure"); rows.replaceAll(u -> u.username().equals(name) ? new User(name, true) : u); }
+        @Override public void resetPassword(String name, String password) { calls++; events.add("reset:" + name); }
         @Override public void delete(String name) { calls++; events.add("delete:" + name); rows.removeIf(u -> u.username().equals(name)); }
     }
 }

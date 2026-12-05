@@ -19,7 +19,7 @@ export function PasswordPage() {
   return <AppFrame><section className="page">
     <PageHeading focusOnMount>{t('auth.password.heading')}</PageHeading>
     <p className="form-hint password-explanation">{t('auth.password.requiredExplanation')}</p>
-    <ChangePasswordForm onSuccess={() => void changed()} />
+    <ChangePasswordForm onSuccess={changed} />
   </section></AppFrame>;
 }
 

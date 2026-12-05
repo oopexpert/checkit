@@ -21,6 +21,7 @@ function renderRoutes(initialEntries: string[], authenticated = false, passwordC
     { path: '/private', element: <RequireAuth><RequirePasswordChanged><h1>Privat</h1></RequirePasswordChanged></RequireAuth> },
     { path: '/password', element: <RequireAuth><RequirePasswordChange><h1>Passwort</h1></RequirePasswordChange></RequireAuth> },
     { path: '/users', element: <RequireAuth><RequirePasswordChanged><RequirePermission permission="manageUsers"><h1>Benutzerverwaltung</h1></RequirePermission></RequirePasswordChanged></RequireAuth> },
+    { path: '/users/:username', element: <RequireAuth><RequirePasswordChanged><RequirePermission permission="manageUsers"><h1>Benutzerdetail</h1></RequirePermission></RequirePasswordChanged></RequireAuth> },
     { path: '/login', element: <RequireAnonymous><h1>Login</h1></RequireAnonymous> },
   ], { initialEntries });
   render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}>
@@ -62,6 +63,12 @@ describe('Routenschutz', () => {
     const router = renderRoutes(['/users'], true, false, false);
     await screen.findByRole('heading', { name: 'Keine Berechtigung' });
     expect(router.state.location.pathname).toBe('/users');
+  });
+
+  it('schützt auch /users/:username vor Benutzern ohne manageUsers', async () => {
+    const router = renderRoutes(['/users/anna'], true, false, false);
+    await screen.findByRole('heading', { name: 'Keine Berechtigung' });
+    expect(router.state.location.pathname).toBe('/users/anna');
   });
 
   it('leitet einen ausstehenden Passwortwechsel von /users nach /password um', async () => {

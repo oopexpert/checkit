@@ -5,6 +5,7 @@ import de.oopexpert.checkit.UserAdministrationPort;
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.AlreadyExistsException;
 import de.oopexpert.checkit.domain.PasswordPolicy;
+import de.oopexpert.checkit.domain.OwnAccountProtectedException;
 import de.oopexpert.checkit.domain.User;
 import de.oopexpert.checkit.domain.Username;
 import de.oopexpert.checkit.domain.Validation;
@@ -39,6 +40,17 @@ public class UserAdministrationService {
         requireUserManager();
         return users.find(Username.normalize(username)).map(user -> view(user, authentication.currentUser().username()))
                 .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+    }
+
+    public void resetPassword(String rawUsername, String newInitialPassword) {
+        requireUserManager();
+        String username = Username.normalize(rawUsername);
+        if (username.equals(authentication.currentUser().username())) throw new OwnAccountProtectedException();
+        users.find(username).orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+        Validation validation = new Validation();
+        new PasswordPolicy().validate(newInitialPassword, "newInitialPassword", validation);
+        validation.throwIfInvalid();
+        users.resetPassword(username, newInitialPassword);
     }
 
     public UserView create(String rawUsername, String initialPassword) {

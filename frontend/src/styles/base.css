@@ -126,6 +126,10 @@ body {
 .users-new { display: inline-block; margin-inline-start: var(--space-3); color: var(--color-status-ok); font-weight: var(--font-weight-action); }
 .users-self { white-space: nowrap; }
 .user-form { display: grid; gap: var(--space-6); width: 100%; max-width: var(--form-max-width); }
+.user-detail-status { margin: 0 0 var(--space-6); }
+.user-detail-back { display: inline-block; margin: 0 0 var(--space-4); }
+.user-detail-password h2 { margin: 0 0 var(--space-4); font-size: var(--font-size-body); font-weight: var(--font-weight-action); }
+.user-detail-password { margin-top: var(--space-6); }
 .user-form__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .user-form__actions .button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .dialog-backdrop { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: var(--space-4); background: var(--color-overlay); }

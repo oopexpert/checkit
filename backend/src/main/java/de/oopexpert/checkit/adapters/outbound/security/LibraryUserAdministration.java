@@ -5,6 +5,7 @@ import de.oopexpert.checkit.domain.User;
 import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.ports.inbound.command.CreateUserCommand;
 import de.oopexpert.security.ports.inbound.command.UpdateUserCommand;
+import de.oopexpert.security.ports.inbound.command.RevokeUserCliSessionsCommand;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,6 +40,16 @@ public class LibraryUserAdministration extends UserAdministrationPort {
                     .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
             security.useCase().updateUser(new UpdateUserCommand(user.id(), username, initialPassword));
         } catch (RuntimeException failure) { throw translator.translate(failure); }
+    }
+
+    @Override public void resetPassword(String username, String newInitialPassword) {
+        try {
+            var user = security.useCase().getUsers().stream().filter(view -> view.name().equals(username)).findFirst()
+                    .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+            security.useCase().updateUser(new UpdateUserCommand(user.id(), username, newInitialPassword));
+            security.useCase().revokeUserCliSessions(new RevokeUserCliSessionsCommand(user.id()));
+        } catch (de.oopexpert.checkit.domain.NotFoundException missing) { throw missing; }
+        catch (RuntimeException failure) { throw translator.translate(failure); }
     }
 
     @Override public void delete(String username) {

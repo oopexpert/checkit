@@ -56,7 +56,7 @@ export function StatusPage() {
 
   return (
     <main className="page">
-      <PageHeading>{t('status.heading')}</PageHeading>
+      <PageHeading focusOnMount>{t('status.heading')}</PageHeading>
 
       <div className="status-actions">
         <button

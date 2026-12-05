@@ -20,6 +20,7 @@ public class FakeUserAdministration extends UserAdministrationPort {
     @Override public void requirePasswordChange(String username, String password) {
         replace(username, new User(username, true));
     }
+    @Override public void resetPassword(String username, String password) { replace(username, new User(username, true)); }
     @Override public void delete(String username) { users.removeIf(user -> user.username().equals(username)); }
     private void replace(String username, User replacement) {
         for (int index = 0; index < users.size(); index++) if (users.get(index).username().equals(username)) users.set(index, replacement);
