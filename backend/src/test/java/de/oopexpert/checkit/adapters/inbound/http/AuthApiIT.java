@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestApplication;
 import de.oopexpert.checkit.support.TestDatabase;
+import de.oopexpert.checkit.support.LogCapture;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -139,6 +140,79 @@ class AuthApiIT {
             assertTrue(stillAuthenticated.body().contains("\"authenticated\":true"));
             HttpResponse<String> readAgain = send(app.httpPort(), "GET", "/api/auth/session", null, cookies, null);
             assertEquals(sessionToken(stillAuthenticated.body()), sessionToken(readAgain.body()));
+        }
+    }
+
+    @Test void initialPasswordChangeIsAllowedAndKeepsTheCurrentSession() throws Exception {
+        TestDatabase database = SharedPostgres.newDatabase();
+        try (LogCapture logs = new LogCapture();
+                TestApplication app = TestApplication.started(TestApplication.settingsFor(database.jdbcUrl(), database.user(), database.password()))) {
+            HttpResponse<String> initialSession = send(app.httpPort(), "GET", "/api/auth/session", null, null, null);
+            HttpResponse<String> login = send(app.httpPort(), "POST", AuthController.LOGIN_PATH,
+                    "{\"username\":\"security_admin\",\"password\":\"" + PASSWORD + "\"}",
+                    csrfCookie(initialSession), sessionToken(initialSession.body()));
+            assertEquals(200, login.statusCode());
+            assertTrue(login.body().contains("\"passwordChangeRequired\":true"));
+            String cookies = cookie(login, "checkit_session") + "; " + cookie(login, "checkit_csrf");
+            String csrfToken = sessionToken(login.body());
+
+            HttpResponse<String> sessionDuringRequiredChange = send(app.httpPort(), "GET", AuthController.SESSION_PATH, null, cookies, null);
+            assertEquals(200, sessionDuringRequiredChange.statusCode());
+            assertTrue(sessionDuringRequiredChange.body().contains("\"passwordChangeRequired\":true"));
+            HttpResponse<String> logout = send(app.httpPort(), "POST", AuthController.LOGOUT_PATH, "{}", cookies, csrfToken);
+            assertEquals(200, logout.statusCode());
+
+            HttpResponse<String> anonymousSession = send(app.httpPort(), "GET", AuthController.SESSION_PATH, null,
+                    lastCookie(logout, "checkit_csrf"), null);
+            HttpResponse<String> relogin = send(app.httpPort(), "POST", AuthController.LOGIN_PATH,
+                    "{\"username\":\"security_admin\",\"password\":\"" + PASSWORD + "\"}",
+                    lastCookie(logout, "checkit_csrf"), sessionToken(anonymousSession.body()));
+            assertEquals(200, relogin.statusCode());
+            assertTrue(relogin.body().contains("\"passwordChangeRequired\":true"));
+            String activeCookies = cookie(relogin, "checkit_session") + "; " + cookie(relogin, "checkit_csrf");
+            String activeCsrf = sessionToken(relogin.body());
+
+            HttpResponse<String> wrongCurrentPassword = send(app.httpPort(), "POST", AuthController.PASSWORD_PATH,
+                    "{\"currentPassword\":\"wrong-current-secret\",\"newPassword\":\"New-Initial-Password-2\"}",
+                    activeCookies, activeCsrf);
+            assertEquals(422, wrongCurrentPassword.statusCode());
+            assertTrue(wrongCurrentPassword.body().contains("CURRENT_PASSWORD_WRONG"));
+            assertFalse(wrongCurrentPassword.body().contains("wrong-current-secret"));
+
+            HttpResponse<String> shortPassword = send(app.httpPort(), "POST", AuthController.PASSWORD_PATH,
+                    "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"short\"}", activeCookies, activeCsrf);
+            assertEquals(422, shortPassword.statusCode());
+            assertTrue(shortPassword.body().contains("PASSWORD_TOO_SHORT"));
+
+            String newPassword = "New-Initial-Password-2";
+            HttpResponse<String> changed = send(app.httpPort(), "POST", AuthController.PASSWORD_PATH,
+                    "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"" + newPassword + "\"}", activeCookies, activeCsrf);
+            assertEquals(204, changed.statusCode());
+            assertTrue(changed.headers().allValues("set-cookie").stream().noneMatch(value -> value.startsWith("checkit_session=")));
+
+            HttpResponse<String> sessionAfterChange = send(app.httpPort(), "GET", AuthController.SESSION_PATH, null, activeCookies, null);
+            assertTrue(sessionAfterChange.body().contains("\"authenticated\":true"));
+            assertTrue(sessionAfterChange.body().contains("\"passwordChangeRequired\":false"));
+
+            HttpResponse<String> logoutAfterChange = send(app.httpPort(), "POST", AuthController.LOGOUT_PATH, "{}", activeCookies, activeCsrf);
+            assertEquals(200, logoutAfterChange.statusCode());
+            HttpResponse<String> anonymousAfterChange = send(app.httpPort(), "GET", AuthController.SESSION_PATH, null, null, null);
+            HttpResponse<String> oldPasswordLogin = send(app.httpPort(), "POST", AuthController.LOGIN_PATH,
+                    "{\"username\":\"security_admin\",\"password\":\"" + PASSWORD + "\"}",
+                    csrfCookie(anonymousAfterChange), sessionToken(anonymousAfterChange.body()));
+            assertEquals(401, oldPasswordLogin.statusCode());
+            assertTrue(oldPasswordLogin.body().contains("LOGIN_FAILED"));
+
+            HttpResponse<String> newPasswordLogin = send(app.httpPort(), "POST", AuthController.LOGIN_PATH,
+                    "{\"username\":\"security_admin\",\"password\":\"" + newPassword + "\"}",
+                    csrfCookie(anonymousAfterChange), sessionToken(anonymousAfterChange.body()));
+            assertEquals(200, newPasswordLogin.statusCode());
+            assertTrue(newPasswordLogin.body().contains("\"passwordChangeRequired\":false"));
+            assertFalse(newPasswordLogin.body().contains(PASSWORD));
+            assertFalse(newPasswordLogin.body().contains(newPassword));
+            assertFalse(logs.text().contains(PASSWORD));
+            assertFalse(logs.text().contains(newPassword));
+            assertFalse(logs.text().contains("wrong-current-secret"));
         }
     }
 

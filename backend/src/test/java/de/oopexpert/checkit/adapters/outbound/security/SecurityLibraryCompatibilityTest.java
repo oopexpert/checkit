@@ -44,7 +44,11 @@ class SecurityLibraryCompatibilityTest {
         LoginSessionView session = security.login(new LoginCommand(SecurityDefaults.ADMIN_USERNAME, INITIAL_PASSWORD));
         assertEquals(SecurityDefaults.ADMIN_USERNAME, session.username());
 
+        org.junit.jupiter.api.Assertions.assertThrows(
+                de.oopexpert.security.domain.model.exception.PasswordChangeRequiredException.class, security::getUsers);
+
         security.changeOwnPassword(new ChangeOwnPasswordCommand(INITIAL_PASSWORD, NEW_PASSWORD));
+        assertEquals(1, security.getUsers().size());
         security.logout();
         de.oopexpert.checkit.support.TestPasswordHasher.enabled(false);
 

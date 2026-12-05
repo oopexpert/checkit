@@ -6,6 +6,7 @@ import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.domain.model.SecurityAction;
 import de.oopexpert.security.domain.model.ids.SubjectId;
 import de.oopexpert.security.ports.inbound.command.LoginCommand;
+import de.oopexpert.security.ports.inbound.command.ChangeOwnPasswordCommand;
 import java.time.Duration;
 
 @Injectable(profiles = "prod")
@@ -83,6 +84,15 @@ public class LibraryAuthentication extends AuthenticationPort {
             throw translator.translate(failure);
         }
         return new AuthenticatedUser(login.username(), passwordChangeRequired, canManageUsers);
+    }
+
+    @Override
+    public void changePassword(String currentPassword, String newPassword) {
+        try {
+            security.useCase().changeOwnPassword(new ChangeOwnPasswordCommand(currentPassword, newPassword));
+        } catch (RuntimeException failure) {
+            throw translator.translate(failure);
+        }
     }
 
     @Override

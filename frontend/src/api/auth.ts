@@ -36,3 +36,7 @@ export function login(username: string, password: string): Promise<LoginResponse
 export function logout(): Promise<LogoutResponse> {
   return postJson<LogoutResponse>('/api/auth/logout', {});
 }
+
+export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  return postJson<void>('/api/auth/password', { currentPassword, newPassword });
+}

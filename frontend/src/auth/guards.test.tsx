@@ -5,20 +5,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetApiClientForTests } from '../api/client';
 import { createI18n } from '../i18n';
 import { AuthProvider } from './AuthProvider';
-import { RequireAuth, RequireAnonymous, safeReturnPath } from './guards';
+import { RequireAuth, RequireAnonymous, RequirePasswordChange, RequirePasswordChanged, safeReturnPath } from './guards';
 
-const sessionResponse = (authenticated: boolean) => new Response(JSON.stringify({
+const sessionResponse = (authenticated: boolean, passwordChangeRequired = false) => new Response(JSON.stringify({
   authenticated,
   sessionExpired: false,
   csrfToken: 'csrf',
-  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired: false, permissions: { manageUsers: true } } } : {}),
+  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers: true } } } : {}),
 }), { status: 200 });
 
-function renderRoutes(initialEntries: string[], authenticated = false) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sessionResponse(authenticated)));
+function renderRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false) {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sessionResponse(authenticated, passwordChangeRequired)));
   const router = createMemoryRouter([
-    { path: '/', element: <h1>Startziel</h1> },
-    { path: '/private', element: <RequireAuth><h1>Privat</h1></RequireAuth> },
+    { path: '/', element: <RequireAuth><RequirePasswordChanged><h1>Startziel</h1></RequirePasswordChanged></RequireAuth> },
+    { path: '/private', element: <RequireAuth><RequirePasswordChanged><h1>Privat</h1></RequirePasswordChanged></RequireAuth> },
+    { path: '/password', element: <RequireAuth><RequirePasswordChange><h1>Passwort</h1></RequirePasswordChange></RequireAuth> },
     { path: '/login', element: <RequireAnonymous><h1>Login</h1></RequireAnonymous> },
   ], { initialEntries });
   render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}>
@@ -48,6 +49,18 @@ describe('Routenschutz', () => {
     const safeRouter = renderRoutes([{ pathname: '/login', state: { from: '//evil.example' } } as never], true);
     await screen.findByRole('heading', { name: 'Startziel' });
     expect(safeRouter.state.location.pathname).toBe('/');
+  });
+
+  it('erzwingt den Passwortwechsel auf geschuetzten Routen', async () => {
+    const router = renderRoutes(['/private'], true, true);
+    await screen.findByRole('heading', { name: 'Passwort' });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/password'));
+  });
+
+  it('leitet /password nach erledigtem Wechsel auf /', async () => {
+    const router = renderRoutes(['/password'], true, false);
+    await screen.findByRole('heading', { name: 'Startziel' });
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it.each([undefined, 'https://evil.example', '//evil.example', '/\\evil', 'relative'])('weist unsicheres Ziel %s ab', (path) => {

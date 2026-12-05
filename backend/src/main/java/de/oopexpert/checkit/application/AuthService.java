@@ -3,6 +3,7 @@ package de.oopexpert.checkit.application;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
 import de.oopexpert.checkit.domain.AuthenticationFailedException;
+import de.oopexpert.checkit.domain.PasswordPolicy;
 import de.oopexpert.checkit.domain.Username;
 import de.oopexpert.checkit.domain.Validation;
 import de.oopexpert.oopdi.annotation.Injectable;
@@ -31,6 +32,19 @@ public class AuthService {
 
     public AuthenticatedUser currentUser() {
         return authentication.currentUser();
+    }
+
+    public void changePassword(String currentPassword, String newPassword) {
+        Validation validation = new Validation();
+        if (currentPassword == null || currentPassword.isBlank()) {
+            validation.add("currentPassword", "CURRENT_PASSWORD_REQUIRED");
+        }
+        new PasswordPolicy().validate(newPassword, "newPassword", validation);
+        if (currentPassword != null && newPassword != null && newPassword.equals(currentPassword)) {
+            validation.add("newPassword", "PASSWORD_UNCHANGED");
+        }
+        validation.throwIfInvalid();
+        authentication.changePassword(currentPassword, newPassword);
     }
 
     public void logout() {

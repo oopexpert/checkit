@@ -21,6 +21,10 @@ public class AuthenticationPort {
         throw new UnsupportedOperationException();
     }
 
+    public void changePassword(String currentPassword, String newPassword) {
+        throw new UnsupportedOperationException();
+    }
+
     public void logout() {
         throw new UnsupportedOperationException();
     }

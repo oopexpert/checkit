@@ -60,7 +60,7 @@ export function LoginPage() {
       const from = typeof location.state === 'object' && location.state !== null && 'from' in location.state
         ? location.state.from
         : undefined;
-      navigate(safeReturnPath(from), { replace: true });
+      navigate(result.user.passwordChangeRequired ? '/password' : safeReturnPath(from), { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.code === 'LOGIN_FAILED') {
         setPassword('');

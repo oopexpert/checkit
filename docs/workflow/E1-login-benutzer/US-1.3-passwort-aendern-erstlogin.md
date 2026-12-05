@@ -1,6 +1,6 @@
 # US-1.3: Passwort ändern (Pflicht beim Erstlogin, freiwillig unter „Mein Konto")
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E1 Login & Benutzerverwaltung
 - **Priorität:** Must (Erstlogin muss Passwortwechsel erzwingen, siehe Strategie Abschnitt 6)
 - **Abhängigkeiten:** US-1.1, US-1.2
@@ -64,3 +64,40 @@ Baut auf Anmeldung/Rahmen auf; vorführbar mit dem Start-Administrator allein (E
 | Datum | Status | Anmerkung |
 |---|---|---|
 | 2026-12-05 | Ready | Story erstellt (Product Owner) |
+| 2026-12-05 | In Progress | Backend umgesetzt und gegen Unit-, Architektur- und HTTP/PostgreSQL-Integrationstests verifiziert; Frontend-Akzeptanzkriterien sind nicht Teil dieses Arbeitspakets. |
+| 2026-12-05 | Done | Frontend umgesetzt (gemeinsames Formular, Zwangsseite `/password`, „Mein Konto“, Routenschutz); Browser-Rauchtest im echten Chrome gegen frischen Compose-Stack bestanden. Siehe Abschnitt „Verifikation (Frontend und Browser)“. |
+
+## Verifikation (Backend)
+
+- **AC1:** Die Login-Antwort meldet `passwordChangeRequired: true` fuer das Initialpasswort. Die Bibliothek verweigert geschuetzte Use-Case-Aufrufe bis zum Wechsel; der Vertragstest prueft dies fuer `getUsers`. Ein geschuetzter Daten-HTTP-Endpunkt existiert noch nicht, daher kein HTTP-Test fuer eine solche Route.
+- **AC2:** Die Bibliothek erzwingt die Wechselpflicht fuer andere Use-Case-Aufrufe; `/api/auth/session`, `/api/auth/logout` und `/api/auth/password` sind fuer den ausstehenden Wechsel erreichbar. Kein Produktiv-Testendpunkt wurde nur fuer diesen Test angelegt.
+- **AC3:** Abmelden bleibt moeglich; die Integration prueft danach, dass eine erneute Anmeldung mit dem Initialpasswort wieder `passwordChangeRequired: true` liefert.
+- **AC4:** Nach erfolgreichem Wechsel meldet die Sitzung `passwordChangeRequired: false`; das neue Passwort funktioniert, das alte wird mit `LOGIN_FAILED` abgewiesen. Das bestehende Session-Cookie bleibt ohne Rotation gueltig.
+- **AC8-AC12 (serverseitig):** Gesammelte/konkrete Feldfehler fuer fehlende Passwoerter, Laengenverletzungen, unveraendertes Passwort und falsches aktuelles Passwort. AC10 (Passwortwiederholung) ist ausschliesslich Client-Pruefung und hier nicht umgesetzt.
+- **AC13:** CSRF-Schutz besteht fuer die Passwortmutation; bestehende CSRF-Tests decken den Ablehnungsfall ab. Leeren von Feldern und Formularhinweis sind Frontend-Verhalten und nicht verifiziert.
+- **AC14:** Integrationstest prueft Passwortwerte in HTTP-Antworten und Logausgabe; sie werden nicht ausgegeben. Passwoerter stehen im POST-Body, nicht in der URL.
+- **AC15:** Doppelsendung wird gemaess Vorgabe nicht serverseitig verhindert.
+- **AC5-AC7 und UX-Kriterien:** nicht Teil dieser Backend-Verifikation.
+
+## Verifikation (Frontend und Browser)
+
+Stand 2026-12-05: Backend `mvn test` 85 Tests (`-DexcludedGroups=integration` 69); Frontend `typecheck`, `npm test` 109 Tests (in 8 Gesamtläufen ohne Fehlschlag), `build` grün. Browser-Rauchtest in Chrome headless gegen einen frisch aufgebauten Compose-Stack (`down -v`, `up -d --build`); Testpasswörter zufällig, nie ausgegeben. Skripte und Ergebnisse liegen außerhalb des Repositorys.
+
+| Kriterium | Prüfung / Stand |
+|---|---|
+| AC1 | Browser: Login mit Initialpasswort führt nach `/password` (h1 „Neues Passwort festlegen“, Hinweistext, Fokus auf h1). |
+| AC2 | Browser: Direktaufruf von `/` und `/account` leitet nach `/password`; `GET /api/auth/session` liefert `passwordChangeRequired=true`. **Einschränkung:** Ablehnung weiterer geschützter Backend-Anfragen (403 `PASSWORD_CHANGE_REQUIRED`) ist nur im Bibliotheks-Vertragstest belegt, nicht über HTTP, da noch kein geschützter Daten-Endpunkt existiert; Nachweis über HTTP folgt mit US-1.4. |
+| AC3 | Browser: kein „Abbrechen“; Rahmen zeigt nur „Angemeldet als …“ und „Abmelden“; nach Abmelden und erneuter Anmeldung besteht der Zwang weiter. |
+| AC4 | Browser: nach gültigem Wechsel Startseite mit Fokus auf h1 ohne Erfolgsmeldung; altes Passwort wird abgewiesen, neues führt ohne Zwang zur Startseite. |
+| AC5 | Browser: „Mein Konto“ mit Anmeldename nur lesend und Gruppe „Passwort ändern“; Navigationspunkt vorhanden. |
+| AC6 | Browser: „Passwort geändert“ im selben Container wie die Schaltfläche (`role=status`, `aria-live=polite`), Felder geleert, Meldung bleibt, Benutzer bleibt angemeldet. |
+| AC7 | Komponententest (Eingaben gehen bei Seitenwechsel ohne Rückfrage verloren); im Browser nicht geprüft. |
+| AC8–AC12 | Browser: Pflichtfelder (Inline, Fokus erstes Feld, 0 Anfragen), falsches aktuelles Passwort, Wiederholung ungleich (ohne Anfrage), neu gleich alt, 7 Zeichen mit „Mindestens 8 Zeichen“; Richtlinien-Hilfetext war vorab sichtbar. Backend: `AuthServiceTest`, `AuthApiIT`. |
+| AC13 | Passwortfelder werden nach Serverfehler geleert (Browser, falsches Passwort). Serverfehler/CSRF-Ablehnung im Browser nicht ausgelöst; per Komponenten- und Backend-Test belegt. |
+| AC14 | Browser: Passwort nie in einer URL; `docker compose logs backend` enthält weder Initial-, Neu- noch Falschpasswörter (0 Treffer). Backend-Test mit Log-Capture. |
+| AC15 | Browser: Doppelklick löst genau eine Anfrage aus. |
+| UX1–UX6 | Per Test und Browser: Labels, `autocomplete`, Hilfetext vor Fehler, Fehler am Feld, Fokus; 320 px ohne horizontalen Scroll auf `/password` und `/account` (auch mit Fehlermeldungen); Texte über i18n; `axe` ohne Verstöße. |
+
+Beobachtung: Die Pflichtmeldung bei leerem Wiederholungsfeld lautet „Neues Passwort wiederholen“ und ist damit gleichlautend mit dem Feldlabel; vom Kriterium gedeckt („usw.“), aber wenig aussagekräftig – Kandidat zur Textverbesserung. Ein Frontend-Test (`PasswordPages`) schlug einmal im Gesamtlauf fehl, während parallel ein Docker-Build lief; nicht reproduzierbar (Datei allein 10/10, Gesamtlauf 8/8), vermutlich Zeitfenster unter hoher Last.
+
+Nicht prüfbar bzw. durch den Auftraggeber zu bestätigen: Screenreader-Ausgabe, Tastaturreihenfolge im Browser, 200 %-Zoom, Firefox/Safari, echte Mobilgeräte, Kontrastmessung am Bildschirm.

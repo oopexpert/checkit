@@ -34,7 +34,7 @@ public class SecurityExceptionTranslator {
 
     private ValidationException validation(Map<String, String> errors) {
         List<de.oopexpert.checkit.domain.FieldError> fields = errors.entrySet().stream()
-                .map(entry -> new de.oopexpert.checkit.domain.FieldError(field(entry.getKey()), "INVALID"))
+                .map(entry -> new de.oopexpert.checkit.domain.FieldError(field(entry.getKey()), code(entry.getKey())))
                 .toList();
         return new ValidationException(fields);
     }
@@ -46,5 +46,9 @@ public class SecurityExceptionTranslator {
             case "altesPasswort" -> "currentPassword";
             default -> "initialPassword";
         };
+    }
+
+    private String code(String key) {
+        return key.equals("altesPasswort") ? "CURRENT_PASSWORD_WRONG" : "INVALID";
     }
 }

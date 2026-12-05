@@ -18,7 +18,19 @@ class SecurityExceptionTranslatorTest {
         var library = new de.oopexpert.security.domain.model.exception.ValidationException(java.util.Map.of("benutzername", "Text", "altesPasswort", "Text"));
         var translated = (de.oopexpert.checkit.domain.ValidationException) translator.translate(library);
         assertEquals(java.util.Set.of("username", "currentPassword"), translated.fieldErrors().stream().map(e -> e.field()).collect(java.util.stream.Collectors.toSet()));
-        assertEquals("INVALID", translated.fieldErrors().getFirst().code());
+        assertEquals("CURRENT_PASSWORD_WRONG", translated.fieldErrors().stream()
+                .filter(error -> error.field().equals("currentPassword")).findFirst().orElseThrow().code());
+    }
+
+    @Test void mapsIncorrectCurrentPasswordToStableFieldError() {
+        var library = new de.oopexpert.security.domain.model.exception.ValidationException(
+                java.util.Map.of("altesPasswort", "sensitive library detail"));
+
+        var translated = (de.oopexpert.checkit.domain.ValidationException) translator.translate(library);
+
+        assertEquals("currentPassword", translated.fieldErrors().getFirst().field());
+        assertEquals("CURRENT_PASSWORD_WRONG", translated.fieldErrors().getFirst().code());
+        org.junit.jupiter.api.Assertions.assertFalse(translated.getMessage().contains("sensitive library detail"));
     }
 
     @Test void mapsDatabaseFailuresWithoutReturningTechnicalMessage() {

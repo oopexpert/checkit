@@ -12,6 +12,7 @@ public class AuthController {
     public static final String SESSION_PATH = "/api/auth/session";
     public static final String LOGIN_PATH = "/api/auth/login";
     public static final String LOGOUT_PATH = "/api/auth/logout";
+    public static final String PASSWORD_PATH = "/api/auth/password";
     private final AuthService auth;
     private final SessionContext session;
     private final SessionCookies cookies;
@@ -115,11 +116,27 @@ public class AuthController {
                 .result(json.write(Map.of("csrfToken", csrfToken)));
     }
 
+    public void changePassword(Context context) {
+        csrf.requireValid(context);
+        PasswordRequest request;
+        try {
+            request = context.bodyAsClass(PasswordRequest.class);
+        } catch (RuntimeException error) {
+            throw new HttpProblemException(400, "BAD_REQUEST");
+        }
+        if (request == null) throw new HttpProblemException(400, "BAD_REQUEST");
+        auth.changePassword(request.currentPassword(), request.newPassword());
+        context.status(204);
+    }
+
     private static Map<String, Object> userView(AuthenticatedUser user) {
         return Map.of("username", user.username(), "passwordChangeRequired", user.passwordChangeRequired(),
                 "permissions", Map.of("manageUsers", user.canManageUsers()));
     }
 
     public record LoginRequest(String username, String password) {
+    }
+
+    public record PasswordRequest(String currentPassword, String newPassword) {
     }
 }

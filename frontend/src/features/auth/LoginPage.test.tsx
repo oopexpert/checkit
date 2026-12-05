@@ -12,7 +12,7 @@ import { LoginPage } from './LoginPage';
 import { StartPage } from './StartPage';
 
 const sessionResponse = () => new Response(JSON.stringify({ authenticated: false, sessionExpired: false, csrfToken: 'csrf-token' }), { status: 200 });
-const user = { username: 'security_admin', passwordChangeRequired: true, permissions: { manageUsers: false } };
+const user = { username: 'security_admin', passwordChangeRequired: false, permissions: { manageUsers: false } };
 const loginResponse = () => new Response(JSON.stringify({ user, csrfToken: 'rotated-token' }), { status: 200 });
 
 function renderLogin(path = '/login') {
@@ -190,6 +190,21 @@ describe('LoginPage', () => {
     await screen.findByRole('heading', { name: 'Start' });
     expect(router.state.location.pathname).toBe('/');
     expect(router.state.location.search).toBe('?section=home');
+  });
+
+  it('AC1: ignoriert die Rueckkehradresse bei ausstehendem Passwortwechsel', async () => {
+    const requiredUser = { ...user, passwordChangeRequired: true };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(sessionResponse())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ user: requiredUser, csrfToken: 'rotated-token' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { router } = renderLogin('/login');
+    await screen.findByRole('heading', { name: 'Anmelden' });
+    await act(async () => router.navigate('/login', { state: { from: '/account' }, replace: true }));
+    await userEvent.type(screen.getByLabelText('Anmeldename'), 'security_admin');
+    await userEvent.type(screen.getByLabelText('Passwort'), 'initial-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/password'));
   });
 
   it('zeigt den Ablaufhinweis bei einer abgelaufenen Sitzung', async () => {

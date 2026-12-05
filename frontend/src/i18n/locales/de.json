@@ -20,12 +20,42 @@
       "documentTitle": "Start – CheckIt",
       "heading": "Start",
       "signedInAs": "Angemeldet als {{username}}"
+    },
+    "account": {
+      "documentTitle": "Mein Konto – CheckIt",
+      "heading": "Mein Konto",
+      "usernameLabel": "Anmeldename:"
+    },
+    "password": {
+      "documentTitle": "Neues Passwort festlegen – CheckIt",
+      "heading": "Neues Passwort festlegen",
+      "requiredExplanation": "Aus Sicherheitsgründen müssen Sie Ihr Initialpasswort ändern, bevor Sie fortfahren.",
+      "groupHeading": "Passwort ändern",
+      "currentLabel": "Aktuelles Passwort",
+      "newLabel": "Neues Passwort",
+      "repeatLabel": "Neues Passwort wiederholen",
+      "currentRequired": "Aktuelles Passwort eingeben",
+      "newRequired": "Neues Passwort eingeben",
+      "repeatRequired": "Neues Passwort wiederholen",
+      "repeatMismatch": "Die Passwörter stimmen nicht überein.",
+      "currentWrong": "Das aktuelle Passwort ist nicht korrekt.",
+      "unchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
+      "tooShort": "Mindestens {{min}} Zeichen",
+      "tooLong": "Höchstens {{max}} Zeichen",
+      "genericFieldError": "Das Passwort ist ungültig.",
+      "policyHint": "Das neue Passwort muss mindestens {{min}} und höchstens {{max}} Zeichen enthalten.",
+      "policyLoading": "Passwortrichtlinie wird geladen…",
+      "policyUnavailable": "Die Passwortrichtlinie konnte nicht geladen werden. Versuchen Sie es später erneut.",
+      "submit": "Passwort ändern",
+      "pending": "Passwort wird geändert…",
+      "success": "Passwort geändert"
     }
   },
   "app": {
     "name": "CheckIt",
     "navigation": "Hauptnavigation",
     "start": "Start",
+    "account": "Mein Konto",
     "logout": "Abmelden"
   },
   "errors": {

@@ -39,10 +39,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
     <>
       <a className="skip-link" href="#main-content">{t('auth.skipToMain')}</a>
       <header className="app-header">
-        <Link className="app-brand" to="/">{t('app.name')}</Link>
-        <nav className="app-nav" aria-label={t('app.navigation')}>
-          <Link to="/" aria-current={location.pathname === '/' ? 'page' : undefined}>{t('app.start')}</Link>
-        </nav>
+        {!state.user.passwordChangeRequired && <>
+          <Link className="app-brand" to="/">{t('app.name')}</Link>
+          <nav className="app-nav" aria-label={t('app.navigation')}>
+            <Link to="/" aria-current={location.pathname === '/' ? 'page' : undefined}>{t('app.start')}</Link>
+            <Link to="/account" aria-current={location.pathname === '/account' ? 'page' : undefined}>{t('app.account')}</Link>
+          </nav>
+        </>}
         <div className="app-account">
           <span>{t('auth.start.signedInAs', { username: state.user.username })}</span>
           <button type="button" className="button button--secondary" disabled={pending} onClick={() => void signOut()}>

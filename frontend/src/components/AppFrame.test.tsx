@@ -33,6 +33,7 @@ describe('AppFrame', () => {
     expect(screen.getByRole('link', { name: 'CheckIt' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Mein Konto' })).toHaveAttribute('href', '/account');
     expect(screen.getByText('Angemeldet als admin')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abmelden' })).toHaveAttribute('type', 'button');
     expect(screen.getByRole('link', { name: 'Zum Hauptinhalt springen' })).toHaveAttribute('href', '#main-content');

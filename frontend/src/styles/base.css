@@ -108,6 +108,39 @@ body {
   margin: var(--space-4);
 }
 
+.password-form {
+  display: grid;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: var(--form-max-width);
+}
+
+.password-explanation {
+  margin: 0 0 var(--space-6);
+}
+
+.account-username {
+  margin: 0 0 var(--space-8);
+}
+
+.account-password h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-action);
+}
+
+.password-form__actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.password-success {
+  margin: 0;
+  color: var(--color-status-ok);
+  font-weight: var(--font-weight-action);
+}
+
 .app-header {
   display: flex;
   flex-wrap: wrap;
