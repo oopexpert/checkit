@@ -44,6 +44,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
           <nav className="app-nav" aria-label={t('app.navigation')}>
             <Link to="/" aria-current={location.pathname === '/' ? 'page' : undefined}>{t('app.start')}</Link>
             <Link to="/account" aria-current={location.pathname === '/account' ? 'page' : undefined}>{t('app.account')}</Link>
+            {state.user.permissions.manageUsers && <Link to="/users" aria-current={location.pathname.startsWith('/users') ? 'page' : undefined}>{t('app.users')}</Link>}
           </nav>
         </>}
         <div className="app-account">

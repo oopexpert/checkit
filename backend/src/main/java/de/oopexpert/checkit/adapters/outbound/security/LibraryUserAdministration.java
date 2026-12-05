@@ -1,0 +1,55 @@
+package de.oopexpert.checkit.adapters.outbound.security;
+
+import de.oopexpert.checkit.UserAdministrationPort;
+import de.oopexpert.checkit.domain.User;
+import de.oopexpert.oopdi.annotation.Injectable;
+import de.oopexpert.security.ports.inbound.command.CreateUserCommand;
+import de.oopexpert.security.ports.inbound.command.UpdateUserCommand;
+import java.util.List;
+import java.util.Optional;
+
+@Injectable(profiles = "prod")
+public class LibraryUserAdministration extends UserAdministrationPort {
+    private final LibrarySecurity security;
+    private final SecurityExceptionTranslator translator;
+
+    public LibraryUserAdministration(LibrarySecurity security, SecurityExceptionTranslator translator) {
+        this.security = security;
+        this.translator = translator;
+    }
+
+    @Override public List<User> list() {
+        try { return security.useCase().getUsers().stream().map(this::map).toList(); }
+        catch (RuntimeException failure) { throw translator.translate(failure); }
+    }
+
+    @Override public Optional<User> find(String username) {
+        try { return security.useCase().getUsers().stream().filter(view -> view.name().equals(username)).findFirst().map(this::map); }
+        catch (RuntimeException failure) { throw translator.translate(failure); }
+    }
+
+    @Override public User create(String username, String initialPassword) {
+        try { return map(security.useCase().createUser(new CreateUserCommand(username, initialPassword))); }
+        catch (RuntimeException failure) { throw translator.translate(failure); }
+    }
+
+    @Override public void requirePasswordChange(String username, String initialPassword) {
+        try {
+            var user = security.useCase().getUsers().stream().filter(view -> view.name().equals(username)).findFirst()
+                    .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+            security.useCase().updateUser(new UpdateUserCommand(user.id(), username, initialPassword));
+        } catch (RuntimeException failure) { throw translator.translate(failure); }
+    }
+
+    @Override public void delete(String username) {
+        try {
+            var user = security.useCase().getUsers().stream().filter(view -> view.name().equals(username)).findFirst()
+                    .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+            security.useCase().deleteUser(user.id());
+        } catch (RuntimeException failure) { throw translator.translate(failure); }
+    }
+
+    private User map(de.oopexpert.security.ports.inbound.view.UserView view) {
+        return new User(view.name(), view.passwordChangeRequired());
+    }
+}

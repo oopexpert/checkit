@@ -30,11 +30,12 @@ public class HttpServer {
     private final SecurityContextWrapper contextWrapper;
     private final OriginGuard originGuard;
     private final ApiAccess apiAccess;
+    private final UserController userController;
     private Javalin app;
 
     public HttpServer(Settings settings, HealthController healthController, ExceptionMapper exceptionMapper, JsonSupport json,
             AuthController authController, PolicyController policyController, SecurityContextWrapper contextWrapper,
-            OriginGuard originGuard, ApiAccess apiAccess) {
+            OriginGuard originGuard, ApiAccess apiAccess, UserController userController) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
@@ -44,6 +45,7 @@ public class HttpServer {
         this.contextWrapper = contextWrapper;
         this.originGuard = originGuard;
         this.apiAccess = apiAccess;
+        this.userController = userController;
     }
 
     public void start() {
@@ -93,7 +95,13 @@ public class HttpServer {
         apiAccess.post(config.routes, AuthController.LOGIN_PATH, authController::login, RouteRole.SESSION_OPTIONAL);
         apiAccess.post(config.routes, AuthController.LOGOUT_PATH, authController::logout, RouteRole.SESSION_OPTIONAL);
         apiAccess.post(config.routes, AuthController.PASSWORD_PATH, authController::changePassword, RouteRole.SESSION_REQUIRED);
-        config.routes.error(404, ctx -> exceptionMapper.handleStatus(ctx, 404));
+        apiAccess.get(config.routes, UserController.PATH, userController::list, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, UserController.PATH, userController::create, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, UserController.PATH + "/{username}", userController::find, RouteRole.SESSION_REQUIRED);
+        config.routes.error(404, ctx -> {
+            if (ctx.path().startsWith(UserController.PATH + "/")) exceptionMapper.handleUserNotFound(ctx);
+            else exceptionMapper.handleStatus(ctx, 404);
+        });
         config.routes.exception(Exception.class, exceptionMapper::handle);
     }
 }

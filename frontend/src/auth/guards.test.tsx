@@ -5,21 +5,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetApiClientForTests } from '../api/client';
 import { createI18n } from '../i18n';
 import { AuthProvider } from './AuthProvider';
-import { RequireAuth, RequireAnonymous, RequirePasswordChange, RequirePasswordChanged, safeReturnPath } from './guards';
+import { RequireAuth, RequireAnonymous, RequirePasswordChange, RequirePasswordChanged, RequirePermission, safeReturnPath } from './guards';
 
-const sessionResponse = (authenticated: boolean, passwordChangeRequired = false) => new Response(JSON.stringify({
+const sessionResponse = (authenticated: boolean, passwordChangeRequired = false, manageUsers = true) => new Response(JSON.stringify({
   authenticated,
   sessionExpired: false,
   csrfToken: 'csrf',
-  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers: true } } } : {}),
+  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers } } } : {}),
 }), { status: 200 });
 
-function renderRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sessionResponse(authenticated, passwordChangeRequired)));
+function renderRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true) {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sessionResponse(authenticated, passwordChangeRequired, manageUsers)));
   const router = createMemoryRouter([
     { path: '/', element: <RequireAuth><RequirePasswordChanged><h1>Startziel</h1></RequirePasswordChanged></RequireAuth> },
     { path: '/private', element: <RequireAuth><RequirePasswordChanged><h1>Privat</h1></RequirePasswordChanged></RequireAuth> },
     { path: '/password', element: <RequireAuth><RequirePasswordChange><h1>Passwort</h1></RequirePasswordChange></RequireAuth> },
+    { path: '/users', element: <RequireAuth><RequirePasswordChanged><RequirePermission permission="manageUsers"><h1>Benutzerverwaltung</h1></RequirePermission></RequirePasswordChanged></RequireAuth> },
     { path: '/login', element: <RequireAnonymous><h1>Login</h1></RequireAnonymous> },
   ], { initialEntries });
   render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}>
@@ -55,6 +56,18 @@ describe('Routenschutz', () => {
     const router = renderRoutes(['/private'], true, true);
     await screen.findByRole('heading', { name: 'Passwort' });
     await waitFor(() => expect(router.state.location.pathname).toBe('/password'));
+  });
+
+  it('zeigt bei direktem Aufruf ohne manageUsers die Forbidden-Seite an derselben Adresse', async () => {
+    const router = renderRoutes(['/users'], true, false, false);
+    await screen.findByRole('heading', { name: 'Keine Berechtigung' });
+    expect(router.state.location.pathname).toBe('/users');
+  });
+
+  it('leitet einen ausstehenden Passwortwechsel von /users nach /password um', async () => {
+    const router = renderRoutes(['/users'], true, true, true);
+    await screen.findByRole('heading', { name: 'Passwort' });
+    expect(router.state.location.pathname).toBe('/password');
   });
 
   it('leitet /password nach erledigtem Wechsel auf /', async () => {

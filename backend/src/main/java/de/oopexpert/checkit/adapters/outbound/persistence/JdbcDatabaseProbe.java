@@ -18,6 +18,7 @@ public class JdbcDatabaseProbe extends DatabaseProbePort {
 
     private static final Logger LOG = LoggerFactory.getLogger(JdbcDatabaseProbe.class);
     static final int VALIDATION_TIMEOUT_SECONDS = 1;
+    private static final int MAX_VALIDATION_ATTEMPTS = 2;
 
     private final HikariDatabaseAccess databaseAccess;
 
@@ -29,16 +30,30 @@ public class JdbcDatabaseProbe extends DatabaseProbePort {
     @Override
     public DatabaseState check() {
         HikariDataSource pool = databaseAccess.pool();
-        try (Connection connection = pool.getConnection()) {
-            if (connection.isValid(VALIDATION_TIMEOUT_SECONDS)) {
-                return DatabaseState.UP;
+        for (int attempt = 1; attempt <= MAX_VALIDATION_ATTEMPTS; attempt++) {
+            Connection connection;
+            try {
+                connection = pool.getConnection();
+            } catch (SQLException e) {
+                logFailure(e);
+                return DatabaseState.UNREACHABLE;
             }
-            pool.evictConnection(connection);
-            LOG.warn("Datenbankpruefung fehlgeschlagen: Verbindung ungueltig");
-            return DatabaseState.UNREACHABLE;
-        } catch (SQLException e) {
-            LOG.warn("Datenbankpruefung fehlgeschlagen: {} SQLState={}", e.getClass().getSimpleName(), e.getSQLState());
-            return DatabaseState.UNREACHABLE;
+
+            try (connection) {
+                if (connection.isValid(VALIDATION_TIMEOUT_SECONDS)) {
+                    return DatabaseState.UP;
+                }
+                pool.evictConnection(connection);
+                LOG.warn("Datenbankpruefung fehlgeschlagen: Verbindung ungueltig");
+            } catch (SQLException e) {
+                pool.evictConnection(connection);
+                logFailure(e);
+            }
         }
+        return DatabaseState.UNREACHABLE;
+    }
+
+    private static void logFailure(SQLException e) {
+        LOG.warn("Datenbankpruefung fehlgeschlagen: {} SQLState={}", e.getClass().getSimpleName(), e.getSQLState());
     }
 }

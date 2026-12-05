@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
+import { ForbiddenPage } from '../features/auth/ForbiddenPage';
 
 export function safeReturnPath(value: unknown): string {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) {
@@ -40,6 +41,13 @@ export function RequirePasswordChanged({ children }: { children: ReactNode }) {
   if (state.status === 'loading') return <p className="page-loading" role="status">{t('auth.loadingSession')}</p>;
   if (state.status === 'anonymous') return <Navigate to="/login" replace />;
   if (state.user.passwordChangeRequired) return <Navigate to="/password" replace />;
+  return children;
+}
+
+export function RequirePermission({ children, permission }: { children: ReactNode; permission: 'manageUsers' }) {
+  const { state } = useAuth();
+  if (state.status !== 'authenticated') return null;
+  if (!state.user.permissions[permission]) return <ForbiddenPage />;
   return children;
 }
 

@@ -1,6 +1,6 @@
 # US-1.4: Benutzerliste und Benutzer anlegen
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E1 Login & Benutzerverwaltung
 - **Priorität:** Must
 - **Abhängigkeiten:** US-1.2 (Rahmen, Berechtigungsfehler), US-1.3 (Erstlogin-Zwang für neue Benutzer)
@@ -66,3 +66,35 @@ Liefert die Kernfunktion der Benutzerverwaltung (Liste + Anlegen) unabhängig vo
 |---|---|---|
 | 2026-12-05 | Ready | Story erstellt (Product Owner) |
 | 2026-12-05 | Ready | Scope OUT nach Neuschnitt von US-1.5 angepasst (Zurücksetzen: US-1.5; Sperren/Entsperren: US-1.7, Backlog). Kriterien unverändert. |
+| 2026-12-05 | In Progress | Backend für Benutzerliste, Detail und Anlegen umgesetzt; Unit- und HTTP-Integrationstests ergänzt. Frontend und Browserprüfung sind nicht Teil dieses Arbeitspakets. |
+| 2026-12-05 | Done | Frontend (Benutzerliste, Anlegen-Seite, Rechteprüfung, Navigation) umgesetzt; Browser-Rauchtest bestanden. Im Browser gefundene Mängel behoben und nachgeprüft: Normalisierung des Namens (Markierung/Fokus nutzen den Servernamen), Escape im Verwerfen-Dialog, Trennung der Markierung für Hilfstechnologien. Siehe Abschnitt „Verifikation (Frontend und Browser)“. |
+
+## Verifikation (Backend)
+
+- Backend-Unit-/Architekturtests mit `mvn test "-DexcludedGroups=integration"`: 75 Tests, 0 Fehler.
+- Vollständiger Lauf `mvn test` (Docker/Testcontainers erforderlich): 92 Tests, 0 Fehler.
+- Abgedeckt: Zugriffskontrolle vor Fachzugriff, Sortierung und `self`, Eingabe-/Duplikatfehler, Kompensation nach Flag-Update-Fehler, HTTP-Listen/Detail/Anlegen, Berechtigungsfehler sowie Passwortwechsel-Zwang per HTTP. Frontend-Akzeptanzkriterien sind nicht verifiziert.
+
+## Verifikation (Frontend und Browser)
+
+Stand 2026-12-05: Backend `mvn test` 92 Tests (3 volle Läufe nacheinander grün; `-DexcludedGroups=integration` 75); Frontend `typecheck`, `npm test` 122 Tests (3x ohne Fehlschlag), `build` grün. Browser-Rauchtest in Chrome headless gegen frischen Compose-Stack (`down -v`, `up -d --build`), danach gezielter Nachtest der unten genannten Mängel. Testpasswörter zufällig, nie ausgegeben. Skripte und Ergebnisse liegen außerhalb des Repositorys.
+
+| Kriterium | Prüfung / Stand |
+|---|---|
+| AC1 | Browser: Administrator sieht „Benutzer“ in der Navigation; Benutzer `anna` (kein Administrator) sieht keinen Navigationspunkt, `/users` und `/users/new` zeigen „Keine Berechtigung“ unter derselben Adresse; per fetch 403 (Liste, Anlegen), anonym 401. Ein von `anna` versuchtes Anlegen von `mallory` scheitert, `mallory` fehlt in der Liste. |
+| AC2, AC3 | Browser: Tabelle mit Spalte „Anmeldename“, „(Sie)“ am eigenen Eintrag, Zählung mit Bezugswort („1 Benutzer“, „2 Benutzer“), keine technische ID, genau eine `h1`. |
+| AC4 | Nur per Komponententest belegt (Laden/Fehler/Leer); im Browser nicht ausgelöst. |
+| AC5, AC10 | Browser: Formular mit „Anmeldename“ und „Initialpasswort“; Hilfetexte inklusive Satz zur Folge vorab sichtbar. |
+| AC6 | Browser: Rückkehr zur Liste mit Markierung „Neu angelegt“ und Fokus auf der Zeile; Markierung bleibt bis zur Navigation. Mangel beim Anlegen von `Erna` (Backend speichert `erna`, Markierung und Fokus fehlten) behoben und im Browser nachgeprüft. |
+| AC7, AC9 | Browser: leer, zu kurz, unzulässige Zeichen, reserviert (`new`), Passwort mit 7 Zeichen – jeweils verständliche Feldmeldung, Fokus im ersten fehlerhaften Feld, Name bleibt, Passwort geleert. |
+| AC8 | Browser: `Anna` bzw. `ANNA` bei vorhandenem `anna` – Feldfehler „Dieser Anmeldename ist bereits vergeben.“ am Namensfeld. |
+| AC11 | Browser: `anna` wird mit dem Initialpasswort nach `/password` gezwungen. Zugleich HTTP-Nachweis zu US-1.3 AC2: `GET`/`POST /api/users` vor dem Wechsel 403 `PASSWORD_CHANGE_REQUIRED`, danach 403 `FORBIDDEN`. |
+| AC12 | Browser: Rückfrage „Eingaben verwerfen?“ bei Abbrechen, Navigation und Browser-Zurück; Fokus auf „Weiter bearbeiten“; ohne Eingaben keine Rückfrage. Mangel: Escape schloss den Dialog nicht – behoben (Escape = „Weiter bearbeiten“, Eingaben bleiben, Fokus kehrt zum Auslöser zurück) und im Browser nachgeprüft. |
+| AC13 | Browser: Doppelklick löst genau eine Anfrage aus, genau ein Benutzer entsteht. CSRF-Ablehnung beim Anlegen nur im Backend-Test (`UserApiIT`/`AuthApiIT`), nicht im Browser ausgelöst. |
+| AC14 | Browser: Passwort des angelegten Benutzers erscheint nicht in URLs, DOM (inkl. Storage und `history.state`), 88 Antworten und den Logs von Backend und Frontend. Backend-Test mit Log-Capture. |
+| UX1–UX7 | Tests und Browser: 320 px ohne horizontalen Scroll auf `/users` und `/users/new` (auch mit 200 Zeichen im Namensfeld, mit Fehlermeldungen und im Dialog); „Benutzer anlegen“ bleibt bei 1 bis 5 Benutzern an fester Position; Zugriffsname der Markierung `erna Neu angelegt` per `aria-label`; `axe` ohne Verstöße. |
+| US-1.2 AC4 (nachgeholt) | Browser: mit serverseitig widerrufener Admin-Sitzung führt Absenden von „Benutzer anlegen“ (`POST /api/users`) und der Seitenwechsel nach „Benutzer“ (`GET /api/users`) zu `/login` mit „Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.“. |
+
+Beobachtungen: Ein Klick auf „Benutzer anlegen“ öffnet das Formular auch bei ungültiger Sitzung, weil `/api/policies` anonym erreichbar ist; erst das Absenden prüft die Sitzung (akzeptiert). `innerText` der Markierung lautet `ernaNeu angelegt` (nur `aria-label` und `textContent` sind getrennt); mögliche Textverbesserung. Beim Beheben eines instabilen E0-Tests wurde eine echte Produktionsschwäche gefunden: Nach einem Datenbank-Neustart konnte der Statusendpunkt mit einer abgerissenen Pool-Verbindung sporadisch erneut „nicht erreichbar“ melden; `JdbcDatabaseProbe` verwirft nun ungültige Verbindungen und prüft einmal neu.
+
+Nicht prüfbar bzw. durch den Auftraggeber zu bestätigen: Lade-/Fehlerzustand der Liste im Browser, reduzierte Bewegung, Screenreader-Ausgabe, 200 %-Zoom, Firefox/Safari, echte Mobilgeräte.

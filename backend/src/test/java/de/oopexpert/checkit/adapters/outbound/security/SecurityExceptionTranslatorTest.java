@@ -14,6 +14,11 @@ class SecurityExceptionTranslatorTest {
         assertEquals("NOT_AUTHENTICATED", ((NotAuthenticatedException) translator.translate(
                 new de.oopexpert.security.domain.model.exception.NotAuthenticatedException())).code());
     }
+
+    @Test void mapsLibraryUserConflictsToAStableConflictCode() {
+        var translated = translator.translate(new de.oopexpert.security.domain.model.exception.UserAlreadyExistsException("secret username"));
+        assertEquals("USER_ALREADY_EXISTS", ((de.oopexpert.checkit.domain.AlreadyExistsException) translated).code());
+    }
     @Test void mapsGermanLibraryFieldKeysWithoutExposingMessages() {
         var library = new de.oopexpert.security.domain.model.exception.ValidationException(java.util.Map.of("benutzername", "Text", "altesPasswort", "Text"));
         var translated = (de.oopexpert.checkit.domain.ValidationException) translator.translate(library);

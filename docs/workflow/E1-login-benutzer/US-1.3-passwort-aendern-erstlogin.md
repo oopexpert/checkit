@@ -86,7 +86,7 @@ Stand 2026-12-05: Backend `mvn test` 85 Tests (`-DexcludedGroups=integration` 69
 | Kriterium | Prüfung / Stand |
 |---|---|
 | AC1 | Browser: Login mit Initialpasswort führt nach `/password` (h1 „Neues Passwort festlegen“, Hinweistext, Fokus auf h1). |
-| AC2 | Browser: Direktaufruf von `/` und `/account` leitet nach `/password`; `GET /api/auth/session` liefert `passwordChangeRequired=true`. **Einschränkung:** Ablehnung weiterer geschützter Backend-Anfragen (403 `PASSWORD_CHANGE_REQUIRED`) ist nur im Bibliotheks-Vertragstest belegt, nicht über HTTP, da noch kein geschützter Daten-Endpunkt existiert; Nachweis über HTTP folgt mit US-1.4. |
+| AC2 | Browser: Direktaufruf von `/` und `/account` leitet nach `/password`; `GET /api/auth/session` liefert `passwordChangeRequired=true`. Nachweis über HTTP nachgeholt mit US-1.4 `UserApiIT` (ausstehender Erstlogin-Zwang: `GET /api/users` liefert 403 `PASSWORD_CHANGE_REQUIRED`). |
 | AC3 | Browser: kein „Abbrechen“; Rahmen zeigt nur „Angemeldet als …“ und „Abmelden“; nach Abmelden und erneuter Anmeldung besteht der Zwang weiter. |
 | AC4 | Browser: nach gültigem Wechsel Startseite mit Fokus auf h1 ohne Erfolgsmeldung; altes Passwort wird abgewiesen, neues führt ohne Zwang zur Startseite. |
 | AC5 | Browser: „Mein Konto“ mit Anmeldename nur lesend und Gruppe „Passwort ändern“; Navigationspunkt vorhanden. |

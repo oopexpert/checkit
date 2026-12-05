@@ -6,6 +6,7 @@ export interface PasswordPolicy {
 }
 
 export interface Policies {
+  username: { minLength: number; maxLength: number; pattern: string };
   password: PasswordPolicy;
 }
 

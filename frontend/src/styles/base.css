@@ -115,6 +115,24 @@ body {
   max-width: var(--form-max-width);
 }
 
+.users-actions { margin: 0 0 var(--space-4); }
+.users-create-link { display: inline-flex; align-items: center; text-decoration: none; }
+.users-results { min-height: calc(var(--row-height) * 2); }
+.users-count { margin: 0 0 var(--space-3); color: var(--color-text-muted); }
+.users-table-scroll { max-width: 100%; overflow-x: auto; }
+.users-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.users-table th, .users-table td { padding: var(--space-3); border-bottom: var(--border-width) solid var(--color-border); text-align: start; overflow-wrap: anywhere; }
+.users-table th { background: var(--color-surface); }
+.users-new { display: inline-block; margin-inline-start: var(--space-3); color: var(--color-status-ok); font-weight: var(--font-weight-action); }
+.users-self { white-space: nowrap; }
+.user-form { display: grid; gap: var(--space-6); width: 100%; max-width: var(--form-max-width); }
+.user-form__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.user-form__actions .button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.dialog-backdrop { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: var(--space-4); background: var(--color-overlay); }
+.discard-dialog { width: min(100%, var(--form-max-width)); padding: var(--space-6); border-radius: var(--radius-1); background: var(--color-background); box-shadow: var(--shadow-overlay); }
+.discard-dialog h2 { margin: 0 0 var(--space-3); font-size: var(--font-size-body); }
+.discard-dialog p { margin: 0 0 var(--space-6); }
+
 .password-explanation {
   margin: 0 0 var(--space-6);
 }

@@ -169,6 +169,10 @@ class AuthApiIT {
                     lastCookie(logout, "checkit_csrf"), sessionToken(anonymousSession.body()));
             assertEquals(200, relogin.statusCode());
             assertTrue(relogin.body().contains("\"passwordChangeRequired\":true"));
+            HttpResponse<String> protectedUsers = send(app.httpPort(), "GET", "/api/users", null,
+                    cookie(relogin, "checkit_session") + "; " + cookie(relogin, "checkit_csrf"), null);
+            assertEquals(403, protectedUsers.statusCode());
+            assertTrue(protectedUsers.body().contains("PASSWORD_CHANGE_REQUIRED"));
             String activeCookies = cookie(relogin, "checkit_session") + "; " + cookie(relogin, "checkit_csrf");
             String activeCsrf = sessionToken(relogin.body());
 

@@ -52,9 +52,10 @@ public class ExceptionMapper {
         if (cause instanceof AlreadyExistsException alreadyExists) { respond(ctx, 409, alreadyExists.code()); return; }
         if (cause instanceof ValidationException validation) {
             String requestId = newRequestId();
-            ctx.status(422);
+            int status = validation.code().equals("USER_ALREADY_EXISTS") ? 409 : 422;
+            ctx.status(status);
             ctx.contentType(ProblemResponse.CONTENT_TYPE);
-            ctx.result(json.write(new ValidationProblem(422, validation.code(), validation.fieldErrors(), requestId)));
+            ctx.result(json.write(new ValidationProblem(status, validation.code(), validation.fieldErrors(), requestId)));
             return;
         }
         String requestId = newRequestId();
@@ -65,6 +66,10 @@ public class ExceptionMapper {
     /** Handler fuer Fehlerstatus ohne Ausnahme (z. B. unbekannte Adresse). */
     public void handleStatus(Context ctx, int status) {
         respond(ctx, status, codeForStatus(status));
+    }
+
+    public void handleUserNotFound(Context ctx) {
+        respond(ctx, 404, "USER_NOT_FOUND");
     }
 
     static Throwable unwrap(Throwable error) {

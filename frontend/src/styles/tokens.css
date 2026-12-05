@@ -15,6 +15,8 @@
   --color-status-unknown: #566070;
   --color-error-surface: #fff1f0;
   --color-on-status: #ffffff;
+  --color-overlay: rgb(0 0 0 / 55%);
+  --shadow-overlay: 0 0 var(--space-4) rgb(0 0 0 / 30%);
 
   /* Typografie */
   --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;

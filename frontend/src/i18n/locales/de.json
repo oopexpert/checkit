@@ -56,6 +56,7 @@
     "navigation": "Hauptnavigation",
     "start": "Start",
     "account": "Mein Konto",
+    "users": "Benutzer",
     "logout": "Abmelden"
   },
   "errors": {
@@ -89,5 +90,45 @@
     },
     "checkedAt": "Zuletzt geprüft: {{time}}",
     "announcement": "Status aktualisiert. {{backend}}. {{database}}."
+  },
+  "users": {
+    "documentTitle": "Benutzer – CheckIt",
+    "createDocumentTitle": "Benutzer anlegen – CheckIt",
+    "heading": "Benutzer",
+    "createHeading": "Benutzer anlegen",
+    "create": "Benutzer anlegen",
+    "cancel": "Abbrechen",
+    "username": "Anmeldename",
+    "initialPassword": "Initialpasswort",
+    "self": "(Sie)",
+    "newlyCreated": "Neu angelegt",
+    "count_one": "{{count}} Benutzer",
+    "count_other": "{{count}} Benutzer",
+    "tableRegion": "Benutzertabelle",
+    "loading": "Benutzer werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Es sind noch keine Benutzer vorhanden.",
+    "usernamePolicy": "Der Anmeldename muss {{min}} bis {{max}} Zeichen lang sein; erlaubt sind Kleinbuchstaben, Zahlen, Punkt, Unterstrich und Bindestrich.",
+    "passwordPolicy": "Das Initialpasswort muss mindestens {{min}} und höchstens {{max}} Zeichen enthalten.",
+    "policyLoading": "Eingaberegeln werden geladen…",
+    "policyUnavailable": "Die Eingaberegeln konnten nicht geladen werden. Versuchen Sie es später erneut.",
+    "firstLoginHint": "Der Benutzer muss das Initialpasswort bei der ersten Anmeldung ändern.",
+    "pending": "Benutzer wird angelegt…",
+    "discardTitle": "Eingaben verwerfen?",
+    "discardDescription": "Die Angaben für den neuen Benutzer gehen verloren.",
+    "continueEditing": "Weiter bearbeiten",
+    "discard": "Eingaben verwerfen",
+    "errors": {
+      "usernameRequired": "Anmeldenamen eingeben",
+      "usernameTooShort": "Der Anmeldename muss mindestens {{min}} Zeichen lang sein.",
+      "usernameTooLong": "Der Anmeldename darf höchstens {{max}} Zeichen lang sein.",
+      "usernameInvalid": "Der Anmeldename enthält unzulässige Zeichen.",
+      "usernameReserved": "Dieser Anmeldename ist nicht zulässig.",
+      "usernameTaken": "Dieser Anmeldename ist bereits vergeben.",
+      "passwordRequired": "Initialpasswort eingeben",
+      "passwordTooShort": "Das Initialpasswort muss mindestens {{min}} Zeichen enthalten.",
+      "passwordTooLong": "Das Initialpasswort darf höchstens {{max}} Zeichen enthalten.",
+      "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angaben und versuchen Sie es erneut."
+    }
   }
 }
