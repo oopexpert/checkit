@@ -119,6 +119,19 @@ class ArchitectureTest {
             .should(onlyOriginGuardCallsCsrfValidation());
 
     @ArchTest
+    static final ArchRule sessionTokenValueIsReadOnlyAtSecurityBoundaries = classes()
+            .should(readSessionTokenValueOnlyAtBoundaries());
+
+    @ArchTest
+    static final ArchRule sessionTokenContractsAreNotStrings = classes()
+            .that().resideInAnyPackage(ROOT, APPLICATION, INBOUND_HTTP, OUTBOUND_SECURITY)
+            .should(notExposeSessionTokenStrings());
+
+    @ArchTest
+    static final ArchRule sessionTokenIsNotAnHttpResponseType = classes().that().resideInAPackage(INBOUND_HTTP)
+            .should(notExposeSessionTokenInHttpTypes());
+
+    @ArchTest
     static final ArchRule routeProtectionDoesNotComparePaths = noClasses()
             .that().haveFullyQualifiedName("de.oopexpert.checkit.adapters.inbound.http.SecurityContextWrapper")
             .or().haveFullyQualifiedName("de.oopexpert.checkit.adapters.inbound.http.OriginGuard")
@@ -190,6 +203,82 @@ class ArchitectureTest {
                                 javaClass.getName() + " ruft CsrfProtection.requireValid auf")));
             }
         };
+    }
+
+    private static ArchCondition<JavaClass> readSessionTokenValueOnlyAtBoundaries() {
+        return new ArchCondition<>("read SessionToken.value only at cookie, CSRF, and security-library boundaries") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                javaClass.getMethodCallsFromSelf().stream()
+                        .filter(call -> isSessionTokenValueAccess(call.getTargetOwner().getName(), call.getName()))
+                        .filter(call -> !Set.of(
+                                "de.oopexpert.checkit.adapters.inbound.http.SessionCookies",
+                                "de.oopexpert.checkit.adapters.inbound.http.CsrfProtection",
+                                "de.oopexpert.checkit.adapters.outbound.security.LibraryAuthentication")
+                                .contains(javaClass.getName()))
+                        .forEach(call -> events.add(SimpleConditionEvent.violated(javaClass,
+                                javaClass.getName() + " liest den Rohwert eines SessionToken")));
+
+                javaClass.getMethodReferencesFromSelf().stream()
+                        .filter(reference -> isSessionTokenValueAccess(reference.getTarget().getOwner().getName(),
+                                reference.getTarget().getName()))
+                        .filter(reference -> !Set.of(
+                                "de.oopexpert.checkit.adapters.inbound.http.SessionCookies",
+                                "de.oopexpert.checkit.adapters.inbound.http.CsrfProtection",
+                                "de.oopexpert.checkit.adapters.outbound.security.LibraryAuthentication")
+                                .contains(javaClass.getName()))
+                        .forEach(reference -> events.add(SimpleConditionEvent.violated(javaClass,
+                                javaClass.getName() + " referenziert SessionToken.value als Methodenreferenz")));
+            }
+        };
+    }
+
+    private static boolean isSessionTokenValueAccess(String owner, String methodName) {
+        return owner.equals("de.oopexpert.checkit.domain.SessionToken") && methodName.equals("value");
+    }
+
+    private static ArchCondition<JavaClass> notExposeSessionTokenStrings() {
+        return new ArchCondition<>("use SessionToken rather than String for session-token contracts "
+                + "(heuristic: inspect known session-token operation names across ports, services and security/HTTP adapters; "
+                + "exclude only the three raw-value boundary classes)") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                javaClass.getMethods().stream()
+                        .filter(method -> Set.of("bind", "issueToken", "revoke", "logout", "session", "setSession")
+                                .contains(method.getName()))
+                        .filter(method -> !Set.of(
+                                "de.oopexpert.checkit.adapters.inbound.http.SessionCookies",
+                                "de.oopexpert.checkit.adapters.inbound.http.CsrfProtection",
+                                "de.oopexpert.checkit.adapters.outbound.security.LibraryAuthentication")
+                                .contains(javaClass.getName()))
+                        .filter(method -> method.getRawReturnType().isEquivalentTo(String.class)
+                                || method.getRawParameterTypes().stream().anyMatch(type -> type.isEquivalentTo(String.class)))
+                        .forEach(method -> events.add(SimpleConditionEvent.violated(javaClass,
+                                javaClass.getName() + "." + method.getName() + " verwendet String fuer ein Sitzungstoken")));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> notExposeSessionTokenInHttpTypes() {
+        return new ArchCondition<>("not expose SessionToken in HTTP record DTO fields or signatures") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                if (!javaClass.isRecord()) return;
+                javaClass.getFields().stream()
+                        .filter(field -> isSessionTokenType(field.getRawType()))
+                        .forEach(field -> events.add(SimpleConditionEvent.violated(javaClass,
+                                javaClass.getName() + " exposes SessionToken field " + field.getName())));
+                javaClass.getMethods().stream()
+                        .filter(method -> isSessionTokenType(method.getRawReturnType())
+                                || method.getRawParameterTypes().stream().anyMatch(ArchitectureTest::isSessionTokenType))
+                        .forEach(method -> events.add(SimpleConditionEvent.violated(javaClass,
+                                javaClass.getName() + "." + method.getName() + " exposes SessionToken in an HTTP signature")));
+            }
+        };
+    }
+
+    private static boolean isSessionTokenType(JavaClass javaClass) {
+        return javaClass.getName().equals("de.oopexpert.checkit.domain.SessionToken");
     }
 
     // ---------------------------------------------------------------- Bedingungen

@@ -2,6 +2,7 @@ package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.adapters.shared.Settings;
 import de.oopexpert.checkit.application.SessionContext;
+import de.oopexpert.checkit.domain.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.nio.charset.StandardCharsets;
@@ -35,7 +36,7 @@ public class CsrfProtection {
         return token(cookie, cookies.session(context));
     }
 
-    public String rotateAndIssue(Context context, String sessionToken) {
+    public String rotateAndIssue(Context context, SessionToken sessionToken) {
         String cookie = randomSecret();
         cookies.setCsrfHeader(context, cookie);
         return token(cookie, sessionToken);
@@ -46,8 +47,8 @@ public class CsrfProtection {
             throw new HttpProblemException(403, "CSRF_INVALID");
         }
     }
-    private String token(String cookie, String sessionToken) {
-        return hmac("v1|" + cookie + "|" + sha256(sessionToken == null ? "" : sessionToken));
+    private String token(String cookie, SessionToken sessionToken) {
+        return hmac("v1|" + cookie + "|" + sha256(sessionToken == null ? "" : sessionToken.value()));
     }
     private String randomSecret() {
         byte[] bytes = new byte[32];

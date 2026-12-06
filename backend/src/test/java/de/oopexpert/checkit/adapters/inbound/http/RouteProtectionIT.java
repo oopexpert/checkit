@@ -8,6 +8,7 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.adapters.shared.Settings;
 import de.oopexpert.checkit.application.AuthService;
 import de.oopexpert.checkit.application.SessionContext;
+import de.oopexpert.checkit.domain.SessionToken;
 import io.javalin.Javalin;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -32,7 +33,7 @@ class RouteProtectionIT {
         Settings settings = new Settings();
         SessionContext session = new SessionContext(new AuthService(new AuthenticationPort() {
             @Override public void unbind() { }
-            @Override public boolean bind(String token) { return false; }
+            @Override public boolean bind(SessionToken token) { return false; }
         }));
         CsrfProtection csrf = new CsrfProtection(new SessionCookies(settings), session, settings);
         JsonSupport json = new JsonSupport();
@@ -103,7 +104,7 @@ class RouteProtectionIT {
         Settings settings = new Settings();
         SessionContext session = new SessionContext(new AuthService(new AuthenticationPort() {
             @Override public void unbind() { }
-            @Override public boolean bind(String token) { return false; }
+            @Override public boolean bind(SessionToken token) { return false; }
         }));
         ApiAccess access = new ApiAccess();
         JsonSupport json = new JsonSupport();

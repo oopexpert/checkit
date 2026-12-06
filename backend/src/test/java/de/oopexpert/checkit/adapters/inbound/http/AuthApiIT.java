@@ -253,6 +253,57 @@ class AuthApiIT {
         }
     }
 
+    @Test void tokenValueNeverAppearsInLogsOrResponses() throws Exception {
+        TestDatabase database = SharedPostgres.newDatabase();
+        try (LogCapture logs = new LogCapture();
+                TestApplication app = TestApplication.started(TestApplication.settingsFor(database.jdbcUrl(), database.user(), database.password()))) {
+            HttpResponse<String> initialSession = send(app.httpPort(), "GET", AuthController.SESSION_PATH, null, null, null);
+            assertEquals(200, initialSession.statusCode());
+            assertTrue(initialSession.body().contains("\"csrfToken\":"));
+            assertFalse(initialSession.body().contains("\"value\":"));
+            HttpResponse<String> login = send(app.httpPort(), "POST", AuthController.LOGIN_PATH,
+                    "{\"username\":\"security_admin\",\"password\":\"" + PASSWORD + "\"}",
+                    csrfCookie(initialSession), sessionToken(initialSession.body()));
+            assertEquals(200, login.statusCode());
+
+            String sessionCookie = cookie(login, "checkit_session");
+            String sessionValue = sessionCookie.substring(sessionCookie.indexOf('=') + 1);
+            assertTrue(login.body().contains("\"csrfToken\":"));
+            assertFalse(login.body().contains("\"value\":"));
+            assertFalse(login.body().contains(sessionValue));
+            assertFalse(logs.text().contains(sessionValue));
+
+            HttpResponse<String> activeSession = send(app.httpPort(), "GET", AuthController.SESSION_PATH, null,
+                    sessionCookie + "; " + cookie(login, "checkit_csrf"), null);
+            assertEquals(200, activeSession.statusCode());
+            assertTrue(activeSession.body().contains("\"authenticated\":true"));
+            assertTrue(activeSession.body().contains("\"csrfToken\":"));
+            assertFalse(activeSession.body().contains("\"value\":"));
+            assertFalse(activeSession.body().contains(sessionValue));
+
+            HttpResponse<String> logout = send(app.httpPort(), "POST", AuthController.LOGOUT_PATH, "{}",
+                    sessionCookie + "; " + cookie(login, "checkit_csrf"), sessionToken(login.body()));
+            assertEquals(200, logout.statusCode());
+            assertFalse(logout.body().contains(sessionValue));
+            assertFalse(logs.text().contains(sessionValue));
+
+            HttpResponse<String> revokedSession = send(app.httpPort(), "GET", AuthController.SESSION_PATH, null, sessionCookie, null);
+            assertEquals(200, revokedSession.statusCode());
+            assertTrue(revokedSession.body().contains("\"sessionExpired\":true"));
+            assertFalse(revokedSession.body().contains(sessionValue));
+            assertFalse(logs.text().contains(sessionValue));
+
+            String invalidValue = "distinctive-invalid-session-token";
+            HttpResponse<String> bindingFailure = send(app.httpPort(), "GET", "/api/users", null,
+                    SessionCookies.SESSION + "=" + invalidValue, null);
+            assertEquals(401, bindingFailure.statusCode());
+            assertTrue(bindingFailure.body().contains("SESSION_EXPIRED"));
+            assertFalse(bindingFailure.body().contains(invalidValue));
+            assertFalse(logs.text().contains(invalidValue));
+            assertFalse(logs.text().isBlank(), "LogCapture muss tatsaechliche Logausgabe enthalten");
+        }
+    }
+
     private static HttpResponse<String> send(int port, String method, String path, String body, String csrfCookie, String token) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(20));
         if (csrfCookie != null) request.header("Cookie", csrfCookie);

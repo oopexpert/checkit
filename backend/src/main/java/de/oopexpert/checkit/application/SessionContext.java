@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.domain.AuthenticatedUser;
+import de.oopexpert.checkit.domain.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 @Injectable
@@ -12,7 +13,7 @@ public class SessionContext {
         this.auth = auth;
     }
 
-    public boolean bind(String token) {
+    public boolean bind(SessionToken token) {
         return auth.bind(token);
     }
 
@@ -22,10 +23,6 @@ public class SessionContext {
 
     public AuthenticatedUser currentUser() {
         return auth.currentUser();
-    }
-
-    public String currentToken() {
-        return auth.currentToken();
     }
 
     public String usernameForCurrentSession() {

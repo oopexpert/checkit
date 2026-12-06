@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
+import de.oopexpert.checkit.domain.SessionToken;
 import de.oopexpert.checkit.domain.ValidationException;
 import org.junit.jupiter.api.Test;
 
@@ -21,13 +22,22 @@ class AuthServiceTest {
         RecordingAuthentication port = new RecordingAuthentication();
         AuthService service = new AuthService(port);
 
-        service.logout("old-session-token");
+        SessionToken token = new SessionToken("old-session-token");
+        service.logout(token);
         assertEquals("old-session-token", port.revokedToken);
         assertEquals(1, port.logoutCalls);
 
-        service.logout((String) null);
+        service.logout((SessionToken) null);
         assertEquals(1, port.revokeCalls);
         assertEquals(2, port.logoutCalls);
+    }
+
+    @Test void revokeIgnoresMissingToken() {
+        RecordingAuthentication port = new RecordingAuthentication();
+
+        new AuthService(port).revoke(null);
+
+        assertEquals(0, port.revokeCalls);
     }
 
     @Test void collectsPasswordErrorsBeforeCallingAuthentication() {
@@ -80,7 +90,7 @@ class AuthServiceTest {
         private String newPassword;
         public RecordingAuthentication() { }
         @Override public AuthenticatedUser login(String username, String password) { calls++; this.username = username; return new AuthenticatedUser(username, false, false); }
-        @Override public boolean bind(String token) { return false; }
+        @Override public boolean bind(SessionToken token) { return false; }
         @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser(username, false, false); }
         @Override public void changePassword(String currentPassword, String newPassword) {
             passwordChangeCalls++;
@@ -88,8 +98,7 @@ class AuthServiceTest {
             this.newPassword = newPassword;
         }
         @Override public void logout() { logoutCalls++; }
-        @Override public String issueToken() { return "test-session-token"; }
-        @Override public String currentToken() { return null; }
-        @Override public void revoke(String token) { revokeCalls++; revokedToken = token; }
+        @Override public SessionToken issueToken() { return new SessionToken("test-session-token"); }
+        @Override public void revoke(SessionToken token) { revokeCalls++; revokedToken = token.value(); }
     }
 }

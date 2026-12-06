@@ -7,6 +7,8 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.application.AuthService;
 import de.oopexpert.checkit.application.SessionContext;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
+import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.support.LogCapture;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
 import jakarta.servlet.http.HttpServletResponse;
@@ -45,6 +47,24 @@ class SecurityContextWrapperTest {
         assertEquals(401, failure.status());
         assertEquals("SESSION_EXPIRED", failure.code());
         assertEquals(1, authentication.unbinds);
+    }
+
+    @Test void bindingFailureDoesNotExposeTokenInLogsOrError() {
+        String secret = "distinctive-bind-failure-session-token";
+        RecordingAuthentication authentication = new RecordingAuthentication();
+        authentication.bindFailure = new IllegalStateException(secret);
+        Handler handler = wrapper(authentication).secure(RouteRole.SESSION_REQUIRED, context -> { });
+
+        try (LogCapture logs = new LogCapture()) {
+            HttpProblemException failure = assertThrows(HttpProblemException.class,
+                    () -> handler.handle(contextWithRoles(secret, Set.of(RouteRole.SESSION_REQUIRED))));
+
+            assertEquals("SESSION_EXPIRED", failure.code());
+            assertEquals(1, authentication.unbinds);
+            assertEquals(1, authentication.binds);
+            org.junit.jupiter.api.Assertions.assertFalse(logs.text().contains(secret));
+            org.junit.jupiter.api.Assertions.assertFalse(failure.toString().contains(secret));
+        }
     }
     private SecurityContextWrapper wrapper(RecordingAuthentication authentication) {
         var settings = new de.oopexpert.checkit.adapters.shared.Settings();
@@ -103,14 +123,18 @@ class SecurityContextWrapperTest {
         private int unbinds;
         private int binds;
         private boolean bound = true;
+        private RuntimeException bindFailure;
         public RecordingAuthentication() { }
         @Override public AuthenticatedUser login(String username, String password) { return null; }
-        @Override public boolean bind(String token) { binds++; return bound; }
+        @Override public boolean bind(SessionToken token) {
+            binds++;
+            if (bindFailure != null) throw bindFailure;
+            return bound;
+        }
         @Override public AuthenticatedUser currentUser() { return null; }
         @Override public void logout() { unbinds++; }
         @Override public void unbind() { unbinds++; }
-        @Override public String issueToken() { return null; }
-        @Override public String currentToken() { return null; }
-        @Override public void revoke(String token) { }
+        @Override public SessionToken issueToken() { return null; }
+        @Override public void revoke(SessionToken token) { }
     }
 }

@@ -3,6 +3,7 @@ package de.oopexpert.checkit.adapters.inbound.http;
 import de.oopexpert.checkit.application.AuthService;
 import de.oopexpert.checkit.application.SessionContext;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
+import de.oopexpert.checkit.domain.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.util.Map;
@@ -30,7 +31,7 @@ public class AuthController {
     public void session(Context context) {
         AuthenticatedUser user = null;
         boolean expired = false;
-        String oldToken = cookies.session(context);
+        SessionToken oldToken = cookies.session(context);
         if (oldToken != null) {
             try {
                 if (!session.bind(oldToken)) expired = true;
@@ -60,7 +61,7 @@ public class AuthController {
     public void login(Context context) {
         LoginRequest request = json.read(context, LoginRequest.class);
         AuthenticatedUser user;
-        String previousToken = cookies.session(context);
+        SessionToken previousToken = cookies.session(context);
         auth.logout();
         try {
             if (previousToken != null) auth.revoke(previousToken);
@@ -73,7 +74,7 @@ public class AuthController {
             throw new HttpProblemException(503, "SERVICE_UNAVAILABLE");
         }
         try {
-            String token = auth.issueToken();
+            SessionToken token = auth.issueToken();
             cookies.setSession(context, token);
             String rotatedCsrfToken = csrf.rotateAndIssue(context, token);
             context.contentType("application/json; charset=utf-8")

@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.application.SessionContext;
+import de.oopexpert.checkit.domain.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Handler;
 import io.javalin.router.Endpoint;
@@ -44,7 +45,7 @@ public class SecurityContextWrapper implements HandlerWrapper {
                 handler.handle(context);
                 return;
             }
-            String token = cookies.session(context);
+            SessionToken token = cookies.session(context);
             try {
                 boolean authenticated = false;
                 if (token != null && policy.bindSession()) {

@@ -2,6 +2,7 @@ package de.oopexpert.checkit.adapters.outbound.security;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
+import de.oopexpert.checkit.domain.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.domain.model.SecurityAction;
 import de.oopexpert.security.domain.model.ids.SubjectId;
@@ -34,9 +35,9 @@ public class LibraryAuthentication extends AuthenticationPort {
     }
 
     @Override
-    public boolean bind(String token) {
+    public boolean bind(SessionToken token) {
         try {
-            return security.tokens().authenticate(token);
+            return security.tokens().authenticate(token.value());
         } catch (RuntimeException failure) {
             throw translator.translate(failure);
         }
@@ -115,17 +116,12 @@ public class LibraryAuthentication extends AuthenticationPort {
     }
 
     @Override
-    public String issueToken() {
-        return security.tokens().issueToken(SESSION_DURATION);
+    public SessionToken issueToken() {
+        return new SessionToken(security.tokens().issueToken(SESSION_DURATION));
     }
 
     @Override
-    public void revoke(String token) {
-        security.tokens().revoke(token);
-    }
-
-    @Override
-    public String currentToken() {
-        return security.tokens().currentToken().orElse(null);
+    public void revoke(SessionToken token) {
+        security.tokens().revoke(token.value());
     }
 }

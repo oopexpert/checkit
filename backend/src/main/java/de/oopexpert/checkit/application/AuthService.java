@@ -4,6 +4,7 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
 import de.oopexpert.checkit.domain.AuthenticationFailedException;
 import de.oopexpert.checkit.domain.PasswordPolicy;
+import de.oopexpert.checkit.domain.SessionToken;
 import de.oopexpert.checkit.domain.Username;
 import de.oopexpert.checkit.domain.Validation;
 import de.oopexpert.oopdi.annotation.Injectable;
@@ -26,7 +27,7 @@ public class AuthService {
         return authentication.login(normalized, password);
     }
 
-    public boolean bind(String token) {
+    public boolean bind(SessionToken token) {
         return authentication.bind(token);
     }
 
@@ -51,26 +52,23 @@ public class AuthService {
         authentication.logout();
     }
 
-    public void logout(String token) {
+    public void logout(SessionToken token) {
         if (token != null) authentication.revoke(token);
         authentication.logout();
     }
 
     public void unbind() { authentication.unbind(); }
 
-    public String issueToken() {
+    public SessionToken issueToken() {
         return authentication.issueToken();
-    }
-
-    public String currentToken() {
-        return authentication.currentToken();
     }
 
     public String usernameForCurrentSession() {
         return authentication.usernameForCurrentSession();
     }
 
-    public void revoke(String token) {
+    public void revoke(SessionToken token) {
+        if (token == null) return;
         authentication.revoke(token);
     }
 }
