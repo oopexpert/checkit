@@ -12,7 +12,7 @@ Etappe E2 liefert Mandanten und das Prüfschema (Kategorien, Prüfmerkmaltypen m
 |---|---|
 | Rollenmodell klären (O3, O4, O10–O13) | erledigt, Auftraggeber 2026-12-06 |
 | Architektur-Spike Rollenvergabe gegen `security:1.0.0` | erledigt: `spike-rollenvergabe.md` |
-| Rückfrage an oopsecurity (Vergaberecht je Zielobjekt) | Entwurf: `anfrage-oopsecurity-delegation.md`; vom Auftraggeber an den Bibliotheks-Agenten abgesetzt, Antwort offen |
+| Rückfrage an oopsecurity (Vergaberecht je Zielobjekt) | Entwurf: `anfrage-oopsecurity-delegation.md`; **umgesetzt** als `security:1.1.0` (5.1 bis 5.4); Variante C, siehe `spike-rollenvergabe.md` Abschnitt 8; Upgrade von `pom.xml` und `libs-repo` auf Anweisung offen |
 | Projekt-Vorarbeiten aus der Retrospektive R1 (Code, Katalog, Vorlage, Rauchtest-Skript) | A1 bis A3 und A5 umgesetzt (Katalog, Vorlage, Rauchtest-Skript, AGENTS.md), siehe `../R1-retrospektive-e0-e1/retrospektive.md`; A4 (Code-Vorarbeiten) vor den fachlichen Stories offen, A6 (Messung) läuft mit den E2-Stories |
 | Entscheidungen zum Spike (siehe unten) | offen |
 | Umfangsabgrenzung E2 (IN/OUT, Demo) | offen, folgt nach den Entscheidungen |
@@ -31,14 +31,13 @@ Die Retrospektive R1 (Prozess, Agenten-Setup, Fallstudie des Freundes) ist **nic
 
 ## Offene Entscheidungen des Auftraggebers
 
-1. Variante für die Prüfer-Vergabe: A (Delegationsrolle je Manager), B (Dienstbenutzer, Empfehlung des Architekten) oder abwarten auf eine Bibliothekserweiterung; B ließe sich hinter dem Port `ClientAccessPort` später ersetzen.
-2. Bei B: Name und Sichtbarkeit des technischen Kontos, Rotation des Geheimnisses.
-3. Vergabe-Protokoll in der Anwendung (bei B zwingend): Umfang, Aufbewahrung, Einsicht.
-4. Fachregel „Administrator nicht als eigener Manager“.
-5. Versand der Anfrage an die Bibliothek (Inhalt freigeben).
+1. **Upgrade auf `security:1.1.0`** (Variante C, Empfehlung): `pom.xml` und eingechecktes `libs-repo` anheben (AGENTS.md: neue Versionen nur auf ausdrückliche Anweisung). Damit entfallen die früheren Entscheidungen zu Dienstkonto (B), Delegationsrolle (A) und deren Rotation.
+2. **Benutzerverzeichnis der Anwendung** für die Prüfer-Auswahl (Anmeldename → `UserId`, gepflegt beim Anlegen/Löschen durch den Administrator); Alternative: Manager tippt den Anmeldenamen, die Anwendung löst ihn über dasselbe Verzeichnis auf. Entwurf durch den Architekten.
+3. **Vergabe-Protokoll in der Anwendung:** Umfang, Aufbewahrung, Einsicht (die Bibliothek protokolliert Erfolge mit Subjekt und Autorität, aber keine Verweigerungen).
+4. **Fachregel „Administrator nicht als eigener Manager“** (die Bibliothek erzwingt sie nicht).
+5. Optional: Vertragstests als Szenarien an die Bibliothek zurückgeben.
 
-Kleinere Punkte für den Product Owner: technische Konten (`security_admin`, Dienstkonto) in der Prüfer-Auswahl ausblenden; Regel für einen Manager, der zusätzlich ausdrücklich Prüfer ist.
-
+Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in der Prüfer-Auswahl ausblenden; Regel für einen Manager, der zusätzlich ausdrücklich Prüfer ist (mit C: `getUsersWithAuthority(Inspector)` enthält Manager durch Vererbung).
 ## Hinweise aus der Planung
 
 - Die Prüfer-Zuordnung muss vor E4 nutzbar sein (nicht erst E6).

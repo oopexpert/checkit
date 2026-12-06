@@ -3,7 +3,7 @@
 Absender: Projekt CheckIt (Greenfield-Neuaufbau, Qualitaetspruefung im Reinigungsgewerbe)
 Adressat: Verantwortliche(r) fuer `de.oopexpert.security:security` (GitHub `oopexpert/oopsecurity`)
 Bezug: CheckIt `docs/workflow/E2-mandanten-schema/spike-rollenvergabe.md` (Spike gegen `security:1.0.0`)
-Status: Entwurf zur Abstimmung. Vom Auftraggeber noch nicht freigegeben. CheckIt aendert die Bibliothek nicht selbst.
+Status: **umgesetzt** in `security:1.1.0` (Release `security-v1.1.0`, 2026-12-06): Punkte 5.1 bis 5.4 geliefert, die schmale Benutzerabfrage nicht (Auswahlliste bleibt bei CheckIt). Details und Pflichten: `spike-rollenvergabe.md`, Abschnitt 8. CheckIt aendert die Bibliothek nicht selbst.
 
 ## 1. Kurzfassung
 

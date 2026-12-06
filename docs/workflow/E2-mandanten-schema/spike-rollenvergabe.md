@@ -329,3 +329,23 @@ A bleibt die zulässige, einfachere Rückfalllösung, wenn der Auftraggeber **ke
   5. Frontend je Story laut UI-Standards (keine IDs; Mandant über Namen, Benutzer über Anmeldename).
 - **`ArchitectureTest`:** `SecuredObject`/Resolver bleiben in `adapters.outbound.security`; der Resolver hängt über einen Port im Wurzelpackage vom Persistence-Adapter ab; bei B benutzt nur der Adapter `LibraryClientAccess` den Dienstkontext (`LibraryServiceSecurity` paketprivat).
 - **`architecture.md`:** Nach Freigabe aufnehmen: (a) Resolver-Pool-Regel (4.5), (b) Bootstrap-Regel (4.1, bei B inkl. Dienstbenutzer), (c) Wurzelfreigabe-Reset (4.2), (d) Rollen-/Rechtenamen (3.1), (e) Regel „Dienstkontext getrennt, nie lazy, nur ein Eintrittspunkt“ (2.2a). `AGENTS.md`: bei Etappenende prüfen (Grenzen `security:1.0.0`: Seeder setzt Wurzelfreigabe zurück; Normalbenutzer lesen keine Rollen-Ids; Bibliotheksaudit nennt bei Vergaben nur Wurzelobjekt; `updateUser` setzt Wechsel-Flag, `createUser` nicht; fünf Fehlversuche sperren auch Dienstkonten).
+
+## 8. Nachtrag: Variante C mit `security:1.1.0` (2026-12-06)
+
+Die Anfrage `anfrage-oopsecurity-delegation.md` ist umgesetzt: Release `security-v1.1.0` (Release-Hinweise: `security/docs/workflow/target-scoped-delegation/release-notes.md` im Repository `oopexpert/oopsecurity`; Manifest auf `main` zeigt 1.1.0). Damit wird **Variante C** möglich und löst A und B ab:
+
+- Ein Manager hält `PERMISSION_GRANT/REVOKE/READ` **auf seinem Mandanten** (in der Rolle Manager) und vergibt dort `Inspector`; kein Systemrecht, kein Dienstbenutzer, keine zweite Assembly.
+- `setGrantableAuthorities(Manager, Client) = {Inspector}`: Die Bibliothek verweigert dem Manager Manager-Vergabe und -Entzug. Die Hierarchie Administrator → Manager → Prüfer liegt damit in der Bibliothek (Lücke aus A geschlossen).
+- Zielbezogenes Lesen (`getUsersWithAuthority`, `getPermission(s)`) mit `PERMISSION_READ` am Mandanten; Audit enthält Subjekt und Autorität in `AuditEvent.details`, Ziel im `target`-Feld.
+- Der Seeder führt die Wurzelfreigabe zusammen (Problem aus 4.2 entfällt); PostgreSQL wirft wie InMemory `NotFoundException`.
+
+**Pflichten und Grenzen (aus den Release-Hinweisen):**
+1. **Fail-open:** Eine Rolle mit Vergaberecht, die für den Typ nicht konfiguriert ist, bleibt unbeschränkt. Jede delegierende Rolle (Manager) und jeder Typ (Mandant) wird beim Bootstrap explizit konfiguriert; ein Vertragstest pinnt das (Manager vergibt `Manager@eigener Mandant` → verweigert). Eine leere Menge sperrt.
+2. Delegierende Rollen enthalten kein `GROUP_MEMBER_*` und kein `ROLE_*`.
+3. Verweigerungen (Eskalation, Obergrenze) werden von der Bibliothek nicht protokolliert; ein Anwendungs-Vergabeprotokoll bleibt für Ablehnungen und die fachliche Nachvollziehbarkeit sinnvoll (Umfang offen, keine Sicherheitsvoraussetzung mehr).
+4. **Schema 5 → 6** wird beim Start automatisch migriert, kein Rückweg auf 1.0.0; vor dem Wechsel Backup (Greenfield: Volume neu, `down -v`).
+5. Der Lock gilt je JVM (E2: eine Instanz, Annahme A6 der Strategie).
+6. **Keine schmale Benutzerabfrage:** `getUsers()` liefert Nicht-Administratoren nur das eigene Konto. Die Prüfer-Auswahl und die Auflösung Anmeldename → `UserId` müssen aus Anwendungsdaten kommen; die Architekturregel verbietet das Lesen von `sec_users`. Vorschlag für den Architekten: Anwendungstabelle (Anmeldename, Bibliotheks-`UserId`), gepflegt im Administratorfluss beim Anlegen und Löschen (E1-`createUser`/`deleteUser`); sie enthält keine Rechte und keine Passwörter, nur ein Verzeichnis. Zu klären: Konsistenz bei Teilausfall (Kompensation wie bei `createUser`) und Bestand (Seed-Administrator, technische Konten ausblenden).
+7. **Upgrade-Aufwand:** Version in `pom.xml` und eingechecktem `libs-repo` anheben (Dateien, SHA-256, README); erst auf ausdrückliche Anweisung. Unsere Annahmen werden als `LibraryClientAccessContractTest` gepinnt. Die Bibliothek nimmt unsere Vertragstests gern als Szenarien gegen `SecurityAssembly.create(...)` ohne CheckIt-Begriffe auf (optionaler Beitrag).
+
+**Empfehlung:** Variante C. Der Port `ClientAccessPort` bleibt unverändert; Dienstbenutzer, zweite Assembly und Delegationsrolle entfallen.
