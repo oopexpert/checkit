@@ -46,3 +46,19 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 - Annahme A4 in `strategy.md` („Bibliothek ohne Erweiterung ausreichend“) gilt nur mit Umweg A oder B; bei Freigabe der Anfrage an die Bibliothek anpassen.
 - O7 in `strategy.md` ist noch als offen geführt, obwohl E1 abgeschlossen ist (Pflege).
 - Fachliche Fragen mit Wirkung auf das Schema-Modell: O6 (Gewichtung/Maximalwert/Ergebnisformel) früh klären, bevor das Datenmodell der Prüfmerkmale feststeht.
+
+## Umsetzung (Etappe läuft seit 2026-12-06 14:30)
+
+| Welle | Stories | Status | Commit |
+|---|---|---|---|
+| 1 | US-2.1 Routenrollen und CSRF | Done | `71b043b` |
+| 1 | US-2.2 Formularbausteine, US-2.3 Rückkehrziel | Done (gemeinsamer Commit, gleiche Datei `LoginPage.tsx`) | `95145fb` |
+
+**Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
+
+**Funde (Prozess wirkt):**
+- Der unabhängige Review von US-2.1 fand zwei Tests, die nie fehlschlagen konnten (fremder Origin ohne gültigen CSRF-Nachweis), und eine Konventionsluecke (Routenschutz nur per Konvention); die Prüfung der Behauptung „Javalin liefert keine Routenmetadaten“ widerlegte die Annahme des Entwicklers (`endpoint.metadata(Roles.class)` funktioniert).
+- Der Rauchtest fand eine Regression, die 159 Unit-Tests nicht sahen: `409 USER_ALREADY_EXISTS` zeigte keine Meldung mehr, weil die neue Abbildung nur `VALIDATION_FAILED` kannte. Genau die Fehlerform-Lehre aus E1 (Tests müssen die reale Antwortform nachbilden).
+- Ein Rauchtest-Lauf endete einmalig mit Exit-Code `0xC0000409` ohne Ausgabe (Prozessabsturz, kein Testergebnis); der unmittelbare Wiederholungslauf war ohne Befund. Ursache nicht geklärt.
+
+**Messung (A6, vorläufig):** Welle 1 dauerte ca. 58 Minuten für drei Stories (14:30 bis 15:28), parallel, inklusive Review, Nachbesserung und Erweiterung des Rauchtests; je Story nicht trennbar (Baseline E1: 30 bis 70 Minuten je Story, sequentiell). Story-Dateien nach der Umsetzung 64 bis 70 Zeilen (die Prüftabelle füllt sich mit echten Testnamen); Entwurfsstand 44 bis 48. Aufträge je Story: 3, 3, 2. Auswertung nach drei fachlichen Stories.

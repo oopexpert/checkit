@@ -15,9 +15,9 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-1.5 | Benutzer-Passwort zurücksetzen | E1 Login & Benutzerverwaltung | Done | [US-1.5](../workflow/E1-login-benutzer/US-1.5-passwort-zuruecksetzen.md) |
 | US-1.6 | Benutzer löschen | E1 Login & Benutzerverwaltung | Done | [US-1.6](../workflow/E1-login-benutzer/US-1.6-benutzer-loeschen.md) |
 | US-1.7 | Benutzer sperren und entsperren | Backlog (E1-Folge, benötigt Erweiterung von oopsecurity um administrative Sperre) | Draft | [US-1.7](../workflow/E1-login-benutzer/US-1.7-benutzer-sperren-entsperren.md) |
-| US-2.1 | Typisierte Routenrollen, sicher per Vorgabe, zentrale CSRF-Prüfung (T-B1) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.1](../workflow/E2-mandanten-schema/US-2.1-routenrollen-csrf.md) |
-| US-2.2 | Formularbausteine (Feld, Fokus auf ersten Fehler, Meldungsabbildung) (T-F1) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.2](../workflow/E2-mandanten-schema/US-2.2-formularbausteine.md) |
-| US-2.3 | Strengeres Rückkehrziel nach Anmeldung (T-F2) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.3](../workflow/E2-mandanten-schema/US-2.3-rueckkehrziel.md) |
+| US-2.1 | Typisierte Routenrollen, sicher per Vorgabe, zentrale CSRF-Prüfung (T-B1) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.1](../workflow/E2-mandanten-schema/US-2.1-routenrollen-csrf.md) |
+| US-2.2 | Formularbausteine (Feld, Fokus auf ersten Fehler, Meldungsabbildung) (T-F1) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.2](../workflow/E2-mandanten-schema/US-2.2-formularbausteine.md) |
+| US-2.3 | Strengeres Rückkehrziel nach Anmeldung (T-F2) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.3](../workflow/E2-mandanten-schema/US-2.3-rueckkehrziel.md) |
 | US-2.4 | JSON-Lesen zentral und streng, Feldmapping im Übersetzer (T-B2 + T-B4) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.4](../workflow/E2-mandanten-schema/US-2.4-json-lesen-feldmapping.md) |
 | US-2.5 | Layout-Routen (angemeldet, Benutzerverwaltung) (T-F3) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.5](../workflow/E2-mandanten-schema/US-2.5-layout-routen.md) |
 | US-2.6 | `SessionToken` als Wertobjekt mit maskiertem `toString` (T-B3) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.6](../workflow/E2-mandanten-schema/US-2.6-session-token.md) |
