@@ -31,14 +31,16 @@ Für den lokalen Test genügen die Dummy-Werte. Wichtigste Einstellungen:
 | `POSTGRES_DB`, `POSTGRES_USER` | Name von Datenbank und Benutzer | `checkit` |
 | `CHECKIT_BIND_ADDRESS` | Netzadresse der veröffentlichten Ports (`127.0.0.1` = nur dieser Rechner, `0.0.0.0` = auch im LAN) | `127.0.0.1` |
 | `CHECKIT_DB_PORT`, `CHECKIT_BACKEND_PORT`, `CHECKIT_FRONTEND_PORT` | Host-Ports | `55440`, `18080`, `18081` |
+| `SECURITY_ADMIN_PASSWORD` | Initialpasswort des Start-Administrators `security_admin` (Pflicht, mindestens 12 Zeichen; wirkt nur beim ersten Start einer leeren Datenbank; wird nie ausgegeben oder geloggt) | – |
+| `CHECKIT_COOKIE_SECURE` | `true`, sobald die Anwendung über HTTPS ausgeliefert wird | `false` |
 
-Die übrigen Einträge der Vorlage (`SECURITY_ADMIN_PASSWORD`, `CHECKIT_ALLOWED_ORIGINS`, `CHECKIT_COOKIE_SECURE`, …) werden erst mit der Anmeldung (Etappe E1) wirksam.
+Die übrigen Einträge der Vorlage (`CHECKIT_ALLOWED_ORIGINS`, `CHECKIT_CSRF_SECRET`, …) haben sinnvolle Standardwerte.
 
 ## URLs und Ports
 
 | Dienst | Adresse auf dem Host | Zweck |
 |---|---|---|
-| Frontend | <http://127.0.0.1:18081> | Statusseite (öffnet auf `/status`), leitet `/api/…` an das Backend weiter |
+| Frontend | <http://127.0.0.1:18081> | Anwendung (Anmeldung, Benutzerverwaltung); `/status` zeigt den Systemstatus ohne Anmeldung; leitet `/api/…` an das Backend weiter |
 | Backend | <http://127.0.0.1:18080/api/health> | Statusabfrage als JSON (`200` = ok, `503` = Datenbank nicht erreichbar) |
 | Datenbank | `127.0.0.1:55440` (PostgreSQL) | nur für Werkzeuge/Fehlersuche |
 
@@ -58,13 +60,27 @@ Der erste Lauf baut die Images für Backend und Frontend und dauert einige Minut
 docker compose ps
 ```
 
-Danach <http://127.0.0.1:18081> im Browser öffnen: Die Seite „Systemstatus“ zeigt **„Backend: ok“** und **„Datenbank: ok“**.
+Danach <http://127.0.0.1:18081> im Browser öffnen: Ohne Anmeldung führt die Adresse zur Anmeldeseite (siehe Demo Anmeldung und Benutzerverwaltung). Die Seite „Systemstatus“ unter <http://127.0.0.1:18081/status> ist auch ohne Anmeldung erreichbar und zeigt **„Backend: ok“** und **„Datenbank: ok“**.
+
+## Demo: Anmeldung und Benutzerverwaltung (Etappe E1)
+
+Voraussetzung: frischer Start mit leerer Datenbank (`docker compose down -v`, dann `docker compose up -d --build`), `SECURITY_ADMIN_PASSWORD` in `.env` gesetzt.
+
+1. <http://127.0.0.1:18081> öffnen. Es erscheint die Anmeldeseite.
+2. Mit Anmeldename `security_admin` und dem Wert von `SECURITY_ADMIN_PASSWORD` aus `.env` anmelden. Es erscheint **„Neues Passwort festlegen“**: Aus Sicherheitsgründen muss das Initialpasswort geändert werden, andere Seiten sind bis dahin gesperrt (nur „Abmelden“ geht).
+3. Neues Passwort (mindestens 8 Zeichen) vergeben. Es erscheint die Startseite „Start“ mit „Angemeldet als security_admin“.
+4. In der Navigation **„Benutzer“** öffnen: Die Liste zeigt `security_admin (Sie)`. Mit **„Benutzer anlegen“** z. B. `anna` mit einem Initialpasswort anlegen; die Liste markiert den neuen Eintrag.
+5. Auf `anna` klicken: Mit **„Passwort zurücksetzen“** lässt sich ein neues Initialpasswort setzen (bestehende Sitzungen von `anna` enden, sie muss das Passwort bei der nächsten Anmeldung ändern). Mit **„Benutzer löschen“** (Bestätigungsdialog) wird der Benutzer entfernt.
+6. **„Mein Konto“** erlaubt das freiwillige Ändern des eigenen Passworts. **„Abmelden“** beendet die Sitzung.
+7. Als `anna` (nach dem ersten Passwortwechsel) anmelden: Der Navigationspunkt „Benutzer“ fehlt, `/users` zeigt „Keine Berechtigung“.
+
+Hinweise: Nach fünf falschen Anmeldeversuchen wird ein Konto vorübergehend gesperrt (Bibliotheksverhalten, 15 Minuten). Eine administrative Sperre mit eigener Meldung ist als Backlog-Story US-1.7 vorgemerkt. Das Passwort des Start-Administrators lässt sich nach dem ersten Wechsel in `.env` durch einen beliebigen nichtleeren Dummy-Wert ersetzen.
 
 Ohne `-d` läuft Compose im Vordergrund und zeigt die Logs; beenden mit Strg+C. Logs eines laufenden Systems: `docker compose logs --tail 50 backend`.
 
 ## Demo: Ausfall und Erholung der Datenbank
 
-1. **Normalzustand:** <http://127.0.0.1:18081> öffnen. Es erscheinen „Backend: ok“ und „Datenbank: ok“.
+1. **Normalzustand:** <http://127.0.0.1:18081/status> öffnen. Es erscheinen „Backend: ok“ und „Datenbank: ok“.
 2. **Datenbank stoppen:**
    ```powershell
    docker compose stop db
