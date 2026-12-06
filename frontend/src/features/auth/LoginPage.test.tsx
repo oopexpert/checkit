@@ -7,7 +7,8 @@ import { resetApiClientForTests } from '../../api/client';
 import { createI18n } from '../../i18n';
 import { runAxe } from '../../test/axe';
 import { AuthProvider } from '../../auth/AuthProvider';
-import { RequireAuth } from '../../auth/guards';
+import { RequireAuth, safeReturnPath as guardSafeReturnPath } from '../../auth/guards';
+import { safeReturnPath } from '../../auth/returnPath';
 import { LoginPage } from './LoginPage';
 import { StartPage } from './StartPage';
 
@@ -122,7 +123,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText('Passwort'), 'initial-secret');
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(createI18n({}, { language: 'de' }).t('errors.CSRF_INVALID'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(createI18n({}, { language: 'de' }).t('errors.action.CSRF_INVALID'));
     expect(screen.queryByRole('heading', { name: 'Start' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Anmelden' })).toBeEnabled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -138,6 +139,43 @@ describe('LoginPage', () => {
     expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({ 'X-CSRF-Token': 'fresh-csrf-token' });
   });
 
+  it('zeigt bei VALIDATION_FAILED mit unbekanntem Feld ein Banner und fokussiert den Auslöser', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(sessionResponse())
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        type: 'about:blank', status: 422, code: 'VALIDATION_FAILED', requestId: 'request-1',
+        fieldErrors: [{ field: 'unknownField', code: 'UNKNOWN_RULE', params: {} }],
+      }), { status: 422 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderLogin();
+    await screen.findByRole('heading', { name: 'Anmelden' });
+    await userEvent.type(screen.getByLabelText('Anmeldename'), 'security_admin');
+    await userEvent.type(screen.getByLabelText('Passwort'), 'secret');
+    const submit = screen.getByRole('button', { name: 'Anmelden' });
+    await userEvent.click(submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die Anmeldung ist zurzeit nicht möglich. Versuchen Sie es später erneut.');
+    expect(submit).toHaveFocus();
+    expect(screen.getByLabelText('Anmeldename')).toHaveValue('security_admin');
+    expect(screen.getByLabelText('Passwort')).toHaveValue('secret');
+  });
+
+  it('zeigt Feldfehler unabhängig von Antwortstatus und Top-Level-Code', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(sessionResponse())
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        type: 'about:blank', status: 409, code: 'USERNAME_CONFLICT', requestId: 'request-login-conflict',
+        fieldErrors: [{ field: 'username', code: 'USERNAME_TAKEN', params: {} }],
+      }), { status: 409 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderLogin();
+    const username = await screen.findByLabelText('Anmeldename');
+    await userEvent.type(username, 'anna');
+    await userEvent.type(screen.getByLabelText('Passwort'), 'secret');
+    await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+    expect(await screen.findByText('Dieser Anmeldename ist bereits vergeben.')).toBeInTheDocument();
+    expect(username).toHaveFocus();
+  });
+
   it('UX3/AC14: zeigt Ladezustand, verhindert doppelte Anfragen und sendet mit Enter', async () => {
     let resolveLogin: ((response: Response) => void) | undefined;
     const fetchMock = vi.fn()
@@ -151,6 +189,8 @@ describe('LoginPage', () => {
     await userEvent.keyboard('{Enter}');
 
     expect(await screen.findByRole('button', { name: 'Anmeldung läuft…' })).toBeDisabled();
+    expect(screen.getByLabelText('Anmeldename')).toBeEnabled();
+    expect(screen.getByLabelText('Passwort')).toBeEnabled();
     expect(screen.getByRole('status')).toHaveTextContent('Anmeldung läuft…');
     await userEvent.click(screen.getByRole('button', { name: 'Anmeldung läuft…' }));
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -185,11 +225,16 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText('Anmeldename'), 'security_admin');
     await userEvent.type(screen.getByLabelText('Passwort'), 'initial-password');
     // LoginPage interprets navigation state; inject the target through the current route's state in a test-only location update.
-    await act(async () => router.navigate('/login', { state: { from: '/?section=home' }, replace: true }));
+    await act(async () => router.navigate('/login', { state: { from: '/?section=home#overview' }, replace: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
     await screen.findByRole('heading', { name: 'Start' });
     expect(router.state.location.pathname).toBe('/');
     expect(router.state.location.search).toBe('?section=home');
+    expect(router.state.location.hash).toBe('#overview');
+  });
+
+  it('nutzt dieselbe Zielprüfung wie die Umleitung', () => {
+    expect(safeReturnPath).toBe(guardSafeReturnPath);
   });
 
   it('AC1: ignoriert die Rueckkehradresse bei ausstehendem Passwortwechsel', async () => {

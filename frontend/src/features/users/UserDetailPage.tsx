@@ -7,19 +7,13 @@ import { deleteUser, getUser, resetPassword, type UserSummary } from '../../api/
 import { AppFrame } from '../../components/AppFrame';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { FormField } from '../../components/FormField';
+import { apiErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
 import { PageHeading } from '../../components/PageHeading';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
-
-function passwordError(code: string, params: Record<string, string | number> | undefined, t: ReturnType<typeof useTranslation>['t']): string {
-  switch (code) {
-    case 'PASSWORD_REQUIRED': return t('users.errors.passwordRequired');
-    case 'PASSWORD_TOO_SHORT': return t('users.errors.passwordTooShort', params ?? {});
-    case 'PASSWORD_TOO_LONG': return t('users.errors.passwordTooLong', params ?? {});
-    default: return t('users.errors.generic');
-  }
-}
+import { useFocusFirstError } from '../../hooks/useFocusFirstError';
 
 export function UserDetailPage() {
   const { t } = useTranslation();
@@ -41,6 +35,8 @@ export function UserDetailPage() {
   const [deleteError, setDeleteError] = useState('');
   const passwordRef = useRef<HTMLInputElement>(null);
   const resetButtonRef = useRef<HTMLButtonElement>(null);
+  const fieldRefs = [passwordRef] as const;
+  const focusFirstError = useFocusFirstError(fieldRefs, resetButtonRef);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const deleteConfirmRef = useRef<HTMLButtonElement>(null);
   const { pending, submit } = useSubmit(resetButtonRef);
@@ -123,7 +119,28 @@ export function UserDetailPage() {
         setUser((current) => current ? { ...current, passwordChangeRequired: true } : current);
         setSuccess(true);
       } catch (reason) {
-        setPassword('');
+        if (reason instanceof ApiError && reason.fieldErrors.length) {
+          const mapped = mapApiFieldErrors(reason, {
+            newInitialPassword: {
+              fallbackKey: 'users.errors.generic',
+              overrides: {
+                PASSWORD_REQUIRED: 'users.errors.passwordRequired',
+                PASSWORD_TOO_SHORT: 'users.errors.passwordTooShort',
+                PASSWORD_TOO_LONG: 'users.errors.passwordTooLong',
+              },
+            },
+          }, t);
+          if (mapped.errors.newInitialPassword) {
+            if (!mapped.hasUnknownField) setPassword('');
+            setFieldError(mapped.errors.newInitialPassword);
+            if (mapped.hasUnknownField) setFormError(reason.code);
+            focusFirstError([true]);
+            return;
+          }
+          setFormError(reason.code);
+          focusFirstError([]);
+          return;
+        }
         if (reason instanceof ApiError && reason.status === 404 && reason.code === 'USER_NOT_FOUND') {
           setNotFound(true);
           return;
@@ -136,15 +153,8 @@ export function UserDetailPage() {
           setUser((current) => current ? { ...current, self: true } : current);
           return;
         }
-        if (reason instanceof ApiError && reason.status === 422 && reason.fieldErrors.length) {
-          const error = reason.fieldErrors.find((entry) => entry.field === 'newInitialPassword');
-          if (error) {
-            setFieldError(passwordError(error.code, error.params, t));
-            passwordRef.current?.focus();
-            return;
-          }
-        }
-        setFormError(reason instanceof ApiError && reason.code === 'CSRF_INVALID' ? 'CSRF_INVALID' : 'GENERIC');
+        setFormError(reason instanceof ApiError ? reason.code : 'INTERNAL_ERROR');
+        focusFirstError([false]);
       }
     });
   };
@@ -168,14 +178,11 @@ export function UserDetailPage() {
         <section className="user-detail-password" aria-labelledby="user-password-heading">
           <h2 id="user-password-heading">{t('users.passwordSection')}</h2>
           <form className="user-form" onSubmit={submitForm} noValidate>
-            <div className="form-field">
-              <label htmlFor="reset-initial-password">{t('users.initialPassword')}</label>
-              <p className="form-hint" id="reset-password-hint">{passwordHint}</p>
+            <FormField id="reset-initial-password" label={t('users.initialPassword')} hint={passwordHint} hintId="reset-password-hint" error={fieldError} errorId="reset-password-error">
               <input ref={passwordRef} id="reset-initial-password" name="newInitialPassword" type="password" autoComplete="new-password" value={password}
                 onChange={(event) => updatePassword(event.target.value)} aria-invalid={Boolean(fieldError)}
                 aria-describedby={fieldError ? 'reset-password-hint reset-password-error' : 'reset-password-hint'} />
-              {fieldError && <p className="field-error" id="reset-password-error">{fieldError}</p>}
-            </div>
+            </FormField>
             <p className="form-hint">{t('users.resetConsequence')}</p>
             {formError && <ErrorNotice code={formError} />}
             <div className="user-form__actions">
@@ -200,7 +207,7 @@ export function UserDetailPage() {
         {deleteError === 'LAST_ADMINISTRATOR' ? t('users.deleteLastAdministrator')
           : deleteError === 'SYSTEM_USER_PROTECTED' ? t('users.deleteSystemProtected')
             : deleteError === 'NOT_FOUND' ? <>{t('users.notFound')} <Link to="/users">{t('users.backToList')}</Link></>
-              : <p className="form-error">{t(deleteError === 'CSRF_INVALID' ? 'errors.action.CSRF_INVALID' : 'errors.action.GENERIC')}</p>}
+              : <p className="form-error">{apiErrorMessage(deleteError, t)}</p>}
       </div>} />}
   </section></AppFrame>;
 }

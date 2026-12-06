@@ -17,7 +17,10 @@ vi.mock('../../api/users', async (importOriginal) => {
 });
 
 const policies = { username: { minLength: 3, maxLength: 30, pattern: '[a-z0-9][a-z0-9._-]*' }, password: { minLength: 8, maxLength: 128 } };
-const fieldFailure = (field: string, code: string, params = {}) => new Response(JSON.stringify({ status: 422, code: 'VALIDATION_FAILED', fieldErrors: [{ field, code, params }] }), { status: 422 });
+const fieldFailure = (field: string, code: string, params = {}) => new Response(JSON.stringify({
+  type: 'about:blank', status: 422, code: 'VALIDATION_FAILED', requestId: 'request-validation',
+  fieldErrors: [{ field, code, params }],
+}), { status: 422 });
 
 function renderPage(fetchMock: ReturnType<typeof vi.fn>) {
   vi.stubGlobal('fetch', fetchMock);
@@ -56,6 +59,81 @@ describe('UserCreatePage', () => {
     expect(screen.getByLabelText('Anmeldename')).toHaveValue('anna');
     expect(screen.getByLabelText('Initialpasswort')).toHaveValue('');
     expect(screen.getByLabelText('Anmeldename')).toHaveFocus();
+  });
+
+  it('zeigt den Konflikt USER_ALREADY_EXISTS am Anmeldenamen und fokussiert das Feld', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(policies), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        type: 'about:blank', status: 409, code: 'USER_ALREADY_EXISTS', requestId: 'request-conflict',
+        fieldErrors: [{ field: 'username', code: 'USERNAME_TAKEN', params: {} }],
+      }), { status: 409 }));
+    renderPage(fetchMock);
+    const username = await screen.findByLabelText('Anmeldename');
+    await userEvent.type(username, 'anna');
+    await userEvent.type(screen.getByLabelText('Initialpasswort'), 'secret-pass');
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer anlegen' }));
+    expect(await screen.findByText('Dieser Anmeldename ist bereits vergeben.')).toBeInTheDocument();
+    expect(username).toHaveFocus();
+    expect(username).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('USER_ALREADY_EXISTS')).not.toBeInTheDocument();
+  });
+
+  it('zeigt Passwortfeldfehler bei 409 USER_ALREADY_EXISTS und fokussiert das Passwortfeld', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(policies), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        type: 'about:blank', status: 409, code: 'USER_ALREADY_EXISTS', requestId: 'request-create-password-conflict',
+        fieldErrors: [{ field: 'initialPassword', code: 'PASSWORD_TOO_SHORT', params: { min: 8 } }],
+      }), { status: 409 }));
+    renderPage(fetchMock);
+    await userEvent.type(await screen.findByLabelText('Anmeldename'), 'anna');
+    const password = screen.getByLabelText('Initialpasswort');
+    await userEvent.type(password, 'short');
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer anlegen' }));
+    expect(await screen.findByText('Mindestens 8 Zeichen')).toBeInTheDocument();
+    expect(password).toHaveFocus();
+    expect(password).toHaveValue('');
+  });
+
+  it('zeigt bei VALIDATION_FAILED mit unbekanntem Feld ein Banner und fokussiert den Auslöser', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(policies), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        type: 'about:blank', status: 422, code: 'VALIDATION_FAILED', requestId: 'request-5',
+        fieldErrors: [{ field: 'other', code: 'UNKNOWN_RULE', params: {} }],
+      }), { status: 422 }));
+    renderPage(fetchMock);
+    await userEvent.type(await screen.findByLabelText('Anmeldename'), 'anna');
+    await userEvent.type(screen.getByLabelText('Initialpasswort'), 'secret-pass');
+    const submit = screen.getByRole('button', { name: 'Benutzer anlegen' });
+    await userEvent.click(submit);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(submit).toHaveFocus();
+    expect(screen.getByLabelText('Anmeldename')).toHaveValue('anna');
+    expect(screen.getByLabelText('Initialpasswort')).toHaveValue('secret-pass');
+  });
+
+  it.each([
+    ['503', { type: 'about:blank', status: 503, code: 'SERVICE_UNAVAILABLE', requestId: 'request-6' }, 503],
+    ['CSRF', { type: 'about:blank', status: 403, code: 'CSRF_INVALID', requestId: 'request-7' }, 403],
+  ])('behält Eingaben bei %s und fokussiert den Auslöser', async (_label, body, status) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(policies), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+    renderPage(fetchMock);
+    await userEvent.type(await screen.findByLabelText('Anmeldename'), 'anna');
+    await userEvent.type(screen.getByLabelText('Initialpasswort'), 'secret-pass');
+    const submit = screen.getByRole('button', { name: 'Benutzer anlegen' });
+    await userEvent.click(submit);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(submit).toHaveFocus());
+    expect(screen.getByLabelText('Anmeldename')).toHaveValue('anna');
+    expect(screen.getByLabelText('Initialpasswort')).toHaveValue('secret-pass');
   });
 
   it('fragt beim Verlassen mit sicherer Voreinstellung nach und navigiert nach Bestätigung', async () => {
@@ -119,6 +197,8 @@ describe('UserCreatePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Benutzer wird angelegt…' }));
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Benutzer wird angelegt…' })).toBeDisabled();
+    expect(screen.getByLabelText('Anmeldename')).toBeEnabled();
+    expect(screen.getByLabelText('Initialpasswort')).toBeEnabled();
     resolveCreate?.(new Response(JSON.stringify({ username: 'anna', passwordChangeRequired: true }), { status: 201 }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Benutzer' })).toBeInTheDocument());
   });

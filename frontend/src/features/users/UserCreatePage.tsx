@@ -6,27 +6,15 @@ import { fetchPolicies, type Policies } from '../../api/policies';
 import { createUser } from '../../api/users';
 import { AppFrame } from '../../components/AppFrame';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { FormField } from '../../components/FormField';
+import { mapApiFieldErrors } from '../../components/formMessages';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
+import { useFocusFirstError } from '../../hooks/useFocusFirstError';
 
 type Field = 'username' | 'initialPassword';
 type FieldErrors = Partial<Record<Field, string>>;
-
-function fieldError(code: string, params: Record<string, string | number> | undefined, t: ReturnType<typeof useTranslation>['t']): string {
-  switch (code) {
-    case 'USERNAME_REQUIRED': return t('users.errors.usernameRequired');
-    case 'USERNAME_TOO_SHORT': return t('users.errors.usernameTooShort', params ?? {});
-    case 'USERNAME_TOO_LONG': return t('users.errors.usernameTooLong', params ?? {});
-    case 'USERNAME_INVALID_CHARS': return t('users.errors.usernameInvalid');
-    case 'USERNAME_RESERVED': return t('users.errors.usernameReserved');
-    case 'USERNAME_TAKEN': return t('users.errors.usernameTaken');
-    case 'PASSWORD_REQUIRED': return t('users.errors.passwordRequired');
-    case 'PASSWORD_TOO_SHORT': return t('users.errors.passwordTooShort', params ?? {});
-    case 'PASSWORD_TOO_LONG': return t('users.errors.passwordTooLong', params ?? {});
-    default: return t('users.errors.generic');
-  }
-}
 
 export function UserCreatePage() {
   const { t } = useTranslation();
@@ -37,10 +25,12 @@ export function UserCreatePage() {
   const [policies, setPolicies] = useState<Policies>();
   const [policyFailed, setPolicyFailed] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState(false);
+  const [formError, setFormError] = useState('');
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
+  const fieldRefs = [usernameRef, passwordRef] as const;
+  const focusFirstError = useFocusFirstError(fieldRefs, submitButtonRef);
   const cancelRef = useRef<HTMLAnchorElement>(null);
   const { pending, submit } = useSubmit(submitButtonRef);
   const allowNavigation = useRef(false);
@@ -63,8 +53,8 @@ export function UserCreatePage() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const updateUsername = (value: string) => { setUsername(value); setDirty(true); setErrors((current) => ({ ...current, username: undefined })); setFormError(false); };
-  const updatePassword = (value: string) => { setInitialPassword(value); setDirty(true); setErrors((current) => ({ ...current, initialPassword: undefined })); setFormError(false); };
+  const updateUsername = (value: string) => { setUsername(value); setDirty(true); setErrors((current) => ({ ...current, username: undefined })); setFormError(''); };
+  const updatePassword = (value: string) => { setInitialPassword(value); setDirty(true); setErrors((current) => ({ ...current, initialPassword: undefined })); setFormError(''); };
 
   const submitForm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -74,10 +64,10 @@ export function UserCreatePage() {
     if (!initialPassword) next.initialPassword = t('users.errors.passwordRequired');
     if (Object.keys(next).length) {
       setErrors(next);
-      if (next.username) usernameRef.current?.focus(); else passwordRef.current?.focus();
+      focusFirstError([Boolean(next.username), Boolean(next.initialPassword)]);
       return;
     }
-    setErrors({}); setFormError(false);
+    setErrors({}); setFormError('');
     await submit(async () => {
       try {
         const createdUser = await createUser(username, initialPassword);
@@ -85,16 +75,29 @@ export function UserCreatePage() {
         setDirty(false);
         navigate('/users', { replace: true, state: { newlyCreated: createdUser.username } });
       } catch (reason) {
-        setInitialPassword('');
         if (reason instanceof ApiError && reason.fieldErrors.length) {
-          const serverErrors: FieldErrors = {};
-          for (const error of reason.fieldErrors) {
-            if (error.field === 'username') serverErrors.username = fieldError(error.code, error.params, t);
-            if (error.field === 'initialPassword') serverErrors.initialPassword = fieldError(error.code, error.params, t);
+          const mapped = mapApiFieldErrors(reason, {
+            username: { fallbackKey: 'users.errors.generic' },
+            initialPassword: { fallbackKey: 'users.errors.generic' },
+          }, t);
+          const serverErrors: FieldErrors = {
+            username: mapped.errors.username,
+            initialPassword: mapped.errors.initialPassword,
+          };
+          const hasKnownField = Boolean(serverErrors.username || serverErrors.initialPassword);
+          if (hasKnownField) {
+            if (!mapped.hasUnknownField) setInitialPassword('');
+            setErrors(serverErrors);
+            if (mapped.hasUnknownField) setFormError(reason.code);
+            focusFirstError([Boolean(serverErrors.username), Boolean(serverErrors.initialPassword)]);
+          } else {
+            setFormError(reason.code);
+            focusFirstError([]);
           }
-          setErrors(serverErrors);
-          if (serverErrors.username) usernameRef.current?.focus(); else if (serverErrors.initialPassword) passwordRef.current?.focus();
-        } else setFormError(true);
+        } else {
+          setFormError(reason instanceof ApiError ? reason.code : 'INTERNAL_ERROR');
+          focusFirstError([false, false]);
+        }
       }
     });
   };
@@ -107,20 +110,14 @@ export function UserCreatePage() {
   return <AppFrame><section className="page">
     <PageHeading focusOnMount>{t('users.createHeading')}</PageHeading>
     <form className="user-form" onSubmit={submitForm} noValidate>
-      <div className="form-field">
-        <label htmlFor="new-username">{t('users.username')}</label>
-        <p className="form-hint" id="username-hint">{usernameHint}</p>
+      <FormField id="new-username" label={t('users.username')} hint={usernameHint} hintId="username-hint" error={errors.username} errorId="username-error">
         <input ref={usernameRef} id="new-username" name="username" autoComplete="username" value={username} onChange={(event) => updateUsername(event.target.value)} aria-invalid={Boolean(errors.username)} aria-describedby={errors.username ? 'username-hint username-error' : 'username-hint'} />
-        {errors.username && <p className="field-error" id="username-error">{errors.username}</p>}
-      </div>
-      <div className="form-field">
-        <label htmlFor="initial-password">{t('users.initialPassword')}</label>
-        <p className="form-hint" id="initial-password-hint">{passwordHint}</p>
+      </FormField>
+      <FormField id="initial-password" label={t('users.initialPassword')} hint={passwordHint} hintId="initial-password-hint" error={errors.initialPassword} errorId="initial-password-error">
         <input ref={passwordRef} id="initial-password" name="initialPassword" type="password" autoComplete="new-password" value={initialPassword} onChange={(event) => updatePassword(event.target.value)} aria-invalid={Boolean(errors.initialPassword)} aria-describedby={errors.initialPassword ? 'initial-password-hint initial-password-error' : 'initial-password-hint'} />
-        {errors.initialPassword && <p className="field-error" id="initial-password-error">{errors.initialPassword}</p>}
-      </div>
+      </FormField>
       <p className="form-hint">{t('users.firstLoginHint')}</p>
-      {formError && <ErrorNotice code="GENERIC" />}
+      {formError && <ErrorNotice code={formError} />}
       <div className="user-form__actions">
         <button ref={submitButtonRef} className="button" type="submit" disabled={pending}>{pending ? t('users.pending') : t('users.create')}</button>
         <Link ref={cancelRef} className="button button--secondary" to="/users">{t('users.cancel')}</Link>

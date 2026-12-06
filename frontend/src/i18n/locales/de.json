@@ -62,8 +62,6 @@
   "errors": {
     "SERVICE_UNAVAILABLE": "Die Anmeldung ist zurzeit nicht möglich. Versuchen Sie es später erneut.",
     "BACKEND_UNREACHABLE": "Die Anmeldung ist zurzeit nicht möglich. Versuchen Sie es später erneut.",
-    "CSRF_INVALID": "Die Anmeldung konnte nicht abgesichert werden. Versuchen Sie es erneut.",
-    "CSRF_INVALID": "Die Anmeldung konnte nicht abgesichert werden. Versuchen Sie es erneut.",
     "NOT_FOUND": "Seite nicht gefunden",
     "NOT_FOUND_DOCUMENT_TITLE": "Seite nicht gefunden – CheckIt",
     "goToStart": "Zur Startseite",

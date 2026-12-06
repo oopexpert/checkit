@@ -220,14 +220,41 @@ try {
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('input[type=password]')`, 'Login-Umleitung')
     return await pageState()
   })
-  await step('Fehlgeschlagene Anmeldung meldet Fehler und behaelt Eingabefokus', async () => {
+  await step('Anmeldefehler: Eingabefelder bleiben bedienbar und Fokus bleibt im Formular', async () => {
     await fill('#username', 'unbekannt-smoke')
     await fill('#password', 'falsches-smoke-passwort')
-    await click(`document.querySelector('button[type=submit]')`, 'Anmelden')
-    await waitExpression(`!!document.querySelector('[role=alert]')`, 'Fehlermeldung bei falscher Anmeldung')
+    await send('Network.enable')
+    await send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 800,
+      downloadThroughput: 500000,
+      uploadThroughput: 500000,
+      connectionType: 'wifi',
+    })
+    let disabledInputs = []
+    try {
+      await click(`document.querySelector('button[type=submit]')`, 'Anmelden')
+      await waitExpression(`document.querySelector('button[type=submit]')?.disabled`, 'laufende Anmeldung')
+      disabledInputs = await evaluate(`[...document.querySelectorAll('form input')].filter((input) => input.disabled).map((input) => input.id)`)
+      await waitExpression(`!!document.querySelector('[role=alert]')`, 'Fehlermeldung bei falscher Anmeldung')
+    } finally {
+      await send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 0,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+        connectionType: 'wifi',
+      }).catch(() => undefined)
+    }
+    if (disabledInputs.length > 0) {
+      await navigateDirect(`${baseUrl}/login`)
+      await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login fuer Folgeschritte wiederherstellen')
+    }
+    await require(disabledInputs.length === 0, `Eingabefelder waehrend pending deaktiviert: ${disabledInputs.join(', ')}`)
     const focus = await focusDescription()
     await require(focus !== 'body' && focus.startsWith('input'), `Fokus nicht in Eingabefeld: ${focus}`)
     await require(await evaluate(`document.querySelector('[role=alert]').textContent.trim().length > 0`), 'Fehlermeldung ist leer')
+    await require(await evaluate(`document.querySelector('#password').value === ''`), 'Passwort nach fachlichem Anmeldefehler nicht geleert')
     return `Fokus=${focus}`
   })
   await step('Administrator anmelden -> Passwortwechsel mit Titel, h1 und Fokus', async () => {
@@ -330,6 +357,7 @@ try {
     await waitExpression(`!!document.querySelector('dialog[open]')`, 'Loeschdialog erneut geoeffnet')
     await clickText('dialog[open] button', 'Benutzer löschen', 'Loeschung bestaetigen')
     await waitExpression(`location.pathname === '/users' && !document.body.innerText.includes(${JSON.stringify(userName)})`, 'Testbenutzer geloescht')
+    userCreated = false
     return `Fokus vor Escape=${focus}; Escape und Bestaetigen OK`
   })
   await step('Eigenes Konto kann nicht geloescht werden', async () => {
@@ -348,6 +376,19 @@ try {
     await send('Page.navigate', { url: `${baseUrl}/users` })
     await waitExpression(`location.pathname === '/login'`, 'geschuetzte Benutzerliste nach Abmelden')
     return await pageState()
+  })
+  await step('Anmeldung bewahrt geschuetzten Rueckkehrpfad mit Query und Fragment', async () => {
+    const returnAddress = `${baseUrl}/users?x=1#y`
+    await navigateDirect(returnAddress)
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login fuer geschuetztes Rueckkehrziel')
+    await fill('#username', 'security_admin')
+    await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Erneut anmelden')
+    await waitExpression(`location.pathname === '/users' && location.search === '?x=1' && location.hash === '#y' && !!document.querySelector('h1')`, 'Rueckkehr zu Pfad, Query und Fragment')
+    const actualAddress = await evaluate(`location.pathname + location.search + location.hash`)
+    await require(actualAddress === '/users?x=1#y', `Rueckkehradresse weicht ab: ${actualAddress}`)
+    loggedIn = true
+    return actualAddress
   })
 } catch (error) {
   console.error(`FAIL Start/Verbindung — ${String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 240)}`)

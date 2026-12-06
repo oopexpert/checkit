@@ -5,21 +5,12 @@ import { changePassword } from '../../api/auth';
 import { fetchPolicies, type PasswordPolicy } from '../../api/policies';
 import { useSubmit } from '../../hooks/useSubmit';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { FormField } from '../../components/FormField';
+import { mapApiFieldErrors } from '../../components/formMessages';
+import { useFocusFirstError } from '../../hooks/useFocusFirstError';
 
 type PasswordField = 'currentPassword' | 'newPassword' | 'repeatPassword';
 type FieldErrors = Partial<Record<PasswordField, string>>;
-
-function fieldMessage(code: string, params: Record<string, string | number> | undefined, t: ReturnType<typeof useTranslation>['t']): string {
-  const keys = {
-    CURRENT_PASSWORD_REQUIRED: 'auth.password.currentRequired',
-    CURRENT_PASSWORD_WRONG: 'auth.password.currentWrong',
-    PASSWORD_REQUIRED: 'auth.password.newRequired',
-    PASSWORD_TOO_SHORT: 'auth.password.tooShort',
-    PASSWORD_TOO_LONG: 'auth.password.tooLong',
-    PASSWORD_UNCHANGED: 'auth.password.unchanged',
-  } as const;
-  return t(keys[code as keyof typeof keys] ?? 'auth.password.genericFieldError', params ?? {});
-}
 
 export function ChangePasswordForm({ onSuccess, showSuccess = false }: { onSuccess: () => void | Promise<void>; showSuccess?: boolean }) {
   const { t } = useTranslation();
@@ -27,6 +18,8 @@ export function ChangePasswordForm({ onSuccess, showSuccess = false }: { onSucce
   const newRef = useRef<HTMLInputElement>(null);
   const repeatRef = useRef<HTMLInputElement>(null);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
+  const fieldRefs = [currentRef, newRef, repeatRef] as const;
+  const focusFirstError = useFocusFirstError(fieldRefs, submitButtonRef);
   const { pending, submit } = useSubmit(submitButtonRef);
   const [values, setValues] = useState<Record<PasswordField, string>>({ currentPassword: '', newPassword: '', repeatPassword: '' });
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -68,10 +61,7 @@ export function ChangePasswordForm({ onSuccess, showSuccess = false }: { onSucce
     }
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
-      const firstField = (['currentPassword', 'newPassword', 'repeatPassword'] as const).find((field) => nextErrors[field]);
-      if (firstField === 'currentPassword') currentRef.current?.focus();
-      if (firstField === 'newPassword') newRef.current?.focus();
-      if (firstField === 'repeatPassword') repeatRef.current?.focus();
+      focusFirstError([Boolean(nextErrors.currentPassword), Boolean(nextErrors.newPassword), Boolean(nextErrors.repeatPassword)]);
       return;
     }
 
@@ -82,20 +72,30 @@ export function ChangePasswordForm({ onSuccess, showSuccess = false }: { onSucce
         await onSuccess();
         if (showSuccess) setSuccess(true);
       } catch (reason) {
-        setValues({ currentPassword: '', newPassword: '', repeatPassword: '' });
         if (reason instanceof ApiError && reason.fieldErrors.length) {
-          const serverErrors: FieldErrors = {};
-          for (const error of reason.fieldErrors) {
-            if (error.field === 'currentPassword') serverErrors.currentPassword = fieldMessage(error.code, error.params, t);
-            if (error.field === 'newPassword') serverErrors.newPassword = fieldMessage(error.code, error.params, t);
+          const mapped = mapApiFieldErrors(reason, {
+            currentPassword: { fallbackKey: 'auth.password.genericFieldError' },
+            newPassword: { fallbackKey: 'auth.password.genericFieldError' },
+            repeatPassword: { fallbackKey: 'auth.password.genericFieldError' },
+          }, t);
+          const serverErrors: FieldErrors = {
+            currentPassword: mapped.errors.currentPassword,
+            newPassword: mapped.errors.newPassword,
+            repeatPassword: mapped.errors.repeatPassword,
+          };
+          const hasKnownField = Boolean(serverErrors.currentPassword || serverErrors.newPassword || serverErrors.repeatPassword);
+          if (hasKnownField) {
+            if (!mapped.hasUnknownField) setValues({ currentPassword: '', newPassword: '', repeatPassword: '' });
+            setErrors(serverErrors);
+            if (mapped.hasUnknownField) setFormError('INTERNAL_ERROR');
+            focusFirstError([Boolean(serverErrors.currentPassword), Boolean(serverErrors.newPassword), Boolean(serverErrors.repeatPassword)]);
+          } else {
+            setFormError('INTERNAL_ERROR');
+            focusFirstError([]);
           }
-          setErrors(serverErrors);
-          const firstField = serverErrors.currentPassword ? 'currentPassword' : 'newPassword';
-          if (firstField === 'currentPassword') currentRef.current?.focus();
-          else newRef.current?.focus();
-          if (!Object.keys(serverErrors).length) setFormError('GENERIC');
         } else {
-          setFormError(reason instanceof ApiError && reason.code === 'CSRF_INVALID' ? 'CSRF_INVALID' : 'GENERIC');
+          setFormError(reason instanceof ApiError ? reason.code : 'INTERNAL_ERROR');
+          focusFirstError([false, false, false]);
         }
       }
     });
@@ -107,28 +107,21 @@ export function ChangePasswordForm({ onSuccess, showSuccess = false }: { onSucce
 
   return (
     <form className="password-form" onSubmit={submitForm} noValidate aria-describedby={formError ? 'password-form-error' : undefined}>
-      <div className="form-field">
-        <label htmlFor="current-password">{t('auth.password.currentLabel')}</label>
+      <FormField id="current-password" label={t('auth.password.currentLabel')} error={errors.currentPassword} errorId="current-password-error">
         <input ref={currentRef} id="current-password" type="password" autoComplete="current-password" value={values.currentPassword}
           onChange={(event) => changeField('currentPassword', event.target.value)} aria-invalid={Boolean(errors.currentPassword)}
           aria-describedby={errors.currentPassword ? 'current-password-error' : undefined} />
-        {errors.currentPassword && <p className="field-error" id="current-password-error">{errors.currentPassword}</p>}
-      </div>
-      <div className="form-field">
-        <label htmlFor="new-password">{t('auth.password.newLabel')}</label>
-        <p className="form-hint" id="password-policy-hint">{policyHint}</p>
+      </FormField>
+      <FormField id="new-password" label={t('auth.password.newLabel')} hint={policyHint} hintId="password-policy-hint" error={errors.newPassword} errorId="new-password-error">
         <input ref={newRef} id="new-password" type="password" autoComplete="new-password" value={values.newPassword}
           onChange={(event) => changeField('newPassword', event.target.value)} aria-invalid={Boolean(errors.newPassword)}
           aria-describedby={errors.newPassword ? 'password-policy-hint new-password-error' : 'password-policy-hint'} />
-        {errors.newPassword && <p className="field-error" id="new-password-error">{errors.newPassword}</p>}
-      </div>
-      <div className="form-field">
-        <label htmlFor="repeat-password">{t('auth.password.repeatLabel')}</label>
+      </FormField>
+      <FormField id="repeat-password" label={t('auth.password.repeatLabel')} error={errors.repeatPassword} errorId="repeat-password-error">
         <input ref={repeatRef} id="repeat-password" type="password" autoComplete="new-password" value={values.repeatPassword}
           onChange={(event) => changeField('repeatPassword', event.target.value)} aria-invalid={Boolean(errors.repeatPassword)}
           aria-describedby={errors.repeatPassword ? 'repeat-password-error' : undefined} />
-        {errors.repeatPassword && <p className="field-error" id="repeat-password-error">{errors.repeatPassword}</p>}
-      </div>
+      </FormField>
       {formError && <ErrorNotice code={formError} id="password-form-error" />}
       <div className="password-form__actions">
         <button ref={submitButtonRef} className="button" type="submit" disabled={pending}>{pending ? t('auth.password.pending') : t('auth.password.submit')}</button>

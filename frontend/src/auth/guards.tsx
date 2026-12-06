@@ -3,13 +3,9 @@ import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
 import { ForbiddenPage } from '../features/auth/ForbiddenPage';
+import { safeReturnPath } from './returnPath';
 
-export function safeReturnPath(value: unknown): string {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) {
-    return '/';
-  }
-  return value;
-}
+export { safeReturnPath } from './returnPath';
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { t } = useTranslation();

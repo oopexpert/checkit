@@ -4,10 +4,15 @@ import { useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
 import { login } from '../../api/auth';
 import { useAuth } from '../../auth/AuthProvider';
-import { RequireAnonymous, safeReturnPath } from '../../auth/guards';
+import { RequireAnonymous } from '../../auth/guards';
+import { safeReturnPath } from '../../auth/returnPath';
 import { PageHeading } from '../../components/PageHeading';
+import { FormField } from '../../components/FormField';
+import { ErrorNotice } from '../../components/ErrorNotice';
+import { apiErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
+import { useFocusFirstError } from '../../hooks/useFocusFirstError';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -17,6 +22,8 @@ export function LoginPage() {
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
+  const fieldRefs = [usernameRef, passwordRef] as const;
+  const focusFirstError = useFocusFirstError(fieldRefs, submitButtonRef);
   const { pending, submit: runSubmit } = useSubmit(submitButtonRef);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -28,15 +35,6 @@ export function LoginPage() {
       && location.state.sessionExpired === true);
 
   useDocumentTitle('auth.login.documentTitle');
-
-  const messageForApiError = (error: ApiError): string => {
-    switch (error.code) {
-      case 'CSRF_INVALID': return t('errors.CSRF_INVALID');
-      case 'SERVICE_UNAVAILABLE': return t('errors.SERVICE_UNAVAILABLE');
-      case 'BACKEND_UNREACHABLE': return t('errors.BACKEND_UNREACHABLE');
-      default: return t('auth.login.systemError');
-    }
-  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -50,8 +48,7 @@ export function LoginPage() {
     if (usernameMissing || passwordMissing) {
       setUsernameError(usernameMissing ? t('auth.login.usernameRequired') : '');
       setPasswordError(passwordMissing ? t('auth.login.passwordRequired') : '');
-      if (usernameMissing) usernameRef.current?.focus();
-      else passwordRef.current?.focus();
+      focusFirstError([usernameMissing, passwordMissing]);
       return;
     }
 
@@ -64,12 +61,30 @@ export function LoginPage() {
           : undefined;
         navigate(result.user.passwordChangeRequired ? '/password' : safeReturnPath(from), { replace: true });
       } catch (error) {
-        if (error instanceof ApiError && error.code === 'LOGIN_FAILED') {
+        if (error instanceof ApiError && error.code === 'LOGIN_FAILED' && error.fieldErrors.length === 0) {
           setPassword('');
           setFormError(t('auth.login.failed'));
           passwordRef.current?.focus();
         } else {
-          setFormError(error instanceof ApiError ? messageForApiError(error) : t('auth.login.systemError'));
+          const mapped = error instanceof ApiError ? mapApiFieldErrors(error, {
+            username: { fallbackKey: 'users.errors.generic', overrides: { USERNAME_REQUIRED: 'auth.login.usernameRequired' } },
+            password: { fallbackKey: 'users.errors.generic', overrides: { PASSWORD_REQUIRED: 'auth.login.passwordRequired' } },
+          }, t) : { errors: {}, hasUnknownField: false };
+          const hasUsernameFieldError = Boolean(mapped.errors.username);
+          const hasPasswordFieldError = Boolean(mapped.errors.password);
+          setUsernameError(mapped.errors.username ?? '');
+          setPasswordError(mapped.errors.password ?? '');
+          if (hasPasswordFieldError && !mapped.hasUnknownField) setPassword('');
+          const hasKnownFieldError = hasUsernameFieldError || hasPasswordFieldError;
+          setFormError(hasKnownFieldError
+            ? mapped.hasUnknownField ? apiErrorMessage('INTERNAL_ERROR', t, 'auth.login.systemError') : ''
+            : apiErrorMessage(error instanceof ApiError ? error.code : 'INTERNAL_ERROR', t, 'auth.login.systemError', {
+              SERVICE_UNAVAILABLE: 'errors.SERVICE_UNAVAILABLE',
+              BACKEND_UNREACHABLE: 'errors.BACKEND_UNREACHABLE',
+            }));
+          if (error instanceof ApiError && error.fieldErrors.length && hasKnownFieldError) focusFirstError([hasUsernameFieldError, hasPasswordFieldError]);
+          else if (error instanceof ApiError && error.fieldErrors.length) focusFirstError([]);
+          else focusFirstError([]);
         }
       }
     });
@@ -88,8 +103,7 @@ export function LoginPage() {
           aria-describedby={formError ? 'login-lockout login-error' : 'login-lockout'}
         >
           <p id="login-lockout" className="form-hint">{t('auth.login.lockoutHint')}</p>
-          <div className="form-field">
-            <label htmlFor="username">{t('auth.login.usernameLabel')}</label>
+          <FormField id="username" label={t('auth.login.usernameLabel')} error={usernameError} errorId="username-error">
             <input
               ref={usernameRef}
               id="username"
@@ -101,10 +115,8 @@ export function LoginPage() {
               aria-invalid={Boolean(usernameError)}
               aria-describedby={usernameError ? 'username-error' : undefined}
             />
-            {usernameError && <p className="field-error" id="username-error">{usernameError}</p>}
-          </div>
-          <div className="form-field">
-            <label htmlFor="password">{t('auth.login.passwordLabel')}</label>
+          </FormField>
+          <FormField id="password" label={t('auth.login.passwordLabel')} error={passwordError} errorId="password-error">
             <input
               ref={passwordRef}
               id="password"
@@ -116,9 +128,8 @@ export function LoginPage() {
               aria-invalid={Boolean(passwordError)}
               aria-describedby={passwordError ? 'password-error' : undefined}
             />
-            {passwordError && <p className="field-error" id="password-error">{passwordError}</p>}
-          </div>
-          {formError && <p className="form-error" role="alert" id="login-error">{formError}</p>}
+          </FormField>
+          {formError && <ErrorNotice code="GENERIC" id="login-error" message={formError} />}
           <button ref={submitButtonRef} className="button" type="submit" disabled={pending} aria-describedby={formError ? 'login-error' : undefined}>
             {pending ? t('auth.login.pending') : t('auth.login.submit')}
           </button>

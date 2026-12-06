@@ -90,6 +90,47 @@ describe('UserDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Benutzer' })).toHaveFocus();
   });
 
+  it('zeigt bei VALIDATION_FAILED mit unbekanntem Feld ein Banner und fokussiert den Auslöser', async () => {
+    vi.mocked(resetPassword).mockRejectedValueOnce(new ApiError(422, 'VALIDATION_FAILED', [
+      { field: 'unknownField', code: 'UNKNOWN_RULE', params: {} },
+    ], 'request-8'));
+    renderPage();
+    await screen.findByRole('heading', { name: 'anna' });
+    const input = screen.getByLabelText('Initialpasswort');
+    await userEvent.type(input, 'initial-secret');
+    const submit = screen.getByRole('button', { name: 'Passwort zurücksetzen' });
+    await userEvent.click(submit);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(submit).toHaveFocus());
+    expect(input).toHaveValue('initial-secret');
+  });
+
+  it('zeigt Passwortfeldfehler bei 409 USER_ALREADY_EXISTS mit Feldfokus', async () => {
+    vi.mocked(resetPassword).mockRejectedValueOnce(new ApiError(409, 'USER_ALREADY_EXISTS', [
+      { field: 'newInitialPassword', code: 'PASSWORD_TOO_SHORT', params: { min: 8 } },
+    ], 'request-reset-conflict'));
+    renderPage();
+    await screen.findByRole('heading', { name: 'anna' });
+    const password = screen.getByLabelText('Initialpasswort');
+    await userEvent.type(password, 'short');
+    await userEvent.click(screen.getByRole('button', { name: 'Passwort zurücksetzen' }));
+    expect(await screen.findByText('Das Initialpasswort muss mindestens 8 Zeichen enthalten.')).toBeInTheDocument();
+    expect(password).toHaveFocus();
+  });
+
+  it.each(['SERVICE_UNAVAILABLE', 'CSRF_INVALID'])('behält Passwort bei %s und fokussiert den Auslöser', async (code) => {
+    vi.mocked(resetPassword).mockRejectedValueOnce(new ApiError(code === 'CSRF_INVALID' ? 403 : 503, code, [], 'request-9'));
+    renderPage();
+    await screen.findByRole('heading', { name: 'anna' });
+    const input = screen.getByLabelText('Initialpasswort');
+    await userEvent.type(input, 'initial-secret');
+    const submit = screen.getByRole('button', { name: 'Passwort zurücksetzen' });
+    await userEvent.click(submit);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(submit).toHaveFocus());
+    expect(input).toHaveValue('initial-secret');
+  });
+
   it.each(['Erfolg', 'Fehler ohne Feldfehler'])('stellt nach echtem Browser-Fokusverlust bei %s den Fokus wieder her', async (outcome) => {
     let finishReset: (() => void) | undefined;
     vi.mocked(resetPassword).mockImplementation(() => new Promise<void>((resolve, reject) => {
@@ -250,6 +291,7 @@ describe('UserDetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Passwort wird zurückgesetzt…' }));
     expect(resetPassword).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Passwort wird zurückgesetzt…' })).toBeDisabled();
+    expect(input).toBeEnabled();
     resolveReset?.();
     await waitFor(() => expect(screen.getByText('Passwort zurückgesetzt. Der Benutzer muss es bei der nächsten Anmeldung ändern.')).toHaveAttribute('role', 'status'));
 

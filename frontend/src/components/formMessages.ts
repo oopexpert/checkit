@@ -1,0 +1,69 @@
+import type { TFunction } from 'i18next';
+import type { ApiError } from '../api/client';
+
+export interface FieldMessageConfig {
+  fallbackKey: string;
+  overrides?: Record<string, string>;
+}
+
+export interface MappedFieldErrors {
+  errors: Record<string, string>;
+  hasUnknownField: boolean;
+}
+
+const apiMessageKeys: Record<string, string> = {
+  CSRF_INVALID: 'errors.action.CSRF_INVALID',
+  SERVICE_UNAVAILABLE: 'errors.action.GENERIC',
+  BACKEND_UNREACHABLE: 'errors.action.GENERIC',
+};
+
+const fieldMessageKeys: Record<string, string> = {
+  CURRENT_PASSWORD_REQUIRED: 'auth.password.currentRequired',
+  CURRENT_PASSWORD_WRONG: 'auth.password.currentWrong',
+  PASSWORD_REQUIRED: 'auth.password.newRequired',
+  PASSWORD_TOO_SHORT: 'auth.password.tooShort',
+  PASSWORD_TOO_LONG: 'auth.password.tooLong',
+  PASSWORD_UNCHANGED: 'auth.password.unchanged',
+  USERNAME_REQUIRED: 'users.errors.usernameRequired',
+  USERNAME_TOO_SHORT: 'users.errors.usernameTooShort',
+  USERNAME_TOO_LONG: 'users.errors.usernameTooLong',
+  USERNAME_INVALID_CHARS: 'users.errors.usernameInvalid',
+  USERNAME_RESERVED: 'users.errors.usernameReserved',
+  USERNAME_TAKEN: 'users.errors.usernameTaken',
+};
+
+export function apiErrorMessage(code: string, t: TFunction, fallbackKey = 'errors.action.GENERIC', overrides: Record<string, string> = {}): string {
+  const key = code === 'CSRF_INVALID' ? apiMessageKeys[code] : overrides[code] ?? apiMessageKeys[code] ?? fallbackKey;
+  return t(key as never);
+}
+
+export function fieldErrorMessage(
+  code: string,
+  params: Record<string, string | number> | undefined,
+  t: TFunction,
+  fallbackKey: string,
+  overrides: Record<string, string> = {},
+): string {
+  const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
+  return translate(overrides[code] ?? fieldMessageKeys[code] ?? fallbackKey, params ?? {});
+}
+
+export function mapApiFieldErrors(
+  error: ApiError,
+  fields: Record<string, FieldMessageConfig>,
+  t: TFunction,
+): MappedFieldErrors {
+  const errors: Record<string, string> = {};
+  let hasUnknownField = false;
+
+  for (const fieldError of error.fieldErrors) {
+    const config = fields[fieldError.field];
+    if (!config) {
+      hasUnknownField = true;
+      continue;
+    }
+    errors[fieldError.field] = fieldErrorMessage(fieldError.code, fieldError.params, t, config.fallbackKey, config.overrides);
+  }
+
+  return { errors, hasUnknownField };
+}

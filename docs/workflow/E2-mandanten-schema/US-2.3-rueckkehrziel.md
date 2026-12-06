@@ -1,6 +1,6 @@
 # US-2.3: Strengeres Rückkehrziel nach Anmeldung (T-F2)
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema (Enabler, verhaltensneutral für gültige Ziele)
 - **Priorität:** Should – kleine Härtung, bevor E2 viele Zieladressen (Mandanten, Schema) erzeugt.
 - **Abhängigkeiten:** keine
@@ -31,31 +31,35 @@ Als Entwicklerteam möchten wir, dass nur lokale, sinnvolle Rückkehradressen na
 
 | Kriterium | Test (Name) | Ergebnis |
 |---|---|---|
-| S-AUTH | bleibt grün: `guards.test › leitet anonym auf /login und bewahrt die Rueckkehradresse`, `… › leitet angemeldete Benutzer von /login zum sicheren Ziel oder /`; `LoginPage.test › AC1: ignoriert die Rueckkehradresse bei ausstehendem Passwortwechsel` | |
-| AC1 | `guards.test › weist unsicheres Ziel %s ab` bleibt; neu `returnPath.test › verwirft %s zu /` (Tabelle: `https://evil.example`, `javascript:alert(1)`, `//evil.example`, `/\evil`, `/\t/evil`, `/a\nb`, `relative`, leer, `undefined`, Zahl) | |
-| AC2 | neu `returnPath.test › verwirft /login, /login?x=1, /login#a, /login/ zu /` | |
-| AC3 | `guards.test › erhaelt lokalen Pfad samt Query und Fragment`; neu `returnPath.test › behält Pfad, Query und Fragment`; `LoginPage.test › AC10: Anmeldung leitet an die sichere lokale Rueckkehradresse weiter` | |
-| AC4 | neu `LoginPage.test › nutzt dieselbe Zielprüfung wie die Umleitung` (gleiche Eingabetabelle über beide Wege); Rauchtest: Schritt „Anmeldung nach Direktaufruf `/users` → `/users`, Fokus auf `h1`, Titel gesetzt“ (nach dem Abmelden mit dem neuen Administratorpasswort) | |
+| S-AUTH | `guards.test › leitet anonym auf /login und bewahrt die Rueckkehradresse`; `guards.test › leitet angemeldete Benutzer von /login zum sicheren Ziel oder /`; `LoginPage.test › AC1: ignoriert die Rueckkehradresse bei ausstehendem Passwortwechsel` | bestanden; Teil des Frontend-Gesamttests |
+| AC1 | `returnPath.test › verwirft %s zu /` (Tabelle mit 16 Werten: Nicht-Strings, leer/relativ, HTTPS-/JavaScript-/Protokoll-relative URLs, Backslash am Anfang/im Pfad, Tabulator, Zeilenumbruch, Steuerzeichen); `guards.test › weist unsicheres Ziel %s ab` | bestanden; Tabelle als gezielter Test und im Gesamttest |
+| AC2 | `returnPath.test › verwirft die Anmeldeschleife %s zu /` (5 Werte inkl. Query, Fragment und abschließendem Schrägstrich) | bestanden; Tabelle als gezielter Test und im Gesamttest |
+| AC3 | `returnPath.test › behaelt das lokale Ziel %s unveraendert`; `guards.test › erhaelt lokalen Pfad samt Query und Fragment`; `LoginPage.test › AC10: Anmeldung leitet an die sichere lokale Rueckkehradresse weiter` (Query und Fragment) | bestanden; gezielter Login-/Guard-Test sowie Gesamttest |
+| AC4 | `LoginPage.test › nutzt dieselbe Zielprüfung wie die Umleitung` (Funktionsidentität zwischen Login und Guard) | bestanden; Gesamttest |
+| Browser | Nach Abmeldung geschützte Adresse `/users?x=1#y` direkt aufrufen, mit neuem Administratorpasswort anmelden und Ziel exakt vergleichen | Hauptlauf auf frischem Stack 15/15 grün; Gegenprobe mit immer `/` gab am Rückkehrschritt erwartungsgemäß rot, unveränderte Kopie 15/15 grün. |
 
 ## Annahmen und offene Fragen
 
 - Eine manipulierte `from`-Angabe lässt sich im Browser nicht ohne Eingriff in den Verlauf erzeugen; deshalb prüft der Rauchtest nur den guten Pfad (AC3), die Ablehnungen sind n. p. im Browser (Unit-Tabelle).
-- Ob die Funktion in eine eigene Datei (`auth/returnPath.ts`) wandert, entscheidet der Entwickler; `guards.test` behält dann nur die Routentests.
-- Rauchtest: Gegenprobe mit absichtlich falschem Ziel vor Abschluss.
+- Die gemeinsame Zielprüfung liegt in `auth/returnPath.ts`; Guards und Login importieren dieselbe Funktion. Der bestehende öffentliche Import über `auth/guards.tsx` bleibt erhalten.
+- Backslash und rohe ASCII-/C1-Steuerzeichen werden an jeder Stelle verworfen; URL-encoded Zeichen werden nicht dekodiert und Query/Fragment gültiger lokaler Ziele unverändert bewahrt.
+- Rauchtest und Gegenprobe: siehe Prüfungstabelle. Manipulierte `from`-Angaben und ungültige Ziele bleiben im Browser nicht abgedeckt; ihre Ablehnung wird durch Unit-Tests geprüft.
 
 ## Verlauf
 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 14:30 | Aus Vorarbeit T-F2 |
+| In Progress (**Beginn**) | 2026-12-06 14:30 | Welle 1, parallel mit den Nachbarstories |
+| Done (**Commit**) | 2026-12-06 15:28 | Zeit laut `git log`; Zusammenfassung im Etappenprotokoll |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn) | – |
-| Zeilen der Story-Datei | – |
-| Eigene AC | – |
-| Standardkriterien | – |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | – |
+| Zeit bis Commit (Commit - Beginn) | ca. 58 Minuten Wellenzeit (3 Stories parallel, inkl. Review/Nachbesserung und Rauchtest-Erweiterung; nicht je Story trennbar) |
+| Zeilen der Story-Datei | 64 |
+| Eigene AC | 4 |
+| Standardkriterien (Kennungen unter Gilt) | 1 |
+| Agentenuebergaben (Auftraege) | 2 |
+| Im Browser gefundene Maengel | 0 |

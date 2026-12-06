@@ -1,6 +1,6 @@
 # Browser-Rauchtest
 
-Der Rauchtest prueft die zentrale E1-Reise in CheckIt in einem echten Headless-Chrome/Edge. Mausaktionen werden als DevTools-Eingabeereignisse gesendet, nicht ueber `element.click()`. Der Lauf prueft Navigation, Authentifizierung, Feldfehler und Fokus, Benutzerverwaltung, Passwort-Reset und den Loeschdialog.
+Der Rauchtest prueft die zentrale Reise in CheckIt in einem echten Headless-Chrome/Edge. Mausaktionen werden als DevTools-Eingabeereignisse gesendet, nicht ueber `element.click()`. Der Lauf prueft Navigation, Authentifizierung, Feldfehler und Fokus, Benutzerverwaltung, Passwort-Reset und den Loeschdialog.
 
 ## Voraussetzungen
 
@@ -47,7 +47,21 @@ Jeder Schritt gibt `OK` oder `FAIL` mit Laufzeit und gegebenenfalls einem Fehler
 
 ## Gegenprobe
 
-Zum Nachweis, dass die Fokus-Assertion nicht tautologisch ist: Repo ohne `.git`, `node_modules`, `target`, `dist` und `.opencode` in ein Temp-Verzeichnis kopieren, `.env` dort hinein kopieren und eigene Ports/Compose-Projektnamen verwenden. Erst den unveraenderten Stand mit frischer Datenbank starten und den Rauchtest aus dem Original gegen ihn ausfuehren (14/14). Dann in der Kopie entweder die Login-Felder waehrend `pending` deaktivieren oder im Hook `useSubmit` die Fokus-Rueckgabe entfernen; fuer jede Variante mit `docker compose -p <probe> down -v` frisch starten. Den Rauchtest jeweils mit `BASE_URL` der Kopie und `SMOKE_ADMIN_START_PASSWORD` aus deren `.env` aus dem Original ausfuehren. Erwartung: Exit-Code 1 und ein Fokus-Schritt `FAIL`; danach unveraenderten Kontrollstand pruefen und Kopie sowie Compose-Ressourcen entfernen. Zugangsdaten nie ausgeben.
+Gegenproben laufen ausschliesslich in einer Repo-Kopie unter `C:\Users\arnel\AppData\Local\Temp\opencode\probe\checkit`, ohne `.git`, `node_modules`, `target`, `dist` und `.opencode`; `.env` wird mitkopiert. Fuer die Kopie gelten Compose-Projekt `checkitprobe`, DB-Port `57440`, Backend-Port `38080`, Frontend-Port `38081` und Origin `http://127.0.0.1:38081` (auch `localhost`-Origin). Vor jedem Lauf Kopie frisch starten (`docker compose -p checkitprobe down -v`, dann `up -d --build`) und den Smoke-Test auf `http://127.0.0.1:38081` ausfuehren, Startpasswort aus der Kopie-`.env` setzen. Geheimnisse nie ausgeben.
+
+1. Unveraenderte Kopie: alle Schritte muessen gruen sein.
+2. Variante A: in `frontend/src/components/FormField.tsx` oder der Login-Seite beide Login-Eingabefelder bei `pending` deaktivieren. Erwartung: der Schritt „Anmeldefehler: Eingabefelder bleiben bedienbar und Fokus bleibt im Formular“ wird rot, weil ein Feld waehrend des Requests deaktiviert ist.
+3. Variante B: in `frontend/src/auth/returnPath.ts` `safeReturnPath` so aendern, dass es immer `/` zurueckgibt. Erwartung: „Anmeldung bewahrt geschuetzten Rueckkehrpfad mit Query und Fragment“ wird rot.
+
+Jede Variante nach dem Build mit frischer Datenbank starten. Anschliessend ausschliesslich die Probe-Ressourcen mit `docker compose -p checkitprobe down -v --rmi local` entfernen und die Temp-Kopie loeschen. Niemals das echte Projekt oder fremde Container anfassen.
+
+Ausgefuehrte Gegenproben: Variante A war rot am benannten Fokus-/Eingabeschritt (14/15; restliche Reise lief weiter), unveraenderte Kontrolle 15/15 gruen. Variante B war rot am Rueckkehrschritt (14/15; die Adresse blieb nicht exakt erhalten). Probe-Container, Volume und lokale Images wurden danach entfernt.
+
+## E2-Erweiterungen
+
+- Nach dem Abmelden wird `/users?x=1#y` ohne Sitzung direkt aufgerufen. Der bereits geaenderte Administrator meldet sich mit dem neuen Passwort erneut an; geprueft wird exakt `/users?x=1#y` (Pfad, Query und Fragment).
+- Beim falschen Login wird waehrend eines kuenstlich verzoegerten Requests geprueft, dass die Login-Felder bedienbar bleiben; nach der fachlichen Ablehnung werden Meldung, Fokus und geleertes Passwort geprueft.
+- Ein unbekannter Feldfehler sowie 5xx-/Verbindungs-/CSRF-Fehler an den Formularen sind durch diesen Stacklauf nicht gezielt ausloesbar; ihre Abbildung bleibt Unit-Test-abgedeckt, aber im Browser nicht abgedeckt. Auch Screenreader-Ausgabe, weitere Browser, Touchgeraete und responsives Verhalten sind nicht durch diesen Lauf verifiziert.
 
 ## Erweiterung fuer eine neue Story
 
