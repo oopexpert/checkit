@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchPolicies, type PasswordPolicy } from '../../api/policies';
 import { deleteUser, getUser, resetPassword, type UserSummary } from '../../api/users';
-import { AppFrame } from '../../components/AppFrame';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { FormField } from '../../components/FormField';
@@ -165,7 +164,7 @@ export function UserDetailPage() {
 
   if (forbidden) return <ForbiddenPage />;
 
-  return <AppFrame><section className="page">
+  return <section className="page">
     <Link className="user-detail-back" to="/users">{t('users.backToList')}</Link>
     {loading && <p className="status-loading" role="status" aria-live="polite">{t('users.loadingDetail')}</p>}
     {notFound && <PageHeading focusOnMount focusKey={username}>{t('users.notFound')}</PageHeading>}
@@ -209,5 +208,5 @@ export function UserDetailPage() {
             : deleteError === 'NOT_FOUND' ? <>{t('users.notFound')} <Link to="/users">{t('users.backToList')}</Link></>
               : <p className="form-error">{apiErrorMessage(deleteError, t)}</p>}
       </div>} />}
-  </section></AppFrame>;
+  </section>;
 }

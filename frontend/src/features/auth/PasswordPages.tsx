@@ -29,12 +29,12 @@ export function AccountPage() {
   useDocumentTitle('auth.account.documentTitle');
   if (state.status !== 'authenticated') return null;
 
-  return <AppFrame><section className="page">
+  return <section className="page">
     <PageHeading focusOnMount>{t('auth.account.heading')}</PageHeading>
     <p className="account-username"><strong>{t('auth.account.usernameLabel')}</strong> {state.user.username}</p>
     <section className="account-password">
       <h2>{t('auth.password.groupHeading')}</h2>
       <ChangePasswordForm onSuccess={() => undefined} showSuccess />
     </section>
-  </section></AppFrame>;
+  </section>;
 }

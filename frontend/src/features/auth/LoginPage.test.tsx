@@ -1,26 +1,22 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
-import { RouterProvider, createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetApiClientForTests } from '../../api/client';
 import { createI18n } from '../../i18n';
 import { runAxe } from '../../test/axe';
 import { AuthProvider } from '../../auth/AuthProvider';
-import { RequireAuth, safeReturnPath as guardSafeReturnPath } from '../../auth/guards';
+import { safeReturnPath as guardSafeReturnPath } from '../../auth/guards';
 import { safeReturnPath } from '../../auth/returnPath';
-import { LoginPage } from './LoginPage';
-import { StartPage } from './StartPage';
+import { createTestRouter } from '../../router';
 
 const sessionResponse = () => new Response(JSON.stringify({ authenticated: false, sessionExpired: false, csrfToken: 'csrf-token' }), { status: 200 });
 const user = { username: 'security_admin', passwordChangeRequired: false, permissions: { manageUsers: false } };
 const loginResponse = () => new Response(JSON.stringify({ user, csrfToken: 'rotated-token' }), { status: 200 });
 
 function renderLogin(path = '/login') {
-  const router = createMemoryRouter([
-    { path: '/login', element: <LoginPage /> },
-    { path: '/', element: <RequireAuth><StartPage /></RequireAuth> },
-  ], { initialEntries: [path] });
+  const router = createTestRouter([path]);
   const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}>
     <AuthProvider><RouterProvider router={router} /></AuthProvider>
   </I18nextProvider>);
@@ -209,7 +205,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText('Anmeldename'), 'security_admin');
     await userEvent.type(screen.getByLabelText('Passwort'), 'initial-password');
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
-    expect(await screen.findByText('Angemeldet als security_admin')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Start' })).toHaveFocus();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));

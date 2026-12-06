@@ -1,0 +1,137 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { I18nextProvider } from 'react-i18next';
+import { RouterProvider, type RouteObject } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetApiClientForTests } from './api/client';
+import { AuthProvider } from './auth/AuthProvider';
+import { createI18n } from './i18n';
+import { runAxe } from './test/axe';
+import { createTestRouter, routes } from './router';
+
+const sessionResponse = (authenticated: boolean, passwordChangeRequired = false, manageUsers = true) => new Response(JSON.stringify({
+  authenticated,
+  sessionExpired: false,
+  csrfToken: 'csrf',
+  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers } } } : {}),
+}), { status: 200 });
+
+function renderProductionRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true, extraRoute?: RouteObject) {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+    if (url === '/api/auth/session') return Promise.resolve(sessionResponse(authenticated, passwordChangeRequired, manageUsers));
+    if (url === '/api/users') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
+    if (url === '/api/policies') return Promise.resolve(new Response(JSON.stringify({ username: { minLength: 3, maxLength: 64, pattern: '.*' }, password: { minLength: 12, maxLength: 128 } }), { status: 200 }));
+    return Promise.resolve(new Response('', { status: 404 }));
+  }));
+  const router = createTestRouter(initialEntries, extraRoute);
+  const result = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}>
+    <AuthProvider><RouterProvider router={router} /></AuthProvider>
+  </I18nextProvider>);
+  return { router, ...result };
+}
+
+describe('Produktive Routentabelle', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetApiClientForTests();
+  });
+
+  it('Layout-Routen: Aufbau der produktiven Tabelle', () => {
+    const authenticatedLayout = routes.find((route) => route.children?.some((child) => child.index));
+    expect(authenticatedLayout).toBeDefined();
+    const children = authenticatedLayout?.children ?? [];
+    expect(children.find((route) => route.index)?.path).toBeUndefined();
+    expect(children.map((route) => route.path).filter(Boolean)).toEqual(['account']);
+    const usersLayout = children.find((route) => route.children);
+    expect(usersLayout?.children?.map((route) => route.path)).toEqual(['users', 'users/new', 'users/:username']);
+    expect(routes.filter((route) => ['/password', '/login', '/status', '/forbidden', '*'].includes(route.path ?? '')).map((route) => route.path))
+      .toEqual(['/password', '/login', '/status', '/forbidden', '*']);
+  });
+
+  it.each(['/', '/account', '/users', '/users/new', '/users/anna'])('leitet %s anonym mit Rueckkehrziel um', async (path) => {
+    const { router } = renderProductionRoutes([path]);
+    await screen.findByRole('heading', { name: 'Anmelden' });
+    expect(router.state.location.pathname).toBe('/login');
+    expect(router.state.location.state).toEqual({ from: path });
+    await waitFor(() => expect(document.title).toBe('Anmelden – CheckIt'));
+  });
+
+  it.each(['/', '/account', '/users', '/users/new', '/users/anna'])('leitet %s bei ausstehendem Passwortwechsel nach /password um', async (path) => {
+    const { router } = renderProductionRoutes([path], true, true);
+    await screen.findByRole('heading', { name: 'Neues Passwort festlegen' });
+    expect(router.state.location.pathname).toBe('/password');
+    expect(document.title).toBe('Neues Passwort festlegen – CheckIt');
+  });
+
+  it.each(['/users', '/users/new', '/users/anna'])('zeigt fuer %s ohne manageUsers die Forbidden-Seite an derselben Adresse', async (path) => {
+    const { router } = renderProductionRoutes([path], true, false, false);
+    const heading = await screen.findByRole('heading', { name: 'Keine Berechtigung' });
+    expect(router.state.location.pathname).toBe(path);
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('laesst Benutzer mit Recht die geschuetzten Seiten erreichen', async () => {
+    for (const [path, headingName, title] of [
+      ['/', 'Start', 'Start – CheckIt'],
+      ['/account', 'Mein Konto', 'Mein Konto – CheckIt'],
+      ['/users', 'Benutzer', 'Benutzer – CheckIt'],
+      ['/users/new', 'Benutzer anlegen', 'Benutzer anlegen – CheckIt'],
+      ['/users/anna', 'Benutzer', 'Benutzerdetail – CheckIt'],
+    ]) {
+      const { router } = renderProductionRoutes([path], true, false, true);
+      await screen.findByRole('heading', { name: headingName });
+      expect(router.state.location.pathname).toBe(path);
+      await waitFor(() => expect(document.title).toBe(title));
+      router.dispose();
+      cleanup();
+    }
+  });
+
+  it('Testroute unter der Benutzerverwaltung erbt Anmeldung, Passwortwechsel und Recht', async () => {
+    const extraRoute: RouteObject = { path: 'users/inherited-test', element: <h1>Inherited test route</h1> };
+    const anonymous = renderProductionRoutes(['/users/inherited-test'], false, false, false, extraRoute);
+    await screen.findByRole('heading', { name: 'Anmelden' });
+    expect(anonymous.router.state.location.state).toEqual({ from: '/users/inherited-test' });
+    anonymous.unmount();
+
+    const requiredChange = renderProductionRoutes(['/users/inherited-test'], true, true, true, extraRoute);
+    await screen.findByRole('heading', { name: 'Neues Passwort festlegen' });
+    expect(requiredChange.router.state.location.pathname).toBe('/password');
+    requiredChange.unmount();
+
+    const forbidden = renderProductionRoutes(['/users/inherited-test'], true, false, false, extraRoute);
+    await screen.findByRole('heading', { name: 'Keine Berechtigung' });
+    expect(forbidden.router.state.location.pathname).toBe('/users/inherited-test');
+    forbidden.unmount();
+
+    renderProductionRoutes(['/users/inherited-test'], true, false, true, extraRoute);
+    expect(await screen.findByRole('heading', { name: 'Inherited test route' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Start', '/', 'Start'],
+    ['Forbidden', '/users', 'Keine Berechtigung'],
+    ['404', '/missing', 'Seite nicht gefunden'],
+  ])('genau ein Rahmen, eine Hauptregion und eine h1 auf %s (axe)', async (_name, path, headingName) => {
+    const { container } = renderProductionRoutes([path], true, false, path !== '/users');
+    await screen.findByRole('heading', { name: headingName });
+    if (path === '/missing') await waitFor(() => expect(document.title).toBe('Seite nicht gefunden – CheckIt'));
+    const heading = screen.getByRole('heading', { name: headingName });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getAllByRole('banner')).toHaveLength(1);
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(await runAxe(container)).toEqual([]);
+  });
+
+  it('haelt bei Navigation den Rahmen einmalig und fokussiert die neue h1', async () => {
+    const user = userEvent.setup();
+    renderProductionRoutes(['/'], true);
+    await screen.findByRole('heading', { name: 'Start' });
+    await user.click(screen.getByRole('link', { name: 'Mein Konto' }));
+    const heading = await screen.findByRole('heading', { name: 'Mein Konto' });
+    expect(heading).toHaveFocus();
+    expect(screen.getAllByRole('banner')).toHaveLength(1);
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+  });
+});

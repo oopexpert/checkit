@@ -1,5 +1,8 @@
-import { createBrowserRouter, createMemoryRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, createMemoryRouter, Outlet, type RouteObject } from 'react-router';
+import { Fragment, type ReactNode } from 'react';
 import { RequireAuth, RequirePasswordChange, RequirePasswordChanged, RequirePermission } from './auth/guards';
+import { useOptionalAuth } from './auth/AuthProvider';
+import { AppFrame } from './components/AppFrame';
 import { LoginPage } from './features/auth/LoginPage';
 import { PublicNotFoundPage } from './features/auth/PublicNotFoundPage';
 import { StartPage } from './features/auth/StartPage';
@@ -10,19 +13,51 @@ import { UsersPage } from './features/users/UsersPage';
 import { UserCreatePage } from './features/users/UserCreatePage';
 import { UserDetailPage } from './features/users/UserDetailPage';
 
-/** Öffentliche Statusseite und geschützte Startseite. */
-export const routes: RouteObject[] = [
-  { path: '/', element: <RequireAuth><RequirePasswordChanged><StartPage /></RequirePasswordChanged></RequireAuth> },
-  { path: '/password', element: <RequireAuth><RequirePasswordChange><PasswordPage /></RequirePasswordChange></RequireAuth> },
-  { path: '/account', element: <RequireAuth><RequirePasswordChanged><AccountPage /></RequirePasswordChanged></RequireAuth> },
-  { path: '/users', element: <RequireAuth><RequirePasswordChanged><RequirePermission permission="manageUsers"><UsersPage /></RequirePermission></RequirePasswordChanged></RequireAuth> },
-  { path: '/users/new', element: <RequireAuth><RequirePasswordChanged><RequirePermission permission="manageUsers"><UserCreatePage /></RequirePermission></RequirePasswordChanged></RequireAuth> },
-  { path: '/users/:username', element: <RequireAuth><RequirePasswordChanged><RequirePermission permission="manageUsers"><UserDetailPage /></RequirePermission></RequirePasswordChanged></RequireAuth> },
-  { path: '/login', element: <LoginPage /> },
-  { path: '/status', element: <StatusPage /> },
-  { path: '/forbidden', element: <ForbiddenPage /> },
-  { path: '*', element: <PublicNotFoundPage /> },
-];
+function AuthenticatedLayout() {
+  return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
+}
+
+function UserManagementLayout() {
+  return <RequirePermission permission="manageUsers"><Outlet /></RequirePermission>;
+}
+
+function OptionalAppFrame({ children }: { children: ReactNode }) {
+  const auth = useOptionalAuth();
+  const authenticated = auth?.state.status === 'authenticated';
+  const keyedChildren = <Fragment key={authenticated ? 'authenticated' : 'public'}>{children}</Fragment>;
+  return authenticated ? <AppFrame>{keyedChildren}</AppFrame> : <main>{keyedChildren}</main>;
+}
+
+function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
+  const userManagementChildren: RouteObject[] = [
+    { path: 'users', element: <UsersPage /> },
+    { path: 'users/new', element: <UserCreatePage /> },
+    { path: 'users/:username', element: <UserDetailPage /> },
+  ];
+  if (extraUserManagementRoute) userManagementChildren.push(extraUserManagementRoute);
+
+  const authenticatedChildren: RouteObject[] = [
+    { index: true, element: <StartPage /> },
+    { path: 'account', element: <AccountPage /> },
+    {
+      element: <UserManagementLayout />,
+      children: userManagementChildren,
+    },
+  ];
+
+  return [
+    { element: <AuthenticatedLayout />, children: authenticatedChildren },
+    { path: '/password', element: <RequireAuth><RequirePasswordChange><PasswordPage /></RequirePasswordChange></RequireAuth> },
+    { path: '/login', element: <LoginPage /> },
+    { path: '/status', element: <StatusPage /> },
+    { path: '/forbidden', element: <OptionalAppFrame><ForbiddenPage /></OptionalAppFrame> },
+    { path: '*', element: <OptionalAppFrame><PublicNotFoundPage /></OptionalAppFrame> },
+  ];
+}
+
+/** Öffentliche Statusseite und geschützte Layout-Routen. */
+export const routes: RouteObject[] = createRoutes();
 
 export const createAppRouter = () => createBrowserRouter(routes);
-export const createTestRouter = (initialEntries: string[]) => createMemoryRouter(routes, { initialEntries });
+export const createTestRouter = (initialEntries: string[], extraUserManagementRoute?: RouteObject) =>
+  createMemoryRouter(extraUserManagementRoute ? createRoutes(extraUserManagementRoute) : routes, { initialEntries });

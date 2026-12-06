@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEALTH_TIMEOUT_MS } from '../../api/health';
 import { createI18n } from '../../i18n';
 import { createTestRouter } from '../../router';
+import { AuthProvider } from '../../auth/AuthProvider';
 import { runAxe } from '../../test/axe';
 import { dbDownBody, deferredFetch, htmlResponse, jsonResponse, okBody } from '../../test/fakes';
 import { renderWithI18n } from '../../test/render';
@@ -367,7 +368,7 @@ describe('StatusPage', () => {
       const router = createTestRouter([path]);
       render(
         <I18nextProvider i18n={createI18n({}, { language: 'de' })}>
-          <RouterProvider router={router} />
+          <AuthProvider><RouterProvider router={router} /></AuthProvider>
         </I18nextProvider>,
       );
       return router;

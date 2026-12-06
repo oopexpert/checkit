@@ -4,7 +4,6 @@ import { Link, useBlocker, useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchPolicies, type Policies } from '../../api/policies';
 import { createUser } from '../../api/users';
-import { AppFrame } from '../../components/AppFrame';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { FormField } from '../../components/FormField';
 import { mapApiFieldErrors } from '../../components/formMessages';
@@ -107,7 +106,7 @@ export function UserCreatePage() {
   const passwordHint = policies ? t('users.passwordPolicy', { min: policies.password.minLength, max: policies.password.maxLength })
     : policyFailed ? t('users.policyUnavailable') : t('users.policyLoading');
 
-  return <AppFrame><section className="page">
+  return <><section className="page">
     <PageHeading focusOnMount>{t('users.createHeading')}</PageHeading>
     <form className="user-form" onSubmit={submitForm} noValidate>
       <FormField id="new-username" label={t('users.username')} hint={usernameHint} hintId="username-hint" error={errors.username} errorId="username-error">
@@ -140,5 +139,5 @@ export function UserCreatePage() {
     <h2 id="discard-title">{t('users.discardTitle')}</h2><p id="discard-description">{t('users.discardDescription')}</p>
     <div className="user-form__actions"><button id="discard-dialog-continue" className="button button--secondary" type="button" onClick={() => { blocker.reset?.(); window.setTimeout(() => cancelRef.current?.focus(), 0); }}>{t('users.continueEditing')}</button><button className="button" type="button" onClick={() => blocker.proceed?.()}>{t('users.discard')}</button></div>
   </section></div>}
-  </AppFrame>;
+  </>;
 }

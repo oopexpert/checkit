@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOptionalAuth } from '../../auth/AuthProvider';
-import { AppFrame } from '../../components/AppFrame';
 import { PageHeading } from '../../components/PageHeading';
 
 export function ForbiddenPage() {
@@ -12,5 +11,5 @@ export function ForbiddenPage() {
     <p>{t('errors.forbidden.explanation')}</p>
     <Link to="/">{t('errors.goToStart')}</Link>
   </section>;
-  return auth?.state.status === 'authenticated' ? <AppFrame>{content}</AppFrame> : <main>{content}</main>;
+  return auth?.state.status === 'authenticated' ? content : <main>{content}</main>;
 }

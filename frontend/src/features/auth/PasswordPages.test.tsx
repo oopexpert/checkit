@@ -72,7 +72,8 @@ describe('Passwortseiten', () => {
       .mockResolvedValueOnce(policies())
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     renderPages('/account', fetchMock);
-    expect(await screen.findByRole('heading', { name: 'Mein Konto' })).toHaveFocus();
+    await screen.findByRole('heading', { name: 'Mein Konto' });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mein Konto' })).toHaveFocus());
     expect(screen.getByText('Anmeldename:').parentElement).toHaveTextContent('admin');
     expect(screen.getByRole('heading', { name: 'Passwort ändern' })).toBeInTheDocument();
     await userEvent.type(await screen.findByLabelText('Aktuelles Passwort'), 'old-password');

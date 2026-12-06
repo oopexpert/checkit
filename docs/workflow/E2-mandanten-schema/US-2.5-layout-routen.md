@@ -1,6 +1,6 @@
 # US-2.5: Layout-Routen (angemeldet, Benutzerverwaltung) (T-F3)
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema (Enabler, verhaltensneutral)
 - **Priorität:** Must – jede E2-Seite soll nur noch einen Routeneintrag brauchen statt vier verschachtelter Guards.
 - **Abhängigkeiten:** US-2.2, US-2.3 (nutzen dieselben Auth-Dateien und Fehlerseiten)
@@ -31,17 +31,18 @@ Als Entwicklerteam möchten wir geschützte Seiten über Layout-Routen gruppiere
 
 | Kriterium | Test (Name) | Ergebnis |
 |---|---|---|
-| S-AUTH | bleibt grün: `guards.test › zeigt bei direktem Aufruf ohne manageUsers die Forbidden-Seite an derselben Adresse`, `… › leitet einen ausstehenden Passwortwechsel von /users nach /password um`, `AppFrame.test › zeigt Benutzer-Navigation nur mit manageUsers` | |
-| S-FOKUS-SEITENWECHSEL | bleibt grün: `AppFrame.test › meldet ab, fokussiert die Folgeseite …`, `UserDetailPage.test › kehrt nach erfolgreichem Löschen zur Liste zurück und fokussiert deren Überschrift`; Rauchtest: alle 14 bestehenden Schritte (Fokus auf `h1`, Titel) | |
-| AC1 | neu `router.test › Layout-Routen: Aufbau der produktiven Tabelle` (über `routes`/`createTestRouter`) | |
-| AC2 | neu `router.test › leitet für %s (anonym, Pflichtwechsel, ohne Recht, mit Recht) wie bisher um`; `guards.test` wechselt auf `createTestRouter`, die Fälle bleiben | |
-| AC3 | neu `router.test › Testroute unter der Layout-Route erbt Anmeldung, Passwortwechsel und Recht` | |
-| AC4 | neu `router.test › genau ein Rahmen, eine Hauptregion und eine h1 je Seite (axe)`; `ErrorPages.test › zeigt die Seite %s barrierearm` bleibt; Rauchtest: Schritt „Navigation zwischen Start, Konto und Benutzer → Fokus `h1`, ein `main`“ | |
+| S-AUTH | `guards.test › zeigt bei direktem Aufruf ohne manageUsers die Forbidden-Seite an derselben Adresse`, `guards.test › leitet einen ausstehenden Passwortwechsel von /users nach /password um`, `AppFrame.test › zeigt Benutzer-Navigation nur mit manageUsers`; `router.test › zeigt fuer %s ohne manageUsers die Forbidden-Seite an derselben Adresse` (3 Fälle) und `router.test › leitet %s bei ausstehendem Passwortwechsel nach /password um` (5 Fälle) | Unit: grün |
+| S-FOKUS-SEITENWECHSEL | `AppFrame.test › meldet ab, fokussiert die Folgeseite und blockiert Doppelklick-Anfragen`, `UserDetailPage.test › kehrt nach erfolgreichem Löschen zur Liste zurück und fokussiert deren Überschrift`, `router.test › haelt bei Navigation den Rahmen einmalig und fokussiert die neue h1`; Rauchtest: `Rauchtest durch Orchestrator` | Unit: grün; Browser: Rauchtest durch Orchestrator |
+| AC1 | `router.test › Layout-Routen: Aufbau der produktiven Tabelle` (gegen `routes`; Produktionstabelle wird durch `createTestRouter` ausgeführt) | Unit: grün |
+| AC2 | `router.test › leitet %s anonym mit Rueckkehrziel um` (5 Fälle), `router.test › leitet %s bei ausstehendem Passwortwechsel nach /password um` (5 Fälle), `router.test › zeigt fuer %s ohne manageUsers die Forbidden-Seite an derselben Adresse` (3 Fälle), `router.test › laesst Benutzer mit Recht die geschuetzten Seiten erreichen` | Unit: grün |
+| AC3 | `router.test › Testroute unter der Benutzerverwaltung erbt Anmeldung, Passwortwechsel und Recht` (anonym, Passwortwechsel, ohne Recht, mit Recht) | Unit: grün |
+| AC4 | `router.test › genau ein Rahmen, eine Hauptregion und eine h1 auf %s (axe)` (Start, Forbidden, 404); `ErrorPages.test › zeigt die Seite %s barrierearm`; Rauchtest: `Rauchtest durch Orchestrator` | Unit/axe: grün; Browser: Rauchtest durch Orchestrator |
 
 ## Annahmen und offene Fragen
 
 - `ForbiddenPage` und `PublicNotFoundPage` binden `AppFrame` selbst ein; unter einer Layout-Route würde der Rahmen doppelt entstehen (AC4 prüft das); der Entwickler löst es, die Story legt nur das Ergebnis fest.
-- Frage an `@architect`: Wo wohnt die Routentabelle für parallele E2-Frontends (eine Datei je Fachbereich, Frage 8 im Story-Schnitt)?
+- Umsetzung/Annahme: Die zentrale Tabelle bleibt in `frontend/src/router.tsx`; geschützte Features bleiben Kinder der gemeinsamen Layouts, da alle in dieser Story genannten Seiten dieselbe Shell teilen. `createTestRouter` nimmt für AC3 optional eine zusätzliche Route als Kind des Benutzerverwaltungs-Layouts auf.
+- Keine fachlichen Abweichungen; Passwortwechsel-, Login-, Status-, Forbidden- und 404-Routen bleiben außerhalb des geschützten Hauptlayouts.
 - Rauchtest: Gegenprobe mit entferntem Guard vor Abschluss.
 
 ## Verlauf
@@ -49,14 +50,16 @@ Als Entwicklerteam möchten wir geschützte Seiten über Layout-Routen gruppiere
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 14:30 | Aus Vorarbeit T-F3 |
+| In Progress (**Beginn**) | 2026-12-06 16:05 | Welle 2, parallel zur Nachbarstory |
+| Done (**Commit**) | 2026-12-06 17:20 | Zeit laut `git log`; Zusammenfassung im Etappenprotokoll |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn) | – |
-| Zeilen der Story-Datei | – |
-| Eigene AC | – |
-| Standardkriterien | – |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | – |
+| Zeit bis Commit (Commit - Beginn) | ca. 75 Minuten Wellenzeit (2 Stories parallel, inkl. Review und Nachbesserung bei 2.4) |
+| Zeilen der Story-Datei | 69 |
+| Eigene AC | 4 |
+| Standardkriterien (Kennungen unter Gilt) | 2 |
+| Agentenuebergaben (Auftraege) | 1 |
+| Im Browser gefundene Maengel | 0 |

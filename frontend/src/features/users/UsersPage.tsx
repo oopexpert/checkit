@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { fetchUsers, type UserSummary } from '../../api/users';
-import { AppFrame } from '../../components/AppFrame';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -25,7 +24,7 @@ export function UsersPage() {
   };
 
   useEffect(() => { load(); }, []);
-  return <AppFrame><section className="page">
+  return <section className="page">
     <PageHeading focusOnMount>{t('users.heading')}</PageHeading>
     <div className="users-actions"><Link className="button users-create-link" to="/users/new">{t('users.create')}</Link></div>
     <section className="users-results">
@@ -44,5 +43,5 @@ export function UsersPage() {
         </div>
       </>}
     </section>
-  </section></AppFrame>;
+  </section>;
 }
