@@ -1,0 +1,67 @@
+# US-<n>.<m>: <Titel>
+
+> **Vorlage (Ergebnis A2 der Retrospektive R1).** Zeilen in `<…>` ersetzen, Hinweise in Zitatblöcken beim Ausfüllen löschen. Die **erste Story je Muster** (z. B. erste Pflegeseite, erste Löschstory) wird ausführlich geschrieben; **Folgestories bleiben schlank**: nur Felder, Regeln und Abweichungen, alles Wiederkehrende über Kennungen aus [`standard-kriterien.md`](standard-kriterien.md).
+
+- **Status:** Draft | Ready | In Progress | Done
+- **Etappe:** <E<n> Name>
+- **Priorität:** Must | Should | Could – <ein Satz Begründung>
+- **Abhängigkeiten:** <US-x.y, …> oder keine
+- **Größe:** klein (Backend und Frontend in einem Auftrag, ca. ≤ 25 Minuten) | groß (Backend, Frontend, Browser-Rauchtest getrennt)
+- **Parallelisierbar mit:** <US-x.y> oder keine (Konfliktstellen: Sprachdatei, Routen)
+
+## Story
+
+Als <Rolle> möchte ich <Funktion>, damit <Nutzen>.
+
+## Scope
+
+- IN: <…>
+- OUT: <… (Verweis auf Story/Etappe, wo es hingehört)>
+
+## Gilt
+
+> Nur Kennungen nennen, die für diese Story gelten; Abweichung oder Ergänzung (z. B. Recht, Fehlercode, Fachtext) in Klammern, größere Abweichungen als eigenes Kriterium unten.
+
+`S-<…>` (<Ergänzung>), `S-<…>`, …
+
+## Eigene Akzeptanzkriterien (nur Abweichungen und Fachverhalten)
+
+> Given/When/Then, beobachtbar und implementierungsneutral, Fehlerfälle eingeschlossen. Nummerierung `AC1…`. Bei UI: UX-Erwartungen aus `ui-ux-interaction-standards` als eigene AC nur, soweit sie über die Kennungen hinausgehen (Struktur ohne Wiederholung, Ebene, Layoutstabilität). Keine technischen IDs in Texten und Feldern.
+
+- **AC1 – <Name>:** Given <…>, When <…>, Then <…>.
+
+## Prüfung
+
+> **Eine** Tabelle für alle Kriterien, Standardkriterien eingeschlossen: je Kennung eine Zeile mit konkretem Test (Name), nicht nur „siehe Katalog“. Test: Backend `Klasse.methode`; Frontend `Datei › Testname`; Browser `Rauchtest: Schritt`. Ergebnis: ✔ geprüft | ✖ offen | n. p. (nicht prüfbar, mit Grund). UI-Story: Browser-Rauchtest gegen frischen Stack ist Pflicht.
+
+| Kriterium | Test (Name) | Ergebnis |
+|---|---|---|
+| S-<…> | <…> | |
+| AC1 | <…> | |
+
+## Annahmen und offene Fragen (optional)
+
+- <Annahme / Frage an `@architect`, Sicherheit, UX>
+
+## Verlauf
+
+> Nur Statuswechsel, kein Fließtext-Protokoll. Die Zeilen „Beginn“ und „Commit“ sind Pflicht (Messung A6). Der Commit-Hash wird **nicht** in die Story nachgetragen (das würde einen Zusatzcommit erzwingen, Amend ist verboten): Die Commit-Zeit entnimmt der Orchestrator mit `git log --format='%h %ad' --date=format:'%Y-%m-%d %H:%M' --grep='US-<n>.<m>'`, der Hash steht im Etappenprotokoll (`orchestration-summary.md`).
+
+| Status | Datum, Uhrzeit | Anmerkung |
+|---|---|---|
+| Draft / Ready | <JJJJ-MM-TT hh:mm> | <…> |
+| In Progress (**Beginn**) | <JJJJ-MM-TT hh:mm> | <…> |
+| Done (**Commit**) | <JJJJ-MM-TT hh:mm> | Zeit laut `git log`; Messung unten ausgefüllt |
+
+## Messung
+
+> Beim Commit ausfüllen; Auswertung nach drei E2-Stories gegen die Baseline (E1: 30 bis 70 Minuten je Story, 50 bis 90 Zeilen, 8 bis 24 AC).
+
+| Messgröße | Wert |
+|---|---|
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | <Minuten> |
+| Zeilen der Story-Datei | <n> |
+| Eigene AC | <n> |
+| Standardkriterien (Kennungen unter „Gilt“) | <n> |
+| Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | <n> |
+| Im Browser gefundene Mängel (Zahl, je ein Stichwort) | <n: …> |

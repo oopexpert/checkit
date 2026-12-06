@@ -22,4 +22,6 @@ Spätere Etappen (E2–E7) werden erst kurz vor ihrem Beginn in Stories zerlegt 
 
 Sieben technische Kandidaten (T-B1 bis T-B4, T-F1 bis T-F3), Abnahme und Reihenfolge in [vorarbeiten-aus-vergleich.md](../workflow/R1-retrospektive-e0-e1/vorarbeiten-aus-vergleich.md) (Ergebnis A4 der Retrospektive R1). Der Product Owner schneidet sie beim E2-Story-Schnitt zu Stories (`US-2.x`) und trägt sie dann in die Tabelle oben ein.
 
-Weitere Projekt-Ergebnisse der Retrospektive R1 (Standardkriterien-Katalog, Story-Vorlage, Rauchtest-Skript, Auftragszuschnitt) und die projektübergreifenden Ergebnisse für das Agenten-Setup: [retrospektive.md](../workflow/R1-retrospektive-e0-e1/retrospektive.md). Katalog und Vorlage entstehen als `docs/stories/standard-kriterien.md` und `docs/stories/_vorlage.md`.
+Weitere Projekt-Ergebnisse der Retrospektive R1 (Standardkriterien-Katalog, Story-Vorlage, Rauchtest-Skript, Auftragszuschnitt) und die projektübergreifenden Ergebnisse für das Agenten-Setup: [retrospektive.md](../workflow/R1-retrospektive-e0-e1/retrospektive.md). Katalog und Vorlage liegen als `docs/stories/standard-kriterien.md` und `docs/stories/_vorlage.md` vor.
+
+Vorlage und Katalog für neue Stories: [_vorlage.md](_vorlage.md), [standard-kriterien.md](standard-kriterien.md). Browser-Rauchtest: scripts/smoke/.
