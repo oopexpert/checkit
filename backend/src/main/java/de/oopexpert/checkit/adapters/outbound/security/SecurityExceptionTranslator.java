@@ -30,6 +30,7 @@ public class SecurityExceptionTranslator {
         if (error instanceof de.oopexpert.security.domain.model.exception.NotAuthenticatedException) return new NotAuthenticatedException("NOT_AUTHENTICATED");
         if (error instanceof de.oopexpert.security.domain.model.exception.PasswordChangeRequiredException) return new PasswordChangeRequiredException();
         if (error instanceof de.oopexpert.security.domain.model.exception.AccessDeniedException) return new AccessDeniedException();
+        if (error instanceof de.oopexpert.security.domain.model.exception.PrivilegeEscalationException) return new AccessDeniedException();
         if (error instanceof de.oopexpert.security.domain.model.exception.NotFoundException) {
             return new NotFoundException(operation == Operation.CLIENT_OBJECT ? "CLIENT_NOT_FOUND" : "USER_NOT_FOUND");
         }

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
+import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import io.javalin.http.Context;
 import java.lang.reflect.InvocationTargetException;
@@ -127,5 +128,42 @@ class ExceptionMapperTest {
         assertEquals(409, status.get());
         assertTrue(body.get().contains("\"code\":\"CLIENT_ALREADY_EXISTS\""));
         assertTrue(body.get().contains("\"code\":\"NAME_TAKEN\""));
+    }
+
+    @Test
+    void mapsFieldConflictToConflictWithFieldCodeAsTopLevelCode() {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        Context context = context(status, body);
+
+        new ExceptionMapper(new JsonSupport()).handle(new FieldConflictException("INSPECTOR_VIA_MANAGER",
+                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "INSPECTOR_VIA_MANAGER"))), context);
+
+        assertEquals(409, status.get());
+        assertTrue(body.get().contains("\"code\":\"INSPECTOR_VIA_MANAGER\""));
+        assertTrue(body.get().contains("\"field\":\"username\""));
+    }
+
+    @Test
+    void mapsAssignmentSelectionFailuresToServiceUnavailable() {
+        assertProblem(new de.oopexpert.checkit.domain.AssignmentIncompleteException(), 503, "ASSIGNMENT_INCOMPLETE");
+        assertProblem(new de.oopexpert.checkit.domain.UserSelectionUnavailableException(), 503, "USER_SELECTION_UNAVAILABLE");
+    }
+
+    private static void assertProblem(Exception error, int expectedStatus, String expectedCode) {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        new ExceptionMapper(new JsonSupport()).handle(error, context(status, body));
+        assertEquals(expectedStatus, status.get());
+        assertTrue(body.get().contains("\"code\":\"" + expectedCode + "\""));
+    }
+
+    private static Context context(AtomicInteger status, AtomicReference<String> body) {
+        return (Context) Proxy.newProxyInstance(Context.class.getClassLoader(), new Class<?>[] {Context.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("status") && args[0] instanceof Integer value) status.set(value);
+                    if (method.getName().equals("result") && args[0] instanceof String value) body.set(value);
+                    return proxy;
+                });
     }
 }

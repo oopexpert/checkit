@@ -82,7 +82,7 @@ public class LibraryAuthentication extends AuthenticationPort {
         boolean canManageUsers = false;
         try {
             if (!passwordChangeRequired) {
-                canManageUsers = hasUserReadPermission(login.userId());
+                canManageUsers = hasUserReadPermission(login.userId()) && hasUserCreatePermission(login.userId());
             }
         } catch (RuntimeException failure) {
             throw translator.translate(failure);
@@ -97,14 +97,22 @@ public class LibraryAuthentication extends AuthenticationPort {
         try {
             reference = references.findAll().get("RIGHT_USER_READ");
         } catch (RuntimeException ignored) {
-            // The public security API remains the fallback while references are repaired or unavailable.
+            // Resolve through the public security API while the reference table is unavailable.
         }
         if (reference != null && "RIGHT".equals(reference.type())) {
             return security.useCase().hasPermission(SubjectId.of(userId),
                     new AuthorityId(AuthorityType.RIGHT, reference.id()), security.rootTarget());
         }
+        return hasPermission(userId, SecurityAction.USER_READ);
+    }
+
+    private boolean hasUserCreatePermission(de.oopexpert.security.domain.model.ids.UserId userId) {
+        return hasPermission(userId, SecurityAction.USER_CREATE);
+    }
+
+    private boolean hasPermission(de.oopexpert.security.domain.model.ids.UserId userId, SecurityAction action) {
         var right = security.useCase().getRights().stream()
-                .filter(candidate -> candidate.name().equals(SecurityAction.USER_READ.rightName())).findFirst();
+                .filter(candidate -> candidate.name().equals(action.rightName())).findFirst();
         return right.isPresent() && security.useCase().hasPermission(
                 SubjectId.of(userId), right.orElseThrow().authorityId(), security.rootTarget());
     }

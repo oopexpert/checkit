@@ -114,13 +114,20 @@ class ClientApiIT {
 
             String readerName = "directory_reader";
             createNonSeedAdministrator(database, application, admin);
+            HttpResponse<String> readerClient = post(port, ClientController.PATH, admin, "{\"name\":\"Reader managed\"}");
+            assertEquals(201, readerClient.statusCode(), readerClient.body());
+            grantManagerRole(database, readerClientId(database), readerName);
             Session reader = login(port, readerName, USER_PASSWORD, null);
-            assertTrue(reader.loginBody().contains("\"manageUsers\":true"), reader.loginBody());
+            assertTrue(reader.loginBody().contains("\"manageUsers\":false"), reader.loginBody());
             assertTrue(reader.loginBody().contains("\"manageClients\":false"), reader.loginBody());
+            assertEquals(403, get(port, "/api/users", reader).statusCode());
+            HttpResponse<String> deniedUserCreate = post(port, "/api/users", reader,
+                    "{\"username\":\"reader-created\",\"initialPassword\":\"" + USER_PASSWORD + "\"}");
+            assertEquals(403, deniedUserCreate.statusCode(), deniedUserCreate.body());
             assertEquals(403, get(port, ClientController.PATH, reader).statusCode());
             HttpResponse<String> denied = post(port, ClientController.PATH, reader, "{\"name\":\"Reader Forbidden\"}");
             assertEquals(403, denied.statusCode(), denied.body());
-            assertEquals(2, countClients(database));
+            assertEquals(3, countClients(database));
 
             HttpResponse<String> ordinaryCreated = post(port, "/api/users",
                     admin, "{\"username\":\"ordinary\",\"initialPassword\":\"" + USER_PASSWORD + "\"}");
@@ -133,7 +140,7 @@ class ClientApiIT {
             HttpResponse<String> forbiddenCreate = post(port, ClientController.PATH, ordinary, "{\"name\":\"Forbidden\"}");
             assertEquals(403, forbiddenCreate.statusCode());
             assertTrue(forbiddenCreate.body().contains("FORBIDDEN"));
-            assertEquals(2, countClients(database));
+            assertEquals(3, countClients(database));
         }
     }
 
@@ -319,6 +326,33 @@ class ClientApiIT {
                     new de.oopexpert.security.domain.model.ids.SecuredObjectId(clientId, ClientSecuredObject.class.getName())));
             security.logout();
         }
+    }
+
+    private static void grantManagerRole(TestDatabase database, long clientId, String username) {
+        try (var pool = new com.zaxxer.hikari.HikariDataSource(hikari(database))) {
+            var resolver = new JdbcBusinessObjectResolver(new JdbcClientExistence(
+                    new de.oopexpert.checkit.ResolverDataSourcePort() {
+                        @Override public javax.sql.DataSource dataSource() { return pool; }
+                    }));
+            var assembly = SecurityAssembly.create(SecurityConfig.defaults()
+                    .withInitialAdminPassword(ADMIN_PASSWORD)
+                    .withDataSource(pool, resolver)
+                    .withPasswordHasher(new de.oopexpert.checkit.support.TestPasswordHasher()));
+            var security = assembly.useCase();
+            security.login(new LoginCommand("security_admin", ADMIN_PASSWORD));
+            var user = security.getUsers().stream().filter(candidate -> candidate.name().equals(username))
+                    .findFirst().orElseThrow();
+            var manager = security.getRoles().stream().filter(role -> role.name().equals("CheckIt Manager"))
+                    .findFirst().orElseThrow();
+            security.grantPermission(new GrantPermissionCommand(SubjectId.of(user.id()), manager.authorityId(),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(
+                            clientId, ClientSecuredObject.class.getName())));
+            security.logout();
+        }
+    }
+
+    private static long readerClientId(TestDatabase database) throws Exception {
+        return clientId(database, "Reader managed");
     }
 
     private static com.zaxxer.hikari.HikariConfig hikari(TestDatabase database) {

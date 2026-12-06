@@ -9,7 +9,7 @@ public record ClientName(String value, String key) {
     private static final List<String> RESERVED_NAMES = List.of("new", "meine");
 
     public static ClientName from(String raw) {
-        String normalized = Normalizer.normalize(raw == null ? "" : raw.strip(), Normalizer.Form.NFC);
+        String normalized = normalize(raw);
         Validation validation = new Validation();
         if (raw != null && raw.codePoints().anyMatch(Character::isISOControl)) {
             validation.add("name", "NAME_INVALID");
@@ -21,10 +21,19 @@ public record ClientName(String value, String key) {
             validation.add("name", "NAME_TOO_LONG", Map.of("max", 100));
         }
         if (normalized.codePoints().anyMatch(ClientName::isForbidden)) validation.add("name", "NAME_INVALID");
-        String key = Normalizer.normalize(normalized, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+        String key = lookupKey(normalized);
         if (RESERVED_NAMES.contains(key) || key.equals(".") || key.equals("..")) validation.add("name", "NAME_RESERVED");
         validation.throwIfInvalid();
         return new ClientName(normalized, key);
+    }
+
+    /** Normalizes a path-segment lookup without applying form validation rules. */
+    public static String lookupKey(String raw) {
+        return normalize(raw).toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalize(String raw) {
+        return Normalizer.normalize(raw == null ? "" : raw.strip(), Normalizer.Form.NFC);
     }
 
     /** Reconstitutes a value already validated and persisted by the application. */

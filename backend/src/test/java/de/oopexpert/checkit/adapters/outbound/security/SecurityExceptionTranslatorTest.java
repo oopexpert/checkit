@@ -19,6 +19,13 @@ class SecurityExceptionTranslatorTest {
         var translated = translator.translate(new de.oopexpert.security.domain.model.exception.UserAlreadyExistsException("secret username"));
         assertEquals("USER_ALREADY_EXISTS", ((de.oopexpert.checkit.domain.AlreadyExistsException) translated).code());
     }
+
+    @Test void mapsPrivilegeEscalationToForbidden() {
+        var translated = translator.translate(
+                new de.oopexpert.security.domain.model.exception.PrivilegeEscalationException("RIGHT_USER_CREATE"));
+
+        assertInstanceOf(de.oopexpert.checkit.domain.AccessDeniedException.class, translated);
+    }
     @Test void mapsProtectedUserAndLastAdministratorFailuresToStableCodes() {
         assertEquals("SYSTEM_USER_PROTECTED", translator.translate(
                 new de.oopexpert.security.domain.model.exception.SystemObjectProtectedException("internal" )).getMessage());

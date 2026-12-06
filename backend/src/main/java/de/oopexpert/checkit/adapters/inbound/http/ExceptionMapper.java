@@ -5,15 +5,18 @@ import io.javalin.http.Context;
 import io.javalin.http.HttpResponseException;
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.AlreadyExistsException;
+import de.oopexpert.checkit.domain.AssignmentIncompleteException;
 import de.oopexpert.checkit.domain.AuthenticationFailedException;
 import de.oopexpert.checkit.domain.NotAuthenticatedException;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.OwnAccountProtectedException;
 import de.oopexpert.checkit.domain.SystemUserProtectedException;
 import de.oopexpert.checkit.domain.LastAdministratorException;
+import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.util.UUID;
@@ -52,6 +55,8 @@ public class ExceptionMapper {
             return;
         }
         if (cause instanceof RightsSetupUnavailableException) { respond(ctx, 503, "RIGHTS_SETUP_UNAVAILABLE"); return; }
+        if (cause instanceof AssignmentIncompleteException) { respond(ctx, 503, "ASSIGNMENT_INCOMPLETE"); return; }
+        if (cause instanceof UserSelectionUnavailableException) { respond(ctx, 503, "USER_SELECTION_UNAVAILABLE"); return; }
         if (hasSqlCause(cause)) { respond(ctx, 503, "SERVICE_UNAVAILABLE"); return; }
         if (cause instanceof AuthenticationFailedException) { respond(ctx, 401, "LOGIN_FAILED"); return; }
         if (cause instanceof NotAuthenticatedException unauthenticated) { respond(ctx, 401, unauthenticated.code()); return; }
@@ -62,16 +67,14 @@ public class ExceptionMapper {
         if (cause instanceof OwnAccountProtectedException) { respond(ctx, 409, "OWN_ACCOUNT_PROTECTED"); return; }
         if (cause instanceof SystemUserProtectedException) { respond(ctx, 409, "SYSTEM_USER_PROTECTED"); return; }
         if (cause instanceof LastAdministratorException) { respond(ctx, 409, "LAST_ADMINISTRATOR"); return; }
+        if (cause instanceof FieldConflictException conflict) {
+            writeValidation(ctx, 409, conflict.code(), conflict.fieldErrors());
+            return;
+        }
         if (cause instanceof ValidationException validation) {
             String requestId = newRequestId();
             int status = validation.code().endsWith("_ALREADY_EXISTS") ? 409 : 422;
-            if (validation.fieldErrors().isEmpty()) {
-                write(ctx, ProblemResponse.of(status, validation.code(), requestId));
-                return;
-            }
-            ctx.status(status);
-            ctx.contentType(ProblemResponse.CONTENT_TYPE);
-            ctx.result(json.write(new ValidationProblem(status, validation.code(), validation.fieldErrors(), requestId)));
+            writeValidation(ctx, status, validation.code(), validation.fieldErrors());
             return;
         }
         String requestId = newRequestId();
@@ -113,6 +116,18 @@ public class ExceptionMapper {
 
     private void respond(Context ctx, int status, String code) {
         write(ctx, ProblemResponse.of(status, code, newRequestId()));
+    }
+
+    private void writeValidation(Context ctx, int status, String code,
+            java.util.List<de.oopexpert.checkit.domain.FieldError> fieldErrors) {
+        String requestId = newRequestId();
+        if (fieldErrors.isEmpty()) {
+            write(ctx, ProblemResponse.of(status, code, requestId));
+            return;
+        }
+        ctx.status(status);
+        ctx.contentType(ProblemResponse.CONTENT_TYPE);
+        ctx.result(json.write(new ValidationProblem(status, code, fieldErrors, requestId)));
     }
 
     private void write(Context ctx, ProblemResponse problem) {

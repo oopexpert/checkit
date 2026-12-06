@@ -37,6 +37,11 @@ class ClientNameTest {
         assertEquals(ClientName.from("Café").key(), ClientName.from("Cafe\u0301").key());
     }
 
+    @Test void lookupKeyNormalizesPathNamesWithoutFormValidation() {
+        assertEquals("café/name", ClientName.lookupKey("  Cafe\u0301/Name  "));
+        assertEquals("", ClientName.lookupKey(null));
+    }
+
     private static void assertFieldCode(String raw, String code) {
         ValidationException error = assertThrows(ValidationException.class, () -> ClientName.from(raw));
         assertTrue(error.fieldErrors().stream().anyMatch(field -> field.code().equals(code)), code);
