@@ -125,7 +125,7 @@ Je Etappe zählt das ausprobierbare Ergebnis (Demo-Anleitung in `roadmap.md`). P
 | O1 | Genaue Berichtsinhalte und -layout der Excel-Exporte (Altberichte als Vorlage?) | vor E5 |
 | O2 | Offline-Fähigkeit für Prüfer erforderlich? (Annahme: nein) | vor E4 |
 | O3 | ~~Wie wird der Zugriff in E2–E5 bis zur Rollenabbildung in E6 geregelt?~~ **Entschieden (2026-12-06):** Das Rollenmodell steht fachlich fest (siehe „Rollenmodell“); die Mandantenrollen werden ab E2 gebraucht und nicht erst in E6 | erledigt |
-| O4 | Dürfen Benutzer mehreren Mandanten mit unterschiedlichen Rollen angehören? (Annahme: ja) | vor E6 |
+| O4 | ~~Dürfen Benutzer mehreren Mandanten mit unterschiedlichen Rollen angehören?~~ **Entschieden (2026-12-06):** Ja, keine Ausschlüsse; die höhere Instanz entscheidet über die Rollenvergabe (siehe O10–O13) | erledigt |
 | O5 | Soll ein Prüfer Prüfungen nachträglich ändern/löschen dürfen, und wer darf abgeschlossene Prüfungen korrigieren? | vor E4 |
 | O6 | Bedeutung und Berechnungsvorschrift von Gewichtung/Maximalwert/Ad-hoc-Maximalwert für die Auswertung (Ergebnisformel) | vor E4/E5 |
 | O7 | Selbstregistrierung/Passwort-vergessen nötig oder nur Administrator-getriebene Benutzeranlage? (Annahme: nur Administrator) | vor E1 |
@@ -188,13 +188,19 @@ Das Altsystem gab dem Administrator Sicht auf alle Mandanten und deren Profile. 
 
 Folgen für den Plan: Weil der Administrator keine Fachdaten pflegt, braucht schon E2 (Schema-Stammdaten) die Zuordnung eines Managers zu einem Mandanten. Offene Fragen dazu stehen in der Roadmap.
 
-### Offene Fragen zum Rollenmodell (vor der Planung von E2 zu klären)
+### Entscheidungen zum Rollenmodell (Auftraggeber, 2026-12-06)
 
-| Nr. | Frage | Arbeitsannahme bis zur Antwort |
+**Leitprinzip:** Die Rechtevergabe ist hierarchisch. Die höhere Instanz entscheidet, wer welche Rolle erhält. „Benutzer sind Benutzer": Es gibt keine Ausschlüsse aufgrund anderer Rollenzugehörigkeiten eines Benutzers.
+
+| Nr. | Frage | Entscheidung |
 |---|---|---|
-| O10 | Wer weist Prüfer einem Mandanten zu? | Der Manager des Mandanten (er enthält die Prüferrolle, die Bibliothek verbietet Rechteausweitung). Administrator darf es ggf. zusätzlich – offen. |
-| O11 | Wer legt Benutzer an? | Nur der Administrator (wie in E1), auch Prüfer und Manager. Alternative: Manager legt Prüfer seines Mandanten an. |
-| O12 | Darf ein Benutzer bei Mandant A Manager und bei Mandant B Prüfer sein? (entspricht O4) | Ja |
-| O13 | Darf ein Mandant mehrere Manager haben? | Ja |
+| O10 | Wer weist Prüfer einem Mandanten zu? | **Nur der Manager des Mandanten.** Der Administrator weist Manager zu, der Manager die Prüfer (Kette Administrator → Manager → Prüfer). Der Administrator weist keine Prüfer zu. |
+| O11 | Wer legt Benutzer an? | **Ausschließlich der Administrator**, für alle Benutzer (auch spätere Manager und Prüfer). Der Manager legt keine Benutzer an, er wählt Prüfer aus vorhandenen Benutzern. |
+| O12 | Darf ein Benutzer bei Mandant A Manager und bei Mandant B Prüfer sein? (= O4) | **Ja**, keine Ausschlüsse; die Zuordnung je Mandant entscheidet die höhere Instanz, unabhängig von bestehenden Rollen des Benutzers. |
+| O13 | Darf ein Mandant mehrere Manager haben? | **Ja** (abgeleitet aus „keine Ausschlüsse“; vom Auftraggeber nicht gesondert bestätigt). |
+
+Folgen:
+- Der Manager sieht bei der Prüfer-Zuordnung alle Benutzer des Systems (ohne Filter nach deren sonstigen Rollen), muss dafür aber nicht Benutzer verwalten dürfen; er braucht lediglich eine Auswahl (Anzeigename/Anmeldename, keine technischen IDs). Datenschutz-/Sichtbarkeitsfrage der Benutzerliste für Manager siehe Architektenspike.
+- O4 ist damit entschieden (Roadmap: Vor E6 nur noch O9).
 
 Technisch für den Architekten zu klären: Kann ein Manager (kein Bibliotheks-Administrator) die Prüferrolle auf seinem Mandanten vergeben, oder braucht er dafür ein zusätzliches Recht auf Systemebene (`SecuritySystem`)? Ein Spike gegen `security:1.0.0` klärt das, bevor Stories für E2 geschrieben werden.

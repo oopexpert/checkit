@@ -20,7 +20,7 @@ Grundlage: `strategy.md` (Kontext, Domänengrenzen, Glossar) und `AGENTS.md` (Zi
 | **E3 Prüfprofile & Qualitätsmerkmale** | Prüfprofil auf Basis eines Prüfschemas | Prüfprofil mit Qualitätsmerkmaltypen/-merkmalen; Vorschau der notwendigen Bewertungen | Profil zu Schema anlegen → Qualitätsmerkmale wählen → Vorschau listet die daraus folgenden notwendigen Bewertungen | E2 |
 | **E4 Prüfung durchführen** | Kernnutzen: mobile Erfassung | Auf dem Smartphone Prüfung anlegen, Bewertungen erfassen, fehlende Bewertungen sehen | Am Handy (oder Geräte-Emulation) Prüfung starten → Bewertungen erfassen → Anzeige der noch fehlenden Bewertungen → Prüfung speichern/ansehen | E3 |
 | **E5 Auswertung & Excel-Export** | Ergebnisse auswerten und exportieren | Auswertungsansicht; Excel-Dateien für Qualitätsmerkmale und ausführlichen Bericht | Prüfung(en) auswählen → Auswertung ansehen → Excel herunterladen und öffnen | E4; O1, O6 geklärt |
-| **E6 Rollen je Mandant & Schema-Pflege** | Manager/Prüfer je Mandant; Schema kopieren/abgleichen | Benutzer erhalten Manager-/Prüferrechte pro Mandant; Schema kopieren und einseitig abgleichen | Prüfer sieht/ändert nur, was erlaubt ist; Mandantengrenze zeigbar; Schema kopieren → Quelle ändern → abgleichen | E1–E5; O4, O9 geklärt |
+| **E6 Rollen je Mandant & Schema-Pflege** | Manager/Prüfer je Mandant; Schema kopieren/abgleichen | Benutzer erhalten Manager-/Prüferrechte pro Mandant; Schema kopieren und einseitig abgleichen | Prüfer sieht/ändert nur, was erlaubt ist; Mandantengrenze zeigbar; Schema kopieren → Quelle ändern → abgleichen | E1–E5; O9 geklärt (O4 entschieden) |
 | **E7 Härtung & Packaging** | Betriebsreife | Reproduzierbarer Build/Start, dokumentierte Konfiguration, Fehler-/Lastgrenzen geprüft, weitere Sprachen (falls beschlossen) | Frischer Checkout → dokumentierte Schritte → System läuft; Sicherheits-/Regressionscheck | E0–E6 |
 
 Hinweis zur Reihenfolge: Das Rollenmodell steht seit 2026-12-06 fest (`strategy.md`, Abschnitt „Rollenmodell“): Der Administrator legt Mandanten an und verwaltet Benutzer und Manager, Fachdaten pflegt erst der Manager je Mandant (Rolle Manager enthält Rolle Prüfer). Deshalb wandert die Zuordnung „Manager zu Mandant“ von E6 nach E2; E6 behält Prüfer-Zuordnung, Schema kopieren/abgleichen und die Feinheiten. Die Mandantengrenze ist ab E2 die Zugriffsgrenze.
@@ -74,10 +74,10 @@ Erfolgssignal: Tests belegen, dass der Sicherheitskontext je Anfrage gebunden un
 ## Offene Punkte, die vor der jeweiligen Etappe zu klären sind
 
 - Vor E1: O7 (Selbstregistrierung/Passwort-vergessen).
-- Vor E2: O3 (vorläufige Zugriffsregel bis E6).
+- Vor E2: O3, O10–O13 (alle entschieden, siehe `strategy.md`, Rollenmodell). Offen bleibt der technische Spike zur Rollenvergabe durch Manager (Architekt).
 - Vor E4: O2, O5, O6.
 - Vor E5: O1, O6.
-- Vor E6: O4, O9.
+- Vor E6: O9 (O4 entschieden).
 - Vor E7: O8.
 
 Details und Begründungen: `strategy.md`, Abschnitt 10.
