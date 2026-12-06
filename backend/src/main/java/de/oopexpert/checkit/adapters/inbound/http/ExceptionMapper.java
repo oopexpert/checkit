@@ -12,6 +12,7 @@ import de.oopexpert.checkit.domain.OwnAccountProtectedException;
 import de.oopexpert.checkit.domain.SystemUserProtectedException;
 import de.oopexpert.checkit.domain.LastAdministratorException;
 import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
+import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import de.oopexpert.checkit.domain.ValidationException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.UndeclaredThrowableException;
@@ -50,6 +51,7 @@ public class ExceptionMapper {
             respond(ctx, http.getStatus(), codeForStatus(http.getStatus()));
             return;
         }
+        if (cause instanceof RightsSetupUnavailableException) { respond(ctx, 503, "RIGHTS_SETUP_UNAVAILABLE"); return; }
         if (hasSqlCause(cause)) { respond(ctx, 503, "SERVICE_UNAVAILABLE"); return; }
         if (cause instanceof AuthenticationFailedException) { respond(ctx, 401, "LOGIN_FAILED"); return; }
         if (cause instanceof NotAuthenticatedException unauthenticated) { respond(ctx, 401, unauthenticated.code()); return; }

@@ -21,6 +21,7 @@ class FlywayMigrationsIT {
 
     /** Flyway wandelt den Unterstrich der Beschreibung in ein Leerzeichen. */
     private static final String V1 = "1:app metadata:true";
+    private static final String V2 = "2:authority ref:true";
 
     @Test
     void firstStartAppliesV1AndSecondStartAppliesNothing() throws SQLException {
@@ -28,15 +29,15 @@ class FlywayMigrationsIT {
         assertEquals(List.of(), publicTables(database));
 
         try (TestApplication first = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1), history(database));
+            assertEquals(List.of(V1, V2), history(database));
             assertEquals(List.of("schema.origin=checkit"), metadata(database));
         }
 
         try (TestApplication second = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1), history(database), "keine zweite Anwendung von V1");
+            assertEquals(List.of(V1, V2), history(database), "Migrationen werden nicht erneut angewandt");
             assertEquals(List.of("schema.origin=checkit"), metadata(database), "keine doppelte Zeile");
         }
-        assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "flyway_schema_history", "sec_users", "sec_schema_version")));
+        assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "authority_ref", "flyway_schema_history", "sec_users", "sec_schema_version")));
     }
 
     private static java.util.Map<String, String> settings(TestDatabase database) {

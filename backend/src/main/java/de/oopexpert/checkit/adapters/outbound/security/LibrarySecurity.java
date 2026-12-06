@@ -24,7 +24,8 @@ public class LibrarySecurity {
     }
 
     public void initialize() {
-        initialize(testHasher());
+        initialize(SecurityConfig.defaults().withInitialAdminPassword(settings.securityAdminPassword())
+                .withDataSource(dataSource.dataSource()).withPasswordHasher(testHasher()));
     }
 
     private de.oopexpert.security.ports.outbound.PasswordHasherPort testHasher() {
@@ -39,11 +40,8 @@ public class LibrarySecurity {
         }
     }
 
-    private void initialize(de.oopexpert.security.ports.outbound.PasswordHasherPort hasher) {
+    void initialize(SecurityConfig config) {
         if (assembly != null) return;
-        SecurityConfig config = SecurityConfig.defaults().withInitialAdminPassword(settings.securityAdminPassword())
-                .withDataSource(dataSource.dataSource());
-        if (hasher != null) config = config.withPasswordHasher(hasher);
         assembly = SecurityAssembly.create(config);
         useCase = assembly.useCase();
         tokens = assembly.sessionTokens().orElseThrow();

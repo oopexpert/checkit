@@ -1,0 +1,213 @@
+package de.oopexpert.checkit.adapters.outbound.security;
+
+import de.oopexpert.checkit.AuthorityRefPort;
+import de.oopexpert.checkit.ClientAccessPort;
+import de.oopexpert.checkit.domain.AuthorityReference;
+import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
+import de.oopexpert.oopdi.annotation.Injectable;
+import de.oopexpert.security.domain.model.SecurityAction;
+import de.oopexpert.security.domain.model.SecuritySystem;
+import de.oopexpert.security.domain.model.ids.AuthorityId;
+import de.oopexpert.security.domain.model.ids.SecuredObjectId;
+import de.oopexpert.security.domain.model.ids.SubjectId;
+import de.oopexpert.security.ports.inbound.command.AddRightToRoleCommand;
+import de.oopexpert.security.ports.inbound.command.CreateRightCommand;
+import de.oopexpert.security.ports.inbound.command.CreateRoleCommand;
+import de.oopexpert.security.ports.inbound.command.SetAllowedAuthoritiesCommand;
+import de.oopexpert.security.ports.inbound.command.SetGrantableAuthoritiesCommand;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+@Injectable(profiles = "prod")
+public class LibraryClientAccess extends ClientAccessPort {
+    private static final Logger LOG = LoggerFactory.getLogger(LibraryClientAccess.class);
+    private static final Object BOOTSTRAP_LOCK = new Object();
+    private static final String CLIENT_TYPE = ClientSecuredObject.class.getName();
+    private static final String INSPECT_RIGHT = "CHECKIT_CLIENT_INSPECT";
+    private static final String MANAGE_RIGHT = "CHECKIT_CLIENT_MANAGE";
+    private static final String INSPECTOR_ROLE = "CheckIt Inspector";
+    private static final String MANAGER_ROLE = "CheckIt Manager";
+    private static final String READER_ROLE = "CheckIt User Directory Reader";
+    private static final Map<String, String> REQUIRED_REFERENCES = Map.of(
+            "RIGHT_INSPECT", "RIGHT", "RIGHT_MANAGE", "RIGHT", "ROLE_INSPECTOR", "ROLE",
+            "ROLE_MANAGER", "ROLE", "ROLE_USER_DIRECTORY_READER", "ROLE");
+
+    private final LibrarySecurity security;
+    private final AuthorityRefPort references;
+    private String currentStep = "authority_lookup";
+
+    public LibraryClientAccess(LibrarySecurity security, AuthorityRefPort references) {
+        this.security = security;
+        this.references = references;
+    }
+
+    @Override
+    public void ensureAuthorities() {
+        synchronized (BOOTSTRAP_LOCK) {
+            try {
+                currentStep = "authority_lookup";
+                references.findAll();
+                ensureAuthoritiesInLibrary();
+            } catch (RuntimeException failure) {
+                LOG.error("Rechte-Bootstrap fehlgeschlagen: step={} cause={}", currentStep, failure.getClass().getName());
+                throw new RightsSetupUnavailableException(failure);
+            }
+        }
+    }
+
+    private void ensureAuthoritiesInLibrary() {
+        var useCase = security.useCase();
+        var inspect = ensureRight(INSPECT_RIGHT);
+        var manage = ensureRight(MANAGE_RIGHT);
+        var reader = findRight(SecurityAction.USER_READ.rightName()).authorityId();
+        currentStep = "rights_created";
+        bootstrapStepCompleted("rights");
+        var inspector = ensureRole(INSPECTOR_ROLE);
+        var manager = ensureRole(MANAGER_ROLE);
+        setGrantableAuthorities(manager, inspector.authorityId());
+        currentStep = "manager_ceiling";
+        bootstrapStepCompleted("manager_ceiling_ready");
+        var readerRole = ensureRole(READER_ROLE);
+        currentStep = "reader_role";
+        bootstrapStepCompleted("reader_role");
+
+        addIfMissing(inspector, inspect.authorityId());
+        addIfMissing(manager, manage.authorityId());
+        addIfMissing(manager, inspector.authorityId());
+        currentStep = "role_contents";
+        bootstrapStepCompleted("role_contents");
+        var permissionGrant = findRight(SecurityAction.PERMISSION_GRANT.rightName()).authorityId();
+        var permissionRevoke = findRight(SecurityAction.PERMISSION_REVOKE.rightName()).authorityId();
+        var permissionRead = findRight(SecurityAction.PERMISSION_READ.rightName()).authorityId();
+        addIfMissing(manager, permissionGrant);
+        addIfMissing(manager, permissionRevoke);
+        addIfMissing(manager, permissionRead);
+        addIfMissing(readerRole, reader);
+        currentStep = "roles_and_rights";
+        bootstrapStepCompleted("roles_and_rights");
+
+        currentStep = "client_allowance";
+        Set<AuthorityId> clientAllowed = new java.util.LinkedHashSet<>(useCase.getAllowedAuthorities(CLIENT_TYPE)
+                .stream().map(view -> view.authorityId()).toList());
+        clientAllowed.add(manager.authorityId());
+        clientAllowed.add(inspector.authorityId());
+        useCase.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(CLIENT_TYPE, clientAllowed));
+        bootstrapStepCompleted("client_allowance");
+        currentStep = "root_allowance";
+        Set<AuthorityId> rootAllowed = new java.util.LinkedHashSet<>(useCase.getAllowedAuthorities(SecuritySystem.class.getName())
+                .stream().map(view -> view.authorityId()).toList());
+        rootAllowed.add(readerRole.authorityId());
+        useCase.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(SecuritySystem.class.getName(), rootAllowed));
+        bootstrapStepCompleted("root_allowance");
+        currentStep = "manager_system_rights";
+        addIfMissing(manager, permissionGrant);
+        addIfMissing(manager, permissionRevoke);
+        addIfMissing(manager, permissionRead);
+        bootstrapStepCompleted("manager_system_rights");
+
+        Map<String, AuthorityReference> complete = new LinkedHashMap<>();
+        complete.put("RIGHT_INSPECT", reference(inspect.authorityId()));
+        complete.put("RIGHT_MANAGE", reference(manage.authorityId()));
+        complete.put("ROLE_INSPECTOR", reference(inspector.authorityId()));
+        complete.put("ROLE_MANAGER", reference(manager.authorityId()));
+        complete.put("ROLE_USER_DIRECTORY_READER", reference(readerRole.authorityId()));
+        currentStep = "before_references";
+        bootstrapStepCompleted("before_references");
+        references.complete(complete);
+    }
+
+    protected void bootstrapStepCompleted(String step) { }
+
+    private void setGrantableAuthorities(de.oopexpert.security.ports.inbound.view.RoleView manager,
+            AuthorityId inspector) {
+        security.useCase().setGrantableAuthorities(new SetGrantableAuthoritiesCommand(manager.id(), CLIENT_TYPE,
+                Set.of(inspector)));
+    }
+
+    private de.oopexpert.security.ports.inbound.view.RightView ensureRight(String name) {
+        var useCase = security.useCase();
+        return useCase.getRights().stream().filter(right -> right.name().equals(name)).findFirst().orElseGet(() -> {
+            try {
+                return useCase.createRight(new CreateRightCommand(name));
+            } catch (RuntimeException duplicateOrFailure) {
+                return useCase.getRights().stream().filter(right -> right.name().equals(name)).findFirst()
+                        .orElseThrow(() -> duplicateOrFailure);
+            }
+        });
+    }
+
+    private de.oopexpert.security.ports.inbound.view.RightView findRight(String name) {
+        return security.useCase().getRights().stream().filter(right -> right.name().equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Required security right is missing"));
+    }
+
+    private de.oopexpert.security.ports.inbound.view.RoleView ensureRole(String name) {
+        var useCase = security.useCase();
+        return useCase.getRoles().stream().filter(role -> role.name().equals(name)).findFirst().orElseGet(() -> {
+            try {
+                return useCase.createRole(new CreateRoleCommand(name));
+            } catch (RuntimeException duplicateOrFailure) {
+                return useCase.getRoles().stream().filter(role -> role.name().equals(name)).findFirst()
+                        .orElseThrow(() -> duplicateOrFailure);
+            }
+        });
+    }
+
+    private void addIfMissing(de.oopexpert.security.ports.inbound.view.RoleView role, AuthorityId authority) {
+        if (!role.containedRights().contains(authority)) {
+            security.useCase().addRightToRole(new AddRightToRoleCommand(role.id(), authority));
+        }
+    }
+
+    private boolean isComplete(Map<String, AuthorityReference> current) {
+        return REQUIRED_REFERENCES.entrySet().stream().allMatch(entry -> {
+            AuthorityReference reference = current.get(entry.getKey());
+            return reference != null && entry.getValue().equals(reference.type());
+        }) && current.size() == REQUIRED_REFERENCES.size();
+    }
+
+    private AuthorityReference reference(AuthorityId id) { return new AuthorityReference(id.type().name(), id.value()); }
+
+    @Override
+    public boolean canManage(long clientId) { return hasClientRight(clientId, "RIGHT_MANAGE"); }
+
+    @Override
+    public boolean canInspect(long clientId) { return hasClientRight(clientId, "RIGHT_INSPECT"); }
+
+    @Override
+    public List<Long> myClients() {
+        try {
+            Map<String, AuthorityReference> stored = references.findAll();
+            if (!isComplete(stored)) return List.of();
+            AuthorityReference inspect = stored.get("RIGHT_INSPECT");
+            var login = security.useCase().currentLogin();
+            if (login.isEmpty()) return List.of();
+            return security.useCase().getPermittedSecuredObjects(SubjectId.of(login.orElseThrow().userId()),
+                    new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT, inspect.id()),
+                    ClientSecuredObject.class).stream().map(view -> view.id().id()).toList();
+        } catch (RuntimeException ignored) {
+            return List.of();
+        }
+    }
+
+    private boolean hasClientRight(long clientId, String symbolicName) {
+        try {
+            Map<String, AuthorityReference> stored = references.findAll();
+            if (!isComplete(stored)) return false;
+            AuthorityReference reference = stored.get(symbolicName);
+            if (reference == null || !"RIGHT".equals(reference.type())) return false;
+            var login = security.useCase().currentLogin();
+            if (login.isEmpty()) return false;
+            return security.useCase().hasPermission(SubjectId.of(login.orElseThrow().userId()),
+                    new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT, reference.id()),
+                    new SecuredObjectId(clientId, CLIENT_TYPE));
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+}

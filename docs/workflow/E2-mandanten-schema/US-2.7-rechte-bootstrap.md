@@ -1,6 +1,6 @@
 # US-2.7: Rollen Prüfer und Manager einrichten, Obergrenze absichern (Rechte-Bootstrap)
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema
 - **Priorität:** Must – ohne eingerichtete Rollen und Obergrenze kann kein Mandant gesichert und kein Manager zugeordnet werden; die Obergrenze schließt die fail-open-Lücke der Bibliothek.
 - **Abhängigkeiten:** US-2.1
@@ -37,17 +37,24 @@ Als Administrator möchte ich, dass die Anwendung die Rollen „Prüfer“ und �
 
 | Kriterium | Test (Name) | Ergebnis |
 |---|---|---|
-| S-AUTH | `ClientAccessBootstrapTest.refusesNonAdministratorsAndStartupNeverRuns`; bleibt grün: `SecurityContextWrapperTest.requiredRouteWithoutCookieRejectsAndUnbinds` | |
-| AC1 | `LibraryClientAccessContractTest.createsRightsRolesAllowanceAndCeiling`, `…createsUserDirectoryReaderRoleWithRootAllowance` (InMemory **und** PostgreSQL) | |
-| AC2 | `LibraryClientAccessContractTest.managerCannotGrantOrRevokeManager`, `…managerCannotGrantInspectorOnForeignClient`, `…inspectorGrantsNothing` (beide Adapter) | |
-| AC3 | `LibraryClientAccessContractTest.administratorHasNoClientRight` | |
-| AC4 | `ClientAccessBootstrapTest.completesAfterAbortAtEveryStep` (Fake wirft je Schritt), `…failsClosedWhileReferencesIncomplete` | |
-| AC5 | `ClientAccessBootstrapTest.repeatedRunChangesNothing`, `…restartRunReusesExisting` | |
-| AC6 | `ClientAccessBootstrapTest.refusesNonAdministratorsAndStartupNeverRuns`; `…inbound/http/ClientRightsIT.administratorWithPendingPasswordChangeIsRefused` | |
-| AC7 | `LibraryClientAccessContractTest.normalUserReadsNoIdsFromLibrary`; `AuthorityRefRepositoryIT.holdsOnlyTheFiveReferences` | |
-| AC8 | `ClientAccessBootstrapTest.mapsLibraryFailureToRightsSetupUnavailable`, `…writesNoCompletionOnFailure` | |
-| AC9 | `AuthorityRefRepositoryIT.rejectsUnknownAuthorityType`; `MigrationRulesTest` (bestehend) | |
-| AC10 | `LibraryClientAccessContractTest.readerReadsAllUsersButCannotGrantReadForeignAssignmentsOrCreateUsers`, `…managerCannotGrantOrRevokeReaderRole` (beide Adapter) | |
+| S-AUTH | `ClientAccessBootstrapTest.refusesNonAdministratorsAndStartupNeverRuns`; `SecurityContextWrapperTest.requiredRouteWithoutCookieRejectsAndUnbinds` | Dienst-Guard grün; HTTP-Nachweis nicht Teil A (keine Route gemäß design.md 3.2) |
+| AC1 | `LibraryClientAccessContractTest.createsRightsRolesAllowanceAndCeiling`, `LibraryClientAccessContractTest.createsUserDirectoryReaderRoleWithRootAllowance` (InMemory und PostgreSQL) | beide Adapter grün |
+| AC2 | `LibraryClientAccessContractTest.managerCannotGrantOrRevokeManager`, `…managerCannotGrantInspectorOnForeignClientAndInspectorGrantsNothing`, `…managerCannotGrantUnapprovedRoleOnClient`, `…managerGrantWithoutCeilingIsFailOpenButBootstrapCeilingDenies` (InMemory und PostgreSQL) | beide Adapter grün; Gegenprobe ohne Obergrenze grün |
+| AC3 | `LibraryClientAccessContractTest.administratorHasNoClientRight` | beide Adapter grün |
+| AC4 | `LibraryClientAccessContractTest.abortAtEachBootstrapCheckpointFailsClosedAndRetryCompletes` (InMemory und PostgreSQL), `LibraryClientAccessContractTest.removesOfManagerCeilingAndClientAllowanceAreRepairedDespiteCompleteReferences` | beide Adapter grün; Wiederanlauf nach jedem Checkpoint und Fail-closed gegen ClientAccessService |
+| AC5 | `LibraryClientAccessContractTest.repeatedRunChangesNothing`, `LibraryClientAccessContractTest.restartRunReusesExisting` | Wiederholung InMemory/PostgreSQL grün; Assembly-Neustart PostgreSQL grün (InMemory übersprungen) |
+| AC6 | `ClientAccessBootstrapTest.refusesNonAdministratorsAndStartupNeverRuns`, `ClientAccessBootstrapTest.pendingPasswordChangePrecedesAdministratorPermissionCheck` | Unit grün; kein HTTP-Einstieg in 2.7 |
+| AC7 | `AuthorityRefRepositoryIT.holdsOnlyTheFiveReferences`, `LibraryClientAccessContractTest.normalUserReadsNoIdsFromLibrary` | PostgreSQL-Repository und beide Bibliotheksadapter grün; Referenzen aus `authority_ref` (PostgreSQL) bzw. Fixture-Store (InMemory) |
+| AC8 | `ClientAccessBootstrapTest.mapsLibraryFailureToRightsSetupUnavailable`, `ExceptionMapperTest.mapsRightsSetupFailureWithoutExposingTechnicalDetails` | Unit grün |
+| AC9 | `AuthorityRefRepositoryIT.rejectsUnknownAuthorityType`, `MigrationRulesTest` | grün im Volltestlauf |
+| AC10 | `LibraryClientAccessContractTest.readerReadsAllUsersButCannotManageUsersAuthoritiesOrClientRights`, `LibraryClientAccessContractTest.managerCannotGrantOrRevokeReaderAndReaderDoesNotChangeTheCeiling` (InMemory und PostgreSQL) | beide Adapter grün |
+
+## Umsetzung Teil A/B – Abgrenzung
+
+- Dienst-Einstieg `ClientAccessService.ensureAuthorities()` statt HTTP-Route; design.md 3.2 sieht den Aufruf aus US-2.9/2.12 vor. Beim Start wird er nicht aufgerufen; Admin-Loginname stammt aus `AuthenticationPort.SYSTEM_ADMIN_USERNAME`.
+- Bibliotheks-Vertragstests rufen `LibraryClientAccess.ensureAuthorities()` gegen `SecurityAssembly` und echtes `authority_ref`-Repository (PostgreSQL) bzw. AuthorityRef-Testport (InMemory) auf. Eine geschützte Schritt-Checkpoint-Methode erlaubt Test-Fehlerinjektion ohne Bibliotheksfake.
+- Jeder Aufruf repariert Obergrenze, additive Rollenrechte sowie Client- und Root-Freigaben erneut; Obergrenze folgt unmittelbar auf Manager-Rollenerstellung. `authority_ref` wird nur als persistierte Fertigmeldung verwendet, nicht als Konfigurationscache.
+- InMemory-Neustart ist nicht unterstützt und wird in `restartRunReusesExisting` bewusst angenommen/übersprungen; PostgreSQL-Neustart erzeugt eine zweite Assembly auf derselben Datenbank und löscht vorher die `authority_ref`-Zeilen zur Prüfung des Wiederanlaufs.
 
 ## Annahmen und offene Fragen
 
@@ -56,6 +63,8 @@ Als Administrator möchte ich, dass die Anwendung die Rollen „Prüfer“ und �
 - Namen der Rechte, Rollen und Aufrufe: `design.md` Abschnitt 3.1 (Ergänzung der Leserolle durch `@architect`); Signaturen entnimmt die Umsetzung der Bibliothek `1.1.0`.
 - Annahme: Der Administrator darf die Leserolle an der Wurzel vergeben (Freigabe am SecuritySystem); `@architect` bestätigt gegen den Seeder (`spike-rollenvergabe.md` Abschnitt 4.2 und 8).
 - Frage `@architect`: Liefert `getUsers` für einen Benutzer mit nur diesem Recht tatsächlich alle Benutzer, einschließlich technischer Konten (die Anwendung blendet sie aus)? Der Vertragstest AC10 pinnt das.
+- Verifiziert in beiden Adaptern: `getGroups()` wird für Reader leer gefiltert, nicht mit Ausnahme abgelehnt; Gruppenänderungen werden verweigert. Zielbezogenes `getPermissions(fremder Benutzer)` kann für einen Manager fachbezogene Zuordnungen seines Mandanten liefern, ist also nicht pauschal verweigert; der Reader ohne Managerrecht erhält die im Vertragstest gepinnte Verweigerung.
+- Entscheidung AC8: Story `RIGHTS_SETUP_UNAVAILABLE` gilt; design.md 3.3 ist entsprechend angepasst. `ClientSecuredObject` hat bis US-2.9 keinen Produktions-Resolver; `hasPermission` kann für solche Objekte daher bis zur Resolver-Story `false` liefern.
 
 ## Verlauf
 
@@ -63,14 +72,16 @@ Als Administrator möchte ich, dass die Anwendung die Rollen „Prüfer“ und �
 |---|---|---|
 | Draft | 2026-12-06 15:30 | Aus Story-Schnitt und `design.md` Abschnitt 3 |
 | Draft (geändert) | 2026-12-06 | Auftraggeberentscheidung K13: Leserolle „User Directory Reader“ ergänzt (AC1, AC10), ersetzt US-2.8 (entfallen) |
+| In Progress (**Beginn**) | 2026-12-06 17:35 | Welle 3, nach US-2.6 (gleicher Backend-Ordner) |
+| Done (**Commit**) | 2026-12-06 18:45 | Zeit laut `git log`; Review mit Nachbesserung vor dem Commit |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn) | – |
-| Zeilen der Story-Datei | – |
-| Eigene AC | – |
-| Standardkriterien | – |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | n. p. (Backend) |
+| Zeit bis Commit (Commit - Beginn) | ca. 70 Minuten (Teil A, Teil B Vertragstests, Review, Nachbesserung, Volltest, Rauchtest) |
+| Zeilen der Story-Datei | 91 |
+| Eigene AC | 10 |
+| Standardkriterien (Kennungen unter Gilt) | 1 |
+| Agentenuebergaben (Auftraege) | 4 (Teil A, Teil B, Review, Nachbesserung) |
+| Im Browser gefundene Maengel | n. p. (Backend; Rauchtest 15/15 am Wellenende) |

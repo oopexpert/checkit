@@ -6,6 +6,7 @@ import de.oopexpert.oopdi.annotation.Injectable;
 
 @Injectable(profiles = "port")
 public class AuthenticationPort {
+    public static final String SYSTEM_ADMIN_USERNAME = "security_admin";
 
     public AuthenticationPort() {
     }
