@@ -12,7 +12,7 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 - Beispiele mit **„Beleg fehlt“** sind ausdrücklich ohne E1-Test; sie sind Aufträge für die erste Story, die die Kennung nennt.
 - Keine rückwirkende Eintragung in E0/E1-Stories (Story-Dateien werden fortgeschrieben, nie umgeschrieben).
 
-**Testtypen:** *Unit* (Backend `…Test`, Frontend `*.test.ts(x)`), *Integration* (Backend `…IT` mit echter Datenbank, Tag `integration`), *Browser* (Rauchtest in echtem Chrome mit echten Mausereignissen, Nachweis: wiederholbares Skript `scripts/smoke/`, je Story ein Zusatzabschnitt).
+**Testebenen (seit R2, normativ: `docs/workflow/R2-tempo-und-teststrategie/analyse.md`):** *T1 Unit* (Backend `…Test`, Frontend `*.test.ts(x)`; Fachregeln, Reihenfolge der Prüfungen per Rekorder-Fake, Fehlerabbildung), *T2 HTTP-Slice* (echter Javalin-Server mit Fakes, kein Docker; Statuscode, Fehlerform, Pfadkodierung), *T3 Integration* (Backend `…IT` mit echter Datenbank/Sicherheitsbibliothek, Tag `integration`; **nur bei Integrationsrisiko**, nie für Trivialitäten), *T4 Browser* (Rauchtest in echtem Chrome mit echten Mausereignissen, Nachweis: wiederholbares Skript `scripts/smoke/`, je Story ein Zusatzabschnitt). Wo unten „Integration (HTTP)“ steht, gilt ab R2: **T2 und zentral**, nicht eine IT je Story; die Beispiele aus E1 sind historische Belege.
 
 **Referenzformat der Fehlerantwort** (Backend `ProblemResponse`, `ExceptionMapper`): `{type, status, code, requestId}`, bei Validierung zusätzlich `fieldErrors: [{field, code, params}]`. Frontend-Tests bilden genau diese Form nach (Lehre US-1.5: `TOO_SHORT` statt `PASSWORD_TOO_SHORT` blieb im Test unbemerkt). Codes (aus dem Quellcode):
 
@@ -154,3 +154,4 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 | 2026-12-06 | Erstfassung: 10 Pflichtkennungen, 3 weitere aus E1 (S-SITZUNGSABLAUF, S-PASSWORT-GEHEIM, S-NICHT-MEHR-VORHANDEN). |
 | 2026-12-06 | Browser-Verweise auf scripts/smoke/ (A3) aktualisiert. |
 | 2026-12-06 | S-AUTH: Für mandantengebundene Routen gilt 404 ohne Existenzhinweis, für reine Administrator-Routen 403 (E2, Klärung K1). |
+| 2026-12-06 | R2: Testebenen T1 bis T4 statt „Integration (HTTP)“ je Story. S-AUTH, S-CSRF, S-SITZUNGSABLAUF sind zentral getestet (Routentabelle, Rekorder-Fake); eine Story ergänzt nur ihre Routenzeile, den Dienst-Test (Recht vor Suche) und den Frontend-Guard-Test. S-DOPPELTER-NAME, S-NICHT-MEHR-VORHANDEN und `VERSION_CONFLICT` prüft die Story auf T1/T2; Unique-Index/Race und `UPDATE … WHERE version` einmal je SQL-Art als T3. |

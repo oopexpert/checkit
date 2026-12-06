@@ -32,12 +32,12 @@ Als <Rolle> möchte ich <Funktion>, damit <Nutzen>.
 
 ## Prüfung
 
-> **Eine** Tabelle für alle Kriterien, Standardkriterien eingeschlossen: je Kennung eine Zeile mit konkretem Test (Name), nicht nur „siehe Katalog“. Test: Backend `Klasse.methode`; Frontend `Datei › Testname`; Browser `Rauchtest: Schritt`. Ergebnis: ✔ geprüft | ✖ offen | n. p. (nicht prüfbar, mit Grund). UI-Story: Browser-Rauchtest gegen frischen Stack ist Pflicht.
+> **Eine** Tabelle für alle Kriterien, Standardkriterien eingeschlossen: je Kennung eine Zeile mit konkretem Test (Name), nicht nur „siehe Katalog“. Test: Backend `Klasse.methode`; Frontend `Datei › Testname`; Browser `Rauchtest: Schritt`. Ebene: **T1** Unit, **T2** HTTP-Slice, **T3** Integration (nur mit Integrationsrisiko, siehe `AGENTS.md` „Teststrategie und Tore“; Trivialitäten wie Statuscode, Rechteablehnung, Namensregeln, URL-Kodierung gehören nie nach T3), **T4** Browser. Ergebnis: ✔ geprüft | ✖ offen | n. p. (nicht prüfbar, mit Grund). UI-Story: Rauchtest-Abschnitt im Skript; Lauf gegen frischen Stack einmal je Welle.
 
-| Kriterium | Test (Name) | Ergebnis |
-|---|---|---|
-| S-<…> | <…> | |
-| AC1 | <…> | |
+| Kriterium | Ebene | Test (Name) | Ergebnis |
+|---|---|---|---|
+| S-<…> | T1/T2/T4 | <…> | |
+| AC1 | T1 | <…> | |
 
 ## Annahmen und offene Fragen (optional)
 
