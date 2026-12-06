@@ -25,6 +25,10 @@ Grundlage: `strategy.md` (Kontext, Domänengrenzen, Glossar) und `AGENTS.md` (Zi
 
 Hinweis zur Reihenfolge: Das Rollenmodell steht seit 2026-12-06 fest (`strategy.md`, Abschnitt „Rollenmodell“): Der Administrator legt Mandanten an und verwaltet Benutzer und Manager, Fachdaten pflegt erst der Manager je Mandant (Rolle Manager enthält Rolle Prüfer). Deshalb wandert die Zuordnung „Manager zu Mandant“ von E6 nach E2; E6 behält Prüfer-Zuordnung, Schema kopieren/abgleichen und die Feinheiten. Die Mandantengrenze ist ab E2 die Zugriffsgrenze.
 
+Ergänzung zu E2 (2026-12-06): Vor den fachlichen E2-Stories laufen kleine, verhaltensneutrale technische Vorarbeiten aus dem Vergleich mit einem unabhängig erzeugten Fremdstand (typisierte Routenrollen, zentrales JSON-Lesen, `SessionToken`-Wertobjekt, Formularbausteine, strengeres Rückkehrziel, Layout-Routen). Details und Abnahme: `docs/workflow/R1-retrospektive-e0-e1/vorarbeiten-aus-vergleich.md` (Teil der Retrospektive R1 über Prozess, Agenten-Setup und die Fallstudie; weitere Projekt-Ergebnisse A1 bis A6 dort in `retrospektive.md`).
+
+Ergänzung zur Reihenfolge (2026-12-06): Die Zuordnung der Prüfer durch den Manager (Mechanismus aus E2) ist Voraussetzung für E4; sie darf nicht erst mit E6 kommen (Rollenzuschnitt von E6 beim E2-Schnitt neu festlegen).
+
 ## E0 Fundament – Umfangsabgrenzung
 
 Ziel: Ein neuer Entwickler (oder der Auftraggeber) startet das gesamte System mit einem Befehl und sieht eine funktionierende Seite mit echtem Backend- und Datenbankstatus.
