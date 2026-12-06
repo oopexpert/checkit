@@ -35,6 +35,7 @@ CheckIt ist eine Anwendung zur Qualitaetspruefung im Reinigungsgewerbe (Mandante
 - Quelldateien nur mit dem Write-/Edit-Tool schreiben; `Set-Content -Encoding UTF8` fuegt in Windows PowerShell 5.1 eine BOM ein (javac: "Unzulaessiges Zeichen \ufeff").
 - Die Bibliotheken `oopdi-core` und `security` liegen als Maven-Dateirepository in `backend/libs-repo` (eingecheckt, mit SHA-256 in dessen README); spaeter Umstellung auf ein Repository mit Zugangsdaten ist vorgesehen. Docker-Builds brauchen deshalb keine Zugangsdaten.
 - `~\.m2\settings.xml` enthaelt Zugangsdaten: nie lesen oder ausgeben. `oopdi-core:2.0.0` und `security:1.0.0` liegen im lokalen `~\.m2\repository`; neue Versionen nur auf ausdrueckliche Anweisung.
+- Die Quellen von `oopdi` und `oopsecurity` sind oeffentlich lesbar (`https://github.com/oopexpert/oopdi`, `.../oopsecurity`, dort `security/` und `security/AGENTS.md`; `main` entspricht `security:1.0.0`). Fuer Verhaltensfragen zur Bibliothek zuerst die Quellen lesen (webfetch auf `raw.githubusercontent.com`), nicht nur Bytecode per `javap`; Aenderungsvorschlaege an die Bibliothek als Anfrage dokumentieren, nie selbst im fremden Repo aendern.
 - Docker: Auf dem Rechner laufen fremde Container (`aitest-*`, `security-postgres-test*`); diese nie anfassen, stoppen oder loeschen. Eigene Compose-Projekte verwenden das Projektpraefix `checkit` und eigene Host-Ports (nicht 5432, 55433, 3306).
 - Keine Credentials in Dateien, Logs oder Commits. Entwicklungs-Zugangsdaten nur in `.env.example`-artigen Dateien mit offensichtlichen Dummy-Werten.
 
