@@ -42,7 +42,7 @@ Zwei fachliche Kontexte mit klarer Verantwortung:
 
 ### 4.1 Identität und Zugriff (Identity & Access)
 Verantwortung: Wer ist der Benutzer, was darf er? Benutzer, Gruppen, Rollen, Rechte, objektbezogene Berechtigungen, Anmeldung/Sitzung, Schutz des Administratorzugangs, Audit sicherheitsrelevanter Vorgänge.
-- Wird vollständig von der Bibliothek oopsecurity bereitgestellt; die Anwendung baut **keine eigene Rechtelogik** daneben.
+- Wird vollständig von der Bibliothek oopsecurity bereitgestellt; die Anwendung baut **kein zweites Autorisierungssystem** daneben (kein Cerbos, Active Directory o. Ä.; die finale Rechtepruefung liegt immer in oopsecurity). Fachregeln der Anwendung, wer was delegieren darf, sind Fachlichkeit und erlaubt (Klarstellung Auftraggeber, 2026-12-06).
 - Kennt keine Prüfungsfachlichkeit. Der Mandant erscheint hier nur als schützbares Objekt, auf dem Berechtigungen (Manager, Prüfer) vergeben werden (ab E6).
 
 ### 4.2 Qualitätsdomäne (Quality)
