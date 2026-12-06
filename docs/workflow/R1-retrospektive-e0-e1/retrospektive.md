@@ -114,3 +114,19 @@ Alle Änderungen auf einem **eigenen Zweig** des Setup-Repos, je Baustein ein Co
 - Rückmeldungen des Freundes: nur im Rahmen der bisherigen Bewertungen und Erkenntnisse (informelles Feedback), kein laufender Kanal.
 - Die Fallstudien-Quelldatei wird **nicht aufbewahrt**. Beleg sind allein die Befunde in `fallstudie-fremdstand.md`; deshalb sind die Vorarbeiten aus Anlass und Abnahme heraus umsetzbar zu halten.
 - Commits: semantisch zusammenfassen und trennen (Retrospektive R1 getrennt von den E2-Dokumenten).
+
+## Kandidaten aus E2 (Welle 1 bis 4) für das Setup (noch nicht übernommen, nur auf Anweisung)
+
+Belege: `docs/workflow/E2-mandanten-schema/orchestration-summary.md`.
+
+| Nr. | Erkenntnis | Beleg | Ziel im Setup |
+|---|---|---|---|
+| B10 | Review als feste Phase vor dem Commit bei Sicherheits-/Vertragsbezug; er fand Tests, die nie fehlschlagen können, Vertragstests ohne Aufruf des Produktionscodes, ein fail-open-Fenster | US-2.1, 2.4, 2.7 | `agent-workflow-orchestration`, `clean-code-guardian` |
+| B11 | Entwickler dürfen Review-Befunde mit Begründung ablehnen (Review ist nur lesend); Reviewer-Aussagen über den eigenen Code vorher am Code prüfen | US-2.4 (`strictContentTypes`), Fallstudie | `agent-workflow-orchestration` (ergänzt B5) |
+| B12 | Entwickleraufträge nennen ausdrücklich „entscheide selbst und implementiere“; ohne Delegationsmöglichkeit schrieb ein Entwickler sonst einen Auftrag für den Architekten | US-2.9 Backend | `agile-manager`, Prompt `orchestrate` (ergänzt B4) |
+| B13 | Große Aufträge in lokale, kleine Teile schneiden; mehrere Architekten- und PO-Läufe brachen ab oder lieferten nichts | E2-Planung, US-2.9 | `agile-manager` (ergänzt B4) |
+| B14 | Bei Widerspruch der Fachseite zu einer technischen Annahme die Quelle neu lesen statt die Annahme zu verteidigen (Irrtum bei `USER_READ`) | Spike 8.1 | `architect`, ergänzt B3 |
+| B15 | Rauchtest nach jeder Welle gegen frischen Zustand; er findet Regressionen, die viele Komponententests nicht sehen (Fehlerform) | US-2.2 | ergänzt `browser-smoke-testing` |
+| B16 | Zeitmessungen aus der Versionsverwaltung, nicht schätzen; Wellenzeit ist je Story nicht trennbar | Welle 1 bis 3 | `process-retrospective` |
+
+Projektspezifisch bereits in `AGENTS.md` gesichert: Maven nacheinander im selben Ordner, Review- und Rauchtest-Regeln, Commit-Zeit per `git log`, absolute Pfade in PowerShell. Zeitmessung (A6): Welle 1 58 Minuten (3 Stories), Welle 2 75 Minuten (2), Welle 3 87 Minuten (2); Auswertung steht aus.
