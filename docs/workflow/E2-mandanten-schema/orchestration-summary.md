@@ -29,13 +29,15 @@ Etappe E2 liefert Mandanten und das Prüfschema (Kategorien, Prüfmerkmaltypen m
 
 Die Retrospektive R1 (Prozess, Agenten-Setup, Fallstudie des Freundes) ist **nicht Teil von E2**, sondern liegt in `docs/workflow/R1-retrospektive-e0-e1/`. E2 nutzt ihre Projekt-Ergebnisse (A1 bis A6).
 
-## Offene Entscheidungen des Auftraggebers
+## Entscheidungen (Auftraggeber 2026-12-06, Rest durch den Orchestrator)
 
-1. **Upgrade auf `security:1.1.0`** (Variante C, Empfehlung): `pom.xml` und eingechecktes `libs-repo` anheben (AGENTS.md: neue Versionen nur auf ausdrückliche Anweisung). Damit entfallen die früheren Entscheidungen zu Dienstkonto (B), Delegationsrolle (A) und deren Rotation.
-2. **Benutzerverzeichnis der Anwendung** für die Prüfer-Auswahl (Anmeldename → `UserId`, gepflegt beim Anlegen/Löschen durch den Administrator); Alternative: Manager tippt den Anmeldenamen, die Anwendung löst ihn über dasselbe Verzeichnis auf. Entwurf durch den Architekten.
-3. **Vergabe-Protokoll in der Anwendung:** Umfang, Aufbewahrung, Einsicht (die Bibliothek protokolliert Erfolge mit Subjekt und Autorität, aber keine Verweigerungen).
-4. **Fachregel „Administrator nicht als eigener Manager“** (die Bibliothek erzwingt sie nicht).
-5. Optional: Vertragstests als Szenarien an die Bibliothek zurückgeben.
+| Nr. | Thema | Entscheidung |
+|---|---|---|
+| 1 | Upgrade auf `security:1.1.0` | **Ja, umgesetzt** (Variante C): `pom.xml` und `libs-repo` angehoben, 100 Backend-Tests (mit Docker) und Rauchtest 14/14 grün, Schema-Version 6 nach frischem Start belegt |
+| 2 | Benutzerverzeichnis der Anwendung (Anmeldename → `UserId`) für die Prüfer-Auswahl | **Orchestrator-Entscheidung, Auftraggeber unsicher:** ja. Begründung: Die Bibliothek liefert Nicht-Administratoren nur das eigene Konto, `sec_users` darf nicht direkt gelesen werden; ohne Verzeichnis ist keine Auswahl möglich. Schmal gehalten (Anmeldename, Bibliotheks-`UserId`; keine Rechte, keine Passwörter), gepflegt im Administratorfluss mit Kompensation bei Teilausfall wie bei `createUser`; technische Konten (`security_admin`) ausgeblendet. Rücknahme möglich, solange keine Story es nutzt. Entwurf durch den Architekten |
+| 3 | Vergabe-Protokoll | **Orchestrator-Entscheidung:** Die Bibliothek protokolliert Erfolge (Subjekt, Autorität, Ziel), aber keine Verweigerungen. Die Anwendung schreibt je Zuordnung oder Entzug (Manager und Prüfer) und je Ablehnung durch die Anwendungsregeln einen Eintrag in eine Tabelle (wer, wem, Rolle, Mandant, Ergebnis, Zeit), ohne Passwort- oder Tokenbezug, ohne Aufbewahrungsfrist-Automatik. Einsicht: Administrator für Manager-Zuordnungen, Manager für seinen Mandanten; keine Oberfläche in der ersten Story (nur Backend), Anzeige später |
+| 4 | „Administrator nicht als eigener Manager“ | **Ja** als Fachregel der Anwendung (nicht in der Bibliothek erzwingbar; ein zweiter Administrator könnte sie umgehen, das ist eine Machtfrage) |
+| 5 | Vertragstests an die Bibliothek zurückgeben | optional, nicht beauftragt |
 
 Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in der Prüfer-Auswahl ausblenden; Regel für einen Manager, der zusätzlich ausdrücklich Prüfer ist (mit C: `getUsersWithAuthority(Inspector)` enthält Manager durch Vererbung).
 ## Hinweise aus der Planung

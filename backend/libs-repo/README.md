@@ -8,19 +8,19 @@ Die Binaerdateien sind vom Auftraggeber freigegeben (ADR-11; eigene Bibliotheken
 
 | Artefakt | Datei | Herkunft | SHA-256 |
 |---|---|---|---|
-| `de.oopexpert.security:security:1.0.0` | `de/oopexpert/security/security/1.0.0/security-1.0.0.jar` | Lokaler Build von `oopexpert/oopsecurity` nach dem Release-Tag `security-v1.0.0` (Schema-Version 5, Java 17), aus dem lokalen Maven-Repository des Entwicklungsrechners kopiert | `DBA91BF08FA33BCC2E7D16165B538B527F243F349D3B56ED744C568ACB77BC34` |
+| `de.oopexpert.security:security:1.1.0` | `de/oopexpert/security/security/1.1.0/security-1.1.0.jar` | Lokaler Build von `oopexpert/oopsecurity` (Release `security-v1.1.0`, zielbezogene Delegation, PostgreSQL-Schema-Version 6, Java 17), aus dem lokalen Maven-Repository des Entwicklungsrechners kopiert (`mvn install`, kein Download) | `F37E0B13DA7D1525B5F3A7A1DD12E300075EBABEEBF94A061E03602BC1AFD0BC` |
 | `de.oopexpert.oopdi:oopdi-core:2.0.0` | `de/oopexpert/oopdi/oopdi-core/2.0.0/oopdi-core-2.0.0.jar` | `oopexpert/oopdi` (GitHub Packages), aus dem lokalen Maven-Repository des Entwicklungsrechners kopiert | `E01BFEC477FA2AE14D16B49DB72F6A7E968511FE06CFD7BD6D91C5F79CEAD96F` |
-| `security-1.0.0.pom` | `de/oopexpert/security/security/1.0.0/` | wie oben | `11B8957DA30B5A1731B7127E0C69A8F30363E77D1B06465FC6B0EEA057C30242` |
+| `security-1.1.0.pom` | `de/oopexpert/security/security/1.1.0/` | wie oben | `F5BC00AF72F802197EFDFA2EB6131302754B344E5447AA07BFE6116E3769DB99` |
 | `oopdi-core-2.0.0.pom` | `de/oopexpert/oopdi/oopdi-core/2.0.0/` | wie oben | `EFEE4084A1D71A6D8DAB89B98559DCC52B3D7D16BAA4A7AB8EC83921DE2D89E4` |
 
 Zu jeder Datei liegt eine `.sha1`-Datei (Maven prueft damit die Integritaet; ohne sie warnt Maven).
 
-Achtung zur Version: Das `security:1.0.0` hier ist **nicht** identisch mit dem unter dem Namen 1.0.0 in GitHub Packages veroeffentlichten Stand (Schema-Version 5 gegenueber 4; Risiko R9 in `docs/workflow/00-masterplan/architecture.md`). Die Jars duerfen nur bewusst und mit neuer Pruefsumme ausgetauscht werden.
+Achtung zur Version: Das fruehere lokale `security:1.0.0` (Schema-Version 5) war **nicht** identisch mit dem unter 1.0.0 in GitHub Packages veroeffentlichten Stand (Risiko R9 in `docs/workflow/00-masterplan/architecture.md`); es wurde am 2026-12-06 durch 1.1.0 ersetzt. Das PostgreSQL-Schema wird beim Start automatisch von 5 auf 6 migriert, ein Rueckweg existiert nicht; bestehende Entwicklungs-Volumes mit `docker compose down -v` neu aufsetzen. Ob das lokale 1.1.0 bytegleich zum Paket in GitHub Packages ist, wurde nicht geprueft. Die Jars duerfen nur bewusst und mit neuer Pruefsumme ausgetauscht werden.
 
 ## Pruefen
 
 ```powershell
-Get-FileHash -Algorithm SHA256 backend\libs-repo\de\oopexpert\security\security\1.0.0\security-1.0.0.jar
+Get-FileHash -Algorithm SHA256 backend\libs-repo\de\oopexpert\security\security\1.1.0\security-1.1.0.jar
 Get-FileHash -Algorithm SHA256 backend\libs-repo\de\oopexpert\oopdi\oopdi-core\2.0.0\oopdi-core-2.0.0.jar
 ```
 
