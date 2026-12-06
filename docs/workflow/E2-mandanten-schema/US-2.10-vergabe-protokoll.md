@@ -5,7 +5,7 @@
 - **Priorität:** Should – die Bibliothek protokolliert keine Verweigerungen; die fachliche Nachvollziehbarkeit von Manager- und Prüferzuordnung braucht ein eigenes Protokoll.
 - **Abhängigkeiten:** US-2.7
 - **Größe:** klein (Backend)
-- **Parallelisierbar mit:** US-2.8, US-2.9 (Migration `V5__assignment_log` fest vergeben, keine Fremdschlüssel auf `client`)
+- **Parallelisierbar mit:** US-2.9 (Migration `V5__assignment_log` fest vergeben, keine Fremdschlüssel auf `client`)
 
 ## Story
 

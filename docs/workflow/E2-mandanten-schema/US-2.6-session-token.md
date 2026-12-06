@@ -3,7 +3,7 @@
 - **Status:** Draft
 - **Etappe:** E2 Mandanten und Schema (Enabler, verhaltensneutral; berührt den Sicherheitskontext)
 - **Priorität:** Should – bevor viele neue Backend-Stories Sitzungscode berühren, soll das Token nicht mehr versehentlich in Logs gelangen.
-- **Abhängigkeiten:** US-2.1 (`SecurityContextWrapper`), US-2.4 (`AuthController`-Handler); **US-2.8 startet erst nach dem Commit dieser Story** (beide ändern Benutzer-/Auth-Controller und Ports)
+- **Abhängigkeiten:** US-2.1 (`SecurityContextWrapper`), US-2.4 (`AuthController`-Handler); (US-2.8 ist entfallen; keine Folgestory ändert Benutzer-/Auth-Controller gleichzeitig)
 - **Größe:** klein (Backend), Review durch `@architect` Pflicht
 - **Parallelisierbar mit:** US-2.7 (Rechte-Bootstrap; vorher prüfen, ob beide `LibraryAuthentication` anfassen)
 
@@ -14,7 +14,7 @@ Als Entwicklerteam möchten wir das Sitzungstoken als Wertobjekt führen, das se
 ## Scope
 
 - IN: Anlass: das Token wandert als rohe `String` durch `SessionCookies`, `SecurityContextWrapper`, `AuthController`, `SessionContext`, `AuthService`, `AuthenticationPort`, `CsrfProtection` (Hash für die Bindung) bis `LibraryAuthentication` (Bibliothek erwartet `String`); `currentToken()` hat in `main` keinen Aufrufer außerhalb der Durchreichkette (prüfen, ob es entfallen kann).
-- OUT: Token-Format, Laufzeit, Cookie-Attribute, CSRF-Verfahren, Passwortwechsel-Flag, Benutzerverzeichnis (US-2.8).
+- OUT: Token-Format, Laufzeit, Cookie-Attribute, CSRF-Verfahren, Passwortwechsel-Flag.
 
 ## Gilt
 
@@ -42,7 +42,7 @@ Als Entwicklerteam möchten wir das Sitzungstoken als Wertobjekt führen, das se
 ## Annahmen und offene Fragen
 
 - Fragen an `@architect`: Ort des Wertobjekts (Domäne oder Anwendung), Umgang mit `equals`/`hashCode` (Standard von Records würde den Wert in `toString` ausgeben, also bewusst überschreiben), Umbau der Testdoubles (`FakeAuthentication`, `RecordingAuthentication`).
-- Konflikt mit US-2.8 (Benutzerverzeichnis) ist durch die Reihenfolge gelöst; Parallelarbeit an `AuthController`/Ports vermeiden.
+- Der frühere Konflikt mit US-2.8 ist gegenstandslos (US-2.8 entfallen, K13); Parallelarbeit an `AuthController`/Ports trotzdem vermeiden.
 
 ## Verlauf
 

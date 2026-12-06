@@ -1,7 +1,7 @@
 # US-2.16: Prüfer entziehen
 
 - **Status:** Draft | **Etappe:** E2 Mandanten und Schema | **Größe:** klein (Backend und Frontend)
-- **Priorität:** Must – ein ausgeschiedener Prüfer muss den Zugriff verlieren. **Abhängigkeiten:** US-2.15
+- **Priorität:** Must – ein ausgeschiedener Prüfer muss den Zugriff verlieren. **Abhängigkeiten:** US-2.15 (inkl. Auswahl im Kontext des Managers)
 - **Parallelisierbar mit:** US-2.18, US-2.19 (Konfliktstellen: Sprachdatei, Routen)
 
 ## Story
@@ -22,6 +22,7 @@ Als Manager möchte ich einem Prüfer die Zuordnung zu meinem Mandanten entziehe
 - **AC2 – Manager nicht entziehbar:** Given ein Manager in der Prüferliste, When man ihn entziehen will, Then gibt es dafür keine Aktion („Prüfrecht über die Rolle Manager“); über die Schnittstelle 409 `INSPECTOR_VIA_MANAGER`, nichts verändert.
 - **AC3 – Mandantengrenze und Rolle (API-Ebene):** Given ein Manager von Mandant A, ein Prüfer, ein Administrator, When sie einen Prüfer in Mandant B entziehen wollen, Then 404 `CLIENT_NOT_FOUND` (identisch zu „nicht vorhanden“) für den Manager, 403 `FORBIDDEN` für Prüfer und Administrator.
 - **AC4 – Protokoll:** Given ein Entzug, When er abgeschlossen ist, Then ein Eintrag (Rolle Prüfer, Entziehen, `SUCCESS`; `DENIED` mit `INSPECTOR_VIA_MANAGER`; `FAILED` bei Störung); bei `ASSIGNMENT_NOT_FOUND` keiner.
+- **AC5 – Auswahl nach dem Entzug:** Given „bob“ wurde als Prüfer entzogen, When der Manager die Auswahl „Benutzer“ öffnet, Then steht „bob“ wieder zur Wahl (Auswahl im Kontext des Managers, US-2.15 AC7: nur Anmeldenamen, keine technischen Konten); fehlt dem Manager die Leserolle, gilt der Fehlerzustand aus US-2.15 AC9 statt einer leeren Auswahl, und der Entzug selbst bleibt davon unberührt (er braucht die Benutzerauswahl nicht).
 
 ## Prüfung
 
@@ -35,16 +36,19 @@ Als Manager möchte ich einem Prüfer die Zuordnung zu meinem Mandanten entziehe
 | AC2 | `InspectorAssignmentApiIT.managerCannotBeRevokedAsInspector`; `InspectorsPage.test › kein Entziehen bei Manager` | |
 | AC3 | `InspectorAssignmentApiIT.revokeInForeignClientLooksNonexistent` | |
 | AC4 | `AssignmentLogIT.recordsInspectorRevoke` | |
+| AC5 | `InspectorAssignmentApiIT.revokedInspectorIsOfferedAgainWithoutTechnicalAccounts`, `…revokeWorksWithoutReaderRole`; `InspectorsPage.test › nach Entzug wieder in der Auswahl` | |
 
 ## Annahmen und offene Fragen
 
 - Annahme: Prüfungen gibt es in E2 noch nicht; ab E4 muss der Dialogtext die Folge für bestehende Prüfungen nennen (dann ergänzen).
+- Entscheidung Auftraggeber 2026-12-06 (K13): Benutzerauswahl über die Leserolle des Managers (US-2.8 entfallen).
 
 ## Verlauf
 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 15:00 | schlank, Muster US-2.12/2.13 |
+| Draft (geändert) | 2026-12-06 | K13: Auswahl im Managerkontext (AC5) |
 
 ## Messung
 

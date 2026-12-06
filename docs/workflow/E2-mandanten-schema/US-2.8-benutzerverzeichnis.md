@@ -1,69 +1,32 @@
-# US-2.8: Benutzerverzeichnis der Anwendung
+# US-2.8: Benutzerverzeichnis der Anwendung (ENTFALLEN)
 
-- **Status:** Draft
+- **Status:** Entfallen
 - **Etappe:** E2 Mandanten und Schema
-- **Priorität:** Must – Manager und Prüfer werden per Anmeldename ausgewählt; Nicht-Administratoren sehen in der Sicherheitsbibliothek nur ihr eigenes Konto.
-- **Abhängigkeiten:** US-2.6 (strikt davor, gleiche Benutzer-Dienste)
-- **Größe:** groß (Backend)
-- **Parallelisierbar mit:** US-2.9, US-2.10 (Migration `V3__user_directory` fest vergeben; Konfliktstelle: Dienste hinter `UserController`)
+- **Hinweis:** Diese Story entfällt durch **Auftraggeberentscheidung vom 2026-12-06** (Klärung K13 in [`story-schnitt.md`](story-schnitt.md)). Statt eines eigenen Benutzerverzeichnisses der Anwendung (Tabelle `user_directory`, `V3__user_directory`, Abgleich, Kompensation) erhält **jeder Manager auf der Wurzel (SecuritySystem) die schmale Rolle „User Directory Reader“** (nur Recht `SECURITY_USER_READ`; der Fachbegriff erscheint nie in der Oberfläche). Die Bibliothek `security:1.1.0` (`UserGroupHandler.getUsers`/`getUser`) liefert dem Manager dann alle Benutzer; die Anwendung gibt nur Anmeldenamen weiter und blendet technische Konten (z. B. `security_admin`) aus. Hintergrund: [`spike-rollenvergabe.md`](spike-rollenvergabe.md) Abschnitt 8, Pflicht 6 („keine schmale Benutzerabfrage“) war der Anlass für das Verzeichnis; die Rolle löst es ohne zweite Datenhaltung. Technische Umsetzung: [`design.md`](design.md) (Abschnitt 1 Tabelle `user_directory` und Abschnitt 2.2 sind durch diese Entscheidung überholt; Anpassung durch `@architect`).
+- **Größe/Priorität/Abhängigkeiten:** entfallen (frühere Welle 4, abhängig von US-2.6)
 
-## Story
+## Begründung
 
-Als Administrator möchte ich, dass die Anwendung ein Verzeichnis aller Benutzer (Anmeldename) führt, damit Manager und Prüfer später per Anmeldename zugeordnet werden können, ohne dass Normalbenutzer Benutzerdaten der Sicherheitsbibliothek lesen.
+Ein zweites Verzeichnis neben der Bibliothek hätte Konsistenzfragen erzeugt (Teilausfall beim Anlegen/Löschen, Bestand, Abgleich in der Administratorsitzung). Die Rolle „User Directory Reader“ nutzt die Leserechte der Bibliothek selbst, braucht keine Migration und keinen Abgleich und verlangt nur, dass die Rolle zusammen mit der Manager-Berechtigung vergeben und entzogen wird.
 
-## Scope
+## Entfallene Akzeptanzkriterien und neuer Ort
 
-- IN: Verzeichniseintrag beim Anlegen und Löschen eines Benutzers (mit Kompensation), Abgleich in der Administratorsitzung (Bestand, verschwundene), Kennzeichnung technischer Konten (Start-Administrator), Auflösung Anmeldename → Benutzerbezug, `V3__user_directory`.
-- OUT: Auswahl-/Such-Schnittstelle für Manager und Prüfer (US-2.12, US-2.15), Rechte oder Passwörter im Verzeichnis, Änderung der E1-Benutzerliste, Start-Seeding.
-
-## Gilt
-
-`S-AUTH`, `S-CSRF` (nur Regression der bestehenden Anlege- und Löschrouten; keine neue Route)
-
-## Eigene Akzeptanzkriterien
-
-- **AC1 – Anlegen:** Given der Administrator legt einen Benutzer an, When es gelingt, Then steht der normalisierte Anmeldename (Kleinschreibung) im Verzeichnis; Antworten der Anlegeroute bleiben unverändert.
-- **AC2 – Kompensation:** Given das Schreiben des Verzeichniseintrags scheitert nach dem Anlegen, When die Aktion endet, Then wird der Benutzer wieder gelöscht, die Antwort ist 503 `SERVICE_UNAVAILABLE`, die Benutzerliste enthält ihn nicht; scheitert auch das Löschen, ergänzt der nächste Abgleich den Eintrag.
-- **AC3 – Löschen:** Given ein Benutzer wird gelöscht, When es gelingt, Then ist er im Verzeichnis nicht mehr auffindbar; bleibt die Zeile nach einem Fehler stehen, entfernt sie der nächste Abgleich.
-- **AC4 – Abgleich:** Given Benutzer, die es schon vor dem Verzeichnis gab (auch der Start-Administrator), When ein Abgleich in der Administratorsitzung läuft (Benutzerliste, vor der Manager-Auswahl), Then sind fehlende ergänzt, verschwundene entfernt, der Start-Administrator als technisches Konto markiert; nach dem Start ohne Administratorsitzung ist das Verzeichnis leer (kein Seeding).
-- **AC5 – Technische Konten:** Given ein technisches Konto oder ein unbekannter Anmeldename, When er aufgelöst oder zur Auswahl gelistet wird, Then 404 `USER_NOT_FOUND` bzw. nicht enthalten; die E1-Benutzerliste zeigt weiterhin, was sie in E1 zeigt.
-- **AC6 – Auflösung:** Given „Anna“ und „anna“, When aufgelöst, Then derselbe Benutzer; jeder Anmeldename hat genau einen Eintrag und genau einen Benutzerbezug.
-- **AC7 – Nur Administrator, keine Geheimnisse:** Given ein Nicht-Administrator, When er einen Abgleich auslösen will, Then 403 `FORBIDDEN`; das Verzeichnis enthält nur Anmeldename, Benutzerbezug, technisch-Kennzeichen, Zeitstempel.
-- **AC8 – Migration:** Given `V3__user_directory`, When sie läuft, Then gelten `UNIQUE (username)` und `UNIQUE (user_id)`; `MigrationRulesTest` bleibt grün.
-
-## Prüfung
-
-| Kriterium | Test (Name) | Ergebnis |
+| Frühere AC | Entscheidung | Neuer Ort |
 |---|---|---|
-| S-AUTH | bleibt grün: `UserApiIT.administersUsersAndEnforcesManagerPermissionAndInitialChangeOverHttp`; neu `UserDirectoryServiceTest.refusesNonAdministratorsBeforeReconcile` | |
-| S-CSRF | bleibt grün: `UserApiIT` (DELETE mit ungültigem Token → 403) | |
-| AC1 | `UserDirectoryServiceTest.storesNormalizedUsernameOnCreate`; `UserApiIT.createWritesDirectoryEntry` | |
-| AC2 | `UserAdministrationServiceTest.compensatesWhenDirectoryWriteFails`, `…leavesHealingToReconcileWhenCompensationFails` | |
-| AC3 | `UserDirectoryServiceTest.removesEntryOnDelete`, `…staleEntryIsRemovedByReconcile` | |
-| AC4 | `UserDirectoryServiceTest.reconcileAddsMissingRemovesGoneAndMarksSeedAdministratorTechnical`, `…startupDoesNotSeed` | |
-| AC5 | `UserDirectoryServiceTest.technicalAndUnknownAccountsYieldUserNotFound`, `…excludesTechnicalFromSelection` | |
-| AC6 | `UserDirectoryRepositoryIT.resolvesCaseInsensitivelyOneEntryPerUser` | |
-| AC7 | `UserApiIT.reconcileRefusedForNonAdministrator`; `UserDirectoryRepositoryIT.storesOnlyDirectoryColumns` | |
-| AC8 | `UserDirectoryRepositoryIT.rejectsDuplicateUsernameAndUserId` (SQLSTATE `23505`); `MigrationRulesTest` | |
-
-## Annahmen und offene Fragen
-
-- Annahme: Ein Benutzer, den der Administrator vor dem ersten Abgleich anlegt, ist über AC1 sofort im Verzeichnis; der Bestand kommt beim ersten Abgleich (spätestens bei US-2.12).
-- Frage an `@architect`: Wer löst den Abgleich vor der Prüfer-Auswahl durch einen Manager aus (der Manager darf es nicht)? Annahme: nicht nötig, weil die Zuordnung eines Managers (US-2.12) bereits abgleicht.
+| AC1 Anlegen (Eintrag im Verzeichnis) | entfällt, kein Verzeichnis | – |
+| AC2 Kompensation beim Anlegen | entfällt; Teilausfall betrifft jetzt Manager-Berechtigung und Rolle | US-2.12 AC13 (erst Berechtigung, dann Rolle, Wiederanlauf) |
+| AC3 Löschen (Eintrag entfernen) | entfällt | – |
+| AC4 Abgleich/Bestand/Seed | entfällt; die Bibliothek kennt alle Benutzer | – |
+| AC5 Technische Konten ausblenden | wandert | US-2.12 AC2 (Administrator-Auswahl), US-2.15 AC7 (Manager-Auswahl) |
+| AC6 Auflösung Anmeldename → Benutzerbezug | wandert; 422 `USERNAME_UNKNOWN` | US-2.12 AC7, US-2.15 AC4 |
+| AC7 Nur Administrator, keine Geheimnisse | wandert: Antworten enthalten nur Anmeldenamen | US-2.12 AC10, US-2.15 AC7 |
+| AC8 Migration `V3__user_directory` | entfällt; Flyway-Nummer V3 bleibt unbesetzt (V4/V5 bleiben fest vergeben, Lücke ist zulässig, Bestätigung `@architect`) | – |
+| (neu) Rolle „User Directory Reader“ einrichten und begrenzen | | US-2.7 AC1, AC10 |
+| (neu) Rolle mit Manager-Berechtigung vergeben, entziehen, zählen | | US-2.12 AC12/AC13, US-2.13 AC6/AC7, US-2.29 AC8 |
 
 ## Verlauf
 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 15:30 | Aus Story-Schnitt, Entscheidung 2 der Zusammenfassung, `design.md` Abschnitt 2.2 |
-
-## Messung
-
-| Messgröße | Wert |
-|---|---|
-| Zeit bis Commit (Commit − Beginn) | – |
-| Zeilen der Story-Datei | – |
-| Eigene AC | – |
-| Standardkriterien | – |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | n. p. (Backend) |
+| Entfallen | 2026-12-06 | Auftraggeberentscheidung: Rolle „User Directory Reader“ statt Benutzerverzeichnis (K13); nie begonnen, kein Commit |

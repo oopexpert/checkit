@@ -22,7 +22,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-2.5 | Layout-Routen (angemeldet, Benutzerverwaltung) (T-F3) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.5](../workflow/E2-mandanten-schema/US-2.5-layout-routen.md) |
 | US-2.6 | `SessionToken` als Wertobjekt mit maskiertem `toString` (T-B3) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.6](../workflow/E2-mandanten-schema/US-2.6-session-token.md) |
 | US-2.7 | Rollen Prüfer und Manager einrichten, Obergrenze absichern (Rechte-Bootstrap) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.7](../workflow/E2-mandanten-schema/US-2.7-rechte-bootstrap.md) |
-| US-2.8 | Benutzerverzeichnis der Anwendung | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.8](../workflow/E2-mandanten-schema/US-2.8-benutzerverzeichnis.md) |
+| US-2.8 | Benutzerverzeichnis der Anwendung (entfallen: ersetzt durch Leserolle für Manager, K13) | E2 Mandanten & Schema-Stammdaten | Entfallen | [US-2.8](../workflow/E2-mandanten-schema/US-2.8-benutzerverzeichnis.md) |
 | US-2.9 | Mandant anlegen und auflisten (Muster Pflegeseite) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.9](../workflow/E2-mandanten-schema/US-2.9-mandant-anlegen-liste.md) |
 | US-2.10 | Vergabe-Protokoll (Zuordnung, Entzug, Ablehnung) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.10](../workflow/E2-mandanten-schema/US-2.10-vergabe-protokoll.md) |
 | US-2.11 | Mandant umbenennen | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.11](../workflow/E2-mandanten-schema/US-2.11-mandant-umbenennen.md) |

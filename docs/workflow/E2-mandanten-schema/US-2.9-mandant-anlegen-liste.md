@@ -5,7 +5,7 @@
 - **Priorität:** Must – ohne Mandanten gibt es weder Manager-Zuordnung noch Schema; erste Pflegeseite von E2 und Muster für alle weiteren.
 - **Abhängigkeiten:** US-2.2, US-2.5, US-2.7 (Hinweis: Fehlerformat und JSON-Lesen aus US-2.4 werden vorausgesetzt)
 - **Größe:** groß (Backend, Frontend, Browser-Rauchtest getrennt)
-- **Parallelisierbar mit:** US-2.8, US-2.10 (Migration `V4__client` fest vergeben; Konfliktstellen: Sprachdatei, Routen, `ExceptionMapper`)
+- **Parallelisierbar mit:** US-2.10 (Migration `V4__client` fest vergeben; Konfliktstellen: Sprachdatei, Routen, `ExceptionMapper`)
 
 ## Story
 

@@ -1,6 +1,6 @@
 # E2 Design (Architekt)
 
-Stand: 2026-12-06. Status: Entwurf zur Abnahme durch Product Owner und Agile Manager. Grundlage: `story-schnitt.md`, `altsystem-schema-modell.md` (Abschnitt 3, übernommen; hier nur Abweichungen begründet), `spike-rollenvergabe.md` (Abschnitt 8, **Variante C**, `security:1.1.0`), `MigrationRulesTest`, `ExceptionMapper`. Bezeichner nach Glossar (`strategy.md`).
+Stand: 2026-12-06. Status: Entwurf zur Abnahme durch Product Owner und Agile Manager. Grundlage: `story-schnitt.md`, `altsystem-schema-modell.md` (Abschnitt 3, übernommen; hier nur Abweichungen begründet), `spike-rollenvergabe.md` (Abschnitt 8, **Variante C**, `security:1.1.0`; **8.1: Benutzerauswahl über die Rolle `CheckIt User Directory Reader`, Benutzerverzeichnis entfällt**), `MigrationRulesTest`, `ExceptionMapper`. Bezeichner nach Glossar (`strategy.md`).
 
 ## 1. Flyway-Reservierung
 
@@ -9,7 +9,7 @@ Aktuell vorhanden: `V1__app_metadata`. Nummern sind **fest je Story vergeben** (
 | Story | Migration | Tabellen | Abhängigkeit im Schema |
 |---|---|---|---|
 | 2.7 | `V2__authority_ref` | `authority_ref` | – |
-| 2.8 | `V3__user_directory` | `user_directory` | – |
+| ~~2.8~~ | ~~`V3__user_directory`~~ | entfällt (Reader-Rolle, Spike 8.1); **`V3` bleibt unbelegt** (Lücke, Regel 3), keine Umnummerierung | – |
 | 2.9 | `V4__client` | `client`, `check_schema` | – |
 | 2.10 | `V5__assignment_log` | `assignment_log` | keine FK auf `client` (Schnappschuss) |
 | 2.17 | `V6__category` | `category` | `check_schema` (V4) |
@@ -41,11 +41,10 @@ Regeln: (1) Reserve `V11`–`V19` für Nachträge; vergibt nur der Architekt dur
 | `unit_under_test` | `check_schema_id`, `category_id`, `name`, `name_key` | `UNIQUE (check_schema_id, name_key)` (je Schema, nicht je Kategorie), `UNIQUE (id, category_id)`, FK `(category_id, check_schema_id)` → `category(id, check_schema_id)`; Kategorie unveränderlich (Anwendungsregel A5, kein Update-Pfad) |
 | `categorized_check_element_type` | `check_schema_id`, `category_id`, `check_element_type_id`, `importance smallint not null` | `UNIQUE (category_id, check_element_type_id)`, `UNIQUE (id, category_id)`, `CHECK (importance BETWEEN 1 AND 10)`, FK `(category_id, check_schema_id)` und `(check_element_type_id, check_schema_id)` (gleiches Schema) |
 | `check_element` | `unit_under_test_id`, `categorized_check_element_type_id`, `category_id`, `max_value integer null` | `UNIQUE (unit_under_test_id, categorized_check_element_type_id)`, `CHECK (max_value IS NULL OR max_value BETWEEN 1 AND 1000000)`, FK `(unit_under_test_id, category_id)` → `unit_under_test(id, category_id)` und `(categorized_check_element_type_id, category_id)` → `categorized_check_element_type(id, category_id)` (Prüfmerkmal passt zur Kategorie des Prüfobjekts). **Abweichungen:** kein `check_schema_id` (folgt über `category_id`, weniger Redundanz); `max_value` **nullable** (Roadmap: optionaler Maximalwert; Altsystem-Vorschlag 3.1 war Pflicht) |
-| `authority_ref` | `symbolic_name varchar(32) PK` (`RIGHT_INSPECT`, `RIGHT_MANAGE`, `ROLE_INSPECTOR`, `ROLE_MANAGER`), `authority_type varchar(8)` (`RIGHT`/`ROLE`), `authority_id bigint`, `updated_at` | `CHECK (authority_type IN ('RIGHT','ROLE'))`; Ids sind für Normalbenutzer in der Bibliothek nicht lesbar |
-| `user_directory` | `username varchar(30) UNIQUE`, `user_id bigint UNIQUE`, `technical boolean not null default false`, `updated_at` | Verzeichnis für Auswahl und Auflösung Anmeldename → `UserId` (`getUsers()` liefert Nicht-Administratoren nur das eigene Konto); enthält **keine** Rechte oder Passwörter. `technical = true` (Seed-Administrator) erscheint in keiner Auswahl |
+| `authority_ref` | `symbolic_name varchar(32) PK` (`RIGHT_INSPECT`, `RIGHT_MANAGE`, `ROLE_INSPECTOR`, `ROLE_MANAGER`, `ROLE_USER_DIRECTORY_READER`), `authority_type varchar(8)` (`RIGHT`/`ROLE`), `authority_id bigint`, `updated_at` | `CHECK (authority_type IN ('RIGHT','ROLE'))`; Ids sind für Normalbenutzer in der Bibliothek nicht lesbar |
 | `assignment_log` | `occurred_at timestamptz`, `actor_username varchar(30)`, `client_id bigint null` (**ohne FK**), `client_name varchar(100)`, `target_username varchar(30)`, `role` (`MANAGER`/`INSPECTOR`), `action` (`ASSIGN`/`REVOKE`), `outcome` (`SUCCESS`/`DENIED`/`FAILED`), `reason varchar(64) null` (Fehlercode) | nur Einfügen, kein Update/Löschen, keine Einsicht in E2; Schnappschuss, überlebt Mandant und Benutzer; `CHECK` auf die drei Aufzählungen; Index `(client_id, occurred_at)` |
 
-`user_directory`-Pflege (Frage 5): **Anlegen** in `createUser`-Ablauf nach der Bibliothek, bei Fehler Kompensation `deleteUser` (wie die bestehende Kompensation); **Löschen** nach der Bibliothek, bleibt die Zeile stehen, heilt der Abgleich; **Bestand** (und `security_admin`) kommt per **Abgleich in der Administratorsitzung** (Benutzerliste und vor Manager-Auswahl: fehlende ergänzen, verschwundene löschen); kein Start-Seeding (der Start-Administrator darf vor dem Passwortwechsel nichts). 2.8 ändert nur die Dienste hinter `UserController`, 2.6 nur Token/Kontext: 2.6 steht strikt davor (Frage 5, wie geplant).
+**Kein Benutzerverzeichnis** (Frage 5, ersetzt durch Spike 8.1): Es gibt weder `user_directory` noch Abgleich oder Kompensation. Anmeldename → `UserId` und die Auswahlliste liefert `getUsers()` im Kontext des Akteurs (Administrator: alle; Manager: alle, weil er die Reader-Rolle hält, 3.4). Gelöschte Benutzer verschwinden von selbst.
 
 ### 2.3 Löschregeln (Datenbank immer `RESTRICT`)
 
@@ -77,14 +76,16 @@ Teilausfall Mandant löschen: schlägt das Löschen der Zeile nach `unregisterSe
 | Recht | `CHECKIT_CLIENT_INSPECT`, `CHECKIT_CLIENT_MANAGE` | prüfen bzw. Fachdaten pflegen |
 | Rolle | `CheckIt Inspector` | `{CHECKIT_CLIENT_INSPECT}` |
 | Rolle | `CheckIt Manager` | `{CHECKIT_CLIENT_MANAGE, Rolle CheckIt Inspector, SECURITY_PERMISSION_GRANT, _REVOKE, _READ}` (Systemrechte nur am Mandanten wirksam; kein `GROUP_MEMBER_*`, kein `ROLE_*`, kein `USER_READ`) |
+| Rolle | `CheckIt User Directory Reader` | `{SECURITY_USER_READ}` (vorhandenes Systemrecht des Seeders, per Name lesen); wird auf der **Wurzel** (`SecuritySystem`) jedem Benutzer mit mindestens einem Manager-Mandat vergeben (3.4); nicht delegierend, keine `grantable`-Konfiguration nötig |
 | Freigabe | `setAllowedAuthorities(Client-Typ, {Manager, Inspector})` | Administrator vergibt nur diese zwei |
+| Freigabe | `setAllowedAuthorities(SecuritySystem-Typ, bestehende ∪ {CheckIt User Directory Reader})` | **lesen, ergänzen, setzen** (`getAllowedAuthorities(root.typeId())`; nie überschreiben, `Security Administrator` muss bleiben). Der Seeder lässt die Erweiterung in 1.1.0 stehen (Spike 8.1 g); ohne sie scheitert die Vergabe mit `AuthorityNotAllowedForTypeException` (G0) |
 | **Obergrenze** | `grantable(Manager, Client-Typ) = {Inspector}` | Manager darf nur Prüfer vergeben/entziehen; `Inspector` delegiert nicht, braucht keine Konfiguration (Vertragstest pinnt) |
 
 Genaue Aufrufe (Signaturen, `SecurityAction.<NAME>.rightName()`) entnimmt 2.7 der Bibliothek `1.1.0`; sie belegt jede Annahme dieses Abschnitts im Vertragstest (InMemory **und** PostgreSQL).
 
 ### 3.2 Wer, wann, in welcher Reihenfolge
 
-`ClientAccessPort.ensureAuthorities()` läuft **nur in der Administratorsitzung** (Rechte, Rollen, Freigaben, Obergrenze verlangen Administratorrechte) und **nie beim Start**: Der Start-Administrator darf vor dem erzwungenen Passwortwechsel nichts (`PasswordChangeRequiredException`), das bestehende Guard-Reihenfolge-Verhalten lässt zuvor keinen Aufruf durch. Aufrufer: 2.9 (Mandant anlegen, **vor** dem Schreiben der Zeile) und 2.12 (Manager zuordnen). Schritte (jeder idempotent): (1) JVM-Lock; (2) Rechte anlegen falls fehlend; (3) Rollen anlegen, Inhalt ergänzen (vorher prüfen); (4) Freigabe `Client`-Typ setzen; (5) **Obergrenze** setzen; (6) Ids in `authority_ref` speichern (Upsert; Quelle: Lesen der Bibliothek per Name). **Schritt 6 ist die Fertigmeldung:** Fast-Path nur, wenn alle vier Zeilen vorhanden sind. Nicht-Administratoren lesen `authority_ref` für `hasPermission`/`getPermittedSecuredObjects`; fehlt eine Zeile, antworten `canManage`/`canInspect` mit **nein** und `myClients()` leer (fail-closed).
+`ClientAccessPort.ensureAuthorities()` läuft **nur in der Administratorsitzung** (Rechte, Rollen, Freigaben, Obergrenze verlangen Administratorrechte) und **nie beim Start**: Der Start-Administrator darf vor dem erzwungenen Passwortwechsel nichts (`PasswordChangeRequiredException`), das bestehende Guard-Reihenfolge-Verhalten lässt zuvor keinen Aufruf durch. Aufrufer: 2.9 (Mandant anlegen, **vor** dem Schreiben der Zeile) und 2.12 (Manager zuordnen). Schritte (jeder idempotent): (1) JVM-Lock; (2) Rechte anlegen falls fehlend (`SECURITY_USER_READ` ist vorhanden); (3) Rollen anlegen (inkl. `CheckIt User Directory Reader`), Inhalt ergänzen (vorher prüfen); (4) Freigabe `Client`-Typ setzen; (4b) Freigabe `SecuritySystem`-Typ lesen, um den Reader ergänzen, setzen; (5) **Obergrenze** setzen; (6) Ids in `authority_ref` speichern (Upsert; Quelle: Lesen der Bibliothek per Name). **Schritt 6 ist die Fertigmeldung:** Fast-Path nur, wenn alle **fünf** Zeilen vorhanden sind. Nicht-Administratoren lesen `authority_ref` für `hasPermission`/`getPermittedSecuredObjects`; fehlt eine Zeile, antworten `canManage`/`canInspect` mit **nein** und `myClients()` leer (fail-closed).
 
 ### 3.3 Idempotenz und Teilausfall
 
@@ -97,7 +98,20 @@ Genaue Aufrufe (Signaturen, `SecurityAction.<NAME>.rightName()`) entnimmt 2.7 de
 | Bibliothek/DB nicht erreichbar | – | 503 `SERVICE_UNAVAILABLE` (bestehend), Anwendungszeile nicht geschrieben |
 | Mandant angelegt, `registerSecuredObject` fehlgeschlagen | Zeile ohne Registrierung | 2.9 kompensiert (Zeile + `check_schema` löschen); gelingt auch das nicht, heilt `ensureRegistered` bei der Manager-Zuordnung |
 
-Reihenfolge Mandant anlegen: `ensureAuthorities` → Transaktion (`client` + `check_schema`) → `registerSecuredObject` → bei Fehler Kompensation. Pflichttests 2.7: Obergrenze (Manager vergibt Prüfer ok, Manager nicht, fremder Mandant nicht, Prüfer vergibt nichts), Administrator ohne Fachrecht, Normalbenutzer lesen keine Ids, Wiederholung ändert nichts, Abbruch nach jedem Schritt (Fake wirft) und Neustart-Lauf.
+Reihenfolge Mandant anlegen: `ensureAuthorities` → Transaktion (`client` + `check_schema`) → `registerSecuredObject` → bei Fehler Kompensation. Pflichttests 2.7: Obergrenze (Manager vergibt Prüfer ok, Manager nicht, fremder Mandant nicht, Prüfer vergibt nichts), Administrator ohne Fachrecht, Normalbenutzer lesen keine Ids, Wiederholung ändert nichts, Abbruch nach jedem Schritt (Fake wirft) und Neustart-Lauf; **Reader (Vertragstest nach Spike 8.1 a bis g, InMemory und PostgreSQL):** ohne Reader nur eigenes Konto, mit Reader alle Benutzer, Reader vergibt/entzieht/liest/legt nichts außer `getUsers`/`getUser`, nur der Administrator vergibt ihn, Reader nur mit erweiterter Wurzelfreigabe vergebbar, Zählung 2 → 1 → 0, Benutzer löschen entfernt die Berechtigung, Reader nach erneutem Seeder-Lauf (PostgreSQL) wirksam.
+
+### 3.4 Benutzerauswahl und Rolle `CheckIt User Directory Reader` (ersetzt Benutzerverzeichnis)
+
+- **Auswahlquelle:** `getUsers()` im Kontext des Akteurs (Administrator oder Manager mit Reader). Port-Methode `listAssignableUsers()` filtert technische Konten (`security_admin`; Namen aus derselben Konstante wie `SYSTEM_USER_PROTECTED`), bei der Prüferauswahl zusätzlich Benutzer mit bestehendem Prüfrecht, und gibt **nur `username`** aus (kein `id`, kein `passwordChangeRequired`). Anmeldename → `UserId` im Adapter über dieselbe Liste (Namen normalisiert auf Kleinschreibung); nie `sec_users` lesen.
+- **Pflege:** `reconcile(User)` (Spike 8.1, Punkt 2 bis 6): nach jedem Manager-Zuordnen/-Entziehen und für Ex-Manager nach Mandant-Löschen; Zählung über `getPermittedSecuredObjects(User, CHECKIT_CLIENT_MANAGE, Client.class)`. Reihenfolge: erst Manager-Berechtigung, dann Reader; beim Entzug erst Manager entziehen, dann zählen, dann Reader entziehen. Der Hauptschritt wird bei einem Fehler in `reconcile` nicht zurückgerollt; `reconcile` läuft vor den Fehlerantworten `ASSIGNMENT_ALREADY_EXISTS`/`ASSIGNMENT_NOT_FOUND` mit (Wiederanlauf).
+- **Plausibilität:** liefert `getUsers()` im Managerkontext höchstens das eigene Konto oder fehlt `security_admin`, ⇒ 503 `RIGHTS_SETUP_UNAVAILABLE` (nicht leere Liste).
+
+| Abbruch/Störung | Zustand | Folge |
+|---|---|---|
+| nach `grantPermission(Manager)`, vor Reader | Manager ohne Reader (fail-closed: sieht nur sich selbst) | 503 `RIGHTS_SETUP_UNAVAILABLE`, Protokoll `FAILED`; Wiederholung heilt (409 `ASSIGNMENT_ALREADY_EXISTS` nach `reconcile`) |
+| nach `revokePermission(Manager)`, vor Reader-Entzug | Reader ohne Mandat (liest nur Anmeldenamen) | 503 `RIGHTS_SETUP_UNAVAILABLE`; Wiederholung heilt (404 `ASSIGNMENT_NOT_FOUND` nach `reconcile`) oder die nächste Manager-Aktion des Benutzers |
+| Mandant gelöscht, `reconcile` für Ex-Manager scheitert | Reader ohne Mandat | geloggt, Löschen gilt als gelungen; Heilung wie oben |
+| Wettlauf zweier Administratoren | – | JVM-Lock um `reconcile` (E2: eine Instanz, A6) |
 
 ## 4. Fehlercodes (neu; Format Problem-JSON wie E1, Texte nur im Frontend)
 
@@ -115,8 +129,8 @@ Feldcodes für Namen sind **gemeinsam** (`field = name`): `NAME_REQUIRED`, `NAME
 | `ASSIGNMENT_NOT_FOUND` | 404 | Entzug einer nicht (mehr) bestehenden Zuordnung | Benutzer, Mandant |
 | `ADMINISTRATOR_CANNOT_MANAGE` | 409 | Fachregel: Administrator nicht als Manager | Benutzer |
 | `INSPECTOR_VIA_MANAGER` | 409 | Prüferzuordnung/-entzug für einen Manager (Prüfrecht geerbt) | Benutzer („über Rolle Manager“) |
-| `USER_NOT_FOUND` | 404 | (bestehend) auch für nicht im Verzeichnis geführte oder technische Konten | Anmeldename |
-| `RIGHTS_SETUP_UNAVAILABLE` | 503 | Bootstrap (3.2) unvollständig oder Bibliotheksfehler; Detail nur im Log | allgemeine Störungsmeldung |
+| `USER_NOT_FOUND` | 404 | (bestehend) Anmeldename im **Pfad** (z. B. Entzug) ist unbekannt oder ein technisches Konto (gleiche Antwort, kein Orakel). Anmeldename im **Body** (Zuordnen): Feldfehler `USERNAME_UNKNOWN` 422 (Entscheidung K8). **Neu entfallen:** der Fall „nicht im Verzeichnis geführt“ (es gibt kein Verzeichnis) | Anmeldename |
+| `RIGHTS_SETUP_UNAVAILABLE` | 503 | Bootstrap (3.2) unvollständig, Bibliotheksfehler oder `reconcile`/Plausibilität der Benutzerauswahl (3.4) fehlgeschlagen; Detail nur im Log | allgemeine Störungsmeldung |
 | `FORBIDDEN` | 403 | (bestehend) Prüfer auf Manager-Route, Administrator auf Schema-Route | – |
 
 Umsetzungshinweis (verifiziert in `ExceptionMapper`): Konflikt wird dort für `ValidationException` nur bei `USER_ALREADY_EXISTS` zu 409; 2.9 verallgemeinert auf Endung `_ALREADY_EXISTS`. Die Konfliktantwort mit `references` (`ReferenceConflictException`, eigene Problem-Form) führt die erste Blockade-Story **2.25** ein.
@@ -125,5 +139,12 @@ Umsetzungshinweis (verifiziert in `ExceptionMapper`): Konflikt wird dort für `V
 
 - **2.26** ist kein Beleg für S-LOESCHEN-REFERENZ (Fachkaskade ohne Blockade); der **erste Beleg** ist **2.25**; Vermerk in Story-Schnitt und `standard-kriterien.md` anpassen.
 - 2.9 liefert zusätzlich `check_schema` je Mandant und ruft `ensureAuthorities()` auf; 2.12 ruft zusätzlich `ensureRegistered`.
-- 2.8 enthält den Verzeichnisabgleich (2.2) und die Kompensation; Reihenfolge 2.6 → 2.8 bleibt.
+- **2.8 entfällt** (Benutzerverzeichnis, Abgleich, Kompensation, Migration `V3`); Reihenfolge 2.6 → 2.8 gegenstandslos. Auswirkungen (Story-Schnitt/Stories vom Product Owner nachzuziehen, hier nur technisch):
+  - **2.7** zusätzlich: Rolle `CheckIt User Directory Reader`, Wurzelfreigabe lesen/ergänzen/setzen, fünfte Zeile `authority_ref`, Reader-Vertragstests (3.3).
+  - **2.9** unberührt außer: keine Verzeichnisabhängigkeit, `V3` bleibt frei.
+  - **2.12** Abhängigkeit 2.8 entfällt; liefert `reconcile(User)` (Reader vergeben), `listAssignableUsers()` im Administratorkontext, Fehlerfälle nach 3.4, Pflichttest Teilausfall.
+  - **2.13** Entzug mit `reconcile` (zählen, Reader entziehen bei 0; Reihenfolge fest).
+  - **2.15** Abhängigkeit 2.8 entfällt; Auswahl im Managerkontext über `getUsers()`, Plausibilitätsprüfung, Filter technische Konten und bestehende Prüfer, nur Anmeldename im Ergebnis.
+  - **2.29** zusätzlich: Manager des Mandanten vor `unregisterSecuredObject` lesen, danach `reconcile` je Ex-Manager (best effort).
+  - **2.10** unverändert; der Reader-Schritt erzeugt keinen eigenen Protokolleintrag (Teil der Manager-Zuordnung), nur das Ergebnis `FAILED` bei `reconcile`-Fehler.
 - Alle Umbenennen/Ändern-Stories senden und prüfen `version` (`VERSION_CONFLICT`); Aufnahme als Kriterium in die jeweilige Story.

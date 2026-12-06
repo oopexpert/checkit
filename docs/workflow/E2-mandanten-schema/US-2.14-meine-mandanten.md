@@ -44,6 +44,7 @@ Als Manager oder Prüfer möchte ich sehen, welchen Mandanten ich zugeordnet bin
 
 - Frage Auftraggeber/`@architect`: Was sieht ein Prüfer in E2 im Mandanten (Prüfungen kommen später)? Annahme: nur den Hinweis „Für Prüfer gibt es hier noch keine Bereiche.“; kein Lesezugriff aufs Schema.
 - Frage UX: „Meine Mandanten“ heißt auch beim Benutzer mit nur einem Mandanten so (kein Direktsprung). Annahme: ja.
+- Hinweis (K13, 2026-12-06): Die Leserolle „User Directory Reader“ des Managers (US-2.12) hat keinen Einfluss auf Liste, Rolle oder Bereiche dieser Story und erscheint hier nirgends.
 
 ## Verlauf
 
