@@ -55,6 +55,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 1 | US-2.2 Formularbausteine, US-2.3 Rückkehrziel | Done (gemeinsamer Commit, gleiche Datei `LoginPage.tsx`) | `95145fb` |
 | 2 | US-2.4 JSON-Lesen und Feldmapping | Done | `f38809a` |
 | 2 | US-2.5 Layout-Routen | Done | `a34ed9f` |
+| 3 | US-2.6 SessionToken | Done | `5fd2c8c` |
+| 3 | US-2.7 Rechte-Bootstrap mit Leserolle | Done | `7197f6b` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -69,3 +71,9 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 - Funde: Die Story-Annahme „Javalin liefert 413/415“ war falsch (Charakterisierung vorher: 400, 500, 400; jetzt 415, 422, 413). Der Review fand eine stille UTF-8-Ersetzung (ungültige Bytes wären ein verändertes Passwort statt 422), einen ungetesteten Pfad ohne Content-Length und fehlende Tests der Zugriffsreihenfolge; alles vor dem Commit behoben. Der Entwickler lehnte einen Review-Vorschlag (`strictContentTypes` zurück auf `true`) mit Begründung ab: Javalin würde sonst vor der Rechteprüfung ablehnen.
 - Ein Review-Vorschlag wurde damit bewusst nicht übernommen; der Review war nur Lesen und konnte die Wirkung nicht ausführen.
 - Messung (A6, vorläufig): Welle 1 58 Minuten für 3 Stories, Welle 2 75 Minuten für 2 Stories; die Wellenzeit enthält Review, Nachbesserung, Rauchtest und Wartezeiten des Orchestrators. Die Aufträge je Story liegen bei 1 bis 3.
+
+**Welle 3 (17:18 bis 18:45; US-2.6 und US-2.7 nacheinander, weil beide das Backend bauen):** Backend 161 Tests (ein begründeter Skip: InMemory kennt keinen Assembly-Neustart, PostgreSQL prüft ihn), Rauchtest 15/15.
+- **US-2.6:** Architekten-Freigabe bedingt, fünf niedrige Befunde umgesetzt; Gegenprobe der Maskierung (Klartext-`toString` macht den Test rot).
+- **US-2.7:** Der Review fand drei Mängel, die die Entwicklertests nicht sahen: (1) Der Vertragstest baute die Einrichtung selbst nach und rief den Produktionsadapter nie auf (Tests prüften nicht den ausgelieferten Code); (2) kurzes fail-open-Fenster, weil die Obergrenze erst nach den Vergaberechten gesetzt wurde; (3) tautologischer AC4-Test. Alle behoben; die Obergrenze wird jetzt direkt nach dem Anlegen der Rolle gesetzt.
+- **Offen/Grenzen:** Die Einrichtung repariert eine später entfernte Obergrenze nicht, wenn die Fertigmeldung vollständig ist (dokumentiert, bewusst). Ohne Resolver für den Mandantentyp liefert `hasPermission` still `false` (Aufgabe von US-2.9). Der Lock gilt je JVM. Story AC8 gegen Design: Code `RIGHTS_SETUP_UNAVAILABLE` (Orchestratorentscheidung, Design angepasst).
+- **Messung (A6, vorläufig):** Welle 3 ca. 87 Minuten für zwei Stories (US-2.6: ca. 15, US-2.7: ca. 70 Minuten). Aufträge: 3 und 4.
