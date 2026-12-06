@@ -53,6 +53,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 |---|---|---|---|
 | 1 | US-2.1 Routenrollen und CSRF | Done | `71b043b` |
 | 1 | US-2.2 Formularbausteine, US-2.3 Rückkehrziel | Done (gemeinsamer Commit, gleiche Datei `LoginPage.tsx`) | `95145fb` |
+| 2 | US-2.4 JSON-Lesen und Feldmapping | Done | `f38809a` |
+| 2 | US-2.5 Layout-Routen | Done | `a34ed9f` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -62,3 +64,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 - Ein Rauchtest-Lauf endete einmalig mit Exit-Code `0xC0000409` ohne Ausgabe (Prozessabsturz, kein Testergebnis); der unmittelbare Wiederholungslauf war ohne Befund. Ursache nicht geklärt.
 
 **Messung (A6, vorläufig):** Welle 1 dauerte ca. 58 Minuten für drei Stories (14:30 bis 15:28), parallel, inklusive Review, Nachbesserung und Erweiterung des Rauchtests; je Story nicht trennbar (Baseline E1: 30 bis 70 Minuten je Story, sequentiell). Story-Dateien nach der Umsetzung 64 bis 70 Zeilen (die Prüftabelle füllt sich mit echten Testnamen); Entwurfsstand 44 bis 48. Aufträge je Story: 3, 3, 2. Auswertung nach drei fachlichen Stories.
+
+**Welle 2 (16:05 bis 17:20, ca. 75 Minuten für zwei Stories, parallel):** Backend 119 Tests, Frontend 211 Tests, Rauchtest 15/15 (zweimal, auch nach der Nachbesserung). 
+- Funde: Die Story-Annahme „Javalin liefert 413/415“ war falsch (Charakterisierung vorher: 400, 500, 400; jetzt 415, 422, 413). Der Review fand eine stille UTF-8-Ersetzung (ungültige Bytes wären ein verändertes Passwort statt 422), einen ungetesteten Pfad ohne Content-Length und fehlende Tests der Zugriffsreihenfolge; alles vor dem Commit behoben. Der Entwickler lehnte einen Review-Vorschlag (`strictContentTypes` zurück auf `true`) mit Begründung ab: Javalin würde sonst vor der Rechteprüfung ablehnen.
+- Ein Review-Vorschlag wurde damit bewusst nicht übernommen; der Review war nur Lesen und konnte die Wirkung nicht ausführen.
+- Messung (A6, vorläufig): Welle 1 58 Minuten für 3 Stories, Welle 2 75 Minuten für 2 Stories; die Wellenzeit enthält Review, Nachbesserung, Rauchtest und Wartezeiten des Orchestrators. Die Aufträge je Story liegen bei 1 bis 3.
