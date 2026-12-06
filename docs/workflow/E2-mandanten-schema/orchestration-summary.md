@@ -15,9 +15,9 @@ Etappe E2 liefert Mandanten und das Prüfschema (Kategorien, Prüfmerkmaltypen m
 | Rückfrage an oopsecurity (Vergaberecht je Zielobjekt) | Entwurf: `anfrage-oopsecurity-delegation.md`; **umgesetzt** als `security:1.1.0` (5.1 bis 5.4); Variante C, siehe `spike-rollenvergabe.md` Abschnitt 8; Upgrade von `pom.xml` und `libs-repo` auf Anweisung offen |
 | Projekt-Vorarbeiten aus der Retrospektive R1 (Code, Katalog, Vorlage, Rauchtest-Skript) | A1 bis A3 und A5 umgesetzt (Katalog, Vorlage, Rauchtest-Skript, AGENTS.md), siehe `../R1-retrospektive-e0-e1/retrospektive.md`; A4 (Code-Vorarbeiten) vor den fachlichen Stories offen, A6 (Messung) läuft mit den E2-Stories |
 | Entscheidungen zum Spike (siehe unten) | offen |
-| Umfangsabgrenzung E2 (IN/OUT, Demo) | offen, folgt nach den Entscheidungen |
-| Story-Schnitt (Product Owner) | offen |
-| Design (Architekt) | offen |
+| Umfangsabgrenzung E2 (IN/OUT, Demo) | erledigt: `roadmap.md` |
+| Story-Schnitt (Product Owner) | erledigt: 30 Stories (US-2.1 bis US-2.30, Draft), `story-schnitt.md` inkl. Klärungen K1 bis K12 |
+| Design (Architekt) | Teil 1 erledigt (`design.md`: Flyway, Datenmodell, Bootstrap, Fehlercodes); Ergänzungen K8, K11 und Teil 2 (Port-/Frontend-Struktur, Teststrategie) je vor der betroffenen Story |
 | Umsetzung je Story | offen |
 
 ## Artefakte

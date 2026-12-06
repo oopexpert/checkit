@@ -79,3 +79,24 @@ Konfliktstellen innerhalb einer Welle: Sprachdatei, Routen, Flyway-Versionsnumme
 6. Bootstrap (2.7): Idempotenz beim Neustart und Reihenfolge Mandant anlegen → gesichertes Objekt registrieren → Rechte; Fehlerfall zwischen Datenbank und Bibliothek (Kompensation)?
 7. Wettlauf und Versionsprüfung bei Umbenennen und Löschen: einheitlicher Fehlercode und Meldung (Katalog S-NICHT-MEHR-VORHANDEN erweitern?).
 8. Paralleles Frontend: Aufteilung von Sprachdatei und Routen je Fachbereich (2.5 so zuschneiden, dass je Feature eine eigene Datei entsteht?).
+
+## Klärungen vor Umsetzungsbeginn (Orchestrator-Entscheidungen, korrigierbar)
+
+Bei der Ausarbeitung der 30 Stories blieben Widersprüche und Lücken gegenüber `design.md` und dem Katalog. Entscheidungen, damit die Umsetzung nicht stockt:
+
+| Nr. | Frage | Entscheidung | Wirkt auf |
+|---|---|---|---|
+| K1 | 403 (Katalog S-AUTH) oder 404 (`design.md` 2.4) für fremde Mandanten | **404 `CLIENT_NOT_FOUND`** bei Mandanten-Routen ohne Recht (kein Existenz-Orakel); **403 `FORBIDDEN`** bei reinen Administrator-Routen für Nicht-Administratoren. Katalog S-AUTH um diese Unterscheidung ergänzen (Änderungshistorie) | 2.9, 2.12 bis 2.29 |
+| K2 | `/` und `\` in Namen | verboten (Adresse enthält den Namen) | 2.9, 2.17 bis 2.22 |
+| K3 | Mandant „new“ kollidiert mit `/clients/new` | Name `new` (und weitere Routenwörter) ist reserviert, Fehler wie bei ungültigem Namen | 2.9 |
+| K4 | Protokollfehler verhindert die Zuordnung? | **Nein.** Die Bibliothek hat den Erfolg bereits auditiert; ein Fehler beim Protokolleintrag wird als Fehler geloggt (ohne Geheimnisse) und der Vorgang gemeldet, nicht zurückgerollt | 2.10, 2.12, 2.15 |
+| K5 | „Administrator nicht als eigener Manager“ | weite Lesart wie 2.12: Der Administrator (Rolle) darf auf keinem Mandanten Manager sein | 2.12 |
+| K6 | Lesezugriff Prüfer auf Schema in E2 | nein (403/404 laut K1); Prüfer sehen in E2 nur „Meine Mandanten“ | 2.14, 2.17 ff. |
+| K7 | Maximalwert-Obergrenze 1.000.000 im Design | beibehalten (Schutz vor Überlauf), in der UI als Grenze benannt | 2.24 |
+| K8 | Fehlende Codes (Typ fehlt/nicht zugeordnet, Wert nicht ganzzahlig, `USERNAME_UNKNOWN` 422 gegen `USER_NOT_FOUND` 404) | Der Architekt ergänzt `design.md` vor dem Start von 2.23 bzw. 2.12; bis dahin gelten die Annahmen in den Stories | 2.12, 2.23, 2.24 |
+| K9 | `CLIENT_NOT_EMPTY` mit Namen, aber Administrator ohne Fachrecht | Der Administrator erhält nur Anzahlen je Art, keine Namen | 2.29 |
+| K10 | 2.4 fehlt als Abhängigkeit von 2.9 | ergänzen | 2.9 |
+| K11 | Wettlauf beim Löschen (unregister, dann Zeile) | Der Architekt klärt Ablauf und Wiederanlauf in `design.md` vor 2.29 | 2.29 |
+| K12 | Erster Beleg `S-LOESCHEN-REFERENZ` | 2.25 (nicht 2.26), laut `design.md` | 2.25 |
+
+**Länge der Stories:** Die schlanken Stories liegen bei 36 bis 64 Zeilen (Muster 2.9: 71, 2.17: 64) gegen 73 bis 100 Zeilen von US-1.4 (inkl. Verifikation). Die Zielmarke „ca. 45“ wird bei Folgestories überschritten, weil jede Kennung eine Prüfzeile braucht; das ist die ehrliche Messgröße für A2 (Auswertung nach drei Stories, A6).

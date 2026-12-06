@@ -15,12 +15,42 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-1.5 | Benutzer-Passwort zurücksetzen | E1 Login & Benutzerverwaltung | Done | [US-1.5](../workflow/E1-login-benutzer/US-1.5-passwort-zuruecksetzen.md) |
 | US-1.6 | Benutzer löschen | E1 Login & Benutzerverwaltung | Done | [US-1.6](../workflow/E1-login-benutzer/US-1.6-benutzer-loeschen.md) |
 | US-1.7 | Benutzer sperren und entsperren | Backlog (E1-Folge, benötigt Erweiterung von oopsecurity um administrative Sperre) | Draft | [US-1.7](../workflow/E1-login-benutzer/US-1.7-benutzer-sperren-entsperren.md) |
+| US-2.1 | Typisierte Routenrollen, sicher per Vorgabe, zentrale CSRF-Prüfung (T-B1) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.1](../workflow/E2-mandanten-schema/US-2.1-routenrollen-csrf.md) |
+| US-2.2 | Formularbausteine (Feld, Fokus auf ersten Fehler, Meldungsabbildung) (T-F1) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.2](../workflow/E2-mandanten-schema/US-2.2-formularbausteine.md) |
+| US-2.3 | Strengeres Rückkehrziel nach Anmeldung (T-F2) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.3](../workflow/E2-mandanten-schema/US-2.3-rueckkehrziel.md) |
+| US-2.4 | JSON-Lesen zentral und streng, Feldmapping im Übersetzer (T-B2 + T-B4) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.4](../workflow/E2-mandanten-schema/US-2.4-json-lesen-feldmapping.md) |
+| US-2.5 | Layout-Routen (angemeldet, Benutzerverwaltung) (T-F3) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.5](../workflow/E2-mandanten-schema/US-2.5-layout-routen.md) |
+| US-2.6 | `SessionToken` als Wertobjekt mit maskiertem `toString` (T-B3) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.6](../workflow/E2-mandanten-schema/US-2.6-session-token.md) |
+| US-2.7 | Rollen Prüfer und Manager einrichten, Obergrenze absichern (Rechte-Bootstrap) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.7](../workflow/E2-mandanten-schema/US-2.7-rechte-bootstrap.md) |
+| US-2.8 | Benutzerverzeichnis der Anwendung | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.8](../workflow/E2-mandanten-schema/US-2.8-benutzerverzeichnis.md) |
+| US-2.9 | Mandant anlegen und auflisten (Muster Pflegeseite) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.9](../workflow/E2-mandanten-schema/US-2.9-mandant-anlegen-liste.md) |
+| US-2.10 | Vergabe-Protokoll (Zuordnung, Entzug, Ablehnung) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.10](../workflow/E2-mandanten-schema/US-2.10-vergabe-protokoll.md) |
+| US-2.11 | Mandant umbenennen | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.11](../workflow/E2-mandanten-schema/US-2.11-mandant-umbenennen.md) |
+| US-2.12 | Manager einem Mandanten zuordnen, Liste der Manager | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.12](../workflow/E2-mandanten-schema/US-2.12-manager-zuordnen.md) |
+| US-2.13 | Manager entziehen | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.13](../workflow/E2-mandanten-schema/US-2.13-manager-entziehen.md) |
+| US-2.14 | Meine Mandanten und Mandantenkontext | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.14](../workflow/E2-mandanten-schema/US-2.14-meine-mandanten.md) |
+| US-2.15 | Prüfer zuordnen, Liste der Prüfer | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.15](../workflow/E2-mandanten-schema/US-2.15-pruefer-zuordnen.md) |
+| US-2.16 | Prüfer entziehen | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.16](../workflow/E2-mandanten-schema/US-2.16-pruefer-entziehen.md) |
+| US-2.17 | Kategorien anlegen und auflisten (Schema je Mandant) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.17](../workflow/E2-mandanten-schema/US-2.17-kategorien-anlegen-liste.md) |
+| US-2.18 | Kategorie umbenennen | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.18](../workflow/E2-mandanten-schema/US-2.18-kategorie-umbenennen.md) |
+| US-2.19 | Prüfmerkmaltypen anlegen und auflisten | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.19](../workflow/E2-mandanten-schema/US-2.19-pruefmerkmaltypen-anlegen-liste.md) |
+| US-2.20 | Prüfmerkmaltyp ändern (Name und Einheit) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.20](../workflow/E2-mandanten-schema/US-2.20-pruefmerkmaltyp-aendern.md) |
+| US-2.21 | Prüfobjekte anlegen und auflisten | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.21](../workflow/E2-mandanten-schema/US-2.21-pruefobjekte-anlegen-liste.md) |
+| US-2.22 | Prüfobjekt umbenennen | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.22](../workflow/E2-mandanten-schema/US-2.22-pruefobjekt-umbenennen.md) |
+| US-2.23 | Prüfmerkmaltyp einer Kategorie zuordnen, Gewichtung 1 bis 10 setzen und ändern | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.23](../workflow/E2-mandanten-schema/US-2.23-zuordnung-gewichtung.md) |
+| US-2.24 | Prüfmerkmale eines Prüfobjekts anlegen, Maximalwert ändern, entfernen | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.24](../workflow/E2-mandanten-schema/US-2.24-pruefmerkmale.md) |
+| US-2.25 | Zuordnung Prüfmerkmaltyp–Kategorie entfernen (erster Beleg für Löschen mit Abhängigkeit) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.25](../workflow/E2-mandanten-schema/US-2.25-zuordnung-entfernen.md) |
+| US-2.26 | Prüfobjekt löschen (Fachkaskade auf seine Prüfmerkmale) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.26](../workflow/E2-mandanten-schema/US-2.26-pruefobjekt-loeschen.md) |
+| US-2.27 | Kategorie löschen (blockiert durch Prüfobjekte, Zuordnungen werden mitgelöscht) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.27](../workflow/E2-mandanten-schema/US-2.27-kategorie-loeschen.md) |
+| US-2.28 | Prüfmerkmaltyp löschen (blockiert durch Zuordnungen) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.28](../workflow/E2-mandanten-schema/US-2.28-pruefmerkmaltyp-loeschen.md) |
+| US-2.29 | Mandant löschen (nur wenn leer, Zuordnungen werden aufgeräumt) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.29](../workflow/E2-mandanten-schema/US-2.29-mandant-loeschen.md) |
+| US-2.30 | Rauchtest und Demo-Anleitung für E2 | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.30](../workflow/E2-mandanten-schema/US-2.30-rauchtest-demo-e2.md) |
 
-Spätere Etappen (E2–E7) werden erst kurz vor ihrem Beginn in Stories zerlegt (siehe `docs/workflow/00-masterplan/roadmap.md`).
+E2 ist in 30 Stories geschnitten (Übersicht, Wellen: [story-schnitt.md](../workflow/E2-mandanten-schema/story-schnitt.md)); E3–E7 werden erst kurz vor ihrem Beginn zerlegt (siehe `docs/workflow/00-masterplan/roadmap.md`).
 
-## Geplante Vorarbeiten für E2 (noch keine Stories)
+## Vorarbeiten und Prozess (Retrospektive R1)
 
-Sieben technische Kandidaten (T-B1 bis T-B4, T-F1 bis T-F3), Abnahme und Reihenfolge in [vorarbeiten-aus-vergleich.md](../workflow/R1-retrospektive-e0-e1/vorarbeiten-aus-vergleich.md) (Ergebnis A4 der Retrospektive R1). Der Product Owner schneidet sie beim E2-Story-Schnitt zu Stories (`US-2.x`) und trägt sie dann in die Tabelle oben ein.
+Die technischen Vorarbeiten aus der Fallstudie (T-B1 bis T-B4, T-F1 bis T-F3) sind als Enabler-Stories US-2.1 bis US-2.6 geschnitten (Quelle: [vorarbeiten-aus-vergleich.md](../workflow/R1-retrospektive-e0-e1/vorarbeiten-aus-vergleich.md)).
 
 Weitere Projekt-Ergebnisse der Retrospektive R1 (Standardkriterien-Katalog, Story-Vorlage, Rauchtest-Skript, Auftragszuschnitt) und die projektübergreifenden Ergebnisse für das Agenten-Setup: [retrospektive.md](../workflow/R1-retrospektive-e0-e1/retrospektive.md). Katalog und Vorlage liegen als `docs/stories/standard-kriterien.md` und `docs/stories/_vorlage.md` vor.
 

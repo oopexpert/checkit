@@ -35,6 +35,7 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 - **Given** eine geschützte Funktion (Adresse oder Aktion), **When** sie anonym aufgerufen wird, **Then** antwortet das Backend 401 `NOT_AUTHENTICATED`, die Oberfläche leitet zur Anmeldung (mit Rückkehradresse).
 - **Given** ein angemeldeter Benutzer ohne das benötigte Recht, **When** er die Adresse oder Schnittstelle aufruft, **Then** antwortet das Backend 403 `FORBIDDEN` **ohne Daten und ohne Hinweis, ob das Objekt existiert** (Rechteprüfung vor Objektsuche, auch bei nicht vorhandenen Objekten); die Oberfläche zeigt „Keine Berechtigung“ unter derselben Adresse und blendet Navigationspunkt und Aktion aus.
 - **Given** ein Benutzer mit ausstehendem Passwortwechsel, **When** er eine geschützte Funktion außer Passwortwechsel und Abmelden aufruft, **Then** 403 `PASSWORD_CHANGE_REQUIRED` (Oberfläche: Weiterleitung zum Passwortwechsel).
+- **Ab E2 (Klärung K1):** Bei mandantengebundenen Routen antwortet das Backend ohne Recht mit 404 `CLIENT_NOT_FOUND` (kein Hinweis, ob der Mandant existiert); die 403-Regel oben gilt für reine Administrator-Routen.
 - Rechtefrage entscheidet ausschließlich die Sicherheitsbibliothek (keine eigene Rechtelogik); die Story nennt das Recht in Fachsprache.
 - Prüfhinweis: Eine anonyme **Änderungsanfrage** braucht für den 401-Test ein gültiges CSRF-Paar (`anonymousSession`), sonst antwortet bereits 403 `CSRF_INVALID` (Reihenfolge, kein Informationsverlust).
 - **Testtyp:** Integration (HTTP), Unit (Anwendungsdienst: Recht vor Suche), Unit (Frontend: Guard/Navigation), Browser (Nicht-Administrator sieht keinen Navigationspunkt, Direktaufruf zeigt „Keine Berechtigung“).
@@ -152,3 +153,4 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 |---|---|
 | 2026-12-06 | Erstfassung: 10 Pflichtkennungen, 3 weitere aus E1 (S-SITZUNGSABLAUF, S-PASSWORT-GEHEIM, S-NICHT-MEHR-VORHANDEN). |
 | 2026-12-06 | Browser-Verweise auf scripts/smoke/ (A3) aktualisiert. |
+| 2026-12-06 | S-AUTH: Für mandantengebundene Routen gilt 404 ohne Existenzhinweis, für reine Administrator-Routen 403 (E2, Klärung K1). |
