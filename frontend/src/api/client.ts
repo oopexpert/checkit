@@ -112,6 +112,10 @@ export function postJson<T>(path: string, body: unknown): Promise<T> {
   return send<T>(path, 'POST', body);
 }
 
+export function deleteJson<T>(path: string): Promise<T> {
+  return send<T>(path, 'DELETE');
+}
+
 export async function getSession<T>(): Promise<T> {
   const session = await send<T & { csrfToken?: string }>('/api/auth/session', 'GET', undefined, false);
   if (typeof session.csrfToken === 'string') csrfToken = session.csrfToken;

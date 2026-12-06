@@ -1,6 +1,6 @@
 # US-1.6: Benutzer löschen
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E1 Login & Benutzerverwaltung
 - **Priorität:** Should
 - **Abhängigkeiten:** US-1.5 (Detailansicht), US-1.4
@@ -31,6 +31,13 @@ Eigenständige destruktive Aktion mit eigener Bestätigung und Schutzregeln; kle
 - **AC9 – Bereits gelöscht:** Given der Benutzer wurde zwischenzeitlich gelöscht, When bestätigt wird, Then erscheint „Dieser Benutzer existiert nicht mehr."; die Liste wird aktualisiert, es entsteht kein Fehler.
 - **AC10 – Fehler/CSRF/Doppelklick:** Given Serverfehler, ungültiger CSRF-Nachweis oder doppelte Betätigung, Then gilt US-1.2 AC5/AC8; es wird höchstens einmal gelöscht; der Dialog bleibt bei Fehlern offen mit Meldung nahe der Aktion.
 
+## Verifikation (Backend)
+
+- Implementiert: DELETE-Endpunkt mit SESSION_REQUIRED und CSRF-Prüfung, Berechtigungs- und Selbstschutzreihenfolge, Bibliotheksfehlercodes sowie Löschfolgen für Sitzungen und Wiedervergabe des Anmeldenamens.
+- Tests: `UserAdministrationServiceTest`, `UserApiIT`, `SecurityExceptionTranslatorTest` und AC7-Schutztest über die oopsecurity-In-Memory-API.
+- Schnelle und Integrationstests: 2026-12-06 erfolgreich (gezielte Tests: 25; ohne Integrationsgruppe: 83; ArchitectureTest: 13).
+- Voller Docker-Testlauf: `mvn test` zweimal hintereinander erfolgreich, jeweils 100 Tests, 0 Fehler/Fehlschläge/Übersprungene.
+
 ## UX-Kriterien
 
 - **UX1 – Platzierung:** „Benutzer löschen" ist eine bewusst abgesetzte Aktion im Detail (nicht als Zeilenaktion der Liste, nicht neben Alltagsaktionen wie „Passwort zurücksetzen" (US-1.5; später „Benutzer sperren/entsperren", US-1.7)), aber in der Arbeitsansicht „Benutzer" (nicht in Systemeinstellungen), da Benutzerpflege häufige Administration ist; Bestätigung bleibt erhalten.
@@ -51,3 +58,29 @@ Eigenständige destruktive Aktion mit eigener Bestätigung und Schutzregeln; kle
 |---|---|---|
 | 2026-12-05 | Ready | Story erstellt (Product Owner) |
 | 2026-12-05 | Ready | Querverweise nach Neuschnitt von US-1.5 aktualisiert (Selbstschutz jetzt „US-1.5 AC5"; UX1 ohne Sperraktionen). Inhalt unverändert. |
+| 2026-12-05 | In Progress | Backend-Löschpfad, Schutz-/Fehlercodes und Tests ergänzt; gezielte, ausgeschlossene und volle Docker-Testläufe erfolgreich. |
+| 2026-12-05 | Done | Frontend (abgesetzter Bereich „Benutzerkonto“, Bestätigungsdialog, Fehlerzustände) umgesetzt; Browser-Rauchtest bestanden. Im Browser gefundener Mangel behoben: destruktive Buttons waren blau statt rot (CSS-Reihenfolge); Selektor `.button.button--danger` plus Test. Siehe Abschnitt „Verifikation (Frontend und Browser)“. |
+
+## Verifikation (Frontend und Browser)
+
+Stand 2026-12-05: Backend `mvn test` 100 Tests (2 volle Läufe nacheinander grün, danach nach einem Rechnerneustart `-DexcludedGroups=integration` 83 Tests grün); Frontend `typecheck`, `npm test` 144 Tests (3x ohne Fehlschlag), `build` grün. Browser-Rauchtest in Chrome headless gegen frischen Compose-Stack mit zwei Browserkontexten und echten Mausklicks (CDP). Testpasswörter zufällig, nie ausgegeben. Skripte und Ergebnisse liegen außerhalb des Repositorys.
+
+| Kriterium | Prüfung / Stand |
+|---|---|
+| AC1 | Browser: abgesetzter Bereich „Benutzerkonto“ nach dem Passwort-Bereich; Dialog „Benutzer „anna“ löschen?“ mit Folgetext, modal, `aria-labelledby`/`aria-describedby`. |
+| AC2 | Browser: Fokus zuerst auf „Abbrechen“; Tab und Shift+Tab bleiben im Dialog. |
+| AC3 | Browser: Escape und Klick auf „Abbrechen“ schließen den Dialog, Fokus kehrt zum Auslöser zurück, Benutzer besteht weiter (kein `DELETE`). |
+| AC4 | Browser: genau ein `DELETE`, Rückkehr zur Liste, Eintrag fehlt, Zählung aktualisiert, Fokus auf `h1` „Benutzer“, keine Erfolgsmeldung. |
+| AC5 | Browser: Sitzung des gelöschten Benutzers endet (Reload führt zu `/login` mit Ablaufhinweis), Anmeldung scheitert mit der Standardmeldung, der Name ist neu vergebbar und der neue Benutzer kann sich anmelden. Backend: `UserApiIT`. |
+| AC6 | Browser: eigenes Konto zeigt „Das eigene Konto kann nicht gelöscht werden.“ statt der Aktion; direkter Aufruf liefert 409 `OWN_ACCOUNT_PROTECTED`, Sitzung bleibt gültig. |
+| AC7 | Nur auf Bibliotheksebene belegt (zweiter Administrator über `SecurityUseCase.grantPermission`, `LastAdminDeleteException`, Zustand unverändert) sowie Übersetzer-Test `LAST_ADMINISTRATOR`. Über HTTP/Oberfläche in E1 nicht auslösbar (nur ein Administrator, eigenes Konto durch `OWN_ACCOUNT_PROTECTED` geschützt); Text und Übersetzung sind vorhanden. Gleiches gilt für `SYSTEM_USER_PROTECTED`. |
+| AC8 | Browser: Nicht-Administrator sieht „Keine Berechtigung“; `DELETE` 403 `FORBIDDEN` (auch für nicht existierende Benutzer, kein Informationsleck), ohne CSRF 403 `CSRF_INVALID`, anonym 401; der Benutzer bleibt bestehen. |
+| AC9 | Browser: in einem zweiten Kontext zwischenzeitlich gelöschter Benutzer – Bestätigen zeigt „Dieser Benutzer existiert nicht mehr.“ mit Link zur Liste; Link führt zur aktualisierten Liste, Fokus auf `h1`. |
+| AC10 | Browser: Doppelklick löst genau ein `DELETE` aus. Bei 404 und bei erzwungenem Netzwerkfehler bleibt der Dialog offen, die Meldung (`role=alert`) steht im Dialog, der Fokus bleibt auf „Benutzer löschen“ (nie `BODY`); erneuter Versuch gelingt. CSRF-Ablehnung im Browser nicht ausgelöst (Backend-/Komponententests). |
+| UX | Browser: 320 px ohne horizontalen Scroll auf Detailseite, Dialog und 404-Seite, auch mit 30-Zeichen-Name (Titel bricht um); Passwörter nirgends in URL, DOM, Storage, 139 Antworten und Backend-Logs; `axe` ohne Verstöße im Test. |
+
+Gefundener und behobener Mangel: „Benutzer löschen“ (Auslöser und Bestätigen) war blau statt rot, weil `.button--danger` in `base.css` vor `.button` stand und bei gleicher Spezifität unterlag. Behoben mit `.button.button--danger` (höhere Spezifität, unabhängig von der Reihenfolge); Test in `styles.test.ts` sichert Selektor und Kontrast (weiß auf `#b3261e`). Die Farbe wurde nach der Korrektur nicht erneut im Browser betrachtet; die Wirkung folgt aus der Spezifität, eine Sichtprüfung durch den Auftraggeber ist sinnvoll.
+
+Beobachtung: Eine In-App-Navigation des gelöschten Benutzers (z. B. „Mein Konto“) löst nur das öffentliche `GET /api/policies` aus und zeigt deshalb noch nicht sofort die Anmeldeseite; erst Reload oder ein authentifizierter Aufruf führt zu `/login` mit dem Ablaufhinweis. Das entspricht „nächster Seitenaufruf“ und wurde so belassen.
+
+Nicht prüfbar bzw. durch den Auftraggeber zu bestätigen: AC7 über die Oberfläche, 200 %-Zoom, 200 Zeichen lange Namen (nur 30 Zeichen geprüft, längere lehnt das Backend ab), Screenreader-Ausgabe, Firefox/Safari, echte Mobilgeräte, Sichtprüfung der roten Schaltfläche.

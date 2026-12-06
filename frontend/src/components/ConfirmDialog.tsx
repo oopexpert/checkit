@@ -1,0 +1,62 @@
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+
+interface ConfirmDialogProps {
+  open: boolean;
+  title: string;
+  description: string;
+  cancelLabel: string;
+  confirmLabel: string;
+  pendingLabel?: string;
+  pending?: boolean;
+  error?: ReactNode;
+  confirmButtonRef: RefObject<HTMLButtonElement | null>;
+  onCancel: () => void;
+  onConfirm: () => void;
+  returnFocusRef: RefObject<HTMLElement | null>;
+}
+
+export function ConfirmDialog({ open, title, description, cancelLabel, confirmLabel, pendingLabel,
+  pending = false, error, onCancel, onConfirm, returnFocusRef, confirmButtonRef }: ConfirmDialogProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      dialog.showModal();
+      wasOpen.current = true;
+      cancelRef.current?.focus();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+    if (!open && wasOpen.current) {
+      wasOpen.current = false;
+      returnFocusRef.current?.focus();
+    }
+  }, [open, returnFocusRef]);
+
+  return <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-description"
+    onCancel={() => onCancel()} onKeyDown={(event) => {
+      if (event.key !== 'Tab') return;
+      const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]');
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }}>
+    <h2 id="confirm-dialog-title">{title}</h2>
+    <p id="confirm-dialog-description">{description}</p>
+    {error}
+    <div className="user-form__actions">
+      <button ref={cancelRef} className="button button--secondary" type="button" onClick={onCancel}>{cancelLabel}</button>
+      <button ref={confirmButtonRef} className="button button--danger" type="button" disabled={pending} onClick={onConfirm}>{pending ? pendingLabel : confirmLabel}</button>
+    </div>
+  </dialog>;
+}

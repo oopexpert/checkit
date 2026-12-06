@@ -130,6 +130,14 @@ body {
 .user-detail-back { display: inline-block; margin: 0 0 var(--space-4); }
 .user-detail-password h2 { margin: 0 0 var(--space-4); font-size: var(--font-size-body); font-weight: var(--font-weight-action); }
 .user-detail-password { margin-top: var(--space-6); }
+.user-detail-delete { margin-top: var(--space-8); padding-top: var(--space-6); border-top: var(--border-width) solid var(--color-border); }
+.user-detail-delete h2 { margin: 0 0 var(--space-4); font-size: var(--font-size-body); font-weight: var(--font-weight-action); }
+
+.confirm-dialog { width: min(calc(100% - var(--space-8)), var(--form-max-width)); max-height: calc(100% - var(--space-8)); overflow-y: auto; padding: var(--space-6); border: 0; border-radius: var(--radius-1); background: var(--color-background); color: var(--color-text); box-shadow: var(--shadow-overlay); }
+.confirm-dialog::backdrop { background: var(--color-overlay); }
+.confirm-dialog h2 { margin: 0 0 var(--space-3); font-size: var(--font-size-body); overflow-wrap: anywhere; }
+.confirm-dialog > p { margin: 0 0 var(--space-6); }
+.confirm-dialog__error { margin-block: 0 var(--space-4); }
 .user-form__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .user-form__actions .button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .dialog-backdrop { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: var(--space-4); background: var(--color-overlay); }
@@ -239,6 +247,26 @@ body {
   border-color: var(--color-border);
   color: var(--color-text-muted);
   cursor: progress;
+}
+
+/* Destruktive Aktion: steht nach .button, damit die Variante die Grundfarbe ueberschreibt */
+.button.button--danger {
+  background: var(--color-status-error);
+  border-color: var(--color-status-error);
+  color: var(--color-on-action);
+}
+
+.button.button--danger:hover:not(:disabled) {
+  background: var(--color-status-error);
+  border-color: var(--color-status-error);
+  filter: brightness(0.88);
+}
+
+.button.button--danger:disabled {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+  filter: none;
 }
 
 :focus-visible {

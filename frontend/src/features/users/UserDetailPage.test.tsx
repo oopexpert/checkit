@@ -1,10 +1,10 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import { fetchPolicies } from '../../api/policies';
-import { getUser, resetPassword } from '../../api/users';
+import { deleteUser, getUser, resetPassword } from '../../api/users';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
 import { UserDetailPage } from './UserDetailPage';
@@ -12,7 +12,7 @@ import { PageHeading } from '../../components/PageHeading';
 
 vi.mock('../../components/AppFrame', () => ({ AppFrame: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../api/policies', () => ({ fetchPolicies: vi.fn() }));
-vi.mock('../../api/users', () => ({ getUser: vi.fn(), resetPassword: vi.fn() }));
+vi.mock('../../api/users', () => ({ deleteUser: vi.fn(), getUser: vi.fn(), resetPassword: vi.fn() }));
 
 const policy = { username: { minLength: 3, maxLength: 30, pattern: '' }, password: { minLength: 8, maxLength: 128 } };
 const detail = { username: 'anna', passwordChangeRequired: false, self: false };
@@ -20,7 +20,7 @@ const detail = { username: 'anna', passwordChangeRequired: false, self: false };
 function renderPage(username = 'anna') {
   const router = createMemoryRouter([
     { path: '/users/:username', element: <UserDetailPage /> },
-    { path: '/users', element: <PageHeading focusOnMount>Benutzerliste</PageHeading> },
+    { path: '/users', element: <PageHeading focusOnMount>Benutzer</PageHeading> },
     { path: '/account', element: <PageHeading focusOnMount>Mein Konto</PageHeading> },
   ], { initialEntries: [`/users/${encodeURIComponent(username)}`] });
   return { router, ...renderWithI18n(<RouterProvider router={router} />) };
@@ -30,6 +30,8 @@ describe('UserDetailPage', () => {
   beforeEach(() => {
     vi.mocked(getUser).mockResolvedValue(detail);
     vi.mocked(fetchPolicies).mockResolvedValue(policy);
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
   });
   afterEach(() => { vi.resetAllMocks(); document.body.removeAttribute('tabindex'); });
 
@@ -85,7 +87,7 @@ describe('UserDetailPage', () => {
     await waitFor(() => expect(resetButton).toHaveFocus());
 
     await userEvent.click(screen.getByRole('link', { name: 'Zur Benutzerliste' }));
-    expect(await screen.findByRole('heading', { name: 'Benutzerliste' })).toHaveFocus();
+    expect(await screen.findByRole('heading', { name: 'Benutzer' })).toHaveFocus();
   });
 
   it.each(['Erfolg', 'Fehler ohne Feldfehler'])('stellt nach echtem Browser-Fokusverlust bei %s den Fokus wieder her', async (outcome) => {
@@ -139,6 +141,85 @@ describe('UserDetailPage', () => {
     expect(screen.getByText(/Ihr eigenes Passwort ändern Sie unter/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Mein Konto' })).toHaveAttribute('href', '/account');
     expect(screen.queryByRole('button', { name: 'Passwort zurücksetzen' })).not.toBeInTheDocument();
+    expect(screen.getByText('Das eigene Konto kann nicht gelöscht werden.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Benutzer löschen' })).not.toBeInTheDocument();
+  });
+
+  it('bestätigt das benannte Löschen mit sicherem Fokus, Abbrechen und Fokuswiederherstellung', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'anna' });
+    const trigger = screen.getByRole('button', { name: 'Benutzer löschen' });
+    await userEvent.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'Benutzer „anna“ löschen?' });
+    expect(screen.getByText('Das Konto wird endgültig entfernt, der Benutzer kann sich nicht mehr anmelden. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    expect(await runAxe(dialog)).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('bricht bei Escape über das native Dialog-cancel-Ereignis ab und bricht lange Titel um', async () => {
+    const longUsername = 'a'.repeat(200);
+    vi.mocked(getUser).mockResolvedValue({ ...detail, username: longUsername });
+    renderPage(longUsername);
+    await screen.findByRole('heading', { name: longUsername });
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer löschen' }));
+    const dialog = await screen.findByRole('dialog', { name: `Benutzer „${longUsername}“ löschen?` });
+    expect(dialog.querySelector('h2')).toHaveTextContent(longUsername);
+    const cancelEvent = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(cancelEvent);
+    expect(cancelEvent.defaultPrevented).toBe(false);
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+  });
+
+  it('kehrt nach erfolgreichem Löschen zur Liste zurück und fokussiert deren Überschrift', async () => {
+    vi.mocked(deleteUser).mockResolvedValue(undefined);
+    const { router } = renderPage();
+    await screen.findByRole('heading', { name: 'anna' });
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer löschen' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Benutzer löschen' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/users'));
+    expect(await screen.findByRole('heading', { name: 'Benutzer' })).toHaveFocus();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['LAST_ADMINISTRATOR', 'Der letzte Administrator kann nicht gelöscht werden.'],
+    ['SYSTEM_USER_PROTECTED', 'Dieser Systembenutzer ist geschützt und kann nicht gelöscht werden.'],
+  ])('hält den Dialog bei %s offen und zeigt eine verständliche Meldung', async (code, message) => {
+    vi.mocked(deleteUser).mockRejectedValue(new ApiError(409, code));
+    renderPage();
+    await screen.findByRole('heading', { name: 'anna' });
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer löschen' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Benutzer löschen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('dialog', { name: 'Benutzer „anna“ löschen?' })).toBeInTheDocument();
+  });
+
+  it('zeigt bei zwischenzeitlichem Löschen 404 mit Listenlink, ohne den Dialog zu schließen', async () => {
+    vi.mocked(deleteUser).mockRejectedValue(new ApiError(404, 'USER_NOT_FOUND'));
+    renderPage();
+    await screen.findByRole('heading', { name: 'anna' });
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer löschen' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Benutzer löschen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dieser Benutzer existiert nicht mehr.');
+    expect(screen.getByRole('alert').querySelector('a')).toHaveAttribute('href', '/users');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('sendet bei wiederholtem Klick höchstens eine Löschanfrage', async () => {
+    let finishDelete: (() => void) | undefined;
+    vi.mocked(deleteUser).mockImplementation(() => new Promise<void>((resolve) => { finishDelete = resolve; }));
+    renderPage();
+    await screen.findByRole('heading', { name: 'anna' });
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer löschen' }));
+    const confirm = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Benutzer löschen' });
+    await userEvent.click(confirm);
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer wird gelöscht…' }));
+    expect(deleteUser).toHaveBeenCalledTimes(1);
+    finishDelete?.();
+    await screen.findByRole('heading', { name: 'Benutzer' });
   });
 
   it('wechselt bei serverseitigem Selbstschutz in die Ansicht für das eigene Konto', async () => {

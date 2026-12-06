@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, getSession, postJson, resetApiClientForTests } from './client';
+import { ApiError, deleteJson, getSession, postJson, resetApiClientForTests } from './client';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -42,6 +42,16 @@ describe('API-Client', () => {
       requestId: 'private-ref',
       fieldErrors: [{ field: 'username', code: 'USERNAME_REQUIRED', params: { min: 3 } }],
     });
+  });
+
+  it('sendet DELETE mit CSRF-Header ohne Payload und verarbeitet 204', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ authenticated: true, csrfToken: 'delete-csrf' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(deleteJson('/api/users/anna')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'DELETE', body: undefined, headers: { 'X-CSRF-Token': 'delete-csrf' } });
   });
 
   it('ordnet nicht lesbare Antworten und Netzwerkfehler auf einen sicheren Code ab', async () => {

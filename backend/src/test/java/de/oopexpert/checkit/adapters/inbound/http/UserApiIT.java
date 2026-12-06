@@ -114,6 +114,25 @@ class UserApiIT {
             assertEquals(403, get(app.httpPort(), "/api/users/security_admin", basic).statusCode());
             assertEquals(403, post(app.httpPort(), "/api/users", basic,
                     "{\"username\":\"other\",\"initialPassword\":\"" + INITIAL + "\"}").statusCode());
+
+            assertEquals(409, delete(app.httpPort(), "/api/users/security_admin", admin).statusCode());
+            assertEquals(403, delete(app.httpPort(), "/api/users/anna", basic).statusCode());
+            assertEquals(401, delete(app.httpPort(), "/api/users/anna", anonymousSession(app.httpPort())).statusCode());
+            assertEquals(403, delete(app.httpPort(), "/api/users/anna", new Session(admin.csrfCookie(), "invalid", admin.sessionCookie())).statusCode());
+            HttpResponse<String> deleted = delete(app.httpPort(), "/api/users/anna", admin);
+            assertEquals(204, deleted.statusCode(), deleted.body());
+            HttpResponse<String> deletedList = get(app.httpPort(), "/api/users", admin);
+            assertEquals(200, deletedList.statusCode());
+            assertFalse(deletedList.body().contains("\"username\":\"anna\""));
+            assertEquals(401, get(app.httpPort(), "/api/users", basic).statusCode());
+            assertEquals(401, loginStatus(app.httpPort(), "anna", CHANGED));
+            assertEquals(404, delete(app.httpPort(), "/api/users/anna", admin).statusCode());
+            assertEquals(201, post(app.httpPort(), "/api/users", admin,
+                    "{\"username\":\"anna\",\"initialPassword\":\"" + INITIAL + "\"}").statusCode());
+            HttpResponse<String> refreshedList = get(app.httpPort(), "/api/users", admin);
+            assertEquals(200, refreshedList.statusCode());
+            assertTrue(refreshedList.body().contains("\"username\":\"anna\""));
+            assertFalse(logs.text().contains(INITIAL));
         }
     }
 
@@ -155,6 +174,10 @@ class UserApiIT {
         return send(port, "POST", path, body, session);
     }
 
+    private static HttpResponse<String> delete(int port, String path, Session session) throws Exception {
+        return send(port, "DELETE", path, null, session);
+    }
+
     private static HttpResponse<String> send(int port, String method, String path, String body, Session session) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(20));
         if (session != null) {
@@ -163,6 +186,7 @@ class UserApiIT {
         }
         if (method.equals("POST")) request.header("Origin", "http://localhost:18081").header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
+        else if (method.equals("DELETE")) request.header("Origin", "http://localhost:18081").DELETE();
         else request.GET();
         return CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }

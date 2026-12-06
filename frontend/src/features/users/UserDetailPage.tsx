@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchPolicies, type PasswordPolicy } from '../../api/policies';
-import { getUser, resetPassword, type UserSummary } from '../../api/users';
+import { deleteUser, getUser, resetPassword, type UserSummary } from '../../api/users';
 import { AppFrame } from '../../components/AppFrame';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
@@ -22,6 +23,7 @@ function passwordError(code: string, params: Record<string, string | number> | u
 
 export function UserDetailPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { username = '' } = useParams();
   const [user, setUser] = useState<UserSummary>();
   const [loading, setLoading] = useState(true);
@@ -35,9 +37,14 @@ export function UserDetailPage() {
   const [fieldError, setFieldError] = useState('');
   const [formError, setFormError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const passwordRef = useRef<HTMLInputElement>(null);
   const resetButtonRef = useRef<HTMLButtonElement>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const deleteConfirmRef = useRef<HTMLButtonElement>(null);
   const { pending, submit } = useSubmit(resetButtonRef);
+  const { pending: deletePending, submit: submitDelete } = useSubmit(deleteConfirmRef);
   useDocumentTitle('users.detailDocumentTitle');
 
   useEffect(() => {
@@ -67,6 +74,38 @@ export function UserDetailPage() {
 
   const clearFeedback = () => { setSuccess(false); setFieldError(''); setFormError(''); };
   const updatePassword = (value: string) => { setPassword(value); clearFeedback(); };
+
+  const confirmDelete = async () => {
+    if (deletePending) return;
+    setDeleteError('');
+    await submitDelete(async () => {
+      try {
+        await deleteUser(username);
+        navigate('/users', { replace: true });
+      } catch (reason) {
+        if (reason instanceof ApiError && reason.status === 404 && reason.code === 'USER_NOT_FOUND') {
+          setDeleteError('NOT_FOUND');
+          return;
+        }
+        if (reason instanceof ApiError && reason.status === 409
+          && ['LAST_ADMINISTRATOR', 'SYSTEM_USER_PROTECTED'].includes(reason.code)) {
+          setDeleteError(reason.code);
+          return;
+        }
+        if (reason instanceof ApiError && reason.status === 403 && reason.code === 'FORBIDDEN') {
+          setForbidden(true);
+          setDeleteDialogOpen(false);
+          return;
+        }
+        if (reason instanceof ApiError && reason.status === 409 && reason.code === 'OWN_ACCOUNT_PROTECTED') {
+          setUser((current) => current ? { ...current, self: true } : current);
+          setDeleteDialogOpen(false);
+          return;
+        }
+        setDeleteError(reason instanceof ApiError && reason.code === 'CSRF_INVALID' ? 'CSRF_INVALID' : 'GENERIC');
+      }
+    });
+  };
 
   const submitForm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -124,9 +163,9 @@ export function UserDetailPage() {
     {user && !notFound && <>
       <PageHeading focusOnMount focusKey={username}>{user.username}</PageHeading>
       <p className="user-detail-status" role="status">{t(user.passwordChangeRequired ? 'users.passwordPending' : 'users.passwordSet')}</p>
-      {user.self
-        ? <p>{t('users.ownPasswordHint')} <Link to="/account">{t('app.account')}</Link></p>
-        : <section className="user-detail-password" aria-labelledby="user-password-heading">
+      {user.self && <p>{t('users.ownPasswordHint')} <Link to="/account">{t('app.account')}</Link></p>}
+      {!user.self && <>
+        <section className="user-detail-password" aria-labelledby="user-password-heading">
           <h2 id="user-password-heading">{t('users.passwordSection')}</h2>
           <form className="user-form" onSubmit={submitForm} noValidate>
             <div className="form-field">
@@ -145,7 +184,23 @@ export function UserDetailPage() {
             </div>
             <p className="password-success" role="status" aria-live="polite">{success ? t('users.resetSuccess') : ''}</p>
           </form>
-        </section>}
+        </section>
+        <section className="user-detail-delete" aria-labelledby="user-delete-heading">
+          <h2 id="user-delete-heading">{t('users.deleteSection')}</h2>
+          <button ref={deleteButtonRef} className="button button--danger" type="button" onClick={() => { setDeleteError(''); setDeleteDialogOpen(true); }}>{t('users.delete')}</button>
+        </section>
+      </>}
+      {user.self && <p className="user-detail-delete-hint">{t('users.ownDeleteHint')}</p>}
     </>}
+    {user && !user.self && <ConfirmDialog open={deleteDialogOpen} title={t('users.deleteConfirmTitle', { username: user.username })}
+      description={t('users.deleteConfirmDescription')} cancelLabel={t('users.cancel')} confirmLabel={t('users.delete')}
+      pending={deletePending} pendingLabel={t('users.deletePending')} onCancel={() => { setDeleteDialogOpen(false); setDeleteError(''); }}
+      onConfirm={() => void confirmDelete()} returnFocusRef={deleteButtonRef} confirmButtonRef={deleteConfirmRef}
+      error={deleteError && <div className="confirm-dialog__error" role="alert">
+        {deleteError === 'LAST_ADMINISTRATOR' ? t('users.deleteLastAdministrator')
+          : deleteError === 'SYSTEM_USER_PROTECTED' ? t('users.deleteSystemProtected')
+            : deleteError === 'NOT_FOUND' ? <>{t('users.notFound')} <Link to="/users">{t('users.backToList')}</Link></>
+              : <p className="form-error">{t(deleteError === 'CSRF_INVALID' ? 'errors.action.CSRF_INVALID' : 'errors.action.GENERIC')}</p>}
+      </div>} />}
   </section></AppFrame>;
 }

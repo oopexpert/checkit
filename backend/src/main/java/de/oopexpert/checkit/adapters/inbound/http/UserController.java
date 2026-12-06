@@ -47,6 +47,13 @@ public class UserController {
         }
     }
 
+    public void delete(Context context) {
+        users.requireUserManager();
+        csrf.requireValid(context);
+        users.delete(context.pathParam("username"));
+        context.status(204);
+    }
+
     public void create(Context context) {
         users.requireUserManager();
         csrf.requireValid(context);

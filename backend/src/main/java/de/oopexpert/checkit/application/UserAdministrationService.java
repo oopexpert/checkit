@@ -53,6 +53,14 @@ public class UserAdministrationService {
         users.resetPassword(username, newInitialPassword);
     }
 
+    public void delete(String rawUsername) {
+        requireUserManager();
+        String username = Username.normalize(rawUsername);
+        if (username.equals(Username.normalize(authentication.currentUser().username()))) throw new OwnAccountProtectedException();
+        users.find(username).orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+        users.delete(username);
+    }
+
     public UserView create(String rawUsername, String initialPassword) {
         requireUserManager();
         String username = Username.normalize(rawUsername);

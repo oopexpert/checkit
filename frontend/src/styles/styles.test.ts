@@ -36,6 +36,7 @@ const pairs: Array<{ name: string; fg: string; bg: string; min: number }> = [
   { name: 'Hinweistext auf Flaeche (deaktivierter Button)', fg: 'color-text-muted', bg: 'color-surface', min: 4.5 },
   { name: 'Buttontext auf Aktionsfarbe', fg: 'color-on-action', bg: 'color-action', min: 4.5 },
   { name: 'Buttontext auf Aktionsfarbe (Hover)', fg: 'color-on-action', bg: 'color-action-hover', min: 4.5 },
+{ name: 'Buttontext auf Gefahrenfarbe (destruktive Aktion)', fg: 'color-on-action', bg: 'color-status-error', min: 4.5 },
   { name: 'Button-Rand auf Hintergrund', fg: 'color-action', bg: 'color-background', min: 3 },
   { name: 'Rand des deaktivierten Buttons auf Hintergrund', fg: 'color-border', bg: 'color-background', min: 3 },
   { name: 'Fokusring auf Hintergrund', fg: 'color-focus', bg: 'color-background', min: 3 },
@@ -90,5 +91,11 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     const withoutVisuallyHidden = baseCss.replace(/\.visually-hidden\s*\{[^}]*\}/, '');
     expect(withoutVisuallyHidden).not.toMatch(/(^|[\s;{])width:\s*\d+(px|rem)/);
     expect(baseCss).toMatch(/\.status-results\s*\{[^}]*min-height:/);
+  });
+
+  it('destruktive Buttonvariante ueberschreibt die Grundfarbe (hoehere Spezifitaet, nach .button)', () => {
+    const danger = /\.button\.button--danger\s*\{[^}]*background:\s*var\(--color-status-error\)/.exec(baseCss);
+    expect(danger).not.toBeNull();
+    expect(baseCss).not.toMatch(/^\.button--danger\s*\{/m);
   });
 });

@@ -1,4 +1,4 @@
-import { getJson, postJson } from './client';
+import { deleteJson, getJson, postJson } from './client';
 
 export interface UserSummary {
   username: string;
@@ -16,6 +16,10 @@ export function getUser(username: string): Promise<UserSummary> {
 
 export function resetPassword(username: string, newInitialPassword: string): Promise<void> {
   return postJson(`/api/users/${encodeURIComponent(username)}/password-reset`, { newInitialPassword });
+}
+
+export function deleteUser(username: string): Promise<void> {
+  return deleteJson(`/api/users/${encodeURIComponent(username)}`);
 }
 
 export function createUser(username: string, initialPassword: string): Promise<{ username: string; passwordChangeRequired: boolean }> {

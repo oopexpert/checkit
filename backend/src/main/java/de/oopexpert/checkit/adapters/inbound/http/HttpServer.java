@@ -99,6 +99,7 @@ public class HttpServer {
         apiAccess.post(config.routes, UserController.PATH, userController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, UserController.PATH + "/{username}", userController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, UserController.PATH + "/{username}/password-reset", userController::resetPassword, RouteRole.SESSION_REQUIRED);
+        config.routes.delete(UserController.PATH + "/{username}", userController::delete, RouteRole.SESSION_REQUIRED);
         config.routes.error(404, ctx -> {
             if (ctx.path().startsWith(UserController.PATH + "/")) exceptionMapper.handleUserNotFound(ctx);
             else exceptionMapper.handleStatus(ctx, 404);

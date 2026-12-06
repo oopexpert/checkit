@@ -9,6 +9,8 @@ import de.oopexpert.checkit.domain.AuthenticationFailedException;
 import de.oopexpert.checkit.domain.NotAuthenticatedException;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.OwnAccountProtectedException;
+import de.oopexpert.checkit.domain.SystemUserProtectedException;
+import de.oopexpert.checkit.domain.LastAdministratorException;
 import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
 import de.oopexpert.checkit.domain.ValidationException;
 import java.lang.reflect.InvocationTargetException;
@@ -52,6 +54,8 @@ public class ExceptionMapper {
         if (cause instanceof NotFoundException notFound) { respond(ctx, 404, notFound.code()); return; }
         if (cause instanceof AlreadyExistsException alreadyExists) { respond(ctx, 409, alreadyExists.code()); return; }
         if (cause instanceof OwnAccountProtectedException) { respond(ctx, 409, "OWN_ACCOUNT_PROTECTED"); return; }
+        if (cause instanceof SystemUserProtectedException) { respond(ctx, 409, "SYSTEM_USER_PROTECTED"); return; }
+        if (cause instanceof LastAdministratorException) { respond(ctx, 409, "LAST_ADMINISTRATOR"); return; }
         if (cause instanceof ValidationException validation) {
             String requestId = newRequestId();
             int status = validation.code().equals("USER_ALREADY_EXISTS") ? 409 : 422;

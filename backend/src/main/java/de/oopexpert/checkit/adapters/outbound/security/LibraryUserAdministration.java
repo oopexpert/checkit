@@ -57,7 +57,8 @@ public class LibraryUserAdministration extends UserAdministrationPort {
             var user = security.useCase().getUsers().stream().filter(view -> view.name().equals(username)).findFirst()
                     .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
             security.useCase().deleteUser(user.id());
-        } catch (RuntimeException failure) { throw translator.translate(failure); }
+        } catch (de.oopexpert.checkit.domain.NotFoundException missing) { throw missing; }
+        catch (RuntimeException failure) { throw translator.translate(failure); }
     }
 
     private User map(de.oopexpert.security.ports.inbound.view.UserView view) {

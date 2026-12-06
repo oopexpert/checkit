@@ -28,6 +28,8 @@ public class SecurityExceptionTranslator {
         if (error instanceof de.oopexpert.security.domain.model.exception.AccessDeniedException) return new AccessDeniedException();
         if (error instanceof de.oopexpert.security.domain.model.exception.NotFoundException) return new NotFoundException("USER_NOT_FOUND");
         if (error instanceof de.oopexpert.security.domain.model.exception.UserAlreadyExistsException) return new AlreadyExistsException("USER_ALREADY_EXISTS");
+        if (error instanceof de.oopexpert.security.domain.model.exception.SystemObjectProtectedException) return new de.oopexpert.checkit.domain.SystemUserProtectedException();
+        if (error instanceof de.oopexpert.security.domain.model.exception.LastAdminDeleteException) return new de.oopexpert.checkit.domain.LastAdministratorException();
         if (error instanceof de.oopexpert.security.domain.model.exception.ValidationException validation) return validation(validation.getFieldErrors());
         return new IllegalStateException("INTERNAL_ERROR", error);
     }

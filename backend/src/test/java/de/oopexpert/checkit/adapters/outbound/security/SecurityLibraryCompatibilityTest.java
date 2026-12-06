@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.support.TestPasswordHasher;
@@ -9,7 +10,10 @@ import de.oopexpert.security.bootstrap.SecurityConfig;
 import de.oopexpert.security.domain.model.SecurityDefaults;
 import de.oopexpert.security.ports.inbound.SecurityUseCase;
 import de.oopexpert.security.ports.inbound.command.ChangeOwnPasswordCommand;
+import de.oopexpert.security.ports.inbound.command.CreateUserCommand;
+import de.oopexpert.security.ports.inbound.command.GrantPermissionCommand;
 import de.oopexpert.security.ports.inbound.command.LoginCommand;
+import de.oopexpert.security.domain.model.ids.SubjectId;
 import de.oopexpert.security.ports.inbound.view.LoginSessionView;
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -56,6 +60,45 @@ class SecurityLibraryCompatibilityTest {
         assertEquals(SecurityDefaults.ADMIN_USERNAME, again.username());
         assertEquals(1, security.getUsers().size());
         security.logout();
+    }
+
+    @Test
+    void lastAdministratorCannotDeleteOwnAccountAndStateRemainsUnchanged() {
+        de.oopexpert.checkit.support.TestPasswordHasher.enabled(true);
+        String initialAdminPassword = "Dummy-Initial-Admin-Password-1";
+        String adminPassword = "Dummy-Changed-Admin-Password-2";
+        SecurityAssembly assembly = SecurityAssembly.create(SecurityConfig.defaults()
+                .withInitialAdminPassword(initialAdminPassword)
+                .withPasswordHasher(new TestPasswordHasher()));
+        SecurityUseCase security = assembly.useCase();
+        security.login(new LoginCommand(SecurityDefaults.ADMIN_USERNAME, initialAdminPassword));
+        security.changeOwnPassword(new ChangeOwnPasswordCommand(initialAdminPassword, adminPassword));
+        var seedAdmin = security.getUsers().stream().filter(user -> user.name().equals(SecurityDefaults.ADMIN_USERNAME)).findFirst().orElseThrow();
+        var adminRole = security.getRoles().stream().filter(role -> role.name().equals("Security Administrator")).findFirst().orElseThrow();
+        var secondAdmin = security.createUser(new CreateUserCommand("second_admin", "Dummy-Second-Admin-Password-3"));
+        security.grantPermission(new GrantPermissionCommand(SubjectId.of(secondAdmin.id()), adminRole.authorityId(), assembly.rootTarget()));
+        security.logout();
+        security.login(new LoginCommand("second_admin", "Dummy-Second-Admin-Password-3"));
+        assertThrows(de.oopexpert.security.domain.model.exception.SystemObjectProtectedException.class,
+                () -> security.deleteUser(seedAdmin.id()));
+        assertEquals(2, security.getUsers().size());
+        security.logout();
+        security.login(new LoginCommand(SecurityDefaults.ADMIN_USERNAME, adminPassword));
+        security.getPermissions(SubjectId.of(seedAdmin.id())).stream()
+                .filter(permission -> permission.authorityId().equals(adminRole.authorityId())
+                        && permission.target().equals(assembly.rootTarget()))
+                .map(de.oopexpert.security.ports.inbound.view.PermissionView::id)
+                .forEach(security::revokePermission);
+        security.logout();
+        security.login(new LoginCommand("second_admin", "Dummy-Second-Admin-Password-3"));
+
+        assertEquals(2, security.getUsers().size());
+        assertThrows(de.oopexpert.security.domain.model.exception.LastAdminDeleteException.class,
+                () -> security.deleteUser(secondAdmin.id()));
+        assertEquals(2, security.getUsers().size());
+        assertTrue(security.getUsers().stream().anyMatch(user -> user.id().equals(secondAdmin.id())));
+        assertTrue(security.hasPermission(secondAdmin.subjectId(), adminRole.authorityId(), assembly.rootTarget()));
+        de.oopexpert.checkit.support.TestPasswordHasher.enabled(false);
     }
 
     private static int majorVersionOf(Class<?> type) throws IOException {

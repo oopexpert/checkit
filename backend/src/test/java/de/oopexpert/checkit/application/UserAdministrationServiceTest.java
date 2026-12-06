@@ -73,6 +73,31 @@ class UserAdministrationServiceTest {
         assertEquals(1, users.calls);
     }
 
+    @Test void deleteRequiresPermissionBeforeLookupAndProtectsOwnAccountBeforeLookup() {
+        var users = new RecordingUsers();
+        var denied = assertThrows(AccessDeniedException.class,
+                () -> new UserAdministrationService(users, new RecordingAuth(false)).delete("missing"));
+        assertEquals("FORBIDDEN", denied.getMessage());
+        assertEquals(0, users.calls);
+
+        var self = assertThrows(OwnAccountProtectedException.class,
+                () -> new UserAdministrationService(users, new RecordingAuth(true)).delete(" anna "));
+        assertEquals("OWN_ACCOUNT_PROTECTED", self.getMessage());
+        assertEquals(0, users.calls);
+    }
+
+    @Test void deleteChecksExistenceBeforeCallingRepositoryAndDeletesExistingUser() {
+        var users = new RecordingUsers();
+        var service = new UserAdministrationService(users, new RecordingAuth(true));
+        assertEquals("USER_NOT_FOUND", assertThrows(NotFoundException.class, () -> service.delete("missing")).code());
+        assertEquals(List.of("find:missing"), users.events);
+
+        users.events.clear();
+        users.rows.add(new User("other", false));
+        service.delete(" OTHER ");
+        assertEquals(List.of("find:other", "delete:other"), users.events);
+    }
+
     @Test void validatesPasswordThenUpdatesAndRevokesInOrder() {
         var users = new RecordingUsers(); users.rows.add(new User("other", false));
         var service = new UserAdministrationService(users, new RecordingAuth(true));
