@@ -13,7 +13,7 @@ Etappe E2 liefert Mandanten und das Prüfschema (Kategorien, Prüfmerkmaltypen m
 | Rollenmodell klären (O3, O4, O10–O13) | erledigt, Auftraggeber 2026-12-06 |
 | Architektur-Spike Rollenvergabe gegen `security:1.0.0` | erledigt: `spike-rollenvergabe.md` |
 | Rückfrage an oopsecurity (Vergaberecht je Zielobjekt) | Entwurf: `anfrage-oopsecurity-delegation.md`; vom Auftraggeber an den Bibliotheks-Agenten abgesetzt, Antwort offen |
-| Projekt-Vorarbeiten aus der Retrospektive R1 (Code, Katalog, Vorlage, Rauchtest-Skript) | geplant, siehe `../R1-retrospektive-e0-e1/retrospektive.md` (Ergebnisse A1 bis A6); A1 bis A3 vor dem Story-Schnitt, A4 vor den fachlichen Stories |
+| Projekt-Vorarbeiten aus der Retrospektive R1 (Code, Katalog, Vorlage, Rauchtest-Skript) | A1 bis A3 und A5 umgesetzt (Katalog, Vorlage, Rauchtest-Skript, AGENTS.md), siehe `../R1-retrospektive-e0-e1/retrospektive.md`; A4 (Code-Vorarbeiten) vor den fachlichen Stories offen, A6 (Messung) läuft mit den E2-Stories |
 | Entscheidungen zum Spike (siehe unten) | offen |
 | Umfangsabgrenzung E2 (IN/OUT, Demo) | offen, folgt nach den Entscheidungen |
 | Story-Schnitt (Product Owner) | offen |

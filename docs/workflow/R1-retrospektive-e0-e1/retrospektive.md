@@ -1,6 +1,6 @@
 # Retrospektive R1 nach E0/E1: Meta-Ebene (Prozess, Agenten-Setup, Fallstudie)
 
-Stand: 2026-12-06. Status: Planung (Ergebnisse beschlossen, noch nicht umgesetzt).
+Stand: 2026-12-06. Status: Ergebnisse A1 bis A3, A5 und B1 bis B9 umgesetzt (siehe „Umsetzungsstand“); A4 und A6 laufen in E2.
 
 ## Gegenstand und Abgrenzung
 
@@ -66,6 +66,23 @@ Alle Änderungen auf einem **eigenen Zweig** des Setup-Repos, je Baustein ein Co
 4. Die Fallstudie des Freundes ist **informelles Feedback** und abgeschlossen. Ins Setup wandert nur, was in den bisherigen Bewertungen und Erkenntnissen (`fallstudie-fremdstand.md`) steht; eine laufende Rückmeldeschleife mit dem Freund ist nicht geplant. Neue externe Rückmeldungen würden nur auf ausdrückliche Anweisung des Auftraggebers in einer Retrospektive bewertet.
 5. Nach jeder Etappe prüft die Retrospektive, ob neue allgemeine Lehren ins Setup gehören; das Ergebnis steht im Etappenprotokoll, auch wenn nichts zu übernehmen ist.
 
+## Umsetzungsstand (2026-12-06)
+
+| Ergebnis | Stand | Beleg / Hinweis |
+|---|---|---|
+| A1 Standardkriterien-Katalog | umgesetzt | `docs/stories/standard-kriterien.md`: 10 Pflicht- und 3 weitere Kennungen; alle Testnamen per Skript im Quelltext verifiziert. **Beleg fehlt** bei fremdem Origin (S-CSRF), Dokumenttitel der E1-Seiten (S-FOKUS-SEITENWECHSEL) und Referenz-Löschen (S-LOESCHEN-REFERENZ, erst ab E2): Aufträge an die erste Story, die die Kennung nennt |
+| A2 Story-Vorlage | umgesetzt | `docs/stories/_vorlage.md`. **Abnahme „halb so lang wie US-1.4“ nicht erreicht:** Probe-Entwurf 81 Zeilen gegen 100 Zeilen (inkl. Verifikation), 9,2 gegen 13,9 KB (Verhältnis 0,66); keine Informationsverluste bei den Abweichungen. Die Kürzung muss bei Folgestories kommen; A2 wird an der ersten E2-Story gemessen (A6), nicht an US-1.4 |
+| A3 Rauchtest-Skript | umgesetzt | `scripts/smoke/` (14 Schritte, ohne Zusatzpakete). Lauf durch den Orchestrator gegen frischen Stack: 14/14 OK; Teilagent: 3 Läufe je 8,4 s. **Gegenprobe bestanden:** Variante 1 (Login-Felder bei `pending` deaktiviert) und Variante 2 (Fokusrückgabe in `useSubmit` entfernt) machen genau je einen Fokus-Schritt rot; unveränderte Kopie 14/14. Skript ist damit nicht tautologisch. Nicht abgedeckt: Server-/CSRF-Banner im Browser |
+| A4 Code-Vorarbeiten | **offen** | Laufen als Stories in E2 (Product-Owner-Schnitt), `vorarbeiten-aus-vergleich.md` |
+| A5 Projektregeln | umgesetzt | `AGENTS.md`: Auftragszuschnitt, Rauchtest-Aufruf und Gegenprobe, Katalog und Vorlage, Prozess-Retrospektive mit Ablageregel Projekt/Setup |
+| A6 Messung | läuft in E2 | Messblock in der Vorlage; Auswertung nach drei E2-Stories |
+| B1 bis B9 | im Setup-Repo **geändert, nicht committet** | `agent-setup` (Arbeitsbaum): neue Skills `browser-smoke-testing` und `process-retrospective`, Referenz `slim-story-template.md`, Ergänzungen in `agent-workflow-orchestration`, `story-breakdown-acceptance-criteria`, `architect`, `agile-manager`, `clean-code-guardian`, `product-owner`, `e2e-tester`, `frontend-developer`, Prompt `orchestrate`, README-Katalog. Prüfung: 0 Projekt-/Werkzeugnamen, Verweise aufgelöst, keine BOM/CR. Commit auf eigenem Zweig auf Anweisung |
+| `.opencode/` | neu abgeleitet (unversioniert) | Agenten-Inhalte und Skills aus dem Setup, lokales Frontmatter (`mode`, `temperature`, `permission`) unverändert; Befehl `orchestrate` mit B9 |
+
+**Entscheidungen bei der Umsetzung:**
+- Der Commit-Hash wird nicht in die Story nachgetragen (Amend verboten, Zusatzcommit unnötig); die Commit-Zeit liefert `git log`, der Hash steht im Etappenprotokoll.
+- Wie Setup und Projekt sich ergänzen: Das Setup enthält das Verfahren (Katalog-Aufbau, Vorlage in `references/`, Rauchtest-Regeln), das Projekt Katalog, Vorlage und Skript mit seinen Kennungen und Codes.
+- Auffälligkeiten aus E1, die der Katalog benennt und die der Product Owner beim E2-Schnitt entscheidet: Passwortfelder werden nach Serverfehlern uneinheitlich geleert (`ChangePasswordForm` immer, `LoginPage` nur nach falscher Anmeldung); die CSRF-Meldung ist vierfach einzeln abgebildet (Kandidat T-F1).
 ## Reihenfolge
 
 1. A1, A2 (Product Owner, Orchestrator) und A3 (Frontend-Entwickler oder Browser-Test-Rolle) parallel, da getrennte Dateien; danach A5.
