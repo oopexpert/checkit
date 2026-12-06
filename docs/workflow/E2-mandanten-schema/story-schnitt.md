@@ -1,0 +1,81 @@
+# E2 Story-Schnitt (Product Owner)
+
+Stand: 2026-12-06. Status: Vorschlag zur Abnahme durch Architekt und Agile Manager; **IDs sind fest**. Grundlage: `roadmap.md` (E2-Umfangsabgrenzung), `orchestration-summary.md`, `spike-rollenvergabe.md` Abschnitt 8, `altsystem-schema-modell.md` Abschnitt 3, `vorarbeiten-aus-vergleich.md`. Es entstehen noch keine Story-Dateien; Dateiname je Story: `US-2.<n>-<slug>.md`.
+
+## Legende
+
+- Größe: **klein** = Backend und Frontend in einem Auftrag, ca. ≤ 25 Minuten; **groß** = Backend, Frontend, Rauchtest getrennte Aufträge (je ≤ ca. 25 Minuten). Rolle: B = Backend, F = Frontend, B+F = gemeinsam (nur bei klein), „B, F, R“ = getrennte Aufträge inkl. Rauchtest.
+- Kennungen aus `standard-kriterien.md`. Paketkürzel (gelten vollständig, Abweichungen stehen später in der Story):
+  - **UI** = S-AUTH, S-CSRF, S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-SEITENWECHSEL, S-FOKUS-FEHLER, S-I18N, S-A11Y, S-SITZUNGSABLAUF
+  - **+NAME** = S-DOPPELTER-NAME; **+REF** = S-LOESCHEN-REFERENZ; **+NV** = S-NICHT-MEHR-VORHANDEN
+- Die ersten Stories je Muster (2.9 Mandant anlegen/Liste, 2.12 Zuordnung, 2.17 Kategorien) werden ausführlich geschrieben, die Folgestories schlank. S-LOESCHEN-REFERENZ hat noch „Beleg fehlt“; der erste Beleg kommt mit 2.26/2.27.
+
+## Stories
+
+| ID | Slug | Titel | Größe | Rolle | Abhängig von | Welle | Gilt |
+|---|---|---|---|---|---|---|---|
+| US-2.1 | routenrollen-csrf | T-B1 Typisierte Routenrollen, sicher per Vorgabe, zentrale CSRF-Prüfung | klein | B | – | 1 | S-AUTH, S-CSRF |
+| US-2.2 | formularbausteine | T-F1 Formularbausteine (Feld, Fokus auf ersten Fehler, Meldungsabbildung) | klein | F | – | 1 | S-FOKUS-FEHLER, S-I18N, S-A11Y |
+| US-2.3 | rueckkehrziel | T-F2 Strengeres Rückkehrziel nach Anmeldung | klein | F | – | 1 | S-AUTH |
+| US-2.4 | json-lesen-feldmapping | T-B2 JSON-Lesen zentral und streng + T-B4 Feldmapping im Übersetzer | klein | B | 2.1 | 2 | S-FEHLER-SERVER |
+| US-2.5 | layout-routen | T-F3 Layout-Routen (angemeldet, Benutzerverwaltung) | klein | F | 2.2, 2.3 | 2 | S-AUTH, S-FOKUS-SEITENWECHSEL |
+| US-2.6 | session-token | T-B3 `SessionToken` als Wertobjekt mit maskiertem `toString` | klein | B | 2.1, 2.4 | 3 | S-SITZUNGSABLAUF |
+| US-2.7 | rechte-bootstrap | Rollen Prüfer/Manager, Rechte, Freigaben, Obergrenze `grantable(Manager, Mandant) = {Prüfer}`, idempotent, Vertragstest | groß | B | 2.1 | 3 | S-AUTH |
+| US-2.8 | benutzerverzeichnis | Benutzerverzeichnis der Anwendung (Anmeldename, Benutzerbezug; Kompensation, Bestand, technische Konten ausgeblendet) | groß | B | 2.6 | 4 | S-AUTH, S-CSRF |
+| US-2.9 | mandant-anlegen-liste | Mandant anlegen und auflisten (Administrator), Mandant als gesichertes Objekt; **Muster, ausführlich** | groß | B, F, R | 2.2, 2.5, 2.7 | 4 | UI, +NAME |
+| US-2.10 | vergabe-protokoll | Vergabe-Protokoll (Zuordnung, Entzug, Ablehnung; nur Backend, keine Einsicht) | klein | B | 2.7 | 4 | S-AUTH |
+| US-2.11 | mandant-umbenennen | Mandant umbenennen | klein | B+F | 2.9 | 5 | UI, +NAME, +NV |
+| US-2.12 | manager-zuordnen | Manager einem Mandanten zuordnen, Liste der Manager (Administrator); **Muster Zuordnung, ausführlich** | groß | B, F, R | 2.8, 2.9, 2.10 | 5 | UI, +NV |
+| US-2.13 | manager-entziehen | Manager entziehen | klein | B+F | 2.12 | 6 | UI, +NV |
+| US-2.14 | meine-mandanten | Meine Mandanten und Mandantenkontext (Manager/Prüfer); fremde Mandanten wirken „nicht vorhanden“ | groß | B, F, R | 2.5, 2.12 | 6 | UI, +NV |
+| US-2.15 | pruefer-zuordnen | Prüfer zuordnen, Liste der Prüfer (Manager); nur Rolle Prüfer, Protokoll | groß | B, F, R | 2.8, 2.10, 2.14 | 7 | UI, +NV |
+| US-2.16 | pruefer-entziehen | Prüfer entziehen | klein | B+F | 2.15 | 8 | UI, +NV |
+| US-2.17 | kategorien-anlegen-liste | Kategorien anlegen und auflisten (Schema je Mandant); **Muster Schema-Pflege, ausführlich** | groß | B, F, R | 2.14 | 7 | UI, +NAME |
+| US-2.18 | kategorie-umbenennen | Kategorie umbenennen | klein | B+F | 2.17 | 8 | UI, +NAME, +NV |
+| US-2.19 | pruefmerkmaltypen-anlegen-liste | Prüfmerkmaltypen mit Einheit anlegen und auflisten | klein | B+F | 2.17 | 8 | UI, +NAME |
+| US-2.20 | pruefmerkmaltyp-aendern | Prüfmerkmaltyp umbenennen, Einheit ändern | klein | B+F | 2.19 | 9 | UI, +NAME, +NV |
+| US-2.21 | pruefobjekte-anlegen-liste | Prüfobjekte (genau einer Kategorie) anlegen und auflisten | klein | B+F | 2.17 | 9 | UI, +NAME |
+| US-2.22 | pruefobjekt-umbenennen | Prüfobjekt umbenennen (Kategorie bleibt) | klein | B+F | 2.21 | 10 | UI, +NAME, +NV |
+| US-2.23 | zuordnung-gewichtung | Prüfmerkmaltyp einer Kategorie zuordnen, Gewichtung 1 bis 10 setzen/ändern, auflisten | groß | B, F, R | 2.17, 2.19 | 9 | UI, +NV |
+| US-2.24 | pruefmerkmale | Prüfmerkmale eines Prüfobjekts: anlegen, optionaler Maximalwert (ganzzahlig ≥ 1) ändern, entfernen | groß | B, F, R | 2.21, 2.23 | 10 | UI, +NV |
+| US-2.25 | zuordnung-entfernen | Zuordnung Typ–Kategorie entfernen (blockiert durch Prüfmerkmale; Objekte benannt) | klein | B+F | 2.24 | 11 | UI, +REF, +NV |
+| US-2.26 | pruefobjekt-loeschen | Prüfobjekt löschen (Fachkaskade auf seine Prüfmerkmale, mit Bestätigung); **erster Beleg Löschmuster** | klein | B+F | 2.24 | 11 | UI, +REF, +NV |
+| US-2.27 | kategorie-loeschen | Kategorie löschen (blockiert durch Prüfobjekte; Zuordnungen werden mitgelöscht) | klein | B+F | 2.25, 2.26 | 12 | UI, +REF, +NV |
+| US-2.28 | pruefmerkmaltyp-loeschen | Prüfmerkmaltyp löschen (blockiert durch Zuordnungen; Kategorien benannt) | klein | B+F | 2.25 | 12 | UI, +REF, +NV |
+| US-2.29 | mandant-loeschen | Mandant löschen nur wenn leer (Administrator); Zuordnungen werden aufgeräumt | klein | B+F | 2.13, 2.16, 2.27, 2.28 | 13 | UI, +REF, +NV |
+| US-2.30 | rauchtest-demo-e2 | Rauchtest-Abschnitt und README-Demo E2 (Demo-Skizze der Roadmap, Gegenprobe) | klein | R (+ Doku) | alle | 14 | – |
+
+Anzahl: **30 Stories** (6 Enabler, 24 fachlich; 9 groß, 21 klein).
+
+## Wellen (parallelisierbare Gruppen)
+
+W1: 2.1 ∥ 2.2 ∥ 2.3 · W2: 2.4 ∥ 2.5 · W3: 2.6 ∥ 2.7 · W4: 2.8 ∥ 2.9 ∥ 2.10 · W5: 2.11 ∥ 2.12 · W6: 2.13 ∥ 2.14 · W7: 2.15 ∥ 2.17 · W8: 2.16 ∥ 2.18 ∥ 2.19 · W9: 2.20 ∥ 2.21 ∥ 2.23 · W10: 2.22 ∥ 2.24 · W11: 2.25 ∥ 2.26 · W12: 2.27 ∥ 2.28 · W13: 2.29 · W14: 2.30.
+Konfliktstellen innerhalb einer Welle: Sprachdatei, Routen, Flyway-Versionsnummern (siehe Fragen), Controller der Benutzerverwaltung (2.6/2.8).
+**Kritische Reihenfolge:** 2.1 → 2.4 → 2.6 → 2.8 → 2.12 → 2.14 → 2.17 → 2.19 → 2.23 → 2.24 → 2.26 → 2.27 → 2.29 → 2.30 (14 Schritte); 2.7, 2.10 und 2.2/2.3/2.5 laufen daneben.
+
+## Begründung
+
+1. Enabler zuerst, weil E2 viele Routen und Formulare bringt (Vorarbeiten A4); 2.6 (Sicherheitskontext) vor allen fachlichen Backend-Stories, damit nur einmal angefasst wird.
+2. Rechte-Bootstrap und Mandant getrennt (2.7/2.9): Bootstrap ist unabhängig prüfbar (Vertragstest, Idempotenz, fail-open-Absicherung) und blockiert keine UI.
+3. Je Entität zwei bis drei Stories (Anlegen+Liste, Ändern, Löschen); Löschen mit Abhängigkeit steht hinter den Stories, die die abhängigen Daten erst erzeugen, weil sonst die Blockade nicht prüfbar ist (daher 2.25 bis 2.29 gesammelt hinten).
+4. Mandant löschen kommt zuletzt: „leer“ ist erst prüfbar, wenn alle Schema-Inhalte existieren; Rechte-Zuordnungen von Managern/Prüfern blockieren nicht (sonst sperrt der Administrator sich selbst aus, er hat kein Prüferrecht).
+5. Manager- und Prüfer-Zuordnung stehen vor dem Schema, weil nur der Manager Fachdaten pflegt (Rollenmodell); der Mandantenkontext (2.14) ist Zugangsweg für alle späteren Schema-Seiten.
+6. Eine Story je Muster ausführlich (2.9, 2.12, 2.17), alle Folgestories schlank mit Kennungen; Migration je Story nur für ihre Tabellen.
+
+## Annahmen des Product Owners (korrigierbar)
+
+- Ein Prüfobjekt ändert seine Kategorie nach dem Anlegen nicht (sonst würden Prüfmerkmale ungültig); der Weg ist löschen und neu anlegen.
+- Ein Mandant darf vorübergehend ohne Manager sein; der Administrator ordnet neu zu.
+- Ein Manager, der durch Vererbung ebenfalls Prüfer ist, steht in der Prüferliste mit Hinweis „über Rolle Manager“ und ist dort nicht entziehbar.
+- Der Administrator sieht keine Schema-Daten (kein Fachrecht); Ablehnungen durch die Anwendungsregeln erscheinen als verständliche Meldung.
+
+## Fragen an @architect (max. 8)
+
+1. Wann entsteht die Schema-Zeile je Mandant (mit 2.9 oder erst mit 2.17)? Wirkt auf den Tabellenschnitt der Migrationen.
+2. Flyway-Versionsnummern bei parallelen Stories: feste Vorabvergabe je Story (V2 Mandant, V3 Verzeichnis, V4 Protokoll …) oder Reihenfolge nur seriell?
+3. Mandantenadresse und Navigation: Wie identifiziert die Adresse den Mandanten, ohne technische IDs in der Oberfläche? Ist „Mandant → Prüfer, Kategorien, Prüfmerkmaltypen, Prüfobjekte“ in höchstens zwei Ebenen darstellbar?
+4. Rechte beim Löschen eines Mandanten (2.29): Kann die Bibliothek alle Zuordnungen am Objekt kompakt entfernen, und wie wird bei Teilausfall kompensiert?
+5. Benutzerverzeichnis (2.8): Bestand und Seed-Administrator, Kompensation, Suche-Endpunkt für 2.12/2.15; verträgt sich 2.8 mit 2.6 (beide Benutzer-Controller), oder soll 2.6 strikt davor?
+6. Bootstrap (2.7): Idempotenz beim Neustart und Reihenfolge Mandant anlegen → gesichertes Objekt registrieren → Rechte; Fehlerfall zwischen Datenbank und Bibliothek (Kompensation)?
+7. Wettlauf und Versionsprüfung bei Umbenennen und Löschen: einheitlicher Fehlercode und Meldung (Katalog S-NICHT-MEHR-VORHANDEN erweitern?).
+8. Paralleles Frontend: Aufteilung von Sprachdatei und Routen je Fachbereich (2.5 so zuschneiden, dass je Feature eine eigene Datei entsteht?).

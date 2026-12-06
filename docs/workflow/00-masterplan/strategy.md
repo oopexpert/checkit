@@ -127,7 +127,7 @@ Je Etappe zählt das ausprobierbare Ergebnis (Demo-Anleitung in `roadmap.md`). P
 | O3 | ~~Wie wird der Zugriff in E2–E5 bis zur Rollenabbildung in E6 geregelt?~~ **Entschieden (2026-12-06):** Das Rollenmodell steht fachlich fest (siehe „Rollenmodell“); die Mandantenrollen werden ab E2 gebraucht und nicht erst in E6 | erledigt |
 | O4 | ~~Dürfen Benutzer mehreren Mandanten mit unterschiedlichen Rollen angehören?~~ **Entschieden (2026-12-06):** Ja, keine Ausschlüsse; die höhere Instanz entscheidet über die Rollenvergabe (siehe O10–O13) | erledigt |
 | O5 | Soll ein Prüfer Prüfungen nachträglich ändern/löschen dürfen, und wer darf abgeschlossene Prüfungen korrigieren? | vor E4 |
-| O6 | Bedeutung und Berechnungsvorschrift von Gewichtung/Maximalwert/Ad-hoc-Maximalwert für die Auswertung (Ergebnisformel) | vor E4/E5 |
+| O6 | ~~Bedeutung und Berechnungsvorschrift von Gewichtung/Maximalwert/Ad-hoc-Maximalwert~~ **Geklärt für E2 (2026-12-06):** Altsystem ausgewertet (`docs/workflow/E2-mandanten-schema/altsystem-schema-modell.md`); für E2 zählen nur Stammdaten (Gewichtung ganzzahlig 1 bis 10, Maximalwert ganzzahlig ≥ 1, optional, als Vorbelegung des Ad-hoc-Maximalwerts). Die **Ergebnisformel** (Q-Index; fehlende Bewertungen im Altsystem als erfüllt gezählt) bleibt offen | Formel vor E4/E5
 | O7 | Selbstregistrierung/Passwort-vergessen nötig oder nur Administrator-getriebene Benutzeranlage? (Annahme: nur Administrator) | vor E1 |
 | O8 | Zusätzliche UI-Sprachen jenseits Deutsch (z. B. Englisch) in welcher Etappe? | vor E7 |
 | O9 | Soll das Prüfschema-Abgleichen (einseitig) auch bestehende Prüfprofile/Prüfungen beeinflussen dürfen? | vor E6 |

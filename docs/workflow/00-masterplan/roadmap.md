@@ -75,10 +75,34 @@ Demo-Anleitung (Skizze): `docker compose up` → mit Start-Administrator anmelde
 
 Erfolgssignal: Tests belegen, dass der Sicherheitskontext je Anfrage gebunden und danach gelöst wird (keine Übernahme zwischen Anfragen), und dass Änderungen ohne gültigen CSRF-Nachweis abgelehnt werden.
 
+## E2 Mandanten & Schema-Stammdaten – Umfangsabgrenzung
+
+Ziel: Der Administrator legt Mandanten an und ernennt Manager; der Manager pflegt das Prüfschema seines Mandanten und ordnet Prüfer zu. Fachliche Grundlage: `docs/workflow/E2-mandanten-schema/altsystem-schema-modell.md`, Rollenmodell in `strategy.md`, Mechanik in `spike-rollenvergabe.md` (Variante C, `security:1.1.0`).
+
+IN
+- Mandanten (Administrator): anlegen, umbenennen, auflisten, löschen nur wenn leer (Name 1 bis 100 Zeichen, eindeutig, Groß-/Kleinschreibung unbeachtet); Mandant ist gesichertes Objekt der Bibliothek.
+- Manager je Mandant (Administrator): zuordnen und entziehen; mehrere Manager je Mandant; Administrator wird nicht sein eigener Manager (Fachregel). Benutzerverzeichnis der Anwendung für die Auswahl.
+- Prüfer je Mandant (Manager): zuordnen und entziehen (nur Rolle Prüfer, Obergrenze in der Bibliothek); Vergabe-Protokoll in der Anwendung.
+- Prüfschema je Mandant (Manager): Kategorien, Prüfmerkmaltypen (mit Einheit), Prüfobjekte (genau einer Kategorie), Zuordnung Prüfmerkmaltyp zu Kategorie mit Gewichtung (ganzzahlig 1 bis 10), Prüfmerkmale mit optionalem Maximalwert (ganzzahlig ≥ 1); Ein Prüfschema je Mandant genügt für E2.
+- Namen eindeutig je Elternobjekt, verständliche Feldfehler, Löschen nur ohne abhängige Daten mit Nennung der blockierenden Objekte (Referenzintegrität).
+- Mandantengrenze: Fachrouten prüfen das Recht über die Bibliothek; fremde Mandanten wirken wie „nicht vorhanden“.
+- Vorarbeiten aus der Retrospektive R1 (A4) vor den fachlichen Stories.
+
+OUT
+- Prüfprofile, Qualitätsmerkmale (E3); Prüfungen, Bewertungen (E4); Auswertung, Ergebnisformel, Excel (E5, O1, O6-Formel).
+- Schema kopieren und abgleichen, mehrere Schemata je Mandant (E6, O9).
+- Oberfläche zur Einsicht des Vergabe-Protokolls; Benutzer anlegen durch Manager (O11: nur Administrator).
+- Ausnahmen je Prüfobjekt von Typen seiner Kategorie (eigene Kategorie anlegen).
+
+Demo-Skizze: Als Administrator Mandant „Klinik Nord“ anlegen, Benutzer „anna“ zum Manager machen → als anna anmelden, Kategorie „Sanitär“, Prüfmerkmaltyp „Sauberkeit“ (Einheit „Stück“), Prüfobjekt „WC“, Gewichtung und Maximalwert setzen → doppelter Name und Löschen mit Abhängigkeit zeigen verständliche Fehler → Prüfer „ben“ zuordnen → als Administrator die Fachdaten nicht sehen (keine Berechtigung) → Manager kann keinen weiteren Manager ernennen.
+
+Erfolgssignal: Tests belegen Mandantengrenze und Hierarchie (Manager vergibt nur Prüfer, nur auf seinem Mandanten, Administrator ohne Fachdatenrecht); Rauchtest deckt die Demo ab.
+
+Arbeitsannahmen (Orchestrator auf Basis der Empfehlungen des Architekten, vom Auftraggeber nicht gesondert bestätigt, korrigierbar): Gewichtung 1 bis 10; Maximalwert ganzzahlig und optional (Vorbelegung); Mandant nur löschbar, wenn leer; Prüfobjekt ohne Ausnahmen je Typ.
 ## Offene Punkte, die vor der jeweiligen Etappe zu klären sind
 
 - Vor E1: O7 (Selbstregistrierung/Passwort-vergessen).
-- Vor E2: O3, O10–O13 (alle entschieden, siehe `strategy.md`, Rollenmodell). Offen bleibt der technische Spike zur Rollenvergabe durch Manager (Architekt).
+- Vor E2: O3, O10–O13 entschieden; Spike erledigt (Variante C, `security:1.1.0`); O6 für Stammdaten geklärt (Formel bleibt offen bis E4/E5).
 - Vor E4: O2, O5, O6.
 - Vor E5: O1, O6.
 - Vor E6: O9 (O4 entschieden).
