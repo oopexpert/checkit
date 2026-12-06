@@ -23,7 +23,7 @@ Grundlage: `strategy.md` (Kontext, Domänengrenzen, Glossar) und `AGENTS.md` (Zi
 | **E6 Rollen je Mandant & Schema-Pflege** | Manager/Prüfer je Mandant; Schema kopieren/abgleichen | Benutzer erhalten Manager-/Prüferrechte pro Mandant; Schema kopieren und einseitig abgleichen | Prüfer sieht/ändert nur, was erlaubt ist; Mandantengrenze zeigbar; Schema kopieren → Quelle ändern → abgleichen | E1–E5; O4, O9 geklärt |
 | **E7 Härtung & Packaging** | Betriebsreife | Reproduzierbarer Build/Start, dokumentierte Konfiguration, Fehler-/Lastgrenzen geprüft, weitere Sprachen (falls beschlossen) | Frischer Checkout → dokumentierte Schritte → System läuft; Sicherheits-/Regressionscheck | E0–E6 |
 
-Hinweis zur Reihenfolge: E6 kommt bewusst nach den Fachfunktionen, damit die Zugriffsregeln an realen Abläufen entworfen werden. Bis dahin gilt eine vorläufige Zugriffsregel (offene Entscheidung O3 in `strategy.md`, vor E2 zu klären). Die Mandantengrenze ist ab E2 als Zugriffsgrenze mitzudenken, damit E6 keinen Umbau erzwingt.
+Hinweis zur Reihenfolge: Das Rollenmodell steht seit 2026-12-06 fest (`strategy.md`, Abschnitt „Rollenmodell“): Der Administrator legt Mandanten an und verwaltet Benutzer und Manager, Fachdaten pflegt erst der Manager je Mandant (Rolle Manager enthält Rolle Prüfer). Deshalb wandert die Zuordnung „Manager zu Mandant“ von E6 nach E2; E6 behält Prüfer-Zuordnung, Schema kopieren/abgleichen und die Feinheiten. Die Mandantengrenze ist ab E2 die Zugriffsgrenze.
 
 ## E0 Fundament – Umfangsabgrenzung
 

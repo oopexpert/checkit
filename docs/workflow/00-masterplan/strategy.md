@@ -98,7 +98,7 @@ Je Etappe zählt das ausprobierbare Ergebnis (Demo-Anleitung in `roadmap.md`). P
 ## 8. Annahmen
 
 - A1: Das Altsystem ist fachliche Referenz, aber nicht bindend; Abweichungen werden bewusst entschieden und dokumentiert.
-- A2: Rollen Administrator/Manager/Prüfer sind ausreichend; Manager/Prüfer gelten je Mandant, Administrator systemweit.
+- A2: Rollen Administrator/Manager/Prüfer sind ausreichend; Manager/Prüfer gelten je Mandant, Administrator systemweit. Rollenzuschnitt siehe Abschnitt „Rollenmodell (Entscheidung des Auftraggebers)“.
 - A3: Ein Benutzer kann mehreren Mandanten angehören (ggf. mit unterschiedlicher Rolle).
 - A4: oopsecurity 1.0.0 deckt Benutzer-, Rollen-, Berechtigungs- und Sitzungsbedarf ab, ohne dass die Bibliothek erweitert werden muss.
 - A5: Prüfungen werden online erfasst (Netzverbindung vor Ort vorhanden).
@@ -116,7 +116,7 @@ Je Etappe zählt das ausprobierbare Ergebnis (Demo-Anleitung in `roadmap.md`). P
 | R6 | Fachliche Berechnung (fehlende Bewertungen, Gewichtung) wird anders als im Altsystem verstanden | Falsche Auswertungen | Altsystem gezielt bei der jeweiligen Story als Referenz lesen; Beispiele mit Auftraggeber abnehmen |
 | R7 | Mobile Bedienung wird erst spät erprobt | Teure Nacharbeit an E4 | Mobil-first-Standards ab E2 in allen Masken; frühe Demo auf echtem Gerät |
 | R8 | Umfang der Excel-Berichte unklar | Aufwand in E5 | Berichtsumfang vor E5 mit Auftraggeber festlegen |
-| R9 | Mandanten-Rollenmodell (Abbildung auf Security-Permissions) erst in E6 | Spätes Umbauen der Zugriffsprüfung | Mandant von Anfang an als Zugriffsgrenze denken; in E1/E2 vorbereitende Entscheidung (siehe O3) |
+| R9 | Mandanten-Rollenmodell (Abbildung auf Security-Permissions) war für E6 vorgesehen | Zugriffsprüfung der Schema-Stammdaten hängt davon ab | **Entschieden:** Manager-Zuordnung je Mandant kommt mit E2; E6 verengt sich (siehe Roadmap) |
 
 ## 10. Offene Entscheidungen
 
@@ -124,7 +124,7 @@ Je Etappe zählt das ausprobierbare Ergebnis (Demo-Anleitung in `roadmap.md`). P
 |---|---|---|
 | O1 | Genaue Berichtsinhalte und -layout der Excel-Exporte (Altberichte als Vorlage?) | vor E5 |
 | O2 | Offline-Fähigkeit für Prüfer erforderlich? (Annahme: nein) | vor E4 |
-| O3 | Wie wird der Zugriff in E2–E5 bis zur Rollenabbildung in E6 geregelt (z. B. nur Administrator/angemeldeter Benutzer mit vorläufiger Regel)? | vor E2 |
+| O3 | ~~Wie wird der Zugriff in E2–E5 bis zur Rollenabbildung in E6 geregelt?~~ **Entschieden (2026-12-06):** Das Rollenmodell steht fachlich fest (siehe „Rollenmodell“); die Mandantenrollen werden ab E2 gebraucht und nicht erst in E6 | erledigt |
 | O4 | Dürfen Benutzer mehreren Mandanten mit unterschiedlichen Rollen angehören? (Annahme: ja) | vor E6 |
 | O5 | Soll ein Prüfer Prüfungen nachträglich ändern/löschen dürfen, und wer darf abgeschlossene Prüfungen korrigieren? | vor E4 |
 | O6 | Bedeutung und Berechnungsvorschrift von Gewichtung/Maximalwert/Ad-hoc-Maximalwert für die Auswertung (Ergebnisformel) | vor E4/E5 |
@@ -173,3 +173,17 @@ Hinweise:
 - UI-Wort „Prüfung" = `Check`; das Verb „prüfen" im Code nicht mit `Check` verwechseln (Validierung heißt `validate`/`FieldError`).
 - Rollenbezeichnung im Code: `Inspector` für „Prüfer" (Altsystemname „Pruefer"); Abweichung ist bewusst, da Code-Bezeichner Englisch sind. Falls der Auftraggeber `Checker` bevorzugt, hier entscheiden und festschreiben.
 - Technische IDs werden in der UI nie angezeigt (siehe UI/UX-Standards).
+
+## Rollenmodell (Entscheidung des Auftraggebers, 2026-12-06)
+
+Das Altsystem gab dem Administrator Sicht auf alle Mandanten und deren Profile. Für den Neuaufbau gilt bewusst ein engerer Zuschnitt:
+
+| Rolle | Gilt | Darf |
+|---|---|---|
+| Administrator | systemweit | Mandanten anlegen, Benutzer verwalten, Manager verwalten (Manager einem Mandanten zuordnen). Keine Fachdaten eines Mandanten (Schemata, Profile, Prüfungen). |
+| Manager | je Mandant | Innerhalb seines Mandanten grundsätzlich alles: Schemata, Profile, Prüfungen, Auswertung. |
+| Prüfer | je Mandant | Prüfungen durchführen. |
+
+**Komposition:** Die Rolle Manager enthält die Rolle Prüfer. Ein Manager kann deshalb ebenfalls Prüfungen durchführen, ohne dass ihm die Prüferrolle zusätzlich zugewiesen wird. In oopsecurity wird das als Rolle aus Rolle abgebildet (Rolle „Manager“ enthält Rolle „Prüfer“); keine eigene Rechtelogik daneben.
+
+Folgen für den Plan: Weil der Administrator keine Fachdaten pflegt, braucht schon E2 (Schema-Stammdaten) die Zuordnung eines Managers zu einem Mandanten. Offene Fragen dazu stehen in der Roadmap.
