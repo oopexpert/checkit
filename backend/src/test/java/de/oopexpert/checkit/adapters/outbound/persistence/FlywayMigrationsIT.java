@@ -23,6 +23,7 @@ class FlywayMigrationsIT {
     private static final String V1 = "1:app metadata:true";
     private static final String V2 = "2:authority ref:true";
     private static final String V4 = "4:client:true";
+    private static final String V5 = "5:assignment log:true";
 
     @Test
     void firstStartAppliesV1AndSecondStartAppliesNothing() throws SQLException {
@@ -30,15 +31,16 @@ class FlywayMigrationsIT {
         assertEquals(List.of(), publicTables(database));
 
         try (TestApplication first = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4), history(database));
+            assertEquals(List.of(V1, V2, V4, V5), history(database));
             assertEquals(List.of("schema.origin=checkit"), metadata(database));
         }
 
         try (TestApplication second = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4), history(database), "Migrationen werden nicht erneut angewandt");
+            assertEquals(List.of(V1, V2, V4, V5), history(database), "Migrationen werden nicht erneut angewandt");
             assertEquals(List.of("schema.origin=checkit"), metadata(database), "keine doppelte Zeile");
         }
-        assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "authority_ref", "client", "check_schema", "flyway_schema_history", "sec_users", "sec_schema_version")));
+        assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "authority_ref", "client", "check_schema",
+                "assignment_log", "flyway_schema_history", "sec_users", "sec_schema_version")));
     }
 
     private static java.util.Map<String, String> settings(TestDatabase database) {

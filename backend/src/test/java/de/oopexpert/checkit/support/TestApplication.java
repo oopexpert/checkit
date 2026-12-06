@@ -1,11 +1,13 @@
 package de.oopexpert.checkit.support;
 
 import de.oopexpert.checkit.bootstrap.ApplicationRoot;
+import de.oopexpert.checkit.adapters.inbound.http.HttpServer;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.oopdi.OOPDI;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
 
 /**
  * Startet die Anwendung im Profil {@code prod} wie {@code Main}, aber mit Testkonfiguration (Systemeigenschaften, HTTP auf
@@ -66,6 +68,10 @@ public class TestApplication implements AutoCloseable {
 
     public ClientAccessPort clientAccess() {
         return container.getInstance(ClientAccessPort.class);
+    }
+
+    public List<String> registeredRoutes() {
+        return container.getInstance(HttpServer.class).registeredRoutes();
     }
 
     @Override

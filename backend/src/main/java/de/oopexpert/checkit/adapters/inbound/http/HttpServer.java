@@ -5,6 +5,7 @@ import de.oopexpert.checkit.adapters.shared.StartupException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;
+import java.util.List;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,6 +67,13 @@ public class HttpServer {
     /** Tatsaechlicher Port (relevant bei Port 0 in Tests). */
     public int port() {
         return app.port();
+    }
+
+    /** Registrierte HTTP-Endpunkte fuer belastbare Routeninventar-Pruefungen. */
+    public List<String> registeredRoutes() {
+        return app.unsafe.internalRouter.allHttpHandlers().stream()
+                .map(route -> route.endpoint.method.name() + " " + route.endpoint.path)
+                .toList();
     }
 
     public void stop() {

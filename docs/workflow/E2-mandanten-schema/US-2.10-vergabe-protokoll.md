@@ -1,6 +1,6 @@
 # US-2.10: Vergabe-Protokoll (Zuordnung, Entzug, Ablehnung)
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema
 - **Priorität:** Should – die Bibliothek protokolliert keine Verweigerungen; die fachliche Nachvollziehbarkeit von Manager- und Prüferzuordnung braucht ein eigenes Protokoll.
 - **Abhängigkeiten:** US-2.7
@@ -33,13 +33,15 @@ Als Administrator möchte ich, dass jede Zuordnung, jeder Entzug und jede abgele
 
 | Kriterium | Test (Name) | Ergebnis |
 |---|---|---|
-| S-AUTH | `RouteInventoryIT.noRouteDeliversAssignmentLog` (alle Routen listen, kein Zugriff auf Protokoll) | |
-| AC1 | `AssignmentLogServiceTest.recordsSuccessDeniedAndFailedWithAllFields` | |
-| AC2 | `AssignmentLogRepositoryIT.entrySurvivesClientAndUserDeletion` | |
-| AC3 | `ArchitectureTest` (Port nur Einfügen); `RouteInventoryIT.noRouteDeliversAssignmentLog` | |
-| AC4 | `AssignmentLogServiceTest.entryHoldsNoSecrets`; `AssignmentLogRepositoryIT.storesOnlyDocumentedColumns` | |
-| AC5 | `AssignmentLogServiceTest.writeFailureIsLoggedAndDoesNotChangeOutcome` | |
-| AC6 | `AssignmentLogRepositoryIT.rejectsUnknownRoleActionOutcome` (SQLSTATE `23514`); `MigrationRulesTest` | |
+| S-AUTH | `RouteInventoryIT.noRouteDeliversAssignmentLog` (alle tatsächlich registrierten Routen, kein Zugriff auf Protokoll) | grün |
+| AC1 | `AssignmentLogServiceTest.recordsSuccessDeniedAndFailedWithAllFields` | grün |
+| AC2 | `AssignmentLogRepositoryIT.entrySurvivesClientAndUserDeletion` | grün |
+| AC3 | `ArchitectureTest` (Port nur Einfügen); `RouteInventoryIT.noRouteDeliversAssignmentLog` | grün |
+| AC4 | `AssignmentLogServiceTest.entryHoldsNoSecrets`; `AssignmentLogRepositoryIT.storesOnlyDocumentedColumns` | grün |
+| AC5 | `AssignmentLogServiceTest.writeFailureIsLoggedAndDoesNotChangeOutcome` (Gegenprobe Fehlerbehandlung entfernt: rot) | grün |
+| AC6 | `AssignmentLogRepositoryIT.rejectsUnknownRoleActionOutcome` (SQLSTATE `23514`; Gegenprobe Check entfernt: rot); `MigrationRulesTest`; `FlywayMigrationsIT` | grün |
+
+Backend gesamt: 188 Tests, 0 Fehler, 1 begründeter Skip (mit Docker).
 
 ## Annahmen und offene Fragen
 
@@ -51,14 +53,16 @@ Als Administrator möchte ich, dass jede Zuordnung, jeder Entzug und jede abgele
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 15:30 | Aus Entscheidung 3 der Zusammenfassung und `design.md` Abschnitt 2.2 |
+| In Arbeit | 2026-12-06 20:50 | Beginn Backend-Auftrag |
+| Done | siehe `git log` | Kein Review (kein Sicherheitsvertrag, nur Einfügen ohne Route); Gegenproben vom Entwickler ausgeführt |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn) | – |
-| Zeilen der Story-Datei | – |
-| Eigene AC | – |
-| Standardkriterien | – |
-| Agentenübergaben | – |
+| Zeit bis Commit (Commit − Beginn) | ca. 25 Minuten (Beginn 20:50, Commit siehe Etappenprotokoll) |
+| Zeilen der Story-Datei | ca. 70 |
+| Eigene AC | 6 |
+| Standardkriterien | 1 |
+| Agentenübergaben | 1 |
 | Im Browser gefundene Mängel | n. p. (Backend) |
