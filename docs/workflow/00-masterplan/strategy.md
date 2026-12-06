@@ -187,3 +187,14 @@ Das Altsystem gab dem Administrator Sicht auf alle Mandanten und deren Profile. 
 **Komposition:** Die Rolle Manager enthält die Rolle Prüfer. Ein Manager kann deshalb ebenfalls Prüfungen durchführen, ohne dass ihm die Prüferrolle zusätzlich zugewiesen wird. In oopsecurity wird das als Rolle aus Rolle abgebildet (Rolle „Manager“ enthält Rolle „Prüfer“); keine eigene Rechtelogik daneben.
 
 Folgen für den Plan: Weil der Administrator keine Fachdaten pflegt, braucht schon E2 (Schema-Stammdaten) die Zuordnung eines Managers zu einem Mandanten. Offene Fragen dazu stehen in der Roadmap.
+
+### Offene Fragen zum Rollenmodell (vor der Planung von E2 zu klären)
+
+| Nr. | Frage | Arbeitsannahme bis zur Antwort |
+|---|---|---|
+| O10 | Wer weist Prüfer einem Mandanten zu? | Der Manager des Mandanten (er enthält die Prüferrolle, die Bibliothek verbietet Rechteausweitung). Administrator darf es ggf. zusätzlich – offen. |
+| O11 | Wer legt Benutzer an? | Nur der Administrator (wie in E1), auch Prüfer und Manager. Alternative: Manager legt Prüfer seines Mandanten an. |
+| O12 | Darf ein Benutzer bei Mandant A Manager und bei Mandant B Prüfer sein? (entspricht O4) | Ja |
+| O13 | Darf ein Mandant mehrere Manager haben? | Ja |
+
+Technisch für den Architekten zu klären: Kann ein Manager (kein Bibliotheks-Administrator) die Prüferrolle auf seinem Mandanten vergeben, oder braucht er dafür ein zusätzliches Recht auf Systemebene (`SecuritySystem`)? Ein Spike gegen `security:1.0.0` klärt das, bevor Stories für E2 geschrieben werden.
