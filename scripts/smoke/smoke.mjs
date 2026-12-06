@@ -1,0 +1,373 @@
+#!/usr/bin/env node
+// E1-Browserreise mit echten Mausereignissen ueber Chrome DevTools Protocol.
+import { spawn } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+
+const args = process.argv.slice(2)
+function argument(name) {
+  const index = args.indexOf(name)
+  return index < 0 ? undefined : args[index + 1]
+}
+const positional = args.find((value) => !value.startsWith('--'))
+const baseUrl = (argument('--base-url') ?? positional ?? process.env.BASE_URL ?? 'http://127.0.0.1:18081').replace(/\/$/, '')
+const startPassword = process.env.SMOKE_ADMIN_START_PASSWORD
+const newPassword = process.env.SMOKE_ADMIN_NEW_PASSWORD ?? `Sm-${randomBytes(24).toString('base64url')}!`
+const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
+
+if (!startPassword) {
+  console.error('FAIL Konfiguration: SMOKE_ADMIN_START_PASSWORD ist erforderlich (Wert nicht ausgeben).')
+  process.exit(2)
+}
+
+function findChrome() {
+  const override = argument('--chrome') ?? process.env.CHROME_PATH
+  if (override) return override
+  const candidates = process.platform === 'win32'
+    ? [
+        `${process.env.PROGRAMFILES ?? 'C:\\Program Files'}\\Google\\Chrome\\Application\\chrome.exe`,
+        `${process.env['PROGRAMFILES(X86)'] ?? 'C:\\Program Files (x86)'}\\Google\\Chrome\\Application\\chrome.exe`,
+        `${process.env.LOCALAPPDATA ?? ''}\\Google\\Chrome\\Application\\chrome.exe`,
+        `${process.env.PROGRAMFILES ?? 'C:\\Program Files'}\\Microsoft\\Edge\\Application\\msedge.exe`,
+        `${process.env['PROGRAMFILES(X86)'] ?? 'C:\\Program Files (x86)'}\\Microsoft\\Edge\\Application\\msedge.exe`,
+      ]
+    : ['google-chrome', 'google-chrome-stable', 'microsoft-edge', 'chromium', 'chromium-browser', 'chrome']
+  if (process.platform === 'win32') return candidates.find((candidate) => candidate && existsSync(candidate))
+  for (const candidate of candidates) {
+    try { return execFileSync('which', [candidate], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() }
+    catch { /* naechsten gaengigen Programmnamen pruefen */ }
+  }
+  return undefined
+}
+
+const chromePath = findChrome()
+if (!chromePath) {
+  console.error('FAIL Konfiguration: Chrome/Edge nicht gefunden; CHROME_PATH setzen.')
+  process.exit(2)
+}
+
+const port = 19000 + randomBytes(2).readUInt16BE() % 40000
+let profile
+let chrome
+let socket
+let nextId = 0
+const pending = new Map()
+const completed = []
+let userName
+let loggedIn = false
+let userCreated = false
+let pageTargetId
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+function send(method, params = {}) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('DevTools-Verbindung geschlossen'))
+  const id = ++nextId
+  socket.send(JSON.stringify({ id, method, params }))
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP-Timeout: ${method}`)) }, 10000)
+    pending.set(id, { resolve, reject, timer })
+  })
+}
+async function evaluate(expression) {
+  const response = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+  if (response.exceptionDetails) throw new Error('JavaScript-Auswertung im Browser fehlgeschlagen')
+  return response.result?.value
+}
+async function until(test, description, ms = timeoutMs) {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    try { if (await test()) return true } catch { /* Rendern/Navigation laeuft noch */ }
+    await pause(100)
+  }
+  throw new Error(`Zeitlimit: ${description}`)
+}
+async function waitExpression(expression, description, ms = timeoutMs) {
+  await until(() => evaluate(expression), description, ms)
+}
+async function connectToPage() {
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
+  const page = targets.find((item) => item.type === 'page')
+  if (!page) throw new Error('Chrome-Seite nicht verfuegbar')
+  if (socket?.readyState === WebSocket.OPEN && pageTargetId === page.id) return
+  try { socket?.close() } catch { /* alte Seitensitzung wird ersetzt */ }
+  pageTargetId = page.id
+  socket = new WebSocket(page.webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('DevTools-WebSocket-Verbindung fehlgeschlagen')), 5000)
+    socket.addEventListener('open', () => { clearTimeout(timer); resolve() }, { once: true })
+    socket.addEventListener('error', () => { clearTimeout(timer); reject(new Error('DevTools-WebSocket-Verbindung fehlgeschlagen')) }, { once: true })
+  })
+  socket.addEventListener('message', (message) => {
+    const data = JSON.parse(message.data)
+    if (!data.id || !pending.has(data.id)) return
+    const item = pending.get(data.id)
+    clearTimeout(item.timer)
+    pending.delete(data.id)
+    if (data.error) item.reject(new Error(data.error.message))
+    else item.resolve(data.result ?? data)
+  })
+  await send('Page.enable')
+  await send('Runtime.enable')
+}
+async function navigateDirect(url) {
+  const command = send('Page.navigate', { url }).catch(() => undefined)
+  await Promise.race([command, pause(700)])
+  await until(async () => {
+    try {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
+      const page = targets.find((item) => item.type === 'page')
+      if (!page) return false
+      if (page.id !== pageTargetId) await connectToPage()
+      return true
+    } catch { return false }
+  }, 'DevTools-Seite nach Direktnavigation')
+}
+async function leaveUnsavedCreateForm() {
+  if (await evaluate(`location.pathname !== '/users/new'`)) return
+  await clickText('nav a', 'Benutzer', 'Benutzerliste')
+  await waitExpression(`!!document.querySelector('[role=dialog]')`, 'Bestaetigung fuer ungespeicherte Eingaben')
+  await clickText('[role=dialog] button', 'Eingaben verwerfen')
+  await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste nach Verwerfen')
+}
+async function targetRect(expression, label) {
+  const point = await evaluate(`(() => { const e = ${expression}; if (!e) return null; e.scrollIntoView({block:'center'}); const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2} })()`)
+  if (!point) throw new Error(`Nicht gefunden: ${label}`)
+  return point
+}
+async function click(expression, label) {
+  const point = await targetRect(expression, label)
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
+}
+async function clickText(selector, text, label = text) {
+  await click(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.offsetParent !== null && e.textContent.trim().includes(${JSON.stringify(text)}))`, label)
+}
+async function fill(selector, value) {
+  await click(`document.querySelector(${JSON.stringify(selector)})`, selector)
+  await evaluate(`(() => { const e=document.querySelector(${JSON.stringify(selector)}); e.focus(); e.select(); })()`)
+  await send('Input.insertText', { text: value })
+}
+async function focusDescription() {
+  return evaluate(`(() => { const e=document.activeElement; return !e || e===document.body ? 'body' : e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(e.type?'[type='+e.type+']':'') })()`)
+}
+async function pageState() {
+  return evaluate(`location.pathname+' | h1="'+((document.querySelector('h1')||{}).textContent||'').trim()+'" | Titel="'+document.title+'" | Fokus='+((document.activeElement?.tagName||'').toLowerCase())+(document.activeElement?.id?'#'+document.activeElement.id:'')`)
+}
+async function require(condition, reason) {
+  if (!condition) throw new Error(reason)
+}
+async function step(name, action) {
+  const start = Date.now()
+  try {
+    const detail = await action()
+    const entry = { name, ok: true, ms: Date.now() - start }
+    completed.push(entry)
+    console.log(`OK   ${name} (${entry.ms} ms)${detail ? ` — ${detail}` : ''}`)
+  } catch (error) {
+    const entry = { name, ok: false, ms: Date.now() - start, reason: String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 240) }
+    completed.push(entry)
+    console.log(`FAIL ${name} (${entry.ms} ms) — ${entry.reason}`)
+  }
+}
+
+async function startBrowser() {
+  profile = await mkdtemp(join(tmpdir(), 'checkit-smoke-'))
+  chrome = spawn(chromePath, [
+    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
+    '--window-size=1100,900', '--no-first-run', '--disable-gpu', '--disable-background-networking', 'about:blank',
+  ], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' })
+  const debugUrl = `http://127.0.0.1:${port}/json`
+  let targets
+  await until(async () => {
+    try { targets = await (await fetch(debugUrl, { signal: AbortSignal.timeout(1000) })).json(); return targets.some((item) => item.type === 'page') }
+    catch { if (chrome.exitCode !== null) throw new Error('Chrome konnte nicht gestartet werden'); return false }
+  }, 'Chrome DevTools wird bereit', 15000)
+  pageTargetId = targets.find((item) => item.type === 'page')?.id
+  await connectToPage()
+}
+
+async function attemptCleanup() {
+  if (!loggedIn || !userCreated || !userName || !socket || socket.readyState !== WebSocket.OPEN) return
+  try {
+    await leaveUnsavedCreateForm()
+    if (await evaluate(`location.pathname !== '/users'`)) {
+      await clickText('nav a', 'Benutzer')
+      await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste zur Bereinigung')
+    }
+    await clickText('table a', userName, 'Testbenutzer-Detail zur Bereinigung')
+    await waitExpression(`location.pathname === ${JSON.stringify(`/users/${userName}`)} && !!document.querySelector('h1')`, 'Testbenutzer-Detail zum Aufraeumen')
+    await clickText('button', 'Benutzer löschen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Loeschdialog zur Bereinigung')
+    await clickText('dialog[open] button', 'Benutzer löschen', 'Benutzerloeschung')
+    await waitExpression(`location.pathname === '/users'`, 'Rueckkehr zur Benutzerliste')
+    userCreated = false
+  } catch (error) {
+    console.error(`HINWEIS Bereinigung des Testbenutzers fehlgeschlagen: ${String(error?.message ?? error).slice(0, 160)}`)
+  }
+}
+
+try {
+  userName = `rauchtest-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+  await startBrowser()
+
+  await step('Geschuetzte Seite ohne Anmeldung -> Login', async () => {
+    await navigateDirect(`${baseUrl}/users`)
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('input[type=password]')`, 'Login-Umleitung')
+    return await pageState()
+  })
+  await step('Fehlgeschlagene Anmeldung meldet Fehler und behaelt Eingabefokus', async () => {
+    await fill('#username', 'unbekannt-smoke')
+    await fill('#password', 'falsches-smoke-passwort')
+    await click(`document.querySelector('button[type=submit]')`, 'Anmelden')
+    await waitExpression(`!!document.querySelector('[role=alert]')`, 'Fehlermeldung bei falscher Anmeldung')
+    const focus = await focusDescription()
+    await require(focus !== 'body' && focus.startsWith('input'), `Fokus nicht in Eingabefeld: ${focus}`)
+    await require(await evaluate(`document.querySelector('[role=alert]').textContent.trim().length > 0`), 'Fehlermeldung ist leer')
+    return `Fokus=${focus}`
+  })
+  await step('Administrator anmelden -> Passwortwechsel mit Titel, h1 und Fokus', async () => {
+    await fill('#username', 'security_admin')
+    await fill('#password', startPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Anmelden')
+    await waitExpression(`location.pathname === '/password' && !!document.querySelector('h1')`, 'Passwortwechsel-Seite')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf h1')
+    const heading = await evaluate(`document.querySelector('h1').textContent.trim()`)
+    const title = await evaluate('document.title')
+    await require(heading === 'Neues Passwort festlegen', `Unerwartete h1: ${heading}`)
+    await require(title.includes(heading), `Seitentitel nennt die Ansicht nicht: ${title}`)
+    loggedIn = true
+    return await pageState()
+  })
+  await step('/users waehrend Pflichtwechsel gesperrt', async () => {
+    await navigateDirect(`${baseUrl}/users`)
+    await waitExpression(`location.pathname === '/password' && !!document.querySelector('h1')`, 'Sperre des Benutzerbereichs')
+    return await pageState()
+  })
+  await step('Zu kurzes Passwort -> Feldfehler und Fokus auf erstes ungueltiges Feld', async () => {
+    await fill('#current-password', startPassword)
+    await fill('#new-password', 'kurz')
+    await fill('#repeat-password', 'kurz')
+    await click(`document.querySelector('button[type=submit]')`, 'Passwort ändern')
+    await waitExpression(`!!document.querySelector('[aria-invalid=true]') && !!document.querySelector('.field-error')`, 'Feldfehler zum kurzen Passwort')
+    const focus = await focusDescription()
+    await require(focus.startsWith('input#new-password') || focus.startsWith('input#current-password'), `Fokus nicht auf ungueltigem Passwortfeld: ${focus}`)
+    await require(await evaluate(`!!document.querySelector('[aria-invalid=true]')?.getAttribute('aria-describedby')`), 'Feldfehler nicht mit Feld verknuepft')
+    return `Fokus=${focus}; ${await evaluate(`document.querySelector('.field-error').textContent.trim()`)}`
+  })
+  await step('Passwort aendern -> Startseite', async () => {
+    await fill('#current-password', startPassword)
+    await fill('#new-password', newPassword)
+    await fill('#repeat-password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Passwort ändern')
+    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite nach Passwortwechsel')
+    return await pageState()
+  })
+  await step('Navigation zu Benutzer', async () => {
+    await clickText('nav a', 'Benutzer')
+    await waitExpression(`location.pathname === '/users' && !!document.querySelector('h1')`, 'Benutzerliste')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf h1 nach Navigation')
+    return await pageState()
+  })
+  await step('Zu kurzer Anmeldename -> Feldfehler und Fokus', async () => {
+    await clickText('a,button', 'Benutzer anlegen')
+    await waitExpression(`location.pathname === '/users/new' && !!document.querySelector('#new-username')`, 'Formular zum Anlegen')
+    await fill('#new-username', 'ab')
+    await fill('#initial-password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Benutzer anlegen')
+    await waitExpression(`!!document.querySelector('#username-error')`, 'Feldfehler fuer kurzen Namen')
+    const focus = await focusDescription()
+    await require(focus.startsWith('input#new-username'), `Fokus nicht auf erstem ungueltigen Feld: ${focus}`)
+    return `Fokus=${focus}; ${await evaluate(`document.querySelector('#username-error').textContent.trim()`)}`
+  })
+  await step('Gueltigen Testbenutzer anlegen -> Liste', async () => {
+    await fill('#new-username', userName)
+    await fill('#initial-password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Benutzer anlegen')
+    await waitExpression(`location.pathname === '/users' && document.body.innerText.includes(${JSON.stringify(userName)})`, 'Testbenutzer in Liste')
+    userCreated = true
+    return 'Testbenutzer sichtbar'
+  })
+  await step('Doppelter Name -> verstaendliche Meldung', async () => {
+    await clickText('a,button', 'Benutzer anlegen')
+    await waitExpression(`location.pathname === '/users/new' && !!document.querySelector('#new-username')`, 'Formular fuer doppelten Namen')
+    await fill('#new-username', userName)
+    await fill('#initial-password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Benutzer anlegen')
+    await waitExpression(`!!document.querySelector('#username-error')`, 'Meldung fuer doppelten Namen')
+    const text = await evaluate(`document.querySelector('#username-error').textContent.trim()`)
+    await require(/bereits vergeben/i.test(text), `Meldung erklaert den doppelten Namen nicht: ${text}`)
+    await require(await evaluate(`document.activeElement === document.querySelector('#new-username')`), 'Fokus nicht auf fehlerhaftem Anmeldenamen')
+    return text
+  })
+  await step('Detail und Passwort-Reset -> Statusmeldung, Fokus bleibt ausserhalb body', async () => {
+    await leaveUnsavedCreateForm()
+    await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste fuer Detail')
+    await clickText('table a', userName, 'Testbenutzer-Detail')
+    await waitExpression(`location.pathname === ${JSON.stringify(`/users/${userName}`)} && !!document.querySelector('h1')`, 'Benutzerdetail')
+    await waitExpression(`!!document.querySelector('#reset-initial-password')`, 'Reset-Formular')
+    await fill('#reset-initial-password', newPassword)
+    await click(`document.querySelector('form button[type=submit]')`, 'Passwort zuruecksetzen')
+    await waitExpression(`!!document.querySelector('.password-success')?.textContent.trim()`, 'Reset-Statusmeldung')
+    const focus = await focusDescription()
+    await require(focus !== 'body', 'Fokus nach Reset auf body verloren')
+    return `Status=${await evaluate(`document.querySelector('.password-success').textContent.trim()`) }; Fokus=${focus}`
+  })
+  await step('Loeschdialog: sicherer Anfangsfokus, Escape schliesst, Bestaetigung loescht', async () => {
+    await clickText('button', 'Benutzer löschen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Loeschdialog geoeffnet')
+    const focus = await focusDescription()
+    await require(focus.startsWith('button'), `Kein Button-Fokus im Dialog: ${focus}`)
+    await require(await evaluate(`document.activeElement.textContent.trim() === 'Abbrechen'`), `Anfangsfokus nicht auf Abbrechen: ${focus}`)
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await waitExpression(`!document.querySelector('dialog[open]')`, 'Dialog schliesst mit Escape')
+    await clickText('button', 'Benutzer löschen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Loeschdialog erneut geoeffnet')
+    await clickText('dialog[open] button', 'Benutzer löschen', 'Loeschung bestaetigen')
+    await waitExpression(`location.pathname === '/users' && !document.body.innerText.includes(${JSON.stringify(userName)})`, 'Testbenutzer geloescht')
+    return `Fokus vor Escape=${focus}; Escape und Bestaetigen OK`
+  })
+  await step('Eigenes Konto kann nicht geloescht werden', async () => {
+    await clickText('nav a', 'Benutzer')
+    await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste zum eigenen Konto')
+    await clickText('table a', 'security_admin', 'eigenes Benutzerdetail')
+    await waitExpression(`location.pathname === '/users/security_admin' && !!document.querySelector('h1')`, 'eigenes Benutzerdetail')
+    const hasDelete = await evaluate(`[...document.querySelectorAll('button')].some((button) => button.textContent.includes('Benutzer löschen'))`)
+    await require(!hasDelete, 'Loeschaktion fuer eigenes Konto wird angeboten')
+    return 'Loeschaktion nicht angeboten'
+  })
+  await step('Abmelden -> Login; direkter Aufruf /users bleibt geschuetzt', async () => {
+    await clickText('button', 'Abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('input[type=password]')`, 'Login nach Abmelden')
+    loggedIn = false
+    await send('Page.navigate', { url: `${baseUrl}/users` })
+    await waitExpression(`location.pathname === '/login'`, 'geschuetzte Benutzerliste nach Abmelden')
+    return await pageState()
+  })
+} catch (error) {
+  console.error(`FAIL Start/Verbindung — ${String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 240)}`)
+  completed.push({ name: 'Start/Verbindung', ok: false, ms: 0 })
+} finally {
+  await attemptCleanup()
+  try { socket?.close() } catch { /* Prozess wird ohnehin beendet */ }
+  if (chrome && chrome.exitCode === null) {
+    if (process.platform === 'win32') {
+      const killer = spawn('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+      await new Promise((resolve) => { killer.once('exit', resolve); setTimeout(resolve, 3000) })
+    } else {
+      try { process.kill(-chrome.pid, 'SIGTERM') } catch { try { chrome.kill('SIGTERM') } catch { /* beendet */ } }
+      await Promise.race([new Promise((resolve) => chrome.once('exit', resolve)), pause(3000)])
+      try { process.kill(-chrome.pid, 'SIGKILL') } catch { /* Prozessgruppe bereits beendet */ }
+    }
+  }
+  if (profile) await rm(profile, { recursive: true, force: true }).catch(() => {})
+}
+
+const failed = completed.filter((entry) => !entry.ok)
+console.log(`Ergebnis: ${completed.length - failed.length}/${completed.length} Schritte OK; Laufzeit ${completed.reduce((sum, entry) => sum + entry.ms, 0)} ms.`)
+if (failed.length) process.exitCode = 1
