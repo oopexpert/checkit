@@ -57,6 +57,7 @@
     "start": "Start",
     "account": "Mein Konto",
     "users": "Benutzer",
+    "clients": "Mandanten",
     "logout": "Abmelden"
   },
   "errors": {
@@ -147,6 +148,37 @@
       "passwordTooShort": "Das Initialpasswort muss mindestens {{min}} Zeichen enthalten.",
       "passwordTooLong": "Das Initialpasswort darf höchstens {{max}} Zeichen enthalten.",
       "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angaben und versuchen Sie es erneut."
+    }
+  },
+  "clients": {
+    "documentTitle": "Mandanten – CheckIt",
+    "createDocumentTitle": "Mandant anlegen – CheckIt",
+    "heading": "Mandanten",
+    "createHeading": "Mandant anlegen",
+    "create": "Mandant anlegen",
+    "cancel": "Abbrechen",
+    "name": "Name",
+    "nameHint": "1 bis 100 Zeichen, ohne „/“ und „\\“.",
+    "tableRegion": "Mandantentabelle",
+    "loading": "Mandanten werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Noch keine Mandanten. Legen Sie den ersten Mandanten an.",
+    "count_one": "{{count}} Mandant",
+    "count_other": "{{count}} Mandanten",
+    "newlyCreated": "Neu angelegt",
+    "pending": "Mandant wird angelegt…",
+    "discardTitle": "Eingaben verwerfen?",
+    "discardDescription": "Die Angaben für den neuen Mandanten gehen verloren.",
+    "continueEditing": "Weiter bearbeiten",
+    "discard": "Eingaben verwerfen",
+    "errors": {
+      "nameRequired": "Namen eingeben.",
+      "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",
+      "nameInvalid": "Der Name darf weder „/“ noch „\\“ noch Steuerzeichen enthalten.",
+      "nameReserved": "Dieser Name ist reserviert. Bitte wählen Sie einen anderen Namen.",
+      "nameTaken": "Dieser Mandantenname ist bereits vergeben.",
+      "rightsSetupUnavailable": "Die Rechteverwaltung ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.",
+      "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angabe und versuchen Sie es erneut."
     }
   }
 }

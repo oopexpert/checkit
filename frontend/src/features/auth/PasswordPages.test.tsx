@@ -11,7 +11,7 @@ import { PasswordPage, AccountPage } from './PasswordPages';
 import { StartPage } from './StartPage';
 
 const session = (required: boolean) => new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf',
-  user: { username: 'admin', passwordChangeRequired: required, permissions: { manageUsers: false } } }), { status: 200 });
+  user: { username: 'admin', passwordChangeRequired: required, permissions: { manageUsers: false, manageClients: false } } }), { status: 200 });
 const policies = () => new Response(JSON.stringify({ password: { minLength: 8, maxLength: 128 } }), { status: 200 });
 
 function renderPages(initialPath: string, fetchMock: ReturnType<typeof vi.fn>) {
@@ -54,7 +54,7 @@ describe('Passwortseiten', () => {
       .mockResolvedValueOnce(policies())
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'fresh', user: {
-        username: 'admin', passwordChangeRequired: false, permissions: { manageUsers: false },
+        username: 'admin', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false },
       } }), { status: 200 }));
     const router = renderPages('/password', fetchMock);
     await userEvent.type(await screen.findByLabelText('Aktuelles Passwort'), 'initial-password');

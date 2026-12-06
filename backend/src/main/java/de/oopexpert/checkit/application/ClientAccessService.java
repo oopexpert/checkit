@@ -20,7 +20,7 @@ public class ClientAccessService {
     public void ensureAuthorities() {
         var user = authentication.currentUser();
         if (user.passwordChangeRequired()) throw new PasswordChangeRequiredException();
-        if (!user.username().equals(AuthenticationPort.SYSTEM_ADMIN_USERNAME) || !user.canManageUsers()) throw new AccessDeniedException();
+        if (!user.canManageClients()) throw new AccessDeniedException();
         clientAccess.ensureAuthorities();
     }
 

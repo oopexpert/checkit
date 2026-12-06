@@ -61,7 +61,7 @@ class UserAdministrationServiceTest {
         var users = new RecordingUsers(); users.rows.add(new User("anna", false));
         assertThrows(OwnAccountProtectedException.class,
                 () -> new UserAdministrationService(users, new AuthenticationPort() {
-                    @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("anna", false, true); }
+                    @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("anna", false, true, false); }
                 }).resetPassword(" ANNA ", "short"));
         assertEquals(0, users.calls);
     }
@@ -112,7 +112,7 @@ class UserAdministrationServiceTest {
     private static class RecordingAuth extends AuthenticationPort {
         private final boolean manager;
         RecordingAuth(boolean manager) { this.manager = manager; }
-        @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("Anna", false, manager); }
+        @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("Anna", false, manager, false); }
     }
     private static class RecordingUsers extends UserAdministrationPort {
         final List<User> rows = new ArrayList<>(); final List<String> events = new ArrayList<>(); int calls; boolean failUpdate;

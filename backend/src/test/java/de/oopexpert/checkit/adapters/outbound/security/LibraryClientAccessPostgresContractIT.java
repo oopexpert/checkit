@@ -21,7 +21,9 @@ class LibraryClientAccessPostgresContractIT extends LibraryClientAccessContractT
 
     @Override
     protected SecurityConfig securityConfig() {
-        return defaultSecurityConfig().withDataSource(dataSource);
+        return defaultSecurityConfig().withDataSource(dataSource,
+                id -> id.typeId().equals(CLIENT_TYPE) && clients.containsKey(id.id())
+                        ? java.util.Optional.of(clients.get(id.id())) : java.util.Optional.empty());
     }
 
     @Override
@@ -62,6 +64,7 @@ class LibraryClientAccessPostgresContractIT extends LibraryClientAccessContractT
             @Override public javax.sql.DataSource dataSource() { return dataSource; }
         });
     }
+
     @org.junit.jupiter.api.AfterEach
     @Override
     protected void afterTestFixturesClosed() {

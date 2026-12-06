@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.domain.AccessDeniedException;
+import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import io.javalin.http.Context;
 import java.lang.reflect.InvocationTargetException;
@@ -110,5 +111,21 @@ class ExceptionMapperTest {
         assertEquals(503, status.get());
         assertTrue(body.get().contains("\"code\":\"RIGHTS_SETUP_UNAVAILABLE\""));
         assertFalse(body.get().contains("private SQL detail"));
+    }
+
+    @Test
+    void mapsClientAlreadyExistsToConflictWithNameFieldError() {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        Context context = (Context) Proxy.newProxyInstance(Context.class.getClassLoader(), new Class<?>[] {Context.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("status") && args[0] instanceof Integer value) status.set(value);
+                    if (method.getName().equals("result") && args[0] instanceof String value) body.set(value);
+                    return proxy;
+                });
+        new ExceptionMapper(new JsonSupport()).handle(new ClientAlreadyExistsException(), context);
+        assertEquals(409, status.get());
+        assertTrue(body.get().contains("\"code\":\"CLIENT_ALREADY_EXISTS\""));
+        assertTrue(body.get().contains("\"code\":\"NAME_TAKEN\""));
     }
 }

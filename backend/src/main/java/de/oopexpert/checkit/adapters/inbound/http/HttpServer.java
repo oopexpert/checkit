@@ -31,12 +31,13 @@ public class HttpServer {
     private final OriginGuard originGuard;
     private final ApiAccess apiAccess;
     private final UserController userController;
+    private final ClientController clientController;
     private Javalin app;
 
     public HttpServer(Settings settings, HealthController healthController, ExceptionMapper exceptionMapper, JsonSupport json,
             AuthController authController, PolicyController policyController, SecurityContextWrapper contextWrapper,
             OriginGuard originGuard,
-            ApiAccess apiAccess, UserController userController) {
+            ApiAccess apiAccess, UserController userController, ClientController clientController) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
@@ -47,6 +48,7 @@ public class HttpServer {
         this.originGuard = originGuard;
         this.apiAccess = apiAccess;
         this.userController = userController;
+        this.clientController = clientController;
     }
 
     public void start() {
@@ -102,6 +104,8 @@ public class HttpServer {
         apiAccess.get(config.routes, UserController.PATH + "/{username}", userController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, UserController.PATH + "/{username}/password-reset", userController::resetPassword, RouteRole.SESSION_REQUIRED);
         apiAccess.delete(config.routes, UserController.PATH + "/{username}", userController::delete, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, ClientController.PATH, clientController::list, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
         config.routes.error(404, ctx -> {
             if (ctx.path().startsWith(UserController.PATH + "/")) exceptionMapper.handleUserNotFound(ctx);
             else exceptionMapper.handleStatus(ctx, 404);

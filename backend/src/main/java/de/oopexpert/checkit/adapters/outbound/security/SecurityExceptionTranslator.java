@@ -30,7 +30,9 @@ public class SecurityExceptionTranslator {
         if (error instanceof de.oopexpert.security.domain.model.exception.NotAuthenticatedException) return new NotAuthenticatedException("NOT_AUTHENTICATED");
         if (error instanceof de.oopexpert.security.domain.model.exception.PasswordChangeRequiredException) return new PasswordChangeRequiredException();
         if (error instanceof de.oopexpert.security.domain.model.exception.AccessDeniedException) return new AccessDeniedException();
-        if (error instanceof de.oopexpert.security.domain.model.exception.NotFoundException) return new NotFoundException("USER_NOT_FOUND");
+        if (error instanceof de.oopexpert.security.domain.model.exception.NotFoundException) {
+            return new NotFoundException(operation == Operation.CLIENT_OBJECT ? "CLIENT_NOT_FOUND" : "USER_NOT_FOUND");
+        }
         if (error instanceof de.oopexpert.security.domain.model.exception.UserAlreadyExistsException) return new AlreadyExistsException("USER_ALREADY_EXISTS");
         if (error instanceof de.oopexpert.security.domain.model.exception.SystemObjectProtectedException) return new de.oopexpert.checkit.domain.SystemUserProtectedException();
         if (error instanceof de.oopexpert.security.domain.model.exception.LastAdminDeleteException) return new de.oopexpert.checkit.domain.LastAdministratorException();
@@ -60,7 +62,7 @@ public class SecurityExceptionTranslator {
                 case USER_CREATE -> "initialPassword";
                 case PASSWORD_RESET -> "newInitialPassword";
                 case PASSWORD_CHANGE -> "newPassword";
-                case NONE -> null;
+                case CLIENT_OBJECT, NONE -> null;
             };
             case "altesPasswort" -> operation == Operation.PASSWORD_CHANGE ? "currentPassword" : null;
             default -> null;
@@ -73,6 +75,7 @@ public class SecurityExceptionTranslator {
 
     public enum Operation {
         NONE,
+        CLIENT_OBJECT,
         USER_CREATE,
         PASSWORD_RESET,
         PASSWORD_CHANGE

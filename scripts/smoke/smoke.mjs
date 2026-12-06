@@ -144,6 +144,14 @@ async function click(expression, label) {
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
 }
+async function doubleClick(expression, label) {
+  const point = await targetRect(expression, label)
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+  for (const clickCount of [1, 2]) {
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount })
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount })
+  }
+}
 async function clickText(selector, text, label = text) {
   await click(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.offsetParent !== null && e.textContent.trim().includes(${JSON.stringify(text)}))`, label)
 }
@@ -160,6 +168,10 @@ async function pageState() {
 }
 async function require(condition, reason) {
   if (!condition) throw new Error(reason)
+}
+async function pressEscape() {
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
 }
 async function step(name, action) {
   const start = Date.now()
@@ -213,6 +225,10 @@ async function attemptCleanup() {
 
 try {
   userName = `rauchtest-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+  const clientSuffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+  const validClientName = `Ähre & Co ${clientSuffix}`
+  const doubleClickClientName = `Doppelklick ${clientSuffix}`
+  const longClientName = 'L'.repeat(100)
   await startBrowser()
 
   await step('Geschuetzte Seite ohne Anmeldung -> Login', async () => {
@@ -293,6 +309,126 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Passwort ändern')
     await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite nach Passwortwechsel')
     return await pageState()
+  })
+  await step('US-2.9 Navigation, leerer Zustand und h1-Fokus', async () => {
+    await clickText('nav a', 'Mandanten')
+    await waitExpression(`location.pathname === '/clients' && !!document.querySelector('h1')`, 'Mandantenliste')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Mandanten-h1')
+    await waitExpression(`document.body.innerText.includes('Noch keine Mandanten.')`, 'Leerzustand der Mandantenliste')
+    await require(await evaluate(`document.title === 'Mandanten – CheckIt'`), 'Dokumenttitel nennt Mandanten nicht')
+    await require(await evaluate(`document.body.innerText.includes('Noch keine Mandanten. Legen Sie den ersten Mandanten an.')`), 'Leerzustand fehlt')
+    await require(await evaluate(`[...document.querySelectorAll('a')].some((link) => link.offsetParent !== null && link.textContent.trim() === 'Mandant anlegen' && link.getAttribute('href') === '/clients/new')`), 'Aktion Mandant anlegen fehlt im Leerzustand')
+    return await pageState()
+  })
+  await step('US-2.9 Leerer Name -> Feldfehler und Fokus', async () => {
+    await clickText('a,button', 'Mandant anlegen')
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Mandantenformular')
+    await click(`document.querySelector('button[type=submit]')`, 'Mandant anlegen')
+    await waitExpression(`!!document.querySelector('#client-name-error')`, 'Pflichtfeldfehler fuer Mandantenname')
+    const focus = await focusDescription()
+    await require(focus.startsWith('input#client-name'), `Fokus nicht auf leerem Namensfeld: ${focus}`)
+    await require(await evaluate(`document.querySelector('#client-name-error').textContent.trim() === 'Namen eingeben.'`), 'Unerwarteter Pflichtfeldfehler')
+    await require(await evaluate(`document.querySelector('#client-name').value === '' && document.querySelector('#client-name').getAttribute('aria-invalid') === 'true'`), 'Pflichtfeldzustand nicht am Feld abgebildet')
+    return `Fokus=${focus}`
+  })
+  await step('US-2.9 Umlaut und & anlegen -> markierter, fokussierter Eintrag ohne Erfolgsmeldung', async () => {
+    await fill('#client-name', validClientName)
+    await click(`document.querySelector('button[type=submit]')`, 'Mandant anlegen')
+    await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(validClientName)}))`, 'Neuer Mandant in der Liste')
+    await waitExpression(`document.activeElement?.matches('tbody td') && document.activeElement.textContent.includes(${JSON.stringify(validClientName)})`, 'Fokus auf neuem Mandanteneintrag')
+    const row = await evaluate(`[...document.querySelectorAll('tbody td')].find((cell) => cell.textContent.includes(${JSON.stringify(validClientName)}))?.textContent.trim()`)
+    await require(row === `${validClientName} Neu angelegt`, `Name oder Markierung weicht ab: ${row}`)
+    await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnoetige Erfolgsmeldung nach Rueckkehr zur Liste')
+    return `Fokus=${await focusDescription()}; ${row}`
+  })
+  await step('US-2.9 Duplikat ACME gegen Acme -> exakter Feldfehler, Eingabe bleibt', async () => {
+    await clickText('a,button', 'Mandant anlegen')
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Formular fuer Acme')
+    await fill('#client-name', 'Acme')
+    await click(`document.querySelector('button[type=submit]')`, 'Acme anlegen')
+    await waitExpression(`location.pathname === '/clients' && document.body.innerText.includes('Acme')`, 'Acme in Mandantenliste')
+    await clickText('a,button', 'Mandant anlegen')
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Formular fuer Duplikat')
+    await fill('#client-name', 'ACME')
+    await click(`document.querySelector('button[type=submit]')`, 'ACME anlegen')
+    await waitExpression(`!!document.querySelector('#client-name-error')`, 'Duplikatmeldung am Namensfeld')
+    const text = await evaluate(`document.querySelector('#client-name-error').textContent.trim()`)
+    await require(text === 'Dieser Mandantenname ist bereits vergeben.', `Unerwartete Duplikatmeldung: ${text}`)
+    await require(await evaluate(`document.activeElement === document.querySelector('#client-name') && document.querySelector('#client-name').value === 'ACME'`), 'Fokus oder Eingabe nach Duplikatfehler verloren')
+    return text
+  })
+  await step('US-2.9 Schraegstrich -> Feldfehler', async () => {
+    await fill('#client-name', `Ungültig/${clientSuffix}`)
+    await click(`document.querySelector('button[type=submit]')`, 'Ungueltigen Mandant anlegen')
+    await waitExpression(`!!document.querySelector('#client-name-error')`, 'Fehler fuer unzulaessigen Schraegstrich')
+    const text = await evaluate(`document.querySelector('#client-name-error').textContent.trim()`)
+    await require(text === 'Der Name darf weder „/“ noch „\\“ noch Steuerzeichen enthalten.', `Unerwarteter Fehler fuer Schraegstrich: ${text}`)
+    await require(await evaluate(`document.activeElement === document.querySelector('#client-name') && document.querySelector('#client-name').value.includes('/')`), 'Fokus oder ungueltige Eingabe verloren')
+    return text
+  })
+  await step('US-2.9 Doppelklick legt genau einen Mandanten an', async () => {
+    await fill('#client-name', doubleClickClientName)
+    await send('Network.enable')
+    await send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 600,
+      downloadThroughput: 500000,
+      uploadThroughput: 500000,
+      connectionType: 'wifi',
+    })
+    try {
+      await doubleClick(`document.querySelector('button[type=submit]')`, 'Mandant anlegen (Doppelklick)')
+      await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody td')].filter((cell) => cell.textContent.includes(${JSON.stringify(doubleClickClientName)})).length === 1`, 'Genau ein neuer Mandant nach Doppelklick')
+    } finally {
+      await send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 0,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+        connectionType: 'wifi',
+      }).catch(() => undefined)
+    }
+    const count = await evaluate(`[...document.querySelectorAll('tbody td')].filter((cell) => cell.textContent.includes(${JSON.stringify(doubleClickClientName)})).length`)
+    await require(count === 1, `Mandant nach Doppelklick ${count}-mal gelistet`)
+    return 'Ein Listeneintrag'
+  })
+  await step('US-2.9 Abbrechen: sicherer Dialogfokus, Escape bleibt im Formular', async () => {
+    await clickText('a,button', 'Mandant anlegen')
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Mandantenformular fuer Abbruch')
+    await fill('#client-name', `Verwerfen ${clientSuffix}`)
+    await clickText('a', 'Abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Verwerfungsdialog')
+    await require(await evaluate(`document.activeElement?.textContent.trim() === 'Weiter bearbeiten'`), 'Dialogfokus liegt nicht auf Weiter bearbeiten')
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]')`, 'Dialog schliesst mit Escape')
+    await require(await evaluate(`location.pathname === '/clients/new' && document.querySelector('#client-name').value === ${JSON.stringify(`Verwerfen ${clientSuffix}`)}`), 'Escape hat Formular oder Eingabe verlassen')
+    await require(await evaluate(`document.querySelector('form')?.contains(document.activeElement)`), `Fokus bleibt nach Escape nicht im Formular: ${await focusDescription()}`)
+    await clickText('nav a', 'Mandanten', 'Erneuter Verwerfungsversuch')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Verwerfungsdialog erneut')
+    await clickText('dialog[open] button', 'Eingaben verwerfen')
+    await waitExpression(`location.pathname === '/clients' && !document.querySelector('dialog[open]')`, 'Mandantenliste nach Verwerfen')
+    return 'Escape bearbeitet weiter; Verwerfen kehrt zur Liste zurueck'
+  })
+  await step('US-2.9 320 px ohne Seitenscroll, auch mit 100-Zeichen-Name', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      const checkWidth = async (label) => {
+        const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, viewport: window.innerWidth})`)
+        await require(widths.scroll <= widths.client && widths.client <= 320, `${label}: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
+      }
+      await clickText('a,button', 'Mandant anlegen')
+      await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Formular bei 320 px')
+      await fill('#client-name', longClientName)
+      await checkWidth('Formular mit 100 Zeichen')
+      await click(`document.querySelector('button[type=submit]')`, 'Mandant mit 100 Zeichen anlegen')
+      await waitExpression(`location.pathname === '/clients' && !!document.querySelector('h1')`, 'Rueckkehr zur Liste mit langem Namen')
+      const visibleName = await evaluate(`[...document.querySelectorAll('tbody td')].map((cell) => cell.textContent.trim()).find((text) => text.includes(${JSON.stringify(longClientName)}))`)
+      await require(Boolean(visibleName), `100-Zeichen-Name nicht in Liste: ${String(await evaluate('document.body.innerText')).slice(-300)}`)
+      await checkWidth('Liste mit 100 Zeichen')
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride').catch(() => undefined)
+    }
+    return '320 px; Formular und Liste ohne horizontalen Seitenscroll'
   })
   await step('Navigation zu Benutzer', async () => {
     await clickText('nav a', 'Benutzer')

@@ -63,6 +63,18 @@ Ausgefuehrte Gegenproben: Variante A war rot am benannten Fokus-/Eingabeschritt 
 - Beim falschen Login wird waehrend eines kuenstlich verzoegerten Requests geprueft, dass die Login-Felder bedienbar bleiben; nach der fachlichen Ablehnung werden Meldung, Fokus und geleertes Passwort geprueft.
 - Ein unbekannter Feldfehler sowie 5xx-/Verbindungs-/CSRF-Fehler an den Formularen sind durch diesen Stacklauf nicht gezielt ausloesbar; ihre Abbildung bleibt Unit-Test-abgedeckt, aber im Browser nicht abgedeckt. Auch Screenreader-Ausgabe, weitere Browser, Touchgeraete und responsives Verhalten sind nicht durch diesen Lauf verifiziert.
 
+## US-2.9: Mandanten anlegen und auflisten
+
+Der Zusatzabschnitt prueft als Administrator den Navigationspunkt und den fokussierten Leerzustand, Pflichtfeldfehler, das Anlegen eines Namens mit Umlaut und `&` samt Fokus/Markierung ohne Erfolgsmeldung, den exakten Duplikatfehler samt erhaltener Eingabe, unzulaessige `/`-Eingabe, Doppelklick mit genau einem Listeneintrag, den Verwerfungsdialog samt sicherem Fokus und Escape sowie 320-px-Layout mit einem 100-Zeichen-Namen. Fuer den Doppelklick wird der Request absichtlich verlangsamt. Testmandanten werden wie die bestehende Datenbank nach dem Lauf durch `docker compose down` bereinigt; fuer jeden Lauf ist ein frischer Stack noetig.
+
+Gegenproben fuer die Erweiterung laufen in einer Repo-Kopie nach den obigen Regeln (Compose-Projekt `checkitprobe`, Origin `http://127.0.0.1:38081`):
+
+1. Unveraenderte Kopie: die vorhandenen und US-2.9-Schritte muessen gruen sein.
+2. Variante A: in `frontend/src/features/clients/ClientsPage.tsx` den Fokusaufruf auf `newCellRef.current` entfernen. Der Schritt „US-2.9 Umlaut und & anlegen -> markierter, fokussierter Eintrag ohne Erfolgsmeldung“ muss rot werden.
+3. Variante B: in `frontend/src/i18n/locales/de.json` den Wert `clients.errors.nameTaken` aendern, sodass der Duplikattext nicht mehr „Dieser Mandantenname ist bereits vergeben.“ lautet. Der Schritt „US-2.9 Duplikat ACME gegen Acme -> exakter Feldfehler, Eingabe bleibt“ muss rot werden.
+
+Nach jeder Variante frisch bauen und starten. Anschliessend ausschliesslich Probe-Ressourcen mit `docker compose -p checkitprobe down -v --rmi local` entfernen und die Temp-Kopie loeschen. Der Browser-Rauchtest prueft keine Manager-/Pruefer-Berechtigung: In US-2.9 ist noch keine Rollenzuordnung moeglich (US-2.12). Screenreader-Ausgabe, weitere Browser, Touchgeraete und Zoom/Textskalierung bleiben ebenfalls nicht verifiziert.
+
 ## Erweiterung fuer eine neue Story
 
 Ergaenze fuer eine neue UI-Story einen benannten `step('…', async () => { … })` in der Reise und pruefe das Ergebnis mit expliziten Assertions (`require`) statt nur einen Zustand auszugeben. Verwende `click`/`clickText` fuer echte Mausereignisse, `fill` fuer Texteingaben und `waitExpression` fuer zustandsbasierte Polling-Wartezeiten. Neue Testdaten muessen eindeutig sein und im Erfolgsfall in `attemptCleanup` entfernt werden. Bei Fokus-Akzeptanzkriterien den tatsaechlichen Fokus abfragen; bei Abweichung die Assertion nicht abschwaechen.

@@ -8,15 +8,15 @@ import { AuthProvider } from './AuthProvider';
 import { safeReturnPath } from './guards';
 import { createTestRouter } from '../router';
 
-const sessionResponse = (authenticated: boolean, passwordChangeRequired = false, manageUsers = true) => new Response(JSON.stringify({
+const sessionResponse = (authenticated: boolean, passwordChangeRequired = false, manageUsers = true, manageClients = true) => new Response(JSON.stringify({
   authenticated,
   sessionExpired: false,
   csrfToken: 'csrf',
-  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers } } } : {}),
+  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers, manageClients } } } : {}),
 }), { status: 200 });
 
-function renderRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sessionResponse(authenticated, passwordChangeRequired, manageUsers)));
+function renderRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true, manageClients = true) {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sessionResponse(authenticated, passwordChangeRequired, manageUsers, manageClients)));
   const router = createTestRouter(initialEntries);
   render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}>
     <AuthProvider><RouterProvider router={router} /></AuthProvider>
@@ -64,6 +64,12 @@ describe('Routenschutz', () => {
     const router = renderRoutes(['/users/anna'], true, false, false);
     await screen.findByRole('heading', { name: 'Keine Berechtigung' });
     expect(router.state.location.pathname).toBe('/users/anna');
+  });
+
+  it.each(['/clients', '/clients/new'])('zeigt bei direktem Aufruf von %s ohne manageClients die Forbidden-Seite an derselben Adresse', async (path) => {
+    const router = renderRoutes([path], true, false, true, false);
+    await screen.findByRole('heading', { name: 'Keine Berechtigung' });
+    expect(router.state.location.pathname).toBe(path);
   });
 
   it('leitet einen ausstehenden Passwortwechsel von /users nach /password um', async () => {

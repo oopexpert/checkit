@@ -8,7 +8,7 @@ import de.oopexpert.oopdi.annotation.Injectable;
 @Injectable(profiles = "test")
 public class FakeAuthentication extends AuthenticationPort {
     public FakeAuthentication() { }
-    @Override public AuthenticatedUser login(String username, String password) { return new AuthenticatedUser(username, false, false); }
+    @Override public AuthenticatedUser login(String username, String password) { return new AuthenticatedUser(username, false, false, false); }
     @Override public boolean bind(SessionToken token) { return false; }
     @Override public AuthenticatedUser currentUser() { throw new UnsupportedOperationException(); }
     @Override public void logout() { }

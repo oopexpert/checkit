@@ -17,7 +17,7 @@ class ClientAccessBootstrapTest {
     @Test
     void refusesNonAdministratorsAndStartupNeverRuns() {
         AtomicInteger calls = new AtomicInteger();
-        ClientAccessService service = service(new AuthenticatedUser("normal", false, false), calls, false);
+        ClientAccessService service = service(new AuthenticatedUser("normal", false, false, false), calls, false);
 
         assertThrows(AccessDeniedException.class, service::ensureAuthorities);
         assertEquals(0, calls.get(), "ohne Routeneinstieg und Serviceaufruf erfolgt kein Bootstrap beim Start");
@@ -26,7 +26,16 @@ class ClientAccessBootstrapTest {
     @Test
     void refusesNonAdministratorEvenWhenUserReadIsGranted() {
         AtomicInteger calls = new AtomicInteger();
-        ClientAccessService service = service(new AuthenticatedUser("ordinary_user", false, true), calls, false);
+        ClientAccessService service = service(new AuthenticatedUser("ordinary_user", false, true, false), calls, false);
+
+        assertThrows(AccessDeniedException.class, service::ensureAuthorities);
+        assertEquals(0, calls.get());
+    }
+
+    @Test
+    void refusesBootstrapWhenClientManagementFlagIsNotGranted() {
+        AtomicInteger calls = new AtomicInteger();
+        ClientAccessService service = service(new AuthenticatedUser("security_admin", false, true, false), calls, false);
 
         assertThrows(AccessDeniedException.class, service::ensureAuthorities);
         assertEquals(0, calls.get());
@@ -35,7 +44,7 @@ class ClientAccessBootstrapTest {
     @Test
     void pendingPasswordChangePrecedesAdministratorPermissionCheck() {
         AtomicInteger calls = new AtomicInteger();
-        ClientAccessService service = service(new AuthenticatedUser("security_admin", true, false), calls, false);
+        ClientAccessService service = service(new AuthenticatedUser("security_admin", true, false, false), calls, false);
 
         assertThrows(PasswordChangeRequiredException.class, service::ensureAuthorities);
         assertEquals(0, calls.get());
@@ -44,7 +53,7 @@ class ClientAccessBootstrapTest {
     @Test
     void mapsLibraryFailureToRightsSetupUnavailableAndPreservesNoTechnicalMessage() {
         AtomicInteger calls = new AtomicInteger();
-        ClientAccessService service = service(new AuthenticatedUser("security_admin", false, true), calls, true);
+        ClientAccessService service = service(new AuthenticatedUser("security_admin", false, true, true), calls, true);
 
         RightsSetupUnavailableException error = assertThrows(RightsSetupUnavailableException.class,
                 service::ensureAuthorities);

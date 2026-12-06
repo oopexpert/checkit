@@ -1,6 +1,8 @@
 package de.oopexpert.checkit.support;
 
 import de.oopexpert.checkit.bootstrap.ApplicationRoot;
+import de.oopexpert.checkit.AuthenticationPort;
+import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.oopdi.OOPDI;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -56,6 +58,14 @@ public class TestApplication implements AutoCloseable {
 
     public int httpPort() {
         return root.httpPort();
+    }
+
+    public AuthenticationPort authentication() {
+        return container.getInstance(AuthenticationPort.class);
+    }
+
+    public ClientAccessPort clientAccess() {
+        return container.getInstance(ClientAccessPort.class);
     }
 
     @Override

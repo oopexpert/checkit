@@ -92,7 +92,10 @@ abstract class LibraryClientAccessContractTest {
     }
 
     protected LibraryClientAccess createClientAccess(LibrarySecurity library, AuthorityRefPort refs) {
-        return new LibraryClientAccess(library, refs) {
+        return new LibraryClientAccess(library, new SecurityExceptionTranslator(), refs,
+                new de.oopexpert.checkit.ClientExistencePort() {
+                    @Override public boolean exists(long clientId) { return clients.containsKey(clientId); }
+                }) {
             @Override
             protected void bootstrapStepCompleted(String step) {
                 RuntimeException injected = failStep != null && failStep.equals(step)
@@ -139,7 +142,7 @@ abstract class LibraryClientAccessContractTest {
         clientAccess = createClientAccess(librarySecurity, authorityRefPort);
         service = new ClientAccessService(new de.oopexpert.checkit.AuthenticationPort() {
             @Override public de.oopexpert.checkit.domain.AuthenticatedUser currentUser() {
-                return new de.oopexpert.checkit.domain.AuthenticatedUser(elevated ? ADMIN : "manager_a", false, elevated);
+                return new de.oopexpert.checkit.domain.AuthenticatedUser(elevated ? ADMIN : "manager_a", false, elevated, elevated);
             }
         }, clientAccess);
         security.login(new LoginCommand(ADMIN, INITIAL_PASSWORD));
@@ -183,8 +186,9 @@ abstract class LibraryClientAccessContractTest {
                     .filter(view -> view.holderRoleId().equals(managerRole.id())).findFirst().orElseThrow();
             assertEquals(Set.of(inspector), ceiling.authorities().stream().map(view -> view.authorityId()).collect(java.util.stream.Collectors.toSet()));
         var storedRefs = storedAuthorityReferences();
-        assertEquals(5, storedRefs.size());
-        assertEquals(Set.of("RIGHT_INSPECT", "RIGHT_MANAGE", "ROLE_INSPECTOR", "ROLE_MANAGER", READER_REFERENCE), storedRefs.keySet());
+        assertEquals(6, storedRefs.size());
+        assertEquals(Set.of("RIGHT_INSPECT", "RIGHT_MANAGE", "ROLE_INSPECTOR", "ROLE_MANAGER", READER_REFERENCE,
+                "RIGHT_USER_READ"), storedRefs.keySet());
         });
     }
 
@@ -286,7 +290,7 @@ abstract class LibraryClientAccessContractTest {
         assertTrue(as("ordinary", () -> security.getRoles()).isEmpty());
         assertTrue(as("ordinary", () -> security.getRights()).isEmpty());
         var storedRefs = storedAuthorityReferences();
-        assertEquals(5, storedRefs.size());
+        assertEquals(6, storedRefs.size());
         assertEquals("ROLE", storedRefs.get(READER_REFERENCE).type());
         assertEquals(reader.value(), storedRefs.get(READER_REFERENCE).id());
     }
@@ -418,7 +422,7 @@ abstract class LibraryClientAccessContractTest {
             assertEquals(beforeCeiling, security.getGrantableAuthorities(CLIENT_TYPE).stream()
                     .filter(view -> view.holderRoleName().equals(MANAGER_ROLE)).findFirst().orElseThrow()
                     .authorities().stream().map(view -> view.authorityId()).collect(java.util.stream.Collectors.toSet()));
-            assertEquals(5, storedAuthorityReferences().size());
+            assertEquals(6, storedAuthorityReferences().size());
         });
     }
 
@@ -452,7 +456,7 @@ abstract class LibraryClientAccessContractTest {
             } finally {
                 elevated = false;
             }
-            assertEquals(5, storedAuthorityReferences().size(), "Wiederanlauf: " + checkpoint);
+            assertEquals(6, storedAuthorityReferences().size(), "Wiederanlauf: " + checkpoint);
             admin(this::readAuthorityReferences);
             as("manager_a", () -> {
                 assertTrue(service.canManage(1));
@@ -502,7 +506,7 @@ abstract class LibraryClientAccessContractTest {
         assertTrue(storedAuthorityReferences().isEmpty());
         clientAccess.ensureAuthorities();
         readAuthorityReferences();
-        assertEquals(5, storedAuthorityReferences().size());
+        assertEquals(6, storedAuthorityReferences().size());
     }
 
     protected void clearAuthorityReferences() {
@@ -550,6 +554,8 @@ abstract class LibraryClientAccessContractTest {
     private LibrarySecurity createLibrarySecurity(SecurityConfig config) {
         var library = new LibrarySecurity(new DataSourcePort() {
             @Override public javax.sql.DataSource dataSource() { return null; }
+        }, new de.oopexpert.checkit.ClientExistencePort() {
+            @Override public boolean exists(long clientId) { return clients.containsKey(clientId); }
         }, new Settings());
         library.initialize(config);
         return library;

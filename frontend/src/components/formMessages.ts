@@ -15,6 +15,8 @@ const apiMessageKeys: Record<string, string> = {
   CSRF_INVALID: 'errors.action.CSRF_INVALID',
   SERVICE_UNAVAILABLE: 'errors.action.GENERIC',
   BACKEND_UNREACHABLE: 'errors.action.GENERIC',
+  CLIENT_ALREADY_EXISTS: 'clients.errors.nameTaken',
+  RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
 };
 
 const fieldMessageKeys: Record<string, string> = {
@@ -30,6 +32,11 @@ const fieldMessageKeys: Record<string, string> = {
   USERNAME_INVALID_CHARS: 'users.errors.usernameInvalid',
   USERNAME_RESERVED: 'users.errors.usernameReserved',
   USERNAME_TAKEN: 'users.errors.usernameTaken',
+  NAME_REQUIRED: 'clients.errors.nameRequired',
+  NAME_TOO_LONG: 'clients.errors.nameTooLong',
+  NAME_INVALID: 'clients.errors.nameInvalid',
+  NAME_RESERVED: 'clients.errors.nameReserved',
+  NAME_TAKEN: 'clients.errors.nameTaken',
 };
 
 export function apiErrorMessage(code: string, t: TFunction, fallbackKey = 'errors.action.GENERIC', overrides: Record<string, string> = {}): string {

@@ -64,7 +64,7 @@ public class ExceptionMapper {
         if (cause instanceof LastAdministratorException) { respond(ctx, 409, "LAST_ADMINISTRATOR"); return; }
         if (cause instanceof ValidationException validation) {
             String requestId = newRequestId();
-            int status = validation.code().equals("USER_ALREADY_EXISTS") ? 409 : 422;
+            int status = validation.code().endsWith("_ALREADY_EXISTS") ? 409 : 422;
             if (validation.fieldErrors().isEmpty()) {
                 write(ctx, ProblemResponse.of(status, validation.code(), requestId));
                 return;

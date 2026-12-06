@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
 import de.oopexpert.checkit.AuthorityRefPort;
+import de.oopexpert.checkit.ClientExistencePort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.domain.AuthorityReference;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
@@ -15,6 +16,8 @@ import de.oopexpert.security.ports.inbound.command.CreateRightCommand;
 import de.oopexpert.security.ports.inbound.command.CreateRoleCommand;
 import de.oopexpert.security.ports.inbound.command.SetAllowedAuthoritiesCommand;
 import de.oopexpert.security.ports.inbound.command.SetGrantableAuthoritiesCommand;
+import de.oopexpert.security.ports.inbound.command.RegisterSecuredObjectCommand;
+import de.oopexpert.security.ports.inbound.command.UnregisterSecuredObjectCommand;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -34,15 +37,20 @@ public class LibraryClientAccess extends ClientAccessPort {
     private static final String READER_ROLE = "CheckIt User Directory Reader";
     private static final Map<String, String> REQUIRED_REFERENCES = Map.of(
             "RIGHT_INSPECT", "RIGHT", "RIGHT_MANAGE", "RIGHT", "ROLE_INSPECTOR", "ROLE",
-            "ROLE_MANAGER", "ROLE", "ROLE_USER_DIRECTORY_READER", "ROLE");
+            "ROLE_MANAGER", "ROLE", "ROLE_USER_DIRECTORY_READER", "ROLE", "RIGHT_USER_READ", "RIGHT");
 
     private final LibrarySecurity security;
+    private final SecurityExceptionTranslator translator;
     private final AuthorityRefPort references;
+    private final ClientExistencePort clients;
     private String currentStep = "authority_lookup";
 
-    public LibraryClientAccess(LibrarySecurity security, AuthorityRefPort references) {
+    public LibraryClientAccess(LibrarySecurity security, SecurityExceptionTranslator translator, AuthorityRefPort references,
+            ClientExistencePort clients) {
         this.security = security;
+        this.translator = translator;
         this.references = references;
+        this.clients = clients;
     }
 
     @Override
@@ -56,6 +64,25 @@ public class LibraryClientAccess extends ClientAccessPort {
                 LOG.error("Rechte-Bootstrap fehlgeschlagen: step={} cause={}", currentStep, failure.getClass().getName());
                 throw new RightsSetupUnavailableException(failure);
             }
+        }
+    }
+
+    @Override
+    public void registerClient(long clientId) {
+        try {
+            security.useCase().registerSecuredObject(new RegisterSecuredObjectCommand(new ClientSecuredObject(clientId)));
+        } catch (RuntimeException failure) {
+            throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+        }
+    }
+
+    @Override
+    public void unregisterClient(long clientId) {
+        try {
+            security.useCase().unregisterSecuredObject(new UnregisterSecuredObjectCommand(
+                    new SecuredObjectId(clientId, CLIENT_TYPE)));
+        } catch (RuntimeException failure) {
+            throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
         }
     }
 
@@ -115,6 +142,7 @@ public class LibraryClientAccess extends ClientAccessPort {
         complete.put("ROLE_INSPECTOR", reference(inspector.authorityId()));
         complete.put("ROLE_MANAGER", reference(manager.authorityId()));
         complete.put("ROLE_USER_DIRECTORY_READER", reference(readerRole.authorityId()));
+        complete.put("RIGHT_USER_READ", reference(reader));
         currentStep = "before_references";
         bootstrapStepCompleted("before_references");
         references.complete(complete);
@@ -196,6 +224,7 @@ public class LibraryClientAccess extends ClientAccessPort {
 
     private boolean hasClientRight(long clientId, String symbolicName) {
         try {
+            if (!clients.exists(clientId)) return false;
             Map<String, AuthorityReference> stored = references.findAll();
             if (!isComplete(stored)) return false;
             AuthorityReference reference = stored.get(symbolicName);

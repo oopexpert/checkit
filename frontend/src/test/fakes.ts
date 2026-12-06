@@ -5,6 +5,13 @@ export interface HealthBody {
   components: { backend: 'ok' | 'unreachable'; database: 'ok' | 'unreachable' };
 }
 
+export interface PermissionFake {
+  manageUsers: boolean;
+  manageClients: boolean;
+}
+
+export const noManagementPermissions: PermissionFake = { manageUsers: false, manageClients: false };
+
 export const okBody: HealthBody = { status: 'ok', components: { backend: 'ok', database: 'ok' } };
 export const dbDownBody: HealthBody = {
   status: 'error',

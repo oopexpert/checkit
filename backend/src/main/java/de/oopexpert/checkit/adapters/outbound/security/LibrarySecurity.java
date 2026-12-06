@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
 import de.oopexpert.checkit.DataSourcePort;
+import de.oopexpert.checkit.ClientExistencePort;
 import de.oopexpert.checkit.adapters.shared.Settings;
 import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.bootstrap.SecurityAssembly;
@@ -12,20 +13,23 @@ import de.oopexpert.security.ports.outbound.SessionTokenPort;
 public class LibrarySecurity {
 
     private final DataSourcePort dataSource;
+    private final ClientExistencePort clientExistence;
     private final Settings settings;
     private SecurityAssembly assembly;
     private de.oopexpert.security.ports.inbound.SecurityUseCase useCase;
     private de.oopexpert.security.ports.outbound.SessionTokenPort tokens;
     private de.oopexpert.security.domain.model.ids.SecuredObjectId rootTarget;
 
-    public LibrarySecurity(DataSourcePort dataSource, Settings settings) {
+    public LibrarySecurity(DataSourcePort dataSource, ClientExistencePort clientExistence, Settings settings) {
         this.dataSource = dataSource;
+        this.clientExistence = clientExistence;
         this.settings = settings;
     }
 
     public void initialize() {
         initialize(SecurityConfig.defaults().withInitialAdminPassword(settings.securityAdminPassword())
-                .withDataSource(dataSource.dataSource()).withPasswordHasher(testHasher()));
+                .withDataSource(dataSource.dataSource(), new JdbcBusinessObjectResolver(clientExistence))
+                .withPasswordHasher(testHasher()));
     }
 
     private de.oopexpert.security.ports.outbound.PasswordHasherPort testHasher() {

@@ -12,6 +12,8 @@ import { PasswordPage, AccountPage } from './features/auth/PasswordPages';
 import { UsersPage } from './features/users/UsersPage';
 import { UserCreatePage } from './features/users/UserCreatePage';
 import { UserDetailPage } from './features/users/UserDetailPage';
+import { ClientsPage } from './features/clients/ClientsPage';
+import { ClientCreatePage } from './features/clients/ClientCreatePage';
 
 function AuthenticatedLayout() {
   return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
@@ -19,6 +21,10 @@ function AuthenticatedLayout() {
 
 function UserManagementLayout() {
   return <RequirePermission permission="manageUsers"><Outlet /></RequirePermission>;
+}
+
+function ClientManagementLayout() {
+  return <RequirePermission permission="manageClients"><Outlet /></RequirePermission>;
 }
 
 function OptionalAppFrame({ children }: { children: ReactNode }) {
@@ -42,6 +48,13 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
     {
       element: <UserManagementLayout />,
       children: userManagementChildren,
+    },
+    {
+      element: <ClientManagementLayout />,
+      children: [
+        { path: 'clients', element: <ClientsPage /> },
+        { path: 'clients/new', element: <ClientCreatePage /> },
+      ],
     },
   ];
 

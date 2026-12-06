@@ -9,16 +9,16 @@ import { createI18n } from './i18n';
 import { runAxe } from './test/axe';
 import { createTestRouter, routes } from './router';
 
-const sessionResponse = (authenticated: boolean, passwordChangeRequired = false, manageUsers = true) => new Response(JSON.stringify({
+const sessionResponse = (authenticated: boolean, passwordChangeRequired = false, manageUsers = true, manageClients = true) => new Response(JSON.stringify({
   authenticated,
   sessionExpired: false,
   csrfToken: 'csrf',
-  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers } } } : {}),
+  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers, manageClients } } } : {}),
 }), { status: 200 });
 
-function renderProductionRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true, extraRoute?: RouteObject) {
+function renderProductionRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true, extraRoute?: RouteObject, manageClients = true) {
   vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
-    if (url === '/api/auth/session') return Promise.resolve(sessionResponse(authenticated, passwordChangeRequired, manageUsers));
+    if (url === '/api/auth/session') return Promise.resolve(sessionResponse(authenticated, passwordChangeRequired, manageUsers, manageClients));
     if (url === '/api/users') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
     if (url === '/api/policies') return Promise.resolve(new Response(JSON.stringify({ username: { minLength: 3, maxLength: 64, pattern: '.*' }, password: { minLength: 12, maxLength: 128 } }), { status: 200 }));
     return Promise.resolve(new Response('', { status: 404 }));
@@ -42,13 +42,16 @@ describe('Produktive Routentabelle', () => {
     const children = authenticatedLayout?.children ?? [];
     expect(children.find((route) => route.index)?.path).toBeUndefined();
     expect(children.map((route) => route.path).filter(Boolean)).toEqual(['account']);
-    const usersLayout = children.find((route) => route.children);
+    const protectedLayouts = children.filter((route) => route.children);
+    const usersLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'users'));
+    const clientsLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'clients'));
     expect(usersLayout?.children?.map((route) => route.path)).toEqual(['users', 'users/new', 'users/:username']);
+    expect(clientsLayout?.children?.map((route) => route.path)).toEqual(['clients', 'clients/new']);
     expect(routes.filter((route) => ['/password', '/login', '/status', '/forbidden', '*'].includes(route.path ?? '')).map((route) => route.path))
       .toEqual(['/password', '/login', '/status', '/forbidden', '*']);
   });
 
-  it.each(['/', '/account', '/users', '/users/new', '/users/anna'])('leitet %s anonym mit Rueckkehrziel um', async (path) => {
+  it.each(['/', '/account', '/users', '/users/new', '/users/anna', '/clients', '/clients/new'])('leitet %s anonym mit Rueckkehrziel um', async (path) => {
     const { router } = renderProductionRoutes([path]);
     await screen.findByRole('heading', { name: 'Anmelden' });
     expect(router.state.location.pathname).toBe('/login');
@@ -60,11 +63,18 @@ describe('Produktive Routentabelle', () => {
     const { router } = renderProductionRoutes([path], true, true);
     await screen.findByRole('heading', { name: 'Neues Passwort festlegen' });
     expect(router.state.location.pathname).toBe('/password');
-    expect(document.title).toBe('Neues Passwort festlegen – CheckIt');
+    await waitFor(() => expect(document.title).toBe('Neues Passwort festlegen – CheckIt'));
   });
 
   it.each(['/users', '/users/new', '/users/anna'])('zeigt fuer %s ohne manageUsers die Forbidden-Seite an derselben Adresse', async (path) => {
     const { router } = renderProductionRoutes([path], true, false, false);
+    const heading = await screen.findByRole('heading', { name: 'Keine Berechtigung' });
+    expect(router.state.location.pathname).toBe(path);
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it.each(['/clients', '/clients/new'])('zeigt fuer %s ohne manageClients die Forbidden-Seite an derselben Adresse', async (path) => {
+    const { router } = renderProductionRoutes([path], true, false, true, undefined, false);
     const heading = await screen.findByRole('heading', { name: 'Keine Berechtigung' });
     expect(router.state.location.pathname).toBe(path);
     await waitFor(() => expect(heading).toHaveFocus());
@@ -77,6 +87,8 @@ describe('Produktive Routentabelle', () => {
       ['/users', 'Benutzer', 'Benutzer – CheckIt'],
       ['/users/new', 'Benutzer anlegen', 'Benutzer anlegen – CheckIt'],
       ['/users/anna', 'Benutzer', 'Benutzerdetail – CheckIt'],
+      ['/clients', 'Mandanten', 'Mandanten – CheckIt'],
+      ['/clients/new', 'Mandant anlegen', 'Mandant anlegen – CheckIt'],
     ]) {
       const { router } = renderProductionRoutes([path], true, false, true);
       await screen.findByRole('heading', { name: headingName });

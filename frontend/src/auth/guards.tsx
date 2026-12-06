@@ -40,7 +40,7 @@ export function RequirePasswordChanged({ children }: { children: ReactNode }) {
   return children;
 }
 
-export function RequirePermission({ children, permission }: { children: ReactNode; permission: 'manageUsers' }) {
+export function RequirePermission({ children, permission }: { children: ReactNode; permission: 'manageUsers' | 'manageClients' }) {
   const { state } = useAuth();
   if (state.status !== 'authenticated') return null;
   if (!state.user.permissions[permission]) return <ForbiddenPage />;

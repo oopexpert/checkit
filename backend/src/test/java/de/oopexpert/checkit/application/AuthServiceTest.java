@@ -89,9 +89,9 @@ class AuthServiceTest {
         private String currentPassword;
         private String newPassword;
         public RecordingAuthentication() { }
-        @Override public AuthenticatedUser login(String username, String password) { calls++; this.username = username; return new AuthenticatedUser(username, false, false); }
+        @Override public AuthenticatedUser login(String username, String password) { calls++; this.username = username; return new AuthenticatedUser(username, false, false, false); }
         @Override public boolean bind(SessionToken token) { return false; }
-        @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser(username, false, false); }
+        @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser(username, false, false, false); }
         @Override public void changePassword(String currentPassword, String newPassword) {
             passwordChangeCalls++;
             this.currentPassword = currentPassword;

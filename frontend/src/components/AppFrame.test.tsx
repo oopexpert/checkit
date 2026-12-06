@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import { RouterProvider, createMemoryRouter } from 'react-router';
@@ -9,8 +9,8 @@ import { createI18n } from '../i18n';
 import { PageHeading } from './PageHeading';
 import { AppFrame } from './AppFrame';
 
-const session = (manageUsers = true) => new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf',
-  user: { username: 'admin', passwordChangeRequired: false, permissions: { manageUsers } } }), { status: 200 });
+const session = (manageUsers = true, manageClients = true) => new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf',
+  user: { username: 'admin', passwordChangeRequired: false, permissions: { manageUsers, manageClients } } }), { status: 200 });
 
 function renderFrame(fetchMock: ReturnType<typeof vi.fn>) {
   vi.stubGlobal('fetch', fetchMock);
@@ -35,6 +35,7 @@ describe('AppFrame', () => {
     expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Mein Konto' })).toHaveAttribute('href', '/account');
     expect(screen.getByRole('link', { name: 'Benutzer' })).toHaveAttribute('href', '/users');
+    expect(screen.getByRole('link', { name: 'Mandanten' })).toHaveAttribute('href', '/clients');
     expect(screen.getByText('Angemeldet als admin')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abmelden' })).toHaveAttribute('type', 'button');
     expect(screen.getByRole('link', { name: 'Zum Hauptinhalt springen' })).toHaveAttribute('href', '#main-content');
@@ -42,9 +43,25 @@ describe('AppFrame', () => {
   });
 
   it('zeigt Benutzer-Navigation nur mit manageUsers', async () => {
-    renderFrame(vi.fn().mockResolvedValue(session(false)));
+    renderFrame(vi.fn().mockResolvedValue(session(false, false)));
     await screen.findByRole('heading', { name: 'Start' });
     expect(screen.queryByRole('link', { name: 'Benutzer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Mandanten' })).not.toBeInTheDocument();
+  });
+
+  it('zeigt Mandanten-Navigation nur mit manageClients und markiert den aktuellen Bereich', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(session(false, true)).mockResolvedValueOnce(new Response(JSON.stringify({ clients: [] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const router = createMemoryRouter([{ path: '/clients', element: <AppFrame><PageHeading focusOnMount>Mandanten</PageHeading></AppFrame> }], { initialEntries: ['/clients'] });
+    render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><AuthProvider><RouterProvider router={router} /></AuthProvider></I18nextProvider>);
+    expect(await screen.findByRole('link', { name: 'Mandanten' })).toHaveAttribute('aria-current', 'page');
+
+    cleanup();
+    const noPermissionRouter = createMemoryRouter([{ path: '/', element: <AppFrame><PageHeading focusOnMount>Start</PageHeading></AppFrame> }]);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(session(true, false)));
+    render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><AuthProvider><RouterProvider router={noPermissionRouter} /></AuthProvider></I18nextProvider>);
+    await screen.findByRole('heading', { name: 'Start' });
+    expect(screen.queryByRole('link', { name: 'Mandanten' })).not.toBeInTheDocument();
   });
 
   it('meldet ab, fokussiert die Folgeseite und blockiert Doppelklick-Anfragen', async () => {

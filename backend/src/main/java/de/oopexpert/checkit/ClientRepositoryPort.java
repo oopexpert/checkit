@@ -1,0 +1,16 @@
+package de.oopexpert.checkit;
+
+import de.oopexpert.checkit.domain.Client;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.util.List;
+import java.util.Optional;
+
+@Injectable(profiles = "port")
+public class ClientRepositoryPort {
+    public ClientRepositoryPort() { }
+
+    public Optional<Client> findByNameKey(String nameKey) { throw new UnsupportedOperationException(); }
+    public List<Client> findAll() { throw new UnsupportedOperationException(); }
+    public Client create(String name, String nameKey, String username) { throw new UnsupportedOperationException(); }
+    public void delete(long clientId) { throw new UnsupportedOperationException(); }
+}

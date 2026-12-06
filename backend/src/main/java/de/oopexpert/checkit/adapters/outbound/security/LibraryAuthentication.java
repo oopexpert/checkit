@@ -1,11 +1,15 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
 import de.oopexpert.checkit.AuthenticationPort;
+import de.oopexpert.checkit.AuthorityRefPort;
+import de.oopexpert.checkit.domain.AuthorityReference;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
 import de.oopexpert.checkit.domain.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
-import de.oopexpert.security.domain.model.SecurityAction;
 import de.oopexpert.security.domain.model.ids.SubjectId;
+import de.oopexpert.security.domain.model.ids.AuthorityId;
+import de.oopexpert.security.domain.model.ids.AuthorityType;
+import de.oopexpert.security.domain.model.SecurityAction;
 import de.oopexpert.security.ports.inbound.command.LoginCommand;
 import de.oopexpert.security.ports.inbound.command.ChangeOwnPasswordCommand;
 import java.time.Duration;
@@ -17,10 +21,12 @@ public class LibraryAuthentication extends AuthenticationPort {
 
     private final LibrarySecurity security;
     private final SecurityExceptionTranslator translator;
+    private final AuthorityRefPort references;
 
-    public LibraryAuthentication(LibrarySecurity security, SecurityExceptionTranslator translator) {
+    public LibraryAuthentication(LibrarySecurity security, SecurityExceptionTranslator translator, AuthorityRefPort references) {
         this.security = security;
         this.translator = translator;
+        this.references = references;
     }
 
     @Override
@@ -76,15 +82,31 @@ public class LibraryAuthentication extends AuthenticationPort {
         boolean canManageUsers = false;
         try {
             if (!passwordChangeRequired) {
-                var readRight = security.useCase().getRights().stream()
-                        .filter(right -> right.name().equals(SecurityAction.USER_READ.rightName())).findFirst();
-                canManageUsers = readRight.isPresent() && security.useCase().hasPermission(
-                        SubjectId.of(login.userId()), readRight.orElseThrow().authorityId(), security.rootTarget());
+                canManageUsers = hasUserReadPermission(login.userId());
             }
         } catch (RuntimeException failure) {
             throw translator.translate(failure);
         }
-        return new AuthenticatedUser(login.username(), passwordChangeRequired, canManageUsers);
+        boolean canManageClients = !passwordChangeRequired && canManageUsers
+                && AuthenticationPort.SYSTEM_ADMIN_USERNAME.equals(login.username());
+        return new AuthenticatedUser(login.username(), passwordChangeRequired, canManageUsers, canManageClients);
+    }
+
+    private boolean hasUserReadPermission(de.oopexpert.security.domain.model.ids.UserId userId) {
+        AuthorityReference reference = null;
+        try {
+            reference = references.findAll().get("RIGHT_USER_READ");
+        } catch (RuntimeException ignored) {
+            // The public security API remains the fallback while references are repaired or unavailable.
+        }
+        if (reference != null && "RIGHT".equals(reference.type())) {
+            return security.useCase().hasPermission(SubjectId.of(userId),
+                    new AuthorityId(AuthorityType.RIGHT, reference.id()), security.rootTarget());
+        }
+        var right = security.useCase().getRights().stream()
+                .filter(candidate -> candidate.name().equals(SecurityAction.USER_READ.rightName())).findFirst();
+        return right.isPresent() && security.useCase().hasPermission(
+                SubjectId.of(userId), right.orElseThrow().authorityId(), security.rootTarget());
     }
 
     @Override
