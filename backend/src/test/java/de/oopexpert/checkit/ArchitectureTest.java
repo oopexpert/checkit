@@ -10,6 +10,8 @@ import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -22,6 +24,7 @@ import de.oopexpert.oopdi.annotation.InjectInstance;
 import de.oopexpert.oopdi.annotation.InjectSet;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.Arrays;
+import java.util.Set;
 
 /**
  * Erzwingt die Architekturregeln aus {@code docs/workflow/00-masterplan/architecture.md} (Abschnitte 3.2 und 3.3).
@@ -99,6 +102,33 @@ class ArchitectureTest {
     static final ArchRule securityLibraryOnlyInSecurityAdapter = noClasses().that().resideOutsideOfPackage(OUTBOUND_SECURITY)
             .should().dependOnClassesThat().resideInAPackage("de.oopexpert.security..");
 
+    @ArchTest
+    static final ArchRule onlyOriginGuardChecksCsrf = classes().that().resideInAPackage(INBOUND_HTTP)
+            .should(onlyOriginGuardCallsCsrfValidation());
+
+    @ArchTest
+    static final ArchRule routeProtectionDoesNotComparePaths = noClasses()
+            .that().haveFullyQualifiedName("de.oopexpert.checkit.adapters.inbound.http.SecurityContextWrapper")
+            .or().haveFullyQualifiedName("de.oopexpert.checkit.adapters.inbound.http.OriginGuard")
+            .should().callMethodWhere(new DescribedPredicate<JavaMethodCall>("compare route paths") {
+                @Override public boolean test(JavaMethodCall call) {
+                    return call.getTargetOwner().isAssignableTo(String.class)
+                            && Set.of("equals", "equalsIgnoreCase", "startsWith", "endsWith", "contains", "matches")
+                                    .contains(call.getName())
+                            || call.getTargetOwner().getName().equals("java.util.Objects") && call.getName().equals("equals");
+                }
+            });
+
+    @ArchTest
+    static final ArchRule onlyApiAccessRegistersHttpRoutes = noClasses().that().resideInAPackage(INBOUND_HTTP)
+            .and().haveFullyQualifiedName("de.oopexpert.checkit.adapters.inbound.http.ApiAccess")
+            .should().callMethodWhere(new DescribedPredicate<JavaMethodCall>("register HTTP routes") {
+                @Override public boolean test(JavaMethodCall call) {
+                    return call.getTargetOwner().getName().equals("io.javalin.router.JavalinDefaultRoutingApi")
+                            && Set.of("get", "post", "put", "patch", "delete").contains(call.getName());
+                }
+            });
+
     // ---------------------------------------------------------------- Ports (K2)
 
     /** Das Wurzelpackage enthaelt nur Ports: konkrete Vertragsklassen mit {@code @Injectable(profiles = "port")}. */
@@ -134,6 +164,21 @@ class ArchitectureTest {
                             && !call.getOriginOwner().isAssignableTo(call.getTargetOwner().getName());
                 }
             });
+
+    private static ArchCondition<JavaClass> onlyOriginGuardCallsCsrfValidation() {
+        return new ArchCondition<>("call CsrfProtection.requireValid only from OriginGuard") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                javaClass.getMethodCallsFromSelf().stream()
+                        .filter(call -> call.getTargetOwner().getName()
+                                .equals("de.oopexpert.checkit.adapters.inbound.http.CsrfProtection"))
+                        .filter(call -> call.getName().equals("requireValid"))
+                        .filter(call -> !javaClass.getName().equals("de.oopexpert.checkit.adapters.inbound.http.OriginGuard"))
+                        .forEach(call -> events.add(SimpleConditionEvent.violated(javaClass,
+                                javaClass.getName() + " ruft CsrfProtection.requireValid auf")));
+            }
+        };
+    }
 
     // ---------------------------------------------------------------- Bedingungen
 

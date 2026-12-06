@@ -33,10 +33,18 @@ class AuthApiIT {
             assertTrue(session.body().contains("\"authenticated\":false"));
             assertTrue(session.headers().allValues("set-cookie").stream().anyMatch(value -> value.startsWith("checkit_csrf=")));
 
-            HttpResponse<String> rejected = send(app.httpPort(), "POST", "/api/auth/login", "{\"username\":\"security_admin\",\"password\":\"wrong\"}",
+            HttpResponse<String> rejected = send(app.httpPort(), "POST", "/api/auth/login", "{\"username\":\"\",\"password\":\"\"}",
                     csrfCookie(session), null);
             assertEquals(403, rejected.statusCode());
-            assertTrue(rejected.body().contains("CSRF_INVALID"));
+            assertEquals("about:blank", jsonField(rejected.body(), "type"));
+            assertEquals("403", jsonField(rejected.body(), "status"));
+            assertEquals("CSRF_INVALID", jsonField(rejected.body(), "code"));
+            assertTrue(jsonField(rejected.body(), "requestId").matches("[0-9a-f]{8}"));
+
+            HttpResponse<String> missingFields = send(app.httpPort(), "POST", "/api/auth/login", "{\"username\":\"\",\"password\":\"\"}",
+                    csrfCookie(session), sessionToken(session.body()));
+            assertEquals(422, missingFields.statusCode());
+            assertEquals("VALIDATION_FAILED", jsonField(missingFields.body(), "code"));
 
             HttpResponse<String> badPassword = send(app.httpPort(), "POST", "/api/auth/login",
                     "{\"username\":\"security_admin\",\"password\":\"wrong\"}", csrfCookie(session), sessionToken(session.body()));
@@ -274,5 +282,17 @@ class AuthApiIT {
 
     private static String sessionToken(String body) {
         return body.substring(body.indexOf("\"csrfToken\":\"") + 13, body.indexOf('"', body.indexOf("\"csrfToken\":\"") + 13));
+    }
+
+    private static String jsonField(String json, String field) {
+        String prefix = "\"" + field + "\":";
+        int start = json.indexOf(prefix) + prefix.length();
+        if (json.charAt(start) == '"') {
+            int end = json.indexOf('"', start + 1);
+            return json.substring(start + 1, end);
+        }
+        int end = json.indexOf(',', start);
+        if (end < 0) end = json.indexOf('}', start);
+        return json.substring(start, end);
     }
 }

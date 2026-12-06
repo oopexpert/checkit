@@ -65,19 +65,8 @@ public class AuthController {
             throw new HttpProblemException(400, "BAD_REQUEST");
         }
         if (request == null) throw new HttpProblemException(400, "BAD_REQUEST");
-        if (request.username() == null || request.username().isBlank() || request.password() == null || request.password().isBlank()) {
-            try {
-                auth.login(request.username(), request.password());
-            } catch (de.oopexpert.checkit.domain.ValidationException validation) {
-                throw validation;
-            }
-        }
         AuthenticatedUser user;
         String previousToken = cookies.session(context);
-        String csrfToken = csrf.token(context);
-        String suppliedToken = context.header("X-CSRF-Token");
-        if (suppliedToken == null || !java.security.MessageDigest.isEqual(csrfToken.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                suppliedToken.getBytes(java.nio.charset.StandardCharsets.UTF_8))) throw new HttpProblemException(403, "CSRF_INVALID");
         auth.logout();
         try {
             if (previousToken != null) auth.revoke(previousToken);
@@ -101,13 +90,12 @@ public class AuthController {
             auth.logout();
             if (context.statusCode() != 200) {
                 cookies.clearSession(context);
-                csrf.clear(context);
+                cookies.clearCsrf(context);
             }
         }
     }
 
     public void logout(Context context) {
-        csrf.requireValid(context);
         auth.logout(cookies.session(context));
         cookies.clearSession(context);
         cookies.clearCsrf(context);
@@ -117,7 +105,6 @@ public class AuthController {
     }
 
     public void changePassword(Context context) {
-        csrf.requireValid(context);
         PasswordRequest request;
         try {
             request = context.bodyAsClass(PasswordRequest.class);

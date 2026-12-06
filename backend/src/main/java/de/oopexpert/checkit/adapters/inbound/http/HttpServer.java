@@ -35,7 +35,8 @@ public class HttpServer {
 
     public HttpServer(Settings settings, HealthController healthController, ExceptionMapper exceptionMapper, JsonSupport json,
             AuthController authController, PolicyController policyController, SecurityContextWrapper contextWrapper,
-            OriginGuard originGuard, ApiAccess apiAccess, UserController userController) {
+            OriginGuard originGuard,
+            ApiAccess apiAccess, UserController userController) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
@@ -83,7 +84,6 @@ public class HttpServer {
         config.http.strictContentTypes = true;
         config.jsonMapper(json.javalinMapper());
         config.router.handlerWrapper(contextWrapper);
-
         config.routes.before(ctx -> {
             ctx.header("Cache-Control", "no-store");
             ctx.header("X-Content-Type-Options", "nosniff");
@@ -92,14 +92,14 @@ public class HttpServer {
         apiAccess.get(config.routes, HealthController.PATH, healthController::health, RouteRole.PUBLIC);
         apiAccess.get(config.routes, "/api/policies", policyController::get, RouteRole.PUBLIC);
         apiAccess.get(config.routes, AuthController.SESSION_PATH, authController::session, RouteRole.SESSION_OPTIONAL);
-        apiAccess.post(config.routes, AuthController.LOGIN_PATH, authController::login, RouteRole.SESSION_OPTIONAL);
+        apiAccess.post(config.routes, AuthController.LOGIN_PATH, authController::login, RouteRole.LOGIN_NO_BIND);
         apiAccess.post(config.routes, AuthController.LOGOUT_PATH, authController::logout, RouteRole.SESSION_OPTIONAL);
         apiAccess.post(config.routes, AuthController.PASSWORD_PATH, authController::changePassword, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, UserController.PATH, userController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, UserController.PATH, userController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, UserController.PATH + "/{username}", userController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, UserController.PATH + "/{username}/password-reset", userController::resetPassword, RouteRole.SESSION_REQUIRED);
-        config.routes.delete(UserController.PATH + "/{username}", userController::delete, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, UserController.PATH + "/{username}", userController::delete, RouteRole.SESSION_REQUIRED);
         config.routes.error(404, ctx -> {
             if (ctx.path().startsWith(UserController.PATH + "/")) exceptionMapper.handleUserNotFound(ctx);
             else exceptionMapper.handleStatus(ctx, 404);

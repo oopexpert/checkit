@@ -14,9 +14,13 @@ public class OriginGuard {
         this.csrf = csrf;
     }
     public void before(Context context) {
-        if (Set.of("GET", "HEAD", "OPTIONS").contains(context.method().name()) || !context.path().startsWith("/api/")) return;
+        if (Set.of("GET", "HEAD", "OPTIONS").contains(context.req().getMethod())) return;
         String origin = context.header("Origin");
+        requireAllowedOrigin(origin);
+        csrf.requireValid(context);
+    }
+
+    private void requireAllowedOrigin(String origin) {
         if (origin != null && !allowedOrigins.contains(origin)) throw new HttpProblemException(403, "CSRF_INVALID");
-        if (!AuthController.LOGIN_PATH.equals(context.path())) csrf.requireValid(context);
     }
 }

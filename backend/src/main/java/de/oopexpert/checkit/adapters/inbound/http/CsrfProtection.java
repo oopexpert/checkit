@@ -46,9 +46,6 @@ public class CsrfProtection {
             throw new HttpProblemException(403, "CSRF_INVALID");
         }
     }
-    public void rotate(Context context) { cookies.setCsrf(context, randomSecret()); }
-    public void clear(Context context) { cookies.clearCsrf(context); }
-
     private String token(String cookie, String sessionToken) {
         return hmac("v1|" + cookie + "|" + sha256(sessionToken == null ? "" : sessionToken));
     }

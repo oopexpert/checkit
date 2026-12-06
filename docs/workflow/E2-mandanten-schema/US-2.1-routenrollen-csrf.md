@@ -1,6 +1,6 @@
 # US-2.1: Typisierte Routenrollen, sicher per Vorgabe, zentrale CSRF-Prüfung (T-B1)
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema (Enabler, verhaltensneutral)
 - **Priorität:** Must – E2 bringt viele neue Routen; eine vergessene Schutzangabe darf keine offene Route erzeugen.
 - **Abhängigkeiten:** keine
@@ -32,18 +32,21 @@ Als Entwicklerteam möchten wir, dass jede Route ihre Zugriffsart typisiert trä
 
 | Kriterium | Test (Name) | Ergebnis |
 |---|---|---|
-| S-AUTH | bleibt grün: `UserApiIT.administersUsersAndEnforcesManagerPermissionAndInitialChangeOverHttp`, `SecurityContextWrapperTest.requiredRouteWithoutCookieRejectsAndUnbinds` | |
-| S-CSRF | bleibt grün: `AuthApiIT.policiesAndAnonymousSessionArePublicAndLoginRequiresCsrf`, `…logoutWithoutSessionCookieSucceedsAndCsrfFailuresPreserveSession`, `CsrfProtectionTest.tokenIsBoundToBrowserCookieAndValidated`; neu: `OriginGuardTest.rejectsForeignOriginWithCsrfInvalid` | |
-| Regression | `AuthApiIT`, `UserApiIT`, `SecurityContextIsolationIT.fourHundredConcurrentAuthenticatedAndAnonymousRequestsNeverShareIdentity`, `ArchitectureTest` | |
-| AC1 | neu: `SecurityContextWrapperTest.usesDeclaredRoleOfEndpoint` (öffentlich/optional/erforderlich, Pfad beliebig) | |
-| AC2 | neu: `SecurityContextWrapperTest.endpointWithoutRoleRequiresSession`; `publicRouteDoesNotBindOrUnbind` deklariert die Rolle jetzt ausdrücklich | |
-| AC3 | neu: `OriginGuardTest.everyMutatingMethodNeedsProof` (POST, PUT, PATCH, DELETE), `safeMethodsPassWithoutProof` | |
-| AC4 | neu: `RouteProtectionIT.newMutatingRouteWithoutHandlerCheckRespondsForbidden` (Testroute ohne Prüfung im Handler → 403); `ArchitectureTest`-Regel „Controller rufen `CsrfProtection` nicht auf“ | |
-| AC5 | `AuthApiIT.policiesAndAnonymousSessionArePublicAndLoginRequiresCsrf`; neu: `ArchitectureTest`-Regel „kein Pfadvergleich in Wrapper und Guard“ | |
+| S-AUTH | `UserApiIT.administersUsersAndEnforcesManagerPermissionAndInitialChangeOverHttp`, `SecurityContextWrapperTest.requiredRouteWithoutCookieRejectsAndUnbinds` | Schnelllauf 95/95; Volltest 112/112 grün |
+| S-CSRF | `AuthApiIT.policiesAndAnonymousSessionArePublicAndLoginRequiresCsrf`, `AuthApiIT.logoutWithoutSessionCookieSucceedsAndCsrfFailuresPreserveSession`, `CsrfProtectionTest.tokenIsBoundToBrowserCookieAndValidated`, `OriginGuardTest.rejectsForeignOriginWithCsrfInvalid` | Schnelllauf 95/95; Volltest 112/112 grün |
+| Regression | `AuthApiIT`, `UserApiIT`, `SecurityContextIsolationIT.fourHundredConcurrentAuthenticatedAndAnonymousRequestsNeverShareIdentity`, `ArchitectureTest` | Schnelllauf 95/95; Volltest 112/112 grün |
+| AC1 | `SecurityContextWrapperTest.usesDeclaredRoleOfEndpoint`, `RouteProtectionIT.javalinPopulatesEndpointRolesMetadataSeenByHandlerWrapper` | Rollenmetadaten werden vom echten Javalin-Endpoint gelesen; Experimenttest grün |
+| AC2 | `SecurityContextWrapperTest.endpointWithoutRoleRequiresSession`; `RouteProtectionIT.routeWithoutRoleRequiresSession`; `SecurityContextWrapperTest.publicRouteDoesNotBindOrUnbind` | Default ohne Rollenangabe ist `SESSION_REQUIRED`; Schnelllauf grün |
+| AC3 | `OriginGuardTest.everyMutatingMethodNeedsProof` (POST/PUT/PATCH/DELETE), `OriginGuardTest.safeMethodsPassWithoutProof`; `RouteProtectionIT.newMutatingRouteWithoutHandlerCheckRespondsForbidden` prüft fremden Origin mit gültigem Nachweis und PUT/PATCH per HTTP | Schnelllauf und Volltest grün; unbekannte Mutation liefert 403 vor 404 |
+| AC4 | `RouteProtectionIT.newMutatingRouteWithoutHandlerCheckRespondsForbidden`; `ArchitectureTest.onlyOriginGuardChecksCsrf`, `ArchitectureTest.onlyApiAccessRegistersHttpRoutes` | Neue Route ohne Handler-CSRF ergibt 403; Schnelllauf und Volltest grün |
+| AC5 | `AuthApiIT.policiesAndAnonymousSessionArePublicAndLoginRequiresCsrf` (ohne Nachweis → 403; mit Nachweis/fehlenden Feldern → 422); `ArchitectureTest.routeProtectionDoesNotComparePaths`; `SecurityContextWrapperTest.loginNoBindDoesNotBindSessionAndClearsCookie` | Schnelllauf und Volltest grün |
 
 ## Annahmen und offene Fragen
 
-- Fragen an `@architect`: (1) Die Anmeldung prüft CSRF mit derselben Logik wie `requireValid`, aber erst nach der Pflichtfeldprüfung; zentral geprüft kommt bei leeren Feldern ohne Nachweis 403 statt 422 – Annahme: akzeptabel (sicherer). (2) Soll die Präfix-Ausnahme `/api/` im Guard entfallen (unbekannte Änderungsadresse dann 403 statt 404)? (3) Gilt der Wrapper auch für Nicht-`/api/`-Endpunkte (Zweig `*`)?
+- **Annahme (AC5):** Login wird zentral vor dem Handler validiert. Ohne gültigen CSRF-Nachweis kommt daher auch bei leeren Pflichtfeldern 403 `CSRF_INVALID` statt 422 `VALIDATION_FAILED`, entsprechend der ausdrücklichen AC5-Vorgabe „wie bisher“.
+- **Annahme (Rollenexperiment):** `RouteProtectionIT.javalinPopulatesEndpointRolesMetadataSeenByHandlerWrapper` hat per echtem HTTP-Aufruf bestätigt, dass `endpoint.metadata(Roles.class)` für deklarierte Rollen befüllt ist. Der globale Wrapper verwendet diese Metadaten; `ApiAccess` ist per ArchitectureTest der einzige Ort für HTTP-Route-Registrierung.
+- **Abweichung (AC3):** Der Origin-Guard gilt unabhängig vom `/api/`-Präfix; unbekannte Änderungsadressen liefern 403 `CSRF_INVALID` statt 404. Der Integrationstest sichert dies ab.
+- **Gegenprobe Origin:** Bei testweise deaktivierter Origin-Auswertung ging der Request mit fremdem Origin und gültigem CSRF-Token mit 204 durch; der Test erwartete 403 und wurde rot. Die Auswertung wurde danach wiederhergestellt.
 - Sicherheit: Review durch Architekt, da Rollenermittlung und CSRF betroffen sind.
 
 ## Verlauf
@@ -51,14 +54,16 @@ Als Entwicklerteam möchten wir, dass jede Route ihre Zugriffsart typisiert trä
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 14:30 | Aus Vorarbeit T-B1 (Abnahme: `vorarbeiten-aus-vergleich.md`) |
+| In Progress (**Beginn**) | 2026-12-06 14:30 | Welle 1, parallel mit den Nachbarstories |
+| Done (**Commit**) | 2026-12-06 15:28 | Zeit laut `git log`; Zusammenfassung im Etappenprotokoll |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn) | – |
-| Zeilen der Story-Datei | – |
-| Eigene AC | – |
-| Standardkriterien | – |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | n. p. (Backend) |
+| Zeit bis Commit (Commit - Beginn) | ca. 58 Minuten Wellenzeit (3 Stories parallel, inkl. Review/Nachbesserung und Rauchtest-Erweiterung; nicht je Story trennbar) |
+| Zeilen der Story-Datei | 68 |
+| Eigene AC | 5 |
+| Standardkriterien (Kennungen unter Gilt) | 2 |
+| Agentenuebergaben (Auftraege) | 3 |
+| Im Browser gefundene Maengel | 0 (Backend; Review fand 2 nicht fehlschlagbare Tests und eine Konventionsluecke, vor Commit behoben) |
