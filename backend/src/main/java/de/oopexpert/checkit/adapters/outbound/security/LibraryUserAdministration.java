@@ -31,7 +31,7 @@ public class LibraryUserAdministration extends UserAdministrationPort {
 
     @Override public User create(String username, String initialPassword) {
         try { return map(security.useCase().createUser(new CreateUserCommand(username, initialPassword))); }
-        catch (RuntimeException failure) { throw translator.translate(failure); }
+        catch (RuntimeException failure) { throw translator.translate(failure, SecurityExceptionTranslator.Operation.USER_CREATE); }
     }
 
     @Override public void requirePasswordChange(String username, String initialPassword) {
@@ -49,7 +49,7 @@ public class LibraryUserAdministration extends UserAdministrationPort {
             security.useCase().updateUser(new UpdateUserCommand(user.id(), username, newInitialPassword));
             security.useCase().revokeUserCliSessions(new RevokeUserCliSessionsCommand(user.id()));
         } catch (de.oopexpert.checkit.domain.NotFoundException missing) { throw missing; }
-        catch (RuntimeException failure) { throw translator.translate(failure); }
+        catch (RuntimeException failure) { throw translator.translate(failure, SecurityExceptionTranslator.Operation.PASSWORD_RESET); }
     }
 
     @Override public void delete(String username) {

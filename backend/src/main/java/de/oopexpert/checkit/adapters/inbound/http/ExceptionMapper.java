@@ -42,6 +42,10 @@ public class ExceptionMapper {
             respond(ctx, problem.status(), problem.code());
             return;
         }
+        if (cause instanceof io.javalin.http.ContentTooLargeResponse) {
+            respond(ctx, 413, "PAYLOAD_TOO_LARGE");
+            return;
+        }
         if (cause instanceof HttpResponseException http) {
             respond(ctx, http.getStatus(), codeForStatus(http.getStatus()));
             return;
@@ -59,6 +63,10 @@ public class ExceptionMapper {
         if (cause instanceof ValidationException validation) {
             String requestId = newRequestId();
             int status = validation.code().equals("USER_ALREADY_EXISTS") ? 409 : 422;
+            if (validation.fieldErrors().isEmpty()) {
+                write(ctx, ProblemResponse.of(status, validation.code(), requestId));
+                return;
+            }
             ctx.status(status);
             ctx.contentType(ProblemResponse.CONTENT_TYPE);
             ctx.result(json.write(new ValidationProblem(status, validation.code(), validation.fieldErrors(), requestId)));

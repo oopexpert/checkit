@@ -55,4 +55,40 @@ class ExceptionMapperTest {
         assertTrue(body.get().contains("\"code\":\"FORBIDDEN\""));
         assertFalse(body.get().contains(AccessDeniedException.class.getName()));
     }
+
+    @Test
+    void mapsJavalinPayloadTooLargeResponseToStableProblem() {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        Context context = (Context) Proxy.newProxyInstance(Context.class.getClassLoader(), new Class<?>[] {Context.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("status") && args[0] instanceof Integer value) status.set(value);
+                    if (method.getName().equals("result") && args[0] instanceof String value) body.set(value);
+                    return proxy;
+                });
+
+        new ExceptionMapper(new JsonSupport()).handle(new io.javalin.http.ContentTooLargeResponse("private detail"), context);
+
+        assertEquals(413, status.get());
+        assertTrue(body.get().contains("\"code\":\"PAYLOAD_TOO_LARGE\""));
+        assertFalse(body.get().contains("private detail"));
+    }
+
+    @Test
+    void mapsCentralJsonReaderPayloadLimitToStableProblem() {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        Context context = (Context) Proxy.newProxyInstance(Context.class.getClassLoader(), new Class<?>[] {Context.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("status") && args[0] instanceof Integer value) status.set(value);
+                    if (method.getName().equals("result") && args[0] instanceof String value) body.set(value);
+                    return proxy;
+                });
+
+        new ExceptionMapper(new JsonSupport()).handle(new HttpProblemException(413, "PAYLOAD_TOO_LARGE"), context);
+
+        assertEquals(413, status.get());
+        assertTrue(body.get().contains("\"code\":\"PAYLOAD_TOO_LARGE\""));
+        assertFalse(body.get().contains("PAYLOAD_TOO_LARGE\"\""));
+    }
 }

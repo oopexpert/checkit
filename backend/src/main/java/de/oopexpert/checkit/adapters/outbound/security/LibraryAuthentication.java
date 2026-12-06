@@ -91,7 +91,7 @@ public class LibraryAuthentication extends AuthenticationPort {
         try {
             security.useCase().changeOwnPassword(new ChangeOwnPasswordCommand(currentPassword, newPassword));
         } catch (RuntimeException failure) {
-            throw translator.translate(failure);
+            throw translator.translate(failure, SecurityExceptionTranslator.Operation.PASSWORD_CHANGE);
         }
     }
 

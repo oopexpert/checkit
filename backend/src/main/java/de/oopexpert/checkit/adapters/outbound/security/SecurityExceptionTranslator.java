@@ -22,6 +22,10 @@ public class SecurityExceptionTranslator {
     }
 
     public RuntimeException translate(Throwable error) {
+        return translate(error, Operation.NONE);
+    }
+
+    public RuntimeException translate(Throwable error, Operation operation) {
         if (error instanceof de.oopexpert.security.domain.model.exception.LoginException) return new AuthenticationFailedException();
         if (error instanceof de.oopexpert.security.domain.model.exception.NotAuthenticatedException) return new NotAuthenticatedException("NOT_AUTHENTICATED");
         if (error instanceof de.oopexpert.security.domain.model.exception.PasswordChangeRequiredException) return new PasswordChangeRequiredException();
@@ -30,27 +34,47 @@ public class SecurityExceptionTranslator {
         if (error instanceof de.oopexpert.security.domain.model.exception.UserAlreadyExistsException) return new AlreadyExistsException("USER_ALREADY_EXISTS");
         if (error instanceof de.oopexpert.security.domain.model.exception.SystemObjectProtectedException) return new de.oopexpert.checkit.domain.SystemUserProtectedException();
         if (error instanceof de.oopexpert.security.domain.model.exception.LastAdminDeleteException) return new de.oopexpert.checkit.domain.LastAdministratorException();
-        if (error instanceof de.oopexpert.security.domain.model.exception.ValidationException validation) return validation(validation.getFieldErrors());
+        if (error instanceof de.oopexpert.security.domain.model.exception.ValidationException validation) {
+            return validation(validation.getFieldErrors(), operation);
+        }
         return new IllegalStateException("INTERNAL_ERROR", error);
     }
 
-    private ValidationException validation(Map<String, String> errors) {
+    private ValidationException validation(Map<String, String> errors, Operation operation) {
         List<de.oopexpert.checkit.domain.FieldError> fields = errors.entrySet().stream()
-                .map(entry -> new de.oopexpert.checkit.domain.FieldError(field(entry.getKey()), code(entry.getKey())))
+                .map(entry -> mapField(entry.getKey(), operation))
+                .filter(java.util.Objects::nonNull)
                 .toList();
         return new ValidationException(fields);
     }
 
-    private String field(String key) {
+    private de.oopexpert.checkit.domain.FieldError mapField(String key, Operation operation) {
+        String field = field(key, operation);
+        return field == null ? null : new de.oopexpert.checkit.domain.FieldError(field, code(key));
+    }
+
+    private String field(String key, Operation operation) {
         return switch (key) {
             case "benutzername" -> "username";
-            case "passwort" -> "newPassword";
-            case "altesPasswort" -> "currentPassword";
-            default -> "initialPassword";
+            case "passwort" -> switch (operation) {
+                case USER_CREATE -> "initialPassword";
+                case PASSWORD_RESET -> "newInitialPassword";
+                case PASSWORD_CHANGE -> "newPassword";
+                case NONE -> null;
+            };
+            case "altesPasswort" -> operation == Operation.PASSWORD_CHANGE ? "currentPassword" : null;
+            default -> null;
         };
     }
 
     private String code(String key) {
         return key.equals("altesPasswort") ? "CURRENT_PASSWORD_WRONG" : "INVALID";
+    }
+
+    public enum Operation {
+        NONE,
+        USER_CREATE,
+        PASSWORD_RESET,
+        PASSWORD_CHANGE
     }
 }

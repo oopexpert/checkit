@@ -58,13 +58,7 @@ public class AuthController {
     }
 
     public void login(Context context) {
-        LoginRequest request;
-        try {
-            request = context.bodyAsClass(LoginRequest.class);
-        } catch (RuntimeException error) {
-            throw new HttpProblemException(400, "BAD_REQUEST");
-        }
-        if (request == null) throw new HttpProblemException(400, "BAD_REQUEST");
+        LoginRequest request = json.read(context, LoginRequest.class);
         AuthenticatedUser user;
         String previousToken = cookies.session(context);
         auth.logout();
@@ -105,13 +99,7 @@ public class AuthController {
     }
 
     public void changePassword(Context context) {
-        PasswordRequest request;
-        try {
-            request = context.bodyAsClass(PasswordRequest.class);
-        } catch (RuntimeException error) {
-            throw new HttpProblemException(400, "BAD_REQUEST");
-        }
-        if (request == null) throw new HttpProblemException(400, "BAD_REQUEST");
+        PasswordRequest request = json.read(context, PasswordRequest.class);
         auth.changePassword(request.currentPassword(), request.newPassword());
         context.status(204);
     }

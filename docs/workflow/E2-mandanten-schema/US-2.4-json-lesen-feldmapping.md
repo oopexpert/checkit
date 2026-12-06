@@ -1,6 +1,6 @@
 # US-2.4: JSON-Lesen zentral und streng, Feldmapping im Übersetzer (T-B2 + T-B4)
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema (Enabler; ändert nur Fehlerrandfälle)
 - **Priorität:** Must – jede E2-Änderungsroute braucht dasselbe Lesen und dieselben Fehlercodes.
 - **Abhängigkeiten:** US-2.1 (gleiche Handler in `UserController`/`AuthController`)
@@ -33,32 +33,39 @@ Als Entwicklerteam möchten wir, dass Anfragekörper an einer Stelle streng gele
 
 | Kriterium | Test (Name) | Ergebnis |
 |---|---|---|
-| S-FEHLER-SERVER | bleibt grün: `HealthControllerTest.unexpectedFailureYieldsGenericProblemWithoutDetails`, `ExceptionMapperTest.mapsStatusToStableCodes`, `SecurityExceptionTranslatorTest.mapsDatabaseFailuresWithoutReturningTechnicalMessage`; Regression `AuthApiIT`, `UserApiIT`, `SecurityContextIsolationIT`, `ArchitectureTest` | |
-| AC1 | neu `ArchitectureTest`-Regel „Controller fangen Lesefehler nicht selbst“ (kein `bodyAsClass` außerhalb der Lesestelle) | |
-| AC2 | neu `RequestBodyIT.rejectsWrongContentTypeWith415` (Anmelden, Anlegen, Zurücksetzen, Passwort ändern) | |
-| AC3 | neu `RequestBodyIT.rejectsMalformedUnknownFieldTrailingAndEmptyBodyWith422` (Fehlerform exakt wie Katalog; das Frontend (US-2.2) bildet sie im Test nach) | |
-| AC4 | neu `RequestBodyIT.rejectsOversizedBodyWith413` | |
-| AC5 | neu `RequestBodyIT.errorResponsesContainNoParserDetails` | |
-| AC6 | `SecurityExceptionTranslatorTest.mapsGermanLibraryFieldKeysWithoutExposingMessages`, `…mapsIncorrectCurrentPasswordToStableFieldError` bleiben (Ändern); neu `…mapsPasswordKeyToTheFieldOfEachOperation`, `…doesNotForwardUnknownLibraryKeysAsFieldNames` | |
+| S-FEHLER-SERVER | bleibt grün: `HealthControllerTest.unexpectedFailureYieldsGenericProblemWithoutDetails`, `ExceptionMapperTest.mapsStatusToStableCodes`, `SecurityExceptionTranslatorTest.mapsDatabaseFailuresWithoutReturningTechnicalMessage`; Regression `AuthApiIT`, `UserApiIT`, `SecurityContextIsolationIT`, `ArchitectureTest` | Schnelllauf: 100 Tests; Volltest: 119 Tests, jeweils 0 Fehler/Errors, Build SUCCESS |
+| AC1 | `ArchitectureTest.requestBodiesAreReadOnlyByJsonSupport` (kein `body`, `bodyAsBytes`, `bodyStreamAsClass`, `bodyInputStream` oder `bodyAsClass` außerhalb JsonSupport) | Schnelllauf und Volltest grün; `RequestBodyIT.mapsWrongContentTypeMalformedJsonAndOversizedJsonToStableProblemResponses`: grün |
+| AC2 | `RequestBodyIT.mapsWrongContentTypeMalformedJsonAndOversizedJsonToStableProblemResponses` (alle vier Handler, einschließlich fehlendem Content-Type) | 415 `UNSUPPORTED_MEDIA_TYPE`, exakt `{type,status,code,requestId}`; bestätigt |
+| AC3 | `RequestBodyIT.mapsWrongContentTypeMalformedJsonAndOversizedJsonToStableProblemResponses` (kaputt, unbekanntes Feld, Restzeichen, leer, JSON-null) | alle 422 `VALIDATION_FAILED`, exakt Katalogform ohne Parserdetails; bestätigt |
+| AC4 | `RequestBodyIT.mapsWrongContentTypeMalformedJsonAndOversizedJsonToStableProblemResponses`, `ExceptionMapperTest.mapsJavalinPayloadTooLargeResponseToStableProblem`, `mapsCentralJsonReaderPayloadLimitToStableProblem` | 413 mit Content-Length und chunked ohne Content-Length; Mapperpfade beide separat belegt; chunked-Anlegen wird abgelehnt, danach erfolgreicher Anlagenaufruf beweist keine Wirkung |
+| AC5 | `RequestBodyIT.mapsWrongContentTypeMalformedJsonAndOversizedJsonToStableProblemResponses` | keine Exception-/Parsertexte oder Körperteile in Antworten; bestätigt |
+| AC6 | `SecurityExceptionTranslatorTest.mapsGermanLibraryFieldKeysWithoutExposingMessages`, `mapsIncorrectCurrentPasswordToStableFieldError`, `mapsPasswordKeyToTheFieldOfEachOperation`, `doesNotForwardUnknownLibraryKeysAsFieldNames` | alle grün (8 Tests in Klasse); HTTP-Echtpfad fuer Passwortänderung deckt Bibliotheksfehler `altesPasswort` mit stabilem Feldcode ab (`AuthApiIT.initialPasswordChangeIsAllowedAndKeepsTheCurrentSession`); Bibliotheksvalidierung Anlegen/Reset via HTTP bleibt durch Anwendungsvalidierung vor Bibliotheksaufruf unerreichbar |
 
 ## Annahmen und offene Fragen
 
-- Fragen an `@architect`: Status für ungültiges JSON 400 oder 422 (Annahme 422, passend zu `VALIDATION_FAILED`); Signatur des Übersetzers mit Vorgangskontext; dürfen `fieldErrors` leer sein?
-- Der Katalog `standard-kriterien.md` (Tabelle der Codes) wird bei Abschluss um 413/415 ergänzt und `BAD_REQUEST` gestrichen (Änderungshistorie).
+- Tatsächlicher Charakterisierungslauf vor Änderung (in `RequestBodyIT`, anschließend zum finalen Vertragstest erweitert): falscher Content-Type 400 `BAD_REQUEST`; kaputtes JSON 500 `INTERNAL_ERROR` (Log enthielt nur den Jackson-Klassennamen, nicht Exception-Text); zu großer Körper 400 `BAD_REQUEST`. Die Annahme, Javalin bereits liefere 413/415, war falsch. Der Anwendungsleser erzwingt nun strikt 32 KiB inklusive chunked Requests; Javalins 413-Exception wird im Mapper sicher auf `PAYLOAD_TOO_LARGE` abgebildet.
+- Javalin 7.3.0 `strictContentTypes=true` lehnt Content-Type vor dem Wrapper/Handler ab; daher bleibt es `false`, damit Sitzung, Erstwechsel/Recht und Origin/CSRF Vorrang behalten. `JsonSupport` prüft MIME erst nach diesen Guards. Der Charset fehlt erlaubt und bedeutet UTF-8; nur ein einzelner UTF-8-Parameter ist erlaubt, jeder andere/doppelte/fehlerhafte Parameter ergibt 415.
+- Ungültige UTF-8-Bytefolgen werden strikt abgelehnt als 422. Test prüft ungültige Sequenz im Passwort-JSON und danach sowohl erfolgreiches Anmelden mit altem Passwort als auch Ablehnung des möglichen Ersatzzeichen-Passworts.
+- Auth-Reihenfolge via `RequestBodyIT.authenticationAndAuthorizationPrecedeBodyValidation`: anonym (401) auf Anlegen/Reset/Passwortänderung mit falschem Typ, kaputtem und übergroßem Body; Benutzer mit erforderlichem Erstwechsel bzw. ohne Verwaltungsrecht (403) bei Anlegen/Reset. Passwortänderung benötigt kein Manager-Recht: mit gültiger Sitzung liefert kaputtes JSON 422 statt 403, falscher Content-Type 415.
+- Umsetzung entscheidet 422 `VALIDATION_FAILED` für ungültiges JSON und erlaubt `fieldErrors` leer; Fehlerantwort enthält dann nur `{type,status,code,requestId}`. Vorgangskontext wird durch `SecurityExceptionTranslator.Operation` übergeben.
+- **Frontend-US-2.2 muss** Codes `UNSUPPORTED_MEDIA_TYPE` (415) und `PAYLOAD_TOO_LARGE` (413) sicher abbilden; `VALIDATION_FAILED` ohne `fieldErrors` ebenfalls berücksichtigen. Keine Frontend-Dateien in diesem Auftrag geändert.
+- Katalogergänzung 413/415 und Änderungshistorie bleibt beim Orchestrator gemäß Story-Auftrag; bestehender 400 `BAD_REQUEST` wird nicht entfernt, da er andere HTTP-Fehler weiterhin abdeckt.
 
 ## Verlauf
 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 14:30 | Aus Vorarbeiten T-B2 und T-B4 |
+| In Progress (**Beginn**) | 2026-12-06 16:05 | Welle 2, parallel zur Nachbarstory |
+| Done (**Commit**) | 2026-12-06 17:20 | Zeit laut `git log`; Zusammenfassung im Etappenprotokoll |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn) | – |
-| Zeilen der Story-Datei | – |
-| Eigene AC | – |
-| Standardkriterien | – |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | n. p. (Backend) |
+| Zeit bis Commit (Commit - Beginn) | ca. 75 Minuten Wellenzeit (2 Stories parallel, inkl. Review und Nachbesserung bei 2.4) |
+| Zeilen der Story-Datei | 75 |
+| Eigene AC | 6 |
+| Standardkriterien (Kennungen unter Gilt) | 1 |
+| Agentenuebergaben (Auftraege) | 3 |
+| Im Browser gefundene Maengel | 0 (Backend; Review fand UTF-8-Ersetzung und Testluecken, vor Commit behoben) |

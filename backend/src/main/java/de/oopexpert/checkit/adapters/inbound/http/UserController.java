@@ -32,11 +32,8 @@ public class UserController {
 
     public void resetPassword(Context context) {
         users.requireUserManager();
-        PasswordResetRequest request;
-        try { request = context.bodyAsClass(PasswordResetRequest.class); }
-        catch (RuntimeException error) { throw new HttpProblemException(400, "BAD_REQUEST"); }
-        if (request == null) throw new HttpProblemException(400, "BAD_REQUEST");
         try {
+            PasswordResetRequest request = json.read(context, PasswordResetRequest.class);
             users.resetPassword(context.pathParam("username"), request.newInitialPassword());
             context.status(204);
         } catch (de.oopexpert.checkit.domain.NotFoundException missing) {
@@ -52,10 +49,7 @@ public class UserController {
 
     public void create(Context context) {
         users.requireUserManager();
-        UserRequest request;
-        try { request = context.bodyAsClass(UserRequest.class); }
-        catch (RuntimeException error) { throw new HttpProblemException(400, "BAD_REQUEST"); }
-        if (request == null) throw new HttpProblemException(400, "BAD_REQUEST");
+        UserRequest request = json.read(context, UserRequest.class);
         var user = users.create(request.username(), request.initialPassword());
         context.status(201).header("Location", PATH + "/" + user.username())
                 .contentType("application/json; charset=utf-8")

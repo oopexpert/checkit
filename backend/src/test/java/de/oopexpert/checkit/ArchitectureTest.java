@@ -93,6 +93,18 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage("io.javalin..", "org.eclipse.jetty..");
 
     @ArchTest
+    static final ArchRule requestBodiesAreReadOnlyByJsonSupport = noClasses()
+            .that().resideInAPackage(INBOUND_HTTP)
+            .and().haveSimpleNameNotEndingWith("JsonSupport")
+            .should().callMethodWhere(new DescribedPredicate<JavaMethodCall>("read request bodies outside JsonSupport") {
+                @Override public boolean test(JavaMethodCall call) {
+                    return call.getTargetOwner().getName().equals("io.javalin.http.Context")
+                            && Set.of("body", "bodyAsBytes", "bodyStreamAsClass", "bodyInputStream", "bodyAsClass")
+                                    .contains(call.getName());
+                }
+            });
+
+    @ArchTest
     static final ArchRule jdbcHikariFlywayOnlyInPersistenceAdapter = noClasses()
             .that().resideOutsideOfPackages(OUTBOUND_PERSISTENCE, ROOT)
             .should().dependOnClassesThat().resideInAnyPackage(

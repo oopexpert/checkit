@@ -19,7 +19,7 @@ public class HttpServer {
     private static final Logger LOG = LoggerFactory.getLogger(HttpServer.class);
 
     static final int THREAD_POOL_SIZE = 16;
-    static final long MAX_REQUEST_SIZE_BYTES = 32 * 1024;
+    static final long MAX_REQUEST_SIZE_BYTES = JsonSupport.MAX_REQUEST_SIZE_BYTES;
 
     private final Settings settings;
     private final HealthController healthController;
@@ -80,8 +80,10 @@ public class HttpServer {
         QueuedThreadPool threadPool = new QueuedThreadPool(THREAD_POOL_SIZE);
         threadPool.setName("checkit-http");
         config.jetty.threadPool = threadPool;
-        config.http.maxRequestSize = MAX_REQUEST_SIZE_BYTES;
-        config.http.strictContentTypes = true;
+        // Javalin's transport ceiling is above the strict application limit enforced after the route guards.
+        config.http.maxRequestSize = MAX_REQUEST_SIZE_BYTES * 2;
+        // Javalin's strict pre-handler check would reject before authentication/authorization; JsonSupport validates after guards.
+        config.http.strictContentTypes = false;
         config.jsonMapper(json.javalinMapper());
         config.router.handlerWrapper(contextWrapper);
         config.routes.before(ctx -> {
