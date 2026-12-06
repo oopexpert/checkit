@@ -57,7 +57,7 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 2 | US-2.5 Layout-Routen | Done | `a34ed9f` |
 | 3 | US-2.6 SessionToken | Done | `5fd2c8c` |
 | 3 | US-2.7 Rechte-Bootstrap mit Leserolle | Done | `7197f6b` |
-| 4 | US-2.9 Mandant anlegen und auflisten | Done | siehe `git log` (Message `US-2.9: ...`) |
+| 4 | US-2.9 Mandant anlegen und auflisten | Done (Commit 2026-12-06 20:42) | `3169c7a` |
 | 4 | US-2.10 Vergabe-Protokoll | offen | – |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
@@ -80,9 +80,9 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 - **Offen/Grenzen:** Die Einrichtung repariert eine später entfernte Obergrenze nicht, wenn die Fertigmeldung vollständig ist (dokumentiert, bewusst). Ohne Resolver für den Mandantentyp liefert `hasPermission` still `false` (Aufgabe von US-2.9). Der Lock gilt je JVM. Story AC8 gegen Design: Code `RIGHTS_SETUP_UNAVAILABLE` (Orchestratorentscheidung, Design angepasst).
 - **Messung (A6, vorläufig):** Welle 3 ca. 87 Minuten für zwei Stories (US-2.6: ca. 15, US-2.7: ca. 70 Minuten). Aufträge: 3 und 4.
 
-## Welle 4 (US-2.9 abgeschlossen 2026-12-06 ca. 20:50; US-2.10 offen)
+## Welle 4 (US-2.9 committet 2026-12-06 20:42, Beginn 18:45 laut Verlauf, mit Sitzungsunterbrechung; US-2.10 offen)
 
-- **US-2.9 Done** (Commit siehe Tabelle oben, Hash nach Commit ergänzt): Backend 181 Tests (1 begründeter Skip), Frontend `typecheck`, 242 Tests in 23 Dateien, `build` grün; Rauchtest 23/23 auf frischem Stack (`down -v`, `up -d --build`), Gegenproben in Kopie (Fokus auf neuen Eintrag entfernt: rot; Duplikat-Übersetzung verfälscht: rot; unveränderte Kopie grün).
+- **US-2.9 Done** (Commit `3169c7a`): Backend 181 Tests (1 begründeter Skip), Frontend `typecheck`, 242 Tests in 23 Dateien, `build` grün; Rauchtest 23/23 auf frischem Stack (`down -v`, `up -d --build`), Gegenproben in Kopie (Fokus auf neuen Eintrag entfernt: rot; Duplikat-Übersetzung verfälscht: rot; unveränderte Kopie grün).
 - **Review (unabhängig, nur lesend) vor Commit:** 1 hoch (Admin-Abgrenzung `security_admin` + `USER_READ` ungetestet: Entfernen der Namensprüfung ließ alle Tests grün), 6 mittel (Registrierung/Kompensation nie gegen den Adapter geprüft, Kompensationsfehler ohne Spur, Punktnamen „.“/„..“, Fokusverlust bei fehlendem Eintrag, Bootstrap vor Namensvalidierung, dreifache Rechteregel), niedrige Befunde. Alle beauftragten behoben, jeweils mit Gegenprobe (Schutz entfernen: rot). Nicht umgesetzt, bewusst: Abkürzung des Bootstraps über `isComplete`; offen niedrig: L4, L6, L9, V3/V4-Reihenfolge (siehe Story).
 - **Wiederkehrende Lehre:** Entwicklertests liefen grün, obwohl die tragende Sicherheitsgrenze (Administrator nur per Anmeldename + Bibliotheksrecht) nie von einem Test abgesichert war; die Frage „Würde der Test rot, wenn ich den Schutz entferne?“ gehört in jeden Review-Auftrag mit Sicherheitsbezug (bleibt Praxis).
 - **Prozess:** Ein Frontend-Auftrag scheiterte einmalig am Nutzungslimit des Anbieters (ohne Ergebnis) und wurde unverändert wiederholt; der Frontend-Entwickler fand beim zweiten Lauf Teile der abgebrochenen ersten Arbeit im Arbeitsbaum vor und baute darauf auf. Rauchtest-Erweiterung, Review, Backend- und Frontend-Nachbesserung liefen jeweils als eigene Aufträge (Rauchtest und Review parallel, Backend und Frontend parallel).
