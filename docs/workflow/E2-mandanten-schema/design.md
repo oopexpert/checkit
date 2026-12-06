@@ -148,3 +148,16 @@ Umsetzungshinweis (verifiziert in `ExceptionMapper`): Konflikt wird dort für `V
   - **2.29** zusätzlich: Manager des Mandanten vor `unregisterSecuredObject` lesen, danach `reconcile` je Ex-Manager (best effort).
   - **2.10** unverändert; der Reader-Schritt erzeugt keinen eigenen Protokolleintrag (Teil der Manager-Zuordnung), nur das Ergebnis `FAILED` bei `reconcile`-Fehler.
 - Alle Umbenennen/Ändern-Stories senden und prüfen `version` (`VERSION_CONFLICT`); Aufnahme als Kriterium in die jeweilige Story.
+
+## 6. Nachtrag Zuordnung (2026-12-06, Details in `design-zuordnung.md`)
+
+Für US-2.12 bis US-2.16 gilt `design-zuordnung.md`. Es **ergänzt** die Abschnitte oben; wo es abweicht, gilt es:
+
+- **Abschnitt 3.4 (Tabelle Teilausfall):** Die Wiederholung antwortet nicht mit 404/409 „nach `reconcile`“, sondern **gelingt** (201/204), wenn `reconcile` etwas repariert hat (Ergebnis `CHANGED`); 409 `ASSIGNMENT_ALREADY_EXISTS` bzw. 404 `ASSIGNMENT_NOT_FOUND` nur, wenn nichts zu tun war. Teilausfall = 503 **`ASSIGNMENT_INCOMPLETE`** (neu), nicht `RIGHTS_SETUP_UNAVAILABLE`. Der JVM-Lock umschließt Hauptschritt **und** `reconcile`. Plausibilitätsprüfung im Managerkontext: `security_admin` fehlt in `getUsers()` ⇒ 503 **`USER_SELECTION_UNAVAILABLE`** (neu) bei Kandidatenliste und Prüferzuordnung.
+- **Abschnitt 4 (Fehlercodes):** neu `ASSIGNMENT_INCOMPLETE` (503), `USER_SELECTION_UNAVAILABLE` (503). `USER_NOT_FOUND` im Pfad entfällt für Zuordnungen: unbekannter oder nicht zugeordneter Benutzer beim Entzug ⇒ 404 `ASSIGNMENT_NOT_FOUND`; Benutzer im Body ⇒ 422 `USERNAME_UNKNOWN` (K8 entschieden). `ASSIGNMENT_ALREADY_EXISTS`, `ADMINISTRATOR_CANNOT_MANAGE`, `INSPECTOR_VIA_MANAGER` sind 409 mit Feldfehler `username` (gleicher Code).
+- **Abschnitt 2.2/3.1 (`authority_ref`):** der Code führt **sechs** Zeilen (zusätzlich `RIGHT_USER_READ`), nicht fünf.
+- **Sicherheitsbefund (Vorbedingung AP-0):** Die Leserolle macht heute jeden Manager zum `manageUsers`-Benutzer (`LibraryAuthentication.canManageUsers` prüft nur `USER_READ`); vor US-2.12 beheben.
+- **K1, K4, K5, K8, K11, K13** sind in `design-zuordnung.md` (E3, E10, E4, E1, Abschnitt 10, E9) entschieden bzw. vorgeschlagen.
+- Migrationen: keine für US-2.12 bis US-2.16; `V6` bleibt für US-2.17 reserviert (Abschnitt 1 unverändert).
+
+
