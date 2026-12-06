@@ -16,6 +16,8 @@ const apiMessageKeys: Record<string, string> = {
   SERVICE_UNAVAILABLE: 'errors.action.GENERIC',
   BACKEND_UNREACHABLE: 'errors.action.GENERIC',
   CLIENT_ALREADY_EXISTS: 'clients.errors.nameTaken',
+  CLIENT_NOT_FOUND: 'clients.notFound',
+  VERSION_CONFLICT: 'clients.versionConflict',
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
 };
 

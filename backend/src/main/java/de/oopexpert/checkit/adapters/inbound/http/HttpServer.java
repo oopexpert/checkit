@@ -114,8 +114,11 @@ public class HttpServer {
         apiAccess.delete(config.routes, UserController.PATH + "/{username}", userController::delete, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH, clientController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, ClientController.PATH + "/{name}", clientController::find, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, ClientController.PATH + "/{name}", clientController::rename, RouteRole.SESSION_REQUIRED);
         config.routes.error(404, ctx -> {
             if (ctx.path().startsWith(UserController.PATH + "/")) exceptionMapper.handleUserNotFound(ctx);
+            else if (ctx.path().startsWith(ClientController.PATH + "/")) exceptionMapper.handleClientNotFound(ctx);
             else exceptionMapper.handleStatus(ctx, 404);
         });
         config.routes.exception(Exception.class, exceptionMapper::handle);

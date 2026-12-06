@@ -128,6 +128,9 @@ body {
 .clients-results { min-height: calc(var(--row-height) * 2); }
 .clients-count { margin: 0 0 var(--space-3); color: var(--color-text-muted); }
 .clients-name { overflow-wrap: anywhere; }
+.clients-rename-link { display: inline-flex; align-items: center; min-height: var(--target-size); }
+.clients-version-conflict { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-4); padding: var(--space-3); border-inline-start: var(--focus-ring-width) solid var(--color-status-error); background: var(--color-error-surface); }
+.clients-version-conflict p { margin: 0; }
 .users-self { white-space: nowrap; }
 .user-form { display: grid; gap: var(--space-6); width: 100%; max-width: var(--form-max-width); }
 .user-detail-status { margin: 0 0 var(--space-6); }

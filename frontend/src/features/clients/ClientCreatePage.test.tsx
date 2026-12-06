@@ -182,11 +182,11 @@ describe('ClientCreatePage', () => {
   it('kehrt nach Erfolg zurück und markiert sowie fokussiert den neuen Listeneintrag', async () => {
     const { fetchClients } = await import('../../api/clients');
     const responseFixture = { name: 'Ähre & Co' };
-    vi.mocked(fetchClients).mockResolvedValue({ clients: [responseFixture] });
+    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ ...responseFixture, version: 1 }] });
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(responseFixture), { status: 201 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ clients: [responseFixture] }), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ clients: [{ ...responseFixture, version: 1 }] }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const router = createMemoryRouter([
       { path: '/clients/new', element: <ClientCreatePage /> },

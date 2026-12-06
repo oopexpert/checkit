@@ -75,6 +75,20 @@ Gegenproben fuer die Erweiterung laufen in einer Repo-Kopie nach den obigen Rege
 
 Nach jeder Variante frisch bauen und starten. Anschliessend ausschliesslich Probe-Ressourcen mit `docker compose -p checkitprobe down -v --rmi local` entfernen und die Temp-Kopie loeschen. Der Browser-Rauchtest prueft keine Manager-/Pruefer-Berechtigung: In US-2.9 ist noch keine Rollenzuordnung moeglich (US-2.12). Screenreader-Ausgabe, weitere Browser, Touchgeraete und Zoom/Textskalierung bleiben ebenfalls nicht verifiziert.
 
+## US-2.11: Mandant umbenennen
+
+Der Zusatzabschnitt prueft das Oeffnen der Umbenennen-Seite ueber den Mandanten-Zugriffsnamen, Vorbelegung und Seitenfokus, eine reine Schreibweisen-Aenderung mit „Umbenannt“-Markierung und Fokus auf dem Eintrag ohne Erfolgsmeldung, den exakten Duplikatfehler mit erhaltener Eingabe, Doppelklick mit genau einem Ergebnis, einen Versionskonflikt samt „Neu laden“ bei erhaltener Eingabe, die alte Adresse mit Listenlink sowie 320-px-Layout ohne horizontalen Seitenscroll.
+
+Der Versionskonflikt wird im bestehenden Browserkontext per direktem API-Aufruf aus dem Browser erzeugt: Das Skript liest aktuelle Version, Sitzung und CSRF-Token mit den echten Browser-Cookies, benennt den Mandanten einmal zwischenzeitlich um und wieder zurueck. Anschliessend speichert das Formular mit dem zuvor geladenen Versionsstand. Es wird kein zweiter Browserkontext verwendet.
+
+Gegenproben fuer die Erweiterung laufen in einer Repo-Kopie nach den obigen Regeln (Compose-Projekt `checkitprobe`, Origin `http://127.0.0.1:38081`):
+
+1. Unveraenderte Kopie: vorhandene, US-2.9- und US-2.11-Schritte muessen gruen sein.
+2. Variante A: in `frontend/src/features/clients/ClientsPage.tsx` den Text `t('clients.renamed')` fuer die Markierung entfernen. „US-2.11 Schreibweise ändern -> Liste, Marker und Fokus ohne Erfolgsmeldung“ muss rot werden.
+3. Variante B: in `frontend/src/i18n/locales/de.json` den Wert `clients.versionConflict` so aendern, dass der erwartete Meldungstext nicht mehr erscheint. „US-2.11 veralteter Stand -> VERSION_CONFLICT, Eingabe bleibt und Neu laden“ muss rot werden.
+
+Nach jeder Variante frisch bauen und starten; fuer die Probe-Ports sind `CHECKIT_DB_PORT=57440`, `CHECKIT_BACKEND_PORT=38080`, `CHECKIT_FRONTEND_PORT=38081` und `CHECKIT_ALLOWED_ORIGINS=http://localhost:38081,http://127.0.0.1:38081` zu setzen. Anschliessend ausschliesslich Probe-Ressourcen mit `docker compose -p checkitprobe down -v --rmi local` entfernen und die Temp-Kopie loeschen. Der direkte API-Konfliktaufbau deckt den Konfliktvertrag mit echter Sitzung und CSRF ab, prueft aber nicht die Koordination getrennter Browser-Sitzungen. Screenreader-Ausgabe, weitere Browser, Touchgeraete und Zoom/Textskalierung bleiben ebenfalls nicht verifiziert.
+
 ## Erweiterung fuer eine neue Story
 
 Ergaenze fuer eine neue UI-Story einen benannten `step('…', async () => { … })` in der Reise und pruefe das Ergebnis mit expliziten Assertions (`require`) statt nur einen Zustand auszugeben. Verwende `click`/`clickText` fuer echte Mausereignisse, `fill` fuer Texteingaben und `waitExpression` fuer zustandsbasierte Polling-Wartezeiten. Neue Testdaten muessen eindeutig sein und im Erfolgsfall in `attemptCleanup` entfernt werden. Bei Fokus-Akzeptanzkriterien den tatsaechlichen Fokus abfragen; bei Abweichung die Assertion nicht abschwaechen.

@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
  * Spielt die versionierten Migrationen aus {@code db/migration} ein. Flyway verwaltet alles ausser den
  * {@code sec_*}-Tabellen der Sicherheitsbibliothek und laeuft immer vor ihr (Architektur 3.5).
  */
-@Injectable
+@Injectable(profiles = "prod")
 public class FlywayMigrations {
 
     private static final Logger LOG = LoggerFactory.getLogger(FlywayMigrations.class);

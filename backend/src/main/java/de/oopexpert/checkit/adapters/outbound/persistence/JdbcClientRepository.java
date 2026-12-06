@@ -19,13 +19,26 @@ public class JdbcClientRepository extends ClientRepositoryPort {
 
     @Override
     public Optional<Client> findByNameKey(String nameKey) {
-        String sql = "SELECT id, name, name_key FROM client WHERE name_key = ?";
+        String sql = "SELECT id, name, name_key, version FROM client WHERE name_key = ?";
         try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setString(1, nameKey);
             try (var rows = statement.executeQuery()) {
                 return rows.next() ? Optional.of(new Client(rows.getLong("id"),
-                        ClientName.rehydrate(rows.getString("name"), rows.getString("name_key"))))
+                        ClientName.rehydrate(rows.getString("name"), rows.getString("name_key")), rows.getLong("version")))
                         : Optional.empty();
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public Optional<Client> findById(long clientId) {
+        String sql = "SELECT id, name, name_key, version FROM client WHERE id = ?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var rows = statement.executeQuery()) {
+                return rows.next() ? Optional.of(map(rows)) : Optional.empty();
             }
         } catch (SQLException failure) {
             throw persistenceFailure(failure);
@@ -36,10 +49,9 @@ public class JdbcClientRepository extends ClientRepositoryPort {
     public List<Client> findAll() {
         List<Client> clients = new ArrayList<>();
         try (var connection = dataSource.dataSource().getConnection();
-                var statement = connection.prepareStatement("SELECT id, name, name_key FROM client");
+                var statement = connection.prepareStatement("SELECT id, name, name_key, version FROM client");
                 var rows = statement.executeQuery()) {
-            while (rows.next()) clients.add(new Client(rows.getLong("id"),
-                    ClientName.rehydrate(rows.getString("name"), rows.getString("name_key"))));
+            while (rows.next()) clients.add(map(rows));
             return List.copyOf(clients);
         } catch (SQLException failure) {
             throw persistenceFailure(failure);
@@ -71,12 +83,38 @@ public class JdbcClientRepository extends ClientRepositoryPort {
                     statement.executeUpdate();
                 }
                 connection.commit();
-                return new Client(id, ClientName.rehydrate(name, nameKey));
+                return new Client(id, ClientName.rehydrate(name, nameKey), 0);
             } catch (SQLException failure) {
                 connection.rollback();
                 if ("23505".equals(failure.getSQLState())) throw new ClientAlreadyExistsException();
                 throw persistenceFailure(failure);
             }
+        } catch (SQLException failure) {
+            if ("23505".equals(failure.getSQLState())) throw new ClientAlreadyExistsException();
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public Client rename(long clientId, String name, String nameKey, String username, long expectedVersion) {
+        String sql = "UPDATE client SET name = ?, name_key = ?, updated_by = ?, updated_at = now(), version = version + 1 "
+                + "WHERE id = ? AND version = ? RETURNING id, name, name_key, version";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name);
+            statement.setString(2, nameKey);
+            statement.setString(3, username);
+            statement.setLong(4, clientId);
+            statement.setLong(5, expectedVersion);
+            try (var rows = statement.executeQuery()) {
+                if (rows.next()) return map(rows);
+            }
+            try (var existence = connection.prepareStatement("SELECT 1 FROM client WHERE id = ?")) {
+                existence.setLong(1, clientId);
+                try (var row = existence.executeQuery()) {
+                    if (!row.next()) throw new de.oopexpert.checkit.domain.NotFoundException("CLIENT_NOT_FOUND");
+                }
+            }
+            throw new de.oopexpert.checkit.domain.VersionConflictException();
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new ClientAlreadyExistsException();
             throw persistenceFailure(failure);
@@ -107,5 +145,10 @@ public class JdbcClientRepository extends ClientRepositoryPort {
     private static RuntimeException persistenceFailure(SQLException failure) {
         if ("23505".equals(failure.getSQLState())) return new ClientAlreadyExistsException();
         return new IllegalStateException("Client persistence failed", failure);
+    }
+
+    private static Client map(java.sql.ResultSet row) throws SQLException {
+        return new Client(row.getLong("id"),
+                ClientName.rehydrate(row.getString("name"), row.getString("name_key")), row.getLong("version"));
     }
 }

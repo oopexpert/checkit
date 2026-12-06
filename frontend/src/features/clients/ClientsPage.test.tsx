@@ -19,7 +19,7 @@ describe('ClientsPage', () => {
   afterEach(() => { vi.resetAllMocks(); resetApiClientForTests(); });
 
   it('zeigt Tabelle mit Zählung, Name-Spalte, ohne IDs und stabiler Aktion', async () => {
-    const responseFixture = { clients: [{ name: 'Ähre & Co' }, { name: 'Zebra' }] };
+    const responseFixture = { clients: [{ name: 'Ähre & Co', version: 1 }, { name: 'Zebra', version: 2 }] };
     vi.mocked(fetchClients).mockResolvedValue(responseFixture);
     const { container } = renderPage();
     expect(await screen.findByText('2 Mandanten')).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe('ClientsPage', () => {
   });
 
   it('zeigt Singularzählung und Empty-Action', async () => {
-    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'Acme' }] });
+    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'Acme', version: 1 }] });
     renderPage();
     expect(await screen.findByText('1 Mandant')).toBeInTheDocument();
   });
@@ -58,7 +58,7 @@ describe('ClientsPage', () => {
   });
 
   it('markiert Neuanlage mit zugänglichem Text, fokussiert die Zelle und setzt den Titel', async () => {
-    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'Acme' }] });
+    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'Acme', version: 1 }] });
     renderPage({ newlyCreated: 'Acme' });
     const newCell = await screen.findByRole('cell', { name: 'Acme Neu angelegt' });
     await waitFor(() => expect(newCell).toHaveFocus());
@@ -67,8 +67,23 @@ describe('ClientsPage', () => {
     expect(screen.queryByRole('heading', { name: 'Mandanten' })).not.toHaveFocus();
   });
 
+  it('bietet pro Mandant einen Umbenennen-Link mit lesbarem Zugriffsname', async () => {
+    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'Ähre & Co', version: 3 }] });
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Mandant ‚Ähre & Co‘ umbenennen' })).toHaveAttribute('href', '/clients/%C3%84hre%20%26%20Co/rename');
+    expect(screen.getByRole('link', { name: 'Mandant ‚Ähre & Co‘ umbenennen' })).toHaveTextContent('Umbenennen');
+  });
+
+  it('markiert umbenannten Eintrag mit Text und zugänglichem Namen und fokussiert ihn', async () => {
+    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'Acme GmbH', version: 8 }] });
+    renderPage({ renamed: 'Acme GmbH' });
+    const cell = await screen.findByRole('cell', { name: 'Acme GmbH Umbenannt' });
+    await waitFor(() => expect(cell).toHaveFocus());
+    expect(cell).toHaveAttribute('tabindex', '-1');
+  });
+
   it('fokussiert bei fehlendem neuen Eintrag die Überschrift und entfernt den Navigationsstatus', async () => {
-    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'Other client' }] });
+    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'Other client', version: 1 }] });
     const { router } = renderPage({ newlyCreated: 'Acme' });
     const heading = await screen.findByRole('heading', { name: 'Mandanten' });
     await waitFor(() => expect(heading).toHaveFocus());
@@ -89,7 +104,7 @@ describe('ClientsPage', () => {
 
   it('bricht einen langen Mandantennamen in der Zelle um', async () => {
     const name = 'x'.repeat(100);
-    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name }] });
+    vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name, version: 1 }] });
     renderPage();
     const cell = await screen.findByRole('cell', { name });
     expect(cell).toHaveClass('clients-name');

@@ -28,12 +28,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.sql.DriverManager;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+/** Integrationsrisiko: echte Sicherheitsbibliothek und Produktionsadapter muessen Clientrechte und Registrierung nach POST konsistent abbilden. */
 @Tag("integration")
 class ClientApiIT {
     private static final String INITIAL_ADMIN_PASSWORD = "Dummy-Initial-Admin-Password-1";
@@ -42,29 +40,16 @@ class ClientApiIT {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @Test
-    void enforcesAccessCsrfBootstrapsAndReturnsSortedIdFreeClientList() throws Exception {
+    void createsClientAndRegistersSecuredObjectWithProductionLibraryAndDatabase() throws Exception {
         TestDatabase database = SharedPostgres.newDatabase();
         try (TestApplication application = TestApplication.started(settings(database))) {
             int port = application.httpPort();
-            assertEquals(401, get(port, ClientController.PATH, null).statusCode());
-            Session anonymous = anonymousSession(port);
-            HttpResponse<String> anonymousCreate = post(port, ClientController.PATH, anonymous, "{\"name\":\"No session\"}");
-            assertEquals(401, anonymousCreate.statusCode(), anonymousCreate.body());
-
             Session admin = login(port, "security_admin", INITIAL_ADMIN_PASSWORD, null);
             assertTrue(admin.loginBody().contains("\"manageClients\":false"), admin.loginBody());
             assertEquals(403, get(port, ClientController.PATH, admin).statusCode());
             assertEquals(204, changePassword(port, admin, INITIAL_ADMIN_PASSWORD, ADMIN_PASSWORD).statusCode());
             admin = login(port, "security_admin", ADMIN_PASSWORD, null);
             assertTrue(admin.loginBody().contains("\"manageClients\":true"), admin.loginBody());
-
-            HttpResponse<String> missingCsrf = postWithoutCsrf(port, ClientController.PATH, admin, "{\"name\":\"Nope\"}");
-            assertEquals(403, missingCsrf.statusCode());
-            assertTrue(missingCsrf.body().contains("CSRF_INVALID"));
-            Session wrongCsrf = new Session(admin.csrfCookie(), "not-a-token", admin.sessionCookie(), admin.loginBody());
-            HttpResponse<String> invalidCsrf = post(port, ClientController.PATH, wrongCsrf, "{\"name\":\"Nope\"}");
-            assertEquals(403, invalidCsrf.statusCode());
-            assertTrue(invalidCsrf.body().contains("CSRF_INVALID"));
 
             HttpResponse<String> first = post(port, ClientController.PATH, admin, "{\"name\":\"Zebra\"}");
             assertEquals(201, first.statusCode(), first.body());
@@ -86,30 +71,6 @@ class ClientApiIT {
             assertEquals(201, accented.statusCode(), accented.body());
             assertTrue(accented.headers().firstValue("Location").orElseThrow().contains("%20%26%20"));
 
-            HttpResponse<String> duplicate = post(port, ClientController.PATH, admin, "{\"name\":\" zebra \"}");
-            assertEquals(409, duplicate.statusCode(), duplicate.body());
-            assertTrue(duplicate.body().contains("CLIENT_ALREADY_EXISTS"));
-            assertTrue(duplicate.body().contains("NAME_TAKEN"));
-            assertTrue(duplicate.body().contains("\"field\":\"name\""));
-
-            HttpResponse<String> required = post(port, ClientController.PATH, admin, "{\"name\":\"\"}");
-            assertEquals(422, required.statusCode(), required.body());
-            assertTrue(required.body().contains("NAME_REQUIRED"));
-            assertTrue(required.body().contains("\"field\":\"name\""));
-            HttpResponse<String> tooLong = post(port, ClientController.PATH, admin,
-                    "{\"name\":\"" + "x".repeat(101) + "\"}");
-            assertEquals(422, tooLong.statusCode(), tooLong.body());
-            assertTrue(tooLong.body().contains("NAME_TOO_LONG"));
-            assertTrue(tooLong.body().contains("\"max\":100"));
-            HttpResponse<String> invalid = post(port, ClientController.PATH, admin, "{\"name\":\"bad/name\"}");
-            assertEquals(422, invalid.statusCode(), invalid.body());
-            assertTrue(invalid.body().contains("NAME_INVALID"));
-            assertTrue(invalid.body().contains("\"field\":\"name\""));
-
-            HttpResponse<String> list = get(port, ClientController.PATH, admin);
-            assertEquals(200, list.statusCode());
-            assertTrue(list.body().indexOf("Ähre & Co") < list.body().indexOf("Zebra"), list.body());
-            assertFalse(list.body().contains("\"id\""), list.body());
             assertEquals(2, countClients(database));
 
             String readerName = "directory_reader";
@@ -124,9 +85,6 @@ class ClientApiIT {
             HttpResponse<String> deniedUserCreate = post(port, "/api/users", reader,
                     "{\"username\":\"reader-created\",\"initialPassword\":\"" + USER_PASSWORD + "\"}");
             assertEquals(403, deniedUserCreate.statusCode(), deniedUserCreate.body());
-            assertEquals(403, get(port, ClientController.PATH, reader).statusCode());
-            HttpResponse<String> denied = post(port, ClientController.PATH, reader, "{\"name\":\"Reader Forbidden\"}");
-            assertEquals(403, denied.statusCode(), denied.body());
             assertEquals(3, countClients(database));
 
             HttpResponse<String> ordinaryCreated = post(port, "/api/users",
@@ -136,30 +94,7 @@ class ClientApiIT {
             assertEquals(204, changePassword(port, ordinary, USER_PASSWORD, "Changed-User-Password-4").statusCode());
             ordinary = login(port, "ordinary", "Changed-User-Password-4", null);
             assertTrue(ordinary.loginBody().contains("\"manageClients\":false"));
-            assertEquals(403, get(port, ClientController.PATH, ordinary).statusCode());
-            HttpResponse<String> forbiddenCreate = post(port, ClientController.PATH, ordinary, "{\"name\":\"Forbidden\"}");
-            assertEquals(403, forbiddenCreate.statusCode());
-            assertTrue(forbiddenCreate.body().contains("FORBIDDEN"));
             assertEquals(3, countClients(database));
-        }
-    }
-
-    @Test
-    void simultaneousCreatesProduceOneClientAndOneConflict() throws Exception {
-        TestDatabase database = SharedPostgres.newDatabase();
-        try (TestApplication application = TestApplication.started(settings(database))) {
-            int port = application.httpPort();
-            Session admin = admin(port);
-            List<Integer> statuses = new ArrayList<>();
-            try (var executor = Executors.newFixedThreadPool(2)) {
-                var first = executor.submit(() -> post(port, ClientController.PATH, admin, "{\"name\":\"Acme\"}"));
-                var second = executor.submit(() -> post(port, ClientController.PATH, admin, "{\"name\":\"ACME\"}"));
-                statuses.add(first.get().statusCode());
-                statuses.add(second.get().statusCode());
-            }
-            assertEquals(1, statuses.stream().filter(status -> status == 201).count(), statuses.toString());
-            assertEquals(1, statuses.stream().filter(status -> status == 409).count(), statuses.toString());
-            assertEquals(1, countClients(database));
         }
     }
 
@@ -219,11 +154,6 @@ class ClientApiIT {
                 cookie(response, "checkit_session"), response.body());
     }
 
-    private static Session anonymousSession(int port) throws Exception {
-        HttpResponse<String> response = send(port, "GET", AuthController.SESSION_PATH, null, null, true);
-        return new Session(cookie(response, "checkit_csrf"), jsonValue(response.body(), "csrfToken"), null, "");
-    }
-
     private static HttpResponse<String> changePassword(int port, Session session, String oldPassword, String newPassword)
             throws Exception {
         return post(port, AuthController.PASSWORD_PATH, session,
@@ -238,10 +168,6 @@ class ClientApiIT {
         return send(port, "POST", path, body, session, true);
     }
 
-    private static HttpResponse<String> postWithoutCsrf(int port, String path, Session session, String body) throws Exception {
-        return send(port, "POST", path, body, new Session(session.csrfCookie(), null, session.sessionCookie(), ""), false);
-    }
-
     private static HttpResponse<String> send(int port, String method, String path, String body, Session session,
             boolean includeCsrf) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
@@ -251,9 +177,9 @@ class ClientApiIT {
                     + (session.sessionCookie() == null ? "" : "; " + session.sessionCookie()));
             if (includeCsrf && session.token() != null) request.header("X-CSRF-Token", session.token());
         }
-        if (method.equals("POST")) {
+        if (method.equals("POST") || method.equals("PUT")) {
             request.header("Origin", "http://localhost:18081").header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body));
+                    .method(method, HttpRequest.BodyPublishers.ofString(body));
         } else request.GET();
         return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }

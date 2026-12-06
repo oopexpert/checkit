@@ -12,10 +12,14 @@ export function ClientsPage() {
   const navigate = useNavigate();
   const [clients, setClients] = useState<ClientSummary[]>();
   const [failed, setFailed] = useState(false);
-  const [newName, setNewName] = useState(() => typeof location.state === 'object' && location.state !== null && 'newlyCreated' in location.state
-    ? String(location.state.newlyCreated) : undefined);
-  const [focusHeading, setFocusHeading] = useState(!newName);
-  const newCellRef = useRef<HTMLTableCellElement>(null);
+  const [resultMarker, setResultMarker] = useState<{ name: string; label: 'clients.newlyCreated' | 'clients.renamed' } | undefined>(() => {
+    if (typeof location.state !== 'object' || location.state === null) return undefined;
+    if ('newlyCreated' in location.state) return { name: String(location.state.newlyCreated), label: 'clients.newlyCreated' };
+    if ('renamed' in location.state) return { name: String(location.state.renamed), label: 'clients.renamed' };
+    return undefined;
+  });
+  const [focusHeading, setFocusHeading] = useState(!resultMarker);
+  const resultCellRef = useRef<HTMLTableCellElement>(null);
   useDocumentTitle('clients.documentTitle');
 
   const load = () => {
@@ -26,19 +30,22 @@ export function ClientsPage() {
 
   useEffect(() => { load(); }, []);
   useEffect(() => {
-    if (!newName) return;
+    if (!resultMarker) return;
     navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null });
-  }, [location.hash, location.pathname, location.search, navigate, newName]);
+  }, [location.hash, location.pathname, location.search, navigate, resultMarker]);
   useEffect(() => {
-    if (!newName) return;
-    if (failed || (clients && !clients.some((client) => client.name === newName))) {
+    if (!resultMarker) return;
+    if (failed || (clients && !clients.some((client) => client.name === resultMarker.name))) {
       setFocusHeading(true);
       return;
     }
-    if (clients?.some((client) => client.name === newName)) newCellRef.current?.focus();
-  }, [clients, failed, newName]);
+    if (clients?.some((client) => client.name === resultMarker.name)) {
+      setFocusHeading(false);
+      resultCellRef.current?.focus();
+    }
+  }, [clients, failed, resultMarker]);
 
-  const clearNewMarker = () => setNewName(undefined);
+  const clearNewMarker = () => setResultMarker(undefined);
 
   return <section className="page">
     <div>
@@ -54,13 +61,17 @@ export function ClientsPage() {
           <p className="clients-count" aria-live="polite">{clients.length === 1 ? t('clients.count_one', { count: clients.length }) : t('clients.count_other', { count: clients.length })}</p>
           <div className="users-table-scroll" role="region" aria-label={t('clients.tableRegion')} tabIndex={0}>
             <table className="users-table">
-              <thead><tr><th scope="col">{t('clients.name')}</th></tr></thead>
+               <thead><tr><th scope="col">{t('clients.name')}</th><th scope="col">{t('clients.actions')}</th></tr></thead>
               <tbody>{clients.map((client) => {
-                const isNew = client.name === newName;
+                const hasMarker = client.name === resultMarker?.name;
                 return <tr key={client.name}>
-                  <td ref={isNew ? newCellRef : undefined} className="clients-name" tabIndex={isNew ? -1 : undefined}
-                    aria-label={isNew ? `${client.name} ${t('clients.newlyCreated')}` : undefined}>
-                    {client.name}{isNew && <span className="users-new"> {t('clients.newlyCreated')}</span>}
+                  <td ref={hasMarker ? resultCellRef : undefined} className="clients-name" tabIndex={hasMarker ? -1 : undefined}
+                    aria-label={hasMarker && resultMarker ? `${client.name} ${resultMarker.label === 'clients.renamed' ? t('clients.renamed') : t('clients.newlyCreated')}` : undefined}>
+                    {client.name}{hasMarker && resultMarker && <span className="users-new"> {t(resultMarker.label)}</span>}
+                  </td>
+                  <td>
+                    <Link className="clients-rename-link" to={`/clients/${encodeURIComponent(client.name)}/rename`}
+                      aria-label={t('clients.renameAccessible', { name: client.name })} onClick={clearNewMarker}>{t('clients.rename')}</Link>
                   </td>
                 </tr>;
               })}</tbody>

@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import io.javalin.router.HandlerWrapper;
 import io.javalin.security.Roles;
 
-class RouteProtectionIT {
+class RouteProtectionTest {
     @AfterEach void clearSettings() {
         System.clearProperty(Settings.CSRF_SECRET);
         System.clearProperty(Settings.ALLOWED_ORIGINS);

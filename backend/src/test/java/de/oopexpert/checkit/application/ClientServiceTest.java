@@ -82,11 +82,79 @@ class ClientServiceTest {
         assertEquals(0, repositoryReads);
     }
 
+    @Test void renameConflictsOnlyWithOtherClients() {
+        ClientService service = service(admin(), access(), repository());
+        service.create("Acme");
+        service.create("Other");
+        var duplicate = assertThrows(de.oopexpert.checkit.domain.ValidationException.class,
+                () -> service.rename("Acme", "Other", 0));
+        assertEquals("CLIENT_ALREADY_EXISTS", duplicate.code());
+        assertEquals("NAME_TAKEN", duplicate.fieldErrors().getFirst().code());
+    }
+
+    @Test void allowsCaseChangeOfSameClient() {
+        ClientService service = service(admin(), access(), repository());
+        service.create("acme");
+        var renamed = service.rename("ACME", "ACME", 0);
+        assertEquals("ACME", renamed.name());
+        assertEquals(1, renamed.version());
+    }
+
+    @Test void unchangedNameIsNoOp() {
+        ClientService service = service(admin(), access(), repository());
+        service.create("Acme");
+        var original = service.rename("Acme", " Acme ", 88);
+        assertEquals("Acme", original.name());
+        assertEquals(0, original.version());
+    }
+
+    @Test void staleVersionCannotRenameClient() {
+        ClientService service = service(admin(), access(), repository());
+        service.create("Acme");
+        service.rename("Acme", "Current", 0);
+        assertThrows(de.oopexpert.checkit.domain.VersionConflictException.class,
+                () -> service.rename("Current", "Stale", 0));
+    }
+
+    @Test void renameChecksPermissionBeforeValidationBeforeObjectLookup() {
+        ClientService denied = service(new AuthenticatedUser("manager", false, false, false), access(), repository());
+        assertThrows(AccessDeniedException.class, () -> denied.rename("missing", "", 0));
+        assertEquals(0, repositoryReads);
+
+        ClientService administrator = service(admin(), access(), repository());
+        assertThrows(de.oopexpert.checkit.domain.ValidationException.class,
+                () -> administrator.rename("missing", "", 0));
+        assertEquals(0, repositoryReads);
+        assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+                () -> administrator.rename("missing", "Valid", 0));
+        assertEquals(1, repositoryReads);
+    }
+
+    @Test void renameDoesNotChangeSecuredObjectRegistration() {
+        List<String> accessOperations = new ArrayList<>();
+        ClientAccessPort recordingAccess = new ClientAccessPort() {
+            @Override public void ensureAuthorities() { accessOperations.add("ensureAuthorities"); }
+            @Override public void registerClient(long id) { accessOperations.add("registerClient"); }
+            @Override public void unregisterClient(long id) { accessOperations.add("unregisterClient"); }
+        };
+        ClientService service = service(admin(), recordingAccess, repository());
+        service.create("Acme");
+        accessOperations.clear();
+
+        service.rename("Acme", "Renamed", 0);
+
+        assertTrue(accessOperations.isEmpty(), "rename darf keine ClientAccessPort-Operation aufrufen");
+        assertEquals("Renamed", saved.getFirst().name().value());
+    }
+
     private ClientRepositoryPort repository() {
         return new ClientRepositoryPort() {
             @Override public Optional<Client> findByNameKey(String key) {
                 repositoryReads++;
                 return saved.stream().filter(client -> client.name().key().equals(key)).findFirst();
+            }
+            @Override public Optional<Client> findById(long id) {
+                return saved.stream().filter(client -> client.id() == id).findFirst();
             }
             @Override public List<Client> findAll() { return List.copyOf(saved); }
             @Override public Client create(String name, String key, String username) {
@@ -98,6 +166,14 @@ class ClientServiceTest {
             @Override public void delete(long id) {
                 operations.add("delete");
                 saved.removeIf(client -> client.id() == id);
+            }
+            @Override public Client rename(long id, String name, String key, String username, long expectedVersion) {
+                operations.add("rename");
+                Client current = findById(id).orElseThrow();
+                if (current.version() != expectedVersion) throw new de.oopexpert.checkit.domain.VersionConflictException();
+                Client updated = new Client(id, new ClientName(name, key), current.version() + 1);
+                saved.set(saved.indexOf(current), updated);
+                return updated;
             }
         };
     }

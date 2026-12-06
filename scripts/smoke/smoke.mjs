@@ -430,6 +430,144 @@ try {
     }
     return '320 px; Formular und Liste ohne horizontalen Seitenscroll'
   })
+  const renameOriginalName = `acme-${clientSuffix}`
+  const renameCaseName = `ACME-${clientSuffix}`
+  const renameDoubleClickName = `Umbenannt-${clientSuffix}`
+  const conflictTemporaryName = `Konflikt-temp-${clientSuffix}`
+  const conflictSubmitName = `Konflikt-eingabe-${clientSuffix}`
+  await step('US-2.11 Umbenennen öffnen -> vorbelegtes Feld und sinnvoller Fokus', async () => {
+    await clickText('a,button', 'Mandant anlegen')
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Ausgangsmandant-Formular')
+    await fill('#client-name', renameOriginalName)
+    await click(`document.querySelector('button[type=submit]')`, 'Ausgangsmandant anlegen')
+    await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(renameOriginalName)}))`, 'Ausgangsmandant in Liste')
+    const accessibleName = `Mandant ‚${renameOriginalName}‘ umbenennen`
+    await click(`[...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(accessibleName)})`, accessibleName)
+    const renamePath = `/clients/${encodeURIComponent(renameOriginalName)}/rename`
+    await waitExpression(`location.pathname === ${JSON.stringify(renamePath)} && document.querySelector('#client-name')?.value === ${JSON.stringify(renameOriginalName)}`, 'Umbenennen-Seite mit vorbelegtem Namen')
+    await waitExpression(`document.activeElement === document.querySelector('h1') || document.activeElement === document.querySelector('#client-name')`, 'Sinnvoller Fokus auf Umbenennen-Seite')
+    const focus = await focusDescription()
+    await require(focus.startsWith('h1') || focus.startsWith('input#client-name'), `Fokus nach Seitenwechsel nicht auf h1 oder Namensfeld: ${focus}`)
+    return `Vorbelegt; Fokus=${focus}`
+  })
+  await step('US-2.11 Schreibweise ändern -> Liste, Marker und Fokus ohne Erfolgsmeldung', async () => {
+    await fill('#client-name', renameCaseName)
+    await click(`document.querySelector('button[type=submit]')`, 'Mandant umbenennen')
+    await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(renameCaseName)}))`, 'Umbenannter Mandant in Liste')
+    await waitExpression(`document.activeElement?.matches('tbody td') && document.activeElement.textContent.includes(${JSON.stringify(renameCaseName)})`, 'Fokus auf umbenanntem Mandanteneintrag')
+    const row = await evaluate(`[...document.querySelectorAll('tbody td')].find((cell) => cell.textContent.includes(${JSON.stringify(renameCaseName)}))?.textContent.trim()`)
+    await require(row === `${renameCaseName} Umbenannt`, `Name oder Umbenannt-Markierung weicht ab: ${row}`)
+    await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnoetige Erfolgsmeldung nach Rueckkehr zur Liste')
+    return `Fokus=${await focusDescription()}; ${row}`
+  })
+  await step('US-2.11 vorhandenen Namen verwenden -> exakter Feldfehler, Eingabe bleibt', async () => {
+    const accessibleName = `Mandant ‚${renameCaseName}‘ umbenennen`
+    await click(`[...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(accessibleName)})`, accessibleName)
+    await waitExpression(`location.pathname === ${JSON.stringify(`/clients/${encodeURIComponent(renameCaseName)}/rename`)} && !!document.querySelector('#client-name')`, 'Formular fuer Namenskonflikt')
+    await fill('#client-name', 'Acme')
+    await click(`document.querySelector('button[type=submit]')`, 'Mandant umbenennen')
+    await waitExpression(`!!document.querySelector('#client-name-error')`, 'Duplikatmeldung am Namensfeld')
+    const text = await evaluate(`document.querySelector('#client-name-error').textContent.trim()`)
+    await require(text === 'Dieser Mandantenname ist bereits vergeben.', `Unerwartete Duplikatmeldung: ${text}`)
+    await require(await evaluate(`document.activeElement === document.querySelector('#client-name') && document.querySelector('#client-name').value === 'Acme'`), 'Fokus oder Eingabe nach Duplikatfehler verloren')
+    return `Fokus=${await focusDescription()}; ${text}`
+  })
+  await step('US-2.11 Doppelklick auf Umbenennen -> genau ein Eintrag, kein Fehler', async () => {
+    await fill('#client-name', renameDoubleClickName)
+    await send('Network.enable')
+    await send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 600,
+      downloadThroughput: 500000,
+      uploadThroughput: 500000,
+      connectionType: 'wifi',
+    })
+    try {
+      await doubleClick(`document.querySelector('button[type=submit]')`, 'Mandant umbenennen (Doppelklick)')
+      await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody td')].filter((cell) => cell.textContent.includes(${JSON.stringify(renameDoubleClickName)})).length === 1`, 'Genau ein umbenannter Mandant nach Doppelklick')
+    } finally {
+      await send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 0,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+        connectionType: 'wifi',
+      }).catch(() => undefined)
+    }
+    const count = await evaluate(`[...document.querySelectorAll('tbody td')].filter((cell) => cell.textContent.includes(${JSON.stringify(renameDoubleClickName)})).length`)
+    await require(count === 1, `Mandant nach Doppelklick ${count}-mal gelistet`)
+    await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Fehlermeldung nach erfolgreichem Doppelklick')
+    return 'Ein Listeneintrag; keine Fehlermeldung'
+  })
+  await step('US-2.11 veralteter Stand -> VERSION_CONFLICT, Eingabe bleibt und Neu laden', async () => {
+    const accessibleName = `Mandant ‚${renameDoubleClickName}‘ umbenennen`
+    await click(`[...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(accessibleName)})`, accessibleName)
+    await waitExpression(`location.pathname === ${JSON.stringify(`/clients/${encodeURIComponent(renameDoubleClickName)}/rename`)} && !!document.querySelector('#client-name')`, 'Formular fuer Versionskonflikt')
+    await fill('#client-name', conflictSubmitName)
+    const result = await evaluate(`(async () => {
+      const path = '/api/clients/' + encodeURIComponent(${JSON.stringify(renameDoubleClickName)});
+      const currentResponse = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
+      const current = await currentResponse.json();
+      const sessionResponse = await fetch('/api/auth/session', { credentials: 'same-origin', cache: 'no-store' });
+      const session = await sessionResponse.json();
+      if (!currentResponse.ok || !sessionResponse.ok || !Number.isInteger(current.version) || typeof session.csrfToken !== 'string') {
+        return { setup: false };
+      }
+      const rename = async (name, version) => {
+        const response = await fetch(path, {
+          method: 'PUT', credentials: 'same-origin', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken },
+          body: JSON.stringify({ name, version }),
+        });
+        const body = await response.json();
+        return { ok: response.ok, code: body.code, name: body.name, version: body.version };
+      };
+      const first = await rename(${JSON.stringify(conflictTemporaryName)}, current.version);
+      if (!first.ok) return { setup: false, firstCode: first.code };
+      const secondPath = '/api/clients/' + encodeURIComponent(${JSON.stringify(conflictTemporaryName)});
+      const secondResponse = await fetch(secondPath, {
+        method: 'PUT', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken },
+        body: JSON.stringify({ name: ${JSON.stringify(renameDoubleClickName)}, version: first.version }),
+      });
+      const second = await secondResponse.json();
+      const thirdResponse = await fetch('/api/clients/' + encodeURIComponent(${JSON.stringify(renameDoubleClickName)}), {
+        method: 'PUT', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken },
+        body: JSON.stringify({ name: ${JSON.stringify(renameDoubleClickName)}, version: second.version }),
+      });
+      const third = await thirdResponse.json();
+      return { setup: secondResponse.ok && thirdResponse.ok && third.name === ${JSON.stringify(renameDoubleClickName)} && third.version > current.version,
+        firstVersion: first.version, secondVersion: third.version, secondCode: second.code };
+    })()`)
+    await require(result?.setup === true, `Konflikt-Setup per Browser-API fehlgeschlagen: ${JSON.stringify(result)}`)
+    await click(`document.querySelector('button[type=submit]')`, 'Veralteten Mandant umbenennen')
+    await waitExpression(`document.querySelector('.clients-version-conflict [role=alert]')?.textContent.trim() === 'Zwischenzeitlich geändert, bitte neu laden.'`, 'VERSION_CONFLICT-Meldung')
+    await require(await evaluate(`!![...document.querySelectorAll('.clients-version-conflict button')].find((button) => button.textContent.trim() === 'Neu laden')`), 'Aktion Neu laden fehlt beim Versionskonflikt')
+    await require(await evaluate(`location.pathname === ${JSON.stringify(`/clients/${encodeURIComponent(renameDoubleClickName)}/rename`)} && document.querySelector('#client-name').value === ${JSON.stringify(conflictSubmitName)}`), 'Eingabe beim Versionskonflikt verloren oder Seite verlassen')
+    await clickText('.clients-version-conflict button', 'Neu laden')
+    await waitExpression(`document.querySelector('#client-name')?.value === ${JSON.stringify(renameDoubleClickName)} && !document.querySelector('.clients-version-conflict')`, 'Aktuellen Namen nach Neu laden')
+    return `Browser-Kontext mit echtem Sitzungs-Cookie/CSRF; Version ${result.firstVersion} -> ${result.secondVersion}`
+  })
+  await step('US-2.11 alte Adresse -> nicht mehr vorhanden und Link zur Liste', async () => {
+    await navigateDirect(`${baseUrl}/clients/${encodeURIComponent(renameCaseName)}/rename`)
+    await waitExpression(`location.pathname === ${JSON.stringify(`/clients/${encodeURIComponent(renameCaseName)}/rename`)} && document.body.innerText.includes('Dieser Mandant existiert nicht mehr.')`, 'Meldung fuer alte Mandantenadresse')
+    await require(await evaluate(`document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.'`), 'Alte Adresse zeigt nicht die erwartete Hauptueberschrift')
+    await require(await evaluate(`[...document.querySelectorAll('a')].some((link) => link.getAttribute('href') === '/clients' && link.textContent.trim() === 'Zur Mandantenliste')`), 'Link zur Mandantenliste fehlt auf alter Adresse')
+    return 'Nicht-mehr-vorhanden-Meldung und Listenlink'
+  })
+  await step('US-2.11 Umbenennen-Seite bei 320 px ohne horizontalen Seitenscroll', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await navigateDirect(`${baseUrl}/clients/${encodeURIComponent(renameDoubleClickName)}/rename`)
+      await waitExpression(`location.pathname === ${JSON.stringify(`/clients/${encodeURIComponent(renameDoubleClickName)}/rename`)} && !!document.querySelector('#client-name')`, 'Umbenennen-Seite bei 320 px')
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, viewport: window.innerWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Umbenennen-Seite: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride').catch(() => undefined)
+    }
+    return '320 px; Umbenennen-Seite ohne horizontalen Seitenscroll'
+  })
   await step('Navigation zu Benutzer', async () => {
     await clickText('nav a', 'Benutzer')
     await waitExpression(`location.pathname === '/users' && !!document.querySelector('h1')`, 'Benutzerliste')

@@ -7,6 +7,7 @@ import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.Client;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
 import de.oopexpert.checkit.domain.ClientName;
+import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.text.Collator;
 import java.util.Comparator;
@@ -92,7 +93,27 @@ public class ClientService {
         }
     }
 
-    private static ClientView view(Client client) { return new ClientView(client.name().value()); }
+    public ClientView find(String pathName) {
+        requireAdministrator();
+        return clients.findByNameKey(ClientName.lookupKey(pathName)).map(ClientService::view)
+                .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
+    }
 
-    public record ClientView(String name) { }
+    public ClientView rename(String pathName, String rawName, long expectedVersion) {
+        requireAdministrator();
+        ClientName name = ClientName.from(rawName);
+        Client current = clients.findByNameKey(ClientName.lookupKey(pathName))
+                .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
+        if (current.name().value().equals(name.value())) return view(current);
+        if (current.version() != expectedVersion) throw new de.oopexpert.checkit.domain.VersionConflictException();
+
+        clients.findByNameKey(name.key()).filter(other -> other.id() != current.id())
+                .ifPresent(other -> { throw new ClientAlreadyExistsException(); });
+        String username = authentication.currentUser().username();
+        return view(clients.rename(current.id(), name.value(), name.key(), username, expectedVersion));
+    }
+
+    private static ClientView view(Client client) { return new ClientView(client.name().value(), client.version()); }
+
+    public record ClientView(String name, long version) { }
 }

@@ -30,9 +30,22 @@ public class ClientController {
                 .result(json.write(client));
     }
 
+    public void find(Context context) {
+        context.contentType("application/json; charset=utf-8")
+                .result(json.write(clients.find(context.pathParam("name"))));
+    }
+
+    public void rename(Context context) {
+        clients.requireAdministrator();
+        RenameClientRequest request = json.read(context, RenameClientRequest.class);
+        ClientService.ClientView client = clients.rename(context.pathParam("name"), request.name(), request.version());
+        context.contentType("application/json; charset=utf-8").result(json.write(client));
+    }
+
     private static String encodePathSegment(String value) {
         return java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     public record CreateClientRequest(String name) { }
+    public record RenameClientRequest(String name, long version) { }
 }

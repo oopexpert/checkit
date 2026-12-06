@@ -112,6 +112,10 @@ export function postJson<T>(path: string, body: unknown): Promise<T> {
   return send<T>(path, 'POST', body);
 }
 
+export function putJson<T>(path: string, body: unknown): Promise<T> {
+  return send<T>(path, 'PUT', body);
+}
+
 export function deleteJson<T>(path: string): Promise<T> {
   return send<T>(path, 'DELETE');
 }

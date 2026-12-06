@@ -16,6 +16,7 @@ import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.UndeclaredThrowableException;
@@ -63,6 +64,7 @@ public class ExceptionMapper {
         if (cause instanceof PasswordChangeRequiredException) { respond(ctx, 403, "PASSWORD_CHANGE_REQUIRED"); return; }
         if (cause instanceof AccessDeniedException) { respond(ctx, 403, "FORBIDDEN"); return; }
         if (cause instanceof NotFoundException notFound) { respond(ctx, 404, notFound.code()); return; }
+        if (cause instanceof VersionConflictException) { respond(ctx, 409, "VERSION_CONFLICT"); return; }
         if (cause instanceof AlreadyExistsException alreadyExists) { respond(ctx, 409, alreadyExists.code()); return; }
         if (cause instanceof OwnAccountProtectedException) { respond(ctx, 409, "OWN_ACCOUNT_PROTECTED"); return; }
         if (cause instanceof SystemUserProtectedException) { respond(ctx, 409, "SYSTEM_USER_PROTECTED"); return; }
@@ -89,6 +91,10 @@ public class ExceptionMapper {
 
     public void handleUserNotFound(Context ctx) {
         respond(ctx, 404, "USER_NOT_FOUND");
+    }
+
+    public void handleClientNotFound(Context ctx) {
+        respond(ctx, 404, "CLIENT_NOT_FOUND");
     }
 
     static Throwable unwrap(Throwable error) {

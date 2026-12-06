@@ -10,7 +10,11 @@ public class ClientRepositoryPort {
     public ClientRepositoryPort() { }
 
     public Optional<Client> findByNameKey(String nameKey) { throw new UnsupportedOperationException(); }
+    public Optional<Client> findById(long clientId) { throw new UnsupportedOperationException(); }
     public List<Client> findAll() { throw new UnsupportedOperationException(); }
     public Client create(String name, String nameKey, String username) { throw new UnsupportedOperationException(); }
+    public Client rename(long clientId, String name, String nameKey, String username, long expectedVersion) {
+        throw new UnsupportedOperationException();
+    }
     public void delete(long clientId) { throw new UnsupportedOperationException(); }
 }

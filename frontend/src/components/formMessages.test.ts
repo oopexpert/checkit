@@ -11,6 +11,8 @@ describe('formMessages', () => {
     expect(apiErrorMessage('SERVICE_UNAVAILABLE', t, 'auth.login.systemError', { SERVICE_UNAVAILABLE: 'errors.SERVICE_UNAVAILABLE' }))
       .toBe(t('errors.SERVICE_UNAVAILABLE'));
     expect(apiErrorMessage('UNKNOWN', t)).toBe(t('errors.action.GENERIC'));
+    expect(apiErrorMessage('VERSION_CONFLICT', t)).toBe(t('clients.versionConflict'));
+    expect(apiErrorMessage('CLIENT_NOT_FOUND', t)).toBe(t('clients.notFound'));
     expect(fieldErrorMessage('PASSWORD_TOO_SHORT', { min: 8 }, t, 'auth.password.genericFieldError')).toBe(t('auth.password.tooShort', { min: 8 }));
     expect(fieldErrorMessage('UNKNOWN', undefined, t, 'users.errors.generic')).toBe(t('users.errors.generic'));
   });

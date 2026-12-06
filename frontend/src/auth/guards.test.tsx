@@ -66,7 +66,7 @@ describe('Routenschutz', () => {
     expect(router.state.location.pathname).toBe('/users/anna');
   });
 
-  it.each(['/clients', '/clients/new'])('zeigt bei direktem Aufruf von %s ohne manageClients die Forbidden-Seite an derselben Adresse', async (path) => {
+  it.each(['/clients', '/clients/new', '/clients/Acme/rename'])('zeigt bei direktem Aufruf von %s ohne manageClients die Forbidden-Seite an derselben Adresse', async (path) => {
     const router = renderRoutes([path], true, false, true, false);
     await screen.findByRole('heading', { name: 'Keine Berechtigung' });
     expect(router.state.location.pathname).toBe(path);
