@@ -149,3 +149,17 @@ Projektübergreifende Kandidaten für das Setup-Repo (nur vormerken, nicht dort 
 ## 8. Stand des Arbeitsbaums beim Abbruch (zur Orientierung, nichts davon ist committet)
 
 Backend von US-2.11 (Controller, Dienst, Repository, Version, Tests) und Frontend von US-2.11 sowie Rauchtest-Abschnitt (30/30 im Lauf) liegen uncommittet vor. Der abgebrochene Nachbesserungsauftrag hat teilweise geschrieben (zum Beispiel Tests `renameMapsValidationAndDuplicateNamesToTheirHttpContracts`, `encodedPlusPercentAndSemicolonAreDecodedAsOnePathSegmentForGetAndPut` in `ClientApiIT`; Änderungen an `FakeClientRepository`, `ClientRepositoryIT`, `LibraryClientAccessContractTest`). Der Zustand ist nicht geprüft; vor einem Commit ist er gegen M6 zu bereinigen.
+
+## 9. Nachtrag nach US-2.12 (2026-12-07): Auftragszeit statt nur Testzeit
+
+R2 hat die Testzeit gemessen (Unit 4 s, Docker-Tests 262 s) und daraus die Teststrategie abgeleitet. Die Wirkung war real (Unit/Slice-Lauf 33 s, `ClientApiIT` von 13 auf 3 Methoden), aber unvollständig: Die Wanduhrzeit einer Story wird von der **Auftragsdauer** bestimmt (Einlesen, Umsetzen, Bericht je Übergabe), die nicht gemessen wurde. US-2.12 lief von 23:27 bis 01:12 (105 Minuten, nicht committet) bei sieben Arbeitspaketen, davon vier Backend-Pakete zwingend nacheinander.
+
+Eigene Fehler des Orchestrators bei US-2.12 (belegt):
+1. Keine Dauer je Auftrag gemessen; ein Beginn wurde geschätzt eingetragen (23:40 statt 23:27).
+2. Die Meldung „Lock-Gegenprobe nicht rot“ (Paket B2) wurde weitergereicht; der Review fand sie als „hoch“.
+3. Der Nachbesserungsauftrag enthielt mittlere Befunde und Kleinigkeiten, entgegen der eigenen Regel (nur kritisch/hoch und Schutz ohne Test).
+4. Ein roter Rauchtest (34/40: Manageranmeldung, Rückkehr zum Administrator, ein Ladezustand in US-2.9) wurde nicht vor der Nachbesserung diagnostiziert.
+5. Gegenproben wurden je Paket statt je Story begrenzt (bis zu 14 statt 2).
+6. Das Frontend lief parallel gegen einen vermuteten Vertrag und baute Dopplungen (eigene Fehlercode-Tabelle im Panel), die der Review fand.
+
+Maßnahmen: `AGENTS.md`, Abschnitt „Teststrategie und Tore“, Punkt „Orchestrierung“ (sechs Regeln). Abnahme: Das Etappenprotokoll nennt ab jetzt je Auftrag Beginn, Ende und Dauer; Ziel je große Story höchstens vier Aufträge bis zum Review.
