@@ -74,10 +74,10 @@ describe('Prüfer-Zuordnungs-API', () => {
 
   it('liest Prüfer samt Rolle und Kandidaten über exakt benannte Pfade', async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ client: { name: 'Ähre & Co' }, inspectors: [{ username: 'anna', role: 'INSPECTOR' }, { username: 'berta', role: 'MANAGER' }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ client: { name: 'Ähre & Co' }, inspectors: [{ username: 'anna', role: 'INSPECTOR', manager: false }, { username: 'berta', role: 'MANAGER', manager: true }] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ users: [{ username: 'bernd' }] }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
-    await expect(fetchInspectors('Ähre & Co')).resolves.toEqual({ client: { name: 'Ähre & Co' }, inspectors: [{ username: 'anna', role: 'INSPECTOR' }, { username: 'berta', role: 'MANAGER' }] });
+    await expect(fetchInspectors('Ähre & Co')).resolves.toEqual({ client: { name: 'Ähre & Co' }, inspectors: [{ username: 'anna', role: 'INSPECTOR', manager: false }, { username: 'berta', role: 'MANAGER', manager: true }] });
     await expect(fetchInspectorCandidates('Ähre & Co')).resolves.toEqual({ users: [{ username: 'bernd' }] });
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/api/clients/%C3%84hre%20%26%20Co/inspectors', '/api/clients/%C3%84hre%20%26%20Co/inspector-candidates',

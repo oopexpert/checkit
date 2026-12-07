@@ -77,7 +77,7 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentF
         admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
         as("manager_a", () -> {
             assertTrue(assignments.listUsernames().containsAll(List.of("manager_b", "inspector")));
-            assertFalse(assignments.listUsernames().contains("manager_a"));
+            assertTrue(assignments.listUsernames().contains("manager_a"));
             assertTrue(assignments.userExists("manager_b"));
             assertFalse(assignments.userExists(ADMIN));
             assertEquals(List.of("manager_a"), assignments.managers(1));
@@ -138,6 +138,8 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentF
         admin(() -> createTestUser("target_inspector_postgres"));
         admin(() -> createTestUser("target_ceiling_postgres"));
         admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
+        admin(() -> grant("manager_b", roleAuthority("ROLE_MANAGER"),
+                new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)));
         de.oopexpert.security.domain.model.ids.SubjectId[] targetSubject =
                 new de.oopexpert.security.domain.model.ids.SubjectId[1];
         de.oopexpert.security.domain.model.ids.SubjectId[] ceilingSubject =
@@ -151,11 +153,26 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentF
 
         as("manager_a", () -> {
             assertTrue(assignments.listUsernames().contains("target_inspector_postgres"));
+            assertTrue(assignments.listUsernames().contains("manager_a"));
+            assertTrue(assignments.listUsernames().contains("manager_b"));
             assertFalse(assignments.listUsernames().contains(ADMIN));
             assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
                     assignments.assignInspector(1, "target_inspector_postgres"));
             assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
                     assignments.assignInspector(1, "TARGET_INSPECTOR_POSTGRES"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.assignInspector(1, "manager_a"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.assignInspector(1, "manager_b"));
+            assertEquals(Set.of("inspector", "manager_a", "manager_b", "target_inspector_postgres"),
+                    Set.copyOf(assignments.inspectors(1)));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
+                    assignments.assignInspector(1, "manager_a"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.revokeInspector(1, "manager_a"));
+            assertTrue(assignments.managers(1).contains("manager_a"));
+            assertTrue(assignments.inspectRightHolders(1).contains("manager_a"));
+            assertFalse(assignments.inspectors(1).contains("manager_a"));
 
             assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
                     new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isPresent());

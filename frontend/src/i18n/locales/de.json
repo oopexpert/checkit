@@ -329,8 +329,10 @@
     "revokePending": "Prüfer wird entzogen…",
     "revokeConfirmTitle": "Prüfer „{{username}}“ entziehen?",
     "revokeConfirmDescription": "{{username}} kann {{client}} nicht mehr prüfen.",
+    "revokeManagerConfirmDescription": "{{username}} kann {{client}} nicht mehr prüfen. Als Manager behält er das Prüfrecht über diese Rolle.",
     "role": "Prüfer",
     "managerRole": "Manager",
+    "inspectorManagerRole": "Prüfer und Manager",
     "managerRoleHint": "Prüfrecht über die Rolle Manager",
     "back": "Zur Mandantenübersicht",
     "errors": {

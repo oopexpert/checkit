@@ -31,19 +31,19 @@ public class InspectorAssignmentService {
     public List<InspectorView> list(ClientRef ref) {
         List<String> managers = assignments.managers(ref.id());
         Set<String> managerNames = Set.copyOf(managers);
+        Set<String> explicitInspectors = Set.copyOf(assignments.inspectors(ref.id()));
         return assignments.inspectRightHolders(ref.id()).stream()
                 .map(username -> new InspectorView(username,
-                        managerNames.contains(username) ? ClientRole.MANAGER : ClientRole.INSPECTOR))
+                        explicitInspectors.contains(username) ? ClientRole.INSPECTOR : ClientRole.MANAGER,
+                        managerNames.contains(username)))
                 .sorted(GermanOrder.comparator(InspectorView::username))
                 .toList();
     }
 
     public List<String> candidates(ClientRef ref) {
-        Set<String> assigned = Set.copyOf(assignments.inspectRightHolders(ref.id()));
-        Set<String> managers = Set.copyOf(assignments.managers(ref.id()));
+        Set<String> assigned = Set.copyOf(assignments.inspectors(ref.id()));
         return GermanOrder.sort(assignments.listUsernames().stream()
-                .filter(username -> !assigned.contains(username))
-                .filter(username -> !managers.contains(username)).toList());
+                .filter(username -> !assigned.contains(username)).toList());
     }
 
     public void assign(ClientRef ref, String rawUsername) {
@@ -52,10 +52,6 @@ public class InspectorAssignmentService {
 
         AssignmentChange change;
         try {
-            if (assignments.managers(ref.id()).contains(username)) {
-                record(ref, username, AssignmentLogEntry.Outcome.DENIED, "INSPECTOR_VIA_MANAGER");
-                throw conflict("INSPECTOR_VIA_MANAGER");
-            }
             if (!assignments.userExists(username)) throw validation("USERNAME_UNKNOWN");
             change = assignments.assignInspector(ref.id(), username);
         } catch (ValidationException expected) {
@@ -76,9 +72,6 @@ public class InspectorAssignmentService {
         String username = Username.normalize(rawUsername);
         AssignmentChange change;
         try {
-            if (assignments.managers(ref.id()).contains(username)) {
-                throw new FieldConflictException("INSPECTOR_VIA_MANAGER", List.of());
-            }
             change = assignments.revokeInspector(ref.id(), username);
         } catch (FieldConflictException expected) {
             if (expected.code().equals("INSPECTOR_VIA_MANAGER")) {
@@ -123,6 +116,6 @@ public class InspectorAssignmentService {
         return new FieldConflictException(code, List.of(new FieldError("username", code)));
     }
 
-    public record InspectorView(String username, ClientRole role) { }
+    public record InspectorView(String username, ClientRole role, boolean manager) { }
 
 }

@@ -16,7 +16,7 @@ export interface ManagerAssignment {
 
 export interface InspectorList {
   client: { name: string };
-  inspectors: Array<{ username: string; role: 'INSPECTOR' | 'MANAGER' }>;
+  inspectors: Array<{ username: string; role: 'INSPECTOR' | 'MANAGER'; manager: boolean }>;
 }
 
 export type InspectorCandidates = ManagerCandidates;

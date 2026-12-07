@@ -1119,6 +1119,23 @@ try {
     await require(await evaluate(`document.activeElement === document.querySelector('[role=combobox]')`), 'Fokus nach Pflichtfehler nicht auf der Auswahl')
     return `Fokus=${await focusDescription()}`
   })
+  await step('US-2.15 Manager ordnet sich selbst zu und entzieht nur das ausdrückliche Prüfrecht', async () => {
+    const inputSelector = '[role=combobox]'
+    await fill(inputSelector, userName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().toLowerCase() === ${JSON.stringify(userName.toLowerCase())})`, 'Angemeldeter Manager als Prüferkandidat')
+    await pressKey('ArrowDown', 'ArrowDown', 40)
+    await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'Manager als eigenen Prüfer zuordnen')
+    const selfItem = `.assignment-list li`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(selfItem)}) && [...document.querySelectorAll(${JSON.stringify(selfItem)})].some((item) => item.textContent.toLowerCase().includes(${JSON.stringify(userName.toLowerCase())}) && item.textContent.includes('Prüfer und Manager'))`, 'Manager wird als Prüfer und Manager angezeigt')
+    const selfRevokeButton = `button[aria-label=${JSON.stringify(`Prüfer entziehen: ${userName}`)}]`
+    await click(`document.querySelector(${JSON.stringify(selfRevokeButton)})`, 'Eigenes ausdrückliches Prüfrecht entziehen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open] p')?.textContent.toLowerCase().includes(${JSON.stringify(userName.toLowerCase())})`, 'Bestätigungsdialog des Manager-Entzugs')
+    await click(` [...document.querySelectorAll('dialog[open] button')].find((button) => button.textContent.trim() === 'Prüfer entziehen')`, 'Eigenes Prüferrecht bestätigen')
+    await waitExpression(`[...document.querySelectorAll('.assignment-list li')].some((item) => item.textContent.toLowerCase().includes(${JSON.stringify(userName.toLowerCase())}) && item.textContent.includes('Manager') && !item.textContent.includes('Prüfer und Manager'))`, 'Manager bleibt nach Entzug als Manager sichtbar')
+    await require(await evaluate(`![...document.querySelectorAll('.assignment-list li')].some((item) => item.textContent.toLowerCase().includes(${JSON.stringify(userName.toLowerCase())}) && item.querySelector('button'))`), 'Nach dem Prüferrechtsentzug wird für den reinen Manager keine Entziehaktion angeboten')
+    return 'Selbstzuordnung zeigt Prüfer und Manager; Entzug lässt Managerrolle bestehen'
+  })
   await step('US-2.15 Tastaturzuordnung -> Neu zugeordnet, Zähler und Feldfokus', async () => {
     const inputSelector = '[role=combobox]'
     await fill(inputSelector, secondManagerName)
@@ -1151,8 +1168,8 @@ try {
     await waitExpression(`!document.querySelector(${JSON.stringify(revokeButton)})`, 'Prüfer aus Liste entfernt')
     await waitExpression(`document.activeElement === document.querySelector('[role=combobox]')`, 'Fokus nach Entzug auf Benutzerauswahl')
     await fill('[role=combobox]', secondManagerName)
-    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(secondManagerName)})`, 'Entzogener Benutzer wieder Kandidat')
-    await require(await evaluate(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(secondManagerName)})`), 'Entzogener Prüfer steht nicht wieder in der Auswahl')
+      await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().toLowerCase() === ${JSON.stringify(secondManagerName.toLowerCase())})`, 'Entzogener Benutzer wieder Kandidat')
+      await require(await evaluate(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().toLowerCase() === ${JSON.stringify(secondManagerName.toLowerCase())})`), 'Entzogener Prüfer steht nicht wieder in der Auswahl')
     return 'Abbruch/Escape unverändert; bestätigt, 1 Person, Fokus auf Auswahl und Benutzer wieder Kandidat'
   })
   await step('US-2.15 Prüferseite bei 320 px ohne horizontalen Seitenscroll', async () => {

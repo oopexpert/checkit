@@ -28,7 +28,7 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
         admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
         as("manager_a", () -> {
             assertTrue(assignments.listUsernames().containsAll(List.of("manager_b", "inspector")));
-            assertFalse(assignments.listUsernames().contains("manager_a"));
+            assertTrue(assignments.listUsernames().contains("manager_a"));
             assertTrue(assignments.userExists("manager_b"));
             assertFalse(assignments.userExists(ADMIN));
             assertEquals(List.of("manager_a"), assignments.managers(1));
@@ -103,6 +103,7 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
         admin(() -> createTestUser("target_inspector"));
         admin(() -> createTestUser("target_ceiling"));
         admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
+        admin(() -> grant("manager_b", roleAuthority("ROLE_MANAGER"), new SecuredObjectId(1, CLIENT_TYPE)));
         de.oopexpert.security.domain.model.ids.SubjectId[] targetSubject = new de.oopexpert.security.domain.model.ids.SubjectId[1];
         de.oopexpert.security.domain.model.ids.SubjectId[] ceilingSubject = new de.oopexpert.security.domain.model.ids.SubjectId[1];
         admin(() -> targetSubject[0] = currentSecurity().getUsers().stream()
@@ -112,6 +113,7 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
 
         as("manager_a", () -> {
             assertTrue(assignments.listUsernames().contains("target_inspector"));
+            assertTrue(assignments.listUsernames().contains("manager_a"));
             assertFalse(assignments.listUsernames().contains(ADMIN));
             assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
                     () -> assignments.assignInspector(2, "target_inspector"));
@@ -119,6 +121,21 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
                     assignments.assignInspector(1, "target_inspector"));
             assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
                     assignments.assignInspector(1, "TARGET_INSPECTOR"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.assignInspector(1, "manager_a"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.assignInspector(1, "manager_b"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
+                    assignments.assignInspector(1, "MANAGER_A"));
+            assertEquals(Set.of("inspector", "manager_a", "manager_b", "target_inspector"),
+                    Set.copyOf(assignments.inspectors(1)));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.revokeInspector(1, "manager_a"));
+            assertTrue(assignments.managers(1).contains("manager_a"));
+            assertTrue(assignments.inspectRightHolders(1).contains("manager_a"));
+            assertFalse(assignments.inspectors(1).contains("manager_a"));
+            assertThrows(de.oopexpert.checkit.domain.FieldConflictException.class,
+                    () -> assignments.revokeInspector(1, "manager_a"));
 
             assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
                     new SecuredObjectId(1, CLIENT_TYPE)).isPresent());
@@ -147,6 +164,14 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
                     new SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
             assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
                     new SecuredObjectId(2, CLIENT_TYPE)).isEmpty());
+            var managerA = currentSecurity().getUsers().stream().filter(user -> user.name().equals("manager_a")).findFirst().orElseThrow();
+            var managerB = currentSecurity().getUsers().stream().filter(user -> user.name().equals("manager_b")).findFirst().orElseThrow();
+            assertTrue(currentSecurity().getPermission(managerA.subjectId(), roleAuthority("ROLE_MANAGER"),
+                    new SecuredObjectId(1, CLIENT_TYPE)).isPresent());
+            assertTrue(currentSecurity().getPermission(managerA.subjectId(), roleAuthority("ROLE_INSPECTOR"),
+                    new SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
+            assertTrue(currentSecurity().getPermission(managerB.subjectId(), roleAuthority("ROLE_INSPECTOR"),
+                    new SecuredObjectId(1, CLIENT_TYPE)).isPresent());
         });
     }
 

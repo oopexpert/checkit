@@ -37,6 +37,7 @@ class InspectorHttpSliceTest {
         assignments.setAdministrators(Set.of("security_admin"));
         assignments.setManagers(1, List.of("manager"));
         assignments.setInspectRightHolders(1, List.of("manager", "anna", "inspector"));
+        assignments.setExplicitInspectors(1, List.of("anna", "inspector"));
         application.fakeClientAccess().reset();
         application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
     }
@@ -89,19 +90,27 @@ class InspectorHttpSliceTest {
         assertTrue(list.body().contains("\"username\":\"anna\"")
                 && list.body().contains("\"role\":\"INSPECTOR\""), list.body());
         assertFalse(list.body().contains("\"id\"") || list.body().contains("passwordChangeRequired"));
-        assertEquals("{\"users\":[{\"username\":\"bob\"}]}", manager.get(base + "/inspector-candidates").body());
+        var candidates = manager.get(base + "/inspector-candidates").body();
+        assertTrue(candidates.contains("bob") && candidates.contains("manager") && !candidates.contains("security_admin"), candidates);
 
         assertProblem(manager.post(base + "/inspectors", "{}"), 422, "VALIDATION_FAILED");
         assertTrue(manager.post(base + "/inspectors", "{}").body().contains("USERNAME_REQUIRED"));
         assertProblem(manager.post(base + "/inspectors", "{\"username\":\"missing\"}"), 422, "USERNAME_UNKNOWN");
-        var managerConflict = manager.post(base + "/inspectors", "{\"username\":\"manager\"}");
-        assertProblem(managerConflict, 409, "INSPECTOR_VIA_MANAGER");
-        assertTrue(managerConflict.body().contains("\"code\":\"INSPECTOR_VIA_MANAGER\""));
+        assertEquals(201, manager.post(base + "/inspectors", "{\"username\":\"manager\"}").statusCode());
+        var managerEntry = manager.get(base + "/inspectors").body();
+        assertTrue(managerEntry.contains("\"username\":\"manager\"") && managerEntry.contains("\"manager\":true")
+                && managerEntry.contains("\"role\":\"INSPECTOR\""), managerEntry);
+        assertProblem(manager.post(base + "/inspectors", "{\"username\":\"manager\"}"), 409,
+                "ASSIGNMENT_ALREADY_EXISTS");
         assertProblem(manager.post(base + "/inspectors", "{\"username\":\"anna\"}"), 409,
                 "ASSIGNMENT_ALREADY_EXISTS");
         assertEquals(201, manager.post(base + "/inspectors", "{\"username\":\"bob\"}").statusCode());
         assertTrue(manager.get(base + "/inspectors").body().contains("bob"));
 
+        assertEquals(204, manager.delete(base + "/inspectors/manager").statusCode());
+        var managerAfterRevoke = manager.get(base + "/inspectors").body();
+        assertTrue(managerAfterRevoke.contains("\"username\":\"manager\"")
+                && managerAfterRevoke.contains("\"manager\":true") && managerAfterRevoke.contains("\"role\":\"MANAGER\""));
         assertProblem(manager.delete(base + "/inspectors/manager"), 409, "INSPECTOR_VIA_MANAGER");
         assertEquals(204, manager.delete(base + "/inspectors/anna").statusCode());
         assertFalse(manager.get(base + "/inspectors").body().contains("\"username\":\"anna\""));

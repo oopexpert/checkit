@@ -83,6 +83,17 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     }
 
     @Override
+    public List<String> inspectors(long clientId) {
+        return withTranslation(() -> {
+            SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+            AuthorityId inspector = referenceAuthority("ROLE_INSPECTOR");
+            return security.useCase().getUsersWithAuthority(referenceRight(INSPECT_REFERENCE), target).stream()
+                    .filter(user -> security.useCase().getPermission(user.subjectId(), inspector, target).isPresent())
+                    .map(UserView::name).map(LibraryClientAssignment::normalize).distinct().toList();
+        }, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+    }
+
+    @Override
     public AssignmentChange assignManager(long clientId, String username) {
         synchronized (ASSIGNMENT_LOCK) {
             var user = resolveUser(username).orElseThrow(
@@ -219,11 +230,8 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
         boolean plausible = visibleUsers.stream().map(UserView::name)
                 .map(LibraryClientAssignment::normalize).anyMatch(ADMIN_USERNAME::equals);
         if (!plausible) throw new UserSelectionUnavailableException();
-        String actor = security.useCase().currentLogin()
-                .map(login -> normalize(login.username())).orElse("");
         return visibleUsers.stream()
                 .filter(user -> !normalize(user.name()).equals(ADMIN_USERNAME))
-                .filter(user -> isAdministratorContext() || !normalize(user.name()).equals(actor))
                 .toList();
     }
 

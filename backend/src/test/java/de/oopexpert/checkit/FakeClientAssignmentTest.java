@@ -44,11 +44,20 @@ class FakeClientAssignmentTest {
     @Test
     void inspectorAssignmentIsIdempotentAndCanFail() {
         FakeClientAssignment fake = new FakeClientAssignment();
-        fake.setInspectRightHolders(12, List.of("existing"));
+        fake.setManagers(12, List.of("manager", "other_manager"));
+        fake.setInspectRightHolders(12, List.of("existing", "manager", "other_manager"));
+        fake.setExplicitInspectors(12, List.of("existing"));
 
         assertEquals(AssignmentChange.CHANGED, fake.assignInspector(12, " Anna "));
         assertEquals(AssignmentChange.UNCHANGED, fake.assignInspector(12, "ANNA"));
         assertEquals(AssignmentChange.UNCHANGED, fake.assignInspector(12, "existing"));
+        assertEquals(AssignmentChange.CHANGED, fake.assignInspector(12, "manager"));
+        assertEquals(AssignmentChange.CHANGED, fake.revokeInspector(12, "manager"));
+        assertTrue(fake.inspectRightHolders(12).contains("manager"));
+        assertFalse(fake.inspectors(12).contains("manager"));
+        assertThrows(de.oopexpert.checkit.domain.FieldConflictException.class,
+                () -> fake.revokeInspector(12, "manager"));
+        assertTrue(fake.listUsernames().isEmpty());
         assertTrue(fake.inspectRightHolders(12).contains("anna"));
 
         fake.setAssignmentFailure(true);

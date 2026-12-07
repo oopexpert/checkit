@@ -25,7 +25,7 @@ public class InspectorAssignmentController {
     public void list(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         var users = inspectors.list(client).stream()
-                .map(user -> Map.of("username", user.username(), "role", user.role().name())).toList();
+                .map(user -> Map.of("username", user.username(), "role", user.role().name(), "manager", user.manager())).toList();
         context.contentType("application/json; charset=utf-8")
                 .result(json.write(Map.of("client", Map.of("name", client.name()), "inspectors", users)));
     }

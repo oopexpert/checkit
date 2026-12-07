@@ -19,7 +19,7 @@ export interface AssignmentPanelProps {
   emptyHintKey?: string;
   countNounKey?: string;
   unavailableMessageKey?: string;
-  rolesByUsername?: Readonly<Record<string, 'inspectors.role' | 'inspectors.managerRole'>>;
+  rolesByUsername?: Readonly<Record<string, 'inspectors.role' | 'inspectors.managerRole' | 'inspectors.inspectorManagerRole'>>;
   managerRoleHintKey?: string;
   fieldErrorOverrides?: Record<string, string>;
   usernames: readonly string[];
@@ -200,7 +200,8 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
       </li>)}</ul>}
     <span className="visually-hidden" role="status" aria-live="polite">{freshUsername ? t('assignment.newlyAssignedAnnouncement', { username: freshUsername }) : ''}</span>
       <ConfirmDialog open={Boolean(revokeUsername)} title={translate(revokeKeys.title, { username: revokeUsername })}
-      description={translate(revokeKeys.description, { username: revokeUsername, client: clientName })}
+       description={translate(rolesByUsername?.[revokeUsername] === 'inspectors.inspectorManagerRole'
+         ? 'inspectors.revokeManagerConfirmDescription' : revokeKeys.description, { username: revokeUsername, client: clientName })}
       cancelLabel={t(revokeError === 'ASSIGNMENT_NOT_FOUND' ? 'managers.close' : 'managers.cancel')}
        confirmLabel={t(revokeKeys.label)} confirmAvailable={revokeError !== 'ASSIGNMENT_NOT_FOUND'} pending={revokeSubmit.pending}
        pendingLabel={t(revokeKeys.pending)} onCancel={() => { setRevokeUsername(''); setRevokeError(''); }}

@@ -14,6 +14,7 @@ public class ClientAssignmentPort {
     public Set<String> administrators() { throw new UnsupportedOperationException(); }
     public List<String> managers(long clientId) { throw new UnsupportedOperationException(); }
     public List<String> inspectRightHolders(long clientId) { throw new UnsupportedOperationException(); }
+    public List<String> inspectors(long clientId) { throw new UnsupportedOperationException(); }
     public de.oopexpert.checkit.domain.AssignmentChange assignManager(long clientId, String username) {
         throw new UnsupportedOperationException();
     }

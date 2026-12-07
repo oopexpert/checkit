@@ -68,7 +68,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 9 | US-2.17 Kategorien anlegen und auflisten (Muster Schema-Pflege) | Done (21:25) | `e11b6d7` |
 | 10 | US-2.18 Kategorie umbenennen | Done (21:56) | `96777a1` |
 | 11 | US-2.19 Prüfmerkmaltypen anlegen und auflisten | Done (22:22) | `8e1254e` |
-| 12 | US-2.20 Prüfmerkmaltyp ändern | Done (Commit siehe `git log`) | siehe `git log` |
+| 12 | US-2.20 Prüfmerkmaltyp ändern | Done (22:42) | `7644973` |
+| – | Änderung US-2.15/2.16: Manager als ausdrückliche Prüfer | Done (Commit siehe `git log`) | siehe `git log` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -198,3 +199,10 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 - Der Entwicklerauftrag wurde nach ca. 10 Minuten vom Nutzungslimit des Anbieters beendet, hatte aber Backend, Frontend, Sandbox-Struktur und Rauchtest-Abschnitt geschrieben (28 geänderte Dateien) und sogar einen Rauchtest-Stack hinterlassen. Der Orchestrator prüfte den Ist-Stand per Lauf (nicht nach Bericht): Frontend 3 rote Tests (ungenutzter Sprachschlüssel `checkElementTypes.versionConflict`, feste Spaltenbreite im Stylesheet gegen die Stylesheet-Regel, ein instabiler Test), IT mit falscher Erwartung (`updated_by`/`version` nach zwei Änderungen), Rauchtest-Skript setzte die Typenliste voraus. Alles behoben.
 - **Rauchtest:** 3 Läufe; der erste Fehlschlag (68/70) war ein Skriptfehler (Browser stand auf der Mandantenübersicht), per Browserdaten diagnostiziert, der zweite Gesamtlauf 70/70.
 - **Offen:** US-2.21 ff.; instabile Frontend-Tests unter Last (siehe Story-Backlog); Extraktion gemeinsamer Seitenbausteine vor US-2.21 prüfen.
+## Änderung (2026-12-07): Manager als ausdrückliche Prüfer
+
+- **Anlass:** Der Auftraggeber meldete „Manager ist auch selber Prüfer“ als Fehler. Rückfrage ergab: kein Programmfehler, sondern eine **geänderte Anforderung**. Bisher hatte ein Manager das Prüfrecht nur über seine Rolle (US-2.15 AC2/AC3, US-2.16 AC2, Design E12, Frage F3 offen); er stand als „Manager“ in der Liste und durfte sich nicht als Prüfer zuordnen (409 `INSPECTOR_VIA_MANAGER`). Jetzt kann ein Manager als für den Mandanten Zuständiger sich selbst und andere Manager ausdrücklich als Prüfer zuordnen und entziehen.
+- **Umsetzung:** ein Entwicklerauftrag (6 Minuten, Backend und Frontend; Maven 6 Läufe statt 4, Grenze überschritten, Ursache: drei rote T1-Tests und eine rote IT im ersten Durchgang), danach Orchestrator: Backend 241 Tests, Frontend 366, Rauchtest 71/71 (frischer Stack), PostgreSQL-Vertrags-IT 4/4 (22 s), Kurz-Review ohne kritischen oder hohen Befund. Antwortform der Prüferliste: `{username, role, manager}`; Bibliotheksbeleg: `oopsecurity` blockiert die Selbstvergabe von `ROLE_INSPECTOR` nicht (Obergrenze bleibt wirksam, Vertragstest belegt es gegen den Produktionsadapter).
+- **Doku nachgezogen:** `design-zuordnung.md` (E12, POST-Zeile), `design.md` (Fehlercodetabelle), US-2.15 (AC2, AC3, AC8), US-2.16 (AC2), Verläufe.
+- **Backlog (Review, niedrig):** totes Frontend-Verhalten für `INSPECTOR_VIA_MANAGER` beim Zuordnen (Text und alter Testfall); nicht atomare Dreifach-Lesung in `InspectorAssignmentService.list` (transiente Anzeige); PostgreSQL-IT ohne zweiten Entzug `manager_a`; PostgreSQL-IT-Laufzeit 22 s (Soll ca. 20 s).
+- **Lehre:** Ein als „Fehler“ gemeldetes Verhalten kann eine ältere Anforderung sein; die Rückfrage („Lesart A oder B?“) verhinderte eine falsche Korrektur. Frage F3 (Prüferrecht beim Manager-Werden) ist damit beantwortet: ausdrückliches Recht bleibt erhalten.

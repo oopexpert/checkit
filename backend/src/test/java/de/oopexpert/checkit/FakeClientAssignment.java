@@ -17,6 +17,7 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     private final java.util.Map<Long, List<String>> inspectorsByClient = new java.util.LinkedHashMap<>();
     private final java.util.Map<Long, java.util.LinkedHashSet<String>> assignedManagersByClient = new java.util.LinkedHashMap<>();
     private final java.util.Map<Long, java.util.LinkedHashSet<String>> assignedInspectorsByClient = new java.util.LinkedHashMap<>();
+    private final java.util.Map<Long, List<String>> explicitInspectorsByClient = new java.util.LinkedHashMap<>();
     private boolean userSelectionAvailable = true;
     private boolean assignmentFailure;
     private boolean revokeFailure;
@@ -37,6 +38,9 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     public void setInspectRightHolders(long clientId, List<String> values) {
         inspectorsByClient.put(clientId, normalized(values));
     }
+    public void setExplicitInspectors(long clientId, List<String> values) {
+        explicitInspectorsByClient.put(clientId, normalized(values));
+    }
     public void addInspector(long clientId, String username) {
         var users = new LinkedHashSet<>(inspectorsByClient.getOrDefault(clientId, List.of()));
         users.add(normalize(username));
@@ -47,7 +51,7 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     public void setRevokeFailure(boolean failure) { revokeFailure = failure; }
     public void reset() {
         usernames = List.of(); technicalUsernames = List.of(); administratorNames = Set.of();
-        managersByClient.clear(); inspectorsByClient.clear(); assignedManagersByClient.clear(); assignedInspectorsByClient.clear();
+        managersByClient.clear(); inspectorsByClient.clear(); explicitInspectorsByClient.clear(); assignedManagersByClient.clear(); assignedInspectorsByClient.clear();
         userSelectionAvailable = true; assignmentFailure = false; revokeFailure = false; partialRevokes.clear();
     }
 
@@ -70,24 +74,34 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     }
     @Override public List<String> inspectRightHolders(long clientId) {
         java.util.LinkedHashSet<String> result = new java.util.LinkedHashSet<>(inspectorsByClient.getOrDefault(clientId, List.of()));
+        result.addAll(explicitInspectorsByClient.getOrDefault(clientId, List.of()));
+        result.addAll(assignedInspectorsByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()));
+        result.addAll(managers(clientId));
+        return List.copyOf(result);
+    }
+    @Override public List<String> inspectors(long clientId) {
+        java.util.LinkedHashSet<String> result = new java.util.LinkedHashSet<>(explicitInspectorsByClient.getOrDefault(clientId, List.of()));
         result.addAll(assignedInspectorsByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()));
         return List.copyOf(result);
     }
     @Override public AssignmentChange assignInspector(long clientId, String username) {
         if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
-        if (inspectRightHolders(clientId).contains(normalize(username))) return AssignmentChange.UNCHANGED;
+        if (inspectors(clientId).contains(normalize(username))) return AssignmentChange.UNCHANGED;
         return assignedInspectorsByClient.computeIfAbsent(clientId, ignored -> new java.util.LinkedHashSet<>())
                 .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
     @Override public AssignmentChange revokeInspector(long clientId, String username) {
         String normalized = normalize(username);
-        if (managers(clientId).contains(normalized)) {
+        if (managers(clientId).contains(normalized) && !inspectors(clientId).contains(normalized)) {
             throw new de.oopexpert.checkit.domain.FieldConflictException("INSPECTOR_VIA_MANAGER", List.of());
         }
         if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
         boolean assigned = assignedInspectorsByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(normalized);
-        AssignmentChange configured = removeConfiguredInspector(clientId, normalized);
-        return assigned || configured == AssignmentChange.CHANGED
+        List<String> explicit = explicitInspectorsByClient.getOrDefault(clientId, List.of());
+        explicitInspectorsByClient.put(clientId, explicit.stream().filter(name -> !name.equals(normalized)).toList());
+        AssignmentChange configured = managers(clientId).contains(normalized)
+                ? AssignmentChange.UNCHANGED : removeConfiguredInspector(clientId, normalized);
+        return assigned || explicit.contains(normalized) || configured == AssignmentChange.CHANGED
                 ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
 

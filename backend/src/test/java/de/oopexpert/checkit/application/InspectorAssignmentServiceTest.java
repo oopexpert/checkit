@@ -27,8 +27,8 @@ class InspectorAssignmentServiceTest {
     private InspectorAssignmentService service;
 
     @BeforeEach void setUp() {
-        operations.clear(); entries.clear(); assignments.managers = List.of("manager");
-        assignments.holders = List.of("anna", "manager"); assignments.users = List.of("anna", "bob", "manager");
+        operations.clear(); entries.clear(); assignments.managers = List.of("manager", "manager_b");
+        assignments.holders = List.of("anna", "manager", "manager_b"); assignments.explicit = List.of("anna", "manager_b"); assignments.users = List.of("anna", "bob", "manager", "manager_b");
         assignments.selectionUnavailable = false; assignments.failure = null; assignments.unchanged = false;
         service = new InspectorAssignmentService(assignments,
                 new AuthenticationPort() {
@@ -40,23 +40,26 @@ class InspectorAssignmentServiceTest {
                 }));
     }
 
-    @Test void managerCheckPrecedesUserLookupAndManagerAssignmentIsDeniedAndLogged() {
+    @Test void managerCanAssignSelfAndOtherManagerAndDuplicateIsNotLogged() {
         var empty = assertThrows(ValidationException.class, () -> service.assign(ref(), " "));
         assertEquals("USERNAME_REQUIRED", empty.fieldErrors().getFirst().code());
         assertTrue(operations.isEmpty());
-        var conflict = assertThrows(FieldConflictException.class, () -> service.assign(ref(), "MANAGER"));
-        assertEquals("INSPECTOR_VIA_MANAGER", conflict.code());
-        assertEquals(List.of("managers"), operations);
-        assertEquals(1, entries.size());
-        assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
-        assertEquals("INSPECTOR_VIA_MANAGER", entries.getFirst().reason());
+        service.assign(ref(), "MANAGER");
+        service.assign(ref(), "manager_b");
+        assertEquals(2, entries.size());
+        assertTrue(entries.stream().allMatch(entry -> entry.outcome() == AssignmentLogEntry.Outcome.SUCCESS));
+        assignments.unchanged = true;
+        assertEquals("ASSIGNMENT_ALREADY_EXISTS", assertThrows(FieldConflictException.class,
+                () -> service.assign(ref(), "manager")).code());
+        assertEquals(2, entries.size());
     }
 
     @Test void assignsSortsListsAndReturnsCandidatesWithoutExistingInspectors() {
-        assertEquals(List.of(new InspectorAssignmentService.InspectorView("anna", de.oopexpert.checkit.domain.ClientRole.INSPECTOR),
-                new InspectorAssignmentService.InspectorView("manager", de.oopexpert.checkit.domain.ClientRole.MANAGER)),
+        assertEquals(List.of(new InspectorAssignmentService.InspectorView("anna", de.oopexpert.checkit.domain.ClientRole.INSPECTOR, false),
+                new InspectorAssignmentService.InspectorView("manager", de.oopexpert.checkit.domain.ClientRole.MANAGER, true),
+                new InspectorAssignmentService.InspectorView("manager_b", de.oopexpert.checkit.domain.ClientRole.INSPECTOR, true)),
                 service.list(ref()));
-        assertEquals(List.of("bob"), service.candidates(ref()));
+        assertEquals(List.of("bob", "manager"), service.candidates(ref()));
         service.assign(ref(), " BOB ");
         assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
         assertEquals(AssignmentLogEntry.Role.INSPECTOR, entries.getFirst().role());
@@ -91,22 +94,26 @@ class InspectorAssignmentServiceTest {
     }
 
     @Test void revokesOnlyAfterManagerCheckAndRecordsOutcomeExceptNotFound() {
-        assignments.holders = List.of("anna", "manager");
+        assignments.holders = List.of("anna", "manager"); assignments.explicit = List.of("anna");
         assignments.revokeResult = AssignmentChange.CHANGED;
         service.revokeInspector(ref(), " ANNA ");
-        assertEquals(List.of("managers", "revokeInspector"), operations);
+        assertEquals(List.of("revokeInspector"), operations);
         assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
         assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
         assertEquals(AssignmentLogEntry.Role.INSPECTOR, entries.getFirst().role());
 
         entries.clear(); operations.clear();
+        assignments.revokeResult = AssignmentChange.CHANGED;
+        service.revokeInspector(ref(), "MANAGER");
+        assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getLast().outcome());
+        entries.clear();
+        assignments.revokeConflict = true;
         assertEquals("INSPECTOR_VIA_MANAGER", assertThrows(FieldConflictException.class,
                 () -> service.revokeInspector(ref(), "MANAGER")).code());
-        assertEquals(List.of("managers"), operations);
         assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
         assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
 
-        entries.clear(); assignments.revokeResult = AssignmentChange.UNCHANGED;
+        entries.clear(); assignments.revokeConflict = false; assignments.revokeResult = AssignmentChange.UNCHANGED;
         assertEquals("ASSIGNMENT_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
                 () -> service.revokeInspector(ref(), "bob")).code());
         assertTrue(entries.isEmpty());
@@ -122,14 +129,17 @@ class InspectorAssignmentServiceTest {
     private final class FakeAssignments extends ClientAssignmentPort {
         private List<String> managers = List.of();
         private List<String> holders = List.of();
+        private List<String> explicit = List.of();
         private List<String> users = List.of();
         private boolean selectionUnavailable;
         private boolean existsUnavailable;
         private boolean unchanged;
+        private boolean revokeConflict;
         private AssignmentChange revokeResult = AssignmentChange.UNCHANGED;
         private RuntimeException failure;
         @Override public List<String> managers(long id) { operations.add("managers"); return managers; }
         @Override public List<String> inspectRightHolders(long id) { operations.add("holders"); return holders; }
+        @Override public List<String> inspectors(long id) { operations.add("inspectors"); return explicit; }
         @Override public List<String> listUsernames() {
             if (selectionUnavailable) throw new UserSelectionUnavailableException();
             return users;
@@ -137,7 +147,7 @@ class InspectorAssignmentServiceTest {
         @Override public boolean userExists(String username) {
             operations.add("exists");
             if (existsUnavailable) throw new UserSelectionUnavailableException();
-            return users.contains(username);
+            return users.stream().anyMatch(username::equalsIgnoreCase);
         }
         @Override public AssignmentChange assignInspector(long id, String username) {
             if (failure != null) throw failure;
@@ -145,6 +155,7 @@ class InspectorAssignmentServiceTest {
         }
         @Override public AssignmentChange revokeInspector(long id, String username) {
             operations.add("revokeInspector");
+            if (revokeConflict) throw new FieldConflictException("INSPECTOR_VIA_MANAGER", List.of());
             if (failure != null) throw failure;
             return revokeResult;
         }

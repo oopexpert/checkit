@@ -12,7 +12,9 @@ import { InspectorsPage } from './InspectorsPage';
 vi.mock('../../api/assignments', () => ({ fetchInspectors: vi.fn(), fetchInspectorCandidates: vi.fn(), assignInspector: vi.fn(), revokeInspector: vi.fn() }));
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
 
-const list = (inspectors: Array<{ username: string; role: 'INSPECTOR' | 'MANAGER' }> = []) => ({ client: { name: 'Ähre & Co' }, inspectors });
+const list = (inspectors: Array<{ username: string; role: 'INSPECTOR' | 'MANAGER'; manager?: boolean }> = []) => ({
+  client: { name: 'Ähre & Co' }, inspectors: inspectors.map((inspector) => ({ ...inspector, manager: inspector.manager ?? inspector.role === 'MANAGER' })),
+});
 const choices = { users: [{ username: 'berta' }, { username: 'anna' }] };
 
 function renderPage() {
@@ -69,6 +71,31 @@ describe('InspectorsPage', () => {
     expect(screen.getByText('anna').closest('li')).toHaveTextContent('Prüfer');
     expect(screen.getByRole('heading', { name: 'Prüfer von Ähre & Co' }).tagName).toBe('H1');
     expect(await runAxe(container)).toEqual([]);
+  });
+
+  it('zeigt einen ausdrücklich zugeordneten Manager als Prüfer und Manager mit Entzugshinweis', async () => {
+    vi.mocked(fetchInspectors).mockResolvedValue(list([{ username: 'managerin', role: 'INSPECTOR', manager: true }]));
+    vi.mocked(fetchInspectorCandidates).mockResolvedValue({ users: [{ username: 'managerin' }, { username: 'berta' }] });
+    vi.mocked(revokeInspector).mockResolvedValue(undefined);
+    renderPage();
+    const item = (await screen.findByText('managerin')).closest('li')!;
+    expect(item).toHaveTextContent('Prüfer und Manager');
+    const revoke = screen.getByRole('button', { name: 'Prüfer entziehen: managerin' });
+    await userEvent.click(revoke);
+    expect(screen.getByRole('dialog')).toHaveTextContent('managerin kann Ähre & Co nicht mehr prüfen. Als Manager behält er das Prüfrecht über diese Rolle.');
+    expect(await runAxe(document.body)).toEqual([]);
+  });
+
+  it('bietet den angemeldeten Manager als Kandidaten zur Selbstzuordnung an', async () => {
+    vi.mocked(fetchInspectorCandidates).mockResolvedValue({ users: [{ username: 'manager' }, { username: 'berta' }] });
+    vi.mocked(assignInspector).mockResolvedValue({ username: 'manager' });
+    renderPage();
+    const input = await screen.findByRole('combobox', { name: 'Benutzer' });
+    await userEvent.type(input, 'manager');
+    expect(await screen.findByRole('option', { name: 'manager' })).toBeInTheDocument();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: 'Prüfer zuordnen' }));
+    await waitFor(() => expect(assignInspector).toHaveBeenCalledWith('Ähre & Co', 'manager'));
   });
 
   it('bestätigt den Prüferentzug, bietet Escape und Abbruch an und fokussiert danach die Auswahl', async () => {

@@ -40,10 +40,13 @@ function InspectorAssignmentView({ clientName }: { clientName: string }) {
     <Link className="manager-back-link" to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('inspectors.back')}</Link>
   </section>;
 
-  const rolesByUsername = Object.fromEntries((data.list?.inspectors ?? []).map(({ username, role }) => [
-    username, role === 'MANAGER' ? 'inspectors.managerRole' : 'inspectors.role',
-  ])) as Record<string, 'inspectors.role' | 'inspectors.managerRole'>;
+  const rolesByUsername = Object.fromEntries((data.list?.inspectors ?? []).map(({ username, role, manager }) => [
+    username, role === 'MANAGER' ? 'inspectors.managerRole'
+      : manager ? 'inspectors.inspectorManagerRole' : 'inspectors.role',
+  ])) as Record<string, 'inspectors.role' | 'inspectors.managerRole' | 'inspectors.inspectorManagerRole'>;
   const usernames = data.list?.inspectors.map(({ username }) => username) ?? [];
+  const explicitlyAssigned = new Set((data.list?.inspectors ?? [])
+    .filter(({ role }) => role === 'INSPECTOR').map(({ username }) => username.toLocaleLowerCase('de')));
 
   return <section className="page">
     <PageHeading focusOnMount focusKey={canonicalClient}>{translate('inspectors.heading', { client: canonicalClient })}</PageHeading>
@@ -56,7 +59,7 @@ function InspectorAssignmentView({ clientName }: { clientName: string }) {
        rolesByUsername={rolesByUsername} managerRoleHintKey="inspectors.managerRoleHint"
        canRevoke onRevoke={data.revoke} revokeRole="inspector"
        clientName={canonicalClient}
-      usernames={usernames} candidates={data.candidates.filter((username) => !usernames.includes(username))}
+       usernames={usernames} candidates={data.candidates.filter((username) => !explicitlyAssigned.has(username.toLocaleLowerCase('de')))}
       loading={data.loading} failed={data.candidatesFailed} onRetry={data.reload} onAssign={data.assign} />}
     <Link className="manager-back-link" to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('inspectors.back')}</Link>
   </section>;

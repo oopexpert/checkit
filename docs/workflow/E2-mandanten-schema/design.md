@@ -128,7 +128,7 @@ Feldcodes für Namen sind **gemeinsam** (`field = name`): `NAME_REQUIRED`, `NAME
 | `ASSIGNMENT_ALREADY_EXISTS` | 409 | Manager/Prüfer bereits zugeordnet | Benutzer, Mandant |
 | `ASSIGNMENT_NOT_FOUND` | 404 | Entzug einer nicht (mehr) bestehenden Zuordnung | Benutzer, Mandant |
 | `ADMINISTRATOR_CANNOT_MANAGE` | 409 | Fachregel: Administrator nicht als Manager | Benutzer |
-| `INSPECTOR_VIA_MANAGER` | 409 | Prüferzuordnung/-entzug für einen Manager (Prüfrecht geerbt) | Benutzer („über Rolle Manager“) |
+| `INSPECTOR_VIA_MANAGER` | 409 | Prüferentzug für einen Manager ohne ausdrückliches Prüferrecht (Prüfrecht nur über die Rolle; seit 2026-12-07 nicht mehr beim Zuordnen) | Benutzer ("über Rolle Manager") |
 | `USER_NOT_FOUND` | 404 | (bestehend) Anmeldename im **Pfad** (z. B. Entzug) ist unbekannt oder ein technisches Konto (gleiche Antwort, kein Orakel). Anmeldename im **Body** (Zuordnen): Feldfehler `USERNAME_UNKNOWN` 422 (Entscheidung K8). **Neu entfallen:** der Fall „nicht im Verzeichnis geführt“ (es gibt kein Verzeichnis) | Anmeldename |
 | `RIGHTS_SETUP_UNAVAILABLE` | 503 | Bootstrap (3.2) unvollständig, Bibliotheksfehler oder `reconcile`/Plausibilität der Benutzerauswahl (3.4) fehlgeschlagen; Detail nur im Log | allgemeine Störungsmeldung |
 | `FORBIDDEN` | 403 | (bestehend) Prüfer auf Manager-Route, Administrator auf Schema-Route | – |
