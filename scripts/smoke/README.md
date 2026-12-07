@@ -157,3 +157,9 @@ Der Abschnitt gehört zum einmaligen frischen Wellenlauf nach US-2.19: vor dem L
 Im bestehenden Managerabschnitt öffnet die Reise die Prüfobjekteliste direkt und prüft Leerzustand, Aktion und h1-Fokus. Anschließend wird mit Tastatur eine vorhandene US-2.17-Kategorie gewählt, ein Prüfobjekt mit Umlaut angelegt und Name/Kategoriename, Textmarker, Fokus und fehlende Erfolgsmeldung geprüft. Der Fehlerabschnitt navigiert direkt zum Formular, prüft den Duplikatfehler bei abweichender Großschreibung samt Eingabeerhalt, Pflichtfehler, den Verwerfungsdialog, die Liste bei 320 px und den Rücklink.
 
 Der Abschnitt gehört zum einmaligen frischen Wellenlauf: `docker compose down -v`, `docker compose up -d --build`, auf alle drei Container `healthy` warten und das Smoke-Skript im Hintergrund starten. Kein zweiter frischer Stacklauf und keine Gegenprobe in diesem Auftrag. Bei Rot zuerst Browserdaten/Skriptfehler diagnostizieren; falls korrigiert wird, am laufenden Stack ab der Fehlerstelle weiterprüfen. Danach `docker compose down` ohne `-v`. Screenreader, weitere Browser und Zoom bleiben unverifiziert.
+
+## US-2.22: Prüfobjekt umbenennen
+
+Der Zusatz navigiert direkt zur Umbenennen-Seite, prüft die vorbelegte Eingabe und die nur lesbare Kategorie mit Hinweis. Anschließend ändert er die Schreibweise und erwartet „Umbenannt“ sowie Fokus auf dem Eintrag. Für den Fehlerpfad wird ein zweites Prüfobjekt derselben Kategorie angelegt und als Duplikatname eingetragen; Feldfehler, erhaltener Wert und Fokus werden geprüft. Abschließend wird „Abbrechen“ mit geänderter Eingabe ausgeführt und der Verwerfungsdialog bestätigt. Echte Mausereignisse, Wartebedingungen auf konkrete Elemente und boolesche Ausdrücke.
+
+Dieser Abschnitt wird ausschließlich im einmaligen frischen Wellenlauf des Orchestrators ausgeführt; in diesem Entwicklerauftrag erfolgt kein Stacklauf. Screenreader, weitere Browser, Touch und responsive Zoom/Textskalierung bleiben unverifiziert.

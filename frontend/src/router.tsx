@@ -27,6 +27,7 @@ import { CheckElementTypeCreatePage } from './features/check-element-types/Check
 import { CheckElementTypeEditPage } from './features/check-element-types/CheckElementTypeEditPage';
 import { UnitsUnderTestPage } from './features/units-under-test/UnitsUnderTestPage';
 import { UnitUnderTestCreatePage } from './features/units-under-test/UnitUnderTestCreatePage';
+import { UnitUnderTestRenamePage } from './features/units-under-test/UnitUnderTestRenamePage';
 
 function AuthenticatedLayout() {
   return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
@@ -88,6 +89,7 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
         { path: 'my-clients/:client/check-element-types/:type/edit', element: <CheckElementTypeEditPage /> },
         { path: 'my-clients/:client/units-under-test', element: <UnitsUnderTestPage /> },
         { path: 'my-clients/:client/units-under-test/new', element: <UnitUnderTestCreatePage /> },
+        { path: 'my-clients/:client/units-under-test/:unit/rename', element: <UnitUnderTestRenamePage /> },
         { path: 'my-clients/:client/categories/:category/rename', element: <CategoryRenamePage /> },
       ],
     },

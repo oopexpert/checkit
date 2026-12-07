@@ -12,4 +12,5 @@ public class UnitUnderTestRepositoryPort {
     public List<UnitUnderTest> findAllByClient(long clientId) { throw new UnsupportedOperationException(); }
     public Optional<UnitUnderTest> findByNameKey(long clientId, String nameKey) { throw new UnsupportedOperationException(); }
     public UnitUnderTest create(long clientId, long categoryId, UnitUnderTestName name, String actor) { throw new UnsupportedOperationException(); }
+    public UnitUnderTest rename(long clientId, long unitId, UnitUnderTestName name, String actor, long expectedVersion) { throw new UnsupportedOperationException(); }
 }

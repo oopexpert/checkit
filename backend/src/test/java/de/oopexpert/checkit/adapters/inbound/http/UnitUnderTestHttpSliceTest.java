@@ -130,9 +130,76 @@ class UnitUnderTestHttpSliceTest {
         assertTrue(list.contains("\"category\":\"Büro\"") && !list.contains("\"id\""), list);
     }
 
+    @Test void findsAndRenamesUnitWithCategoryReadOnlyAndOldAddressNotFound() {
+        application.unitUnderTestRepository().create(1, 1, de.oopexpert.checkit.domain.UnitUnderTestName.from("Raum 1"), "manager");
+        var manager = login("manager");
+        String item = base + "/Raum%201";
+        var found = manager.get(item);
+        assertEquals(200, found.statusCode(), found.body());
+        assertTrue(found.body().contains("\"name\":\"Raum 1\"") && found.body().contains("\"category\":\"Büro\"")
+                && found.body().contains("\"version\":0"), found.body());
+        assertFalse(found.body().contains("\"id\""), found.body());
+
+        assertProblem(manager.put(item, "{\"name\":\"Raum Eins\",\"version\":0,\"category\":\"Flur\"}"), 422, "VALIDATION_FAILED");
+        assertTrue(manager.get(item).body().contains("\"category\":\"Büro\""));
+        var renamed = manager.put(item, "{\"name\":\"Raum Eins\",\"version\":0}");
+        assertEquals(200, renamed.statusCode(), renamed.body());
+        assertTrue(renamed.body().contains("\"name\":\"Raum Eins\"") && renamed.body().contains("\"category\":\"Büro\"")
+                && renamed.body().contains("\"version\":1"), renamed.body());
+        assertProblem(manager.get(item), 404, "UNIT_UNDER_TEST_NOT_FOUND");
+        assertTrue(manager.get(base + "/Raum%20Eins").body().contains("\"category\":\"Büro\""));
+
+        application.unitUnderTestRepository().create(1, 1, de.oopexpert.checkit.domain.UnitUnderTestName.from("Anderer Raum"), "manager");
+        assertDuplicate(manager.put(base + "/Raum%20Eins", "{\"name\":\"Anderer Raum\",\"version\":1}"));
+        assertEquals(200, manager.put(base + "/Raum%20Eins", "{\"name\":\"RAUM EINS\",\"version\":1}").statusCode());
+        application.unitUnderTestRepository().changeBetweenRequests(1, "RAUM EINS");
+        assertProblem(manager.put(base + "/RAUM%20EINS", "{\"name\":\"Veraltet\",\"version\":1}"), 409, "VERSION_CONFLICT");
+    }
+
+    @Test void singleRoutesRequireManagerAndCheckPermissionBeforeBodyAndLookup() {
+        String item = base + "/Raum%201";
+        var anonymous = new SliceHttpClient(application.httpPort()); anonymous.session();
+        assertEquals(401, anonymous.get(item).statusCode());
+        assertEquals(401, anonymous.put(item, "{}").statusCode());
+
+        var administrator = login("security_admin");
+        assertProblem(administrator.get(item), 403, "FORBIDDEN");
+        assertProblem(administrator.put(item, "not-json"), 403, "FORBIDDEN");
+        assertProblem(administrator.get(base + "/missing"), 403, "FORBIDDEN");
+        assertProblem(administrator.put(base + "/missing", "not-json"), 403, "FORBIDDEN");
+        var forcedPasswordChange = login("password-change-required-admin");
+        assertProblem(forcedPasswordChange.get(item), 403, "PASSWORD_CHANGE_REQUIRED");
+        assertProblem(forcedPasswordChange.put(item, "not-json"), 403, "PASSWORD_CHANGE_REQUIRED");
+        assertProblem(forcedPasswordChange.get(base + "/missing"), 403, "PASSWORD_CHANGE_REQUIRED");
+        assertProblem(forcedPasswordChange.put(base + "/missing", "not-json"), 403, "PASSWORD_CHANGE_REQUIRED");
+
+        application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        var inspector = login("inspector");
+        assertProblem(inspector.get(item), 403, "FORBIDDEN");
+        assertProblem(inspector.put(item, "not-json"), 403, "FORBIDDEN");
+        assertProblem(inspector.get(base + "/missing"), 403, "FORBIDDEN");
+        assertProblem(inspector.put(base + "/missing", "not-json"), 403, "FORBIDDEN");
+
+        application.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        var foreignManager = login("manager");
+        String missingClient = base.replace("K%C3%BCche%20%26%2B%25%3B%20GmbH", "Missing");
+        assertEquivalent404(foreignManager, item, missingClient + "/Raum%201", "GET");
+        assertEquivalent404(foreignManager, item, missingClient + "/Raum%201", "PUT");
+        assertProblem(foreignManager.put(item, "not-json"), 404, "CLIENT_NOT_FOUND");
+    }
+
+    @Test void singleRouteMutationsRequireCsrf() {
+        application.unitUnderTestRepository().create(1, 1, de.oopexpert.checkit.domain.UnitUnderTestName.from("Raum 1"), "manager");
+        var manager = login("manager");
+        String item = base + "/Raum%201";
+        assertProblem(manager.putWithoutCsrf(item, "{\"name\":\"Geändert\",\"version\":0}"), 403, "CSRF_INVALID");
+        assertProblem(manager.putWithCsrf(item, "{\"name\":\"Geändert\",\"version\":0}", "wrong"), 403, "CSRF_INVALID");
+        assertTrue(manager.get(item).body().contains("\"name\":\"Raum 1\""));
+    }
+
     private static void assertEquivalent404(SliceHttpClient client, String path, String missing, String method) {
-        HttpResponse<String> foreign = method.equals("GET") ? client.get(path) : client.post(path, "not-json");
-        HttpResponse<String> absent = method.equals("GET") ? client.get(missing) : client.post(missing, "not-json");
+        HttpResponse<String> foreign = method.equals("GET") ? client.get(path) : method.equals("PUT") ? client.put(path, "not-json") : client.post(path, "not-json");
+        HttpResponse<String> absent = method.equals("GET") ? client.get(missing) : method.equals("PUT") ? client.put(missing, "not-json") : client.post(missing, "not-json");
         assertProblem(foreign, 404, "CLIENT_NOT_FOUND");
         assertEquals(foreign.statusCode(), absent.statusCode());
         assertEquals(foreign.headers().firstValue("Content-Type"), absent.headers().firstValue("Content-Type"));

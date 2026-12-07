@@ -21,6 +21,11 @@ export const checkElementTypeFieldErrorOverrides: Record<string, string> = {
   NAME_INVALID: 'checkElementTypes.errors.nameInvalid',
   NAME_RESERVED: 'checkElementTypes.errors.nameReserved',
 };
+export const unitUnderTestFieldErrorOverrides: Record<string, string> = {
+  NAME_TAKEN: 'unitsUnderTest.errors.nameTaken',
+  NAME_INVALID: 'unitsUnderTest.errors.nameInvalid',
+  NAME_RESERVED: 'unitsUnderTest.errors.nameReserved',
+};
 
 const apiMessageKeys: Record<string, string> = {
   CSRF_INVALID: 'errors.action.CSRF_INVALID',

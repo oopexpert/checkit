@@ -157,6 +157,8 @@ public class HttpServer {
         apiAccess.put(config.routes, CheckElementTypeController.PATH + "/{type}", checkElementTypeController::update, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, UnitUnderTestController.PATH, unitUnderTestController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, UnitUnderTestController.PATH, unitUnderTestController::create, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, UnitUnderTestController.ITEM_PATH, unitUnderTestController::find, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, UnitUnderTestController.ITEM_PATH, unitUnderTestController::rename, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH, myClientsController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH + "/{client}", myClientsController::find,
                 RouteRole.SESSION_REQUIRED);

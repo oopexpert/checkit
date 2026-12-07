@@ -5,6 +5,8 @@ import de.oopexpert.checkit.UnitUnderTestRepositoryPort;
 import de.oopexpert.checkit.domain.UnitUnderTest;
 import de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException;
 import de.oopexpert.checkit.domain.UnitUnderTestName;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -53,6 +55,37 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
             if ("23505".equals(failure.getSQLState())) throw new UnitUnderTestAlreadyExistsException();
             if ("23503".equals(failure.getSQLState())) throw new de.oopexpert.checkit.domain.ValidationException(
                     List.of(new de.oopexpert.checkit.domain.FieldError("category", "CATEGORY_UNKNOWN")));
+            throw persistenceFailure(failure);
+        }
+    }
+    @Override public UnitUnderTest rename(long clientId, long unitId, UnitUnderTestName name, String actor, long expectedVersion) {
+        String sql = "UPDATE unit_under_test u SET name=?, name_key=?, updated_by=?, updated_at=now(), version=u.version+1 "
+                + "FROM check_schema s WHERE u.check_schema_id=s.id AND s.client_id=? AND u.id=? AND u.version=? "
+                + "RETURNING u.id,u.name,u.name_key,u.version,u.category_id";
+        try (var connection = source.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name.value()); statement.setString(2, name.key()); statement.setString(3, actor);
+            statement.setLong(4, clientId); statement.setLong(5, unitId); statement.setLong(6, expectedVersion);
+            try (var row = statement.executeQuery()) {
+                if (row.next()) {
+                    String categoryName;
+                    try (var category = connection.prepareStatement("SELECT name FROM category WHERE id=? AND check_schema_id=(SELECT id FROM check_schema WHERE client_id=?)")) {
+                        category.setLong(1, row.getLong("category_id")); category.setLong(2, clientId);
+                        try (var categoryRow = category.executeQuery()) {
+                            if (!categoryRow.next()) throw new IllegalStateException("Prüfobjekt-Kategorie fehlt trotz Fremdschlüssel");
+                            categoryName = categoryRow.getString(1);
+                        }
+                    }
+                    return new UnitUnderTest(row.getLong("id"), UnitUnderTestName.rehydrate(row.getString("name"), row.getString("name_key")),
+                            categoryName, row.getLong("version"));
+                }
+            }
+            try (var exists = connection.prepareStatement("SELECT 1 FROM unit_under_test u JOIN check_schema s ON s.id=u.check_schema_id WHERE s.client_id=? AND u.id=?")) {
+                exists.setLong(1, clientId); exists.setLong(2, unitId);
+                try (var row = exists.executeQuery()) { if (!row.next()) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"); }
+            }
+            throw new VersionConflictException();
+        } catch (SQLException failure) {
+            if ("23505".equals(failure.getSQLState())) throw new UnitUnderTestAlreadyExistsException();
             throw persistenceFailure(failure);
         }
     }

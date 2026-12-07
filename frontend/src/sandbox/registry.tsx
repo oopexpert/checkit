@@ -9,6 +9,7 @@ import { CheckElementTypeCreate, type CheckElementTypeCreateDeps } from '../feat
 import { CheckElementTypeEdit, type CheckElementTypeEditDeps } from '../features/check-element-types/CheckElementTypeEditPage';
 import { UnitsUnderTest, type UnitsUnderTestDeps } from '../features/units-under-test/UnitsUnderTestPage';
 import { UnitUnderTestCreate, type UnitUnderTestCreateDeps } from '../features/units-under-test/UnitUnderTestCreatePage';
+import { UnitUnderTestRename, type UnitUnderTestRenameDeps } from '../features/units-under-test/UnitUnderTestRenamePage';
 
 export interface SandboxControl { backend: FakeCategoryBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
@@ -65,6 +66,14 @@ export const unitUnderTestScenarios = [
   scenario('forbidden', 'Prüfer', ({ backend }) => backend.replace(['Büro'])), scenario('not-found', 'Mandant nicht gefunden', ({ backend }) => backend.replace(['Büro'])),
   scenario('duplicate', 'Duplikat', ({ backend }) => { backend.replace(['Büro', 'Küche']); backend.replaceUnitsUnderTest(['Raum 1']); }),
   scenario('category-unknown', 'Kategorie unbekannt', ({ backend }) => backend.replace(['Büro'])),
+];
+export const unitUnderTestRenameScenarios = [
+  scenario('standard', 'Standard', ({ backend }) => { backend.replace(['Büro', 'Küche']); backend.replaceUnitsUnderTest(['Raum 1']); }),
+  scenario('case-change', 'Schreibweise ändern', ({ backend }) => { backend.replace(['Büro']); backend.replaceUnitsUnderTest(['Raum 1']); }),
+  scenario('duplicate-rename', 'Duplikat', ({ backend }) => { backend.replace(['Büro']); backend.replaceUnitsUnderTest(['Raum 1', 'Küche']); }),
+  scenario('version-conflict', 'VERSION_CONFLICT', ({ backend }) => { backend.replace(['Büro']); backend.replaceUnitsUnderTest(['Raum 1']); }),
+  scenario('not-found', 'Mandant nicht gefunden'), scenario('forbidden', 'Prüfer'),
+  scenario('server-error', '503', ({ backend }) => { backend.replace(['Büro']); backend.replaceUnitsUnderTest(['Raum 1']); backend.setFailures({ renameUnit: 503 }); }),
 ];
 
 function membership(s: Scenario): CategoryCreateDeps['membership'] {
@@ -144,5 +153,16 @@ export const registry: SandboxEntry[] = [
       onCreated: (name) => { control.log(`Angelegt: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/units-under-test`, { newlyCreated: name }); },
       onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <UnitUnderTestCreate deps={deps} />;
+  } },
+  { id: 'unit-under-test-rename', title: 'Prüfobjekt umbenennen', scenarios: unitUnderTestRenameScenarios, render: (s, control) => {
+    const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'not-found' ? 'not-found' : 'manager';
+    const deps: UnitUnderTestRenameDeps = { client: control.client, canonicalClient: control.client, membership, unit: 'Raum 1',
+      load: (client, unit) => control.backend.getUnitUnderTest(client, unit),
+      rename: (client, oldName, name, version) => { if (s.id === 'duplicate-rename') return control.backend.renameUnitUnderTest(client, oldName, 'Küche', version);
+        if (s.id === 'version-conflict') control.backend.changeUnitUnderTestBetweenRequests(oldName);
+        return control.backend.renameUnitUnderTest(client, oldName, s.id === 'case-change' ? 'RAUM 1' : name, version); },
+      onRenamed: (name) => { control.log(`Umbenannt: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/units-under-test`, { renamed: name }); },
+      onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
+    return <UnitUnderTestRename deps={deps} />;
   } },
 ];

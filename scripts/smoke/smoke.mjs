@@ -1137,6 +1137,41 @@ try {
     await waitExpression(`!!document.querySelector('a.manager-back-link') && document.querySelector('a.manager-back-link').textContent.trim() === 'Zur Mandantenübersicht'`, 'Mandanten-Rücklink')
     return 'Duplikat und Pflichtfehler erhalten Eingabe/Fokus; Abbruchdialog, 320 px und Rücklink'
   })
+  const renamedUnitName = unitUnderTestName.toLocaleUpperCase('de')
+  const unitUnderTestRenamePath = (name) => `${unitsUnderTestPath}/${encodeURIComponent(name)}/rename`
+  await step('US-2.22 direkt öffnen und Schreibweise ändern -> Marker und Fokus', async () => {
+    await navigateDirect(`${baseUrl}${unitUnderTestRenamePath(unitUnderTestName)}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(unitUnderTestRenamePath(unitUnderTestName))} && !!document.querySelector('#unit-under-test-name') && !!document.querySelector('#unit-under-test-category')`, 'Prüfobjekt-Umbenennen-Seite')
+    await require(await evaluate(`document.querySelector('#unit-under-test-name').value === ${JSON.stringify(unitUnderTestName)} && document.querySelector('#unit-under-test-category').readOnly && document.querySelector('#unit-under-test-category-hint')?.textContent.includes('Die Kategorie lässt sich nicht ändern.')`), 'Vorbelegung oder schreibgeschützte Kategorie fehlt')
+    await fill('#unit-under-test-name', renamedUnitName)
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfobjekt umbenennen')
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.toLowerCase().includes(${JSON.stringify(renamedUnitName.toLowerCase())}) && cell.textContent.includes('Umbenannt'))`, 'Umbenannt-Marker in Liste')
+    await waitExpression(`document.activeElement?.matches('tbody td') && document.activeElement.textContent.toLowerCase().includes(${JSON.stringify(renamedUnitName.toLowerCase())})`, 'Fokus auf umbenanntem Prüfobjekt')
+    return 'Schreibweise geändert, Kategorie blieb lesbar, Marker und Fokus vorhanden'
+  })
+  await step('US-2.22 Duplikatfehler und Abbrechen', async () => {
+    const duplicateUnitName = `Zweitraum ${clientSuffix}`
+    await navigateDirect(`${baseUrl}${unitUnderTestCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(unitUnderTestCreatePath)} && !!document.querySelector('#unit-under-test-name') && !!document.querySelector('[role=combobox]')`, 'Formular für zweites Prüfobjekt')
+    await fill('#unit-under-test-name', duplicateUnitName)
+    await fill('[role=combobox]', categoryName)
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown' }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown' })
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter' }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' })
+    await click(`document.querySelector('button[type=submit]')`, 'Zweites Prüfobjekt anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.innerText.includes(${JSON.stringify(duplicateUnitName)}))`, 'Zweites Prüfobjekt steht in der Liste')
+    await navigateDirect(`${baseUrl}${unitUnderTestRenamePath(renamedUnitName)}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(unitUnderTestRenamePath(renamedUnitName))} && !!document.querySelector('#unit-under-test-name')`, 'Umbenennen für Duplikat')
+    await fill('#unit-under-test-name', duplicateUnitName.toUpperCase())
+    await click(`document.querySelector('button[type=submit]')`, 'Duplikat umbenennen')
+    await waitExpression(`document.querySelector('#unit-under-test-name-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.'`, 'Duplikatfehler am Namensfeld')
+    await require(await evaluate(`document.activeElement === document.querySelector('#unit-under-test-name') && document.querySelector('#unit-under-test-name').value === ${JSON.stringify(duplicateUnitName.toUpperCase())}`), 'Duplikat-Eingabe/Fokus verloren')
+    await fill('#unit-under-test-name', 'Verwerfen')
+    await clickText('a', 'Abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open]').innerText.includes('Die Änderungen am Prüfobjekt gehen verloren.')`, 'Verwerfungsdialog für Prüfobjekt')
+    await clickText('dialog[open] button', 'Eingaben verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && !document.querySelector('dialog[open]')`, 'Liste nach Abbrechen')
+    return 'Namenskonflikt zeigt Feldfehler und Eingabe; Abbrechen mit Rückfrage'
+  })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {

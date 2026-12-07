@@ -3,6 +3,8 @@ package de.oopexpert.checkit;
 import de.oopexpert.checkit.domain.UnitUnderTest;
 import de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException;
 import de.oopexpert.checkit.domain.UnitUnderTestName;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,6 +23,16 @@ public class FakeUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
     public void setCategoryName(long categoryId, String name) { categoryNames.put(categoryId, name); }
     public void failNextCreate(RuntimeException failure) { nextFailure = failure; }
     public String lastActor() { return actor; }
+    public void changeBetweenRequests(long clientId, String name) {
+        List<UnitUnderTest> scoped = units.getOrDefault(clientId, List.of());
+        for (int i = 0; i < scoped.size(); i++) {
+            UnitUnderTest current = scoped.get(i);
+            if (current.name().key().equals(UnitUnderTestName.lookupKey(name))) {
+                scoped.set(i, new UnitUnderTest(current.id(), current.name(), current.categoryName(), current.version() + 1));
+                return;
+            }
+        }
+    }
     @Override public List<UnitUnderTest> findAllByClient(long clientId) { return List.copyOf(units.getOrDefault(clientId, List.of())); }
     @Override public Optional<UnitUnderTest> findByNameKey(long clientId, String nameKey) {
         return findAllByClient(clientId).stream().filter(unit -> unit.name().key().equals(nameKey)).findFirst();
@@ -32,5 +44,20 @@ public class FakeUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
         UnitUnderTest created = new UnitUnderTest(nextId++, name, categoryNames.getOrDefault(categoryId, "Kategorie"), 0);
         units.computeIfAbsent(clientId, ignored -> new ArrayList<>()).add(created);
         return created;
+    }
+    @Override public UnitUnderTest rename(long clientId, long unitId, UnitUnderTestName name, String actor, long expectedVersion) {
+        this.actor = actor;
+        if (nextFailure != null) { RuntimeException failure = nextFailure; nextFailure = null; throw failure; }
+        List<UnitUnderTest> scoped = units.getOrDefault(clientId, List.of());
+        int index = -1;
+        for (int i = 0; i < scoped.size(); i++) if (scoped.get(i).id() == unitId) index = i;
+        if (index < 0) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND");
+        UnitUnderTest current = scoped.get(index);
+        if (current.version() != expectedVersion) throw new VersionConflictException();
+        if (findByNameKey(clientId, name.key()).filter(other -> other.id() != unitId).isPresent())
+            throw new UnitUnderTestAlreadyExistsException();
+        UnitUnderTest updated = new UnitUnderTest(unitId, name, current.categoryName(), current.version() + 1);
+        scoped.set(index, updated);
+        return updated;
     }
 }

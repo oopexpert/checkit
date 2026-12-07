@@ -12,13 +12,17 @@ import { useManagerClient } from '../clients/useManagerClient';
 
 export interface UnitsUnderTestDeps { client: string; canonicalClient: string; membership: import('../clients/useManagerClient').ManagerClientState;
   load(client: string): Promise<{ client: { name: string }; unitsUnderTest: UnitUnderTestSummary[] }>;
-  initialMarker?: string; clearMarker(): void }
+  initialMarker?: string; markerKind?: 'created' | 'renamed'; clearMarker(): void }
 export function UnitsUnderTestPage() {
   const { routeClient, canonicalClient, membership } = useManagerClient(); const location = useLocation(); const navigate = useNavigate();
-  const initialMarker = typeof location.state === 'object' && location.state !== null && 'newlyCreated' in location.state ? String(location.state.newlyCreated) : undefined;
+  const initialMarker = typeof location.state === 'object' && location.state !== null
+    ? 'renamed' in location.state ? String(location.state.renamed)
+      : 'newlyCreated' in location.state ? String(location.state.newlyCreated) : undefined
+    : undefined;
+  const [markerKind] = useState<'created' | 'renamed'>(() => typeof location.state === 'object' && location.state !== null && 'renamed' in location.state ? 'renamed' : 'created');
   const clearMarker = useCallback(() => navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null }),
     [location.hash, location.pathname, location.search, navigate]);
-  return <UnitsUnderTest deps={{ client: routeClient, canonicalClient, membership, load: fetchUnitsUnderTest, initialMarker, clearMarker }} />;
+  return <UnitsUnderTest deps={{ client: routeClient, canonicalClient, membership, load: fetchUnitsUnderTest, initialMarker, markerKind, clearMarker }} />;
 }
 export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
   const { t } = useTranslation(); const { client, canonicalClient, membership } = deps;
@@ -50,10 +54,12 @@ export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
     {values && values.length === 0 && <p role="status" aria-live="polite">{t('unitsUnderTest.empty')} {t('unitsUnderTest.emptyHint')}</p>}
     {values && values.length > 0 && <><p className="clients-count" aria-live="polite">{t(values.length === 1 ? 'unitsUnderTest.count_one' : 'unitsUnderTest.count_other', { count: values.length })}</p>
       <div className="users-table-scroll" role="region" aria-label={t('unitsUnderTest.tableRegion')} tabIndex={0}><table className="users-table categories-table">
-        <thead><tr><th scope="col">{t('unitsUnderTest.name')}</th><th scope="col">{t('unitsUnderTest.category')}</th></tr></thead><tbody>
+         <thead><tr><th scope="col">{t('unitsUnderTest.name')}</th><th scope="col"><span className="visually-hidden">{t('unitsUnderTest.actions')}</span></th><th scope="col">{t('unitsUnderTest.category')}</th></tr></thead><tbody>
           {values.map(({ name, category }) => { const isMarker = name.toLocaleLowerCase() === marker?.toLocaleLowerCase(); return <tr key={name}>
             <td ref={isMarker ? markerCell : undefined} tabIndex={isMarker ? -1 : undefined} className="clients-name"
-              aria-label={isMarker ? `${name} ${t('unitsUnderTest.newlyCreated')}` : undefined}>{name}{isMarker && <span className="users-new"> {t('unitsUnderTest.newlyCreated')}</span>}</td><td>{category}</td></tr>; })}
+               aria-label={isMarker ? `${name} ${t(deps.markerKind === 'renamed' ? 'unitsUnderTest.renamed' : 'unitsUnderTest.newlyCreated')}` : undefined}>{name}{isMarker && <span className="users-new"> {t(deps.markerKind === 'renamed' ? 'unitsUnderTest.renamed' : 'unitsUnderTest.newlyCreated')}</span>}</td>
+             <td><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test/${encodeURIComponent(name)}/rename`}
+               aria-label={t('unitsUnderTest.renameAccessName', { name })}>{t('unitsUnderTest.rename')}</Link></td><td>{category}</td></tr>; })}
         </tbody></table></div></>}
     <Link className="manager-back-link" to={path}>{t('categories.back')}</Link></main>;
 }

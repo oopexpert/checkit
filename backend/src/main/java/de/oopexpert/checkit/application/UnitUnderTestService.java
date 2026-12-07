@@ -8,7 +8,9 @@ import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.UnitUnderTest;
 import de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException;
 import de.oopexpert.checkit.domain.UnitUnderTestName;
+import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,20 @@ public class UnitUnderTestService {
                 .orElseThrow(() -> fieldError("CATEGORY_UNKNOWN"));
         if (repository.findByNameKey(client.id(), name.key()).isPresent()) throw new UnitUnderTestAlreadyExistsException();
         return view(repository.create(client.id(), category.id(), name, authentication.currentUser().username()));
+    }
+    public UnitUnderTestView find(ClientRef client, String pathName) {
+        return repository.findByNameKey(client.id(), UnitUnderTestName.lookupKey(pathName)).map(UnitUnderTestService::view)
+                .orElseThrow(() -> new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"));
+    }
+    public UnitUnderTestView rename(ClientRef client, String pathName, String rawName, long expectedVersion) {
+        UnitUnderTestName name = UnitUnderTestName.from(rawName);
+        UnitUnderTest current = repository.findByNameKey(client.id(), UnitUnderTestName.lookupKey(pathName))
+                .orElseThrow(() -> new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"));
+        if (current.name().value().equals(name.value())) return view(current);
+        if (current.version() != expectedVersion) throw new VersionConflictException();
+        repository.findByNameKey(client.id(), name.key()).filter(other -> other.id() != current.id())
+                .ifPresent(other -> { throw new UnitUnderTestAlreadyExistsException(); });
+        return view(repository.rename(client.id(), current.id(), name, authentication.currentUser().username(), expectedVersion));
     }
     private static ValidationException fieldError(String code) {
         return new ValidationException(List.of(new FieldError("category", code)), "VALIDATION_FAILED");

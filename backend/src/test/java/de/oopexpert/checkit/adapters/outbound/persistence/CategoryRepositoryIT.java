@@ -193,6 +193,38 @@ class CategoryRepositoryIT {
         assertEquals("23503", sqlState(() -> insertUnitWithForeignCategory(schemaId(first), foreignCategory.id())));
     }
 
+    @Test void concurrentUnitUnderTestRenamesWithSameVersionUpdateExactlyOnceAndKeepCategoryAndAuditStamp() throws Exception {
+        var units = new JdbcUnitUnderTestRepository(new DataSourcePort() { @Override public javax.sql.DataSource dataSource() { return pool; } });
+        long client = createClient("uut-rename-race");
+        var category = repository.create(client, CategoryName.from("Stable Category"), "uut_race_actor");
+        var created = units.create(client, category.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("Original Room"), "uut_race_actor");
+        AtomicInteger renamed = new AtomicInteger(); AtomicInteger stale = new AtomicInteger(); CountDownLatch start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> {
+                try { start.await(); units.rename(client, created.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("Room One"), "winner_one", 0); renamed.incrementAndGet(); }
+                catch (de.oopexpert.checkit.domain.VersionConflictException conflict) { stale.incrementAndGet(); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
+            });
+            var two = executor.submit(() -> {
+                try { start.await(); units.rename(client, created.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("Room Two"), "winner_two", 0); renamed.incrementAndGet(); }
+                catch (de.oopexpert.checkit.domain.VersionConflictException conflict) { stale.incrementAndGet(); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
+            });
+            start.countDown(); one.get(); two.get();
+        }
+        assertEquals(1, renamed.get()); assertEquals(1, stale.get());
+        var winner = units.findAllByClient(client).getFirst();
+        assertEquals(1, winner.version()); assertEquals("Stable Category", winner.categoryName());
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT updated_at,updated_by,version FROM unit_under_test WHERE id=?")) {
+            statement.setLong(1, created.id()); try (var row = statement.executeQuery()) {
+                assertTrue(row.next()); assertNotNull(row.getTimestamp("updated_at"));
+                assertTrue("winner_one".equals(row.getString("updated_by")) || "winner_two".equals(row.getString("updated_by")));
+                assertEquals(1, row.getLong("version"));
+            }
+        }
+    }
+
     private static void insertUnitWithForeignCategory(long schema, long category) throws SQLException {
         try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
                 var statement = connection.prepareStatement("INSERT INTO unit_under_test(check_schema_id,category_id,name,name_key,created_by,updated_by) VALUES (?,?,'Bad','bad','actor','actor')")) {

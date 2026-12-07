@@ -11,6 +11,7 @@ import java.util.Map;
 @Injectable
 public class UnitUnderTestController {
     public static final String PATH = "/api/clients/{client}/units-under-test";
+    public static final String ITEM_PATH = PATH + "/{unit}";
     private final ClientContextResolver contexts;
     private final UnitUnderTestService units;
     private final JsonSupport json;
@@ -31,5 +32,17 @@ public class UnitUnderTestController {
         context.status(201).header("Location", "/api/clients/" + encodedClient + "/units-under-test/" + encodedName)
                 .contentType("application/json; charset=utf-8").result(json.write(created));
     }
+    public void find(Context context) {
+        var client = contexts.forManager(context.pathParam("client"));
+        context.contentType("application/json; charset=utf-8")
+                .result(json.write(units.find(client, context.pathParam("unit"))));
+    }
+    public void rename(Context context) {
+        var client = contexts.forManager(context.pathParam("client"));
+        RenameRequest request = json.read(context, RenameRequest.class);
+        context.contentType("application/json; charset=utf-8")
+                .result(json.write(units.rename(client, context.pathParam("unit"), request.name(), request.version())));
+    }
     public record CreateRequest(String name, String category) { }
+    public record RenameRequest(String name, long version) { }
 }

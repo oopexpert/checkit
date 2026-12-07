@@ -7,7 +7,7 @@ import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
 import { UnitsUnderTestPage } from './UnitsUnderTestPage';
 
-vi.mock('../../api/unitsUnderTest', () => ({ fetchUnitsUnderTest: vi.fn() }));
+vi.mock('../../api/unitsUnderTest', () => ({ fetchUnitsUnderTest: vi.fn(), fetchUnitUnderTest: vi.fn(), renameUnitUnderTest: vi.fn() }));
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
 
 function renderPage(state?: unknown) {
@@ -35,6 +35,17 @@ describe('UnitsUnderTestPage Router-Verdrahtung', () => {
     vi.mocked(fetchUnitsUnderTest).mockResolvedValueOnce({ client: { name: 'Acme' }, unitsUnderTest: [{ name: 'Anderer Raum', category: 'Büro', version: 0 }] });
     renderPage({ newlyCreated: 'Fehlt' });
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Prüfobjekte' })).toHaveFocus());
+    expect(screen.queryByText('Neu angelegt')).not.toBeInTheDocument();
+  });
+
+  it('markiert umbenanntes Prüfobjekt mit Text und behält den Marker nach dem Löschen des Router-States', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Acme', role: 'MANAGER' });
+    vi.mocked(fetchUnitsUnderTest).mockResolvedValue({ client: { name: 'Acme' }, unitsUnderTest: [{ name: 'RAUM 1', category: 'Büro', version: 1 }] });
+    const { router } = renderPage({ renamed: 'RAUM 1' });
+    const cell = await screen.findByRole('cell', { name: 'RAUM 1 Umbenannt' });
+    await waitFor(() => expect(cell).toHaveFocus());
+    await waitFor(() => expect(router.state.location.state).toBeNull());
+    expect(screen.getByRole('cell', { name: 'RAUM 1 Umbenannt' })).toBeInTheDocument();
     expect(screen.queryByText('Neu angelegt')).not.toBeInTheDocument();
   });
 

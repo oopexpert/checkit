@@ -5,14 +5,14 @@ export class FakeCategoryBackend {
   private categories: CategorySummary[];
   private checkElementTypes: { name: string; unit: string | null; version: number }[] = [];
   private unitsUnderTest: { name: string; category: string; version: number }[] = [];
-  private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number } = {};
+  private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number } = {};
   delayMs = 0;
 
   constructor(names: string[] = []) {
     this.categories = names.map((name, version) => ({ name, version }));
   }
 
-  setFailures(failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number }): void { this.failures = { ...failures }; }
+  setFailures(failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number }): void { this.failures = { ...failures }; }
   replace(names: string[]): void { this.categories = names.map((name, version) => ({ name, version })); }
   replaceCheckElementTypes(names: string[], unit: string | null = null): void {
     this.checkElementTypes = names.map((name) => ({ name, unit, version: 0 }));
@@ -37,6 +37,34 @@ export class FakeCategoryBackend {
     if (this.unitsUnderTest.some((item) => this.key(item.name) === this.key(name)))
       throw new ApiError(409, 'UNIT_UNDER_TEST_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
     const created = { name, category, version: 0 }; this.unitsUnderTest.push(created); return created;
+  }
+  async getUnitUnderTest(_client: string, unit: string) {
+    await this.wait();
+    if (this.failures.get) throw new ApiError(this.failures.get, this.failures.get === 404 ? 'UNIT_UNDER_TEST_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
+    const found = this.unitsUnderTest.find((entry) => this.key(entry.name) === this.key(unit));
+    if (!found) throw new ApiError(404, 'UNIT_UNDER_TEST_NOT_FOUND');
+    return { ...found };
+  }
+  async renameUnitUnderTest(_client: string, unit: string, input: string, version: number) {
+    await this.wait();
+    if (this.failures.renameUnit) throw new ApiError(this.failures.renameUnit, this.failures.renameUnit === 404 ? 'UNIT_UNDER_TEST_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
+    const index = this.unitsUnderTest.findIndex((entry) => this.key(entry.name) === this.key(unit));
+    if (index < 0) throw new ApiError(404, 'UNIT_UNDER_TEST_NOT_FOUND');
+    const current = this.unitsUnderTest[index]; const name = input.trim().normalize('NFC');
+    const fail = (code: string) => { throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'name', code }], 'sandbox-request'); };
+    if (!name || [...name].every((character) => /\s/u.test(character) || /\p{Z}/u.test(character))) fail('NAME_REQUIRED');
+    if ([...name].length > 100) fail('NAME_TOO_LONG');
+    if (/[\/\\\p{Cc}]/u.test(name)) fail('NAME_INVALID');
+    if (['new', '.', '..'].includes(name.toLowerCase())) fail('NAME_RESERVED');
+    if (current.name === name) return { ...current };
+    if (current.version !== version) throw new ApiError(409, 'VERSION_CONFLICT');
+    if (this.unitsUnderTest.some((entry, other) => other !== index && this.key(entry.name) === this.key(name)))
+      throw new ApiError(409, 'UNIT_UNDER_TEST_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
+    const updated = { ...current, name, version: current.version + 1 }; this.unitsUnderTest[index] = updated; return { ...updated };
+  }
+  changeUnitUnderTestBetweenRequests(unit: string): void {
+    const index = this.unitsUnderTest.findIndex((entry) => this.key(entry.name) === this.key(unit));
+    if (index >= 0) this.unitsUnderTest[index] = { ...this.unitsUnderTest[index], version: this.unitsUnderTest[index].version + 1 };
   }
   async listCheckElementTypes(client: string) {
     await this.wait();

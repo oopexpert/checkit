@@ -39,6 +39,7 @@ public final class SliceHttpClient {
     public HttpResponse<String> postWithCsrf(String path, String body, String token) { return send("POST", path, body, token); }
     public HttpResponse<String> put(String path, String body) { return send("PUT", path, body, csrfToken); }
     public HttpResponse<String> putWithoutCsrf(String path, String body) { return send("PUT", path, body, null); }
+    public HttpResponse<String> putWithCsrf(String path, String body, String token) { return send("PUT", path, body, token); }
     public HttpResponse<String> delete(String path) { return send("DELETE", path, null, csrfToken); }
     public HttpResponse<String> deleteWithoutCsrf(String path) { return send("DELETE", path, null, null); }
     public HttpResponse<String> deleteWithCsrf(String path, String token) { return send("DELETE", path, null, token); }
