@@ -9,6 +9,7 @@ public class ClientAccessPort {
 
     public void ensureAuthorities() { throw new UnsupportedOperationException(); }
     public void registerClient(long clientId) { throw new UnsupportedOperationException(); }
+    public void ensureRegistered(long clientId) { throw new UnsupportedOperationException(); }
     public void unregisterClient(long clientId) { throw new UnsupportedOperationException(); }
     public boolean canManage(long clientId) { throw new UnsupportedOperationException(); }
     public boolean canInspect(long clientId) { throw new UnsupportedOperationException(); }

@@ -69,7 +69,9 @@ export function ClientsPage() {
                     aria-label={hasMarker && resultMarker ? `${client.name} ${resultMarker.label === 'clients.renamed' ? t('clients.renamed') : t('clients.newlyCreated')}` : undefined}>
                     {client.name}{hasMarker && resultMarker && <span className="users-new"> {t(resultMarker.label)}</span>}
                   </td>
-                  <td>
+                  <td className="clients-actions-cell">
+                    <Link className="clients-rename-link" to={`/clients/${encodeURIComponent(client.name)}/managers`}
+                      aria-label={t('clients.managersAccessible', { name: client.name })} onClick={clearNewMarker}>{t('clients.managers')}</Link>
                     <Link className="clients-rename-link" to={`/clients/${encodeURIComponent(client.name)}/rename`}
                       aria-label={t('clients.renameAccessible', { name: client.name })} onClick={clearNewMarker}>{t('clients.rename')}</Link>
                   </td>

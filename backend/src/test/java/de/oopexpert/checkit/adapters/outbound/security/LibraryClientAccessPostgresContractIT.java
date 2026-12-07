@@ -28,15 +28,17 @@ class LibraryClientAccessPostgresContractIT extends LibraryClientAccessContractT
 
     @Override
     protected void initializePersistence() {
-        database = SharedPostgres.newDatabase();
+        if (database == null) database = SharedPostgres.newDatabase();
         HikariConfig hikari = new HikariConfig();
         hikari.setJdbcUrl(database.jdbcUrl());
         hikari.setUsername(database.user());
         hikari.setPassword(database.password());
         hikari.setMaximumPoolSize(4);
         dataSource = new HikariDataSource(hikari);
-        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").validateOnMigrate(true)
-                .cleanDisabled(true).load().migrate();
+        Flyway flyway = Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
+                .validateOnMigrate(true).cleanDisabled(false).load();
+        flyway.clean();
+        flyway.migrate();
         authorityRepository = repository();
     }
 

@@ -171,6 +171,8 @@
     "newlyCreated": "Neu angelegt",
     "renamed": "Umbenannt",
     "rename": "Umbenennen",
+    "managers": "Manager",
+    "managersAccessible": "Manager von ‚{{name}}‘",
     "renameAccessible": "Mandant ‚{{name}}‘ umbenennen",
     "renamePending": "Mandant wird umbenannt…",
     "loadingDetail": "Mandant wird geladen…",
@@ -192,6 +194,36 @@
       "nameTaken": "Dieser Mandantenname ist bereits vergeben.",
       "rightsSetupUnavailable": "Die Rechteverwaltung ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.",
       "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angabe und versuchen Sie es erneut."
+    }
+  },
+  "managers": {
+    "documentTitle": "Manager von {{client}} – CheckIt",
+    "user": "Benutzer",
+    "heading": "Manager von {{client}}",
+    "loading": "Manager werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Dieser Mandant hat noch keinen Manager.",
+    "emptyHint": "Wählen Sie oben einen Benutzer aus, um ihn als Manager zuzuordnen.",
+    "manager_one": "{{count}} Manager",
+    "manager_other": "{{count}} Manager",
+    "role": "Manager",
+    "assign": "Manager zuordnen",
+    "assignPending": "Manager wird zugeordnet…"
+  },
+  "assignment": {
+    "loading": "Benutzer werden geladen…",
+    "noMatchingUsers": "Kein passender Benutzer gefunden",
+    "selectionHint": "Suchen Sie nach einem Anmeldenamen und wählen Sie einen Benutzer aus.",
+    "retry": "Erneut versuchen",
+    "listLabel": "Benutzerauswahl",
+    "newlyAssigned": "Neu zugeordnet",
+    "newlyAssignedAnnouncement": "{{username}} wurde neu zugeordnet.",
+    "errors": {
+      "usernameRequired": "Wählen Sie einen Benutzer aus.",
+      "usernameUnknown": "Dieser Benutzer existiert nicht mehr.",
+      "alreadyExists": "{{username}} ist bereits {{role}} dieses Mandanten.",
+      "administratorCannotManage": "{{username}} ist Administrator und kann nicht als {{role}} eines Mandanten zugeordnet werden.",
+      "incomplete": "Die Zuordnung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
     }
   }
 }

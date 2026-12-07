@@ -77,6 +77,17 @@ public class LibraryClientAccess extends ClientAccessPort {
     }
 
     @Override
+    public void ensureRegistered(long clientId) {
+        try {
+            security.useCase().registerSecuredObject(new RegisterSecuredObjectCommand(new ClientSecuredObject(clientId)));
+        } catch (de.oopexpert.security.domain.model.exception.SecuredObjectAlreadyRegisteredException alreadyRegistered) {
+            // Idempotent setup: an existing registration is already the desired state.
+        } catch (RuntimeException failure) {
+            throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+        }
+    }
+
+    @Override
     public void unregisterClient(long clientId) {
         try {
             security.useCase().unregisterSecuredObject(new UnregisterSecuredObjectCommand(

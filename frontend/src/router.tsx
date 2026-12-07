@@ -15,6 +15,7 @@ import { UserDetailPage } from './features/users/UserDetailPage';
 import { ClientsPage } from './features/clients/ClientsPage';
 import { ClientCreatePage } from './features/clients/ClientCreatePage';
 import { ClientRenamePage } from './features/clients/ClientRenamePage';
+import { ManagersPage } from './features/assignments/ManagersPage';
 
 function AuthenticatedLayout() {
   return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
@@ -56,6 +57,7 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
         { path: 'clients', element: <ClientsPage /> },
         { path: 'clients/new', element: <ClientCreatePage /> },
         { path: 'clients/:client/rename', element: <ClientRenamePage /> },
+        { path: 'clients/:client/managers', element: <ManagersPage /> },
       ],
     },
   ];

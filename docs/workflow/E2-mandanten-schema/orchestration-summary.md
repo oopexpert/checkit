@@ -58,7 +58,10 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 3 | US-2.6 SessionToken | Done | `5fd2c8c` |
 | 3 | US-2.7 Rechte-Bootstrap mit Leserolle | Done | `7197f6b` |
 | 4 | US-2.9 Mandant anlegen und auflisten | Done (Commit 2026-12-06 20:42) | `3169c7a` |
-| 4 | US-2.10 Vergabe-Protokoll | offen | – |
+| 4 | US-2.10 Vergabe-Protokoll | Done (21:15) | `e273f80` |
+| 4 | AP-0 Leserolle-Sicherheitsfix | Done (21:36) | `ed0e0f2` |
+| 5 | US-2.11 Mandant umbenennen | Done (23:27) | `546d192` |
+| 5 | US-2.12 Manager zuordnen | Done (Commit siehe `git log`, Beginn 23:27) | siehe `git log` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -94,3 +97,23 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 - **Offen:** Frontend US-2.9 (Auftrag war abgebrochen, `features/clients` existiert nicht), US-2.10 Vergabe-Protokoll (nicht begonnen), Rauchtest-Erweiterung, Review US-2.9 (Sicherheits-/Vertragsbezug: Resolver, Rechteprüfung vor Validierung), Story-Abschluss (Status, Verlauf, Messung, Index), Commit.
 - **Vorgehen bei Wiederaufnahme:** erst `git status` und `mvn test` (voll) prüfen, ob der uncommittete Backend-Stand noch grün ist; dann Frontend US-2.9 und Backend US-2.10 parallel (getrennte Ordner); danach Review, Rauchtest gegen frischen Stack, Commit je Story. US-2.9 bleibt groß: Backend, Frontend, Rauchtest getrennt.
 - **Offene Fragen aus den Stories:** Anzeige und Datenschutz „Manager sehen alle Anmeldenamen“ (vom Auftraggeber bestätigen); Reihenfolge der Rollenbereinigung beim Mandant-Löschen (K11, vor US-2.29 durch den Architekten); einmaliger Rauchtest-Absturz `0xC0000409` ungeklärt.
+
+## Welle 5 (US-2.11, US-2.12): Analyse R2 und Zeiten
+
+- **Abbruch und Analyse (23:00):** Der Auftraggeber brach US-2.11 nach über 85 Minuten ab. Ergebnis: `docs/workflow/R2-tempo-und-teststrategie/analyse.md` (Teststrategie T1 bis T4, Tore nach Risiko), `AGENTS.md` (Abschnitt „Teststrategie und Tore“), Katalog und Vorlage angepasst. HTTP-Slice T-B5 gebaut (`TestApplication.slice()`, ohne Docker): Unit/Slice-Lauf 33 s, `ClientApiIT` von 13 auf 3 Methoden (80 s auf 27 s).
+- **US-2.12 dauerte trotzdem 105 Minuten bis zur Nachbesserung** (23:27 bis 01:12, sieben Arbeitspakete, vier Backend-Pakete zwingend nacheinander). Ursachen und Fehler des Orchestrators: `analyse.md` Abschnitt 9; neue Regeln in `AGENTS.md` („Orchestrierung“).
+- **Gemessene Auftragszeiten (erst ab 01:15 gemessen; davor nicht erfasst, Fehler des Orchestrators):**
+
+| Auftrag | Beginn | Dauer |
+|---|---|---|
+| Rauchtest-Diagnose (Skript, Diagnosehilfe; 34/40 auf 40/40) | 01:18 | 18 min |
+| Backend-Nachbesserung H1, H2, M1, M2 (ein Auftrag, Gegenproben je eine für H1 und H2) | 01:36 | 6 min |
+| Voller Backend-Lauf mit Docker (244 Tests, 1 Skip) | 01:43 | 251 s |
+| Frontend (typecheck, 288 Tests, build) plus zwei Rauchtest-Läufe je gegen frischen Stack (40/40, 40/40) | 01:47 | 117 s |
+| Gegenprobe Rauchtest (Fokusrückgabe entfernt: Schritt rot) | 01:49 | 56 s |
+
+- **Befunde dieser Welle:**
+  - Review US-2.12: zwei hohe Befunde, beide „Schutz ohne Test“: Der Wettlauftest zur Sperre konnte nicht rot werden; `ensureRegistered` war nie gegen den Produktionsadapter geprüft. Beides behoben, jeweils mit Gegenprobe (Lock entfernt: rot; Catch entfernt: rot). Ein dritter (PostgreSQL-Vertrag mit leer überschriebenen Methoden, Administrator-Erkennung nur InMemory) wurde zugleich behoben.
+  - Rauchtest: ein Skriptfehler (Administrator landet nach Login auf `/`), ein einmaliger, nicht reproduzierter Hänger beim Abmelden (kein Logout-Request, keine Backend-Exception); kein Anwendungsmangel belegt.
+  - Review US-2.11: keine Produktionsfehler, drei Tests ohne Aussagekraft (behoben).
+- **Offen:** US-2.13 (Entziehen), US-2.14 (Meine Mandanten) und folgende; Review-Backlog US-2.12 (M3 und niedrige Befunde) in der Story; offene Auftraggeberfragen F1 (Datenschutz Anmeldenamen), F2 (weitere Administratoren); Hänger beim Abmelden beobachten.

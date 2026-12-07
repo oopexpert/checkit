@@ -3,16 +3,12 @@ package de.oopexpert.checkit.application;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
-import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.Client;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
-import java.text.Collator;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,20 +19,20 @@ public class ClientService {
     private final AuthenticationPort authentication;
     private final ClientAccessPort access;
     private final ClientRepositoryPort clients;
+    private final ClientContextResolver contextResolver;
 
-    public ClientService(AuthenticationPort authentication, ClientAccessPort access, ClientRepositoryPort clients) {
+    public ClientService(AuthenticationPort authentication, ClientAccessPort access, ClientRepositoryPort clients,
+            ClientContextResolver contextResolver) {
         this.authentication = authentication;
         this.access = access;
         this.clients = clients;
+        this.contextResolver = contextResolver;
     }
 
     public List<ClientView> list() {
         requireAdministrator();
-        Collator german = Collator.getInstance(Locale.GERMAN);
-        german.setStrength(Collator.SECONDARY);
         return clients.findAll().stream()
-                .sorted(Comparator.comparing((Client client) -> client.name().value(), german)
-                        .thenComparing(client -> client.name().value(), String.CASE_INSENSITIVE_ORDER))
+                .sorted(GermanOrder.comparator(client -> client.name().value()))
                 .map(ClientService::view)
                 .toList();
     }
@@ -86,11 +82,7 @@ public class ClientService {
     }
 
     public void requireAdministrator() {
-        var current = authentication.currentUser();
-        if (current.passwordChangeRequired()) throw new de.oopexpert.checkit.domain.PasswordChangeRequiredException();
-        if (!current.canManageClients()) {
-            throw new AccessDeniedException();
-        }
+        contextResolver.requireAdministrator();
     }
 
     public ClientView find(String pathName) {

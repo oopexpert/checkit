@@ -75,7 +75,8 @@ public class ExceptionMapper {
         }
         if (cause instanceof ValidationException validation) {
             String requestId = newRequestId();
-            int status = validation.code().endsWith("_ALREADY_EXISTS") ? 409 : 422;
+            int status = validation.code().equals("USER_ALREADY_EXISTS")
+                    || validation.code().equals("CLIENT_ALREADY_EXISTS") ? 409 : 422;
             writeValidation(ctx, status, validation.code(), validation.fieldErrors());
             return;
         }

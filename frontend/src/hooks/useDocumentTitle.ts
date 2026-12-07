@@ -2,10 +2,16 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** Setzt den Dokumenttitel ueber einen i18n-Schluessel; folgt Sprachwechseln. */
-export function useDocumentTitle(titleKey: 'status.documentTitle' | 'auth.login.documentTitle' | 'auth.start.documentTitle' | 'auth.account.documentTitle' | 'auth.password.documentTitle' | 'errors.NOT_FOUND_DOCUMENT_TITLE' | 'users.documentTitle' | 'users.createDocumentTitle' | 'users.detailDocumentTitle' | 'clients.documentTitle' | 'clients.createDocumentTitle' | 'clients.renameDocumentTitle'): void {
+export function useDocumentTitle(titleKey: 'status.documentTitle' | 'auth.login.documentTitle' | 'auth.start.documentTitle' | 'auth.account.documentTitle' | 'auth.password.documentTitle' | 'errors.NOT_FOUND_DOCUMENT_TITLE' | 'users.documentTitle' | 'users.createDocumentTitle' | 'users.detailDocumentTitle' | 'clients.documentTitle' | 'clients.createDocumentTitle' | 'clients.renameDocumentTitle' | 'managers.documentTitle', params?: Record<string, string | number>): void {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
+  const paramsKey = JSON.stringify(params ?? {});
   useEffect(() => {
-    document.title = t(titleKey);
-  }, [t, titleKey, language]);
+    const translatedTitle = t(titleKey);
+    const stableParams = JSON.parse(paramsKey) as Record<string, string | number>;
+    document.title = Object.entries(stableParams).reduce(
+      (title, [name, value]) => title.replaceAll(`{{${name}}}`, String(value)),
+      translatedTitle,
+    );
+  }, [t, titleKey, language, paramsKey]);
 }

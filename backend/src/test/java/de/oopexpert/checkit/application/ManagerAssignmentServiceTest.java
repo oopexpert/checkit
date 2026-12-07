@@ -1,0 +1,214 @@
+package de.oopexpert.checkit.application;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.oopexpert.checkit.AssignmentLogPort;
+import de.oopexpert.checkit.AuthenticationPort;
+import de.oopexpert.checkit.ClientAccessPort;
+import de.oopexpert.checkit.ClientAssignmentPort;
+import de.oopexpert.checkit.domain.AssignmentChange;
+import de.oopexpert.checkit.domain.AssignmentIncompleteException;
+import de.oopexpert.checkit.domain.AssignmentLogEntry;
+import de.oopexpert.checkit.domain.AuthenticatedUser;
+import de.oopexpert.checkit.domain.ClientRef;
+import de.oopexpert.checkit.domain.FieldConflictException;
+import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
+import de.oopexpert.checkit.domain.ValidationException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class ManagerAssignmentServiceTest {
+    private final List<String> operations = new ArrayList<>();
+    private final List<AssignmentLogEntry> entries = new ArrayList<>();
+    private final FakeAssignments assignments = new FakeAssignments();
+    private boolean failAuthorities;
+    private boolean incomplete;
+    private boolean unchangedAssignment;
+    private RuntimeException assignmentFailure;
+
+    @BeforeEach
+    void clear() {
+        operations.clear();
+        entries.clear();
+        assignments.managers.clear();
+        assignments.users = List.of("anna", "bob", "charlie");
+        assignments.admins = Set.of("security_admin");
+        assignments.technical = Set.of("service_account");
+        failAuthorities = false;
+        incomplete = false;
+        unchangedAssignment = false;
+        assignmentFailure = null;
+    }
+
+    @Test
+    void rejectsEmptyUsernameBeforeSecurityOperations() {
+        var failure = assertThrows(ValidationException.class, () -> service().assign(ref(), "  "));
+        assertEquals("USERNAME_REQUIRED", failure.fieldErrors().getFirst().code());
+        assertTrue(operations.isEmpty());
+        assertTrue(entries.isEmpty());
+    }
+
+    @Test
+    void administratorIsDeniedAndRecordedWithoutFailedEntry() {
+        var failure = assertThrows(FieldConflictException.class, () -> service().assign(ref(), " SECURITY_ADMIN "));
+        assertEquals("ADMINISTRATOR_CANNOT_MANAGE", failure.code());
+        assertEquals(List.of("ensureAuthorities", "ensureRegistered", "exists:security_admin", "administrators"),
+                operations);
+        assertEquals(List.of(AssignmentLogEntry.Outcome.DENIED), entries.stream().map(AssignmentLogEntry::outcome).toList());
+        assertEquals("ADMINISTRATOR_CANNOT_MANAGE", entries.getFirst().reason());
+    }
+
+    @Test
+    void unknownTechnicalAndDuplicateNamesHaveExpectedFieldCodesWithoutProtocol() {
+        for (String username : List.of("missing", "service_account")) {
+            var failure = assertThrows(ValidationException.class, () -> service().assign(ref(), username));
+            assertEquals("USERNAME_UNKNOWN", failure.fieldErrors().getFirst().code());
+        }
+        assertTrue(entries.isEmpty());
+
+        assignments.managers.add("anna");
+        var duplicate = assertThrows(FieldConflictException.class, () -> service().assign(ref(), "ANNA"));
+        assertEquals("ASSIGNMENT_ALREADY_EXISTS", duplicate.code());
+        assertTrue(entries.isEmpty());
+    }
+
+    @Test
+    void rightsSetupPrecedesAssignmentAndFailureLogsFailed() {
+        failAuthorities = true;
+        var failure = assertThrows(RightsSetupUnavailableException.class, () -> service().assign(ref(), "anna"));
+        assertEquals("RIGHTS_SETUP_UNAVAILABLE", entries.getFirst().reason());
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+        assertEquals(List.of("ensureAuthorities"), operations);
+        assertTrue(assignments.managers.isEmpty());
+        assertTrue(failure.getMessage().contains("RIGHTS_SETUP_UNAVAILABLE"));
+    }
+
+    @Test
+    void incompleteAssignmentYields503AndLogsFailed() {
+        incomplete = true;
+        assertThrows(AssignmentIncompleteException.class, () -> service().assign(ref(), "anna"));
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+        assertEquals("ASSIGNMENT_INCOMPLETE", entries.getFirst().reason());
+    }
+
+    @Test
+    void logsFixedInternalErrorForUnknownFailure() {
+        assignmentFailure = new IllegalStateException("implementation-specific failure name");
+
+        assertThrows(IllegalStateException.class, () -> service().assign(ref(), "anna"));
+
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+        assertEquals("INTERNAL_ERROR", entries.getFirst().reason());
+        assertTrue(entries.getFirst().reason().length() <= 64);
+    }
+
+    @Test
+    void logsServiceUnavailableForSqlFailure() {
+        assignmentFailure = new IllegalStateException("database", new java.sql.SQLException("offline"));
+
+        assertThrows(IllegalStateException.class, () -> service().assign(ref(), "anna"));
+
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+        assertEquals("SERVICE_UNAVAILABLE", entries.getFirst().reason());
+    }
+
+    @Test
+    void logsLibraryAccessDeniedAsForbiddenDenial() {
+        assignmentFailure = new de.oopexpert.checkit.domain.AccessDeniedException();
+
+        assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+                () -> service().assign(ref(), "anna"));
+
+        assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
+        assertEquals("FORBIDDEN", entries.getFirst().reason());
+    }
+
+    @Test
+    void unchangedAssignmentConflictsWithoutProtocolEntry() {
+        unchangedAssignment = true;
+        var failure = assertThrows(FieldConflictException.class, () -> service().assign(ref(), "anna"));
+        assertEquals("ASSIGNMENT_ALREADY_EXISTS", failure.code());
+        assertTrue(entries.isEmpty());
+    }
+
+    @Test
+    void recordsSuccessDeniedAndFailedWithoutOthers() {
+        service().assign(ref(), " ANNA ");
+        assertEquals("anna", entries.getFirst().targetUsername());
+        assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
+        assertEquals("security_admin", entries.getFirst().actorUsername());
+        assertEquals(7L, entries.getFirst().clientId());
+        assertEquals("Acme", entries.getFirst().clientName());
+
+        entries.clear();
+        assignments.admins = Set.of("anna");
+        assertThrows(FieldConflictException.class, () -> service().assign(ref(), "anna"));
+        assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
+
+        entries.clear();
+        failAuthorities = true;
+        assertThrows(RightsSetupUnavailableException.class, () -> service().assign(ref(), "bob"));
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+    }
+
+    @Test
+    void candidatesExcludeExistingManagersAndSortInGermanOrder() {
+        assignments.managers.addAll(List.of("anna", "bob"));
+        assertEquals(List.of("charlie"), service().candidates(ref()));
+        assignments.managers.clear();
+        assignments.users = List.of("Zebra", "Ähre", "Apfel");
+        assertEquals(List.of("Ähre", "Apfel", "Zebra"), service().candidates(ref()));
+    }
+
+    private ManagerAssignmentService service() {
+        ClientAccessPort access = new ClientAccessPort() {
+            @Override public void ensureAuthorities() {
+                operations.add("ensureAuthorities");
+                if (failAuthorities) throw new RightsSetupUnavailableException(new IllegalStateException());
+            }
+            @Override public void ensureRegistered(long clientId) {
+                operations.add("ensureRegistered");
+            }
+        };
+        AuthenticationPort authentication = new AuthenticationPort() {
+            @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("security_admin", false, true, true); }
+        };
+        AssignmentLogService logs = new AssignmentLogService(new AssignmentLogPort() {
+            @Override public void insert(AssignmentLogEntry entry) { entries.add(entry); }
+        });
+        return new ManagerAssignmentService(assignments, access, authentication, logs);
+    }
+
+    private static ClientRef ref() { return new ClientRef(7, "Acme", de.oopexpert.checkit.domain.ClientRole.MANAGER); }
+
+    private final class FakeAssignments extends ClientAssignmentPort {
+        private List<String> users = List.of();
+        private Set<String> admins = Set.of();
+        private Set<String> technical = Set.of();
+        private final Set<String> managers = new LinkedHashSet<>();
+
+        @Override public List<String> managers(long clientId) { return List.copyOf(managers); }
+        @Override public List<String> listUsernames() { return users.stream().filter(name -> !technical.contains(name)).toList(); }
+        @Override public boolean userExists(String username) {
+            operations.add("exists:" + username);
+            return users.contains(username) || technical.contains(username) || admins.contains(username);
+        }
+        @Override public Set<String> administrators() {
+            operations.add("administrators");
+            return admins;
+        }
+        @Override public AssignmentChange assignManager(long clientId, String username) {
+            operations.add("assign");
+            if (assignmentFailure != null) throw assignmentFailure;
+            if (incomplete) throw new AssignmentIncompleteException();
+            if (unchangedAssignment) return AssignmentChange.UNCHANGED;
+            return managers.add(username) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+        }
+    }
+}

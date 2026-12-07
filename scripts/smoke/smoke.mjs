@@ -17,6 +17,8 @@ const positional = args.find((value) => !value.startsWith('--'))
 const baseUrl = (argument('--base-url') ?? positional ?? process.env.BASE_URL ?? 'http://127.0.0.1:18081').replace(/\/$/, '')
 const startPassword = process.env.SMOKE_ADMIN_START_PASSWORD
 const newPassword = process.env.SMOKE_ADMIN_NEW_PASSWORD ?? `Sm-${randomBytes(24).toString('base64url')}!`
+const managerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+const managerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 
 if (!startPassword) {
@@ -57,9 +59,13 @@ let socket
 let nextId = 0
 const pending = new Map()
 const completed = []
+const recentBrowserErrors = []
+const recentResponses = []
 let userName
 let loggedIn = false
 let userCreated = false
+let secondManagerCreated = false
+let secondManagerName
 let pageTargetId
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -103,7 +109,26 @@ async function connectToPage() {
   })
   socket.addEventListener('message', (message) => {
     const data = JSON.parse(message.data)
-    if (!data.id || !pending.has(data.id)) return
+    if (!data.id) {
+      if (data.method === 'Runtime.exceptionThrown') recentBrowserErrors.push(`JS-Ausnahme ${data.params?.exceptionDetails?.text ?? 'unbekannt'}`)
+      if (data.method === 'Log.entryAdded' && data.params?.entry?.level === 'error') recentBrowserErrors.push(`Konsole ${data.params.entry.text ?? data.params.entry.source ?? 'Fehler'}`)
+      if (data.method === 'Network.loadingFailed') recentBrowserErrors.push(`Netzwerk ${data.params?.type ?? 'Request'} ${data.params?.errorText ?? 'fehlgeschlagen'}`)
+      if (data.method === 'Network.requestWillBeSent' && /\/api\/auth\/(logout|login)/.test(data.params?.request?.url ?? '')) {
+        recentResponses.push(`${data.params.request.method} ${new URL(data.params.request.url).pathname} gesendet`)
+      }
+      if (data.method === 'Network.responseReceived') {
+        const response = data.params?.response
+        if (response && (response.status >= 400 || response.url.includes('/api/'))) {
+          let path = '[request]'
+          try { path = new URL(response.url).pathname } catch { /* URL-Inhalt nicht protokollieren */ }
+          recentResponses.push(`${response.status} ${path}`)
+          if (recentResponses.length > 12) recentResponses.shift()
+        }
+      }
+      if (recentBrowserErrors.length > 12) recentBrowserErrors.shift()
+      return
+    }
+    if (!pending.has(data.id)) return
     const item = pending.get(data.id)
     clearTimeout(item.timer)
     pending.delete(data.id)
@@ -112,6 +137,8 @@ async function connectToPage() {
   })
   await send('Page.enable')
   await send('Runtime.enable')
+  await send('Log.enable')
+  await send('Network.enable')
 }
 async function navigateDirect(url) {
   const command = send('Page.navigate', { url }).catch(() => undefined)
@@ -166,12 +193,52 @@ async function focusDescription() {
 async function pageState() {
   return evaluate(`location.pathname+' | h1="'+((document.querySelector('h1')||{}).textContent||'').trim()+'" | Titel="'+document.title+'" | Fokus='+((document.activeElement?.tagName||'').toLowerCase())+(document.activeElement?.id?'#'+document.activeElement.id:'')`)
 }
+function safeDiagnosticText(value, limit = 180) {
+  return String(value ?? '')
+    .replace(/(password|token|cookie|authorization|csrf)[\s"'=:#]+[^\s,;"']+/gi, '$1=[redacted]')
+    .replace(/https?:\/\/[^\s"']+/gi, (url) => {
+      try { const parsed = new URL(url); return `${parsed.origin}${parsed.pathname}` } catch { return '[url]' }
+    })
+    .replace(/[\r\n]+/g, ' ').slice(0, limit)
+}
+async function failureDiagnostic() {
+  let page = 'Browserzustand nicht verfuegbar'
+  try {
+    const snapshot = await evaluate(`(() => {
+      const visible = (e) => e.offsetParent !== null || e.getClientRects().length > 0
+      const text = (selector) => [...document.querySelectorAll(selector)].filter(visible).map((e) => e.innerText?.trim() || e.getAttribute('aria-label') || '').filter(Boolean).slice(0, 8)
+      const buttons = [...document.querySelectorAll('button')].filter(visible).slice(0, 8).map((e) => { const r=e.getBoundingClientRect(); const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return {text:e.innerText.trim(), disabled:e.disabled, rect:{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)}, hit:hit?.innerText?.trim()?.slice(0,50) || hit?.tagName} })
+      return JSON.stringify({path:location.pathname, viewport:{innerWidth,innerHeight,clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}, h1:document.querySelector('h1')?.innerText?.trim() || '', buttons, navigation:text('nav a'), alerts:text('[role=alert],.field-error'), body:(document.body?.innerText || '').slice(0, 500)})
+    })()`)
+    page = safeDiagnosticText(snapshot, 850)
+  } catch (error) { page += ` (${safeDiagnosticText(error?.message, 100)})` }
+  const errors = recentBrowserErrors.slice(-5).map((item) => safeDiagnosticText(item, 140)).join(' | ') || 'keine'
+  const responses = recentResponses.slice(-10).map((item) => safeDiagnosticText(item, 120)).join(' | ') || 'keine'
+  return `Diagnose: Seite=${page}; Browserfehler=${errors}; letzte HTTP-Antworten=${responses}`
+}
+async function verifyManagerLoginOverApi(username, password) {
+  const sessionResponse = await fetch(`${baseUrl}/api/auth/session`, { cache: 'no-store' })
+  const session = await sessionResponse.json()
+  if (!sessionResponse.ok || typeof session.csrfToken !== 'string') throw new Error(`API session setup fehlgeschlagen (${sessionResponse.status})`)
+  const cookieHeader = sessionResponse.headers.getSetCookie().map((cookie) => cookie.split(';', 1)[0]).join('; ')
+  const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST', headers: { Cookie: cookieHeader, 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken },
+    body: JSON.stringify({ username, password }), cache: 'no-store',
+  })
+  const body = await loginResponse.json()
+  return { status: loginResponse.status, authenticatedUsername: body.user?.username ?? '', passwordChangeRequired: body.user?.passwordChangeRequired ?? null,
+    permissions: body.user?.permissions ?? null, csrfPresent: typeof body.csrfToken === 'string' }
+}
 async function require(condition, reason) {
   if (!condition) throw new Error(reason)
 }
 async function pressEscape() {
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+}
+async function pressKey(key, code, windowsVirtualKeyCode) {
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode })
 }
 async function step(name, action) {
   const start = Date.now()
@@ -181,7 +248,9 @@ async function step(name, action) {
     completed.push(entry)
     console.log(`OK   ${name} (${entry.ms} ms)${detail ? ` — ${detail}` : ''}`)
   } catch (error) {
-    const entry = { name, ok: false, ms: Date.now() - start, reason: String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 240) }
+    const reason = safeDiagnosticText(error?.message ?? error, 220)
+    const diagnostic = await failureDiagnostic()
+    const entry = { name, ok: false, ms: Date.now() - start, reason: `${reason} — ${diagnostic}` }
     completed.push(entry)
     console.log(`FAIL ${name} (${entry.ms} ms) — ${entry.reason}`)
   }
@@ -204,20 +273,26 @@ async function startBrowser() {
 }
 
 async function attemptCleanup() {
-  if (!loggedIn || !userCreated || !userName || !socket || socket.readyState !== WebSocket.OPEN) return
+  if (!loggedIn || !socket || socket.readyState !== WebSocket.OPEN) return
   try {
     await leaveUnsavedCreateForm()
-    if (await evaluate(`location.pathname !== '/users'`)) {
-      await clickText('nav a', 'Benutzer')
+    const cleanupUsers = [
+      ...(userCreated && userName ? [{ username: userName, markDeleted: () => { userCreated = false } }] : []),
+      ...(secondManagerCreated && secondManagerName ? [{ username: secondManagerName, markDeleted: () => { secondManagerCreated = false } }] : []),
+    ]
+    for (const user of cleanupUsers) {
+      if (await evaluate(`location.pathname !== '/users'`)) {
+        await clickText('nav a', 'Benutzer')
+      }
       await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste zur Bereinigung')
+      await clickText('table a', user.username, 'Testbenutzer-Detail zur Bereinigung')
+      await waitExpression(`location.pathname === ${JSON.stringify(`/users/${user.username}`)} && !!document.querySelector('h1')`, 'Testbenutzer-Detail zum Aufraeumen')
+      await clickText('button', 'Benutzer löschen')
+      await waitExpression(`!!document.querySelector('dialog[open]')`, 'Loeschdialog zur Bereinigung')
+      await clickText('dialog[open] button', 'Benutzer löschen', 'Benutzerloeschung')
+      await waitExpression(`location.pathname === '/users'`, 'Rueckkehr zur Benutzerliste')
+      user.markDeleted()
     }
-    await clickText('table a', userName, 'Testbenutzer-Detail zur Bereinigung')
-    await waitExpression(`location.pathname === ${JSON.stringify(`/users/${userName}`)} && !!document.querySelector('h1')`, 'Testbenutzer-Detail zum Aufraeumen')
-    await clickText('button', 'Benutzer löschen')
-    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Loeschdialog zur Bereinigung')
-    await clickText('dialog[open] button', 'Benutzer löschen', 'Benutzerloeschung')
-    await waitExpression(`location.pathname === '/users'`, 'Rueckkehr zur Benutzerliste')
-    userCreated = false
   } catch (error) {
     console.error(`HINWEIS Bereinigung des Testbenutzers fehlgeschlagen: ${String(error?.message ?? error).slice(0, 160)}`)
   }
@@ -229,6 +304,8 @@ try {
   const validClientName = `Ähre & Co ${clientSuffix}`
   const doubleClickClientName = `Doppelklick ${clientSuffix}`
   const longClientName = 'L'.repeat(100)
+  const managerClientName = `Manager ${clientSuffix}`
+  secondManagerName = `rauchtest-z-${randomBytes(4).toString('hex')}`
   await startBrowser()
 
   await step('Geschuetzte Seite ohne Anmeldung -> Login', async () => {
@@ -421,7 +498,7 @@ try {
       await fill('#client-name', longClientName)
       await checkWidth('Formular mit 100 Zeichen')
       await click(`document.querySelector('button[type=submit]')`, 'Mandant mit 100 Zeichen anlegen')
-      await waitExpression(`location.pathname === '/clients' && !!document.querySelector('h1')`, 'Rueckkehr zur Liste mit langem Namen')
+      await waitExpression(`location.pathname === '/clients' && !!document.querySelector('table')`, 'Rueckkehr zur Mandantenliste mit langem Namen')
       const visibleName = await evaluate(`[...document.querySelectorAll('tbody td')].map((cell) => cell.textContent.trim()).find((text) => text.includes(${JSON.stringify(longClientName)}))`)
       await require(Boolean(visibleName), `100-Zeichen-Name nicht in Liste: ${String(await evaluate('document.body.innerText')).slice(-300)}`)
       await checkWidth('Liste mit 100 Zeichen')
@@ -587,11 +664,158 @@ try {
   })
   await step('Gueltigen Testbenutzer anlegen -> Liste', async () => {
     await fill('#new-username', userName)
-    await fill('#initial-password', newPassword)
+    await fill('#initial-password', managerInitialPassword)
     await click(`document.querySelector('button[type=submit]')`, 'Benutzer anlegen')
     await waitExpression(`location.pathname === '/users' && document.body.innerText.includes(${JSON.stringify(userName)})`, 'Testbenutzer in Liste')
     userCreated = true
     return 'Testbenutzer sichtbar'
+  })
+  await step('US-2.12 Mandant fuer Managerzuordnung anlegen', async () => {
+    await clickText('nav a', 'Mandanten')
+    await waitExpression(`location.pathname === '/clients' && !!document.querySelector('a[href="/clients/new"]')`, 'Mandantenliste mit Aktion fuer Managerzuordnung')
+    await click(`document.querySelector('a[href="/clients/new"]')`, 'Mandant anlegen')
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Mandantenformular fuer Managerzuordnung')
+    await fill('#client-name', managerClientName)
+    await click(`document.querySelector('button[type=submit]')`, 'Mandant anlegen')
+    await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(managerClientName)}))`, 'Mandant fuer Managerzuordnung in Liste')
+    return 'Mandant angelegt'
+  })
+  const managerPagePath = `/clients/${encodeURIComponent(managerClientName)}/managers`
+  const managerLinkName = `Manager von ‚${managerClientName}‘`
+  await step('US-2.12 Managerseite oeffnen -> h1-Fokus, Leerzustand und bereinigte Benutzerauswahl', async () => {
+    await click(`[...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(managerLinkName)})`, managerLinkName)
+    await waitExpression(`location.pathname === ${JSON.stringify(managerPagePath)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(`Manager von ${managerClientName}`)}`, 'Managerseite und Mandantenueberschrift')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Manager-h1')
+    await waitExpression(`document.body.innerText.includes('Dieser Mandant hat noch keinen Manager.')`, 'Manager-Leerzustand')
+    const input = `document.querySelector('[role=combobox]')`
+    await require(await evaluate(`Boolean(${input})`), 'Benutzer-Combobox mit zugaenglichem Namen fehlt')
+    await require(await evaluate(`${input}?.labels?.[0]?.textContent.trim() === 'Benutzer'`), 'Combobox hat kein sichtbares Label Benutzer')
+    await require(await evaluate(`${input}.value === ''`), 'Benutzerfeld ist im leeren Zustand nicht leer')
+    return 'h1-Fokus; Leerzustand; sichtbare Combobox Benutzer'
+  })
+  await step('US-2.12 Leere Auswahl -> Feldfehler und Fokus', async () => {
+    await require(await evaluate(`document.querySelector('[role=combobox]')?.value === ''`), 'Benutzerfeld ist vor dem Pflichtauswahltest nicht leer')
+    await click(`document.querySelector('button[type=submit]')`, 'Manager zuordnen ohne Auswahl')
+    await waitExpression(`document.querySelector('.field-error')?.textContent.trim() === 'Wählen Sie einen Benutzer aus.'`, 'Pflichtfehler an der Benutzerauswahl')
+    const focus = await focusDescription()
+    await require(focus.startsWith('input'), `Fokus nach leerer Auswahl nicht im Feld: ${focus}`)
+    await require(await evaluate(`document.activeElement?.getAttribute('role') === 'combobox'`), 'Fokus liegt nicht auf der Benutzer-Combobox')
+    return `Fokus=${focus}`
+  })
+  await step('US-2.12 per Tastatur zuordnen -> Neu zugeordnet, Feldfokus und Zaehler', async () => {
+    const inputSelector = '[role=combobox]'
+    await fill(inputSelector, userName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(userName)})`, 'Testbenutzer als Managerkandidat')
+    const allChoices = await evaluate(`[...document.querySelectorAll('[role=option]')].map((option) => option.textContent.trim())`)
+    await require(!allChoices.includes('security_admin'), 'security_admin wird als Manager angeboten')
+    await require(allChoices.includes(userName), 'Der angelegte Testbenutzer fehlt in der Managerauswahl')
+    await pressKey('ArrowDown', 'ArrowDown', 40)
+    await pressKey('Enter', 'Enter', 13)
+    await require(await evaluate(`document.querySelector(${JSON.stringify(inputSelector)}).value === ${JSON.stringify(userName)}`), 'Tastaturauswahl hat den Benutzer nicht gesetzt')
+    await click(`document.querySelector('button[type=submit]')`, 'Manager zuordnen')
+    await waitExpression(`location.pathname === ${JSON.stringify(managerPagePath)} && document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(userName)})`, 'Manager erscheint nach Zuordnung in der Liste')
+    await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes('Neu zugeordnet')`, 'Markierung Neu zugeordnet')
+    await waitExpression(`document.querySelector(${JSON.stringify(inputSelector)})?.value === '' && document.activeElement === document.querySelector(${JSON.stringify(inputSelector)})`, 'Geleertes Feld behaelt den Fokus')
+    await require(await evaluate(`document.querySelector('.clients-count')?.textContent.trim() === '1 Manager'`), 'Zaehler nennt nicht exakt 1 Manager')
+    await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnoetige Erfolgsmeldung nach angezeigter Zuordnung')
+    return `Neu zugeordnet; Feld geleert und fokussiert; 1 Manager`
+  })
+  await step('US-2.12 zweiten Managerbenutzer fuer Doppelklick anlegen', async () => {
+    await clickText('nav a', 'Benutzer')
+    await waitExpression(`location.pathname === '/users' && !!document.querySelector('.users-create-link')`, 'Benutzerliste mit Aktion fuer zweiten Manager')
+    await click(`document.querySelector('.users-create-link')`, 'Benutzer anlegen')
+    await waitExpression(`location.pathname === '/users/new' && !!document.querySelector('#new-username')`, 'Formular fuer zweiten Manager')
+    await fill('#new-username', secondManagerName)
+    await fill('#initial-password', managerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Zweiten Benutzer anlegen')
+    await waitExpression(`location.pathname === '/users' && document.body.innerText.includes(${JSON.stringify(secondManagerName)})`, 'Zweiter Managerbenutzer in Liste')
+    secondManagerCreated = true
+    await navigateDirect(`${baseUrl}${managerPagePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(managerPagePath)} && !!document.querySelector('[role=combobox]')`, 'Managerseite fuer Doppelklick')
+    return 'Zweiter Benutzer angelegt; Managerseite geoeffnet'
+  })
+  await step('US-2.12 Doppelklick auf Manager zuordnen -> genau ein Eintrag', async () => {
+    const inputSelector = '[role=combobox]'
+    await fill(inputSelector, secondManagerName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(secondManagerName)})`, 'Zweiten Manager als Option')
+    await pressKey('ArrowDown', 'ArrowDown', 40)
+    await pressKey('Enter', 'Enter', 13)
+    await send('Network.enable')
+    await send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 600,
+      downloadThroughput: 500000,
+      uploadThroughput: 500000,
+      connectionType: 'wifi',
+    })
+    try {
+      await doubleClick(`document.querySelector('button[type=submit]')`, 'Manager zuordnen (Doppelklick)')
+      await waitExpression(`document.querySelectorAll('.assignment-list li').length === 2`, 'Zwei Manager nach Doppelklick')
+    } finally {
+      await send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 0,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+        connectionType: 'wifi',
+      }).catch(() => undefined)
+    }
+    const matches = await evaluate(`[...document.querySelectorAll('.assignment-list li')].filter((item) => item.textContent.includes(${JSON.stringify(secondManagerName)})).length`)
+    await require(matches === 1, `Zweiter Benutzer nach Doppelklick ${matches}-mal zugeordnet`)
+    await require(await evaluate(`document.querySelector('.clients-count')?.textContent.trim() === '2 Manager'`), 'Zaehler nach Doppelklick nicht 2 Manager')
+    return 'Zweiter Manager genau einmal gelistet'
+  })
+  await step('US-2.12 Managerseite bei 320 px ohne horizontalen Seitenscroll', async () => {
+    await require(await evaluate(`location.pathname === ${JSON.stringify(managerPagePath)} && !!document.querySelector('h1')`), 'Managerseite fehlt beim 320-px-Test')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Managerseite: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride').catch(() => undefined)
+    }
+    return '320 px; Managerseite ohne horizontalen Seitenscroll'
+  })
+  await step('US-2.12 Manageranmeldung -> Mandanten und Benutzer verborgen', async () => {
+    const apiLogin = await verifyManagerLoginOverApi(userName, managerInitialPassword)
+    await require(apiLogin.status === 200 && apiLogin.authenticatedUsername === userName && apiLogin.passwordChangeRequired === true,
+      `Manager-API-Anmeldung fehlgeschlagen: ${JSON.stringify(apiLogin)}`)
+    console.log(`INFO Manager-API-Anmeldung: HTTP ${apiLogin.status}; passwordChangeRequired=${apiLogin.passwordChangeRequired}; Berechtigungen=${JSON.stringify(apiLogin.permissions)}`)
+    await clickText('button', 'Abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login fuer Manager', 30000)
+    loggedIn = false
+    await fill('#username', userName)
+    await fill('#password', managerInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Manager anmelden')
+    await waitExpression(`location.pathname !== '/login' || !!document.querySelector('[role=alert]') || !!document.querySelector('.field-error')`, 'Antwort auf Manageranmeldung')
+    await require(await evaluate(`location.pathname === '/password' && !!document.querySelector('h1')`), `Manageranmeldung nicht zum Passwortwechsel gefuehrt: ${await evaluate(`({path:location.pathname, message:document.querySelector('[role=alert]')?.textContent.trim() || document.querySelector('.field-error')?.textContent.trim() || ''})`).then(JSON.stringify)}`)
+    await fill('#current-password', managerInitialPassword)
+    await fill('#new-password', managerNewPassword)
+    await fill('#repeat-password', managerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Managerpasswort aendern')
+    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite nach Managerpasswortwechsel')
+    const navLabels = await evaluate(`[...document.querySelectorAll('nav a')].map((link) => link.textContent.trim())`)
+    await require(!navLabels.includes('Mandanten') && !navLabels.includes('Benutzer'), `Arbeitsbereiche fuer Manager sichtbar: ${navLabels.join(', ')}`)
+    return 'Erstpasswort geaendert; Navigation enthaelt weder Mandanten noch Benutzer'
+  })
+  await step('US-2.12 Managerzugriff auf Zuordnungsseite -> Keine Berechtigung', async () => {
+    await navigateDirect(`${baseUrl}${managerPagePath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Keine Berechtigung'`, 'Verweigerter Managerzugriff auf Zuordnungsseite')
+    await require(await evaluate(`location.pathname === ${JSON.stringify(managerPagePath)}`), `Managerroute hat unerwartete Adresse: ${await evaluate('location.pathname')}`)
+    await require(await evaluate(`document.body.innerText.includes('Keine Berechtigung')`), 'Berechtigungsfehler wird nicht angezeigt')
+    return await pageState()
+  })
+  await step('US-2.12 zurueck als Administrator -> Benutzerbereich', async () => {
+    await clickText('button', 'Abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login fuer Administrator wiederherstellen', 30000)
+    await fill('#username', 'security_admin')
+    await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Administrator anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin') && [...document.querySelectorAll('nav a')].some((link) => link.textContent.trim() === 'Benutzer')`, 'Administrator nach Managerpruefung angemeldet')
+    await clickText('nav a', 'Benutzer')
+    await waitExpression(`location.pathname === '/users' && document.querySelector('h1')?.textContent.trim() === 'Benutzer' && !!document.querySelector('table')`, 'Benutzerliste nach Managerpruefung')
+    loggedIn = true
+    return 'Administrator angemeldet; Benutzerliste als Fortsetzung'
   })
   await step('Doppelter Name -> verstaendliche Meldung', async () => {
     await clickText('a,button', 'Benutzer anlegen')

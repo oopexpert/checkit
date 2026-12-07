@@ -1,0 +1,180 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, resetApiClientForTests } from '../../api/client';
+import { fetchManagerCandidates, fetchManagers, assignManager } from '../../api/assignments';
+import { renderWithI18n } from '../../test/render';
+import { runAxe } from '../../test/axe';
+import { ManagersPage } from './ManagersPage';
+
+vi.mock('../../api/assignments', () => ({ fetchManagers: vi.fn(), fetchManagerCandidates: vi.fn(), assignManager: vi.fn() }));
+
+const managerList = (usernames: string[]) => ({ client: { name: 'Ähre & Co' }, managers: usernames.map((username) => ({ username })) });
+const candidates = { users: [{ username: 'berta' }, { username: 'anna' }] };
+
+function renderPage() {
+  const router = createMemoryRouter([{ path: '/clients/:client/managers', element: <ManagersPage /> }], {
+    initialEntries: ['/clients/%C3%84hre%20%26%20Co/managers'],
+  });
+  return { router, ...renderWithI18n(<RouterProvider router={router} />) };
+}
+
+async function selectUser(username = 'anna') {
+  const input = await screen.findByRole('combobox', { name: 'Benutzer' });
+  await userEvent.type(input, username);
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  expect(input).toHaveValue(username);
+  return input;
+}
+
+describe('ManagersPage', () => {
+  beforeEach(() => {
+    vi.mocked(fetchManagers).mockResolvedValue(managerList([]));
+    vi.mocked(fetchManagerCandidates).mockResolvedValue(candidates);
+  });
+  afterEach(() => { vi.resetAllMocks(); resetApiClientForTests(); });
+
+  it('zeigt Fokus, Titel, Leerzustand, Auswahl und keine technischen Angaben', async () => {
+    const { container } = renderPage();
+    const heading = await screen.findByRole('heading', { name: 'Manager von Ähre & Co' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(await screen.findByText('Dieser Mandant hat noch keinen Manager.')).toBeInTheDocument();
+    expect(screen.getByText('0 Manager')).toBeInTheDocument();
+    expect(screen.getByText('Wählen Sie oben einen Benutzer aus, um ihn als Manager zuzuordnen.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Manager zuordnen' })).toBeEnabled();
+    expect(document.title).toBe('Manager von Ähre & Co – CheckIt');
+    expect(container.textContent).not.toMatch(/security_admin|role|reader|leserolle|[0-9a-f]{8}-[0-9a-f]{4}/i);
+    expect(await runAxe(container)).toEqual([]);
+  });
+
+  it('zeigt deutsche Managerliste mit singularer und pluraler Bezugswortzählung', async () => {
+    vi.mocked(fetchManagers).mockResolvedValue(managerList(['Zora', 'anna']));
+    renderPage();
+    expect(await screen.findByText('2 Manager')).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((item) => item.textContent?.trim())).toEqual(['anna', 'Zora']);
+    vi.mocked(fetchManagers).mockResolvedValue(managerList(['anna']));
+    renderPage();
+    expect(await screen.findByText('1 Manager')).toBeInTheDocument();
+  });
+
+  it('verwendet fuer Dokumenttitel und Hauptueberschrift denselben kanonischen Mandantennamen', async () => {
+    vi.mocked(fetchManagers).mockResolvedValue({ client: { name: 'Kanonischer Name' }, managers: [] });
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Manager von Kanonischer Name' })).toBeInTheDocument();
+    expect(document.title).toBe('Manager von Kanonischer Name – CheckIt');
+  });
+
+  it('ordnet zu, kennzeichnet die neue Zeile, leert das Feld und behält dort den Fokus', async () => {
+    vi.mocked(fetchManagers).mockResolvedValueOnce(managerList([])).mockResolvedValueOnce(managerList(['anna']));
+    vi.mocked(assignManager).mockResolvedValue({ username: 'anna' });
+    renderPage();
+    const input = await selectUser();
+    await userEvent.click(screen.getByRole('button', { name: 'Manager zuordnen' }));
+    const newItem = await screen.findByText('Neu zugeordnet');
+    expect(newItem).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('anna wurde neu zugeordnet.');
+    await waitFor(() => expect(input).toHaveValue(''));
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('zeigt clientseitig Pflichtfehler am Feld mit Fokus und sendet nichts', async () => {
+    renderPage();
+    const input = await screen.findByRole('combobox', { name: 'Benutzer' });
+    await userEvent.click(screen.getByRole('button', { name: 'Manager zuordnen' }));
+    expect(await screen.findByText('Wählen Sie einen Benutzer aus.')).toBeInTheDocument();
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(assignManager).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [409, 'ADMINISTRATOR_CANNOT_MANAGE', 'Administrator und kann nicht als Manager'],
+    [409, 'ASSIGNMENT_ALREADY_EXISTS', 'bereits Manager dieses Mandanten'],
+    [422, 'USERNAME_UNKNOWN', 'Dieser Benutzer existiert nicht mehr'],
+  ])('zeigt Feldfehler %s %s und aktualisiert Zuordnungen bei Konflikt', async (status, code, message) => {
+    vi.mocked(assignManager).mockRejectedValue(new ApiError(status, code, [{ field: 'username', code }], 'request-1'));
+    renderPage();
+    const input = await selectUser();
+    await userEvent.click(screen.getByRole('button', { name: 'Manager zuordnen' }));
+    expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    if (code !== 'ADMINISTRATOR_CANNOT_MANAGE') await waitFor(() => expect(fetchManagers).toHaveBeenCalledTimes(2));
+  });
+
+  it.each(['ASSIGNMENT_INCOMPLETE', 'RIGHTS_SETUP_UNAVAILABLE'])('behält Auswahl bei %s, meldet Fehler am Auslöser und erlaubt Wiederholung', async (code) => {
+    vi.mocked(assignManager)
+      .mockRejectedValueOnce(new ApiError(503, code, [], 'request-down'))
+      .mockResolvedValueOnce({ username: 'anna' });
+    vi.mocked(fetchManagers).mockResolvedValueOnce(managerList([])).mockResolvedValueOnce(managerList(['anna'])).mockResolvedValueOnce(managerList(['anna']));
+    renderPage();
+    const input = await selectUser();
+    const button = screen.getByRole('button', { name: 'Manager zuordnen' });
+    await userEvent.click(button);
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveTextContent(code === 'ASSIGNMENT_INCOMPLETE'
+      ? 'Die Zuordnung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.'
+      : 'Die Rechteverwaltung ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.');
+    expect(input).toHaveValue('anna');
+    expect(screen.queryByText('Neu zugeordnet')).not.toBeInTheDocument();
+    await waitFor(() => expect(fetchManagers).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(button).toHaveFocus());
+    await userEvent.click(button);
+    expect(await screen.findByText('Neu zugeordnet')).toBeInTheDocument();
+  });
+
+  it('behält nach ASSIGNMENT_INCOMPLETE die Auswahl trotz aktualisierter Kandidatenliste und wiederholt denselben Request', async () => {
+    vi.mocked(assignManager)
+      .mockRejectedValueOnce(new ApiError(503, 'ASSIGNMENT_INCOMPLETE', [], 'request-down'))
+      .mockResolvedValueOnce({ username: 'anna' });
+    vi.mocked(fetchManagers).mockResolvedValueOnce(managerList([])).mockResolvedValueOnce(managerList([])).mockResolvedValueOnce(managerList(['anna']));
+    vi.mocked(fetchManagerCandidates).mockResolvedValueOnce(candidates).mockResolvedValueOnce({ users: [{ username: 'berta' }] }).mockResolvedValueOnce({ users: [{ username: 'berta' }] });
+    renderPage();
+    const input = await selectUser();
+    const submit = screen.getByRole('button', { name: 'Manager zuordnen' });
+    await userEvent.click(submit);
+    await screen.findByRole('alert');
+    await waitFor(() => expect(fetchManagerCandidates).toHaveBeenCalledTimes(2));
+    expect(input).toHaveValue('anna');
+    await userEvent.click(input);
+    expect(screen.queryByRole('option', { name: 'anna' })).not.toBeInTheDocument();
+    expect(input).toHaveValue('anna');
+    await userEvent.tab();
+    await userEvent.click(submit);
+    expect(assignManager).toHaveBeenNthCalledWith(1, 'Ähre & Co', 'anna');
+    expect(assignManager).toHaveBeenNthCalledWith(2, 'Ähre & Co', 'anna');
+    expect(await screen.findByText('Neu zugeordnet')).toBeInTheDocument();
+  });
+
+  it('verhindert eine doppelte Anfrage bei Doppelklick', async () => {
+    let resolveAssignment!: (value: { username: string }) => void;
+    vi.mocked(assignManager).mockReturnValue(new Promise((resolve) => { resolveAssignment = resolve; }));
+    vi.mocked(fetchManagers).mockResolvedValueOnce(managerList([])).mockResolvedValueOnce(managerList(['anna']));
+    renderPage();
+    await selectUser();
+    const button = screen.getByRole('button', { name: 'Manager zuordnen' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(assignManager).toHaveBeenCalledTimes(1);
+    await act(async () => { resolveAssignment({ username: 'anna' }); });
+    expect(await screen.findByText('Neu zugeordnet')).toBeInTheDocument();
+  });
+
+  it('zeigt den Rückweg bei CLIENT_NOT_FOUND', async () => {
+    vi.mocked(fetchManagers).mockRejectedValue(new ApiError(404, 'CLIENT_NOT_FOUND'));
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zur Mandantenliste' })).toHaveAttribute('href', '/clients');
+  });
+
+  it('zeigt bei Ladefehlern eine Wiederholung', async () => {
+    vi.mocked(fetchManagers).mockRejectedValueOnce(new Error('private data'));
+    renderPage();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByText('0 Manager')).toBeInTheDocument();
+  });
+});

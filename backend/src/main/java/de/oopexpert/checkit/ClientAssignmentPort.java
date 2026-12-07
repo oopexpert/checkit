@@ -1,0 +1,30 @@
+package de.oopexpert.checkit;
+
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.util.List;
+import java.util.Set;
+import java.util.Collection;
+
+@Injectable(profiles = "port")
+public class ClientAssignmentPort {
+    public ClientAssignmentPort() { }
+
+    public List<String> listUsernames() { throw new UnsupportedOperationException(); }
+    public boolean userExists(String username) { throw new UnsupportedOperationException(); }
+    public Set<String> administrators() { throw new UnsupportedOperationException(); }
+    public List<String> managers(long clientId) { throw new UnsupportedOperationException(); }
+    public List<String> inspectRightHolders(long clientId) { throw new UnsupportedOperationException(); }
+    public de.oopexpert.checkit.domain.AssignmentChange assignManager(long clientId, String username) {
+        throw new UnsupportedOperationException();
+    }
+    public de.oopexpert.checkit.domain.AssignmentChange revokeManager(long clientId, String username) {
+        throw new UnsupportedOperationException();
+    }
+    public de.oopexpert.checkit.domain.AssignmentChange assignInspector(long clientId, String username) {
+        throw new UnsupportedOperationException();
+    }
+    public de.oopexpert.checkit.domain.AssignmentChange revokeInspector(long clientId, String username) {
+        throw new UnsupportedOperationException();
+    }
+    public void reconcileReaders(Collection<String> usernames) { throw new UnsupportedOperationException(); }
+}

@@ -41,7 +41,10 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     const code = Object.values(sources).join('\n');
     const unused = flatten(de)
       .filter((key) => !key.startsWith('status.state.'))
-      .filter((key) => !code.includes(`'${key}'`));
+      .filter((key) => {
+        const escapedKey = key.replaceAll('.', '\\.');
+        return !new RegExp(`(?:'|"|\x60)${escapedKey}(?:'|"|\x60)`).test(code);
+      });
     expect(unused).toEqual([]);
     expect(code).toContain('`status.state.${');
   });

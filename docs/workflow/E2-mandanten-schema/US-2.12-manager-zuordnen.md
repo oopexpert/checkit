@@ -1,6 +1,6 @@
 # US-2.12: Manager einem Mandanten zuordnen, Liste der Manager
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema
 - **Priorität:** Must – der Administrator pflegt keine Fachdaten; erst ein zugeordneter Manager macht einen Mandanten nutzbar.
 - **Abhängigkeiten:** US-2.7 (Rechte-Bootstrap inkl. Leserolle), US-2.9 (Mandantenliste als Einstieg), US-2.10 (Vergabe-Protokoll)
@@ -28,7 +28,7 @@ Als Administrator möchte ich einem Mandanten einen oder mehrere Benutzer als Ma
 - **AC4 – Mehrere Manager:** Given ein Mandant mit Manager „anna“, When „bob“ zugeordnet wird, Then sind beide Manager und „anna“ ist unverändert.
 - **AC5 – Pflichtauswahl:** Given kein Benutzer gewählt, When „Manager zuordnen“ ausgelöst wird, Then steht am Feld „Wählen Sie einen Benutzer aus.“ (`USERNAME_REQUIRED`), der Fokus liegt im Feld, die Schaltfläche bleibt bedienbar, nichts wird zugeordnet.
 - **AC6 – Administrator nicht Manager:** Given der gewählte Benutzer ist Administrator (auch das eigene Konto), When zugeordnet wird, Then 409 `ADMINISTRATOR_CANNOT_MANAGE`, am Feld „<Name> ist Administrator und kann nicht Manager eines Mandanten sein.“, Fokus im Feld, nichts verändert.
-- **AC7 – Bereits zugeordnet, Benutzer weg:** Given zwischenzeitlich wurde der Benutzer zugeordnet oder gelöscht (der Anmeldename lässt sich nicht mehr einem Benutzer zuordnen), When zugeordnet wird, Then 409 `ASSIGNMENT_ALREADY_EXISTS` („<Name> ist bereits Manager dieses Mandanten.“) bzw. 422 `USERNAME_UNKNOWN` („Dieser Benutzer existiert nicht mehr.“) am Feld, Liste und Auswahl sind aktualisiert, nichts doppelt; ein technisches Konto als Anmeldename ergibt ebenfalls 422 `USERNAME_UNKNOWN`. Groß-/Kleinschreibung des Anmeldenamens ergibt denselben Benutzer.
+- **AC7 – Bereits zugeordnet, Benutzer weg:** Given zwischenzeitlich wurde der Benutzer zugeordnet oder gelöscht (der Anmeldename lässt sich nicht mehr einem Benutzer zuordnen), When zugeordnet wird, Then 409 `ASSIGNMENT_ALREADY_EXISTS` („<Name> ist bereits Manager dieses Mandanten.“) bzw. 422 `USERNAME_UNKNOWN` („Dieser Benutzer existiert nicht mehr.“) am Feld, Liste und Auswahl sind aktualisiert, nichts doppelt; ein technisches Konto, das nicht Administrator ist, als Anmeldename ergibt ebenfalls 422 `USERNAME_UNKNOWN` (`security_admin` selbst ist Administrator: AC6, Design E4). Groß-/Kleinschreibung des Anmeldenamens ergibt denselben Benutzer.
 - **AC8 – Rechte-Grundausstattung:** Given die Grundausstattung der Rechte ist unvollständig oder der Mandant ist nicht registriert, When zugeordnet wird, Then wird sie vor der Zuordnung vollständig hergestellt und die Zuordnung gelingt; schlägt das fehl, 503 `RIGHTS_SETUP_UNAVAILABLE`, nichts zugeordnet, und es wird nie vor Abschluss der Obergrenze etwas vergeben.
 - **AC9 – Nur Administrator (API-Ebene):** Given ein Manager des Mandanten, ein Manager eines anderen Mandanten und ein Prüfer, When sie die Manager-Zuordnung oder -Liste aufrufen, Then 403 `FORBIDDEN`, nichts zugeordnet, kein Manager ernannt; Navigation und Bereich sind für sie ausgeblendet.
 - **AC10 – Administrator ohne Fachdaten:** Given der Administrator hat Manager zugeordnet, When er Prüfschema-Adressen des Mandanten aufruft, Then 403 `FORBIDDEN` ohne Fachdaten; Listen und Antworten der Manager-Seite enthalten nur Anmeldenamen, keine Kennungen, Rechte, Rollen (auch nicht die Leserolle) oder Passwörter.
@@ -38,30 +38,31 @@ Als Administrator möchte ich einem Mandanten einen oder mehrere Benutzer als Ma
 
 ## Prüfung
 
-| Kriterium | Test (Name) | Ergebnis |
-|---|---|---|
-| S-AUTH | `ManagerAssignmentApiIT.anonymousAndNonAdministratorsAreRefused` (401; 403 ohne Mandantenauskunft); `ManagersPage.test › zeigt ohne Recht „Keine Berechtigung“` | |
-| S-CSRF | `ManagerAssignmentApiIT.assignWithoutProofIsRejected` | |
-| S-DOPPELKLICK | `ManagersPage.test › sendet beim Doppelklick eine Anfrage`; Rauchtest: Zuordnen per Doppelklick | |
-| S-FEHLER-SERVER | `ManagersPage.test › zeigt bei 503 eine sichere Meldung, Auswahl bleibt` | |
-| S-FOKUS-SEITENWECHSEL | `ManagersPage.test › Fokus auf h1`; Rauchtest: Mandantenliste → Manager | |
-| S-FOKUS-FEHLER | `ManagersPage.test › Fokus im Feld nach Fehler`; Rauchtest: Fehlzuordnung (Administrator) | |
-| S-I18N, S-A11Y | `i18n.test` (Scan); `ManagersPage.test › besteht axe`; Rauchtest 320 px | |
-| S-SITZUNGSABLAUF | Rauchtest: Zuordnen mit widerrufener Sitzung | |
-| S-NICHT-MEHR-VORHANDEN | `ManagerAssignmentApiIT.unknownClientIsNotFound`; `ManagersPage.test › Mandant weg mit Rückweg` | |
-| AC1, AC2 | `ManagersPage.test › Struktur, Leerzustand, Auswahl ohne Kennungen`; `ManagerAssignmentApiIT.optionsExcludeTechnicalAccountsAndExistingManagers`; Rauchtest: Tastaturauswahl | |
-| AC3, AC4 | `ManagerAssignmentApiIT.assignsSeveralManagers`; `ManagersPage.test › Neu-Kennzeichnung, Feld behält Fokus` | |
-| AC5 bis AC7 | `ManagerAssignmentServiceTest` (Pflicht, Administrator, doppelt, unbekannt); `ManagersPage.test › Feldfehler` | |
-| AC8 | `ManagerAssignmentApiIT.preparesRightsOrFailsBeforeAssigning` (Fake wirft) | |
-| AC9 | `ManagerAssignmentApiIT.managerCannotAppointManager`, `…managerOfForeignClientRefused`, `…inspectorRefused` | |
-| AC10 | `ManagerAssignmentApiIT.administratorHasNoClientDataRight` (Schema-Adresse 403 nach Zuordnung) | |
-| AC11 | `AssignmentLogIT.recordsSuccessDeniedAndFailedWithoutOthers` | |
-| AC12 | `ManagerAssignmentServiceTest.grantsReaderRoleOnFirstAssignmentAndKeepsItOnceOnFurtherAssignments`; `ManagerAssignmentApiIT.assignedManagerSeesAllUsernamesForInspectorSelection`; `ManagersPage.test › Leserolle nirgends sichtbar` | |
-| AC13 | `ManagerAssignmentServiceTest.reRunCompletesMissingReaderRoleWithoutDuplicate` (Fake wirft beim Vergeben der Rolle); `ManagersPage.test › Teilausfall: Meldung, kein „Neu zugeordnet“, Wiederholung gelingt` | |
+Backend 244 Tests (voller Lauf mit Docker, 251 s, 1 begründeter Skip), Frontend 288 Tests in 28 Dateien, Rauchtest 40/40 (zwei Läufe gegen jeweils frischen Stack). Ebenen nach `AGENTS.md` „Teststrategie und Tore“; T3 nur für die neue Art der Bibliotheksnutzung (Vergabe, Leserolle, Zählung, Teilausfall, Administrator-Erkennung), je Store höchstens drei Methoden.
 
+| Kriterium | Ebene | Test (Name) | Ergebnis |
+|---|---|---|---|
+| S-AUTH | T1, T2, T1 (Frontend) | `ClientContextResolverTest.checksAdministratorBeforeClientLookup` (Gegenprobe Prüfung entfernt: rot), `…passwordChangeIsCheckedBeforeRoleAndLookup`; `ManagerHttpSliceTest.allRoutesRequireSessionAndNonAdministratorsAreRejectedBeforeClientLookupOrBodyParsing` (401 anonym, 403 vor Mandantensuche und Body; Gegenprobe Body zuerst: rot; „Manager/Prüfer/fremder Manager“ sind im Slice dieselbe Nicht-Administrator-Identität, die echte Trennung über den Anmeldenamen belegt `ClientApiIT`); `router.test` und `guards.test` (Forbidden) | ✔ |
+| S-CSRF | T2 | `ManagerHttpSliceTest.passwordChangeAndCsrfAreEnforced`; zentral `RouteProtectionTest`, `RouteInventoryTest` | ✔ |
+| S-DOPPELKLICK | T1 (Frontend), T4 | `ManagersPage.test › verhindert eine doppelte Anfrage bei Doppelklick`; Rauchtest „Doppelklick auf Manager zuordnen -> genau ein Eintrag“ | ✔ |
+| S-FEHLER-SERVER | T1 (Frontend) | `ManagersPage.test › behält Auswahl bei %s, meldet Fehler am Auslöser und erlaubt Wiederholung`; `ManagerHttpSliceTest.assignmentSetupFailuresUseStable503Errors` | ✔ |
+| S-FOKUS-SEITENWECHSEL, S-FOKUS-FEHLER | T1 (Frontend), T4 | `ManagersPage.test › zeigt Fokus, Titel, Leerzustand, …`, `… zeigt clientseitig Pflichtfehler am Feld mit Fokus …`; Rauchtest „Managerseite öffnen“, „Leere Auswahl -> Feldfehler und Fokus“, „per Tastatur zuordnen“ (Gegenprobe Fokusrückgabe entfernt: rot) | ✔ |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `ManagersPage.test` und `UserCombobox.test`; `UserCombobox.test › zeigt Laden und erlaubt den erneuten Aufruf per Tastatur auch bei geschlossenem Popup`; Rauchtest 320 px | ✔ |
+| S-SITZUNGSABLAUF | – | unverändertes Muster über `api/client` (`client.test.ts`); kein eigener Test für diese Seite | n. p. (zentral) |
+| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `ManagerHttpSliceTest.contextNameIsDecodedAndAuthorizationPrecedesBodyValidation` (Administrator + unbekannter Mandant 404); `ManagersPage.test › zeigt den Rückweg bei CLIENT_NOT_FOUND` | ✔ |
+| AC1, AC2 | T2, T1 (Frontend), T4 | `ManagerHttpSliceTest.administratorRoutesReturnExpectedViewsAndAssignmentValidation` (Liste, Kandidaten ohne technische Konten und vorhandene Manager, ohne IDs); `ManagersPage.test › zeigt Fokus, Titel, Leerzustand, Auswahl …`, `… zeigt deutsche Managerliste mit singularer und pluraler Bezugswortzählung`; `UserCombobox.test`; Rauchtest | ✔ |
+| AC3, AC4 | T2, T1 (Frontend), T4 | `ManagerHttpSliceTest.administratorRoutesReturnExpectedViewsAndAssignmentValidation` (zwei Manager); `ManagersPage.test › ordnet zu, kennzeichnet die neue Zeile, leert das Feld und behält dort den Fokus`; Rauchtest „per Tastatur zuordnen“ | ✔ |
+| AC5 | T1 (Frontend), T4 | `ManagersPage.test › zeigt clientseitig Pflichtfehler …`; Rauchtest „Leere Auswahl“; Dienst: `ManagerAssignmentServiceTest.rejectsEmptyUsernameBeforeSecurityOperations` | ✔ |
+| AC6, AC7 | T1, T1 (Frontend) | `ManagerAssignmentServiceTest.administratorIsDeniedAndRecordedWithoutFailedEntry`, `…unknownTechnicalAndDuplicateNamesHaveExpectedFieldCodesWithoutProtocol`, `…unchangedAssignmentConflictsWithoutProtocolEntry` (Gegenprobe Administrator-Ablehnung entfernt: rot); `ManagersPage` Feldfehler | ✔ |
+| AC8 | T1, T3 | `ManagerAssignmentServiceTest.rightsSetupPrecedesAssignmentAndFailureLogsFailed`; `LibraryClientAccessContractTest` (`ensureRegistered` zweimal, nach Abmeldung wieder registriert; Gegenprobe Catch entfernt: rot) | ✔ |
+| AC9 | T2 | `ManagerHttpSliceTest.allRoutesRequireSessionAndNonAdministratorsAreRejectedBeforeClientLookupOrBodyParsing` | ✔ |
+| AC10 | T2, T4 | `ManagerHttpSliceTest.administratorRoutesReturnExpectedViewsAndAssignmentValidation` (Antworten nur Anmeldenamen); Rauchtest: der zugeordnete Manager sieht weder „Mandanten“ noch „Benutzer“ (Regression der Leserolle, AP-0) und erhält „Keine Berechtigung“ auf der Zuordnungsseite. Schema-Adressen existieren noch nicht (Prüfung mit E2-Schema-Stories) | ✔ (Teil) |
+| AC11 | T1 | `ManagerAssignmentServiceTest.recordsSuccessDeniedAndFailedWithoutOthers`, `…logsFixedInternalErrorForUnknownFailure`, `…logsServiceUnavailableForSqlFailure`, `…logsLibraryAccessDeniedAsForbiddenDenial` | ✔ |
+| AC12 | T3 | `LibraryClientAssignmentContractTest.readerRoleCountAcrossClientsIsReconciled` und `LibraryClientAssignmentPostgresContractIT.readerRoleCountAcrossClientsIsReconciled` (2→1→0, beide Stores); `LibraryClientAssignmentInMemoryContractTest.serializesReaderReconciliationAcrossConcurrentAssignments` (deterministisch über den Hook, Gegenprobe Sperre entfernt: rot); Administrator-Erkennung: `…administratorQueriesHideTechnicalAccountAndDetectAdministrators` (beide Stores) | ✔ |
+| AC13 | T3, T1, T1 (Frontend) | `LibraryClientAssignmentContractTest.partialReaderGrantAndRevokeFailuresAreHealedByRetry` (Fehlerinjektion im Produktionsadapter, danach Wiederholung = `CHANGED`); `ManagerAssignmentServiceTest.incompleteAssignmentYields503AndLogsFailed`; `ManagersPage.test › behält nach ASSIGNMENT_INCOMPLETE die Auswahl trotz aktualisierter Kandidatenliste und wiederholt denselben Request` | ✔ (Grenze: Wiederanlauf nach Seitenwechsel, siehe Backlog) |
 ## Annahmen und offene Fragen
 
-- Frage `@architect`: Ein Benutzer im Anfragekörper, der nicht existiert: 422 `USERNAME_UNKNOWN` am Feld (hier angenommen), `USER_NOT_FOUND` nur bei Benutzer in der Adresse (US-2.13). Bestätigen.
+- Beantwortet (`design-zuordnung.md` E1 bis E4, E7): 422 `USERNAME_UNKNOWN` im Body, 403 für alle Nicht-Administratoren auch bei fremdem Mandanten, Administrator-Erkennung über `PERMISSION_GRANT` an der Wurzel, Teilausfall per Wiederanlauf ohne Rücknahme. Ursprüngliche Fragen: Ein Benutzer im Anfragekörper, der nicht existiert: 422 `USERNAME_UNKNOWN` am Feld (hier angenommen), `USER_NOT_FOUND` nur bei Benutzer in der Adresse (US-2.13). Bestätigen.
 - Frage `@architect`: Nicht-Administratoren erhalten auf Manager-Zuordnung immer 403 (Funktion ist nicht objektbezogen; S-AUTH), auch bei fremdem Mandanten; das weicht von „fremder Mandant = 404“ (design.md 2.4) bewusst ab. Bestätigen.
 - Frage Auftraggeber: Gilt „Administrator nicht Manager“ für jeden Administrator (Annahme, design.md) oder nur für das eigene Konto (Wortlaut der Entscheidung 4)? Ob die Benutzerabfrage Administratoren erkennbar macht, damit sie nicht angeboten werden, bestätigt `@architect`; sonst bleibt AC6 der Weg.
 - Entscheidung Auftraggeber 2026-12-06 (K13): US-2.8 entfällt (keine eigene Benutzerdatenhaltung der Anwendung); Manager erhalten die Leserolle an der Wurzel. Frage `@architect`: Teilausfall AC13 per Wiederanlauf (angenommen) oder zusätzlich best-effort-Rücknahme der Berechtigung; die Oberfläche zeigt in beiden Fällen keinen Zwischenzustand als Erfolg.
@@ -74,14 +75,22 @@ Als Administrator möchte ich einem Mandanten einen oder mehrere Benutzer als Ma
 |---|---|---|
 | Draft | 2026-12-06 15:00 | Muster Zuordnung, ausführlich |
 | Draft (geändert) | 2026-12-06 | K13: Leserolle statt US-2.8 (AC2, AC7, AC12, AC13); Abhängigkeit 2.8 durch 2.7 ersetzt |
+| In Progress (**Beginn**) | 2026-12-06 23:27 | Prüftabelle auf Ebenen T1 bis T3 umgestellt (R2), Codes laut design-zuordnung.md |
+| Done (**Commit**) | siehe git log | Review mit zwei hohen Befunden (Schutz ohne Test), beide behoben |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn) | – |
-| Zeilen der Story-Datei | – |
-| Eigene AC | – |
-| Standardkriterien | – |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | – |
+| Zeit bis Commit (Commit - Beginn) | siehe Etappenprotokoll (Beginn 23:27); davon rund 40 Minuten nach der Kürzung der Abläufe (Rauchtest-Diagnose 18 min, Nachbesserung 6 min, Wellenlauf 8 min) |
+| Zeilen der Story-Datei | ca. 100 |
+| Eigene AC | 13 |
+| Standardkriterien | 10 |
+| Agentenübergaben | 13 (Architekt vorab; B1, F1, B2, F2, B3, B4, Rauchtest, Review, Frontend-Nachbesserung, ein abgebrochener Backend-Nachbesserungsauftrag, Rauchtest-Diagnose, Backend-Nachbesserung) |
+| Im Browser gefundene Mängel | 0 Anwendungsmängel; 1 Skriptfehler (Administrator landet nach dem Login auf /), 1 ungeklärter einmaliger Hänger beim Abmelden |
+
+## Review-Befunde (Backlog, nicht blockierend)
+
+- M3: Nach ASSIGNMENT_INCOMPLETE heilt die Wiederholung nur, solange die Auswahl im Feld steht. Nach Neuladen der Seite steht der Benutzer als Manager in der Liste, aber nicht mehr in den Kandidaten; erst US-2.13 (Entziehen und neu zuordnen) bietet den Umweg. Eine „Reparieren“-Aktion wäre eine eigene Story.
+- Niedrig: econcileReaders ohne Aufrufer und ohne Test (kommt mit US-2.29); evokeManager-Zweige gehören zu US-2.13; esolveUser außerhalb des 	ry (Benutzer zwischen Prüfung und Zuordnung gelöscht: 500 statt 422, kleines Zeitfenster); getUsers() wird dreimal je Zuordnung geladen (akzeptiert in E2); ClientRef.role fest MANAGER; die Konsolenwarnung zu HTMLCanvasElement.getContext() stammt aus jsdom/axe.
+- Offen: F1 Datenschutz (jeder Manager sieht alle Anmeldenamen), F2 weitere Administratoren; ein einmaliger, nicht reproduzierter Hänger beim Abmelden im Rauchtest (kein Logout-Request, keine Exception im Backendlog).

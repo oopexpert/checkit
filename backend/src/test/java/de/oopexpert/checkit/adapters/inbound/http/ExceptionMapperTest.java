@@ -150,6 +150,14 @@ class ExceptionMapperTest {
         assertProblem(new de.oopexpert.checkit.domain.UserSelectionUnavailableException(), 503, "USER_SELECTION_UNAVAILABLE");
     }
 
+    @Test
+    void onlyEstablishedAlreadyExistsCodesUseTheValidationConflictShortcut() {
+        assertProblem(new de.oopexpert.checkit.domain.ValidationException(
+                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "ASSIGNMENT_ALREADY_EXISTS"))),
+                422, "VALIDATION_FAILED");
+        assertProblem(new de.oopexpert.checkit.domain.ClientAlreadyExistsException(), 409, "CLIENT_ALREADY_EXISTS");
+    }
+
     private static void assertProblem(Exception error, int expectedStatus, String expectedCode) {
         AtomicInteger status = new AtomicInteger();
         AtomicReference<String> body = new AtomicReference<>();

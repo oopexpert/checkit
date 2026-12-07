@@ -1,0 +1,231 @@
+package de.oopexpert.checkit.adapters.outbound.security;
+
+import de.oopexpert.checkit.AuthorityRefPort;
+import de.oopexpert.checkit.ClientAssignmentPort;
+import de.oopexpert.checkit.domain.AuthorityReference;
+import de.oopexpert.checkit.domain.AssignmentChange;
+import de.oopexpert.checkit.domain.AssignmentIncompleteException;
+import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
+import de.oopexpert.checkit.domain.Username;
+import de.oopexpert.oopdi.annotation.Injectable;
+import de.oopexpert.security.domain.model.SecurityAction;
+import de.oopexpert.security.domain.model.ids.AuthorityId;
+import de.oopexpert.security.domain.model.ids.AuthorityType;
+import de.oopexpert.security.domain.model.ids.SecuredObjectId;
+import de.oopexpert.security.ports.inbound.command.GrantPermissionCommand;
+import de.oopexpert.security.ports.inbound.view.UserView;
+import de.oopexpert.security.ports.inbound.view.PermissionView;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
+
+@Injectable(profiles = "prod")
+public class LibraryClientAssignment extends ClientAssignmentPort {
+    private static final String ADMIN_USERNAME = "security_admin";
+    private static final String MANAGE_REFERENCE = "RIGHT_MANAGE";
+    private static final String INSPECT_REFERENCE = "RIGHT_INSPECT";
+    private static final String MANAGER_REFERENCE = "ROLE_MANAGER";
+    private static final String READER_REFERENCE = "ROLE_USER_DIRECTORY_READER";
+    private static final String MANAGE_RIGHT_REFERENCE = "RIGHT_MANAGE";
+    private static final String CLIENT_TYPE = ClientSecuredObject.class.getName();
+    private static final Object ASSIGNMENT_LOCK = new Object();
+
+    private final LibrarySecurity security;
+    private final AuthorityRefPort references;
+    private final SecurityExceptionTranslator translator;
+
+    public LibraryClientAssignment(LibrarySecurity security, AuthorityRefPort references,
+            SecurityExceptionTranslator translator) {
+        this.security = security;
+        this.references = references;
+        this.translator = translator;
+    }
+
+    @Override
+    public List<String> listUsernames() {
+        return withTranslation(() -> {
+            List<String> visibleNames = security.useCase().getUsers().stream().map(UserView::name)
+                    .map(LibraryClientAssignment::normalize).distinct().toList();
+            if (!containsUsername(visibleNames, ADMIN_USERNAME)) {
+                throw new UserSelectionUnavailableException();
+            }
+            return visibleNames.stream().filter(name -> !name.equals(ADMIN_USERNAME))
+                    .distinct().toList();
+        });
+    }
+
+    @Override
+    public boolean userExists(String username) {
+        String normalized = normalize(username);
+        return withTranslation(() -> security.useCase().getUsers().stream()
+                .map(UserView::name).map(LibraryClientAssignment::normalize)
+                .anyMatch(normalized::equals));
+    }
+
+    @Override
+    public Set<String> administrators() {
+        return withTranslation(() -> Set.copyOf(security.useCase().getUsersWithAuthority(
+                right(SecurityAction.PERMISSION_GRANT.rightName()), security.rootTarget()).stream()
+                .map(UserView::name).map(LibraryClientAssignment::normalize).toList()));
+    }
+
+    @Override
+    public List<String> managers(long clientId) {
+        return usersWithRight(clientId, MANAGE_REFERENCE);
+    }
+
+    @Override
+    public List<String> inspectRightHolders(long clientId) {
+        return usersWithRight(clientId, INSPECT_REFERENCE);
+    }
+
+    @Override
+    public AssignmentChange assignManager(long clientId, String username) {
+        synchronized (ASSIGNMENT_LOCK) {
+            var user = resolveUser(username).orElseThrow(
+                    () -> new de.oopexpert.security.domain.model.exception.NotFoundException("User", username));
+            SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+            AuthorityId manager = referenceAuthority(MANAGER_REFERENCE);
+            boolean created;
+            try {
+                Optional<PermissionView> existing = security.useCase().getPermission(user.subjectId(), manager, target);
+                created = existing.isEmpty();
+                if (created) {
+                    security.useCase().grantPermission(new GrantPermissionCommand(user.subjectId(), manager, target));
+                }
+            } catch (RuntimeException failure) {
+                throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+            }
+            boolean repaired = reconcileAfterMainStep(user, "assign_reader");
+            return created || repaired ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+        }
+    }
+
+    @Override
+    public AssignmentChange revokeManager(long clientId, String username) {
+        synchronized (ASSIGNMENT_LOCK) {
+            Optional<UserView> user = resolveUser(username);
+            if (user.isEmpty()) return AssignmentChange.UNCHANGED;
+            Optional<PermissionView> permission;
+            try {
+                permission = security.useCase().getPermission(user.orElseThrow().subjectId(),
+                        referenceAuthority(MANAGER_REFERENCE), new SecuredObjectId(clientId, CLIENT_TYPE));
+            } catch (RuntimeException failure) {
+                throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+            }
+            if (permission.isEmpty()) {
+                return reconcile(user.orElseThrow()) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+            }
+            try {
+                security.useCase().revokePermission(permission.orElseThrow().id());
+            } catch (RuntimeException failure) {
+                throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+            }
+            reconcileAfterMainStep(user.orElseThrow(), "revoke_reader");
+            return AssignmentChange.CHANGED;
+        }
+    }
+
+    @Override
+    public void reconcileReaders(Collection<String> usernames) {
+        synchronized (ASSIGNMENT_LOCK) {
+            for (String username : usernames) {
+                resolveUser(username).ifPresent(this::reconcile);
+            }
+        }
+    }
+
+    private boolean reconcileAfterMainStep(UserView user, String operation) {
+        try {
+            return reconcile(user, operation);
+        } catch (RuntimeException failure) {
+            if (failure instanceof AssignmentIncompleteException incomplete) throw incomplete;
+            throw new AssignmentIncompleteException();
+        }
+    }
+
+    private boolean reconcile(UserView user) {
+        return reconcile(user, "reconcile");
+    }
+
+    private boolean reconcile(UserView user, String operation) {
+        var useCase = security.useCase();
+        int managerClientCount = useCase.getPermittedSecuredObjects(user.subjectId(),
+                referenceRight(MANAGE_RIGHT_REFERENCE), ClientSecuredObject.class).size();
+        AuthorityId reader = referenceAuthority(READER_REFERENCE);
+        SecuredObjectId root = security.rootTarget();
+        Optional<PermissionView> existing = useCase.getPermission(user.subjectId(), reader, root);
+        if (managerClientCount > 0 && existing.isEmpty()) {
+            assignmentStepCompleted(operation + "_before_reader_grant");
+            useCase.grantPermission(new GrantPermissionCommand(user.subjectId(), reader, root));
+            return true;
+        }
+        if (managerClientCount == 0 && existing.isPresent()) {
+            assignmentStepCompleted(operation + "_before_reader_revoke");
+            useCase.revokePermission(existing.orElseThrow().id());
+            return true;
+        }
+        return false;
+    }
+
+    protected void assignmentStepCompleted(String step) { }
+
+    private Optional<UserView> resolveUser(String username) {
+        String normalized = normalize(username);
+        return security.useCase().getUsers().stream()
+                .filter(user -> normalize(user.name()).equals(normalized)).findFirst();
+    }
+
+    private AuthorityId referenceAuthority(String symbolicName) {
+        AuthorityReference reference = references.findAll().get(symbolicName);
+        if (reference == null || !"ROLE".equals(reference.type())) {
+            throw new IllegalStateException("Required security authority reference is missing");
+        }
+        return new AuthorityId(AuthorityType.ROLE, reference.id());
+    }
+
+    private List<String> usersWithRight(long clientId, String symbolicName) {
+        return withTranslation(() -> security.useCase().getUsersWithAuthority(
+                referenceRight(symbolicName), new SecuredObjectId(clientId, ClientSecuredObject.class.getName()))
+                .stream().map(UserView::name).map(LibraryClientAssignment::normalize).distinct().toList(),
+                SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+    }
+
+    private AuthorityId referenceRight(String symbolicName) {
+        AuthorityReference reference = references.findAll().get(symbolicName);
+        if (reference == null || !"RIGHT".equals(reference.type())) {
+            throw new IllegalStateException("Required security authority reference is missing");
+        }
+        return new AuthorityId(AuthorityType.RIGHT, reference.id());
+    }
+
+    private AuthorityId right(String name) {
+        return security.useCase().getRights().stream().filter(right -> right.name().equals(name))
+                .map(view -> view.authorityId()).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Required security right is missing"));
+    }
+
+    private <T> T withTranslation(Supplier<T> operation) {
+        return withTranslation(operation, SecurityExceptionTranslator.Operation.NONE);
+    }
+
+    private <T> T withTranslation(Supplier<T> operation, SecurityExceptionTranslator.Operation context) {
+        try {
+            return operation.get();
+        } catch (UserSelectionUnavailableException unavailable) {
+            throw unavailable;
+        } catch (RuntimeException failure) {
+            throw translator.translate(failure, context);
+        }
+    }
+
+    private static boolean containsUsername(List<String> names, String username) {
+        return names.stream().anyMatch(username::equals);
+    }
+
+    private static String normalize(String username) {
+        return Username.normalize(username);
+    }
+}

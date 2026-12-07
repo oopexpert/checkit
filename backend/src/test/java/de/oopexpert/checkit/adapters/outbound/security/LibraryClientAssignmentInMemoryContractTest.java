@@ -1,0 +1,73 @@
+package de.oopexpert.checkit.adapters.outbound.security;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.Test;
+
+class LibraryClientAssignmentInMemoryContractTest extends LibraryClientAssignmentContractTest {
+    @Test
+    void serializesReaderReconciliationAcrossConcurrentAssignments() throws Exception {
+        admin(() -> createTestUser("target_lock"));
+        CountDownLatch firstAtReaderStep = new CountDownLatch(1);
+        CountDownLatch secondStarted = new CountDownLatch(1);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+        AtomicBoolean firstCallback = new AtomicBoolean(true);
+        onAssignmentStep(step -> {
+            if (!step.equals("assign_reader_before_reader_grant")) return;
+            if (!firstCallback.compareAndSet(true, false)) {
+                return;
+            }
+            firstAtReaderStep.countDown();
+            try {
+                if (!releaseFirst.await(5, TimeUnit.SECONDS)) throw new AssertionError("first assignment was not released");
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(interrupted);
+            }
+        });
+
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> first = workers.submit(() -> as(ADMIN, () -> assignments.assignManager(1, "target_lock")));
+            assertTrue(firstAtReaderStep.await(5, TimeUnit.SECONDS), "first assignment reached reader reconciliation");
+            Future<?> second = workers.submit(() -> {
+                secondStarted.countDown();
+                return as(ADMIN, () -> assignments.assignManager(2, "target_lock"));
+            });
+            assertTrue(secondStarted.await(5, TimeUnit.SECONDS), "second assignment started");
+
+            assertFalse(isCompleteWithin(second, 300, TimeUnit.MILLISECONDS),
+                    "second assignment must wait while reader reconciliation is locked");
+            releaseFirst.countDown();
+            first.get(5, TimeUnit.SECONDS);
+            second.get(5, TimeUnit.SECONDS);
+            admin(() -> {
+                assertTrue(assignments.managers(1).contains("target_lock"));
+                assertTrue(assignments.managers(2).contains("target_lock"));
+                assertEquals(1, readerPermissionCount("target_lock"));
+            });
+        } finally {
+            releaseFirst.countDown();
+            workers.shutdownNow();
+            onAssignmentStep(step -> { });
+        }
+    }
+
+    private static boolean isCompleteWithin(Future<?> future, long timeout, TimeUnit unit) throws Exception {
+        try {
+            future.get(timeout, unit);
+            return true;
+        } catch (java.util.concurrent.TimeoutException stillWaiting) {
+            return false;
+        }
+    }
+}

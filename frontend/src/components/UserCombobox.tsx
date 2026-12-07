@@ -1,0 +1,138 @@
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
+
+export type UserComboboxState = 'loading' | 'ready' | 'error';
+
+export interface UserComboboxProps {
+  label: string;
+  hint?: string;
+  error?: string;
+  options: readonly string[];
+  state: UserComboboxState;
+  value: string;
+  onChange: (value: string) => void;
+  retry: () => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  resetKey?: number;
+}
+
+export function UserCombobox({ label, hint, error, options, state, value, onChange, retry, inputRef: externalInputRef, resetKey = 0 }: UserComboboxProps) {
+  const { t } = useTranslation();
+  const accessibleLabel = label || t('managers.user');
+  const id = useId();
+  const inputId = `${id}-input`;
+  const listId = `${id}-listbox`;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const internalInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? internalInputRef;
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const filteredOptions = useMemo(() => {
+    const filter = query.trim().toLocaleLowerCase();
+    return options.filter((option) => option.toLocaleLowerCase().includes(filter));
+  }, [options, query]);
+
+  useEffect(() => {
+    setQuery('');
+    setActiveIndex(-1);
+    setOpen(false);
+  }, [resetKey]);
+
+  const choose = (option: string) => {
+    onChange(option);
+    setQuery(option);
+    setActiveIndex(-1);
+    setOpen(false);
+    inputRef.current?.focus();
+  };
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setQuery(event.target.value);
+    setActiveIndex(-1);
+    setOpen(true);
+    if (value) onChange('');
+  };
+
+  const handleFocus = () => {
+    setQuery(value);
+    setOpen(true);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
+      setOpen(false);
+      setActiveIndex(-1);
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setOpen(true);
+      if (filteredOptions.length) {
+        setActiveIndex((index) => event.key === 'ArrowDown'
+          ? (index + 1) % filteredOptions.length
+          : (index <= 0 ? filteredOptions.length - 1 : index - 1));
+      }
+      return;
+    }
+    if (event.key === 'Home' || event.key === 'End') {
+      if (open && filteredOptions.length) {
+        event.preventDefault();
+        setActiveIndex(event.key === 'Home' ? 0 : filteredOptions.length - 1);
+      }
+      return;
+    }
+    if (event.key === 'Enter' && open && activeIndex >= 0 && filteredOptions[activeIndex]) {
+      event.preventDefault();
+      choose(filteredOptions[activeIndex]);
+    }
+  };
+
+  const displayedValue = open ? query : value;
+  const activeOptionId = activeIndex >= 0 && open ? `${id}-option-${activeIndex}` : undefined;
+
+  return <div className="form-field user-combobox">
+    <label htmlFor={inputId}>{accessibleLabel}</label>
+    {hint && <p className="form-hint" id={hintId}>{hint}</p>}
+    <input
+      ref={inputRef}
+      id={inputId}
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded={open}
+      aria-controls={listId}
+      aria-activedescendant={activeOptionId}
+      aria-invalid={Boolean(error)}
+      aria-describedby={[hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined}
+      value={displayedValue}
+      onChange={handleChange}
+      onFocus={handleFocus}
+      onKeyDown={handleKeyDown}
+      onBlur={() => { setOpen(false); setActiveIndex(-1); }}
+      autoComplete="off"
+    />
+    {error && <p className="field-error" id={errorId}>{error}</p>}
+    <div className="user-combobox__popup" hidden={!open}>
+      {state === 'loading' && <p role="status">{t('assignment.loading')}</p>}
+      <ul className="user-combobox__options" id={listId} role="listbox" aria-label={t('assignment.listLabel')}>
+        {state === 'ready' && filteredOptions.map((option, index) => <li
+          key={option}
+          id={`${id}-option-${index}`}
+          role="option"
+          aria-selected={value === option}
+          className={index === activeIndex ? 'user-combobox__option is-active' : 'user-combobox__option'}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => choose(option)}
+        >{option}</li>)}
+      </ul>
+      {state === 'ready' && filteredOptions.length === 0 && <p role="status">{t('assignment.noMatchingUsers')}</p>}
+    </div>
+    {state === 'error' && <>
+      <p role="alert">{t('errors.action.GENERIC')}</p>
+      <button className="button button--secondary" type="button" onClick={retry}>
+        {t('assignment.retry')}
+      </button>
+    </>}
+  </div>;
+}

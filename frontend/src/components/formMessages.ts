@@ -4,6 +4,7 @@ import type { ApiError } from '../api/client';
 export interface FieldMessageConfig {
   fallbackKey: string;
   overrides?: Record<string, string>;
+  params?: Record<string, string | number>;
 }
 
 export interface MappedFieldErrors {
@@ -19,6 +20,7 @@ const apiMessageKeys: Record<string, string> = {
   CLIENT_NOT_FOUND: 'clients.notFound',
   VERSION_CONFLICT: 'clients.versionConflict',
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
+  ASSIGNMENT_INCOMPLETE: 'assignment.errors.incomplete',
 };
 
 const fieldMessageKeys: Record<string, string> = {
@@ -34,6 +36,9 @@ const fieldMessageKeys: Record<string, string> = {
   USERNAME_INVALID_CHARS: 'users.errors.usernameInvalid',
   USERNAME_RESERVED: 'users.errors.usernameReserved',
   USERNAME_TAKEN: 'users.errors.usernameTaken',
+  USERNAME_UNKNOWN: 'assignment.errors.usernameUnknown',
+  ASSIGNMENT_ALREADY_EXISTS: 'assignment.errors.alreadyExists',
+  ADMINISTRATOR_CANNOT_MANAGE: 'assignment.errors.administratorCannotManage',
   NAME_REQUIRED: 'clients.errors.nameRequired',
   NAME_TOO_LONG: 'clients.errors.nameTooLong',
   NAME_INVALID: 'clients.errors.nameInvalid',
@@ -71,7 +76,13 @@ export function mapApiFieldErrors(
       hasUnknownField = true;
       continue;
     }
-    errors[fieldError.field] = fieldErrorMessage(fieldError.code, fieldError.params, t, config.fallbackKey, config.overrides);
+    errors[fieldError.field] = fieldErrorMessage(
+      fieldError.code,
+      { ...fieldError.params, ...config.params },
+      t,
+      config.fallbackKey,
+      config.overrides,
+    );
   }
 
   return { errors, hasUnknownField };

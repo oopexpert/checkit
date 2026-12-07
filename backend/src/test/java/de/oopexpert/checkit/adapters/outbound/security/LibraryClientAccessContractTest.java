@@ -65,6 +65,7 @@ abstract class LibraryClientAccessContractTest {
     private LibraryClientAccess clientAccess;
     private AuthorityRefPort authorityRefPort;
     private ClientAccessService service;
+    protected LibraryClientAssignment assignments;
     private final Map<String, UserId> users = new LinkedHashMap<>();
     private AuthorityId inspectRight;
     private AuthorityId manageRight;
@@ -108,6 +109,21 @@ abstract class LibraryClientAccessContractTest {
 
     protected boolean supportsRestart() { return false; }
 
+    protected LibraryClientAssignment createClientAssignment(LibrarySecurity library, AuthorityRefPort refs) {
+        return new LibraryClientAssignment(library, refs, new SecurityExceptionTranslator());
+    }
+
+    private String failAssignmentStep;
+
+    protected void failNextAssignmentStep(String step) { failAssignmentStep = step; }
+
+    protected void assignmentStepCompleted(String step) {
+        if (step.equals(failAssignmentStep)) {
+            failAssignmentStep = null;
+            throw new IllegalStateException("injected assignment checkpoint failure");
+        }
+    }
+
     private String failStep;
 
     private boolean elevated;
@@ -140,6 +156,7 @@ abstract class LibraryClientAccessContractTest {
         security = librarySecurity.useCase();
         root = librarySecurity.rootTarget();
         clientAccess = createClientAccess(librarySecurity, authorityRefPort);
+        assignments = createClientAssignment(librarySecurity, authorityRefPort);
         service = new ClientAccessService(new de.oopexpert.checkit.AuthenticationPort() {
             @Override public de.oopexpert.checkit.domain.AuthenticatedUser currentUser() {
                 return new de.oopexpert.checkit.domain.AuthenticatedUser(elevated ? ADMIN : "manager_a", false, elevated, elevated);
@@ -566,11 +583,28 @@ abstract class LibraryClientAccessContractTest {
     }
 
     protected final SecurityUseCase currentSecurity() { return security; }
+    protected final SecurityUseCase currentAdminSecurity() { return security; }
 
     protected final LibrarySecurity currentLibrarySecurity() { return librarySecurity; }
 
+    @Test
+    void ensureRegisteredIsIdempotentAndRepairsUnregisteredClient() {
+        admin(() -> {
+            clientAccess.ensureRegistered(1);
+            clientAccess.ensureRegistered(1);
+            clientAccess.unregisterClient(1);
+            clientAccess.ensureRegistered(1);
 
-    private void grant(String username, AuthorityId authority, SecuredObjectId target) {
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.assignManager(1, "target"));
+            assertEquals(List.of("target"), assignments.managers(1));
+            assertTrue(security.hasPermission(SubjectId.of(users.get("target")), manageRight, client(1)),
+                    "Administrator can observe the manager grant after client re-registration");
+        });
+    }
+
+
+    protected void grant(String username, AuthorityId authority, SecuredObjectId target) {
         security.grantPermission(new GrantPermissionCommand(SubjectId.of(users.get(username)), authority, target));
     }
 
@@ -584,11 +618,11 @@ abstract class LibraryClientAccessContractTest {
 
     private void login(String username) { security.login(new LoginCommand(username, username.equals(ADMIN) ? PASSWORD : USER_PASSWORD)); }
 
-    private void admin(Runnable action) { as(ADMIN, () -> { action.run(); return null; }); }
+    protected void admin(Runnable action) { as(ADMIN, () -> { action.run(); return null; }); }
 
     private <T> T adminGet(Supplier<T> action) { return as(ADMIN, action); }
 
-    private <T> T as(String username, Supplier<T> action) {
+    protected <T> T as(String username, Supplier<T> action) {
         login(username);
         try {
             return action.get();

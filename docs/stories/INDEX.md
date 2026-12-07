@@ -26,7 +26,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-2.9 | Mandant anlegen und auflisten (Muster Pflegeseite) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.9](../workflow/E2-mandanten-schema/US-2.9-mandant-anlegen-liste.md) |
 | US-2.10 | Vergabe-Protokoll (Zuordnung, Entzug, Ablehnung) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.10](../workflow/E2-mandanten-schema/US-2.10-vergabe-protokoll.md) |
 | US-2.11 | Mandant umbenennen | E2 Mandanten & Schema-Stammdaten | Done | [US-2.11](../workflow/E2-mandanten-schema/US-2.11-mandant-umbenennen.md) |
-| US-2.12 | Manager einem Mandanten zuordnen, Liste der Manager | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.12](../workflow/E2-mandanten-schema/US-2.12-manager-zuordnen.md) |
+| US-2.12 | Manager einem Mandanten zuordnen, Liste der Manager | E2 Mandanten & Schema-Stammdaten | Done | [US-2.12](../workflow/E2-mandanten-schema/US-2.12-manager-zuordnen.md) |
 | US-2.13 | Manager entziehen | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.13](../workflow/E2-mandanten-schema/US-2.13-manager-entziehen.md) |
 | US-2.14 | Meine Mandanten und Mandantenkontext | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.14](../workflow/E2-mandanten-schema/US-2.14-meine-mandanten.md) |
 | US-2.15 | Prüfer zuordnen, Liste der Prüfer | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.15](../workflow/E2-mandanten-schema/US-2.15-pruefer-zuordnen.md) |

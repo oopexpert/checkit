@@ -192,9 +192,11 @@ class ClientServiceTest {
     }
 
     private static ClientService service(AuthenticatedUser user, ClientAccessPort access, ClientRepositoryPort repository) {
-        return new ClientService(new AuthenticationPort() {
+        var authentication = new de.oopexpert.checkit.AuthenticationPort() {
             @Override public AuthenticatedUser currentUser() { return user; }
-        }, access, repository);
+        };
+        return new ClientService(authentication, access, repository,
+                new ClientContextResolver(authentication, repository));
     }
 
     private static AuthenticatedUser admin() { return new AuthenticatedUser("security_admin", false, true, true); }

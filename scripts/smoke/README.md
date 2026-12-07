@@ -89,6 +89,21 @@ Gegenproben fuer die Erweiterung laufen in einer Repo-Kopie nach den obigen Rege
 
 Nach jeder Variante frisch bauen und starten; fuer die Probe-Ports sind `CHECKIT_DB_PORT=57440`, `CHECKIT_BACKEND_PORT=38080`, `CHECKIT_FRONTEND_PORT=38081` und `CHECKIT_ALLOWED_ORIGINS=http://localhost:38081,http://127.0.0.1:38081` zu setzen. Anschliessend ausschliesslich Probe-Ressourcen mit `docker compose -p checkitprobe down -v --rmi local` entfernen und die Temp-Kopie loeschen. Der direkte API-Konfliktaufbau deckt den Konfliktvertrag mit echter Sitzung und CSRF ab, prueft aber nicht die Koordination getrennter Browser-Sitzungen. Screenreader-Ausgabe, weitere Browser, Touchgeraete und Zoom/Textskalierung bleiben ebenfalls nicht verifiziert.
 
+## US-2.12: Manager einem Mandanten zuordnen
+
+Der Zusatzabschnitt legt einen eigenen Mandanten an und verwendet den vorher angelegten Testbenutzer. Er prueft den per Mandantenname bezeichneten Link, h1-Fokus und Leerzustand, die Benutzerauswahl ohne `security_admin`, die tastaturbediente Auswahl (Eingabe, Pfeil nach unten, Enter), Zuordnung mit „Neu zugeordnet“, geleertem und fokussiertem Feld ohne zusaetzliche Erfolgsmeldung sowie den Zaehler „1 Manager“. Der Fehlerpfad prueft die leere Auswahl mit Feldfehler und Feldfokus. Ein zweiter Testbenutzer wird fuer den echten Doppelklick angelegt; danach werden genau zwei Manager und genau ein Eintrag fuer den zweiten Benutzer erwartet. Die Managerseite wird bei 320 px auf horizontalen Seitenscroll geprueft.
+
+Als Sicherheits-Regressionsprobe meldet sich der zugeordnete erste Manager mit dem zufaelligen Initialpasswort an und aendert es ueber den erforderlichen Passwortwechsel. Es wird geprueft, dass Navigation weder „Mandanten“ noch „Benutzer“ anbietet und ein direkter Aufruf der Zuordnungsseite „Keine Berechtigung“ ergibt. Danach meldet sich das Skript mit dem neuen Administratorpasswort wieder an, bevor die bestehenden Benutzerverwaltungs-Schritte fortfahren. Beide zufaelligen Managerpasswoerter werden ausschliesslich im Prozess verwendet und weder ausgegeben noch gespeichert. Alle erzeugten Daten werden mit dem Stack-Volume verworfen.
+
+Vor jedem Lauf ausschliesslich den eigenen CheckIt-Stack frisch aufbauen (fremde Container nicht anfassen): `docker compose down -v`, dann `docker compose up -d --build`. Per Polling auf das Frontend `http://127.0.0.1:18081` und Backend `http://127.0.0.1:18080` warten, dann den vollstaendigen Aufruf aus „Aufruf“ ausfuehren. Am Ende `docker compose down` (ohne `-v`). Der Rauchtest ist einmal je Welle gegen diesen frischen Stack auszufuehren.
+
+Gegenprobe fuer das neue Interaktionsmuster laeuft in einer Repo-Kopie nach den allgemeinen Regeln unter „Gegenprobe“ (Compose-Projekt `checkitprobe`, Origin `http://127.0.0.1:38081`, frischer Stack je Lauf):
+
+1. Unveraenderte Kopie: vorhandene Abschnitte einschliesslich US-2.12 muessen gruen sein.
+2. Variante A: in `frontend/src/features/assignments/AssignmentPanel.tsx` im Erfolgszweig von `submitAssignment` den Aufruf `inputRef.current?.focus()` entfernen. Der Schritt „US-2.12 per Tastatur zuordnen -> Neu zugeordnet, Feldfokus und Zaehler“ muss rot werden, weil er den realen Fokus nach dem Speichern prueft.
+
+Nach dem Gegenprobenlauf ausschliesslich Probe-Ressourcen mit `docker compose -p checkitprobe down -v --rmi local` entfernen und die Temp-Kopie loeschen. Screenreader-Ausgabe, andere Browser/Engines, Touchgeraete sowie Zoom/Textskalierung werden auch durch diese Erweiterung nicht verifiziert.
+
 ## Erweiterung fuer eine neue Story
 
 Ergaenze fuer eine neue UI-Story einen benannten `step('…', async () => { … })` in der Reise und pruefe das Ergebnis mit expliziten Assertions (`require`) statt nur einen Zustand auszugeben. Verwende `click`/`clickText` fuer echte Mausereignisse, `fill` fuer Texteingaben und `waitExpression` fuer zustandsbasierte Polling-Wartezeiten. Neue Testdaten muessen eindeutig sein und im Erfolgsfall in `attemptCleanup` entfernt werden. Bei Fokus-Akzeptanzkriterien den tatsaechlichen Fokus abfragen; bei Abweichung die Assertion nicht abschwaechen.

@@ -33,12 +33,14 @@ public class HttpServer {
     private final ApiAccess apiAccess;
     private final UserController userController;
     private final ClientController clientController;
+    private final ManagerAssignmentController managerAssignmentController;
     private Javalin app;
 
     public HttpServer(Settings settings, HealthController healthController, ExceptionMapper exceptionMapper, JsonSupport json,
             AuthController authController, PolicyController policyController, SecurityContextWrapper contextWrapper,
             OriginGuard originGuard,
-            ApiAccess apiAccess, UserController userController, ClientController clientController) {
+            ApiAccess apiAccess, UserController userController, ClientController clientController,
+            ManagerAssignmentController managerAssignmentController) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
@@ -50,6 +52,7 @@ public class HttpServer {
         this.apiAccess = apiAccess;
         this.userController = userController;
         this.clientController = clientController;
+        this.managerAssignmentController = managerAssignmentController;
     }
 
     public void start() {
@@ -112,15 +115,33 @@ public class HttpServer {
         apiAccess.get(config.routes, UserController.PATH + "/{username}", userController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, UserController.PATH + "/{username}/password-reset", userController::resetPassword, RouteRole.SESSION_REQUIRED);
         apiAccess.delete(config.routes, UserController.PATH + "/{username}", userController::delete, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, ManagerAssignmentController.PATH, managerAssignmentController::list,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, ClientController.PATH + "/{client}/manager-candidates",
+                managerAssignmentController::candidates, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, ManagerAssignmentController.PATH, managerAssignmentController::assign,
+                RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH, clientController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH + "/{name}", clientController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, ClientController.PATH + "/{name}", clientController::rename, RouteRole.SESSION_REQUIRED);
         config.routes.error(404, ctx -> {
             if (ctx.path().startsWith(UserController.PATH + "/")) exceptionMapper.handleUserNotFound(ctx);
-            else if (ctx.path().startsWith(ClientController.PATH + "/")) exceptionMapper.handleClientNotFound(ctx);
-            else exceptionMapper.handleStatus(ctx, 404);
+            else if (isClientDetailPath(ctx.path())) {
+                exceptionMapper.handleClientNotFound(ctx);
+            }
+            else {
+                exceptionMapper.handleStatus(ctx, 404);
+            }
         });
         config.routes.exception(Exception.class, exceptionMapper::handle);
+    }
+
+    private static boolean isClientDetailPath(String path) {
+        if (!path.startsWith(ClientController.PATH + "/")) return false;
+        String[] segments = path.split("/", -1);
+        if (segments.length == 4) return true;
+        return segments.length == 5 && (segments[4].equals("managers")
+                || segments[4].equals("manager-candidates"));
     }
 }
