@@ -7,6 +7,8 @@ import { FakeCategoryBackend } from './fakeCategoryBackend';
 import { CheckElementTypes, type CheckElementTypesDeps } from '../features/check-element-types/CheckElementTypesPage';
 import { CheckElementTypeCreate, type CheckElementTypeCreateDeps } from '../features/check-element-types/CheckElementTypeCreatePage';
 import { CheckElementTypeEdit, type CheckElementTypeEditDeps } from '../features/check-element-types/CheckElementTypeEditPage';
+import { UnitsUnderTest, type UnitsUnderTestDeps } from '../features/units-under-test/UnitsUnderTestPage';
+import { UnitUnderTestCreate, type UnitUnderTestCreateDeps } from '../features/units-under-test/UnitUnderTestCreatePage';
 
 export interface SandboxControl { backend: FakeCategoryBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
@@ -53,6 +55,16 @@ export const checkElementTypeEditScenarios = [
   scenario('version-edit', 'VERSION_CONFLICT', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
   scenario('type-not-found', 'Typ nicht gefunden'), scenario('not-found', 'Mandant nicht gefunden'), scenario('forbidden', 'Prüfer'),
   scenario('unit-too-long-edit', 'Einheit zu lang', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
+];
+export const unitUnderTestScenarios = [
+  scenario('empty', 'Leer', ({ backend }) => backend.replace(['Büro'])), scenario('three', '3 Einträge', ({ backend }) => { backend.replace(['Küche', 'Büro']); backend.replaceUnitsUnderTest(['Raum 1', 'Büro', 'Sanitär']); }),
+  scenario('many', '200 Einträge', ({ backend }) => { backend.replace(['Büro']); backend.replaceUnitsUnderTest(Array.from({ length: 200 }, (_, i) => `Prüfobjekt ${i + 1}`)); }),
+  scenario('long', 'Langer Name', ({ backend }) => { backend.replace(['Büro']); backend.replaceUnitsUnderTest(['x'.repeat(100)]); }),
+  scenario('no-category', 'Keine Kategorie', ({ backend }) => backend.replace([])),
+  scenario('load-error', 'Ladefehler', ({ backend }) => { backend.replace(['Büro']); backend.setFailures({ list: 503 }); }),
+  scenario('forbidden', 'Prüfer', ({ backend }) => backend.replace(['Büro'])), scenario('not-found', 'Mandant nicht gefunden', ({ backend }) => backend.replace(['Büro'])),
+  scenario('duplicate', 'Duplikat', ({ backend }) => { backend.replace(['Büro', 'Küche']); backend.replaceUnitsUnderTest(['Raum 1']); }),
+  scenario('category-unknown', 'Kategorie unbekannt', ({ backend }) => backend.replace(['Büro'])),
 ];
 
 function membership(s: Scenario): CategoryCreateDeps['membership'] {
@@ -117,5 +129,20 @@ export const registry: SandboxEntry[] = [
       onUpdated: (name) => { control.log(`Geändert: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/check-element-types`, { changed: name }); },
       onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <CheckElementTypeEdit deps={deps} />;
+  } },
+  { id: 'units-under-test', title: 'Prüfobjekte', scenarios: unitUnderTestScenarios, render: (s, control) => {
+    const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'not-found' ? 'not-found' : 'manager';
+    const deps: UnitsUnderTestDeps = { client: control.client, canonicalClient: control.client, membership,
+      load: (client) => control.backend.listUnitsUnderTest(client), initialMarker: control.initialMarker, clearMarker: control.clearMarker };
+    return <UnitsUnderTest deps={deps} />;
+  } },
+  { id: 'unit-under-test-create', title: 'Prüfobjekt anlegen', scenarios: unitUnderTestScenarios, render: (s, control) => {
+    const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'not-found' ? 'not-found' : 'manager';
+    const deps: UnitUnderTestCreateDeps = { client: control.client, canonicalClient: control.client, membership,
+      loadCategories: async (client) => ({ client: { name: client }, categories: (await control.backend.list(client)).categories }),
+      create: (client, name, category) => control.backend.createUnitUnderTest(client, name, category),
+      onCreated: (name) => { control.log(`Angelegt: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/units-under-test`, { newlyCreated: name }); },
+      onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
+    return <UnitUnderTestCreate deps={deps} />;
   } },
 ];

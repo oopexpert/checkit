@@ -298,6 +298,43 @@
       "unitTooLong": "Die Einheit darf höchstens 20 Zeichen lang sein."
     }
   },
+  "unitsUnderTest": {
+    "areaTitle": "Prüfobjekte",
+    "documentTitle": "Prüfobjekte von {{client}} – CheckIt",
+    "createDocumentTitle": "Prüfobjekt anlegen – {{client}} – CheckIt",
+    "heading": "Prüfobjekte",
+    "createHeading": "Prüfobjekt anlegen",
+    "create": "Prüfobjekt anlegen",
+    "cancel": "Abbrechen",
+    "name": "Name",
+    "category": "Kategorie",
+    "nameHint": "Höchstens 100 Zeichen, ohne „/“ und „\\“. Groß- und Kleinschreibung unterscheidet Prüfobjekte nicht.",
+    "categoryHint": "Suchen Sie nach einem Kategorienamen und wählen Sie eine Kategorie aus.",
+    "tableRegion": "Prüfobjekte-Tabelle",
+    "loading": "Prüfobjekte werden geladen…",
+    "categoriesLoading": "Kategorien werden geladen…",
+    "categoriesUnavailable": "Kategorien konnten nicht geladen werden.",
+    "noMatchingCategory": "Keine passende Kategorie gefunden",
+    "noCategories": "Legen Sie zuerst eine Kategorie an.",
+    "categoriesLink": "Kategorien",
+    "retry": "Erneut versuchen",
+    "empty": "Noch keine Prüfobjekte.",
+    "emptyHint": "Legen Sie das erste Prüfobjekt an.",
+    "count_one": "{{count}} Prüfobjekt",
+    "count_other": "{{count}} Prüfobjekte",
+    "newlyCreated": "Neu angelegt",
+    "pending": "Prüfobjekt wird angelegt…",
+    "notFound": "Dieses Prüfobjekt existiert nicht mehr.",
+    "discardTitle": "Eingaben verwerfen?",
+    "discardDescription": "Die Angaben für das neue Prüfobjekt gehen verloren.",
+    "errors": {
+      "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angabe und versuchen Sie es erneut.",
+      "nameTaken": "Dieser Name ist bereits vergeben.",
+      "nameInvalid": "Der Name darf weder „/“ noch „\\“ noch Steuerzeichen enthalten.",
+      "categoryRequired": "Kategorie auswählen.",
+      "categoryUnknown": "Diese Kategorie gibt es nicht mehr. Wählen Sie eine andere."
+    }
+  },
   "sandbox": {
     "title": "Komponenten",
     "scenarios": "Szenarien",

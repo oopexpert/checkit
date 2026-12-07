@@ -35,6 +35,7 @@ public class HttpServer {
     private final ClientController clientController;
     private final CategoryController categoryController;
     private final CheckElementTypeController checkElementTypeController;
+    private final UnitUnderTestController unitUnderTestController;
     private final ManagerAssignmentController managerAssignmentController;
     private final InspectorAssignmentController inspectorAssignmentController;
     private final MyClientsController myClientsController;
@@ -46,7 +47,7 @@ public class HttpServer {
             ApiAccess apiAccess, UserController userController, ClientController clientController,
             CategoryController categoryController, CheckElementTypeController checkElementTypeController,
             ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
-            MyClientsController myClientsController) {
+            MyClientsController myClientsController, UnitUnderTestController unitUnderTestController) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
@@ -63,6 +64,7 @@ public class HttpServer {
         this.managerAssignmentController = managerAssignmentController;
         this.inspectorAssignmentController = inspectorAssignmentController;
         this.myClientsController = myClientsController;
+        this.unitUnderTestController = unitUnderTestController;
     }
 
     public void start() {
@@ -153,6 +155,8 @@ public class HttpServer {
         apiAccess.post(config.routes, CheckElementTypeController.PATH, checkElementTypeController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckElementTypeController.PATH + "/{type}", checkElementTypeController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckElementTypeController.PATH + "/{type}", checkElementTypeController::update, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, UnitUnderTestController.PATH, unitUnderTestController::list, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, UnitUnderTestController.PATH, unitUnderTestController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH, myClientsController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH + "/{client}", myClientsController::find,
                 RouteRole.SESSION_REQUIRED);
@@ -174,6 +178,10 @@ public class HttpServer {
             }
             else if (isCheckElementTypePath(ctx.path())) {
                 if (ctx.path().split("/", -1).length == 6) exceptionMapper.handleCheckElementTypeNotFound(ctx);
+                else exceptionMapper.handleStatus(ctx, 404);
+            }
+            else if (isUnitUnderTestPath(ctx.path())) {
+                if (ctx.path().split("/", -1).length == 6) exceptionMapper.handleUnitUnderTestNotFound(ctx);
                 else exceptionMapper.handleStatus(ctx, 404);
             }
             else {
@@ -202,6 +210,12 @@ public class HttpServer {
         String[] segments = path.split("/", -1);
         return (segments.length == 5 || segments.length == 6) && segments[1].equals("api")
                 && segments[2].equals("clients") && segments[4].equals("check-element-types");
+    }
+
+    private static boolean isUnitUnderTestPath(String path) {
+        String[] segments = path.split("/", -1);
+        return (segments.length == 5 || segments.length == 6) && segments[1].equals("api")
+                && segments[2].equals("clients") && segments[4].equals("units-under-test");
     }
 
     private static boolean isManagerRevokePath(String path) {

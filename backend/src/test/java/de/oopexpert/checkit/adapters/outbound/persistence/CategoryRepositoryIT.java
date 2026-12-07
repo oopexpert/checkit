@@ -25,7 +25,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** PostgreSQL belegt Unique-/FK-Constraints, Rennen, Stempel sowie Tabellen- und Mandantenisolation; das Integrationrisiko ist atomare Versionierung mit Race/Unique in PostgreSQL. */
+/** PostgreSQL belegt Constraints, Rennen, Stempel sowie Tabellen- und Mandantenisolation; Integrationsrisiko sind atomare Versionierung und gekoppelte Schema-FKs. */
 @Tag("integration")
 class CategoryRepositoryIT {
     private static TestDatabase database;
@@ -164,6 +164,39 @@ class CategoryRepositoryIT {
                 assertEquals("cet_actor", row.getString("created_by")); assertEquals("cet_clear_actor", row.getString("updated_by"));
                 assertEquals(2, row.getLong("version"));
             }
+        }
+    }
+
+    @Test void unitUnderTestConstraintsAndClientScopedReads() throws Exception {
+        var units = new JdbcUnitUnderTestRepository(new DataSourcePort() { @Override public javax.sql.DataSource dataSource() { return pool; } });
+        long first = createClient("uut-one"); long second = createClient("uut-two");
+        var category = repository.create(first, CategoryName.from("Büro"), "uut_actor");
+        var otherCategory = repository.create(first, CategoryName.from("Lager"), "uut_actor");
+        var created = units.create(first, category.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("Raum 1"), "uut_actor");
+        assertEquals(0, created.version()); assertEquals("Büro", created.categoryName());
+        assertThrows(de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException.class,
+                () -> units.create(first, otherCategory.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("RAUM 1"), "uut_actor"));
+        var foreignCategory = repository.create(second, CategoryName.from("Büro"), "uut_actor");
+        assertEquals("Raum 1", units.create(second, foreignCategory.id(),
+                de.oopexpert.checkit.domain.UnitUnderTestName.from("Raum 1"), "uut_actor").name().value());
+        long third = createClient("uut-three"); assertTrue(units.findAllByClient(third).isEmpty());
+        assertEquals(created, units.findByNameKey(first, created.name().key()).orElseThrow());
+        assertEquals(1, units.findAllByClient(first).size());
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT created_at,updated_at,created_by,updated_by,version FROM unit_under_test WHERE id=?")) {
+            statement.setLong(1, created.id()); try (var row = statement.executeQuery()) {
+                assertTrue(row.next()); assertNotNull(row.getTimestamp("created_at")); assertNotNull(row.getTimestamp("updated_at"));
+                assertEquals("uut_actor", row.getString("created_by")); assertEquals("uut_actor", row.getString("updated_by"));
+                assertEquals(0, row.getLong("version"));
+            }
+        }
+        assertEquals("23503", sqlState(() -> insertUnitWithForeignCategory(schemaId(first), foreignCategory.id())));
+    }
+
+    private static void insertUnitWithForeignCategory(long schema, long category) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("INSERT INTO unit_under_test(check_schema_id,category_id,name,name_key,created_by,updated_by) VALUES (?,?,'Bad','bad','actor','actor')")) {
+            statement.setLong(1, schema); statement.setLong(2, category); statement.executeUpdate();
         }
     }
 

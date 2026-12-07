@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
 import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
+import de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException;
 import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import io.javalin.http.Context;
@@ -140,6 +141,13 @@ class ExceptionMapperTest {
         assertTrue(body.get().contains("\"code\":\"CATEGORY_ALREADY_EXISTS\""));
         assertTrue(body.get().contains("\"field\":\"name\""));
         assertTrue(body.get().contains("\"code\":\"NAME_TAKEN\""));
+    }
+
+    @Test void mapsUnitUnderTestDuplicateToConflictWithNameTakenFieldError() {
+        AtomicInteger status = new AtomicInteger(); AtomicReference<String> body = new AtomicReference<>();
+        new ExceptionMapper(new JsonSupport()).handle(new UnitUnderTestAlreadyExistsException(), context(status, body));
+        assertEquals(409, status.get()); assertTrue(body.get().contains("\"code\":\"UNIT_UNDER_TEST_ALREADY_EXISTS\""));
+        assertTrue(body.get().contains("\"field\":\"name\"") && body.get().contains("\"code\":\"NAME_TAKEN\""));
     }
 
     @Test

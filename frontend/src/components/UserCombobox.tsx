@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export type UserComboboxState = 'loading' | 'ready' | 'error';
@@ -17,7 +17,19 @@ export interface UserComboboxProps {
   resetKey?: number;
 }
 
-export function UserCombobox({ label, hint, error, unavailableMessage, options, state, value, onChange, retry, inputRef: externalInputRef, resetKey = 0 }: UserComboboxProps) {
+export interface FilterComboboxProps extends UserComboboxProps {
+  loadingText?: string;
+  emptyText?: string;
+  listLabel?: string;
+  retryLabel?: string;
+  disabled?: boolean;
+  emptyContent?: ReactNode;
+}
+
+export function UserCombobox(props: UserComboboxProps) { return <FilterCombobox {...props} />; }
+
+export function FilterCombobox({ label, hint, error, unavailableMessage, options, state, value, onChange, retry, inputRef: externalInputRef, resetKey = 0,
+  loadingText, emptyText, listLabel, retryLabel, disabled = false, emptyContent }: FilterComboboxProps) {
   const { t } = useTranslation();
   const accessibleLabel = label || t('managers.user');
   const id = useId();
@@ -112,11 +124,12 @@ export function UserCombobox({ label, hint, error, unavailableMessage, options, 
       onKeyDown={handleKeyDown}
       onBlur={() => { setOpen(false); setActiveIndex(-1); }}
       autoComplete="off"
+      disabled={disabled}
     />
     {error && <p className="field-error" id={errorId}>{error}</p>}
     <div className="user-combobox__popup" hidden={!open}>
-      {state === 'loading' && <p role="status">{t('assignment.loading')}</p>}
-      <ul className="user-combobox__options" id={listId} role="listbox" aria-label={t('assignment.listLabel')}>
+      {state === 'loading' && <p role="status">{loadingText ?? t('assignment.loading')}</p>}
+      <ul className="user-combobox__options" id={listId} role="listbox" aria-label={listLabel ?? t('assignment.listLabel')}>
         {state === 'ready' && filteredOptions.map((option, index) => <li
           key={option}
           id={`${id}-option-${index}`}
@@ -127,12 +140,13 @@ export function UserCombobox({ label, hint, error, unavailableMessage, options, 
           onClick={() => choose(option)}
         >{option}</li>)}
       </ul>
-      {state === 'ready' && filteredOptions.length === 0 && <p role="status">{t('assignment.noMatchingUsers')}</p>}
+      {state === 'ready' && filteredOptions.length === 0 && <p role="status">{emptyText ?? t('assignment.noMatchingUsers')}</p>}
     </div>
+    {emptyContent}
     {state === 'error' && <>
       <p role="alert">{unavailableMessage ?? t('errors.action.GENERIC')}</p>
       <button className="button button--secondary" type="button" onClick={retry}>
-        {t('assignment.retry')}
+        {retryLabel ?? t('assignment.retry')}
       </button>
     </>}
   </div>;

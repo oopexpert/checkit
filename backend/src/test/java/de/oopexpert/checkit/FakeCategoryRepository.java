@@ -22,6 +22,7 @@ public class FakeCategoryRepository extends CategoryRepositoryPort {
 
     public void reset() { categories.clear(); nextId = 1; nextFailure = null; lastActor = null; }
     public void failNextCreate(RuntimeException failure) { nextFailure = failure; }
+    public Category create(long clientId, String name, String actor) { return create(clientId, CategoryName.from(name), actor); }
     @Override public Category create(long clientId, CategoryName name, String actor) {
         lastActor = actor;
         if (nextFailure != null) { RuntimeException failure = nextFailure; nextFailure = null; throw failure; }

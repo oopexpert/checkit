@@ -106,6 +106,8 @@ public class ExceptionMapper {
 
     public void handleCheckElementTypeNotFound(Context ctx) { respond(ctx, 404, "CHECK_ELEMENT_TYPE_NOT_FOUND"); }
 
+    public void handleUnitUnderTestNotFound(Context ctx) { respond(ctx, 404, "UNIT_UNDER_TEST_NOT_FOUND"); }
+
     public void handleAssignmentNotFound(Context ctx) {
         respond(ctx, 404, "ASSIGNMENT_NOT_FOUND");
     }

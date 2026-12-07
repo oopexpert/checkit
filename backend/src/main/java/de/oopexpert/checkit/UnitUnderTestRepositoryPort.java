@@ -1,0 +1,15 @@
+package de.oopexpert.checkit;
+
+import de.oopexpert.checkit.domain.UnitUnderTest;
+import de.oopexpert.checkit.domain.UnitUnderTestName;
+import java.util.List;
+import java.util.Optional;
+import de.oopexpert.oopdi.annotation.Injectable;
+
+@Injectable(profiles = "port")
+public class UnitUnderTestRepositoryPort {
+    public UnitUnderTestRepositoryPort() { }
+    public List<UnitUnderTest> findAllByClient(long clientId) { throw new UnsupportedOperationException(); }
+    public Optional<UnitUnderTest> findByNameKey(long clientId, String nameKey) { throw new UnsupportedOperationException(); }
+    public UnitUnderTest create(long clientId, long categoryId, UnitUnderTestName name, String actor) { throw new UnsupportedOperationException(); }
+}

@@ -1084,6 +1084,59 @@ try {
     await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && !document.querySelector('dialog[open]')`, 'Liste nach Verwerfen')
     return 'Einheit leer, Duplikat und Einheit >20 mit Feldfehler; Abbrechen fragt nach'
   })
+  const unitsUnderTestPath = `/my-clients/${encodeURIComponent(managerClientName)}/units-under-test`
+  const unitUnderTestCreatePath = `${unitsUnderTestPath}/new`
+  const unitUnderTestName = `Raum ${clientSuffix}`
+  await step('US-2.21 Prüfobjekteliste direkt öffnen -> Leerzustand und feste Aktion', async () => {
+    await navigateDirect(`${baseUrl}${unitsUnderTestPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && document.querySelector('h1')?.textContent.trim() === 'Prüfobjekte'`, 'Prüfobjekte h1')
+    await waitExpression(`document.body.innerText.includes('Noch keine Prüfobjekte.')`, 'Prüfobjekt-Leerzustand')
+    await require(await evaluate(`!!document.querySelector('a[href=${JSON.stringify(unitUnderTestCreatePath)}]') && document.activeElement === document.querySelector('h1')`), 'Feste Aktion oder Seitenfokus fehlt')
+    return 'Leerzustand, Aktion und h1-Fokus'
+  })
+  await step('US-2.21 Kategorieauswahl per Tastatur, Umlaut und Fokusmarker', async () => {
+    await navigateDirect(`${baseUrl}${unitUnderTestCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(unitUnderTestCreatePath)} && !!document.querySelector('#unit-under-test-name') && !!document.querySelector('[role=combobox]')`, 'Prüfobjektformular und Kategorieauswahl')
+    await fill('#unit-under-test-name', unitUnderTestName)
+    await fill('[role=combobox]', categoryName)
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown' })
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown' })
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter' })
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' })
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfobjekt anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.innerText.toLowerCase().includes(${JSON.stringify(unitUnderTestName.toLowerCase())}))`, 'Neu angelegtes Prüfobjekt')
+    await waitExpression(`document.activeElement?.matches('tbody td') && document.activeElement.textContent.toLowerCase().includes(${JSON.stringify(unitUnderTestName.toLowerCase())})`, 'Fokus auf neuem Prüfobjekt')
+    const row = await evaluate(`[...document.querySelectorAll('tbody tr')].find((item) => item.innerText.toLowerCase().includes(${JSON.stringify(unitUnderTestName.toLowerCase())}))?.innerText ?? ''`)
+    await require(row.toLowerCase().includes(unitUnderTestName.toLowerCase()) && row.includes('Neu angelegt') && row.toLowerCase().includes(categoryName.toLowerCase()), `Marker, Name oder Kategorie fehlt: ${row}`)
+    return 'Umlaut-Kategorie gewählt; neuer Eintrag markiert und fokussiert'
+  })
+  await step('US-2.21 Duplikat, Pflichtfehler, Verwerfen und 320 px', async () => {
+    await navigateDirect(`${baseUrl}${unitUnderTestCreatePath}`)
+    await waitExpression(`!!document.querySelector('#unit-under-test-name') && !!document.querySelector('[role=combobox]')`, 'Prüfobjektformular für Fehlerpfade')
+    await fill('#unit-under-test-name', unitUnderTestName.toUpperCase())
+    await fill('[role=combobox]', categoryName)
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown' }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown' })
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter' }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' })
+    await click(`document.querySelector('button[type=submit]')`, 'Duplikat speichern')
+    await waitExpression(`document.querySelector('#unit-under-test-name')?.parentElement?.querySelector('.field-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.'`, 'Duplikatfeldfehler')
+    await require(await evaluate(`document.activeElement === document.querySelector('#unit-under-test-name') && document.querySelector('#unit-under-test-name').value === ${JSON.stringify(unitUnderTestName.toUpperCase())}`), 'Duplikat-Eingabe/Fokus verloren')
+    await fill('#unit-under-test-name', '')
+    await click(`document.querySelector('button[type=submit]')`, 'Leeren Namen absenden')
+    await waitExpression(`!!document.querySelector('#unit-under-test-name').parentElement.querySelector('.field-error') && document.activeElement === document.querySelector('#unit-under-test-name')`, 'Namenspflichtfehler')
+    await fill('#unit-under-test-name', 'Verwerfen')
+    await clickText('a', 'Abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open]').innerText.includes('Die Angaben für das neue Prüfobjekt gehen verloren.')`, 'Verwerfungsdialog')
+    await clickText('dialog[open] button', 'Eingaben verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && !document.querySelector('dialog[open]')`, 'Zurück zur Prüfobjektliste')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try { await navigateDirect(`${baseUrl}${unitsUnderTestPath}`); await waitExpression(`!!document.querySelector('table')`, 'Prüfobjekttabelle bei 320 px')
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Prüfobjekte: horizontaler Seitenscroll ${JSON.stringify(widths)}`)
+    } finally { await restoreWindowViewport() }
+    await navigateDirect(`${baseUrl}${unitsUnderTestPath}`)
+    await waitExpression(`!!document.querySelector('a.manager-back-link') && document.querySelector('a.manager-back-link').textContent.trim() === 'Zur Mandantenübersicht'`, 'Mandanten-Rücklink')
+    return 'Duplikat und Pflichtfehler erhalten Eingabe/Fokus; Abbruchdialog, 320 px und Rücklink'
+  })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {

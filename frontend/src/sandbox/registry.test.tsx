@@ -25,7 +25,8 @@ describe('Sandbox registry', () => {
             ? 'Dieser Mandant existiert nicht mehr.'
             : entry.id === 'category-create' ? 'Kategorie anlegen' : entry.id === 'category-rename' ? 'Kategorie umbenennen'
               : entry.id === 'check-element-types' ? 'Prüfmerkmaltypen' : entry.id === 'check-element-type-create' ? 'Prüfmerkmaltyp anlegen'
-                : entry.id === 'check-element-type-edit' ? 'Prüfmerkmaltyp ändern' : 'Kategorien';
+                : entry.id === 'check-element-type-edit' ? 'Prüfmerkmaltyp ändern' : entry.id === 'units-under-test' ? 'Prüfobjekte'
+                  : entry.id === 'unit-under-test-create' ? 'Prüfobjekt anlegen' : 'Kategorien';
         expect(view.getByRole('heading', { name: heading, level: 1 })).toBeInTheDocument();
         expect(await runAxe(view.container)).toEqual([]);
         view.unmount();

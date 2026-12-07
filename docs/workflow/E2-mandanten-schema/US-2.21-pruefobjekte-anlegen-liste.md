@@ -1,6 +1,6 @@
 # US-2.21: Prüfobjekte anlegen und auflisten
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema
 - **Priorität:** Must – Prüfobjekte (z. B. „Raum 1.04“) sind das, was später geprüft wird.
 - **Abhängigkeiten:** US-2.17, Migration `V8__unit_under_test`
@@ -32,16 +32,23 @@ Als Manager möchte ich Prüfobjekte anlegen, jeweils genau einer Kategorie zuge
 
 ## Prüfung
 
-| Kriterium | Test (Name) | Ergebnis |
-|---|---|---|
-| S-AUTH, S-CSRF, S-SITZUNGSABLAUF | `UnitUnderTestApiIT.createRequiresManagerCsrfAndSession`; Rauchtest | |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | `UnitUnderTestCreateForm.test › eine Anfrage, Banner bei 503, Fokus nach Fehler`; Rauchtest | |
-| S-FOKUS-SEITENWECHSEL, S-I18N, S-A11Y | `UnitUnderTestListPage.test › Fokus auf h1, axe`; `i18n.test`; Rauchtest: Tastatur, 320 px | |
-| S-DOPPELTER-NAME | `UnitUnderTestServiceTest.nameIsUniquePerSchemaAcrossCategories`; `UnitUnderTestCreateForm.test › Duplikatfehler` | |
-| AC1, AC2 | `UnitUnderTestListPage.test › Tabelle, Zählung, Markierung`; `UnitUnderTestCreateForm.test › Auswahl nach Namen, ohne ID`; Rauchtest: Anlegen | |
-| AC3, AC4 | `UnitUnderTestCreateForm.test › Hinweis ohne Kategorie, Meldung je Code`; `UnitUnderTestServiceTest.rejectsMissingOrForeignCategory` | |
-| AC5, AC6, AC7 | `UnitUnderTestServiceTest.validatesName`; `UnitUnderTestApiIT.categoryCannotBeChanged`; `UnitUnderTestRepositoryIT.constraintsMapToDomainErrors`, `MigrationRulesTest` | |
+Ebenen nach `AGENTS.md`. Größe `klein`: ein Entwicklerauftrag, kein Review. **T3:** neue SQL-Art nur im zusammengesetzten Fremdschlüssel (`(category_id, check_schema_id)` → `category(id, check_schema_id)`): höchstens EINE neue Methode in der vorhandenen `CategoryRepositoryIT` (Unique je Schema über Kategorien hinweg, Fremdschlüssel verhindert Kategorie eines anderen Schemas, Mandantenfilter, Stempel); keine neue Klasse. Die Kategorie-Auswahl nutzt die vorhandene filterbare Auswahl (verallgemeinern statt kopieren). AC6 (Kategorie unveränderlich): es gibt in dieser Story keinen Änderungspfad; der Beleg folgt mit US-2.22 (Umbenennen darf keine Kategorie annehmen). Seiten zuerst in der Sandbox-Struktur (Regel (d)); Verdrahtungstest mit Router-State; Fokus-Assertions mit `waitFor`.
 
+Backend Unit/Slice 250 Tests (1 begründeter Skip, voller Lauf ohne Docker inklusive Server-Tests), `CategoryRepositoryIT` 5/5 (6,4 s, Docker); Frontend 375 Tests in 44 Dateien, Typecheck und Build grün; Rauchtest 74/74 gegen frischen Stack. Kein Review (Größe `klein`), keine Gegenprobe.
+
+| Kriterium | Ebene | Test (Name) | Ergebnis |
+|---|---|---|---|
+| S-AUTH, S-CSRF | T2 | `UnitUnderTestHttpSliceTest.requiresManagerForBothRoutesAndChecksPermissionBeforeBody` (GET und POST: 401, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, fremd == fehlend, Rechte vor Body), `…rejectsMissingOrInvalidCsrfWithoutCreatingAnything`; `RouteInventoryTest` | ✔ |
+| S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend) | `UnitUnderTestCreate.test › maps a server duplicate to the name field and preserves the entered value`, `… requires category, chooses by keyboard and creates with selected category` | ✔ |
+| S-FOKUS-SEITENWECHSEL, S-I18N, S-A11Y | T1 (Frontend), T4 | `UnitsUnderTestPage.test › markiert und fokussiert den neuen Eintrag auch nach dem Löschen des Router-States; fokussiert h1 als Fallback`; axe in `sandbox/registry.test`; `i18n.test`; Rauchtest US-2.21 | ✔ |
+| S-DOPPELTER-NAME | T1, T2, T1 (Frontend) | `UnitUnderTestServiceTest.validatesCategoryThenChecksClientWideNameAndWritesActor` (mandantenweit); `UnitUnderTestHttpSliceTest.validatesNamesAndCategoriesUsingTheProblemContract` (409 `NAME_TAKEN`); `UnitUnderTestCreate.test › shows no-category guidance …, and maps duplicate errors inline` | ✔ |
+| AC1, AC2 | T1, T2, T1 (Frontend), T4 | `UnitUnderTestServiceTest.sortsInGermanOrder`; `UnitUnderTestHttpSliceTest.createsAndListsSortedClientScopedUnitsWithoutIdentifiers`; `UnitsUnderTest.test › lists names with human-readable category and marks/focuses …`; `UnitUnderTestCreate.test › requires category, chooses by keyboard …`; `UnitUnderTestCreatePage.test › legt an und navigiert mit newlyCreated in den Router-State zur Liste`; Rauchtest Anlegen | ✔ |
+| AC3, AC4 | T1, T2, T1 (Frontend), T4 | `UnitUnderTestServiceTest.validatesRequiredAndUnknownCategoryBeforeDuplicateLookup`; `UnitUnderTestHttpSliceTest.validatesNamesAndCategoriesUsingTheProblemContract` (422 am Feld `category`, fremder Mandant = unbekannt); `UnitUnderTestCreate.test › shows no-category guidance …`; Rauchtest „Pflichtmeldung am Feld Kategorie“ | ✔ |
+| AC5 | T1, T2 | `UnitUnderTestNameTest.sharesSchemaNameRulesAndReservesAddressSegments`; `UnitUnderTestHttpSliceTest.validatesNamesAndCategoriesUsingTheProblemContract` | ✔ |
+| AC6 | – | Beleg mit US-2.22 (kein Änderungspfad in dieser Story) | offen bis 2.22 |
+| AC7 | T3 | `CategoryRepositoryIT` (eine neue Methode für `unit_under_test`: Unique je Schema über Kategorien, zusammengesetzter Fremdschlüssel `23503`, Mandantenfilter, Stempel); `MigrationRulesTest`; `FlywayMigrationsIT` | ✔ |
+| Verdrahtung | T1 (Frontend) | `UnitsUnderTestPage.test › verweigert Prüfern den API-Aufruf und führt bei unbekanntem Mandanten zurück`; `UnitUnderTestCreatePage.test › bricht ohne Eingabe ohne Rückfrage zur Liste ab` | ✔ |
 ## Annahmen und offene Fragen
 
 - Annahme: Die Kategorie-Auswahl ist eine filterbare Namensauswahl (Anzahl unbegrenzt); die Bauform legt der Architekt fest.
@@ -51,10 +58,23 @@ Als Manager möchte ich Prüfobjekte anlegen, jeweils genau einer Kategorie zuge
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 16:00 | Aus Story-Schnitt E2 |
+| In Progress (**Beginn**) | 2026-12-07 23:14 | Prüftabelle auf Ebenen (R2); Adressen `/my-clients/:client/units-under-test[/new]`, API `GET/POST /api/clients/{client}/units-under-test` |
+| Done (**Commit**) | siehe `git log` | kein Review (klein); Nachbesserung Slice-Test (Schutz ohne Test) und Verdrahtungstests durch Orchestrator-Befund |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit / Zeilen / Eigene AC / Standardkriterien | – |
-| Agentenübergaben / im Browser gefundene Mängel | – |
+| Zeit bis Commit | Beginn 23:14; Entwickleraufträge: Hauptauftrag 22:48 min (Grenzen überschritten), Slice-Test-Nachbesserung 1:04 min, Verdrahtungstests 0:44 min plus Orchestrator: Rauchtest 57 s, Backend-Suite 100 s, Frontend 25 s |
+| Zeilen der Story-Datei | ca. 70 |
+| Eigene AC | 7 |
+| Standardkriterien | 10 |
+| Agentenübergaben | 3 |
+| Im Browser gefundene Mängel | 0 (74/74 im ersten Lauf) |
+| Laufzahlen Hauptauftrag | Maven 5 (Grenze 4), npm 7 (Grenze 3), Rauchtest 0 (der Orchestrator führte ihn aus) |
+
+## Backlog
+
+- AC6 (Kategorie unveränderlich) wird mit US-2.22 belegt (Umbenennen darf keine Kategorie annehmen).
+- Extraktion gemeinsamer Bausteine der drei Liste-und-Anlegen-Seiten (Marker/Fokus-Hook, Leave-Guard, Zähltext) wurde nicht gemacht; Kategorien, Prüfmerkmaltypen und Prüfobjekte behalten eigene, sehr ähnliche Implementierungen. Vor weiteren Seiten (Zuordnung/Gewichtung 2.23) abwägen.
+- Der Hauptauftrag lieferte die Slice-Tests unvollständig (2 Tests, 52 Zeilen): Rechte nur für einen Teil der Routen. Gefunden vom Orchestrator beim Gegenlesen; Lehre: Der Auftrag muss die Rechtematrix je Route ausdrücklich verlangen (jetzt in der Auftragsvorlage).

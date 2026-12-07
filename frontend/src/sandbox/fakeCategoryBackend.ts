@@ -4,6 +4,7 @@ import type { CategorySummary } from '../api/categories';
 export class FakeCategoryBackend {
   private categories: CategorySummary[];
   private checkElementTypes: { name: string; unit: string | null; version: number }[] = [];
+  private unitsUnderTest: { name: string; category: string; version: number }[] = [];
   private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number } = {};
   delayMs = 0;
 
@@ -15,6 +16,27 @@ export class FakeCategoryBackend {
   replace(names: string[]): void { this.categories = names.map((name, version) => ({ name, version })); }
   replaceCheckElementTypes(names: string[], unit: string | null = null): void {
     this.checkElementTypes = names.map((name) => ({ name, unit, version: 0 }));
+  }
+  replaceUnitsUnderTest(names: string[], category = 'Büro'): void { this.unitsUnderTest = names.map((name) => ({ name, category, version: 0 })); }
+  async listUnitsUnderTest(client: string) {
+    await this.wait();
+    if (this.failures.list) throw new ApiError(this.failures.list, this.failures.list === 404 ? 'CLIENT_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
+    return { client: { name: client }, unitsUnderTest: [...this.unitsUnderTest] };
+  }
+  async createUnitUnderTest(_client: string, rawName: string, category: string) {
+    await this.wait();
+    if (this.failures.create) throw new ApiError(this.failures.create, 'SERVICE_UNAVAILABLE');
+    const name = rawName.trim().normalize('NFC');
+    const fail = (field: string, code: string) => { throw new ApiError(422, 'VALIDATION_FAILED', [{ field, code }], 'sandbox-request'); };
+    if (!name) fail('name', 'NAME_REQUIRED');
+    if ([...name].length > 100) fail('name', 'NAME_TOO_LONG');
+    if (/[\/\\\p{Cc}]/u.test(name)) fail('name', 'NAME_INVALID');
+    if (['new', '.', '..'].includes(name.toLowerCase())) fail('name', 'NAME_RESERVED');
+    if (!category.trim()) fail('category', 'CATEGORY_REQUIRED');
+    if (!this.categories.some((item) => this.key(item.name) === this.key(category))) fail('category', 'CATEGORY_UNKNOWN');
+    if (this.unitsUnderTest.some((item) => this.key(item.name) === this.key(name)))
+      throw new ApiError(409, 'UNIT_UNDER_TEST_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
+    const created = { name, category, version: 0 }; this.unitsUnderTest.push(created); return created;
   }
   async listCheckElementTypes(client: string) {
     await this.wait();

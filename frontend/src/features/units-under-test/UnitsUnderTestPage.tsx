@@ -1,0 +1,59 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { ApiError } from '../../api/client';
+import { fetchUnitsUnderTest, type UnitUnderTestSummary } from '../../api/unitsUnderTest';
+import { ClientNotFound } from '../../components/ClientNotFound';
+import { ErrorNotice } from '../../components/ErrorNotice';
+import { PageHeading } from '../../components/PageHeading';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { ForbiddenPage } from '../auth/ForbiddenPage';
+import { useManagerClient } from '../clients/useManagerClient';
+
+export interface UnitsUnderTestDeps { client: string; canonicalClient: string; membership: import('../clients/useManagerClient').ManagerClientState;
+  load(client: string): Promise<{ client: { name: string }; unitsUnderTest: UnitUnderTestSummary[] }>;
+  initialMarker?: string; clearMarker(): void }
+export function UnitsUnderTestPage() {
+  const { routeClient, canonicalClient, membership } = useManagerClient(); const location = useLocation(); const navigate = useNavigate();
+  const initialMarker = typeof location.state === 'object' && location.state !== null && 'newlyCreated' in location.state ? String(location.state.newlyCreated) : undefined;
+  const clearMarker = useCallback(() => navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null }),
+    [location.hash, location.pathname, location.search, navigate]);
+  return <UnitsUnderTest deps={{ client: routeClient, canonicalClient, membership, load: fetchUnitsUnderTest, initialMarker, clearMarker }} />;
+}
+export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
+  const { t } = useTranslation(); const { client, canonicalClient, membership } = deps;
+  const [values, setValues] = useState<UnitUnderTestSummary[]>(); const [clientName, setClientName] = useState(canonicalClient);
+  const [failed, setFailed] = useState(false); const [notFound, setNotFound] = useState(false); const [reload, setReload] = useState(0);
+  const [marker] = useState(deps.initialMarker); const [headingFocused, setHeadingFocused] = useState(!marker); const [fallback, setFallback] = useState(false);
+  const markerCell = useRef<HTMLTableCellElement>(null); const load = useRef(deps.load); load.current = deps.load;
+  useDocumentTitle('unitsUnderTest.documentTitle', { client: clientName });
+  useEffect(() => { if (marker && membership === 'manager') deps.clearMarker(); }, [deps.clearMarker, marker, membership]);
+  useEffect(() => { if (membership !== 'manager') return; let active = true; setValues(undefined); setFailed(false); setNotFound(false);
+    void load.current(canonicalClient || client).then((result) => { if (!active) return; setClientName(result.client.name);
+      setValues([...result.unitsUnderTest].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }))); })
+      .catch((error: unknown) => { if (!active) return; if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setNotFound(true); else setFailed(true); });
+    return () => { active = false; }; }, [canonicalClient, client, membership, reload]);
+  useEffect(() => { if (!marker || membership !== 'manager') return; const match = values?.find(({ name }) => name.toLocaleLowerCase() === marker.toLocaleLowerCase());
+    if (failed || notFound || (values && !match)) { setHeadingFocused(true); setFallback(true); return; }
+    if (match) { setHeadingFocused(false); requestAnimationFrame(() => markerCell.current?.focus()); }
+  }, [failed, marker, membership, notFound, values]);
+  if (membership === 'forbidden') return <ForbiddenPage />;
+  if (membership === 'not-found' || notFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
+  if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('unitsUnderTest.heading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
+  if (membership !== 'manager') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
+  const path = `/my-clients/${encodeURIComponent(canonicalClient)}`;
+  return <main className="page"><p className="category-context">{clientName}</p>
+    <PageHeading focusOnMount={headingFocused || fallback}>{t('unitsUnderTest.heading')}</PageHeading>
+    <div className="clients-actions"><Link className="button users-create-link" to={`${path}/units-under-test/new`}>{t('unitsUnderTest.create')}</Link></div>
+    {values === undefined && !failed && <p className="status-loading" role="status" aria-live="polite">{t('unitsUnderTest.loading')}</p>}
+    {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setReload((n) => n + 1)}>{t('unitsUnderTest.retry')}</button></div>}
+    {values && values.length === 0 && <p role="status" aria-live="polite">{t('unitsUnderTest.empty')} {t('unitsUnderTest.emptyHint')}</p>}
+    {values && values.length > 0 && <><p className="clients-count" aria-live="polite">{t(values.length === 1 ? 'unitsUnderTest.count_one' : 'unitsUnderTest.count_other', { count: values.length })}</p>
+      <div className="users-table-scroll" role="region" aria-label={t('unitsUnderTest.tableRegion')} tabIndex={0}><table className="users-table categories-table">
+        <thead><tr><th scope="col">{t('unitsUnderTest.name')}</th><th scope="col">{t('unitsUnderTest.category')}</th></tr></thead><tbody>
+          {values.map(({ name, category }) => { const isMarker = name.toLocaleLowerCase() === marker?.toLocaleLowerCase(); return <tr key={name}>
+            <td ref={isMarker ? markerCell : undefined} tabIndex={isMarker ? -1 : undefined} className="clients-name"
+              aria-label={isMarker ? `${name} ${t('unitsUnderTest.newlyCreated')}` : undefined}>{name}{isMarker && <span className="users-new"> {t('unitsUnderTest.newlyCreated')}</span>}</td><td>{category}</td></tr>; })}
+        </tbody></table></div></>}
+    <Link className="manager-back-link" to={path}>{t('categories.back')}</Link></main>;
+}
