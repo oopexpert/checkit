@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
 
 @Injectable(profiles = "prod")
 public class JdbcClientRepository extends ClientRepositoryPort {
@@ -39,6 +40,27 @@ public class JdbcClientRepository extends ClientRepositoryPort {
             statement.setLong(1, clientId);
             try (var rows = statement.executeQuery()) {
                 return rows.next() ? Optional.of(map(rows)) : Optional.empty();
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public List<Client> findByIds(Collection<Long> clientIds) {
+        if (clientIds.isEmpty()) return List.of();
+        String sql = "SELECT id, name, name_key, version FROM client WHERE id = ANY(?)";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            var ids = connection.createArrayOf("bigint", clientIds.toArray(Long[]::new));
+            try {
+                statement.setArray(1, ids);
+                try (var rows = statement.executeQuery()) {
+                    List<Client> result = new ArrayList<>();
+                    while (rows.next()) result.add(map(rows));
+                    return List.copyOf(result);
+                }
+            } finally {
+                ids.free();
             }
         } catch (SQLException failure) {
             throw persistenceFailure(failure);

@@ -12,7 +12,7 @@ import { safeReturnPath } from '../../auth/returnPath';
 import { createTestRouter } from '../../router';
 
 const sessionResponse = () => new Response(JSON.stringify({ authenticated: false, sessionExpired: false, csrfToken: 'csrf-token' }), { status: 200 });
-const user = { username: 'security_admin', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false } };
+const user = { username: 'security_admin', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: false } };
 const loginResponse = () => new Response(JSON.stringify({ user, csrfToken: 'rotated-token' }), { status: 200 });
 
 function renderLogin(path = '/login') {

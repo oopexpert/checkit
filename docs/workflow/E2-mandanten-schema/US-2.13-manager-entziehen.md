@@ -1,6 +1,6 @@
 # US-2.13: Manager entziehen
 
-- **Status:** In Progress | **Etappe:** E2 Mandanten und Schema | **Größe:** klein (Backend und Frontend)
+- **Status:** Done | **Etappe:** E2 Mandanten und Schema | **Größe:** klein (Backend und Frontend)
 - **Priorität:** Must – ohne Entzug bleibt eine falsche Zuordnung bestehen. **Abhängigkeiten:** US-2.12 (setzt Leserolle aus US-2.7 voraus)
 - **Parallelisierbar mit:** US-2.14 (Konfliktstellen: Sprachdatei, Routen)
 
@@ -28,20 +28,21 @@ Als Administrator möchte ich einem Benutzer die Manager-Rolle für einen Mandan
 
 ## Prüfung
 
-Ebenen nach `AGENTS.md`: Fachverhalt und HTTP auf T1/T2; T3 nur, was die Bibliothek belegt (bereits in US-2.12 gebaut: `revokeManager`, Zählung 2→1→0, Teilausfall beim Entziehen, `LibraryClientAssignment*ContractTest`); hier **keine neue IT-Klasse** und keine neue SQL-Art. Rauchtest: Abschnitt im Skript, Lauf einmal je Welle.
+Backend Unit/Slice 208 Tests, voller Lauf mit Docker 258 Tests (1 begründeter Skip) vor den Review-Handgriffen, danach `AuthApiIT`, `UserApiIT`, `ClientApiIT` einzeln grün; Frontend 303 Tests in 30 Dateien; Rauchtest 47/47 (Abschnitt „US-2.13“) gegen frischen Stack. **Keine neue IT-Klasse und kein neuer IT** (die Bibliothekslogik des Entzugs belegt der Vertragstest aus US-2.12).
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T1, T2 | `ManagerAssignmentServiceTest` (Rekorder: Administrator vor Mandantensuche, auch beim Entzug); `ManagerHttpSliceTest` (DELETE: 401 anonym, 403 Nicht-Administrator vor Suche, CSRF fehlt/falsch 403, Routenzeile in `RouteInventoryTest`) | |
-| S-DOPPELKLICK, S-FEHLER-SERVER | T1 (Frontend) | `ManagersPage.test › Entzug: eine Anfrage; 503 hält den Dialog offen` | |
-| S-FOKUS-FEHLER, S-NICHT-MEHR-VORHANDEN | T1 (Frontend), T2 | `ManagersPage.test › Fokus im Dialog; bereits entzogen mit aktualisierter Liste`; `ManagerHttpSliceTest` (404 `ASSIGNMENT_NOT_FOUND`) | |
-| S-I18N, S-A11Y, S-SITZUNGSABLAUF | T1 (Frontend), T4 | `i18n.test`; `ManagersPage.test › Dialog besteht axe`; Rauchtest 320 px | |
-| AC1, AC2 | T1 (Frontend), T2, T4 | `ManagersPage.test › Bestätigung benennt Benutzer und Folge`; `ManagerHttpSliceTest` (204, danach fehlt der Eintrag); Rauchtest Entzug | |
-| AC3 | T2 | `ManagerHttpSliceTest` (letzter Manager entziehbar) | |
-| AC4 | T2 | `ManagerHttpSliceTest` (Nicht-Administrator 403, nichts verändert) | |
-| AC5 | T1 | `ManagerAssignmentServiceTest` (Protokollmatrix: `SUCCESS` je Entzug, `FAILED` bei Teilausfall, keiner bei `ASSIGNMENT_NOT_FOUND`) | |
-| AC6 | T3 (vorhanden), T1 | `LibraryClientAssignmentContractTest.readerRoleCountAcrossClientsIsReconciled` (beide Stores, aus US-2.12); `ManagerAssignmentServiceTest` (Dienst ruft Entzug auf, Antwort ohne Rollen) | |
-| AC7 | T3 (vorhanden), T1, T1 (Frontend) | `LibraryClientAssignmentContractTest.partialReaderGrantAndRevokeFailuresAreHealedByRetry` (aus US-2.12); `ManagerAssignmentServiceTest` (Wiederholung = 204 statt 404); `ManagersPage.test › Teilausfall hält Dialog offen, Wiederholung gelingt` | |
+| S-AUTH, S-CSRF | T1, T2 | `ManagerAssignmentServiceTest.revokeChecksRightsFirstLogsSuccessAndAllowsFinalManagerAndRetryAfterPartialFailure` (Rolle vor allem); `ManagerHttpSliceTest.allRoutesRequireSessionAndNonAdministratorsAreRejectedBeforeClientLookupOrBodyParsing`, `…passwordChangeAndCsrfAreEnforced` (DELETE eingeschlossen); `RouteInventoryTest` | ✔ |
+| S-DOPPELKLICK, S-FEHLER-SERVER | T1 (Frontend) | `ManagersPage.test › hält bei Teilausfall den Dialog offen und erlaubt die erfolgreiche Wiederholung` (eine Anfrage je Bestätigung über `useSubmit`) | ✔ |
+| S-FOKUS-FEHLER, S-NICHT-MEHR-VORHANDEN | T1 (Frontend), T2, T4 | `ManagersPage.test › aktualisiert bei ASSIGNMENT_NOT_FOUND und zeigt die Meldung im offenen Dialog`; `ManagerHttpSliceTest` (404 `ASSIGNMENT_NOT_FOUND` bzw. `CLIENT_NOT_FOUND` bei unbekanntem Mandanten); Rauchtest | ✔ |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; `ManagersPage.test › besteht axe im offenen Entzugsdialog`; Rauchtest | ✔ |
+| S-SITZUNGSABLAUF | – | zentral (`api/client`) | n. p. (zentral) |
+| AC1, AC2 | T1 (Frontend), T2, T4 | `ManagersPage.test › bestätigt den Entzug mit Name und Folge, startet sicher, erlaubt Escape und belässt die Liste`, `… entzieht den letzten Manager, aktualisiert Zählung und Auswahl und setzt den Fokus zurück`; `ManagerHttpSliceTest` (204, danach fehlt der Eintrag); Rauchtest „Entzug abbrechen“, „Entzug bestätigen“ (Escape, Fokus auf Auswahl, `1 Manager`) | ✔ |
+| AC3 | T1 (Frontend) | `ManagersPage.test › entzieht den letzten Manager, …` (Leerzustand) | ✔ |
+| AC4 | T2 | `ManagerHttpSliceTest.allRoutesRequireSessionAndNonAdministratorsAreRejectedBeforeClientLookupOrBodyParsing` | ✔ |
+| AC5 | T1 | `ManagerAssignmentServiceTest.revokeChecksRightsFirstLogsSuccessAndAllowsFinalManagerAndRetryAfterPartialFailure` (SUCCESS, FAILED, keiner bei NOT_FOUND), `…revokeAccessDeniedIsLoggedAsForbiddenDenial` | ✔ |
+| AC6 | T3 (aus US-2.12) | `LibraryClientAssignmentContractTest.readerRoleCountAcrossClientsIsReconciled` (beide Stores) | ✔ |
+| AC7 | T3 (aus US-2.12), T1, T1 (Frontend) | `LibraryClientAssignmentContractTest.partialReaderGrantAndRevokeFailuresAreHealedByRetry`; `ManagerAssignmentServiceTest.revokeChecksRightsFirstLogsSuccessAndAllowsFinalManagerAndRetryAfterPartialFailure` (Wiederholung 204); `ManagersPage.test › hält bei Teilausfall den Dialog offen …` | ✔ |
 ## Annahmen und offene Fragen
 
 - Annahme: Vom Manager zugeordnete Prüfer bleiben bestehen. Ist „anna“ zugleich ausdrücklich Prüfer, bleibt sie es (Anzeige dann „Prüfer“, US-2.15); Frage `@architect`: bildet die Bibliothek das ab?
@@ -54,10 +55,16 @@ Ebenen nach `AGENTS.md`: Fachverhalt und HTTP auf T1/T2; T3 nur, was die Bibliot
 |---|---|---|
 | Draft | 2026-12-06 15:00 | schlank, Muster US-2.12 |
 | Draft (geändert) | 2026-12-06 | K13: Leserolle mitentziehen (AC6, AC7) |
-| In Progress (**Beginn**) | 2026-12-07 01:52 | Prüftabelle auf Ebenen T1 bis T3 (R2) |
+| In Progress (**Beginn**) | 2026-12-07 01:52 | Prüftabelle auf Ebenen (R2) |
+| Done (**Commit**) | siehe git log | gemeinsamer Commit mit US-2.14 (gemeinsame Dateien: Panel, Routen, Sprachdatei, HttpServer) |
 
 ## Messung
 
 | Zeit bis Commit | Zeilen | Eigene AC | Standardkriterien | Übergaben | Mängel im Browser |
 |---|---|---|---|---|---|
-| – | – | – | – | – | – |
+| Entwickleraufwand 8:39 min (ein Auftrag Backend und Frontend, 02:00 bis 02:09); bis Commit zusammen mit US-2.14 siehe Etappenprotokoll | ca. 85 | 7 | 9 | 1 Entwickler-Auftrag plus Review-Handgriffe (Review gemeinsam mit US-2.14) | 0 Anwendungsmängel; 2 Skriptfehler (Wartebedingung Pfad statt Element, Booleschwert) |
+
+## Review-Befunde (gemeinsamer Review mit US-2.14; behoben oder Backlog)
+
+- Behoben: M1 (DELETE auf unbekannten Mandanten: CLIENT_NOT_FOUND statt ASSIGNMENT_NOT_FOUND), N5, N6 (Tests), N2 (toter Code), Fokus nach Abbrechen auf den auslösenden Knopf, N3 (nach ASSIGNMENT_NOT_FOUND nur noch „Schließen“).
+- Backlog (niedrig): ClientAccessService.myClientRoles ohne Aufrufer in Produktion, wiederholte voll qualifizierte Namen, ClientContextResolver.forMember wiederholt Prüfungen aus equireNonAdministrator, Methodenname evoke im Controller (ArchUnit-Regel gilt nur für String-Parameter).

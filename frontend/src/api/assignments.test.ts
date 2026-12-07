@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { assignManager, fetchManagerCandidates, fetchManagers } from './assignments';
+import { assignManager, fetchManagerCandidates, fetchManagers, revokeManager } from './assignments';
 
 describe('Manager-Zuordnungs-API', () => {
   afterEach(() => { vi.unstubAllGlobals(); resetApiClientForTests(); });
@@ -46,6 +46,25 @@ describe('Manager-Zuordnungs-API', () => {
       code: 'ADMINISTRATOR_CANNOT_MANAGE',
       requestId: 'request-409',
       fieldErrors: [{ field: 'username', code: 'ADMINISTRATOR_CANNOT_MANAGE' }],
+    } satisfies Partial<ApiError>);
+  });
+
+  it('entzieht Manager per DELETE mit kodiertem Benutzernamen und bildet die echte Fehlerform ab', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf-token' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        type: 'about:blank', status: 404, code: 'ASSIGNMENT_NOT_FOUND', requestId: 'request-delete',
+      }), { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(revokeManager('Ähre & Co', 'anna+tag')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1]).toMatchObject([
+      '/api/clients/%C3%84hre%20%26%20Co/managers/anna%2Btag',
+      expect.objectContaining({ method: 'DELETE' }),
+    ]);
+    await expect(revokeManager('Ähre & Co', 'anna')).rejects.toMatchObject({
+      status: 404, code: 'ASSIGNMENT_NOT_FOUND', requestId: 'request-delete',
     } satisfies Partial<ApiError>);
   });
 });

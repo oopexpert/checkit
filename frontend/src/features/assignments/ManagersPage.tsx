@@ -30,7 +30,8 @@ export function ManagersPage() {
       singularCountKey="managers.manager_one" pluralCountKey="managers.manager_other" roleNameKey="managers.role"
       usernames={data.list.managers.map(({ username }) => username)}
       candidates={data.candidates.filter((username) => !data.list?.managers.some((manager) => manager.username === username))}
-      loading={data.loading} failed={data.candidatesFailed} onRetry={data.reload} onAssign={data.assign} />}
+      loading={data.loading} failed={data.candidatesFailed} onRetry={data.reload} onAssign={data.assign}
+      canRevoke onRevoke={data.revoke} clientName={canonicalClientName} />}
     <Link className="manager-back-link" to="/clients">{t('clients.backToList')}</Link>
   </section>;
 }

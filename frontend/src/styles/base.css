@@ -130,6 +130,10 @@ body {
 .clients-name { overflow-wrap: anywhere; }
 .clients-rename-link { display: inline-flex; align-items: center; min-height: var(--target-size); }
 .clients-actions-cell .clients-rename-link { margin-inline-end: var(--space-3); }
+.my-clients-results { min-height: calc(var(--row-height) * 2); }
+.my-clients-table { min-width: 20rem; }
+.client-overview-role { margin-block: 0 var(--space-4); color: var(--color-text-muted); }
+.client-areas { display: grid; justify-items: start; gap: var(--space-3); margin-block: var(--space-4); }
 .assignment-panel { display: grid; gap: var(--space-4); }
 .assignment-panel .user-form { gap: var(--space-4); }
 .assignment-list { margin: 0; padding: 0; list-style: none; }

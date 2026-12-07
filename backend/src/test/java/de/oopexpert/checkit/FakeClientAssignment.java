@@ -18,6 +18,8 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     private final java.util.Map<Long, java.util.LinkedHashSet<String>> assignedManagersByClient = new java.util.LinkedHashMap<>();
     private boolean userSelectionAvailable = true;
     private boolean assignmentFailure;
+    private boolean revokeFailure;
+    private final Set<String> partialRevokes = new java.util.LinkedHashSet<>();
 
     public FakeClientAssignment() { }
 
@@ -36,10 +38,11 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     }
     public void setUserSelectionAvailable(boolean available) { userSelectionAvailable = available; }
     public void setAssignmentFailure(boolean failure) { assignmentFailure = failure; }
+    public void setRevokeFailure(boolean failure) { revokeFailure = failure; }
     public void reset() {
         usernames = List.of(); technicalUsernames = List.of(); administratorNames = Set.of();
         managersByClient.clear(); inspectorsByClient.clear(); assignedManagersByClient.clear();
-        userSelectionAvailable = true; assignmentFailure = false;
+        userSelectionAvailable = true; assignmentFailure = false; revokeFailure = false; partialRevokes.clear();
     }
 
     @Override public List<String> listUsernames() {
@@ -67,6 +70,23 @@ public class FakeClientAssignment extends ClientAssignmentPort {
                 .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
     @Override public AssignmentChange revokeManager(long clientId, String username) {
+        String key = clientId + ":" + normalize(username);
+        if (partialRevokes.remove(key)) return AssignmentChange.CHANGED;
+        if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
+        if (revokeFailure) {
+            assignedManagersByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(normalize(username));
+            List<String> configured = managersByClient.getOrDefault(clientId, List.of());
+            managersByClient.put(clientId, configured.stream().filter(name -> !name.equals(normalize(username))).toList());
+            partialRevokes.add(key);
+            revokeFailure = false;
+            throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
+        }
+        if (managersByClient.getOrDefault(clientId, List.of()).contains(normalize(username))) {
+            List<String> remaining = managersByClient.get(clientId).stream()
+                    .filter(name -> !name.equals(normalize(username))).toList();
+            managersByClient.put(clientId, remaining);
+            return AssignmentChange.CHANGED;
+        }
         java.util.Set<String> managers = assignedManagersByClient.get(clientId);
         return managers != null && managers.remove(normalize(username))
                 ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;

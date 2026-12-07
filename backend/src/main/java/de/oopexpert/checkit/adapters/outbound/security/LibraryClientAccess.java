@@ -5,6 +5,7 @@ import de.oopexpert.checkit.ClientExistencePort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.domain.AuthorityReference;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
+import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.domain.model.SecurityAction;
 import de.oopexpert.security.domain.model.SecuritySystem;
@@ -218,18 +219,26 @@ public class LibraryClientAccess extends ClientAccessPort {
     public boolean canInspect(long clientId) { return hasClientRight(clientId, "RIGHT_INSPECT"); }
 
     @Override
-    public List<Long> myClients() {
+    public Map<Long, ClientRole> myClientRoles() {
         try {
             Map<String, AuthorityReference> stored = references.findAll();
-            if (!isComplete(stored)) return List.of();
-            AuthorityReference inspect = stored.get("RIGHT_INSPECT");
+            if (!isComplete(stored)) return Map.of();
             var login = security.useCase().currentLogin();
-            if (login.isEmpty()) return List.of();
-            return security.useCase().getPermittedSecuredObjects(SubjectId.of(login.orElseThrow().userId()),
-                    new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT, inspect.id()),
-                    ClientSecuredObject.class).stream().map(view -> view.id().id()).toList();
+            if (login.isEmpty()) return Map.of();
+            SubjectId subject = SubjectId.of(login.orElseThrow().userId());
+            var permittedManagers = security.useCase().getPermittedSecuredObjects(subject,
+                    new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT,
+                            stored.get("RIGHT_MANAGE").id()), ClientSecuredObject.class);
+            var permittedInspectors = security.useCase().getPermittedSecuredObjects(subject,
+                    new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT,
+                            stored.get("RIGHT_INSPECT").id()), ClientSecuredObject.class);
+            Map<Long, ClientRole> roles = new LinkedHashMap<>();
+            permittedManagers.forEach(view -> roles.put(view.id().id(), ClientRole.MANAGER));
+            permittedInspectors.forEach(view -> roles.putIfAbsent(view.id().id(), ClientRole.INSPECTOR));
+            return Map.copyOf(roles);
         } catch (RuntimeException ignored) {
-            return List.of();
+            LOG.warn("Mandantenrollen konnten nicht geladen werden: {}", ignored.getClass().getName());
+            return Map.of();
         }
     }
 

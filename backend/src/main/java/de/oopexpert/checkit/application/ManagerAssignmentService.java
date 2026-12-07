@@ -76,11 +76,37 @@ public class ManagerAssignmentService {
         record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.SUCCESS, null);
     }
 
+    public void revokeManager(ClientRef ref, String rawUsername) {
+        String username = Username.normalize(rawUsername);
+        AssignmentChange change;
+        try {
+            access.ensureAuthorities();
+            change = assignments.revokeManager(ref.id(), username);
+        } catch (RuntimeException failure) {
+            if (failure instanceof AccessDeniedException) {
+                record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.DENIED, "FORBIDDEN",
+                        de.oopexpert.checkit.domain.AssignmentLogEntry.Action.REVOKE);
+            } else {
+                record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.FAILED,
+                        failureReason(failure), de.oopexpert.checkit.domain.AssignmentLogEntry.Action.REVOKE);
+            }
+            throw failure;
+        }
+        if (change == AssignmentChange.UNCHANGED) throw new NotFoundException("ASSIGNMENT_NOT_FOUND");
+        record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.SUCCESS, null,
+                de.oopexpert.checkit.domain.AssignmentLogEntry.Action.REVOKE);
+    }
+
     private void record(ClientRef ref, String username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome outcome,
             String reason) {
+        record(ref, username, outcome, reason, de.oopexpert.checkit.domain.AssignmentLogEntry.Action.ASSIGN);
+    }
+
+    private void record(ClientRef ref, String username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome outcome,
+            String reason, de.oopexpert.checkit.domain.AssignmentLogEntry.Action action) {
         logs.record(authentication.currentUser().username(), ref.id(), ref.name(), username,
                 de.oopexpert.checkit.domain.AssignmentLogEntry.Role.MANAGER,
-                de.oopexpert.checkit.domain.AssignmentLogEntry.Action.ASSIGN, outcome, reason);
+                action, outcome, reason);
     }
 
     private static RuntimeException validation(String code) {

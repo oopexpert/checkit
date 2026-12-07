@@ -39,7 +39,8 @@ public class AuthController {
                     try {
                         user = session.currentUser();
                     } catch (de.oopexpert.checkit.domain.PasswordChangeRequiredException required) {
-                        user = new AuthenticatedUser(session.usernameForCurrentSession(), true, false, false);
+                        String username = session.usernameForCurrentSession();
+                        user = new AuthenticatedUser(username, true, false, false);
                     }
                 }
             } catch (RuntimeException failure) {
@@ -107,7 +108,9 @@ public class AuthController {
 
     private static Map<String, Object> userView(AuthenticatedUser user) {
         return Map.of("username", user.username(), "passwordChangeRequired", user.passwordChangeRequired(),
-                "permissions", Map.of("manageUsers", user.canManageUsers(), "manageClients", user.canManageClients()));
+                "permissions", Map.of("manageUsers", user.canManageUsers(), "manageClients", user.canManageClients(),
+                        "myClients", !user.canManageClients()
+                                && !de.oopexpert.checkit.AuthenticationPort.SYSTEM_ADMIN_USERNAME.equals(user.username())));
     }
 
     public record LoginRequest(String username, String password) {

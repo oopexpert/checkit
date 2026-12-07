@@ -151,6 +151,27 @@ class ExceptionMapperTest {
     }
 
     @Test
+    void mapsClientNotFoundThroughTheOrdinaryRandomRequestIdPath() {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        ExceptionMapper mapper = new ExceptionMapper(new JsonSupport());
+        Context context = context(status, body);
+
+        mapper.handle(new de.oopexpert.checkit.domain.NotFoundException("CLIENT_NOT_FOUND"), context);
+
+        assertEquals(404, status.get());
+        assertTrue(body.get().contains("\"code\":\"CLIENT_NOT_FOUND\""));
+        assertTrue(body.get().matches("(?s).*\"requestId\":\"[0-9a-f]{8}\".*"), body.get());
+
+        body.set(null);
+        mapper.handleClientNotFound(context);
+
+        assertEquals(404, status.get());
+        assertTrue(body.get().contains("\"code\":\"CLIENT_NOT_FOUND\""));
+        assertTrue(body.get().matches("(?s).*\"requestId\":\"[0-9a-f]{8}\".*"), body.get());
+    }
+
+    @Test
     void onlyEstablishedAlreadyExistsCodesUseTheValidationConflictShortcut() {
         assertProblem(new de.oopexpert.checkit.domain.ValidationException(
                 java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "ASSIGNMENT_ALREADY_EXISTS"))),

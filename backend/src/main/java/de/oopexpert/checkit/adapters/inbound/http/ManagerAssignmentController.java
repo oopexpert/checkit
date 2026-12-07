@@ -43,6 +43,12 @@ public class ManagerAssignmentController {
                         de.oopexpert.checkit.domain.Username.normalize(request.username()))));
     }
 
+    public void revoke(Context context) {
+        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
+        managers.revokeManager(client, context.pathParam("username"));
+        context.status(204);
+    }
+
     public record AssignManagerRequest(String username) { }
 
     private static Map<String, String> usernameView(String username) {

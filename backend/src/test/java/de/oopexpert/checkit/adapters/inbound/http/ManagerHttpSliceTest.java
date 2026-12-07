@@ -32,6 +32,8 @@ class ManagerHttpSliceTest {
                 application.registeredRoutes().toString());
         assertTrue(application.registeredRoutes().contains("POST /api/clients/{client}/managers"),
                 application.registeredRoutes().toString());
+        assertTrue(application.registeredRoutes().contains("DELETE /api/clients/{client}/managers/{username}"),
+                application.registeredRoutes().toString());
         clients = application.clientRepository();
         assignments = application.clientAssignment();
         access = application.fakeClientAccess();
@@ -54,6 +56,7 @@ class ManagerHttpSliceTest {
         assertEquals(401, anonymous.get("/api/clients/missing/manager-candidates").statusCode());
         HttpResponse<String> anonymousPost = anonymous.post("/api/clients/missing/managers", "not-json");
         assertEquals(401, anonymousPost.statusCode(), anonymousPost.body());
+        assertEquals(401, anonymous.delete("/api/clients/missing/managers/anna").statusCode());
 
         for (String username : List.of("ordinary-user", "inspector", "foreign-manager")) {
             if (username.equals("inspector") || username.equals("foreign-manager")) assignments.addUsername(username);
@@ -61,6 +64,7 @@ class ManagerHttpSliceTest {
             assertForbidden(nonAdministrator.get("/api/clients/missing/managers"));
             assertForbidden(nonAdministrator.get("/api/clients/missing/manager-candidates"));
             assertForbidden(nonAdministrator.post("/api/clients/missing/managers", "not-json"));
+            assertForbidden(nonAdministrator.delete("/api/clients/missing/managers/anna"));
         }
         SliceHttpClient forcedPasswordChange = login("password-change-required-admin");
         assertProblem(forcedPasswordChange.get("/api/clients/missing/managers"), 403, "PASSWORD_CHANGE_REQUIRED");
@@ -73,7 +77,8 @@ class ManagerHttpSliceTest {
         HttpResponse<String> missing = administrator.get("/api/clients/Missing/managers");
         assertProblem(missing, 404, "CLIENT_NOT_FOUND");
         assertProblem(administrator.get("/api/clients/Missing/manager-candidates"), 404, "CLIENT_NOT_FOUND");
-        assertProblem(administrator.get("/api/clients/Acme/managers/unregistered"), 404, "NOT_FOUND");
+        assertProblem(administrator.delete("/api/clients/Missing/managers/anna"), 404, "CLIENT_NOT_FOUND");
+        assertProblem(administrator.delete("/api/clients/Acme/managers/unregistered"), 404, "ASSIGNMENT_NOT_FOUND");
 
         HttpResponse<String> emptyList = administrator.get(base + "/managers");
         assertEquals(200, emptyList.statusCode(), emptyList.body());
@@ -123,6 +128,13 @@ class ManagerHttpSliceTest {
         assertFalse(listed.body().contains("\"id\""));
         assertFalse(listed.body().contains("passwordChangeRequired"));
         assertFalse(listed.body().contains("ROLE_") || listed.body().contains("RIGHT_"));
+        assertEquals(204, administrator.delete(base + "/managers/anna").statusCode());
+        assertProblem(administrator.delete(base + "/managers/anna"), 404, "ASSIGNMENT_NOT_FOUND");
+        assertFalse(administrator.get(base + "/managers").body().contains("anna"));
+
+        assignments.addUsername("anna+tag");
+        assertEquals(201, administrator.post(base + "/managers", "{\"username\":\"anna+tag\"}").statusCode());
+        assertEquals(204, administrator.delete(base + "/managers/anna%2Btag").statusCode());
     }
 
     @Test void contextNameIsDecodedAndAuthorizationPrecedesBodyValidation() {
@@ -145,15 +157,23 @@ class ManagerHttpSliceTest {
                 403, "CSRF_INVALID");
         assertProblem(administrator.postWithCsrf("/api/clients/Acme/managers", "{\"username\":\"anna\"}", "wrong"),
                 403, "CSRF_INVALID");
+        assertProblem(administrator.deleteWithoutCsrf("/api/clients/Acme/managers/anna"), 403, "CSRF_INVALID");
+        assertProblem(administrator.deleteWithCsrf("/api/clients/Acme/managers/anna", "wrong"), 403, "CSRF_INVALID");
     }
 
     @Test void assignmentSetupFailuresUseStable503Errors() {
         SliceHttpClient administrator = login("security_admin");
+        assignments.setManagers(1, List.of("anna"));
+        assignments.setRevokeFailure(true);
+        assertProblem(administrator.delete("/api/clients/Acme/managers/anna"), 503, "ASSIGNMENT_INCOMPLETE");
+        assertEquals(204, administrator.delete("/api/clients/Acme/managers/anna").statusCode());
         access.setAuthoritiesAvailable(false);
         assertProblem(administrator.post("/api/clients/Acme/managers", "{\"username\":\"anna\"}"),
                 503, "RIGHTS_SETUP_UNAVAILABLE");
+        assertProblem(administrator.delete("/api/clients/Acme/managers/anna"), 503, "RIGHTS_SETUP_UNAVAILABLE");
         access.setAuthoritiesAvailable(true);
         assignments.setAssignmentFailure(true);
+        assertProblem(administrator.delete("/api/clients/Acme/managers/anna"), 503, "ASSIGNMENT_INCOMPLETE");
         assertProblem(administrator.post("/api/clients/Acme/managers", "{\"username\":\"anna\"}"),
                 503, "ASSIGNMENT_INCOMPLETE");
     }

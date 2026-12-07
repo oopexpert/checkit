@@ -196,7 +196,7 @@ class ClientServiceTest {
             @Override public AuthenticatedUser currentUser() { return user; }
         };
         return new ClientService(authentication, access, repository,
-                new ClientContextResolver(authentication, repository));
+                new ClientContextResolver(authentication, repository, access));
     }
 
     private static AuthenticatedUser admin() { return new AuthenticatedUser("security_admin", false, true, true); }

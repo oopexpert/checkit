@@ -30,6 +30,7 @@ class ManagerAssignmentServiceTest {
     private boolean failAuthorities;
     private boolean incomplete;
     private boolean unchangedAssignment;
+    private boolean unchangedRevoke;
     private RuntimeException assignmentFailure;
 
     @BeforeEach
@@ -43,6 +44,7 @@ class ManagerAssignmentServiceTest {
         failAuthorities = false;
         incomplete = false;
         unchangedAssignment = false;
+        unchangedRevoke = false;
         assignmentFailure = null;
     }
 
@@ -166,6 +168,56 @@ class ManagerAssignmentServiceTest {
         assertEquals(List.of("Ähre", "Apfel", "Zebra"), service().candidates(ref()));
     }
 
+    @Test
+    void revokeChecksRightsFirstLogsSuccessAndAllowsFinalManagerAndRetryAfterPartialFailure() {
+        assignments.managers.add("anna");
+        service().revokeManager(ref(), " ANNA ");
+        assertEquals(List.of("ensureAuthorities", "revoke"), operations);
+        assertTrue(assignments.managers.isEmpty());
+        assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
+        assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
+
+        entries.clear();
+        operations.clear();
+        failAuthorities = true;
+        assertThrows(RightsSetupUnavailableException.class, () -> service().revokeManager(ref(), "anna"));
+        assertEquals(List.of("ensureAuthorities"), operations);
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+        assertEquals("RIGHTS_SETUP_UNAVAILABLE", entries.getFirst().reason());
+        failAuthorities = false;
+        operations.clear();
+        entries.clear();
+        unchangedRevoke = true;
+        assertEquals("ASSIGNMENT_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+                () -> service().revokeManager(ref(), "anna")).code());
+        assertTrue(entries.isEmpty());
+
+        unchangedRevoke = false;
+        incomplete = true;
+        assertThrows(AssignmentIncompleteException.class, () -> service().revokeManager(ref(), "anna"));
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+        assertEquals("ASSIGNMENT_INCOMPLETE", entries.getFirst().reason());
+
+        entries.clear();
+        incomplete = false;
+        assignments.managers.add("anna");
+        service().revokeManager(ref(), "anna");
+        assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
+    }
+
+    @Test
+    void revokeAccessDeniedIsLoggedAsForbiddenDenial() {
+        assignmentFailure = new de.oopexpert.checkit.domain.AccessDeniedException();
+
+        assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+                () -> service().revokeManager(ref(), "anna"));
+
+        assertEquals(List.of("ensureAuthorities", "revoke"), operations);
+        assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
+        assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
+        assertEquals("FORBIDDEN", entries.getFirst().reason());
+    }
+
     private ManagerAssignmentService service() {
         ClientAccessPort access = new ClientAccessPort() {
             @Override public void ensureAuthorities() {
@@ -209,6 +261,13 @@ class ManagerAssignmentServiceTest {
             if (incomplete) throw new AssignmentIncompleteException();
             if (unchangedAssignment) return AssignmentChange.UNCHANGED;
             return managers.add(username) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+        }
+        @Override public AssignmentChange revokeManager(long clientId, String username) {
+            operations.add("revoke");
+            if (assignmentFailure != null) throw assignmentFailure;
+            if (incomplete) throw new AssignmentIncompleteException();
+            return unchangedRevoke ? AssignmentChange.UNCHANGED
+                    : managers.remove(username) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
         }
     }
 }

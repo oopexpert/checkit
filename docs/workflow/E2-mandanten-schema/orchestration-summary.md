@@ -61,7 +61,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 4 | US-2.10 Vergabe-Protokoll | Done (21:15) | `e273f80` |
 | 4 | AP-0 Leserolle-Sicherheitsfix | Done (21:36) | `ed0e0f2` |
 | 5 | US-2.11 Mandant umbenennen | Done (23:27) | `546d192` |
-| 5 | US-2.12 Manager zuordnen | Done (Commit siehe `git log`, Beginn 23:27) | siehe `git log` |
+| 5 | US-2.12 Manager zuordnen | Done (01:51) | `ccef7cf` |
+| 6 | US-2.13 Manager entziehen, US-2.14 Meine Mandanten | Done (gemeinsamer Commit) | siehe `git log` (Message `US-2.13, US-2.14: ...`) |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -117,3 +118,28 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
   - Rauchtest: ein Skriptfehler (Administrator landet nach Login auf `/`), ein einmaliger, nicht reproduzierter Hänger beim Abmelden (kein Logout-Request, keine Backend-Exception); kein Anwendungsmangel belegt.
   - Review US-2.11: keine Produktionsfehler, drei Tests ohne Aussagekraft (behoben).
 - **Offen:** US-2.13 (Entziehen), US-2.14 (Meine Mandanten) und folgende; Review-Backlog US-2.12 (M3 und niedrige Befunde) in der Story; offene Auftraggeberfragen F1 (Datenschutz Anmeldenamen), F2 (weitere Administratoren); Hänger beim Abmelden beobachten.
+## Welle 6 (US-2.13, US-2.14): Wirkung der neuen Regeln
+
+Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
+
+| Auftrag | Beginn | Dauer |
+|---|---|---|
+| US-2.13 Backend und Frontend und Rauchtest-Abschnitt (ein Auftrag) | 02:00 | 8:39 min |
+| US-2.14 Backend (ein Auftrag) | 02:09 | 20:30 min |
+| Korrektur `requestId` (Orchestrator-Befund) | 02:31 | 2:57 min |
+| US-2.14 Frontend und Rauchtest-Abschnitt (ein Auftrag, parallel zur Korrektur) | 02:31 | 3:44 min |
+| Wellenlauf: Backend voll (258 Tests, 1 Skip), Frontend (303), Rauchtest | 02:35 | 265 s Backend, Rauchtest 37/47 |
+| Review US-2.13/2.14 (parallel zum Wellenlauf, nur lesend) | 02:35 | ca. 6 min |
+| Review-Handgriffe Backend (M1, M2, M3, N5, N6, N8) | 02:42 | 4:19 min |
+| Skript und Frontend-Befunde (Wartebedingung, N2, N3) | 02:42 | 3:09 min |
+| Rauchtest-Lauf 2 (45/47), Diagnose per Lesen und Lauf 3 mit voller Ausgabe | 02:47 | je ca. 1 min |
+| Skriptfehler Boolesch und Klickposition | 02:50 | 1:20 min |
+| Rauchtest-Lauf 4 (47/47) | 02:52 | 50 s |
+| IT-Klassen nach Review-Handgriffen (`AuthApiIT`, `UserApiIT`, `ClientApiIT`) | 02:53 | 107 s |
+
+- **Gesamtdauer Welle 6:** ca. 1 Stunde 5 Minuten (01:52 bis 02:57) für zwei Stories, davon zwei Stories mit Review. Zum Vergleich: Welle 3 87 Minuten für zwei Stories, US-2.12 allein 105 Minuten (mit zwei Nachbesserungsrunden).
+- **Was gewirkt hat:** EIN Auftrag für eine kleine Story (US-2.13 in 8:39 min, vorher 60 bis 100 min); Backend-Pakete zusammengelegt; Rauchtest einmal je Welle (aber siehe unten); Entwickler testen gebündelt; keine neue IT-Klasse (nur zwei neue IT-Methoden für wirklich neue Integrationsrisiken).
+- **Was nicht gewirkt hat:** Der Rauchtest brauchte vier Läufe (37, 45, 45 mit Vollausgabe, 47), weil die **neuen Skriptschritte nie vorher gelaufen waren** (der Auftrag durfte sie nur schreiben, nicht ausführen): drei Skriptfehler (Wartebedingung auf Pfad statt Element, Nicht-Boolesch, veraltete Klickposition nach Viewport-Wechsel). Lehre: Ein Entwickler, der einen Rauchtest-Abschnitt schreibt, muss ihn mindestens einmal ausführen; das spart dem Orchestrator die Diagnose-Schleife. Kandidat für `AGENTS.md`.
+- **Orchestrator-Funde:** (1) Eine feste `requestId` `00000000` für alle `CLIENT_NOT_FOUND` (Entwicklerentscheidung, um „byte-gleiche“ Bodies zu bekommen) nahm die Log-Korrelation; erkannt beim Lesen des Berichts, zurückgenommen. (2) Rauchtest-Diagnose vor Nachbesserung: beide Fehlschläge waren Skriptfehler, belegt an den Browserdaten (Tabelle sichtbar trotz roter Wartebedingung; zwei Entziehen-Buttons, kein Dialog, Backend alle 200/201, keine Exception im Log).
+- **Review (US-2.13/2.14):** keine kritischen oder hohen Befunde. Mittel: DELETE auf unbekannten Mandanten liefert `ASSIGNMENT_NOT_FOUND` statt `CLIENT_NOT_FOUND` (Javalin führt `error(404)` nach dem Mapper aus); unnötige, ungetestete Änderung am Passwortwechsel-Zweig des `AuthController`; `myClientRoles` verschluckte Ausnahmen ohne Log. Alle behoben.
+- **Offen:** US-2.15 ff. (Prüfer, Schema); AC2/AC4 von US-2.14 hängen an den Bereichsstories (Registry vorbereitet); F1 (Datenschutz Anmeldenamen), F2 (weitere Administratoren); einmaliger, nicht reproduzierter Hänger beim Abmelden (US-2.12) trat in vier Läufen nicht wieder auf.

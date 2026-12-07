@@ -4,6 +4,7 @@ import de.oopexpert.checkit.domain.Client;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
 
 @Injectable(profiles = "port")
 public class ClientRepositoryPort {
@@ -11,6 +12,7 @@ public class ClientRepositoryPort {
 
     public Optional<Client> findByNameKey(String nameKey) { throw new UnsupportedOperationException(); }
     public Optional<Client> findById(long clientId) { throw new UnsupportedOperationException(); }
+    public List<Client> findByIds(Collection<Long> clientIds) { throw new UnsupportedOperationException(); }
     public List<Client> findAll() { throw new UnsupportedOperationException(); }
     public Client create(String name, String nameKey, String username) { throw new UnsupportedOperationException(); }
     public Client rename(long clientId, String name, String nameKey, String username, long expectedVersion) {

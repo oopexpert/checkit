@@ -9,18 +9,20 @@ import { createI18n } from './i18n';
 import { runAxe } from './test/axe';
 import { createTestRouter, routes } from './router';
 
-const sessionResponse = (authenticated: boolean, passwordChangeRequired = false, manageUsers = true, manageClients = true) => new Response(JSON.stringify({
+const sessionResponse = (authenticated: boolean, passwordChangeRequired = false, manageUsers = true, manageClients = true, myClients = false) => new Response(JSON.stringify({
   authenticated,
   sessionExpired: false,
   csrfToken: 'csrf',
-  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers, manageClients } } } : {}),
+  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers, manageClients, myClients } } } : {}),
 }), { status: 200 });
 
-function renderProductionRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true, extraRoute?: RouteObject, manageClients = true) {
+function renderProductionRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true, extraRoute?: RouteObject, manageClients = true, myClients = false) {
   vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
-    if (url === '/api/auth/session') return Promise.resolve(sessionResponse(authenticated, passwordChangeRequired, manageUsers, manageClients));
+    if (url === '/api/auth/session') return Promise.resolve(sessionResponse(authenticated, passwordChangeRequired, manageUsers, manageClients, myClients));
     if (url === '/api/clients/Acme') return Promise.resolve(new Response(JSON.stringify({ name: 'Acme', version: 1 }), { status: 200 }));
     if (url === '/api/clients/Acme/managers') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, managers: [] }), { status: 200 }));
+    if (url === '/api/my/clients') return Promise.resolve(new Response(JSON.stringify({ clients: [] }), { status: 200 }));
+    if (url === '/api/my/clients/Acme') return Promise.resolve(new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 }));
     if (url === '/api/clients/Acme/manager-candidates') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
     if (url === '/api/users') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
     if (url === '/api/policies') return Promise.resolve(new Response(JSON.stringify({ username: { minLength: 3, maxLength: 64, pattern: '.*' }, password: { minLength: 12, maxLength: 128 } }), { status: 200 }));
@@ -50,6 +52,8 @@ describe('Produktive Routentabelle', () => {
     const clientsLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'clients'));
     expect(usersLayout?.children?.map((route) => route.path)).toEqual(['users', 'users/new', 'users/:username']);
     expect(clientsLayout?.children?.map((route) => route.path)).toEqual(['clients', 'clients/new', 'clients/:client/rename', 'clients/:client/managers']);
+    const memberLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'my-clients'));
+    expect(memberLayout?.children?.map((route) => route.path)).toEqual(['my-clients', 'my-clients/:client']);
     expect(routes.filter((route) => ['/password', '/login', '/status', '/forbidden', '*'].includes(route.path ?? '')).map((route) => route.path))
       .toEqual(['/password', '/login', '/status', '/forbidden', '*']);
   });
@@ -81,6 +85,25 @@ describe('Produktive Routentabelle', () => {
     const heading = await screen.findByRole('heading', { name: 'Keine Berechtigung' });
     expect(router.state.location.pathname).toBe(path);
     await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('schuetzt Meine Mandanten ohne myClients und bietet die Navigation nur mit diesem Recht', async () => {
+    const forbidden = renderProductionRoutes(['/my-clients'], true, false, false, undefined, false, false);
+    expect(await screen.findByRole('heading', { name: 'Keine Berechtigung' })).toBeInTheDocument();
+    expect(forbidden.router.state.location.pathname).toBe('/my-clients');
+    forbidden.unmount();
+
+    renderProductionRoutes(['/my-clients'], true, false, false, undefined, false, true);
+    expect(await screen.findByRole('heading', { name: 'Meine Mandanten' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Meine Mandanten' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Mandanten' })).not.toBeInTheDocument();
+  });
+
+  it('Administrator sieht Mandanten, nicht Meine Mandanten', async () => {
+    renderProductionRoutes(['/'], true, false, true, undefined, true, false);
+    await screen.findByRole('heading', { name: 'Start' });
+    expect(screen.getByRole('link', { name: 'Mandanten' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Meine Mandanten' })).not.toBeInTheDocument();
   });
 
   it('laesst Benutzer mit Recht die geschuetzten Seiten erreichen', async () => {

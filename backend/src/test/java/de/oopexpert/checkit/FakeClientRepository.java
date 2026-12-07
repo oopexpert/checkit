@@ -6,6 +6,7 @@ import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
 
 @Injectable(profiles = "test")
 public class FakeClientRepository extends ClientRepositoryPort {
@@ -22,6 +23,9 @@ public class FakeClientRepository extends ClientRepositoryPort {
     }
     @Override public Optional<Client> findById(long id) { return clients.stream().filter(client -> client.id() == id).findFirst(); }
     @Override public List<Client> findAll() { return List.copyOf(clients); }
+    @Override public List<Client> findByIds(Collection<Long> ids) {
+        return clients.stream().filter(client -> ids.contains(client.id())).toList();
+    }
     @Override public Client create(String name, String key, String username) {
         Client client = new Client(nextId++, new ClientName(name, key));
         clients.add(client);

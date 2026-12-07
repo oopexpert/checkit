@@ -9,8 +9,8 @@ import { createI18n } from '../i18n';
 import { PageHeading } from './PageHeading';
 import { AppFrame } from './AppFrame';
 
-const session = (manageUsers = true, manageClients = true) => new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf',
-  user: { username: 'admin', passwordChangeRequired: false, permissions: { manageUsers, manageClients } } }), { status: 200 });
+const session = (manageUsers = true, manageClients = true, myClients = false) => new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf',
+  user: { username: 'admin', passwordChangeRequired: false, permissions: { manageUsers, manageClients, myClients } } }), { status: 200 });
 
 function renderFrame(fetchMock: ReturnType<typeof vi.fn>) {
   vi.stubGlobal('fetch', fetchMock);
@@ -61,6 +61,14 @@ describe('AppFrame', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(session(true, false)));
     render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><AuthProvider><RouterProvider router={noPermissionRouter} /></AuthProvider></I18nextProvider>);
     await screen.findByRole('heading', { name: 'Start' });
+    expect(screen.queryByRole('link', { name: 'Mandanten' })).not.toBeInTheDocument();
+  });
+
+  it('zeigt Meine Mandanten nur mit myClients und nie zusammen mit Mandanten', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(session(false, false, true)));
+    const router = createMemoryRouter([{ path: '/my-clients', element: <AppFrame><PageHeading focusOnMount>Meine Mandanten</PageHeading></AppFrame> }], { initialEntries: ['/my-clients'] });
+    render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><AuthProvider><RouterProvider router={router} /></AuthProvider></I18nextProvider>);
+    expect(await screen.findByRole('link', { name: 'Meine Mandanten' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('link', { name: 'Mandanten' })).not.toBeInTheDocument();
   });
 

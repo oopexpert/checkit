@@ -6,6 +6,7 @@ import { UserCombobox, type UserComboboxState } from '../../components/UserCombo
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { mapApiFieldErrors } from '../../components/formMessages';
 import { useSubmit } from '../../hooks/useSubmit';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 
 export interface AssignmentPanelProps {
   assignLabelKey: string;
@@ -19,10 +20,13 @@ export interface AssignmentPanelProps {
   failed: boolean;
   onRetry: () => void;
   onAssign: (username: string) => Promise<AssignmentResult>;
+  canRevoke?: boolean;
+  onRevoke?: (username: string) => Promise<AssignmentResult>;
+  clientName?: string;
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 
-export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, usernames, candidates, loading, failed, onRetry, onAssign, inputRef: externalInputRef }: AssignmentPanelProps) {
+export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', inputRef: externalInputRef }: AssignmentPanelProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const ownInputRef = useRef<HTMLInputElement>(null);
@@ -34,6 +38,12 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
   const [actionError, setActionError] = useState('');
   const [freshUsername, setFreshUsername] = useState('');
   const [resetKey, setResetKey] = useState(0);
+  const [revokeUsername, setRevokeUsername] = useState('');
+  const [revokeError, setRevokeError] = useState('');
+  const [revokeReturnToInput, setRevokeReturnToInput] = useState(false);
+  const revokeTriggerRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const revokeSubmit = useSubmit(confirmRef);
   const comboboxState: UserComboboxState = loading ? 'loading' : failed ? 'error' : 'ready';
   const sortedUsernames = useMemo(() => [...usernames].sort((left, right) => {
     if (left === freshUsername) return -1;
@@ -91,6 +101,28 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
     setFreshUsername('');
   };
 
+  const revoke = async () => {
+    if (!revokeUsername || !onRevoke) return;
+    await revokeSubmit.submit(async () => {
+      const result = await onRevoke(revokeUsername);
+      if (result.kind === 'success') {
+        setRevokeReturnToInput(true);
+        setRevokeUsername('');
+        setRevokeError('');
+        setFreshUsername('');
+        setValue('');
+        setResetKey((key) => key + 1);
+        inputRef.current?.focus();
+        return;
+      }
+      if (result.kind === 'action-error') {
+        if (result.code === 'ASSIGNMENT_NOT_FOUND') setRevokeReturnToInput(true);
+        setRevokeError(result.code);
+        confirmRef.current?.focus();
+      }
+    });
+  };
+
   return <section className="assignment-panel">
     <form className="user-form" onSubmit={submitAssignment} noValidate>
       <UserCombobox inputRef={inputRef} label={t('managers.user')} hint={t('assignment.selectionHint')} options={candidates} state={comboboxState} value={value}
@@ -108,7 +140,23 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
       : <ul className="assignment-list">{sortedUsernames.map((username) => <li key={username}>
         <span>{username}</span>
         {freshUsername === username && <span className="users-new"> {t('assignment.newlyAssigned')}</span>}
+        {canRevoke && <button className="button button--danger" type="button"
+          aria-label={translate('managers.revokeAccessible', { username })} onClick={(event) => {
+            revokeTriggerRef.current = event.currentTarget;
+            setRevokeReturnToInput(false);
+            setRevokeError(''); setRevokeUsername(username);
+          }}>{t('managers.revoke')}</button>}
       </li>)}</ul>}
     <span className="visually-hidden" role="status" aria-live="polite">{freshUsername ? t('assignment.newlyAssignedAnnouncement', { username: freshUsername }) : ''}</span>
+      <ConfirmDialog open={Boolean(revokeUsername)} title={translate('managers.revokeConfirmTitle', { username: revokeUsername })}
+      description={translate('managers.revokeConfirmDescription', { username: revokeUsername, client: clientName })}
+      cancelLabel={t(revokeError === 'ASSIGNMENT_NOT_FOUND' ? 'managers.close' : 'managers.cancel')}
+      confirmLabel={t('managers.revoke')} confirmAvailable={revokeError !== 'ASSIGNMENT_NOT_FOUND'} pending={revokeSubmit.pending}
+      pendingLabel={t('managers.revokePending')} onCancel={() => { setRevokeUsername(''); setRevokeError(''); }}
+      onConfirm={() => void revoke()} returnFocusRef={revokeReturnToInput || revokeError === 'ASSIGNMENT_NOT_FOUND' ? inputRef : revokeTriggerRef} confirmButtonRef={confirmRef}
+      error={revokeError && <div role="alert" className="confirm-dialog__error">
+        {revokeError === 'ASSIGNMENT_NOT_FOUND' ? t('assignment.errors.notFound')
+          : t('assignment.errors.revokeIncomplete')}
+      </div>} />
   </section>;
 }

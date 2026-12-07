@@ -2,22 +2,26 @@ package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
+import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
+import java.util.Map;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 @Injectable
 public class ClientContextResolver {
     private final AuthenticationPort authentication;
     private final ClientRepositoryPort clients;
+    private final ClientAccessPort access;
 
-    public ClientContextResolver(AuthenticationPort authentication, ClientRepositoryPort clients) {
+    public ClientContextResolver(AuthenticationPort authentication, ClientRepositoryPort clients, ClientAccessPort access) {
         this.authentication = authentication;
         this.clients = clients;
+        this.access = access;
     }
 
     public ClientRef forAdministrator(String rawName) {
@@ -31,6 +35,24 @@ public class ClientContextResolver {
         var current = authentication.currentUser();
         if (current.passwordChangeRequired()) throw new PasswordChangeRequiredException();
         requireAdministratorRole(current);
+    }
+
+    public void requireNonAdministrator() {
+        var current = authentication.currentUser();
+        if (current.passwordChangeRequired()) throw new PasswordChangeRequiredException();
+        if (current.canManageClients()) throw new AccessDeniedException();
+    }
+
+    public ClientRef forMember(String rawName) {
+        var current = authentication.currentUser();
+        if (current.passwordChangeRequired()) throw new PasswordChangeRequiredException();
+        if (current.canManageClients()) throw new AccessDeniedException();
+        var roles = access.myClientRoles();
+        var client = clients.findByNameKey(ClientName.lookupKey(rawName))
+                .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
+        var role = roles.get(client.id());
+        if (role == null) throw new NotFoundException("CLIENT_NOT_FOUND");
+        return new ClientRef(client.id(), client.name().value(), role);
     }
 
     private static void requireAdministratorRole(de.oopexpert.checkit.domain.AuthenticatedUser current) {

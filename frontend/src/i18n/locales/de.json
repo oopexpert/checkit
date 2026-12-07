@@ -58,6 +58,7 @@
     "account": "Mein Konto",
     "users": "Benutzer",
     "clients": "Mandanten",
+    "myClients": "Meine Mandanten",
     "logout": "Abmelden"
   },
   "errors": {
@@ -196,6 +197,26 @@
       "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angabe und versuchen Sie es erneut."
     }
   },
+  "myClients": {
+    "documentTitle": "Meine Mandanten – CheckIt",
+    "heading": "Meine Mandanten",
+    "loading": "Mandanten werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Ihnen ist noch kein Mandant zugeordnet. Der Administrator oder ein Manager ordnet Sie zu.",
+    "count_one": "{{count}} Mandant",
+    "count_other": "{{count}} Mandanten",
+    "tableRegion": "Name und Rolle",
+    "role": "Rolle",
+    "manager": "Manager",
+    "inspector": "Prüfer"
+  },
+  "clientOverview": {
+    "documentTitle": "{{client}} – CheckIt",
+    "loading": "Mandant wird geladen…",
+    "noAreas": "Hier gibt es noch keine Bereiche.",
+    "noInspectorAreas": "Für Prüfer gibt es hier noch keine Bereiche.",
+    "areas": "Mandantenbereiche"
+  },
   "managers": {
     "documentTitle": "Manager von {{client}} – CheckIt",
     "user": "Benutzer",
@@ -208,7 +229,14 @@
     "manager_other": "{{count}} Manager",
     "role": "Manager",
     "assign": "Manager zuordnen",
-    "assignPending": "Manager wird zugeordnet…"
+    "assignPending": "Manager wird zugeordnet…",
+    "revoke": "Manager entziehen",
+    "revokeAccessible": "Manager entziehen: {{username}}",
+    "revokePending": "Manager wird entzogen…",
+    "revokeConfirmTitle": "Manager „{{username}}“ entziehen?",
+    "revokeConfirmDescription": "{{username}} verliert den Zugriff auf die Fachdaten von {{client}}. Zugeordnete Prüfer bleiben bestehen.",
+    "cancel": "Abbrechen",
+    "close": "Schließen"
   },
   "assignment": {
     "loading": "Benutzer werden geladen…",
@@ -223,7 +251,9 @@
       "usernameUnknown": "Dieser Benutzer existiert nicht mehr.",
       "alreadyExists": "{{username}} ist bereits {{role}} dieses Mandanten.",
       "administratorCannotManage": "{{username}} ist Administrator und kann nicht als {{role}} eines Mandanten zugeordnet werden.",
-      "incomplete": "Die Zuordnung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
+      "incomplete": "Die Zuordnung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      "revokeIncomplete": "Der Entzug konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      "notFound": "Diese Zuordnung existiert nicht mehr."
     }
   }
 }

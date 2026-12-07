@@ -46,10 +46,12 @@ class ClientApiIT {
             int port = application.httpPort();
             Session admin = login(port, "security_admin", INITIAL_ADMIN_PASSWORD, null);
             assertTrue(admin.loginBody().contains("\"manageClients\":false"), admin.loginBody());
+            assertTrue(admin.loginBody().contains("\"myClients\":false"), admin.loginBody());
             assertEquals(403, get(port, ClientController.PATH, admin).statusCode());
             assertEquals(204, changePassword(port, admin, INITIAL_ADMIN_PASSWORD, ADMIN_PASSWORD).statusCode());
             admin = login(port, "security_admin", ADMIN_PASSWORD, null);
             assertTrue(admin.loginBody().contains("\"manageClients\":true"), admin.loginBody());
+            assertTrue(admin.loginBody().contains("\"myClients\":false"), admin.loginBody());
 
             HttpResponse<String> first = post(port, ClientController.PATH, admin, "{\"name\":\"Zebra\"}");
             assertEquals(201, first.statusCode(), first.body());
@@ -81,6 +83,7 @@ class ClientApiIT {
             Session reader = login(port, readerName, USER_PASSWORD, null);
             assertTrue(reader.loginBody().contains("\"manageUsers\":false"), reader.loginBody());
             assertTrue(reader.loginBody().contains("\"manageClients\":false"), reader.loginBody());
+            assertTrue(reader.loginBody().contains("\"myClients\":true"), reader.loginBody());
             assertEquals(403, get(port, "/api/users", reader).statusCode());
             HttpResponse<String> deniedUserCreate = post(port, "/api/users", reader,
                     "{\"username\":\"reader-created\",\"initialPassword\":\"" + USER_PASSWORD + "\"}");
@@ -94,6 +97,7 @@ class ClientApiIT {
             assertEquals(204, changePassword(port, ordinary, USER_PASSWORD, "Changed-User-Password-4").statusCode());
             ordinary = login(port, "ordinary", "Changed-User-Password-4", null);
             assertTrue(ordinary.loginBody().contains("\"manageClients\":false"));
+            assertTrue(ordinary.loginBody().contains("\"myClients\":true"));
             assertEquals(3, countClients(database));
         }
     }

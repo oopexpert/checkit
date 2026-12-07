@@ -19,10 +19,22 @@ import java.util.concurrent.CountDownLatch;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import java.util.List;
 
 /** Integrationsrisiko: PostgreSQL muss versionierte Updates, Unique-Index-Races und Audit-Stempel atomar abbilden. */
 @Tag("integration")
 class ClientRepositoryIT {
+    @Test void findByIdsReturnsOnlyMatchingClientsAndAcceptsEmptyInput() {
+        Fixture fixture = fixture();
+        var first = fixture.repository.create("Acme", "acme", "security_admin");
+        var second = fixture.repository.create("Beta", "beta", "security_admin");
+
+        assertEquals(List.of(first, second), fixture.repository.findByIds(List.of(second.id(), first.id(), 999L)).stream()
+                .sorted(java.util.Comparator.comparingLong(de.oopexpert.checkit.domain.Client::id)).toList());
+        assertTrue(fixture.repository.findByIds(List.of()).isEmpty());
+        fixture.close();
+    }
+
     @Test void writesClientAndSchemaStampsInOneTransactionAndDeletesBoth() throws SQLException {
         Fixture fixture = fixture();
         var client = fixture.repository.create("Acme", "acme", "security_admin");

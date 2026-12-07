@@ -8,9 +8,10 @@ export interface HealthBody {
 export interface PermissionFake {
   manageUsers: boolean;
   manageClients: boolean;
+  myClients: boolean;
 }
 
-export const noManagementPermissions: PermissionFake = { manageUsers: false, manageClients: false };
+export const noManagementPermissions: PermissionFake = { manageUsers: false, manageClients: false, myClients: false };
 
 export const okBody: HealthBody = { status: 'ok', components: { backend: 'ok', database: 'ok' } };
 export const dbDownBody: HealthBody = {

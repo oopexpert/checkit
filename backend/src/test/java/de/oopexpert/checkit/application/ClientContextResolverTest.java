@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
+import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
 import de.oopexpert.checkit.domain.Client;
@@ -15,6 +16,7 @@ import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ClientContextResolverTest {
@@ -63,11 +65,36 @@ class ClientContextResolverTest {
         assertTrue(operations.indexOf("authentication") < operations.indexOf("lookup:missing"));
     }
 
+    @Test
+    void memberWithoutPermissionGetsSameNotFoundAfterPermissionLookup() {
+        List<String> operations = new ArrayList<>();
+        var resolver = resolver(new AuthenticatedUser("member", false, false, false), operations, true, false);
+
+        var failure = assertThrows(NotFoundException.class, () -> resolver.forMember("Acme"));
+
+        assertEquals("CLIENT_NOT_FOUND", failure.code());
+        assertEquals(List.of("authentication", "roles", "lookup:acme"), operations);
+    }
+
+    @Test
+    void administratorCannotUseMemberContext() {
+        List<String> operations = new ArrayList<>();
+        var resolver = resolver(new AuthenticatedUser("admin", false, true, true), operations, true);
+
+        assertThrows(AccessDeniedException.class, () -> resolver.forMember("Acme"));
+        assertEquals(List.of("authentication"), operations);
+    }
+
     private static ClientContextResolver resolver(AuthenticatedUser user, List<String> operations) {
         return resolver(user, operations, false);
     }
 
     private static ClientContextResolver resolver(AuthenticatedUser user, List<String> operations, boolean clientExists) {
+        return resolver(user, operations, clientExists, true);
+    }
+
+    private static ClientContextResolver resolver(AuthenticatedUser user, List<String> operations, boolean clientExists,
+            boolean hasMemberRole) {
         AuthenticationPort authentication = new AuthenticationPort() {
             @Override public AuthenticatedUser currentUser() {
                 operations.add("authentication");
@@ -81,6 +108,11 @@ class ClientContextResolverTest {
                         ? Optional.of(new Client(7, ClientName.from("Acme"))) : Optional.empty();
             }
         };
-        return new ClientContextResolver(authentication, repository);
+        return new ClientContextResolver(authentication, repository, new ClientAccessPort() {
+            @Override public Map<Long, de.oopexpert.checkit.domain.ClientRole> myClientRoles() {
+                operations.add("roles");
+                return hasMemberRole ? Map.of(7L, de.oopexpert.checkit.domain.ClientRole.MANAGER) : Map.of();
+            }
+        });
     }
 }

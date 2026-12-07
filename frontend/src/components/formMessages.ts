@@ -21,6 +21,7 @@ const apiMessageKeys: Record<string, string> = {
   VERSION_CONFLICT: 'clients.versionConflict',
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
   ASSIGNMENT_INCOMPLETE: 'assignment.errors.incomplete',
+  ASSIGNMENT_NOT_FOUND: 'assignment.errors.notFound',
 };
 
 const fieldMessageKeys: Record<string, string> = {

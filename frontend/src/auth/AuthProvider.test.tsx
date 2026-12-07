@@ -30,7 +30,7 @@ describe('AuthProvider', () => {
   it('liefert authenticated user und refresh zieht den Sitzungszustand erneut', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response({ authenticated: true, sessionExpired: false, csrfToken: 'x', user: {
-        username: 'security_admin', passwordChangeRequired: true, permissions: { manageUsers: false, manageClients: false },
+        username: 'security_admin', passwordChangeRequired: true, permissions: { manageUsers: false, manageClients: false, myClients: false },
       } }))
       .mockResolvedValueOnce(response({ authenticated: false, sessionExpired: true, csrfToken: 'y' }));
     vi.stubGlobal('fetch', fetchMock);
@@ -53,7 +53,7 @@ describe('AuthProvider', () => {
   it('zeigt einen Ablaufstatus nur, wenn zuvor eine Sitzung bestand', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response({ authenticated: true, sessionExpired: false, csrfToken: 'x', user: {
-        username: 'admin', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false },
+        username: 'admin', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: false },
       } }))
       .mockResolvedValueOnce(response({ authenticated: false, sessionExpired: true, csrfToken: 'y' }));
     vi.stubGlobal('fetch', fetchMock);

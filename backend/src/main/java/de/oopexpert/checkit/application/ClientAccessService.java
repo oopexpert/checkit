@@ -5,8 +5,6 @@ import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
 import de.oopexpert.oopdi.annotation.Injectable;
-import java.util.List;
-
 @Injectable
 public class ClientAccessService {
     private final AuthenticationPort authentication;
@@ -26,5 +24,7 @@ public class ClientAccessService {
 
     public boolean canManage(long clientId) { return clientAccess.canManage(clientId); }
     public boolean canInspect(long clientId) { return clientAccess.canInspect(clientId); }
-    public List<Long> myClients() { return clientAccess.myClients(); }
+    public java.util.Map<Long, de.oopexpert.checkit.domain.ClientRole> myClientRoles() {
+        return clientAccess.myClientRoles();
+    }
 }

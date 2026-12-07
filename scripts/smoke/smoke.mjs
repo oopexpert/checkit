@@ -92,7 +92,11 @@ async function until(test, description, ms = timeoutMs) {
   throw new Error(`Zeitlimit: ${description}`)
 }
 async function waitExpression(expression, description, ms = timeoutMs) {
-  await until(() => evaluate(expression), description, ms)
+  await until(() => evaluate(`Boolean(${expression})`), description, ms)
+}
+async function restoreWindowViewport() {
+  await send('Emulation.clearDeviceMetricsOverride').catch(() => undefined)
+  await waitExpression('innerWidth > 320 && document.documentElement.clientWidth > 320', 'Wiederherstellung der Fensterbreite nach 320-px-Emulation')
 }
 async function connectToPage() {
   const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
@@ -161,7 +165,30 @@ async function leaveUnsavedCreateForm() {
   await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste nach Verwerfen')
 }
 async function targetRect(expression, label) {
-  const point = await evaluate(`(() => { const e = ${expression}; if (!e) return null; e.scrollIntoView({block:'center'}); const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2} })()`)
+  const point = await evaluate(`(async () => {
+    const e = ${expression}
+    if (!e) return null
+    e.scrollIntoView({block:'center'})
+    const frame = () => new Promise(requestAnimationFrame)
+    const sample = () => {
+      const r = e.getBoundingClientRect()
+      return { x:r.x, y:r.y, width:r.width, height:r.height,
+        innerWidth, innerHeight, clientWidth:document.documentElement.clientWidth,
+        clientHeight:document.documentElement.clientHeight }
+    }
+    const same = (a, b) => Object.keys(a).every((key) => a[key] === b[key])
+    let previous = null
+    for (let frameNumber = 0; frameNumber < 120; frameNumber++) {
+      await frame()
+      if (!e.isConnected) return null
+      const current = sample()
+      if (previous && same(previous, current)) {
+        return { x:current.x+current.width/2, y:current.y+current.height/2 }
+      }
+      previous = current
+    }
+    return null
+  })()`)
   if (!point) throw new Error(`Nicht gefunden: ${label}`)
   return point
 }
@@ -290,7 +317,7 @@ async function attemptCleanup() {
       await clickText('button', 'Benutzer löschen')
       await waitExpression(`!!document.querySelector('dialog[open]')`, 'Loeschdialog zur Bereinigung')
       await clickText('dialog[open] button', 'Benutzer löschen', 'Benutzerloeschung')
-      await waitExpression(`location.pathname === '/users'`, 'Rueckkehr zur Benutzerliste')
+      await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Rueckkehr zur Benutzerliste')
       user.markDeleted()
     }
   } catch (error) {
@@ -305,6 +332,7 @@ try {
   const doubleClickClientName = `Doppelklick ${clientSuffix}`
   const longClientName = 'L'.repeat(100)
   const managerClientName = `Manager ${clientSuffix}`
+  const foreignClientName = `Fremd ${clientSuffix}`
   secondManagerName = `rauchtest-z-${randomBytes(4).toString('hex')}`
   await startBrowser()
 
@@ -503,7 +531,7 @@ try {
       await require(Boolean(visibleName), `100-Zeichen-Name nicht in Liste: ${String(await evaluate('document.body.innerText')).slice(-300)}`)
       await checkWidth('Liste mit 100 Zeichen')
     } finally {
-      await send('Emulation.clearDeviceMetricsOverride').catch(() => undefined)
+      await restoreWindowViewport()
     }
     return '320 px; Formular und Liste ohne horizontalen Seitenscroll'
   })
@@ -641,7 +669,7 @@ try {
       const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, viewport: window.innerWidth})`)
       await require(widths.scroll <= widths.client && widths.client <= 320, `Umbenennen-Seite: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
     } finally {
-      await send('Emulation.clearDeviceMetricsOverride').catch(() => undefined)
+      await restoreWindowViewport()
     }
     return '320 px; Umbenennen-Seite ohne horizontalen Seitenscroll'
   })
@@ -679,6 +707,16 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Mandant anlegen')
     await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(managerClientName)}))`, 'Mandant fuer Managerzuordnung in Liste')
     return 'Mandant angelegt'
+  })
+  await step('US-2.14 fremden Mandanten fuer 404-Gegenprobe anlegen', async () => {
+    await clickText('nav a', 'Mandanten')
+    await waitExpression(`location.pathname === '/clients' && !!document.querySelector('a[href="/clients/new"]')`, 'Mandantenliste mit Aktion fuer 404-Gegenprobe')
+    await click(`document.querySelector('a[href="/clients/new"]')`, 'Zweiten Mandanten anlegen')
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name') && document.querySelector('h1')?.textContent.trim() === 'Mandant anlegen'`, 'Formular fuer zweiten Mandanten')
+    await fill('#client-name', foreignClientName)
+    await click(`document.querySelector('button[type=submit]')`, 'Zweiten Mandanten speichern')
+    await waitExpression(`location.pathname === '/clients' && document.body.innerText.includes(${JSON.stringify(foreignClientName)})`, 'Zweiter Mandant gespeichert')
+    return 'Zweiter Mandant existiert, bleibt dem Manager fremd'
   })
   const managerPagePath = `/clients/${encodeURIComponent(managerClientName)}/managers`
   const managerLinkName = `Manager von ‚${managerClientName}‘`
@@ -772,9 +810,30 @@ try {
       const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
       await require(widths.scroll <= widths.client && widths.client <= 320, `Managerseite: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
     } finally {
-      await send('Emulation.clearDeviceMetricsOverride').catch(() => undefined)
+      await restoreWindowViewport()
     }
     return '320 px; Managerseite ohne horizontalen Seitenscroll'
+  })
+  await step('US-2.13 Fehlerpfad: Entzug abbrechen -> Liste unveraendert', async () => {
+    const trigger = `document.querySelector('[aria-label="Manager entziehen: ${secondManagerName}"]')`
+    await click(trigger, `Entzug fuer ${secondManagerName} oeffnen`)
+    await waitExpression(`document.querySelector('dialog[open]')?.innerText.includes(${JSON.stringify(`${secondManagerName} verliert den Zugriff auf die Fachdaten von ${managerClientName}`)})`, 'Bestaetigungsdialog fuer zweiten Manager')
+    await click(`document.querySelector('dialog[open] button')`, 'Entzug abbrechen')
+    await require(await evaluate(`document.querySelectorAll('.assignment-list li').length === 2`), 'Abbrechen hat die Managerliste veraendert')
+    return 'Abgebrochen; beide Manager bleiben gelistet'
+  })
+  await step('US-2.13 Entzug bestaetigen -> zweiter Manager entfernt, erster bleibt', async () => {
+    const trigger = `document.querySelector('[aria-label="Manager entziehen: ${secondManagerName}"]')`
+    await click(trigger, `Entzug fuer ${secondManagerName} oeffnen`)
+    await waitExpression(`document.querySelector('dialog[open]') && document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Anfangsfokus im Dialog')
+    await pressKey('Escape', 'Escape', 27)
+    await waitExpression(`!document.querySelector('dialog[open]')`, 'Escape schliesst den Entzugsdialog')
+    await click(trigger, `Entzug fuer ${secondManagerName} erneut oeffnen`)
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Entzug bestaetigen')
+    await waitExpression(`document.querySelectorAll('.assignment-list li').length === 1 && document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(userName)})`, 'Erster Manager bleibt, zweiter entfernt')
+    await require(await evaluate(`document.querySelector('.clients-count')?.textContent.trim() === '1 Manager'`), 'Entzugszaehler ist nicht 1 Manager')
+    await require(await evaluate(`document.activeElement === document.querySelector('[role=combobox]')`), 'Fokus nach Entzug liegt nicht auf der Benutzerauswahl')
+    return 'Zweiter Manager entfernt; erster bleibt; 1 Manager; Fokus auf Benutzerauswahl'
   })
   await step('US-2.12 Manageranmeldung -> Mandanten und Benutzer verborgen', async () => {
     const apiLogin = await verifyManagerLoginOverApi(userName, managerInitialPassword)
@@ -795,8 +854,44 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Managerpasswort aendern')
     await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite nach Managerpasswortwechsel')
     const navLabels = await evaluate(`[...document.querySelectorAll('nav a')].map((link) => link.textContent.trim())`)
-    await require(!navLabels.includes('Mandanten') && !navLabels.includes('Benutzer'), `Arbeitsbereiche fuer Manager sichtbar: ${navLabels.join(', ')}`)
-    return 'Erstpasswort geaendert; Navigation enthaelt weder Mandanten noch Benutzer'
+    await require(navLabels.includes('Meine Mandanten') && !navLabels.includes('Mandanten') && !navLabels.includes('Benutzer'), `Arbeitsbereiche fuer Manager falsch: ${navLabels.join(', ')}`)
+    return 'Erstpasswort geaendert; Manager sieht Meine Mandanten'
+  })
+  await step('US-2.14 Managerliste -> genau eigener Mandant und Rolle', async () => {
+    await clickText('nav a', 'Meine Mandanten')
+    await waitExpression(`location.pathname === '/my-clients' && document.querySelector('table')`, 'Liste Meine Mandanten')
+    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Meine Mandanten' && document.activeElement === document.querySelector('h1')`, 'Liste und h1-Fokus')
+    const body = await evaluate(`document.body.innerText`)
+    await require(body.includes(managerClientName) && body.includes('Manager') && !body.includes(foreignClientName), 'Liste enthaelt nicht genau den zugeordneten Mandanten als Manager')
+    return 'Eigener Mandant sichtbar, Rolle Manager; fremder Mandant fehlt'
+  })
+  await step('US-2.14 Übersicht -> kanonischer Name, Rolle und 320 px', async () => {
+    await clickText('tbody a', managerClientName, 'Eigener Mandant öffnen')
+    await waitExpression(`location.pathname.startsWith('/my-clients/') && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(managerClientName)}`, 'Mandantenübersicht')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Mandantenübersicht')
+    await require(await evaluate(`document.body.innerText.includes('Manager') && document.body.innerText.includes('Hier gibt es noch keine Bereiche.')`), 'Rolle oder E2-Bereichshinweis fehlt')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Übersicht: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
+    } finally { await restoreWindowViewport() }
+    return 'Übersicht mit Mandantenname und Manager-Rolle; 320 px ohne Seitenscroll'
+  })
+  await step('US-2.14 fremder Mandant -> gleicher Nichtvorhanden-Text mit Rückweg', async () => {
+    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(foreignClientName)}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.'`, '404-Seite für fremden Mandanten')
+    await require(await evaluate(`document.querySelector('a[href="/my-clients"]')?.textContent.trim() === 'Meine Mandanten'`), 'Rückweg zur eigenen Mandantenliste fehlt')
+    return 'Fremder Mandant wirkt nicht vorhanden; Rückweg Meine Mandanten'
+  })
+  await step('US-2.14 Meine Mandanten bei 320 px ohne Seitenscroll', async () => {
+    await navigateDirect(`${baseUrl}/my-clients`)
+    await waitExpression(`location.pathname === '/my-clients' && !!document.querySelector('table')`, 'Mandantenliste bei 320 px')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Liste: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
+    } finally { await restoreWindowViewport() }
+    return '320 px; Liste ohne horizontalen Seitenscroll'
   })
   await step('US-2.12 Managerzugriff auf Zuordnungsseite -> Keine Berechtigung', async () => {
     await navigateDirect(`${baseUrl}${managerPagePath}`)

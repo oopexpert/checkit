@@ -1,4 +1,4 @@
-import { getJson, postJson } from './client';
+import { deleteJson, getJson, postJson } from './client';
 import { clientPath } from './clients';
 
 export interface ManagerList {
@@ -24,4 +24,8 @@ export function fetchManagerCandidates(clientName: string): Promise<ManagerCandi
 
 export function assignManager(clientName: string, username: string): Promise<ManagerAssignment> {
   return postJson(clientPath(clientName, 'managers'), { username });
+}
+
+export function revokeManager(clientName: string, username: string): Promise<void> {
+  return deleteJson(`${clientPath(clientName, 'managers')}/${encodeURIComponent(username)}`);
 }

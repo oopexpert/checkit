@@ -39,15 +39,19 @@ public final class SliceHttpClient {
     public HttpResponse<String> postWithCsrf(String path, String body, String token) { return send("POST", path, body, token); }
     public HttpResponse<String> put(String path, String body) { return send("PUT", path, body, csrfToken); }
     public HttpResponse<String> putWithoutCsrf(String path, String body) { return send("PUT", path, body, null); }
+    public HttpResponse<String> delete(String path) { return send("DELETE", path, null, csrfToken); }
+    public HttpResponse<String> deleteWithoutCsrf(String path) { return send("DELETE", path, null, null); }
+    public HttpResponse<String> deleteWithCsrf(String path, String token) { return send("DELETE", path, null, token); }
 
     private HttpResponse<String> send(String method, String path, String body, String csrf) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                 .timeout(Duration.ofSeconds(5));
         if (!cookies.isEmpty()) request.header("Cookie", String.join("; ", cookies));
         if (csrf != null) request.header("X-CSRF-Token", csrf);
-        if (method.equals("POST") || method.equals("PUT")) {
+        if (method.equals("POST") || method.equals("PUT") || method.equals("DELETE")) {
             request.header("Origin", "http://localhost:18081").header("Content-Type", "application/json")
-                    .method(method, HttpRequest.BodyPublishers.ofString(body));
+                    .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                            : HttpRequest.BodyPublishers.ofString(body));
         } else request.GET();
         try {
             HttpResponse<String> response = CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString());

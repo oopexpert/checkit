@@ -3,7 +3,7 @@ import { getSession, postJson } from './client';
 export interface AuthUser {
   username: string;
   passwordChangeRequired: boolean;
-  permissions: { manageUsers: boolean; manageClients: boolean };
+  permissions: { manageUsers: boolean; manageClients: boolean; myClients: boolean };
 }
 
 export interface AuthSession {

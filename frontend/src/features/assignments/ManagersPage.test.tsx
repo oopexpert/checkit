@@ -1,14 +1,14 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from '../../api/client';
-import { fetchManagerCandidates, fetchManagers, assignManager } from '../../api/assignments';
+import { fetchManagerCandidates, fetchManagers, assignManager, revokeManager } from '../../api/assignments';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
 import { ManagersPage } from './ManagersPage';
 
-vi.mock('../../api/assignments', () => ({ fetchManagers: vi.fn(), fetchManagerCandidates: vi.fn(), assignManager: vi.fn() }));
+vi.mock('../../api/assignments', () => ({ fetchManagers: vi.fn(), fetchManagerCandidates: vi.fn(), assignManager: vi.fn(), revokeManager: vi.fn() }));
 
 const managerList = (usernames: string[]) => ({ client: { name: 'Ähre & Co' }, managers: usernames.map((username) => ({ username })) });
 const candidates = { users: [{ username: 'berta' }, { username: 'anna' }] };
@@ -30,6 +30,8 @@ async function selectUser(username = 'anna') {
 
 describe('ManagersPage', () => {
   beforeEach(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
     vi.mocked(fetchManagers).mockResolvedValue(managerList([]));
     vi.mocked(fetchManagerCandidates).mockResolvedValue(candidates);
   });
@@ -53,7 +55,7 @@ describe('ManagersPage', () => {
     renderPage();
     expect(await screen.findByText('2 Manager')).toBeInTheDocument();
     const items = screen.getAllByRole('listitem');
-    expect(items.map((item) => item.textContent?.trim())).toEqual(['anna', 'Zora']);
+    expect(items.map((item) => item.querySelector('span')?.textContent?.trim())).toEqual(['anna', 'Zora']);
     vi.mocked(fetchManagers).mockResolvedValue(managerList(['anna']));
     renderPage();
     expect(await screen.findByText('1 Manager')).toBeInTheDocument();
@@ -176,5 +178,78 @@ describe('ManagersPage', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     expect(await screen.findByText('0 Manager')).toBeInTheDocument();
+  });
+
+  it('bestätigt den Entzug mit Name und Folge, startet sicher, erlaubt Escape und belässt die Liste', async () => {
+    vi.mocked(fetchManagers).mockResolvedValue(managerList(['anna']));
+    renderPage();
+    const trigger = await screen.findByRole('button', { name: 'Manager entziehen: anna' });
+    await userEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Manager „anna“ entziehen?' });
+    expect(dialog).toHaveTextContent('anna verliert den Zugriff auf die Fachdaten von Ähre & Co. Zugeordnete Prüfer bleiben bestehen.');
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(dialog).not.toBeVisible());
+    expect(trigger).toHaveFocus();
+    expect(screen.getByText('anna', { selector: 'li span' })).toBeInTheDocument();
+    expect(revokeManager).not.toHaveBeenCalled();
+    await userEvent.click(trigger);
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(dialog).not.toBeVisible());
+    expect(trigger).toHaveFocus();
+  });
+
+  it('entzieht den letzten Manager, aktualisiert Zählung und Auswahl und setzt den Fokus zurück', async () => {
+    vi.mocked(fetchManagers).mockResolvedValueOnce(managerList(['anna'])).mockResolvedValueOnce(managerList([]));
+    vi.mocked(revokeManager).mockResolvedValue(undefined);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Manager entziehen: anna' }));
+    await userEvent.click(screen.getByRole('dialog').querySelector('button.button--danger')!);
+    const input = screen.getByRole('combobox', { name: 'Benutzer' });
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(await screen.findByText('0 Manager')).toBeInTheDocument();
+    expect(screen.getByText('Dieser Mandant hat noch keinen Manager.')).toBeInTheDocument();
+    await userEvent.type(input, 'anna');
+    expect(await screen.findByRole('option', { name: 'anna' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('hält bei Teilausfall den Dialog offen und erlaubt die erfolgreiche Wiederholung', async () => {
+    vi.mocked(fetchManagers).mockResolvedValue(managerList(['anna']));
+    vi.mocked(revokeManager).mockRejectedValueOnce(new ApiError(503, 'ASSIGNMENT_INCOMPLETE', [], 'request-503'))
+      .mockResolvedValueOnce(undefined);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Manager entziehen: anna' }));
+    const confirm = screen.getByRole('dialog').querySelector('button.button--danger')!;
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(revokeManager).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Der Entzug konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.');
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await userEvent.click(confirm);
+    await waitFor(() => expect(revokeManager).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('aktualisiert bei ASSIGNMENT_NOT_FOUND und zeigt die Meldung im offenen Dialog', async () => {
+    vi.mocked(fetchManagers).mockResolvedValue(managerList(['anna']));
+    vi.mocked(revokeManager).mockRejectedValue(new ApiError(404, 'ASSIGNMENT_NOT_FOUND', [], 'request-404'));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Manager entziehen: anna' }));
+    await userEvent.click(screen.getByRole('dialog').querySelector('button.button--danger')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Diese Zuordnung existiert nicht mehr.');
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(within(screen.getByRole('dialog')).getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('combobox', { name: 'Benutzer' })).toHaveFocus();
+    await waitFor(() => expect(fetchManagers).toHaveBeenCalledTimes(2));
+  });
+
+  it('besteht axe im offenen Entzugsdialog', async () => {
+    vi.mocked(fetchManagers).mockResolvedValue(managerList(['anna']));
+    const { container } = renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Manager entziehen: anna' }));
+    expect(await runAxe(container)).toEqual([]);
   });
 });

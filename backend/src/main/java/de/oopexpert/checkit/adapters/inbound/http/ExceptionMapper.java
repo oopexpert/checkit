@@ -33,6 +33,7 @@ import org.slf4j.LoggerFactory;
 public class ExceptionMapper {
 
     private static final Logger LOG = LoggerFactory.getLogger(ExceptionMapper.class);
+    private static final String RESPONSE_WRITTEN_ATTRIBUTE = ExceptionMapper.class.getName() + ".responseWritten";
 
     private final JsonSupport json;
 
@@ -63,7 +64,10 @@ public class ExceptionMapper {
         if (cause instanceof NotAuthenticatedException unauthenticated) { respond(ctx, 401, unauthenticated.code()); return; }
         if (cause instanceof PasswordChangeRequiredException) { respond(ctx, 403, "PASSWORD_CHANGE_REQUIRED"); return; }
         if (cause instanceof AccessDeniedException) { respond(ctx, 403, "FORBIDDEN"); return; }
-        if (cause instanceof NotFoundException notFound) { respond(ctx, 404, notFound.code()); return; }
+        if (cause instanceof NotFoundException notFound) {
+            respond(ctx, 404, notFound.code());
+            return;
+        }
         if (cause instanceof VersionConflictException) { respond(ctx, 409, "VERSION_CONFLICT"); return; }
         if (cause instanceof AlreadyExistsException alreadyExists) { respond(ctx, 409, alreadyExists.code()); return; }
         if (cause instanceof OwnAccountProtectedException) { respond(ctx, 409, "OWN_ACCOUNT_PROTECTED"); return; }
@@ -96,6 +100,14 @@ public class ExceptionMapper {
 
     public void handleClientNotFound(Context ctx) {
         respond(ctx, 404, "CLIENT_NOT_FOUND");
+    }
+
+    public void handleAssignmentNotFound(Context ctx) {
+        respond(ctx, 404, "ASSIGNMENT_NOT_FOUND");
+    }
+
+    public boolean hasWrittenResponse(Context ctx) {
+        return Boolean.TRUE.equals(ctx.attribute(RESPONSE_WRITTEN_ATTRIBUTE));
     }
 
     static Throwable unwrap(Throwable error) {
@@ -135,12 +147,14 @@ public class ExceptionMapper {
         ctx.status(status);
         ctx.contentType(ProblemResponse.CONTENT_TYPE);
         ctx.result(json.write(new ValidationProblem(status, code, fieldErrors, requestId)));
+        ctx.attribute(RESPONSE_WRITTEN_ATTRIBUTE, true);
     }
 
     private void write(Context ctx, ProblemResponse problem) {
         ctx.status(problem.status());
         ctx.contentType(ProblemResponse.CONTENT_TYPE);
         ctx.result(json.write(problem));
+        ctx.attribute(RESPONSE_WRITTEN_ATTRIBUTE, true);
     }
 
     private static String newRequestId() {

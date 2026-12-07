@@ -464,7 +464,7 @@ abstract class LibraryClientAccessContractTest {
             as("manager_a", () -> {
                 assertFalse(service.canManage(1), "canManage fail-closed: " + checkpoint);
                 assertFalse(service.canInspect(1), "canInspect fail-closed: " + checkpoint);
-                assertTrue(service.myClients().isEmpty(), "Mandantenliste fail-closed: " + checkpoint);
+                 assertTrue(service.myClientRoles().isEmpty(), "Mandantenliste fail-closed: " + checkpoint);
                 return null;
             });
             elevated = true;
@@ -478,7 +478,7 @@ abstract class LibraryClientAccessContractTest {
             as("manager_a", () -> {
                 assertTrue(service.canManage(1));
                 assertTrue(service.canInspect(1));
-                assertEquals(List.of(1L), service.myClients());
+                 assertEquals(Map.of(1L, de.oopexpert.checkit.domain.ClientRole.MANAGER), service.myClientRoles());
                 return null;
             });
         }
@@ -600,6 +600,28 @@ abstract class LibraryClientAccessContractTest {
             assertEquals(List.of("target"), assignments.managers(1));
             assertTrue(security.hasPermission(SubjectId.of(users.get("target")), manageRight, client(1)),
                     "Administrator can observe the manager grant after client re-registration");
+        });
+    }
+
+    @Test
+    void myClientRolesUseManageAndInspectRightsAndFailClosedWithoutReferences() {
+        as("manager_a", () -> {
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.ClientRole.MANAGER), clientAccess.myClientRoles());
+            return null;
+        });
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.ClientRole.INSPECTOR), clientAccess.myClientRoles());
+            return null;
+        });
+        admin(() -> grant("inspector", manager, client(1)));
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.ClientRole.MANAGER), clientAccess.myClientRoles());
+            return null;
+        });
+        clearAuthorityReferencesForTest();
+        as("manager_a", () -> {
+            assertTrue(clientAccess.myClientRoles().isEmpty());
+            return null;
         });
     }
 

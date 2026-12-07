@@ -1,0 +1,47 @@
+import { cleanup, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { resetApiClientForTests } from '../../api/client';
+import { renderWithI18n } from '../../test/render';
+import { runAxe } from '../../test/axe';
+import { ClientOverviewPage } from './ClientOverviewPage';
+import { areasForRole, type ClientArea } from './clientAreas';
+
+const testArea: ClientArea = { key: 'inspectors', path: 'inspectors', roles: ['MANAGER'], titleKey: 'myClients.manager' };
+function renderPage(name = 'Acme') {
+  return renderWithI18n(<main><MemoryRouter initialEntries={[`/my-clients/${encodeURIComponent(name)}`]}><Routes>
+    <Route path="/my-clients/:client" element={<ClientOverviewPage />} />
+  </Routes></MemoryRouter></main>);
+}
+
+describe('ClientOverviewPage', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); resetApiClientForTests(); });
+
+  it('zeigt den kanonischen Namen, Rolle, passenden Bereichshinweis und Rücklink', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ name: 'Ähre', role: 'MANAGER' }), { status: 200 })));
+    renderPage('aehre');
+    const heading = await screen.findByRole('heading', { name: 'Ähre' });
+    expect(heading).toHaveFocus();
+    expect(screen.getByText('Manager')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Hier gibt es noch keine Bereiche.');
+    expect(screen.getByRole('link', { name: 'Meine Mandanten' })).toHaveAttribute('href', '/my-clients');
+    expect(await runAxe(document.body)).toEqual([]);
+  });
+
+  it('filtert Registryeinträge nach Rolle', () => {
+    expect(areasForRole([testArea], 'MANAGER')).toEqual([testArea]);
+    expect(areasForRole([testArea], 'INSPECTOR')).toEqual([]);
+  });
+
+  it('zeigt den Prüferhinweis und stellt bei 404 den Rückweg bereit', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ name: 'Acme', role: 'INSPECTOR' }), { status: 200 }))
+      .mockResolvedValue(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CLIENT_NOT_FOUND', requestId: 'req' }), { status: 404 })));
+    const view = renderPage();
+    expect(await screen.findByText('Für Prüfer gibt es hier noch keine Bereiche.')).toBeInTheDocument();
+    view.unmount();
+    renderWithI18n(<main><MemoryRouter initialEntries={['/my-clients/Acme']}><Routes><Route path="/my-clients/:client" element={<ClientOverviewPage />} /></Routes></MemoryRouter></main>);
+    expect(await screen.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Meine Mandanten' })).toHaveAttribute('href', '/my-clients');
+    expect(await runAxe(document.body)).toEqual([]);
+  });
+});

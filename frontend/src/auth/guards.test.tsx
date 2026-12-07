@@ -12,7 +12,7 @@ const sessionResponse = (authenticated: boolean, passwordChangeRequired = false,
   authenticated,
   sessionExpired: false,
   csrfToken: 'csrf',
-  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers, manageClients } } } : {}),
+  ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers, manageClients, myClients: false } } } : {}),
 }), { status: 200 });
 
 function renderRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true, manageClients = true) {

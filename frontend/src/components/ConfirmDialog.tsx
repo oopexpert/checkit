@@ -6,6 +6,7 @@ interface ConfirmDialogProps {
   description: string;
   cancelLabel: string;
   confirmLabel: string;
+  confirmAvailable?: boolean;
   pendingLabel?: string;
   pending?: boolean;
   error?: ReactNode;
@@ -16,7 +17,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ open, title, description, cancelLabel, confirmLabel, pendingLabel,
-  pending = false, error, onCancel, onConfirm, returnFocusRef, confirmButtonRef }: ConfirmDialogProps) {
+  confirmAvailable = true, pending = false, error, onCancel, onConfirm, returnFocusRef, confirmButtonRef }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -56,7 +57,7 @@ export function ConfirmDialog({ open, title, description, cancelLabel, confirmLa
     {error}
     <div className="user-form__actions">
       <button ref={cancelRef} className="button button--secondary" type="button" onClick={onCancel}>{cancelLabel}</button>
-      <button ref={confirmButtonRef} className="button button--danger" type="button" disabled={pending} onClick={onConfirm}>{pending ? pendingLabel : confirmLabel}</button>
+      {confirmAvailable && <button ref={confirmButtonRef} className="button button--danger" type="button" disabled={pending} onClick={onConfirm}>{pending ? pendingLabel : confirmLabel}</button>}
     </div>
   </dialog>;
 }

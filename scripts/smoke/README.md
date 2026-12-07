@@ -93,6 +93,10 @@ Nach jeder Variante frisch bauen und starten; fuer die Probe-Ports sind `CHECKIT
 
 Der Zusatzabschnitt legt einen eigenen Mandanten an und verwendet den vorher angelegten Testbenutzer. Er prueft den per Mandantenname bezeichneten Link, h1-Fokus und Leerzustand, die Benutzerauswahl ohne `security_admin`, die tastaturbediente Auswahl (Eingabe, Pfeil nach unten, Enter), Zuordnung mit „Neu zugeordnet“, geleertem und fokussiertem Feld ohne zusaetzliche Erfolgsmeldung sowie den Zaehler „1 Manager“. Der Fehlerpfad prueft die leere Auswahl mit Feldfehler und Feldfokus. Ein zweiter Testbenutzer wird fuer den echten Doppelklick angelegt; danach werden genau zwei Manager und genau ein Eintrag fuer den zweiten Benutzer erwartet. Die Managerseite wird bei 320 px auf horizontalen Seitenscroll geprueft.
 
+US-2.13 ergaenzt vor der Manageranmeldung einen Abbruchpfad, der die Liste unveraendert laesst, und den Entzug des zweiten Managers. Der Dialog muss zuerst „Abbrechen“ fokussieren, mit Escape schliessen und nach erneuter Bestaetigung den zweiten Manager entfernen. Geprueft werden „1 Manager“ und der Fokus auf der Benutzerauswahl; der erste Manager bleibt fuer die folgende Manageranmeldung zugeordnet.
+
+Stolperstein: Nach `clearDeviceMetricsOverride` ist das Layout nicht zwingend sofort auf Fensterbreite zurueck. Der Klick-Helfer wartet deshalb vor echten Mausereignissen auf zwei stabile Layout-Frames; nach jedem Entfernen der 320-px-Emulation wartet das Skript zusaetzlich auf eine Fensterbreite ueber 320 px.
+
 Als Sicherheits-Regressionsprobe meldet sich der zugeordnete erste Manager mit dem zufaelligen Initialpasswort an und aendert es ueber den erforderlichen Passwortwechsel. Es wird geprueft, dass Navigation weder „Mandanten“ noch „Benutzer“ anbietet und ein direkter Aufruf der Zuordnungsseite „Keine Berechtigung“ ergibt. Danach meldet sich das Skript mit dem neuen Administratorpasswort wieder an, bevor die bestehenden Benutzerverwaltungs-Schritte fortfahren. Beide zufaelligen Managerpasswoerter werden ausschliesslich im Prozess verwendet und weder ausgegeben noch gespeichert. Alle erzeugten Daten werden mit dem Stack-Volume verworfen.
 
 Vor jedem Lauf ausschliesslich den eigenen CheckIt-Stack frisch aufbauen (fremde Container nicht anfassen): `docker compose down -v`, dann `docker compose up -d --build`. Per Polling auf das Frontend `http://127.0.0.1:18081` und Backend `http://127.0.0.1:18080` warten, dann den vollstaendigen Aufruf aus „Aufruf“ ausfuehren. Am Ende `docker compose down` (ohne `-v`). Der Rauchtest ist einmal je Welle gegen diesen frischen Stack auszufuehren.
@@ -103,6 +107,10 @@ Gegenprobe fuer das neue Interaktionsmuster laeuft in einer Repo-Kopie nach den 
 2. Variante A: in `frontend/src/features/assignments/AssignmentPanel.tsx` im Erfolgszweig von `submitAssignment` den Aufruf `inputRef.current?.focus()` entfernen. Der Schritt „US-2.12 per Tastatur zuordnen -> Neu zugeordnet, Feldfokus und Zaehler“ muss rot werden, weil er den realen Fokus nach dem Speichern prueft.
 
 Nach dem Gegenprobenlauf ausschliesslich Probe-Ressourcen mit `docker compose -p checkitprobe down -v --rmi local` entfernen und die Temp-Kopie loeschen. Screenreader-Ausgabe, andere Browser/Engines, Touchgeraete sowie Zoom/Textskalierung werden auch durch diese Erweiterung nicht verifiziert.
+
+## US-2.14: Meine Mandanten und Mandantenkontext
+
+Im bestehenden Managerabschnitt wird vor der Zuordnung ein zweiter, fremder Mandant angelegt. Nach Anmeldung des zugeordneten Managers prueft der Zusatz die Navigation „Meine Mandanten“, genau den zugeordneten Mandanten mit Rolle „Manager“, den fokussierten Uebersichtstitel, den E2-Hinweis fuer fehlende Bereiche, den 404-Text und Rueckweg fuer den fremden Mandanten sowie Listen- und Uebersichtslayout bei 320 px ohne Seitenscroll. Die bestehende Abfolge zur Rueckkehr des Administrators vor den Benutzerverwaltungsschritten bleibt unveraendert. Kein separater Rauchtestlauf waehrend dieses Arbeitspakets; der Orchestrator fuehrt den gesamten Lauf gegen einen frischen Stack aus.
 
 ## Erweiterung fuer eine neue Story
 

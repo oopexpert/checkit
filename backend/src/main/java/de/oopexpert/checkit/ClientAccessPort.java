@@ -1,7 +1,8 @@
 package de.oopexpert.checkit;
 
 import de.oopexpert.oopdi.annotation.Injectable;
-import java.util.List;
+import java.util.Map;
+import de.oopexpert.checkit.domain.ClientRole;
 
 @Injectable(profiles = "port")
 public class ClientAccessPort {
@@ -13,5 +14,5 @@ public class ClientAccessPort {
     public void unregisterClient(long clientId) { throw new UnsupportedOperationException(); }
     public boolean canManage(long clientId) { throw new UnsupportedOperationException(); }
     public boolean canInspect(long clientId) { throw new UnsupportedOperationException(); }
-    public List<Long> myClients() { throw new UnsupportedOperationException(); }
+    public Map<Long, ClientRole> myClientRoles() { throw new UnsupportedOperationException(); }
 }

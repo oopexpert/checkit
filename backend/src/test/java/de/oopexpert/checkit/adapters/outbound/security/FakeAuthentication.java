@@ -46,6 +46,7 @@ public class FakeAuthentication extends AuthenticationPort {
         boolean administrator = AuthenticationPort.SYSTEM_ADMIN_USERNAME.equals(username)
                 || username.equals("password-change-required-admin");
         boolean passwordChangeRequired = username.equals("password-change-required-admin");
-        return new AuthenticatedUser(username, passwordChangeRequired, administrator, administrator);
+        return new AuthenticatedUser(username, passwordChangeRequired, administrator,
+                administrator && !passwordChangeRequired);
     }
 }
