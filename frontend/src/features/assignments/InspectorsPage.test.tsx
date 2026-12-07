@@ -62,6 +62,7 @@ describe('InspectorsPage', () => {
     vi.mocked(fetchInspectors).mockResolvedValue(list([
       { username: 'managerin', role: 'MANAGER' }, { username: 'anna', role: 'INSPECTOR' },
     ]));
+    vi.mocked(fetchInspectorCandidates).mockResolvedValue({ users: [{ username: 'berta' }] });
     const { container } = renderPage();
     expect(await screen.findByText('2 Personen mit Prüfrecht')).toBeInTheDocument();
     const managerItem = screen.getByText('managerin').closest('li')!;
@@ -75,14 +76,14 @@ describe('InspectorsPage', () => {
 
   it('zeigt einen ausdrücklich zugeordneten Manager als Prüfer und Manager mit Entzugshinweis', async () => {
     vi.mocked(fetchInspectors).mockResolvedValue(list([{ username: 'managerin', role: 'INSPECTOR', manager: true }]));
-    vi.mocked(fetchInspectorCandidates).mockResolvedValue({ users: [{ username: 'managerin' }, { username: 'berta' }] });
+    vi.mocked(fetchInspectorCandidates).mockResolvedValue({ users: [{ username: 'berta' }] });
     vi.mocked(revokeInspector).mockResolvedValue(undefined);
     renderPage();
     const item = (await screen.findByText('managerin')).closest('li')!;
     expect(item).toHaveTextContent('Prüfer und Manager');
     const revoke = screen.getByRole('button', { name: 'Prüfer entziehen: managerin' });
     await userEvent.click(revoke);
-    expect(screen.getByRole('dialog')).toHaveTextContent('managerin kann Ähre & Co nicht mehr prüfen. Als Manager behält er das Prüfrecht über diese Rolle.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('managerin kann Ähre & Co nicht mehr prüfen. Als Manager bleibt das Prüfrecht über diese Rolle bestehen.');
     expect(await runAxe(document.body)).toEqual([]);
   });
 
@@ -195,14 +196,12 @@ describe('InspectorsPage', () => {
   });
 
   it.each([
-    [409, 'INSPECTOR_VIA_MANAGER', 'managerin ist Manager dieses Mandanten und prüft bereits über diese Rolle.'],
     [409, 'ASSIGNMENT_ALREADY_EXISTS', 'anna ist bereits Prüfer dieses Mandanten.'],
     [422, 'USERNAME_UNKNOWN', 'Dieser Benutzer existiert nicht mehr.'],
   ])('übersetzt Feldfehler mit realem API-Code %s %s', async (status, code, message) => {
     vi.mocked(assignInspector).mockRejectedValue(new ApiError(status, code, [{ field: 'username', code }], 'request-15'));
-    if (code === 'INSPECTOR_VIA_MANAGER') vi.mocked(fetchInspectorCandidates).mockResolvedValue({ users: [{ username: 'managerin' }] });
     renderPage();
-    const input = await selectUser(code === 'INSPECTOR_VIA_MANAGER' ? 'managerin' : 'anna');
+    const input = await selectUser('anna');
     await userEvent.click(screen.getByRole('button', { name: 'Prüfer zuordnen' }));
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(input).toHaveFocus();

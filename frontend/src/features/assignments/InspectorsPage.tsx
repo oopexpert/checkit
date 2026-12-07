@@ -45,9 +45,6 @@ function InspectorAssignmentView({ clientName }: { clientName: string }) {
       : manager ? 'inspectors.inspectorManagerRole' : 'inspectors.role',
   ])) as Record<string, 'inspectors.role' | 'inspectors.managerRole' | 'inspectors.inspectorManagerRole'>;
   const usernames = data.list?.inspectors.map(({ username }) => username) ?? [];
-  const explicitlyAssigned = new Set((data.list?.inspectors ?? [])
-    .filter(({ role }) => role === 'INSPECTOR').map(({ username }) => username.toLocaleLowerCase('de')));
-
   return <section className="page">
     <PageHeading focusOnMount focusKey={canonicalClient}>{translate('inspectors.heading', { client: canonicalClient })}</PageHeading>
     {data.loading && <p className="status-loading" role="status" aria-live="polite">{t('inspectors.loading')}</p>}
@@ -55,11 +52,12 @@ function InspectorAssignmentView({ clientName }: { clientName: string }) {
       singularCountKey="inspectors.count_one" pluralCountKey="inspectors.count_other" countNounKey="inspectors.countNoun"
       roleNameKey="inspectors.role" userLabelKey="inspectors.user" emptyKey="inspectors.empty" emptyHintKey="inspectors.emptyHint"
       fieldErrorOverrides={{ ASSIGNMENT_ALREADY_EXISTS: 'assignment.errors.alreadyExists' }}
-      unavailableMessageKey="inspectors.errors.userSelectionUnavailable"
-       rolesByUsername={rolesByUsername} managerRoleHintKey="inspectors.managerRoleHint"
+       unavailableMessageKey="inspectors.errors.userSelectionUnavailable"
+       managerRevokeDescriptionKey="inspectors.revokeManagerConfirmDescription"
+        rolesByUsername={rolesByUsername} managerRoleHintKey="inspectors.managerRoleHint"
        canRevoke onRevoke={data.revoke} revokeRole="inspector"
        clientName={canonicalClient}
-       usernames={usernames} candidates={data.candidates.filter((username) => !explicitlyAssigned.has(username.toLocaleLowerCase('de')))}
+        usernames={usernames} candidates={data.candidates}
       loading={data.loading} failed={data.candidatesFailed} onRetry={data.reload} onAssign={data.assign} />}
     <Link className="manager-back-link" to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('inspectors.back')}</Link>
   </section>;

@@ -21,6 +21,7 @@ export interface AssignmentPanelProps {
   unavailableMessageKey?: string;
   rolesByUsername?: Readonly<Record<string, 'inspectors.role' | 'inspectors.managerRole' | 'inspectors.inspectorManagerRole'>>;
   managerRoleHintKey?: string;
+  managerRevokeDescriptionKey?: string;
   fieldErrorOverrides?: Record<string, string>;
   usernames: readonly string[];
   candidates: readonly string[];
@@ -55,7 +56,7 @@ interface RevokeTranslationKeys {
   description: RevokeTranslationKey;
 }
 
-export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, userLabelKey = 'managers.user', emptyKey = 'managers.empty', emptyHintKey = 'managers.emptyHint', countNounKey, unavailableMessageKey, rolesByUsername, managerRoleHintKey, fieldErrorOverrides, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', revokeRole = 'manager', inputRef: externalInputRef }: AssignmentPanelProps) {
+export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, userLabelKey = 'managers.user', emptyKey = 'managers.empty', emptyHintKey = 'managers.emptyHint', countNounKey, unavailableMessageKey, rolesByUsername, managerRoleHintKey, managerRevokeDescriptionKey, fieldErrorOverrides, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', revokeRole = 'manager', inputRef: externalInputRef }: AssignmentPanelProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const ownInputRef = useRef<HTMLInputElement>(null);
@@ -200,8 +201,8 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
       </li>)}</ul>}
     <span className="visually-hidden" role="status" aria-live="polite">{freshUsername ? t('assignment.newlyAssignedAnnouncement', { username: freshUsername }) : ''}</span>
       <ConfirmDialog open={Boolean(revokeUsername)} title={translate(revokeKeys.title, { username: revokeUsername })}
-       description={translate(rolesByUsername?.[revokeUsername] === 'inspectors.inspectorManagerRole'
-         ? 'inspectors.revokeManagerConfirmDescription' : revokeKeys.description, { username: revokeUsername, client: clientName })}
+       description={translate(rolesByUsername?.[revokeUsername] === 'inspectors.inspectorManagerRole' && managerRevokeDescriptionKey
+          ? managerRevokeDescriptionKey : revokeKeys.description, { username: revokeUsername, client: clientName })}
       cancelLabel={t(revokeError === 'ASSIGNMENT_NOT_FOUND' ? 'managers.close' : 'managers.cancel')}
        confirmLabel={t(revokeKeys.label)} confirmAvailable={revokeError !== 'ASSIGNMENT_NOT_FOUND'} pending={revokeSubmit.pending}
        pendingLabel={t(revokeKeys.pending)} onCancel={() => { setRevokeUsername(''); setRevokeError(''); }}

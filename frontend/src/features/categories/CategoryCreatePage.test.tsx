@@ -32,7 +32,7 @@ describe('CategoryCreatePage', () => {
   it('zeigt Feldhilfe, Pflichtfehler mit Fokus sowie Haupt- und Nebenaktion', async () => {
     const { container } = renderPage();
     const input = await screen.findByRole('textbox', { name: 'Name' });
-    expect(input).toHaveFocus();
+    await waitFor(() => expect(input).toHaveFocus());
     expect(screen.getByText('Höchstens 100 Zeichen, ohne „/“ und „\\“. Groß- und Kleinschreibung unterscheidet Kategorien nicht.')).toBeInTheDocument();
     expect(input).not.toHaveAttribute('maxlength');
     await userEvent.click(screen.getByRole('button', { name: 'Kategorie anlegen' }));

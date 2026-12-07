@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { resetApiClientForTests } from '../../api/client';
@@ -19,7 +19,7 @@ describe('ClientOverviewPage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ name: 'Ähre', role: 'MANAGER' }), { status: 200 })));
     renderPage('aehre');
     const heading = await screen.findByRole('heading', { name: 'Ähre' });
-    expect(heading).toHaveFocus();
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByText('Manager')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Prüfer' })).toHaveAttribute('href', '/my-clients/%C3%84hre/inspectors');
     expect(screen.getByRole('link', { name: 'Kategorien' })).toHaveAttribute('href', '/my-clients/%C3%84hre/categories');

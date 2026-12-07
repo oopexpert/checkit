@@ -42,8 +42,5 @@ describe('formMessages', () => {
       .toBe('anna ist Administrator und kann nicht als Manager eines Mandanten zugeordnet werden.');
     expect(apiErrorMessage('ASSIGNMENT_INCOMPLETE', t)).toBe('Die Zuordnung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.');
     expect(apiErrorMessage('USER_SELECTION_UNAVAILABLE', t)).toBe('Die Benutzerauswahl ist derzeit nicht verfügbar. Bitte wenden Sie sich an den Administrator.');
-    const managerConflict = new ApiError(409, 'INSPECTOR_VIA_MANAGER', [{ field: 'username', code: 'INSPECTOR_VIA_MANAGER' }], 'req-5');
-    expect(mapApiFieldErrors(managerConflict, { username: { fallbackKey: 'errors.action.GENERIC', params: { username: 'berta' } } }, t).errors.username)
-      .toBe('berta ist Manager dieses Mandanten und prüft bereits über diese Rolle.');
   });
 });
