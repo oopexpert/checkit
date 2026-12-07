@@ -31,7 +31,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-2.14 | Meine Mandanten und Mandantenkontext | E2 Mandanten & Schema-Stammdaten | Done | [US-2.14](../workflow/E2-mandanten-schema/US-2.14-meine-mandanten.md) |
 | US-2.15 | Prüfer zuordnen, Liste der Prüfer | E2 Mandanten & Schema-Stammdaten | Done | [US-2.15](../workflow/E2-mandanten-schema/US-2.15-pruefer-zuordnen.md) |
 | US-2.16 | Prüfer entziehen | E2 Mandanten & Schema-Stammdaten | Done | [US-2.16](../workflow/E2-mandanten-schema/US-2.16-pruefer-entziehen.md) |
-| US-2.17 | Kategorien anlegen und auflisten (Schema je Mandant) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.17](../workflow/E2-mandanten-schema/US-2.17-kategorien-anlegen-liste.md) |
+| US-2.17 | Kategorien anlegen und auflisten (Schema je Mandant) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.17](../workflow/E2-mandanten-schema/US-2.17-kategorien-anlegen-liste.md) |
 | US-2.18 | Kategorie umbenennen | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.18](../workflow/E2-mandanten-schema/US-2.18-kategorie-umbenennen.md) |
 | US-2.19 | Prüfmerkmaltypen anlegen und auflisten | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.19](../workflow/E2-mandanten-schema/US-2.19-pruefmerkmaltypen-anlegen-liste.md) |
 | US-2.20 | Prüfmerkmaltyp ändern (Name und Einheit) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.20](../workflow/E2-mandanten-schema/US-2.20-pruefmerkmaltyp-aendern.md) |

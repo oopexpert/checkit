@@ -22,6 +22,7 @@ describe('ClientOverviewPage', () => {
     expect(heading).toHaveFocus();
     expect(screen.getByText('Manager')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Prüfer' })).toHaveAttribute('href', '/my-clients/%C3%84hre/inspectors');
+    expect(screen.getByRole('link', { name: 'Kategorien' })).toHaveAttribute('href', '/my-clients/%C3%84hre/categories');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Meine Mandanten' })).toHaveAttribute('href', '/my-clients');
     expect(await runAxe(document.body)).toEqual([]);
@@ -29,6 +30,7 @@ describe('ClientOverviewPage', () => {
 
   it('filtert Registryeinträge nach Rolle', () => {
     expect(areasForRole(clientAreas, 'MANAGER')).toEqual(clientAreas);
+    expect(areasForRole(clientAreas, 'MANAGER').map(({ titleKey }) => titleKey)).toEqual(['inspectors.areaTitle', 'categories.areaTitle']);
     expect(areasForRole(clientAreas, 'INSPECTOR')).toEqual([]);
   });
 

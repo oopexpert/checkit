@@ -25,6 +25,7 @@ function renderProductionRoutes(initialEntries: string[], authenticated = false,
     if (url === '/api/my/clients/Acme') return Promise.resolve(new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 }));
     if (url === '/api/clients/Acme/manager-candidates') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
     if (url === '/api/clients/Acme/inspectors') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, inspectors: [] }), { status: 200 }));
+    if (url === '/api/clients/Acme/categories') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, categories: [] }), { status: 200 }));
     if (url === '/api/clients/Acme/inspector-candidates') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
     if (url === '/api/users') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
     if (url === '/api/policies') return Promise.resolve(new Response(JSON.stringify({ username: { minLength: 3, maxLength: 64, pattern: '.*' }, password: { minLength: 12, maxLength: 128 } }), { status: 200 }));
@@ -55,7 +56,7 @@ describe('Produktive Routentabelle', () => {
     expect(usersLayout?.children?.map((route) => route.path)).toEqual(['users', 'users/new', 'users/:username']);
     expect(clientsLayout?.children?.map((route) => route.path)).toEqual(['clients', 'clients/new', 'clients/:client/rename', 'clients/:client/managers']);
     const memberLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'my-clients'));
-    expect(memberLayout?.children?.map((route) => route.path)).toEqual(['my-clients', 'my-clients/:client', 'my-clients/:client/inspectors']);
+    expect(memberLayout?.children?.map((route) => route.path)).toEqual(['my-clients', 'my-clients/:client', 'my-clients/:client/inspectors', 'my-clients/:client/categories', 'my-clients/:client/categories/new']);
     expect(routes.filter((route) => ['/password', '/login', '/status', '/forbidden', '*'].includes(route.path ?? '')).map((route) => route.path))
       .toEqual(['/password', '/login', '/status', '/forbidden', '*']);
   });
@@ -141,6 +142,20 @@ describe('Produktive Routentabelle', () => {
     expect(await screen.findByText('0 Personen mit Prüfrecht')).toBeInTheDocument();
     manager.unmount();
 
+  });
+
+  it('lässt Manager Kategorienliste und Formular unter dem Mandantenlayout erreichen', async () => {
+    for (const [path, headingName, title] of [
+      ['/my-clients/Acme/categories', 'Kategorien', 'Kategorien von Acme – CheckIt'],
+      ['/my-clients/Acme/categories/new', 'Kategorie anlegen', 'Kategorie anlegen – Acme – CheckIt'],
+    ]) {
+      const { router } = renderProductionRoutes([path], true, false, false, undefined, false, true);
+      expect(await screen.findByRole('heading', { name: headingName })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(path);
+      await waitFor(() => expect(document.title).toBe(title));
+      router.dispose();
+      cleanup();
+    }
   });
 
   it('Testroute unter der Benutzerverwaltung erbt Anmeldung, Passwortwechsel und Recht', async () => {

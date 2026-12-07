@@ -134,6 +134,9 @@ body {
 .my-clients-table { min-width: 20rem; }
 .client-overview-role { margin-block: 0 var(--space-4); color: var(--color-text-muted); }
 .client-areas { display: grid; justify-items: start; gap: var(--space-3); margin-block: var(--space-4); }
+.category-context { margin: 0 0 var(--space-2); color: var(--color-text-muted); }
+.categories-results { min-height: calc(var(--row-height) * 2); }
+.categories-table { min-width: 0; }
 .assignment-panel { display: grid; gap: var(--space-4); }
 .assignment-panel .user-form { gap: var(--space-4); }
 .assignment-list { margin: 0; padding: 0; list-style: none; }

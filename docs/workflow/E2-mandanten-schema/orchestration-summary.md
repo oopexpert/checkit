@@ -64,7 +64,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 5 | US-2.12 Manager zuordnen | Done (01:51) | `ccef7cf` |
 | 6 | US-2.13 Manager entziehen, US-2.14 Meine Mandanten | Done (02:56) | `97411e9` |
 | 7 | US-2.15 Prüfer zuordnen | Done (04:12) | `b4a3286` |
-| 8 | US-2.16 Prüfer entziehen | Done (Commit siehe `git log`) | siehe `git log` |
+| 8 | US-2.16 Prüfer entziehen | Done (19:50) | `a339821` |
+| 9 | US-2.17 Kategorien anlegen und auflisten (Muster Schema-Pflege) | Done (Commit siehe `git log`) | siehe `git log` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -166,3 +167,11 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 - **Laufzahlen Restauftrag (harte Grenzen eingehalten):** Maven 1 (Suite inklusive Server-Tests), npm 2, Rauchtest 1, Gegenproben 0. Damit hat die harte Obergrenze im Auftragstext gewirkt (zum Vergleich US-2.15 Backend: 20 Maven-Läufe).
 - Orchestrator-Prüfung vor dem Abschluss: Ist-Stand per einem Lauf ermittelt (Backend ohne Server-Tests, Frontend: 1 Typfehler, 1 roter Test), danach nur der Rest beauftragt statt alles neu; die genannten Testnamen existieren im Code (geprüft).
 - **Offen:** US-2.17 ff.; Rauchtest-Aufräumschritt meldet „Nicht gefunden: Benutzer löschen“.
+## Welle 9 (US-2.17): Sandbox-Einführung und Befunde
+
+- **Neu eingeführt:** Sandbox (`npm run sandbox`, ein Server für alle Komponenten, Fake-Backend in `src/sandbox`) und das `deps`-Muster für die Kategorien-Seiten (Regel (d) in `AGENTS.md`), dazu das Tag `server` für teure Tests (`b11092b`).
+- **Abbrüche durch den Auftraggeber:** Mehrere Subagenten-Aufträge wurden abgebrochen (Hängen), darunter der Sandbox-Auftrag, der trotzdem fast fertig war: Ergebnis vom Orchestrator geprüft (Typecheck, 346 Tests, Build, Sandbox-Auslieferung 200, kein Sandbox-Anteil im Produktionsbuild), der abgebrochene Auftrag ließ den Sandbox-Server und sechs Headless-Chrome-Prozesse (Rauchtest vom Vortag, Debug-Port 9222) zurück: beendet. Lehre: Aufträge sollen Dauerprozesse in `finally` beenden (steht in `AGENTS.md`); der Orchestrator prüft nach einem Abbruch Prozesse und Ports.
+- **Orchestrator-Funde:** Rest einer Gegenprobe im Original (`// counterprobe defect: focus restoration omitted`, Fokus auf den neuen Eintrag fehlte) beim Lesen von `CategoriesPage` entdeckt; die Vorgabe „Gegenprobe nur in Kopie“ war nicht eingehalten (jetzt in Regel (d)). Der Frontend-Entwickler überschritt die Grenze von drei npm-Läufen (vier).
+- **Review (Schema-Muster):** 0 kritisch, 1 hoch (Mandantenfilter in den Lese-SQLs ungetestet: Schutz ohne Test), behoben; 6 mittlere in der Story im Backlog. Refactoring `ClientName` auf `SchemaNameRules` ohne Verhaltensänderung bestätigt.
+- **Laufzahlen Maven (Backend 1 / Backend 2):** 3 / 5 (Grenzen eingehalten, aber Backend 2 blieb ohne die finalen Läufe stehen: Orchestrator führte sie aus). Gegenprobe Rauchtest: nicht ausgeführt (Auftraggeberentscheidung).
+- **Offen:** US-2.18 ff. (Muster Schema-Pflege fortsetzen); Instabilität eines Frontend-Tests; M1 bis M6 im Story-Backlog.

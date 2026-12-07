@@ -12,11 +12,17 @@ export interface MappedFieldErrors {
   hasUnknownField: boolean;
 }
 
+export const categoryFieldErrorOverrides: Record<string, string> = {
+  NAME_TAKEN: 'categories.errors.nameTaken',
+  NAME_INVALID: 'categories.errors.nameInvalid',
+};
+
 const apiMessageKeys: Record<string, string> = {
   CSRF_INVALID: 'errors.action.CSRF_INVALID',
   SERVICE_UNAVAILABLE: 'errors.action.GENERIC',
   BACKEND_UNREACHABLE: 'errors.action.GENERIC',
   CLIENT_ALREADY_EXISTS: 'clients.errors.nameTaken',
+  CATEGORY_ALREADY_EXISTS: 'categories.errors.nameTaken',
   CLIENT_NOT_FOUND: 'clients.notFound',
   VERSION_CONFLICT: 'clients.versionConflict',
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',

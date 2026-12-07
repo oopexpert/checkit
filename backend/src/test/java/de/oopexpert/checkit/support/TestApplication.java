@@ -6,6 +6,7 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.FakeClientAssignment;
 import de.oopexpert.checkit.FakeClientRepository;
+import de.oopexpert.checkit.FakeCategoryRepository;
 import de.oopexpert.oopdi.OOPDI;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -102,6 +103,8 @@ public class TestApplication implements AutoCloseable {
     public FakeClientRepository clientRepository() {
         return container.getInstance(FakeClientRepository.class);
     }
+
+    public FakeCategoryRepository categoryRepository() { return container.getInstance(FakeCategoryRepository.class); }
 
     public FakeClientAssignment clientAssignment() { return container.getInstance(FakeClientAssignment.class); }
 

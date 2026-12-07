@@ -1,0 +1,149 @@
+package de.oopexpert.checkit.adapters.outbound.persistence;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.oopexpert.checkit.CategoryRepositoryPort;
+import de.oopexpert.checkit.DataSourcePort;
+import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
+import de.oopexpert.checkit.domain.CategoryName;
+import de.oopexpert.checkit.domain.ClientName;
+import de.oopexpert.checkit.support.SharedPostgres;
+import de.oopexpert.checkit.support.TestDatabase;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/** Unique-Index je Schema, zusammengesetzter Fremdschluessel, Wettlauf und Stempel koennen nur PostgreSQL belegen. */
+@Tag("integration")
+class CategoryRepositoryIT {
+    private static TestDatabase database;
+    private static com.zaxxer.hikari.HikariDataSource pool;
+    private static CategoryRepositoryPort repository;
+
+    @BeforeAll static void startDatabase() {
+        database = SharedPostgres.newDatabase();
+        var config = new com.zaxxer.hikari.HikariConfig();
+        config.setJdbcUrl(database.jdbcUrl()); config.setUsername(database.user()); config.setPassword(database.password());
+        config.setMaximumPoolSize(6);
+        pool = new com.zaxxer.hikari.HikariDataSource(config);
+        Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
+        DataSourcePort source = new DataSourcePort() { @Override public javax.sql.DataSource dataSource() { return pool; } };
+        repository = new JdbcCategoryRepository(source);
+    }
+
+    @AfterAll static void closeDatabase() { if (pool != null) pool.close(); }
+
+    @Test void enforcesSchemaNameAndReferenceConstraints() throws SQLException {
+        long first = createClient("cat-constraint-one");
+        long second = createClient("cat-constraint-two");
+        CategoryName name = CategoryName.from("Unique Constraint");
+        var created = repository.create(first, name, "category_admin");
+        assertThrows(CategoryAlreadyExistsException.class,
+                () -> repository.create(first, CategoryName.from("UNIQUE CONSTRAINT"), "category_admin"));
+        var secondCreated = repository.create(second, name, "category_admin");
+        assertEquals("Unique Constraint", secondCreated.name().value());
+        assertEquals(1, repository.findAllByClient(first).size());
+        assertEquals(created, repository.findAllByClient(first).getFirst());
+        assertEquals(secondCreated, repository.findByNameKey(second, name.key()).orElseThrow());
+        long third = createClient("cat-constraint-three");
+        assertTrue(repository.findByNameKey(third, name.key()).isEmpty());
+        assertEquals("23503", sqlState(() -> insertMissingSchema(name)));
+        assertEquals("23505", sqlState(() -> insertDuplicateComposite(created.id(), schemaId(first), name)));
+    }
+
+    @Test void concurrentSameNameCreatesExactlyOneCategory() throws Exception {
+        long client = createClient("cat-race");
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger created = new AtomicInteger(); AtomicInteger conflicts = new AtomicInteger();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> tryCreate(client, start, created, conflicts));
+            var two = executor.submit(() -> tryCreate(client, start, created, conflicts));
+            start.countDown(); one.get(); two.get();
+        }
+        assertEquals(1, created.get()); assertEquals(1, conflicts.get());
+        assertEquals(1, repository.findAllByClient(client).size());
+    }
+
+    @Test void recordsAuditStampsAndVersionAndRehydratesWithoutValidation() throws SQLException {
+        long client = createClient("cat-audit");
+        var created = repository.create(client, CategoryName.from("Valid"), "audit_actor");
+        assertEquals(0, created.version());
+        assertEquals(".", CategoryName.rehydrate(".", "not-revalidated").value());
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement(
+                        "SELECT created_at, updated_at, created_by, updated_by, version FROM category WHERE id = ?")) {
+            statement.setLong(1, created.id());
+            try (var row = statement.executeQuery()) {
+                assertTrue(row.next()); assertNotNull(row.getTimestamp("created_at")); assertNotNull(row.getTimestamp("updated_at"));
+                assertEquals("audit_actor", row.getString("created_by")); assertEquals("audit_actor", row.getString("updated_by"));
+                assertEquals(0, row.getLong("version"));
+            }
+        }
+    }
+
+    private static long createClient(String name) {
+        return new JdbcClientRepository(new DataSourcePort() {
+            @Override public javax.sql.DataSource dataSource() { return pool; }
+        }).create(name, ClientName.lookupKey(name), "category_admin").id();
+    }
+
+    private static long schemaId(long clientId) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT id FROM check_schema WHERE client_id = ?")) {
+            statement.setLong(1, clientId); try (var row = statement.executeQuery()) { row.next(); return row.getLong(1); }
+        }
+    }
+
+    private static void insertMissingSchema(CategoryName name) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("INSERT INTO category (check_schema_id, name, name_key, created_by, updated_by) VALUES (-1, ?, ?, 'actor', 'actor')")) {
+            statement.setString(1, name.value()); statement.setString(2, name.key()); statement.executeUpdate();
+        }
+    }
+
+    private static void insertDuplicateComposite(long id, long schemaId, CategoryName name) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password())) {
+            connection.setAutoCommit(false);
+            try (var statement = connection.createStatement()) {
+                // The primary key also rejects duplicate ids; remove it only inside this rolled-back
+                // transaction so the (id, check_schema_id) constraint is the rejecting constraint.
+                statement.execute("ALTER TABLE category DROP CONSTRAINT category_pkey");
+                try (var insert = connection.prepareStatement("INSERT INTO category (id, check_schema_id, name, name_key, created_by, updated_by) OVERRIDING SYSTEM VALUE VALUES (?, ?, ?, ?, 'actor', 'actor')")) {
+                    insert.setLong(1, id); insert.setLong(2, schemaId); insert.setString(3, name.value());
+                    insert.setString(4, "composite-" + name.key()); insert.executeUpdate();
+                } catch (SQLException failure) {
+                    connection.rollback();
+                    throw failure;
+                }
+                connection.rollback();
+                throw new AssertionError("Expected the composite unique constraint to reject duplicate values");
+            }
+        }
+    }
+
+    private static String sqlState(SqlAction action) throws SQLException {
+        SQLException failure = assertThrows(SQLException.class, action::run); return failure.getSQLState();
+    }
+
+    private static void tryCreate(long client, CountDownLatch start, AtomicInteger created, AtomicInteger conflicts) {
+        try {
+            start.await(); repository.create(client, CategoryName.from("Racing"), "race_actor"); created.incrementAndGet();
+        } catch (CategoryAlreadyExistsException duplicate) {
+            conflicts.incrementAndGet();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted);
+        }
+    }
+
+    @FunctionalInterface private interface SqlAction { void run() throws SQLException; }
+}

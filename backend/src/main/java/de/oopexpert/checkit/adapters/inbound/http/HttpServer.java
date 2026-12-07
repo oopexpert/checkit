@@ -33,6 +33,7 @@ public class HttpServer {
     private final ApiAccess apiAccess;
     private final UserController userController;
     private final ClientController clientController;
+    private final CategoryController categoryController;
     private final ManagerAssignmentController managerAssignmentController;
     private final InspectorAssignmentController inspectorAssignmentController;
     private final MyClientsController myClientsController;
@@ -42,6 +43,7 @@ public class HttpServer {
             AuthController authController, PolicyController policyController, SecurityContextWrapper contextWrapper,
             OriginGuard originGuard,
             ApiAccess apiAccess, UserController userController, ClientController clientController,
+            CategoryController categoryController,
             ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
             MyClientsController myClientsController) {
         this.settings = settings;
@@ -55,6 +57,7 @@ public class HttpServer {
         this.apiAccess = apiAccess;
         this.userController = userController;
         this.clientController = clientController;
+        this.categoryController = categoryController;
         this.managerAssignmentController = managerAssignmentController;
         this.inspectorAssignmentController = inspectorAssignmentController;
         this.myClientsController = myClientsController;
@@ -140,6 +143,8 @@ public class HttpServer {
         apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH + "/{name}", clientController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, ClientController.PATH + "/{name}", clientController::rename, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, CategoryController.PATH, categoryController::list, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, CategoryController.PATH, categoryController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH, myClientsController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH + "/{client}", myClientsController::find,
                 RouteRole.SESSION_REQUIRED);
@@ -156,6 +161,9 @@ public class HttpServer {
             else if (isClientDetailPath(ctx.path())) {
                 exceptionMapper.handleClientNotFound(ctx);
             }
+            else if (isCategoryPath(ctx.path())) {
+                exceptionMapper.handleClientNotFound(ctx);
+            }
             else {
                 exceptionMapper.handleStatus(ctx, 404);
             }
@@ -170,6 +178,12 @@ public class HttpServer {
         return segments.length == 5 && (segments[4].equals("managers")
                 || segments[4].equals("manager-candidates") || segments[4].equals("inspectors")
                 || segments[4].equals("inspector-candidates"));
+    }
+
+    private static boolean isCategoryPath(String path) {
+        String[] segments = path.split("/", -1);
+        return segments.length >= 5 && segments[1].equals("api") && segments[2].equals("clients")
+                && segments[4].equals("categories");
     }
 
     private static boolean isManagerRevokePath(String path) {

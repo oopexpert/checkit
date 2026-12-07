@@ -5,6 +5,7 @@ const apiTarget = process.env.CHECKIT_API_TARGET ?? 'http://127.0.0.1:18080';
 
 export default defineConfig({
   plugins: [react()],
+  build: { rollupOptions: { input: './index.html' } },
   server: {
     port: 5173,
     proxy: {

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
+import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
 import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import io.javalin.http.Context;
@@ -131,6 +132,17 @@ class ExceptionMapperTest {
     }
 
     @Test
+    void mapsCategoryAlreadyExistsToConflictWithNameTakenFieldError() {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        new ExceptionMapper(new JsonSupport()).handle(new CategoryAlreadyExistsException(), context(status, body));
+        assertEquals(409, status.get());
+        assertTrue(body.get().contains("\"code\":\"CATEGORY_ALREADY_EXISTS\""));
+        assertTrue(body.get().contains("\"field\":\"name\""));
+        assertTrue(body.get().contains("\"code\":\"NAME_TAKEN\""));
+    }
+
+    @Test
     void mapsFieldConflictToConflictWithFieldCodeAsTopLevelCode() {
         AtomicInteger status = new AtomicInteger();
         AtomicReference<String> body = new AtomicReference<>();
@@ -184,7 +196,10 @@ class ExceptionMapperTest {
     }
 
     @Test
-    void onlyEstablishedAlreadyExistsCodesUseTheValidationConflictShortcut() {
+    void establishedNameAlreadyExistsValidationCodesUseConflictStatus() {
+        assertProblem(new de.oopexpert.checkit.domain.ValidationException(
+                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("name", "NAME_TAKEN")),
+                "CATEGORY_ALREADY_EXISTS"), 409, "CATEGORY_ALREADY_EXISTS");
         assertProblem(new de.oopexpert.checkit.domain.ValidationException(
                 java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "ASSIGNMENT_ALREADY_EXISTS"))),
                 422, "VALIDATION_FAILED");

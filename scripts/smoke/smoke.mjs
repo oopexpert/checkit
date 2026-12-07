@@ -877,6 +877,81 @@ try {
     } finally { await restoreWindowViewport() }
     return 'Übersicht mit Mandantenname und Manager-Rolle; 320 px ohne Seitenscroll'
   })
+  const categoriesPath = `/my-clients/${encodeURIComponent(managerClientName)}/categories`
+  const categoriesCreatePath = `${categoriesPath}/new`
+  const categoryName = `Ähre & Öl ${clientSuffix}`
+  await step('US-2.17 Kategorienbereich -> Leerzustand, Aktion und h1-Fokus', async () => {
+    await clickText('a', 'Kategorien', 'Bereich Kategorien')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && document.querySelector('h1')?.textContent.trim() === 'Kategorien'`, 'Kategorienseite')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Kategorien-h1')
+    await waitExpression(`document.body.innerText.includes('Noch keine Kategorien.')`, 'Kategorien-Leerzustand')
+    await require(await evaluate(`document.title === ${JSON.stringify(`Kategorien von ${managerClientName} – CheckIt`)}`), 'Dokumenttitel nennt Kategorien und Mandant nicht')
+    await require(await evaluate(`document.querySelector('a[href=${JSON.stringify(categoriesCreatePath)}]')?.textContent.trim() === 'Kategorie anlegen'`), 'Aktion Kategorie anlegen fehlt')
+    await require(await evaluate(`!document.body.innerText.includes('0 Kategorien')`), 'Leerzustand zeigt eine Nullzählung')
+    return 'Leerzustand, Aktion und h1-Fokus'
+  })
+  await step('US-2.17 Umlaut und & anlegen -> markierter, fokussierter Eintrag', async () => {
+    await click(`document.querySelector('a[href=${JSON.stringify(categoriesCreatePath)}]')`, 'Kategorie anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesCreatePath)} && !!document.querySelector('#category-name')`, 'Kategorienformular')
+    await fill('#category-name', categoryName)
+    await click(`document.querySelector('button[type=submit]')`, 'Kategorie speichern')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(categoryName)}))`, 'Neue Kategorie in der Liste')
+    await waitExpression(`document.activeElement?.matches('tbody td') && document.activeElement.textContent.includes(${JSON.stringify(categoryName)})`, 'Fokus auf neuem Kategorieeintrag')
+    const row = await evaluate(`[...document.querySelectorAll('tbody td')].find((cell) => cell.textContent.includes(${JSON.stringify(categoryName)}))?.textContent.trim()`)
+    await require(row === `${categoryName} Neu angelegt`, `Name oder Markierung weicht ab: ${row}`)
+    await require(await evaluate(`document.querySelector('.clients-count')?.textContent.trim() === '1 Kategorie'`), 'Zähler nennt nicht 1 Kategorie')
+    await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnötige Erfolgsmeldung nach Rückkehr zur Liste')
+    return `Fokus=${await focusDescription()}; ${row}; 1 Kategorie`
+  })
+  await step('US-2.17 Duplikat mit anderer Schreibweise -> Feldfehler und Eingabe bleibt', async () => {
+    await click(`document.querySelector('a[href=${JSON.stringify(categoriesCreatePath)}]')`, 'Kategorie erneut anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesCreatePath)} && !!document.querySelector('#category-name')`, 'Formular für Duplikat')
+    await fill('#category-name', categoryName.toUpperCase())
+    await click(`document.querySelector('button[type=submit]')`, 'Duplikat speichern')
+    await waitExpression(`document.querySelector('#category-name-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.'`, 'Duplikatmeldung am Kategorienfeld')
+    await require(await evaluate(`document.activeElement === document.querySelector('#category-name') && document.querySelector('#category-name').value === ${JSON.stringify(categoryName.toUpperCase())}`), 'Fokus oder Eingabe nach Duplikatfehler verloren')
+    return 'CATEGORY_ALREADY_EXISTS/NAME_TAKEN mit Eingabeerhalt und Feldfokus'
+  })
+  await step('US-2.17 leerer Name -> Pflichtfehler und Fokus', async () => {
+    await fill('#category-name', '')
+    await click(`document.querySelector('button[type=submit]')`, 'Leere Kategorie speichern')
+    await waitExpression(`document.querySelector('#category-name-error')?.textContent.trim() === 'Namen eingeben.'`, 'Pflichtfehler am Kategorienfeld')
+    await require(await evaluate(`document.activeElement === document.querySelector('#category-name')`), 'Fokus nach Pflichtfehler nicht auf dem Kategorienamen')
+    return 'Pflichtfehler und Feldfokus'
+  })
+  await step('US-2.17 Abbrechen mit Eingabe -> Dialog, Escape bleibt', async () => {
+    await fill('#category-name', `Verwerfen ${clientSuffix}`)
+    await clickText('a', 'Abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Verwerfungsdialog für Kategorie')
+    await waitExpression(`document.activeElement?.textContent.trim() === 'Weiter bearbeiten'`, 'Sicherer Dialogfokus')
+    await require(await evaluate(`document.querySelector('dialog[open]')?.innerText.includes('Die Angaben für die neue Kategorie gehen verloren.')`), 'Dialog benennt Konsequenz nicht')
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]')`, 'Escape schließt Verwerfungsdialog')
+    await require(await evaluate(`location.pathname === ${JSON.stringify(categoriesCreatePath)} && document.querySelector('#category-name').value === ${JSON.stringify(`Verwerfen ${clientSuffix}`)}`), 'Escape hat Formular oder Eingabe verlassen')
+    await require(await evaluate(`document.querySelector('form')?.contains(document.activeElement)`), `Fokus bleibt nach Escape nicht im Formular: ${await focusDescription()}`)
+    await clickText('a', 'Abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Dialog erneut für Verwerfen')
+    await clickText('dialog[open] button', 'Eingaben verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !document.querySelector('dialog[open]')`, 'Kategorienliste nach Abbruch')
+    return 'Escape bearbeitet weiter; Verwerfen kehrt zur Liste zurück'
+  })
+  await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await navigateDirect(`${baseUrl}${categoriesPath}`)
+      await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !!document.querySelector('table')`, 'Kategorienliste bei 320 px')
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Kategorienliste: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
+      await require(await evaluate(`document.querySelector('tbody td')?.textContent.includes(${JSON.stringify(categoryName)})`), 'Kategorie bei 320 px nicht erreichbar')
+    } finally { await restoreWindowViewport() }
+    return '320 px; Tabelle und Kategorie ohne horizontalen Seitenscroll'
+  })
+  await step('US-2.17 Rücklink zur Mandantenübersicht', async () => {
+    await clickText('a', 'Zur Mandantenübersicht')
+    await waitExpression(`location.pathname === ${JSON.stringify(`/my-clients/${encodeURIComponent(managerClientName)}`)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(managerClientName)}`, 'Mandantenübersicht nach Kategorienbereich')
+    await require(await evaluate(`document.activeElement === document.querySelector('h1')`), 'Fokus nach Rücklink nicht auf der Hauptüberschrift')
+    return 'Mandantenübersicht wieder geöffnet'
+  })
   const inspectorsPath = `/my-clients/${encodeURIComponent(managerClientName)}/inspectors`
   await step('US-2.15 Prüferbereich öffnen -> h1-Fokus und Managerrolle', async () => {
     await clickText('a', 'Prüfer', 'Bereich Prüfer')

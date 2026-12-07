@@ -14,6 +14,8 @@ class RouteInventoryTest {
         try (TestApplication application = TestApplication.slice()) {
             var routes = application.registeredRoutes();
             assertTrue(routes.contains("GET /api/clients"), routes.toString());
+            assertTrue(routes.contains("GET /api/clients/{client}/categories"), routes.toString());
+            assertTrue(routes.contains("POST /api/clients/{client}/categories"), routes.toString());
             assertTrue(routes.contains("GET /api/clients/{client}/managers"), routes.toString());
             assertTrue(routes.contains("GET /api/clients/{client}/manager-candidates"), routes.toString());
             assertTrue(routes.contains("POST /api/clients/{client}/managers"), routes.toString());

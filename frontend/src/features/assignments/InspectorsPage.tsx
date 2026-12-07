@@ -1,55 +1,27 @@
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
-import { ApiError } from '../../api/client';
-import { fetchMyClient } from '../../api/myClients';
+import { Link } from 'react-router';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useManagerClient } from '../clients/useManagerClient';
 import { AssignmentPanel } from './AssignmentPanel';
 import { useInspectorAssignmentData } from './useInspectorAssignmentData';
-
-type MembershipState = 'loading' | 'manager' | 'forbidden' | 'not-found' | 'failed';
 
 export function InspectorsPage() {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
-  const { client: routeClient = '' } = useParams();
-  const [membership, setMembership] = useState<MembershipState>('loading');
-  const [canonicalClient, setCanonicalClient] = useState(routeClient);
-  const [checkedRouteClient, setCheckedRouteClient] = useState('');
+  const { routeClient, canonicalClient, membership } = useManagerClient();
   useDocumentTitle('inspectors.documentTitle', { client: canonicalClient });
-
-  useEffect(() => {
-    let active = true;
-    setMembership('loading');
-    setCanonicalClient(routeClient);
-    void fetchMyClient(routeClient).then((result) => {
-      if (!active) return;
-      setCanonicalClient(result.name);
-      setCheckedRouteClient(routeClient);
-      setMembership(result.role === 'MANAGER' ? 'manager' : 'forbidden');
-    }).catch((error: unknown) => {
-      if (!active) return;
-      setCheckedRouteClient(routeClient);
-      if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setMembership('not-found');
-      else if (error instanceof ApiError && error.status === 403 && error.code === 'FORBIDDEN') setMembership('forbidden');
-      else setMembership('failed');
-    });
-    return () => { active = false; };
-  }, [routeClient]);
-
-  const currentMembership = checkedRouteClient === routeClient ? membership : 'loading';
-  if (currentMembership === 'forbidden') return <ForbiddenPage />;
-  if (currentMembership === 'not-found') return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
-  if (currentMembership === 'failed') return <section className="page">
+  if (membership === 'forbidden') return <ForbiddenPage />;
+  if (membership === 'not-found') return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
+  if (membership === 'failed') return <section className="page">
     <PageHeading focusOnMount>{translate('inspectors.heading', { client: canonicalClient })}</PageHeading>
     <ErrorNotice code="GENERIC" />
     <Link className="manager-back-link" to={`/my-clients/${encodeURIComponent(routeClient)}`}>{t('inspectors.back')}</Link>
   </section>;
-  if (currentMembership === 'loading') return <section className="page"><p className="status-loading" role="status">{t('inspectors.loading')}</p></section>;
+  if (membership === 'loading') return <section className="page"><p className="status-loading" role="status">{t('inspectors.loading')}</p></section>;
   return <InspectorAssignmentView clientName={canonicalClient} />;
 }
 

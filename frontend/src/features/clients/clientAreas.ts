@@ -10,6 +10,7 @@ export interface ClientArea {
 // Bereichsstories registrieren hier ausschließlich bereits existierende Seiten.
 export const clientAreas: readonly ClientArea[] = [
   { key: 'inspectors', path: 'inspectors', roles: ['MANAGER'], titleKey: 'inspectors.areaTitle' },
+  { key: 'categories', path: 'categories', roles: ['MANAGER'], titleKey: 'categories.areaTitle' },
 ];
 
 export function areasForRole(areas: readonly ClientArea[], role: ClientRole): ClientArea[] {

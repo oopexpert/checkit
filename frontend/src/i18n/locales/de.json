@@ -217,6 +217,46 @@
     "noInspectorAreas": "Für Prüfer gibt es hier noch keine Bereiche.",
     "areas": "Mandantenbereiche"
   },
+  "categories": {
+    "areaTitle": "Kategorien",
+    "documentTitle": "Kategorien von {{client}} – CheckIt",
+    "createDocumentTitle": "Kategorie anlegen – {{client}} – CheckIt",
+    "heading": "Kategorien",
+    "createHeading": "Kategorie anlegen",
+    "create": "Kategorie anlegen",
+    "cancel": "Abbrechen",
+    "name": "Name",
+    "nameHint": "Höchstens 100 Zeichen, ohne „/“ und „\\“. Groß- und Kleinschreibung unterscheidet Kategorien nicht.",
+    "tableRegion": "Kategorietabelle",
+    "loadingMembership": "Mandant wird geladen…",
+    "loading": "Kategorien werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Noch keine Kategorien.",
+    "emptyHint": "Legen Sie die erste Kategorie an.",
+    "count_one": "{{count}} Kategorie",
+    "count_other": "{{count}} Kategorien",
+    "newlyCreated": "Neu angelegt",
+    "pending": "Kategorie wird angelegt…",
+    "back": "Zur Mandantenübersicht",
+    "discardTitle": "Eingaben verwerfen?",
+    "discardDescription": "Die Angaben für die neue Kategorie gehen verloren.",
+    "errors": {
+      "nameTaken": "Dieser Name ist bereits vergeben.",
+      "nameInvalid": "Der Name darf weder / noch \\ noch Steuerzeichen enthalten."
+    }
+  },
+  "sandbox": {
+    "title": "Komponenten",
+    "scenarios": "Szenarien",
+    "scenario": "Szenario",
+    "delay": "Verzögerung (ms)",
+    "reload": "Neu laden",
+    "log": "Protokoll",
+    "discardTitle": "Eingaben verwerfen?",
+    "discardDescription": "Die Angaben für die neue Kategorie gehen verloren.",
+    "continueEditing": "Weiter bearbeiten",
+    "discard": "Verwerfen"
+  },
   "inspectors": {
     "areaTitle": "Prüfer",
     "user": "Benutzer",
