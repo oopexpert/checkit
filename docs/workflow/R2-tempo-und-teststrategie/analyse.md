@@ -163,3 +163,9 @@ Eigene Fehler des Orchestrators bei US-2.12 (belegt):
 6. Das Frontend lief parallel gegen einen vermuteten Vertrag und baute Dopplungen (eigene Fehlercode-Tabelle im Panel), die der Review fand.
 
 Maßnahmen: `AGENTS.md`, Abschnitt „Teststrategie und Tore“, Punkt „Orchestrierung“ (sechs Regeln). Abnahme: Das Etappenprotokoll nennt ab jetzt je Auftrag Beginn, Ende und Dauer; Ziel je große Story höchstens vier Aufträge bis zum Review.
+## 10. Nachtrag 2026-12-07: Beobachtung der Subagenten durch den Auftraggeber
+
+Der Auftraggeber beobachtete laufende Subagenten und fand zwei vermeidbare Wiederholungen:
+1. **Backend:** Nach jedem einzelnen Review-Befund lief ein Build mit Tests. Regel: mindestens fünf offensichtlich unabhängige Befunde bündeln, erst dann Tests (`AGENTS.md`, „Arbeitsweise der Entwickler (a)“).
+2. **Frontend/Rauchtest:** Nach jeder Korrektur wurde ein frischer Stack aufgesetzt (ca. 25 s Hochfahren plus Anmeldung und Datenaufbau je Lauf). Regel: nach einem roten Schritt am laufenden Stack ab der Fehlerstelle weitermachen (Zustand manuell herstellen), Frontend-Image nur bei geänderten Quellen neu bauen; ein frischer Stack ist nur für den Gesamtlauf der Welle und für Gegenproben vorgeschrieben (`AGENTS.md`, „Arbeitsweise der Entwickler (b)“).
+Auch dies ist ein Befund über Auftragszeit statt Testzeit (Abschnitt 9): Die Wiederholungen entstehen innerhalb der Aufträge und sind für den Orchestrator unsichtbar, solange er nicht in die Aufträge hineinsieht; die Regeln stehen deshalb im Auftragstext.

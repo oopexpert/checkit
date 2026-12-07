@@ -1,6 +1,6 @@
 # US-2.13: Manager entziehen
 
-- **Status:** Draft | **Etappe:** E2 Mandanten und Schema | **Größe:** klein (Backend und Frontend)
+- **Status:** In Progress | **Etappe:** E2 Mandanten und Schema | **Größe:** klein (Backend und Frontend)
 - **Priorität:** Must – ohne Entzug bleibt eine falsche Zuordnung bestehen. **Abhängigkeiten:** US-2.12 (setzt Leserolle aus US-2.7 voraus)
 - **Parallelisierbar mit:** US-2.14 (Konfliktstellen: Sprachdatei, Routen)
 
@@ -28,19 +28,20 @@ Als Administrator möchte ich einem Benutzer die Manager-Rolle für einen Mandan
 
 ## Prüfung
 
-| Kriterium | Test (Name) | Ergebnis |
-|---|---|---|
-| S-AUTH, S-CSRF | `ManagerAssignmentApiIT.revokeRefusedForAnonymousNonAdministratorAndWithoutProof` | |
-| S-DOPPELKLICK, S-FEHLER-SERVER | `ManagersPage.test › Entzug: eine Anfrage; 503 hält den Dialog offen` | |
-| S-FOKUS-FEHLER, S-NICHT-MEHR-VORHANDEN | `ManagersPage.test › Fokus im Dialog; bereits entzogen mit aktualisierter Liste`; Rauchtest: Entzug in zwei Browserkontexten | |
-| S-I18N, S-A11Y, S-SITZUNGSABLAUF | `i18n.test`; `ManagersPage.test › Dialog besteht axe`; Rauchtest: 320 px, widerrufene Sitzung | |
-| AC1, AC2 | `ManagersPage.test › Bestätigung benennt Benutzer und Folge`; `ManagerAssignmentApiIT.revokedManagerLosesClientAccess`; Rauchtest: Entzug | |
-| AC3 | `ManagerAssignmentApiIT.lastManagerCanBeRevoked` | |
-| AC4 | `ManagerAssignmentApiIT.managerCannotRevokeManager` | |
-| AC5 | `AssignmentLogIT.recordsRevoke` | |
-| AC6 | `ManagerAssignmentServiceTest.revokesReaderRoleOnlyWithLastManagerAssignment`, `…keepsReaderRoleWithOtherClient`; `ManagerAssignmentApiIT.formerManagerCannotListUsers` | |
-| AC7 | `ManagerAssignmentServiceTest.retryAfterReaderRevokeFailureCompletesWithoutNotFound` (Fake wirft beim Entziehen der Rolle); `ManagersPage.test › Teilausfall hält Dialog offen, Wiederholung gelingt` | |
+Ebenen nach `AGENTS.md`: Fachverhalt und HTTP auf T1/T2; T3 nur, was die Bibliothek belegt (bereits in US-2.12 gebaut: `revokeManager`, Zählung 2→1→0, Teilausfall beim Entziehen, `LibraryClientAssignment*ContractTest`); hier **keine neue IT-Klasse** und keine neue SQL-Art. Rauchtest: Abschnitt im Skript, Lauf einmal je Welle.
 
+| Kriterium | Ebene | Test (Name) | Ergebnis |
+|---|---|---|---|
+| S-AUTH, S-CSRF | T1, T2 | `ManagerAssignmentServiceTest` (Rekorder: Administrator vor Mandantensuche, auch beim Entzug); `ManagerHttpSliceTest` (DELETE: 401 anonym, 403 Nicht-Administrator vor Suche, CSRF fehlt/falsch 403, Routenzeile in `RouteInventoryTest`) | |
+| S-DOPPELKLICK, S-FEHLER-SERVER | T1 (Frontend) | `ManagersPage.test › Entzug: eine Anfrage; 503 hält den Dialog offen` | |
+| S-FOKUS-FEHLER, S-NICHT-MEHR-VORHANDEN | T1 (Frontend), T2 | `ManagersPage.test › Fokus im Dialog; bereits entzogen mit aktualisierter Liste`; `ManagerHttpSliceTest` (404 `ASSIGNMENT_NOT_FOUND`) | |
+| S-I18N, S-A11Y, S-SITZUNGSABLAUF | T1 (Frontend), T4 | `i18n.test`; `ManagersPage.test › Dialog besteht axe`; Rauchtest 320 px | |
+| AC1, AC2 | T1 (Frontend), T2, T4 | `ManagersPage.test › Bestätigung benennt Benutzer und Folge`; `ManagerHttpSliceTest` (204, danach fehlt der Eintrag); Rauchtest Entzug | |
+| AC3 | T2 | `ManagerHttpSliceTest` (letzter Manager entziehbar) | |
+| AC4 | T2 | `ManagerHttpSliceTest` (Nicht-Administrator 403, nichts verändert) | |
+| AC5 | T1 | `ManagerAssignmentServiceTest` (Protokollmatrix: `SUCCESS` je Entzug, `FAILED` bei Teilausfall, keiner bei `ASSIGNMENT_NOT_FOUND`) | |
+| AC6 | T3 (vorhanden), T1 | `LibraryClientAssignmentContractTest.readerRoleCountAcrossClientsIsReconciled` (beide Stores, aus US-2.12); `ManagerAssignmentServiceTest` (Dienst ruft Entzug auf, Antwort ohne Rollen) | |
+| AC7 | T3 (vorhanden), T1, T1 (Frontend) | `LibraryClientAssignmentContractTest.partialReaderGrantAndRevokeFailuresAreHealedByRetry` (aus US-2.12); `ManagerAssignmentServiceTest` (Wiederholung = 204 statt 404); `ManagersPage.test › Teilausfall hält Dialog offen, Wiederholung gelingt` | |
 ## Annahmen und offene Fragen
 
 - Annahme: Vom Manager zugeordnete Prüfer bleiben bestehen. Ist „anna“ zugleich ausdrücklich Prüfer, bleibt sie es (Anzeige dann „Prüfer“, US-2.15); Frage `@architect`: bildet die Bibliothek das ab?
@@ -53,6 +54,7 @@ Als Administrator möchte ich einem Benutzer die Manager-Rolle für einen Mandan
 |---|---|---|
 | Draft | 2026-12-06 15:00 | schlank, Muster US-2.12 |
 | Draft (geändert) | 2026-12-06 | K13: Leserolle mitentziehen (AC6, AC7) |
+| In Progress (**Beginn**) | 2026-12-07 01:52 | Prüftabelle auf Ebenen T1 bis T3 (R2) |
 
 ## Messung
 
