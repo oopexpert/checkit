@@ -157,5 +157,5 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 
 - **Wirkung:** Frontend und Nachbesserung hielten sich an die Regel (4 bzw. 3 Läufe, 8 bzw. 2 Minuten). Der Backend-Auftrag 2 nicht: 20 Läufe in 24 Minuten. Der Review fand deshalb genau die Lücken, die der Entwickler selbst als offen gemeldet hatte (Rechtefälle nur für einen Endpunkt, `inspector-candidates` ungeschützt getestet). Lehre: Die Regel braucht eine Obergrenze im Auftrag („höchstens 3 Läufe, sonst Abbruch und Bericht“), nicht nur einen Richtwert; die Rückmeldung der Laufzahl macht Verstöße sichtbar.
 - **Review (erste Vergabe durch den Manager):** 0 kritisch, 1 hoch (Schutz ohne Test: Rechte nur für `GET /inspectors` getestet), mehrere mittlere (Backlog in der Story). Sicherheit der Obergrenze, Mandantengrenze und Informationsabfluss ohne Befund; die Obergrenzen-Gegenprobe wurde rot.
-- **Gesamtdauer US-2.15:** 02:56 bis 04:13 (77 Minuten, davon rund 25 Minuten Wartezeit durch die Unterbrechung zum Anschauen der Anwendung).
+- **Gesamtdauer US-2.15:** 02:56 bis 04:12 (76 Minuten, davon rund 10 Minuten Unterbrechung zwischen Backend 1 und Backend 2 (03:17 bis 03:27), in der der Auftraggeber die Anwendung ansah).
 - **Offen:** US-2.16 ff.; Review-Backlog US-2.15; F1 (Datenschutz Anmeldenamen), F2 (weitere Administratoren).
