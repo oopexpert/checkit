@@ -23,7 +23,8 @@ describe('Sandbox registry', () => {
           ? 'Keine Berechtigung'
           : scenario.id === 'not-found'
             ? 'Dieser Mandant existiert nicht mehr.'
-            : entry.id === 'category-create' ? 'Kategorie anlegen' : entry.id === 'category-rename' ? 'Kategorie umbenennen' : 'Kategorien';
+            : entry.id === 'category-create' ? 'Kategorie anlegen' : entry.id === 'category-rename' ? 'Kategorie umbenennen'
+              : entry.id === 'check-element-types' ? 'Prüfmerkmaltypen' : entry.id === 'check-element-type-create' ? 'Prüfmerkmaltyp anlegen' : 'Kategorien';
         expect(view.getByRole('heading', { name: heading, level: 1 })).toBeInTheDocument();
         expect(await runAxe(view.container)).toEqual([]);
         view.unmount();

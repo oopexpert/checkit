@@ -972,6 +972,74 @@ try {
     await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !document.querySelector('dialog[open]')`, 'Liste nach Abbrechen')
     return 'Duplikatfeldfehler mit Eingabeerhalt; Abbrechen fragt nach und verwirft'
   })
+  const checkElementTypesPath = `/my-clients/${encodeURIComponent(managerClientName)}/check-element-types`
+  const checkElementTypeCreatePath = `${checkElementTypesPath}/new`
+  const checkElementTypeName = `Fenster ${clientSuffix}`
+  await step('US-2.19 Prüfmerkmaltypen öffnen -> Leerzustand und feste Aktion', async () => {
+    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(managerClientName)}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(`/my-clients/${encodeURIComponent(managerClientName)}`)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(managerClientName)} && !!document.querySelector('a[href=${JSON.stringify(checkElementTypesPath)}]')`, 'Mandantenübersicht vor Prüfmerkmaltypen')
+    await click(`document.querySelector('a[href=${JSON.stringify(checkElementTypesPath)}]')`, 'Bereich Prüfmerkmaltypen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && document.querySelector('h1')?.textContent.trim() === 'Prüfmerkmaltypen'`, 'Prüfmerkmaltypenliste')
+    await waitExpression(`document.body.innerText.includes('Noch keine Prüfmerkmaltypen.')`, 'Leerzustand Prüfmerkmaltypen')
+    await require(await evaluate(`document.activeElement === document.querySelector('h1') && !!document.querySelector('a[href=${JSON.stringify(checkElementTypeCreatePath)}]')`), 'Fokus oder feste Aktion fehlt')
+    return 'Leerzustand, Aktion und h1-Fokus'
+  })
+  await step('US-2.19 mit Einheit anlegen -> markiert, fokussiert und Stück', async () => {
+    await click(`document.querySelector('a[href=${JSON.stringify(checkElementTypeCreatePath)}]')`, 'Prüfmerkmaltyp anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypeCreatePath)} && !!document.querySelector('#check-element-type-name')`, 'Prüfmerkmaltypformular')
+    await fill('#check-element-type-name', checkElementTypeName); await fill('#check-element-type-unit', 'Stück')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp speichern')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.innerText.includes(${JSON.stringify(checkElementTypeName)}))`, 'Neuer Typ in Liste')
+    await waitExpression(`document.activeElement?.matches('tbody td') && document.activeElement.textContent.includes(${JSON.stringify(checkElementTypeName)})`, 'Fokus auf neuem Typ')
+    const row = await evaluate(`[...document.querySelectorAll('tbody tr')].find((item) => item.innerText.toLowerCase().includes(${JSON.stringify(checkElementTypeName.toLowerCase())}))?.innerText ?? ''`)
+    await require(row.toLowerCase().includes(checkElementTypeName.toLowerCase()) && row.includes('Neu angelegt') && row.includes('Stück'), `Markierung oder Einheit fehlt: ${row}`)
+    await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnötige Erfolgsmeldung')
+    return `Markierter Eintrag mit Stück und Fokus=${await focusDescription()}`
+  })
+  await step('US-2.19 Duplikat -> Feldfehler, Einheit zu lang und Pflichtfeld', async () => {
+    await click(`document.querySelector('a[href=${JSON.stringify(checkElementTypeCreatePath)}]')`, 'Prüfmerkmaltyp erneut anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypeCreatePath)} && !!document.querySelector('#check-element-type-name')`, 'Neues Prüfmerkmaltypformular')
+    await fill('#check-element-type-name', checkElementTypeName.toUpperCase()); await click(`document.querySelector('button[type=submit]')`, 'Duplikat speichern')
+    await waitExpression(`document.querySelector('#cet-name-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.'`, 'Duplikatfeldfehler')
+    await require(await evaluate(`document.activeElement === document.querySelector('#check-element-type-name') && document.querySelector('#check-element-type-name').value === ${JSON.stringify(checkElementTypeName.toUpperCase())}`), 'Duplikat-Eingabe/Fokus verloren')
+    await fill('#check-element-type-name', `Länge ${clientSuffix}`); await fill('#check-element-type-unit', 'x'.repeat(21))
+    await click(`document.querySelector('button[type=submit]')`, 'Ungültige Einheit speichern')
+    await waitExpression(`document.querySelector('#cet-unit-error')?.textContent.trim() === 'Die Einheit darf höchstens 20 Zeichen lang sein.'`, 'Einheitsfehler')
+    await require(await evaluate(`document.activeElement === document.querySelector('#check-element-type-unit')`), 'Fokus nicht auf ungültiger Einheit')
+    await fill('#check-element-type-name', ''); await fill('#check-element-type-unit', '')
+    await click(`document.querySelector('button[type=submit]')`, 'Leeren Namen speichern')
+    await waitExpression(`!!document.querySelector('#cet-name-error') && document.activeElement === document.querySelector('#check-element-type-name')`, 'Pflichtfehler und Fokus')
+    return 'Duplikat und zu lange Einheit mit erhaltener Eingabe/Fokus; Pflichtfeld'
+  })
+  await step('US-2.19 Eingaben abbrechen -> Verwerfungsdialog', async () => {
+    await fill('#check-element-type-name', `Verwerfen ${clientSuffix}`); await clickText('a', 'Abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.activeElement?.textContent.trim() === 'Weiter bearbeiten'`, 'Verwerfungsdialog')
+    await require(await evaluate(`document.querySelector('dialog[open]')?.innerText.includes('Die Angaben für den neuen Prüfmerkmaltyp gehen verloren.')`), 'Dialog benennt verworfene Angaben nicht')
+    await clickText('dialog[open] button', 'Eingaben verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && !document.querySelector('dialog[open]')`, 'Liste nach Verwerfen')
+    return 'Verwerfen bestätigt und zur Liste zurückgekehrt'
+  })
+  await step('US-2.19 ohne Einheit -> Strich und zugängliche Beschriftung', async () => {
+    const withoutUnitName = `Fläche ${clientSuffix}`
+    await navigateDirect(`${baseUrl}${checkElementTypeCreatePath}`)
+    await waitExpression(`!!document.querySelector('#check-element-type-name')`, 'Formular ohne Einheit')
+    await fill('#check-element-type-name', withoutUnitName); await click(`document.querySelector('button[type=submit]')`, 'Typ ohne Einheit speichern')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.innerText.toLowerCase().includes(${JSON.stringify(withoutUnitName.toLowerCase())}))`, 'Typ ohne Einheit gelistet')
+    await require(await evaluate(`[...document.querySelectorAll('tbody tr')].some((row) => row.innerText.toLowerCase().includes(${JSON.stringify(withoutUnitName.toLowerCase())}) && [...row.querySelectorAll('td')].some((cell) => cell.textContent.trim() === '–' && cell.querySelector('[aria-label="ohne Einheit"]')))`), 'Strich oder zugänglicher Text ohne Einheit fehlt')
+    return 'Ohne Einheit als – mit zugänglicher Beschriftung'
+  })
+  await step('US-2.19 Prüfmerkmaltypen bei 320 px und Rücklink', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await navigateDirect(`${baseUrl}${checkElementTypesPath}`)
+      await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && !!document.querySelector('table')`, 'Typenliste bei 320 px')
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Typenliste: Seitenscroll ${JSON.stringify(widths)}`)
+    } finally { await restoreWindowViewport() }
+    await clickText('a', 'Zur Mandantenübersicht')
+    await waitExpression(`location.pathname === ${JSON.stringify(`/my-clients/${encodeURIComponent(managerClientName)}`)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(managerClientName)}`, 'Mandantenübersicht nach Typenbereich')
+    return '320 px ohne horizontalen Seitenscroll; Mandanten-Rücklink'
+  })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {

@@ -1,0 +1,15 @@
+package de.oopexpert.checkit;
+
+import de.oopexpert.checkit.domain.CheckElementType;
+import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.util.List;
+import java.util.Optional;
+
+@Injectable(profiles = "port")
+public class CheckElementTypeRepositoryPort {
+    public CheckElementTypeRepositoryPort() { }
+    public CheckElementType create(long clientId, CheckElementTypeName name, String unit, String actor) { throw new UnsupportedOperationException(); }
+    public List<CheckElementType> findAllByClient(long clientId) { throw new UnsupportedOperationException(); }
+    public Optional<CheckElementType> findByNameKey(long clientId, String nameKey) { throw new UnsupportedOperationException(); }
+}

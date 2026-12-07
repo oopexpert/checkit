@@ -139,3 +139,9 @@ Der Abschnitt gehört zum bestehenden US-2.15-Lauf. Vor dem Lauf den eigenen Sta
 ## US-2.18: Kategorie umbenennen
 
 Der Zusatz im bestehenden Managerlauf öffnet die Kategorie über den zugänglichen Umbenennen-Link, ändert nur die Schreibweise und prüft „Umbenannt“ sowie Fokus auf dem Eintrag ohne Erfolgsmeldung. Danach wird eine zweite Kategorie angelegt, ein Namenskonflikt beim Umbenennen mit Feldfehler und erhaltener Eingabe geprüft und der Abbruchdialog verwendet. Der Abschnitt wird einmal im frischen Wellenlauf ausgeführt; kein eigener Stacklauf und keine Gegenprobe in diesem Auftrag. 503, Sitzungsablauf, weitere Browser und Screenreader bleiben unverifiziert.
+
+## US-2.19: Prüfmerkmaltypen anlegen und auflisten
+
+Im bestehenden Managerlauf öffnet der Manager von der Mandantenübersicht den Bereich „Prüfmerkmaltypen“. Der Zusatz prüft den fokussierten Leerzustand, die feste Aktion, Anlegen mit Einheit „Stück“ samt Markierung und Fokus, einen Duplikatfehler mit Eingabeerhalt, `UNIT_TOO_LONG` am Einheitsfeld mit Fokus, Pflichtfeld und Verwerfungsdialog. Ein weiterer Typ ohne Einheit muss mit „–“ und zugänglichem Text erscheinen. Zum Abschluss werden Liste und Rücklink bei 320 px geprüft. Wait-Bedingungen beziehen sich auf konkrete Elemente und boolesche Ausdrücke; Namen werden bei durch andere Schritte veränderlichen Testdaten case-insensitiv verglichen.
+
+Der Abschnitt gehört zum einmaligen frischen Wellenlauf des vorhandenen Managerpfads. Davor `docker compose down -v`, dann `docker compose up -d --build`; auf alle drei Container `healthy` warten. Bei roten Schritten zuerst die Diagnoseausgabe lesen und Skriptfehler von echtem Mangel unterscheiden; danach am laufenden Stack ab der betroffenen Stelle fortfahren. Am Ende `docker compose down` ohne `-v`. Keine Gegenprobe in diesem Auftrag. Screenreader, andere Browser und Touch bleiben unverifiziert.

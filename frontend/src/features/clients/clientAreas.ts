@@ -11,6 +11,7 @@ export interface ClientArea {
 export const clientAreas: readonly ClientArea[] = [
   { key: 'inspectors', path: 'inspectors', roles: ['MANAGER'], titleKey: 'inspectors.areaTitle' },
   { key: 'categories', path: 'categories', roles: ['MANAGER'], titleKey: 'categories.areaTitle' },
+  { key: 'check-element-types', path: 'check-element-types', roles: ['MANAGER'], titleKey: 'checkElementTypes.areaTitle' },
 ];
 
 export function areasForRole(areas: readonly ClientArea[], role: ClientRole): ClientArea[] {

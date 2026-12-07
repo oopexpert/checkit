@@ -16,6 +16,11 @@ export const categoryFieldErrorOverrides: Record<string, string> = {
   NAME_TAKEN: 'categories.errors.nameTaken',
   NAME_INVALID: 'categories.errors.nameInvalid',
 };
+export const checkElementTypeFieldErrorOverrides: Record<string, string> = {
+  NAME_TAKEN: 'checkElementTypes.errors.nameTaken',
+  NAME_INVALID: 'checkElementTypes.errors.nameInvalid',
+  NAME_RESERVED: 'checkElementTypes.errors.nameReserved',
+};
 
 const apiMessageKeys: Record<string, string> = {
   CSRF_INVALID: 'errors.action.CSRF_INVALID',
@@ -23,6 +28,7 @@ const apiMessageKeys: Record<string, string> = {
   BACKEND_UNREACHABLE: 'errors.action.GENERIC',
   CLIENT_ALREADY_EXISTS: 'clients.errors.nameTaken',
   CATEGORY_ALREADY_EXISTS: 'categories.errors.nameTaken',
+  CHECK_ELEMENT_TYPE_ALREADY_EXISTS: 'checkElementTypes.errors.nameTaken',
   CLIENT_NOT_FOUND: 'clients.notFound',
   CATEGORY_NOT_FOUND: 'categories.notFound',
   VERSION_CONFLICT: 'clients.versionConflict',
@@ -54,6 +60,7 @@ const fieldMessageKeys: Record<string, string> = {
   NAME_INVALID: 'clients.errors.nameInvalid',
   NAME_RESERVED: 'clients.errors.nameReserved',
   NAME_TAKEN: 'clients.errors.nameTaken',
+  UNIT_TOO_LONG: 'checkElementTypes.errors.unitTooLong',
 };
 
 export function apiErrorMessage(code: string, t: TFunction, fallbackKey = 'errors.action.GENERIC', overrides: Record<string, string> = {}): string {

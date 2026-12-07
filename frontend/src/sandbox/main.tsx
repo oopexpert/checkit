@@ -30,18 +30,18 @@ function App() {
   const routerRef = useRef<ReturnType<typeof createMemoryRouter> | undefined>(undefined);
   const backend = useMemo(() => {
     const instance = new FakeCategoryBackend();
-    current.setup({ backend: instance, log: () => undefined, go: () => undefined, client: 'Demo', clearMarker: () => undefined,
+      current.setup({ backend: instance, log: () => undefined, go: () => undefined, client: 'Demo', clearMarker: () => undefined,
       useLeaveGuard: () => ({ state: 'unblocked', reset: () => undefined, proceed: () => undefined, location: undefined }), openDiscard: () => undefined, cancelDiscard: () => undefined });
     return instance;
   }, [scenarioId, epoch]);
   routeState.current = { entry, current, backend, marker, delay, dirty, setDirty, setMarker, setLogs,
     openDiscard: () => setDiscardOpen(true), discardOpen, closeDiscard: () => setDiscardOpen(false), confirmDiscard: () => { setDiscardOpen(false); setDirty(false); }, setDiscardConfirm };
   const router = useMemo(() => createMemoryRouter([{ path: '*', element: <SandboxRoute state={routeState} /> }],
-  { initialEntries: [entry.id === 'category-create' ? '/my-clients/Demo/categories/new' : entry.id === 'category-rename' ? '/my-clients/Demo/categories/B%C3%BCro/rename' : '/my-clients/Demo/categories'] }), []);
+  { initialEntries: [sandboxPath(entry.id)] }), []);
   routerRef.current = router;
   useEffect(() => { backend.delayMs = delay; }, [backend, delay]);
   return <div className="sandbox-layout">
-      <nav aria-label={t('sandbox.title')}><h1>{t('sandbox.title')}</h1>{registry.map((item) => <button key={item.id} type="button" onClick={() => { setEntryId(item.id); setScenarioId(item.scenarios[0].id); routerRef.current?.navigate(item.id === 'category-create' ? '/my-clients/Demo/categories/new' : item.id === 'category-rename' ? '/my-clients/Demo/categories/B%C3%BCro/rename' : '/my-clients/Demo/categories'); }}>{item.title}</button>)}</nav>
+       <nav aria-label={t('sandbox.title')}><h1>{t('sandbox.title')}</h1>{registry.map((item) => <button key={item.id} type="button" onClick={() => { setEntryId(item.id); setScenarioId(item.scenarios[0].id); routerRef.current?.navigate(sandboxPath(item.id)); }}>{item.title}</button>)}</nav>
     <main><div className="sandbox-controls"><label>{t('sandbox.scenario')} <select value={scenarioKey} onChange={(e) => setScenarioId(e.target.value)}>{entry.scenarios.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       <label>{t('sandbox.delay')} <input type="number" min="0" value={delay} onChange={(e) => setDelay(Number(e.target.value))} /></label>
       <button type="button" onClick={() => { setLogs([]); setMarker(undefined); setDirty(false); setEpoch((value) => value + 1); routerRef.current?.navigate(routerRef.current.state.location.pathname); }}>{t('sandbox.reload')}</button></div>
@@ -50,6 +50,14 @@ function App() {
       <RouterProvider router={router} /><section aria-label={t('sandbox.log')}><h2>{t('sandbox.log')}</h2><ul aria-live="polite">{logs.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ul></section>
       {discardOpen && <div role="dialog" aria-modal="true"><h2>{t('sandbox.discardTitle')}</h2><p>{t('sandbox.discardDescription')}</p><button autoFocus onClick={() => setDiscardOpen(false)}>{t('sandbox.continueEditing')}</button><button onClick={discardConfirm}>{t('sandbox.discard')}</button></div>}
     </main></div>;
+}
+
+function sandboxPath(entryId: string): string {
+  if (entryId === 'category-create') return '/my-clients/Demo/categories/new';
+  if (entryId === 'category-rename') return '/my-clients/Demo/categories/B%C3%BCro/rename';
+  if (entryId === 'check-element-type-create') return '/my-clients/Demo/check-element-types/new';
+  if (entryId === 'check-element-types') return '/my-clients/Demo/check-element-types';
+  return '/my-clients/Demo/categories';
 }
 
 function SandboxRoute({ state }: { state: MutableRefObject<SandboxState> }) {

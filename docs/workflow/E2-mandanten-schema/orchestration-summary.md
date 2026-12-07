@@ -66,7 +66,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 7 | US-2.15 Prüfer zuordnen | Done (04:12) | `b4a3286` |
 | 8 | US-2.16 Prüfer entziehen | Done (19:50) | `a339821` |
 | 9 | US-2.17 Kategorien anlegen und auflisten (Muster Schema-Pflege) | Done (21:25) | `e11b6d7` |
-| 10 | US-2.18 Kategorie umbenennen | Done (Commit siehe `git log`) | siehe `git log` |
+| 10 | US-2.18 Kategorie umbenennen | Done (21:56) | `96777a1` |
+| 11 | US-2.19 Prüfmerkmaltypen anlegen und auflisten | Done (Commit siehe `git log`) | siehe `git log` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -183,3 +184,10 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 - **Rauchtest fand einen echten Mangel**, den weder Komponententests noch die Sandbox sahen: nach dem Umbenennen zeigte die Liste „Neu angelegt“ statt „Umbenannt“ (Marker-Art wurde bei jedem Rendern aus dem Router-State abgeleitet, der State wird aber direkt gelöscht). Behoben (einmal beim Öffnen merken), Regressionstest `CategoriesPage.test › markiert umbenannte Kategorie …` (Gegenprobe: ohne Korrektur rot). Der zweite rote Schritt war Folge im Skript (Namensvergleich mit alter Schreibweise).
 - **Einordnung der Sandbox:** Sie hat diesen Mangel nicht gefunden, weil er in der dünnen Verdrahtung (Router-State) lag, die die Sandbox per `deps` bewusst umgeht. Die Zusage „Entwicklung ohne Rauchtest“ gilt also für die Komponente, nicht für die Verdrahtung. Ob die Sandbox sonst Zeit gespart hat, ist nicht gemessen.
 - **Laufzahlen:** Rauchtest 3 Läufe (1 wertlos wegen belegtem Port, 1 mit Mangel, 1 grün).
+## Welle 11 (US-2.19): Musterwiederholung ohne Abbruch
+
+- **Ein Entwicklerauftrag** (Backend, Frontend, Sandbox, Rauchtest-Abschnitt) lief durch: 17:27 min. Danach Orchestrator: IT-Korrektur (Einheit-CHECK über leere Einheit statt `ALTER TABLE` im Test), Backend-Suite (239 Tests), Frontend (359), Rauchtest 68/68 gegen frischen Stack; kein Rest an Prozessen oder Containern.
+- **Laufgrenzen:** Maven 5 statt 4, Rauchtest 3 statt 1 überschritten. Ursachen laut Entwickler: Compile-Fehler im ersten gezielten Lauf, rote IT (SQLSTATE `22001` statt `23514`: `varchar(20)` lehnt 21 Zeichen vor dem CHECK ab), zu strikte Textassertion im Rauchtest. Ein Dauerthema: Rauchtest-Abschnitte werden vom Entwickler mehrfach gefahren statt am laufenden Stack weitergemacht.
+- **Lehre aus US-2.18 wirkte:** Der Auftrag verlangte einen Verdrahtungstest mit Router-State (Marker bleibt nach dem Löschen); er existiert (`CheckElementTypes.test › keeps new marker label …`), und der Rauchtest fand diesmal keinen Anwendungsmangel.
+- **Gesamtdauer US-2.19:** 21:57 bis 22:21 (24 Minuten bis zum grünen Gesamtlauf).
+- **Offen:** US-2.20 ff.; Ähnlichkeit der Seiten (Extraktion vor US-2.21 prüfen).

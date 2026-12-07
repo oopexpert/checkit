@@ -9,6 +9,8 @@ import de.oopexpert.checkit.CategoryRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
 import de.oopexpert.checkit.domain.CategoryName;
+import de.oopexpert.checkit.domain.CheckElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.CheckElementTypeName;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
@@ -23,7 +25,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Unique-Index je Schema, zusammengesetzter Fremdschluessel, Wettlauf und Stempel koennen nur PostgreSQL belegen. */
+/** PostgreSQL belegt Unique-/FK-Constraints, Rennen, Stempel sowie Tabellen- und Mandantenisolation. */
 @Tag("integration")
 class CategoryRepositoryIT {
     private static TestDatabase database;
@@ -113,6 +115,40 @@ class CategoryRepositoryIT {
             try (var row = statement.executeQuery()) {
                 assertTrue(row.next()); assertNotNull(row.getTimestamp("updated_at"));
                 assertEquals("rename_actor", row.getString("updated_by")); assertEquals(1, row.getLong("version"));
+            }
+        }
+    }
+
+    @Test void checkElementTypesEnforceSchemaUniquenessUnitBoundsAndClientScopedReads() throws SQLException {
+        var typeRepository = new JdbcCheckElementTypeRepository(new DataSourcePort() { @Override public javax.sql.DataSource dataSource() { return pool; } });
+        long first = createClient("cet-constraint-one"); long second = createClient("cet-constraint-two");
+        var name = CheckElementTypeName.from("Fenster");
+        var created = typeRepository.create(first, name, "Stück", "cet_actor");
+        assertEquals(0, created.version()); assertEquals("Stück", created.unit());
+        assertThrows(CheckElementTypeAlreadyExistsException.class,
+                () -> typeRepository.create(first, CheckElementTypeName.from("FENSTER"), null, "cet_actor"));
+        assertEquals("Fenster", typeRepository.create(second, name, null, "cet_actor").name().value());
+        long third = createClient("cet-constraint-three");
+        assertTrue(typeRepository.findByNameKey(third, name.key()).isEmpty());
+        assertEquals(1, typeRepository.findAllByClient(first).size());
+        assertEquals(created, typeRepository.findByNameKey(first, name.key()).orElseThrow());
+        assertEquals("23514", sqlState(() -> insertInvalidUnit(schemaId(first))));
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT created_at, updated_at, created_by, updated_by, version FROM check_element_type WHERE id = ?")) {
+            statement.setLong(1, created.id());
+            try (var row = statement.executeQuery()) {
+                assertTrue(row.next()); assertNotNull(row.getTimestamp("created_at")); assertNotNull(row.getTimestamp("updated_at"));
+                assertEquals("cet_actor", row.getString("created_by")); assertEquals("cet_actor", row.getString("updated_by"));
+                assertEquals(0, row.getLong("version"));
+            }
+        }
+    }
+
+    private static void insertInvalidUnit(long schemaId) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password())) {
+            // Eine leere Einheit verletzt den CHECK (1 bis 20 Zeichen oder NULL) direkt; 21 Zeichen lehnt bereits varchar(20) mit 22001 ab.
+            try (var insert = connection.prepareStatement("INSERT INTO check_element_type (check_schema_id, name, name_key, unit, created_by, updated_by) VALUES (?, 'Empty Unit', 'empty unit', '', 'actor', 'actor')")) {
+                insert.setLong(1, schemaId); insert.executeUpdate();
             }
         }
     }

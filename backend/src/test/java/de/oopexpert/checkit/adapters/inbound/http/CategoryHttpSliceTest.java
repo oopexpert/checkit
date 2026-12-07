@@ -31,6 +31,7 @@ class CategoryHttpSliceTest {
         application.clientRepository().create("Küche &+%; GmbH", ClientName.lookupKey("Küche &+%; GmbH"), "security_admin");
         base = "/api/clients/K%C3%BCche%20%26%2B%25%3B%20GmbH/categories";
         application.categoryRepository().reset();
+        application.checkElementTypeRepository().reset();
         application.fakeClientAccess().reset();
         application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
         application.clientAssignment().setUsernames(List.of("manager", "inspector", "security_admin"));

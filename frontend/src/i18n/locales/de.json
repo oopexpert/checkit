@@ -256,6 +256,37 @@
       "nameInvalid": "Der Name darf weder / noch \\ noch Steuerzeichen enthalten."
     }
   },
+  "checkElementTypes": {
+    "areaTitle": "Prüfmerkmaltypen",
+    "documentTitle": "Prüfmerkmaltypen von {{client}} – CheckIt",
+    "createDocumentTitle": "Prüfmerkmaltyp anlegen – {{client}} – CheckIt",
+    "heading": "Prüfmerkmaltypen",
+    "createHeading": "Prüfmerkmaltyp anlegen",
+    "create": "Prüfmerkmaltyp anlegen",
+    "cancel": "Abbrechen",
+    "name": "Name",
+    "unit": "Einheit",
+    "nameHint": "Höchstens 100 Zeichen, ohne „/“ und „\\“. Groß- und Kleinschreibung unterscheidet Prüfmerkmaltypen nicht.",
+    "unitHint": "Optional, zum Beispiel Stück, höchstens 20 Zeichen",
+    "tableRegion": "Prüfmerkmaltypen-Tabelle",
+    "loading": "Prüfmerkmaltypen werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Noch keine Prüfmerkmaltypen.",
+    "emptyHint": "Legen Sie den ersten Prüfmerkmaltyp an.",
+    "count_one": "{{count}} Prüfmerkmaltyp",
+    "count_other": "{{count}} Prüfmerkmaltypen",
+    "newlyCreated": "Neu angelegt",
+    "withoutUnit": "ohne Einheit",
+    "pending": "Prüfmerkmaltyp wird angelegt…",
+    "discardTitle": "Eingaben verwerfen?",
+    "discardDescription": "Die Angaben für den neuen Prüfmerkmaltyp gehen verloren.",
+    "errors": {
+      "nameTaken": "Dieser Name ist bereits vergeben.",
+      "nameInvalid": "Der Name darf weder „/“ noch „\\“ noch Steuerzeichen enthalten.",
+      "nameReserved": "Dieser Name ist reserviert. Bitte wählen Sie einen anderen Namen.",
+      "unitTooLong": "Die Einheit darf höchstens 20 Zeichen lang sein."
+    }
+  },
   "sandbox": {
     "title": "Komponenten",
     "scenarios": "Szenarien",

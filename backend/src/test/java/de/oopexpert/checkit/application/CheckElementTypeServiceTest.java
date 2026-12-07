@@ -1,0 +1,43 @@
+package de.oopexpert.checkit.application;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import de.oopexpert.checkit.AuthenticationPort;
+import de.oopexpert.checkit.CheckElementTypeRepositoryPort;
+import de.oopexpert.checkit.domain.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+
+class CheckElementTypeServiceTest {
+    private static final ClientRef FIRST = new ClientRef(1, "Client A", ClientRole.MANAGER);
+    @Test void validatesUnitAndNameBeforeLookingUpAndCreating() {
+        List<String> operations = new ArrayList<>(); Map<Long, List<CheckElementType>> values = new HashMap<>();
+        var repository = new CheckElementTypeRepositoryPort() {
+            @Override public Optional<CheckElementType> findByNameKey(long client, String key) {
+                operations.add("find:" + client + ":" + key);
+                return values.getOrDefault(client, List.of()).stream().filter(v -> v.name().key().equals(key)).findFirst();
+            }
+            @Override public CheckElementType create(long client, CheckElementTypeName name, String unit, String actor) {
+                operations.add("create:" + actor + ":" + unit);
+                var value = new CheckElementType(values.getOrDefault(client, List.of()).size() + 1L, name, unit, 0);
+                values.computeIfAbsent(client, ignored -> new ArrayList<>()).add(value); return value;
+            }
+        };
+        AuthenticationPort authentication = new AuthenticationPort() { @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); } };
+        var service = new CheckElementTypeService(repository, authentication);
+        var created = service.create(FIRST, " Büro ", " Stück ");
+        assertEquals("Stück", created.unit()); assertEquals(List.of("find:1:büro", "create:manager:Stück"), operations);
+        operations.clear(); assertEquals(null, service.create(FIRST, "Ohne Einheit", "  ").unit());
+        operations.clear(); var duplicate = assertThrows(CheckElementTypeAlreadyExistsException.class, () -> service.create(FIRST, "BÜRO", null));
+        assertEquals("NAME_TAKEN", duplicate.fieldErrors().getFirst().code()); assertEquals(List.of("find:1:büro"), operations);
+        operations.clear(); var tooLong = assertThrows(ValidationException.class, () -> service.create(FIRST, "Neu", "😀".repeat(21)));
+        assertEquals("UNIT_TOO_LONG", tooLong.fieldErrors().getFirst().code()); assertEquals(List.of(), operations);
+    }
+    @Test void sortsValues() {
+        var fake = new de.oopexpert.checkit.FakeCheckElementTypeRepository();
+        AuthenticationPort authentication = new AuthenticationPort() { @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); } };
+        var service = new CheckElementTypeService(fake, authentication);
+        service.create(FIRST, "Büro", null); service.create(FIRST, "Ähre", null);
+        assertEquals(List.of("Ähre", "Büro"), service.list(FIRST).stream().map(CheckElementTypeService.CheckElementTypeView::name).toList());
+    }
+}

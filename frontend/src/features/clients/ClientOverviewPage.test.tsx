@@ -30,7 +30,7 @@ describe('ClientOverviewPage', () => {
 
   it('filtert Registryeinträge nach Rolle', () => {
     expect(areasForRole(clientAreas, 'MANAGER')).toEqual(clientAreas);
-    expect(areasForRole(clientAreas, 'MANAGER').map(({ titleKey }) => titleKey)).toEqual(['inspectors.areaTitle', 'categories.areaTitle']);
+    expect(areasForRole(clientAreas, 'MANAGER').map(({ titleKey }) => titleKey)).toEqual(['inspectors.areaTitle', 'categories.areaTitle', 'checkElementTypes.areaTitle']);
     expect(areasForRole(clientAreas, 'INSPECTOR')).toEqual([]);
   });
 
