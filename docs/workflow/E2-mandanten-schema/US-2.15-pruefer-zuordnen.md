@@ -61,6 +61,7 @@ Backend 272 Tests im vollen Lauf mit Docker (1 begründeter Skip, 289 s), danach
 | Draft (geändert) | 2026-12-06 | K13: Auswahl im Kontext des Managers (AC7), Fehlerfall ohne Leserolle (AC9); Abhängigkeit 2.8 entfernt |
 | In Progress (**Beginn**) | 2026-12-07 02:56 | Prüftabelle auf Ebenen (R2); erste Vergabe durch den Manager: Review |
 | Done (**Commit**) | siehe git log | Review: 1 hoch (Schutz ohne Test), behoben |
+| Geändert | 2026-12-07 23:05 | Anforderungsänderung des Auftraggebers: Manager sind ausdrücklich als Prüfer zuordenbar und entziehbar (AC geändert, Design E12 ersetzt); Backend, Frontend, Rauchtest angepasst, Rauchtest 71/71 |
 
 ## Messung
 

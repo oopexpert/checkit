@@ -55,6 +55,7 @@ Backend Unit/Slice 222 Tests (1 begründeter Skip, voller Lauf ohne Docker), Fro
 | Draft (geändert) | 2026-12-06 | K13: Auswahl im Managerkontext (AC5) |
 | In Progress (**Beginn**) | 2026-12-07 08:36 | Prüftabelle auf Ebenen (R2) |
 | Done (**Commit**) | siehe git log | kein Review (klein); Unterbrechung 08:37 bis 19:38 durch Verbindungsabbruch zur Modell-API |
+| Geändert | 2026-12-07 23:05 | Anforderungsänderung des Auftraggebers: Manager sind ausdrücklich als Prüfer zuordenbar und entziehbar (AC geändert, Design E12 ersetzt); Backend, Frontend, Rauchtest angepasst, Rauchtest 71/71 |
 
 ## Messung
 
