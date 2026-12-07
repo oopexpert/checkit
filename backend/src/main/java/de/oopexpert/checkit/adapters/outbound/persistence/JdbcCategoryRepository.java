@@ -5,6 +5,8 @@ import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.Category;
 import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
 import de.oopexpert.checkit.domain.CategoryName;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -65,6 +67,28 @@ public class JdbcCategoryRepository extends CategoryRepositoryPort {
                 return row.next() ? Optional.of(map(row)) : Optional.empty();
             }
         } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public Category rename(long clientId, long categoryId, CategoryName name, String actor, long expectedVersion) {
+        String sql = "UPDATE category c SET name = ?, name_key = ?, updated_by = ?, updated_at = now(), version = c.version + 1 "
+                + "FROM check_schema s WHERE c.check_schema_id = s.id AND s.client_id = ? AND c.id = ? AND c.version = ? "
+                + "RETURNING c.id, c.name, c.name_key, c.version";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name.value()); statement.setString(2, name.key()); statement.setString(3, actor);
+            statement.setLong(4, clientId); statement.setLong(5, categoryId); statement.setLong(6, expectedVersion);
+            try (var row = statement.executeQuery()) {
+                if (row.next()) return map(row);
+            }
+            try (var exists = connection.prepareStatement("SELECT 1 FROM category c JOIN check_schema s ON s.id = c.check_schema_id WHERE s.client_id = ? AND c.id = ?")) {
+                exists.setLong(1, clientId); exists.setLong(2, categoryId);
+                try (var row = exists.executeQuery()) { if (!row.next()) throw new NotFoundException("CATEGORY_NOT_FOUND"); }
+            }
+            throw new VersionConflictException();
+        } catch (SQLException failure) {
+            if ("23505".equals(failure.getSQLState())) throw new CategoryAlreadyExistsException();
             throw persistenceFailure(failure);
         }
     }

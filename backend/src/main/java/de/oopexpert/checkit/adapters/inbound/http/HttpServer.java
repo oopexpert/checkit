@@ -145,6 +145,8 @@ public class HttpServer {
         apiAccess.put(config.routes, ClientController.PATH + "/{name}", clientController::rename, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CategoryController.PATH, categoryController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CategoryController.PATH, categoryController::create, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, CategoryController.PATH + "/{category}", categoryController::find, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CategoryController.PATH + "/{category}", categoryController::rename, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH, myClientsController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH + "/{client}", myClientsController::find,
                 RouteRole.SESSION_REQUIRED);
@@ -162,7 +164,7 @@ public class HttpServer {
                 exceptionMapper.handleClientNotFound(ctx);
             }
             else if (isCategoryPath(ctx.path())) {
-                exceptionMapper.handleClientNotFound(ctx);
+                exceptionMapper.handleCategoryNotFound(ctx);
             }
             else {
                 exceptionMapper.handleStatus(ctx, 404);
@@ -182,8 +184,8 @@ public class HttpServer {
 
     private static boolean isCategoryPath(String path) {
         String[] segments = path.split("/", -1);
-        return segments.length >= 5 && segments[1].equals("api") && segments[2].equals("clients")
-                && segments[4].equals("categories");
+        return (segments.length == 5 || segments.length == 6) && segments[1].equals("api")
+                && segments[2].equals("clients") && segments[4].equals("categories");
     }
 
     private static boolean isManagerRevokePath(String path) {

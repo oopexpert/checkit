@@ -93,6 +93,45 @@ class CategoryHttpSliceTest {
         assertFalse(sorted.body().contains("\"id\""));
     }
 
+    @Test void findsAndRenamesWithAuthorizationValidationVersionAndNotFoundContracts() {
+        var manager = login("manager");
+        var created = manager.post(base, "{\"name\":\"Büro\"}");
+        assertEquals(201, created.statusCode());
+        assertEquals(201, manager.post(base, "{\"name\":\"Küche\"}").statusCode());
+        String path = base + "/B%C3%BCro";
+        assertEquals(200, manager.get(path).statusCode());
+        assertTrue(manager.get(path).body().contains("\"name\":\"Büro\""));
+        assertProblem(manager.putWithoutCsrf(path, "{\"name\":\"Neu\",\"version\":0}"), 403, "CSRF_INVALID");
+        assertProblem(manager.put(path, "{\"name\":\"bad/name\",\"version\":0}"), 422, "VALIDATION_FAILED");
+        var caseChange = manager.put(path, "{\"name\":\"BÜRO\",\"version\":0}");
+        assertEquals(200, caseChange.statusCode(), caseChange.body());
+        assertTrue(caseChange.body().contains("\"version\":1"));
+        var duplicate = manager.put(base + "/B%C3%9CRO", "{\"name\":\"KÜCHE\",\"version\":1}");
+        assertProblem(duplicate, 409, "CATEGORY_ALREADY_EXISTS");
+        assertTrue(duplicate.body().contains("\"field\":\"name\"") && duplicate.body().contains("\"code\":\"NAME_TAKEN\""));
+        var renamed = manager.put(base + "/B%C3%9CRO", "{\"name\":\"Arbeitszimmer\",\"version\":1}");
+        assertEquals(200, renamed.statusCode(), renamed.body());
+        assertTrue(renamed.body().contains("\"name\":\"Arbeitszimmer\"") && renamed.body().contains("\"version\":2"));
+        assertProblem(manager.get(path), 404, "CATEGORY_NOT_FOUND");
+        assertProblem(manager.put(base + "/Arbeitszimmer", "{\"name\":\"Neu\",\"version\":1}"), 409, "VERSION_CONFLICT");
+        assertProblem(manager.get(base + "/missing"), 404, "CATEGORY_NOT_FOUND");
+        assertProblem(manager.get(base + "/unknown/extra"), 404, "NOT_FOUND");
+        assertEquals("manager", application.categoryRepository().lastActor());
+    }
+
+    @Test void categoryPermissionAndForeignClientAreCheckedBeforeBodyOrLookup() {
+        var admin = login("security_admin");
+        assertProblem(admin.get(base + "/missing"), 403, "FORBIDDEN");
+        assertProblem(admin.put(base + "/missing", "not-json"), 403, "FORBIDDEN");
+        application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        var inspector = login("inspector");
+        assertProblem(inspector.get(base + "/missing"), 403, "FORBIDDEN");
+        assertProblem(inspector.put(base + "/missing", "not-json"), 403, "FORBIDDEN");
+        application.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        var manager = login("manager");
+        assertProblem(manager.put(base + "/missing", "not-json"), 404, "CLIENT_NOT_FOUND");
+    }
+
     private static void assertEquivalent404(SliceHttpClient client, String path, String missing, String method) {
         HttpResponse<String> foreign = method.equals("GET") ? client.get(path) : client.post(path, "{}");
         HttpResponse<String> absent = method.equals("GET") ? client.get(missing) : client.post(missing, "{}");

@@ -24,6 +24,7 @@ const apiMessageKeys: Record<string, string> = {
   CLIENT_ALREADY_EXISTS: 'clients.errors.nameTaken',
   CATEGORY_ALREADY_EXISTS: 'categories.errors.nameTaken',
   CLIENT_NOT_FOUND: 'clients.notFound',
+  CATEGORY_NOT_FOUND: 'categories.notFound',
   VERSION_CONFLICT: 'clients.versionConflict',
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
   ASSIGNMENT_INCOMPLETE: 'assignment.errors.incomplete',

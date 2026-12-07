@@ -6,6 +6,8 @@ import de.oopexpert.checkit.domain.Category;
 import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
 import de.oopexpert.checkit.domain.CategoryName;
 import de.oopexpert.checkit.domain.ClientRef;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 
@@ -33,6 +35,22 @@ public class CategoryService {
         }
         Category created = categories.create(client.id(), name, authentication.currentUser().username());
         return view(created);
+    }
+
+    public CategoryView find(ClientRef client, String pathName) {
+        return categories.findByNameKey(client.id(), CategoryName.lookupKey(pathName)).map(CategoryService::view)
+                .orElseThrow(() -> new NotFoundException("CATEGORY_NOT_FOUND"));
+    }
+
+    public CategoryView rename(ClientRef client, String pathName, String rawName, long expectedVersion) {
+        CategoryName name = CategoryName.from(rawName);
+        Category current = categories.findByNameKey(client.id(), CategoryName.lookupKey(pathName))
+                .orElseThrow(() -> new NotFoundException("CATEGORY_NOT_FOUND"));
+        if (current.name().value().equals(name.value())) return view(current);
+        if (current.version() != expectedVersion) throw new VersionConflictException();
+        categories.findByNameKey(client.id(), name.key()).filter(other -> other.id() != current.id())
+                .ifPresent(other -> { throw new CategoryAlreadyExistsException(); });
+        return view(categories.rename(client.id(), current.id(), name, authentication.currentUser().username(), expectedVersion));
     }
 
     private static CategoryView view(Category category) {

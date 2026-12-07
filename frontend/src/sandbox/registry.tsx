@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ApiError } from '../api/client';
 import { CategoryCreate, type CategoryCreateDeps } from '../features/categories/CategoryCreatePage';
 import { Categories, type CategoriesDeps } from '../features/categories/CategoriesPage';
+import { CategoryRename, type CategoryRenameDeps } from '../features/categories/CategoryRenamePage';
 import { FakeCategoryBackend } from './fakeCategoryBackend';
 
 export interface SandboxControl { backend: FakeCategoryBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
@@ -21,6 +22,17 @@ export const categoryScenarios = [
   scenario('create-error', '503 beim Anlegen', ({ backend }) => backend.setFailures({ create: 503 })),
 ];
 
+export const categoryRenameScenarios = [
+  scenario('standard', 'Standard', ({ backend }) => backend.replace(['Büro', 'Küche'])),
+  scenario('case-change', 'Schreibweise ändern', ({ backend }) => backend.replace(['Büro'])),
+  scenario('duplicate-rename', 'Duplikat', ({ backend }) => backend.replace(['Büro', 'Küche'])),
+  scenario('version-conflict', 'VERSION_CONFLICT', ({ backend }) => backend.replace(['Büro'])),
+  scenario('category-not-found', 'Kategorie nicht gefunden'),
+  scenario('not-found', 'Mandant nicht gefunden'),
+  scenario('forbidden', 'Prüfer'),
+  scenario('server-error', '503', ({ backend }) => backend.setFailures({ rename: 503 })),
+];
+
 function membership(s: Scenario): CategoryCreateDeps['membership'] {
   if (s.id === 'forbidden') return 'forbidden';
   if (s.id === 'not-found') return 'not-found';
@@ -32,7 +44,7 @@ export const registry: SandboxEntry[] = [
   { id: 'categories', title: 'Kategorien', scenarios: categoryScenarios, render: (s, control) => {
     const deps: CategoriesDeps = { client: control.client, canonicalClient: control.client, membership: membership(s),
       loadCategories: async (client) => { try { return await control.backend.list(client); } catch (error) { control.log(`Laden: ${error instanceof ApiError ? error.code : 'Fehler'}`); throw error; } },
-      initialMarker: control.initialMarker, clearMarker: () => { control.log('Marker-Zustand entfernt'); control.clearMarker(); } };
+      initialMarker: control.initialMarker, markerKind: 'created', clearMarker: () => { control.log('Marker-Zustand entfernt'); control.clearMarker(); } };
     return <Categories deps={deps} />;
   } },
   { id: 'category-create', title: 'Kategorie anlegen', scenarios: categoryScenarios, render: (s, control) => {
@@ -41,5 +53,18 @@ export const registry: SandboxEntry[] = [
       onCancel: () => { control.log('Abbrechen'); control.openDiscard(); },
       useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <CategoryCreate deps={deps} />;
+  } },
+  { id: 'category-rename', title: 'Kategorie umbenennen', scenarios: categoryRenameScenarios, render: (s, control) => {
+    const category = 'Büro';
+    const deps: CategoryRenameDeps = { client: control.client, canonicalClient: control.client, membership: membership(s), category,
+      loadCategory: async (client, name) => control.backend.get(client, s.id === 'category-not-found' ? 'missing' : name),
+      renameCategory: (client, oldName, name, version) => {
+        if (s.id === 'duplicate-rename') return control.backend.rename(client, oldName, 'Küche', version);
+        if (s.id === 'version-conflict') { control.backend.changeBetweenRequests(oldName); }
+        return control.backend.rename(client, oldName, s.id === 'case-change' ? 'BÜRO' : name, version);
+      },
+      onRenamed: (name) => { control.log(`Umbenannt: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/categories`, { renamed: name }); },
+      onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
+    return <CategoryRename deps={deps} />;
   } },
 ];

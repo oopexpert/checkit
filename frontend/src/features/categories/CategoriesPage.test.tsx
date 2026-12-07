@@ -52,6 +52,7 @@ describe('CategoriesPage', () => {
     expect(await screen.findByText('3 Kategorien')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Ähre' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kategorie ‚Ähre‘ umbenennen' })).toHaveAttribute('href', '/my-clients/Kanonischer%20Mandant/categories/%C3%84hre/rename');
     expect(screen.getByRole('cell', { name: 'x'.repeat(100) })).toHaveClass('clients-name');
     expect(container.textContent).not.toMatch(/\b(?:id|version)\b/i);
     expect(await runAxe(container)).toEqual([]);
@@ -77,6 +78,18 @@ describe('CategoriesPage', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Kategorien' })).toHaveFocus());
     expect(screen.queryByText('Neu angelegt')).not.toBeInTheDocument();
     fallback.unmount();
+  });
+
+  it('markiert umbenannte Kategorie mit Text und fokussiert den Eintrag', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchCategories).mockResolvedValue({ client: { name: 'Ähre & Co' }, categories: [{ name: 'BÜRO', version: 1 }] });
+    const { router } = renderPage({ renamed: 'BÜRO' });
+    const cell = await screen.findByRole('cell', { name: 'BÜRO Umbenannt' });
+    await waitFor(() => expect(cell).toHaveFocus());
+    expect(await waitFor(() => router.state.location.state)).toBeNull();
+    // Regression (Rauchtest US-2.18): Nach dem Loeschen des Router-States darf die Beschriftung nicht auf 'Neu angelegt' zurueckfallen.
+    expect(screen.getByRole('cell', { name: 'BÜRO Umbenannt' })).toBeInTheDocument();
+    expect(screen.queryByText('Neu angelegt')).not.toBeInTheDocument();
   });
 
   it('zeigt Ladenfehler mit Wiederholen und 404-Rückweg', async () => {

@@ -935,6 +935,43 @@ try {
     await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !document.querySelector('dialog[open]')`, 'Kategorienliste nach Abbruch')
     return 'Escape bearbeitet weiter; Verwerfen kehrt zur Liste zurück'
   })
+  await step('US-2.18 Schreibweise ändern -> Marker und Fokus', async () => {
+    const link = `a[aria-label=${JSON.stringify(`Kategorie ‚${categoryName}‘ umbenennen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(link)})`, 'Umbenennen-Link der Kategorie')
+    await click(`document.querySelector(${JSON.stringify(link)})`, 'Kategorie umbenennen')
+    await waitExpression(`!!document.querySelector('#category-name') && document.querySelector('#category-name').value === ${JSON.stringify(categoryName)}`, 'vorbelegtes Umbenennen-Formular')
+    await fill('#category-name', categoryName.toUpperCase())
+    await click(`document.querySelector('button[type=submit]')`, 'Kategorie umbenennen')
+    const renamed = categoryName.toUpperCase()
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(renamed)}))`, 'umbenannte Kategorie in der Liste')
+    await waitExpression(`document.activeElement?.matches('tbody td') && document.activeElement.textContent.includes(${JSON.stringify(renamed)})`, 'Fokus auf umbenannter Kategorie')
+    await require(await evaluate(`[...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.trim() === ${JSON.stringify(`${renamed} Umbenannt`)})`), 'Marker Umbenannt fehlt')
+    await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnötige Erfolgsmeldung nach Umbenennen')
+    return `Fokus=${await focusDescription()}; ${renamed} Umbenannt`
+  })
+  const secondCategoryName = `Andere ${clientSuffix}`
+  await step('US-2.18 Duplikat -> Feldfehler und Abbrechen', async () => {
+    await navigateDirect(`${baseUrl}${categoriesCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesCreatePath)} && !!document.querySelector('#category-name')`, 'Formular für zweite Kategorie')
+    await fill('#category-name', secondCategoryName)
+    await click(`document.querySelector('button[type=submit]')`, 'Zweite Kategorie anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !!document.querySelector('table')`, 'Kategorienliste nach zweiter Anlage')
+    const renamed = categoryName.toUpperCase()
+    const renameLink = `a[aria-label=${JSON.stringify(`Kategorie ‚${renamed}‘ umbenennen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(renameLink)})`, 'Umbenennen-Link für zweite Prüfung')
+    await click(`document.querySelector(${JSON.stringify(renameLink)})`, 'Kategorie mit Duplikat umbenennen')
+    await waitExpression(`!!document.querySelector('#category-name')`, 'Umbenennen-Formular für Duplikat')
+    await fill('#category-name', secondCategoryName.toUpperCase())
+    await click(`document.querySelector('button[type=submit]')`, 'Duplikat umbenennen')
+    await waitExpression(`document.querySelector('#category-name-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.'`, 'Duplikatfeldfehler beim Umbenennen')
+    await require(await evaluate(`document.activeElement === document.querySelector('#category-name') && document.querySelector('#category-name').value === ${JSON.stringify(secondCategoryName.toUpperCase())}`), 'Eingabe/Fokus nach Duplikat verloren')
+    await fill('#category-name', 'Verwerfen')
+    await clickText('a', 'Abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.activeElement?.textContent.trim() === 'Weiter bearbeiten'`, 'Verwerfungsdialog beim Umbenennen')
+    await clickText('dialog[open] button', 'Eingaben verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !document.querySelector('dialog[open]')`, 'Liste nach Abbrechen')
+    return 'Duplikatfeldfehler mit Eingabeerhalt; Abbrechen fragt nach und verwirft'
+  })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
@@ -942,7 +979,7 @@ try {
       await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !!document.querySelector('table')`, 'Kategorienliste bei 320 px')
       const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
       await require(widths.scroll <= widths.client && widths.client <= 320, `Kategorienliste: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
-      await require(await evaluate(`document.querySelector('tbody td')?.textContent.includes(${JSON.stringify(categoryName)})`), 'Kategorie bei 320 px nicht erreichbar')
+      await require(await evaluate(`[...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.toLowerCase().includes(${JSON.stringify(categoryName.toLowerCase())}))`), 'Kategorie bei 320 px nicht erreichbar')
     } finally { await restoreWindowViewport() }
     return '320 px; Tabelle und Kategorie ohne horizontalen Seitenscroll'
   })

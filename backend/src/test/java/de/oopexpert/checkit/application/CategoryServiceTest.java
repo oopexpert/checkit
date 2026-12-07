@@ -64,6 +64,26 @@ class CategoryServiceTest {
         assertEquals(List.of(), operations);
     }
 
+    @Test void findsAndRenamesWithinClientAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion() {
+        var service = service();
+        var original = service.create(FIRST, "Büro");
+        operations.clear();
+        assertEquals(original, service.find(FIRST, "BÜRO"));
+        var caseChange = service.rename(FIRST, "büro", "BÜRO", 0);
+        assertEquals("BÜRO", caseChange.name());
+        assertEquals(1, caseChange.version());
+        assertEquals(caseChange, service.rename(FIRST, "büro", "BÜRO", 0));
+        assertEquals(1, saved.get(1L).getFirst().version());
+        service.create(FIRST, "Küche");
+        var conflict = assertThrows(de.oopexpert.checkit.domain.FieldConflictException.class,
+                () -> service.rename(FIRST, "büro", "KÜCHE", 1));
+        assertEquals("NAME_TAKEN", conflict.fieldErrors().getFirst().code());
+        assertThrows(de.oopexpert.checkit.domain.VersionConflictException.class,
+                () -> service.rename(FIRST, "büro", "Neu", 0));
+        assertEquals("CATEGORY_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+                () -> service.find(FIRST, "alt")).code());
+    }
+
     private void assertNameCode(CategoryService service, String raw, String expected) {
         ValidationException failure = assertThrows(ValidationException.class, () -> service.create(FIRST, raw));
         assertEquals(expected, failure.fieldErrors().getFirst().code());
@@ -94,6 +114,18 @@ class CategoryServiceTest {
                 Category category = new Category(saved.getOrDefault(clientId, List.of()).size() + 1L, name, 0);
                 saved.computeIfAbsent(clientId, ignored -> new ArrayList<>()).add(category);
                 return category;
+            }
+            @Override public Category rename(long clientId, long categoryId, CategoryName name, String actor, long version) {
+                operations.add("rename:" + clientId + ":" + categoryId + ":" + actor + ":" + version);
+                List<Category> scoped = saved.getOrDefault(clientId, List.of());
+                int index = -1;
+                for (int i = 0; i < scoped.size(); i++) if (scoped.get(i).id() == categoryId) index = i;
+                if (index < 0) throw new de.oopexpert.checkit.domain.NotFoundException("CATEGORY_NOT_FOUND");
+                Category current = scoped.get(index);
+                if (current.version() != version) throw new de.oopexpert.checkit.domain.VersionConflictException();
+                Category updated = new Category(categoryId, name, version + 1);
+                scoped.set(index, updated);
+                return updated;
             }
         };
     }

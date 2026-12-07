@@ -65,7 +65,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 6 | US-2.13 Manager entziehen, US-2.14 Meine Mandanten | Done (02:56) | `97411e9` |
 | 7 | US-2.15 Prüfer zuordnen | Done (04:12) | `b4a3286` |
 | 8 | US-2.16 Prüfer entziehen | Done (19:50) | `a339821` |
-| 9 | US-2.17 Kategorien anlegen und auflisten (Muster Schema-Pflege) | Done (Commit siehe `git log`) | siehe `git log` |
+| 9 | US-2.17 Kategorien anlegen und auflisten (Muster Schema-Pflege) | Done (21:25) | `e11b6d7` |
+| 10 | US-2.18 Kategorie umbenennen | Done (Commit siehe `git log`) | siehe `git log` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -175,3 +176,10 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 - **Review (Schema-Muster):** 0 kritisch, 1 hoch (Mandantenfilter in den Lese-SQLs ungetestet: Schutz ohne Test), behoben; 6 mittlere in der Story im Backlog. Refactoring `ClientName` auf `SchemaNameRules` ohne Verhaltensänderung bestätigt.
 - **Laufzahlen Maven (Backend 1 / Backend 2):** 3 / 5 (Grenzen eingehalten, aber Backend 2 blieb ohne die finalen Läufe stehen: Orchestrator führte sie aus). Gegenprobe Rauchtest: nicht ausgeführt (Auftraggeberentscheidung).
 - **Offen:** US-2.18 ff. (Muster Schema-Pflege fortsetzen); Instabilität eines Frontend-Tests; M1 bis M6 im Story-Backlog.
+## Welle 10 (US-2.18): erste Story mit Sandbox, und was sie nicht findet
+
+- **Ein Auftrag** (Backend, Frontend, Sandbox-Erweiterung, Rauchtest-Abschnitt) lief rund 15 Minuten und wurde vom Auftraggeber abgebrochen (Fehlermeldung `Cannot find module 'C:\Daten\Ablage\scripts\smoke\smoke.mjs'`: `node --check` mit relativem Pfad aus dem falschen Verzeichnis; harmlos, der Befehl war ein Pfadfehler). Die Arbeit war vollständig: Ergebnis vom Orchestrator geprüft (Frontend 354, Backend 234, `CategoryRepositoryIT` 3/3).
+- **Zurückgelassene Reste:** Sandbox-Server (Port 5174), ein Headless-Chrome-Baum und **zwei Probe-Stacks** (`checkitprobe`, `checkitprobe217`) aus früheren, abgebrochenen Gegenprobe-Aufträgen; `checkitprobe217` belegte Port 18081 und ließ meinen Stack-Aufbau scheitern (der erste Rauchtest-Lauf war deshalb wertlos: 2 von 61). Beendet bzw. entfernt (nur Container mit Präfix `checkit`, der fremde Container `aitest-db-1` unberührt). Lehre: Nach jedem Abbruch Prozesse, Ports und Container prüfen; Aufträge mit Probe-Stacks müssen diese in `finally` entfernen.
+- **Rauchtest fand einen echten Mangel**, den weder Komponententests noch die Sandbox sahen: nach dem Umbenennen zeigte die Liste „Neu angelegt“ statt „Umbenannt“ (Marker-Art wurde bei jedem Rendern aus dem Router-State abgeleitet, der State wird aber direkt gelöscht). Behoben (einmal beim Öffnen merken), Regressionstest `CategoriesPage.test › markiert umbenannte Kategorie …` (Gegenprobe: ohne Korrektur rot). Der zweite rote Schritt war Folge im Skript (Namensvergleich mit alter Schreibweise).
+- **Einordnung der Sandbox:** Sie hat diesen Mangel nicht gefunden, weil er in der dünnen Verdrahtung (Router-State) lag, die die Sandbox per `deps` bewusst umgeht. Die Zusage „Entwicklung ohne Rauchtest“ gilt also für die Komponente, nicht für die Verdrahtung. Ob die Sandbox sonst Zeit gespart hat, ist nicht gemessen.
+- **Laufzahlen:** Rauchtest 3 Läufe (1 wertlos wegen belegtem Port, 1 mit Mangel, 1 grün).

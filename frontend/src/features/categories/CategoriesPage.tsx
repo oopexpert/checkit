@@ -17,6 +17,7 @@ export interface CategoriesDeps {
   canonicalClient: string;
   loadCategories(client: string): Promise<{ client: { name: string }; categories: CategorySummary[] }>;
   initialMarker?: string;
+  markerKind?: 'created' | 'renamed';
   clearMarker(): void;
 }
 
@@ -25,10 +26,14 @@ export function CategoriesPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const initialMarker = typeof location.state === 'object' && location.state !== null && 'newlyCreated' in location.state
-    ? String(location.state.newlyCreated) : undefined;
+    ? String(location.state.newlyCreated) : typeof location.state === 'object' && location.state !== null && 'renamed' in location.state
+      ? String(location.state.renamed) : undefined;
+  // Die Art des Markers wird nur beim Oeffnen gelesen: clearMarker loescht den Router-State sofort, danach
+  // wuerde eine Ableitung bei jedem Rendern faelschlich auf 'created' zurueckfallen.
+  const [markerKind] = useState<'created' | 'renamed'>(() => typeof location.state === 'object' && location.state !== null && 'renamed' in location.state ? 'renamed' : 'created');
   const clearMarker = useCallback(() => navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null }),
     [location.hash, location.pathname, location.search, navigate]);
-  return <Categories deps={{ client: routeClient, membership, canonicalClient, loadCategories: fetchCategories, initialMarker, clearMarker }} />;
+  return <Categories deps={{ client: routeClient, membership, canonicalClient, loadCategories: fetchCategories, initialMarker, markerKind, clearMarker }} />;
 }
 
 export function Categories({ deps }: { deps: CategoriesDeps }) {
@@ -102,11 +107,13 @@ export function Categories({ deps }: { deps: CategoriesDeps }) {
       {categories && categories.length > 0 && <>
         <p className="clients-count" aria-live="polite">{categories.length === 1 ? t('categories.count_one', { count: categories.length }) : t('categories.count_other', { count: categories.length })}</p>
         <div className="users-table-scroll" role="region" aria-label={t('categories.tableRegion')} tabIndex={0}>
-          <table className="users-table categories-table"><thead><tr><th scope="col">{t('categories.name')}</th></tr></thead>
+          <table className="users-table categories-table"><thead><tr><th scope="col">{t('categories.name')}</th><th scope="col"><span className="visually-hidden">{t('categories.actions')}</span></th></tr></thead>
             <tbody>{categories.map(({ name }) => {
               const isNew = name === markerName;
+              const renamePath = `/my-clients/${encodeURIComponent(canonicalClient)}/categories/${encodeURIComponent(name)}/rename`;
               return <tr key={name}><td ref={isNew ? newCell : undefined} className="clients-name" tabIndex={isNew ? -1 : undefined}
-                aria-label={isNew ? `${name} ${t('categories.newlyCreated')}` : undefined}>{name}{isNew && <span className="users-new"> {t('categories.newlyCreated')}</span>}</td></tr>;
+                aria-label={isNew ? `${name} ${t(deps.markerKind === 'renamed' ? 'categories.renamed' : 'categories.newlyCreated')}` : undefined}>{name}{isNew && <span className="users-new"> {t(deps.markerKind === 'renamed' ? 'categories.renamed' : 'categories.newlyCreated')}</span>}</td>
+                <td><Link to={renamePath} aria-label={t('categories.renameAccessName', { name })}>{t('categories.rename')}</Link></td></tr>;
             })}</tbody>
           </table>
         </div>

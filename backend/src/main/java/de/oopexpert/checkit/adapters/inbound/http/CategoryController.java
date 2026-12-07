@@ -29,6 +29,19 @@ public class CategoryController {
                         "categories", categories.list(client))));
     }
 
+    public void find(Context context) {
+        ClientRef client = contexts.forManager(context.pathParam("client"));
+        var category = categories.find(client, context.pathParam("category"));
+        context.contentType("application/json; charset=utf-8").result(json.write(category));
+    }
+
+    public void rename(Context context) {
+        ClientRef client = contexts.forManager(context.pathParam("client"));
+        RenameCategoryRequest request = json.read(context, RenameCategoryRequest.class);
+        var category = categories.rename(client, context.pathParam("category"), request.name(), request.version());
+        context.contentType("application/json; charset=utf-8").result(json.write(category));
+    }
+
     public void create(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         CreateCategoryRequest request = json.read(context, CreateCategoryRequest.class);
@@ -41,4 +54,5 @@ public class CategoryController {
     }
 
     public record CreateCategoryRequest(String name) { }
+    public record RenameCategoryRequest(String name, long version) { }
 }

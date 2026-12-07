@@ -3,14 +3,14 @@ import type { CategorySummary } from '../api/categories';
 
 export class FakeCategoryBackend {
   private categories: CategorySummary[];
-  private failures: { list?: number; create?: number } = {};
+  private failures: { list?: number; create?: number; get?: number; rename?: number } = {};
   delayMs = 0;
 
   constructor(names: string[] = []) {
     this.categories = names.map((name, version) => ({ name, version }));
   }
 
-  setFailures(failures: { list?: number; create?: number }): void { this.failures = { ...failures }; }
+  setFailures(failures: { list?: number; create?: number; get?: number; rename?: number }): void { this.failures = { ...failures }; }
   replace(names: string[]): void { this.categories = names.map((name, version) => ({ name, version })); }
 
   async list(client: string) {
@@ -36,6 +36,43 @@ export class FakeCategoryBackend {
     this.categories = [...this.categories, result];
     return result;
   }
+
+  async get(_client: string, category: string): Promise<CategorySummary> {
+    await this.wait();
+    if (this.failures.get) throw new ApiError(this.failures.get, this.failures.get === 404 ? 'CATEGORY_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
+    const found = this.categories.find((entry) => this.key(entry.name) === this.key(category));
+    if (!found) throw new ApiError(404, 'CATEGORY_NOT_FOUND');
+    return { ...found };
+  }
+
+  async rename(_client: string, category: string, input: string, version: number): Promise<CategorySummary> {
+    await this.wait();
+    if (this.failures.rename) throw new ApiError(this.failures.rename, this.failures.rename === 404 ? 'CATEGORY_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
+    const index = this.categories.findIndex((entry) => this.key(entry.name) === this.key(category));
+    if (index < 0) throw new ApiError(404, 'CATEGORY_NOT_FOUND');
+    const current = this.categories[index];
+    const name = input.trim().normalize('NFC');
+    const fail = (code: string) => { throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'name', code }], 'sandbox-request'); };
+    if (!name || [...name].every((character) => /\s/u.test(character) || /\p{Z}/u.test(character))) fail('NAME_REQUIRED');
+    if ([...name].length > 100) fail('NAME_TOO_LONG');
+    if (/[\/\\\p{Cc}]/u.test(name)) fail('NAME_INVALID');
+    if (['new', '.', '..'].includes(name.toLowerCase())) fail('NAME_RESERVED');
+    if (name === current.name) return { ...current };
+    if (current.version !== version) throw new ApiError(409, 'VERSION_CONFLICT');
+    if (this.categories.some((entry, other) => other !== index && this.key(entry.name) === this.key(name))) {
+      throw new ApiError(409, 'CATEGORY_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
+    }
+    const updated = { name, version: current.version + 1 };
+    this.categories = this.categories.map((entry, other) => other === index ? updated : entry);
+    return updated;
+  }
+
+  changeBetweenRequests(category: string): void {
+    const index = this.categories.findIndex((entry) => this.key(entry.name) === this.key(category));
+    if (index >= 0) this.categories[index] = { ...this.categories[index], version: this.categories[index].version + 1 };
+  }
+
+  private key(value: string): string { return value.trim().normalize('NFC').toLowerCase(); }
 
   private wait(): Promise<void> { return new Promise((resolve) => setTimeout(resolve, this.delayMs)); }
 }

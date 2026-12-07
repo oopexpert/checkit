@@ -72,6 +72,22 @@ class CategoryRepositoryIT {
         }
         assertEquals(1, created.get()); assertEquals(1, conflicts.get());
         assertEquals(1, repository.findAllByClient(client).size());
+        var target = repository.findByNameKey(client, CategoryName.from("Racing").key()).orElseThrow();
+        AtomicInteger renamed = new AtomicInteger(); AtomicInteger stale = new AtomicInteger();
+        CountDownLatch renameStart = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> tryRename(client, target.id(), "Renamed One", target.version(), renameStart, renamed, stale));
+            var two = executor.submit(() -> tryRename(client, target.id(), "Renamed Two", target.version(), renameStart, renamed, stale));
+            renameStart.countDown(); one.get(); two.get();
+        }
+        assertEquals(1, renamed.get()); assertEquals(1, stale.get());
+        var winner = repository.findAllByClient(client).getFirst();
+        assertEquals(1, winner.version());
+        repository.create(client, CategoryName.from("Occupied"), "collision_actor");
+        assertThrows(CategoryAlreadyExistsException.class,
+                () -> repository.rename(client, winner.id(), CategoryName.from("Occupied"), "collision_actor", winner.version()));
+        assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+                () -> repository.rename(client, Long.MAX_VALUE, CategoryName.from("Unknown"), "missing_actor", 0));
     }
 
     @Test void recordsAuditStampsAndVersionAndRehydratesWithoutValidation() throws SQLException {
@@ -87,6 +103,16 @@ class CategoryRepositoryIT {
                 assertTrue(row.next()); assertNotNull(row.getTimestamp("created_at")); assertNotNull(row.getTimestamp("updated_at"));
                 assertEquals("audit_actor", row.getString("created_by")); assertEquals("audit_actor", row.getString("updated_by"));
                 assertEquals(0, row.getLong("version"));
+            }
+        }
+        var renamed = repository.rename(client, created.id(), CategoryName.from("Updated"), "rename_actor", 0);
+        assertEquals(1, renamed.version());
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT updated_at, updated_by, version FROM category WHERE id = ?")) {
+            statement.setLong(1, created.id());
+            try (var row = statement.executeQuery()) {
+                assertTrue(row.next()); assertNotNull(row.getTimestamp("updated_at"));
+                assertEquals("rename_actor", row.getString("updated_by")); assertEquals(1, row.getLong("version"));
             }
         }
     }
@@ -140,6 +166,17 @@ class CategoryRepositoryIT {
             start.await(); repository.create(client, CategoryName.from("Racing"), "race_actor"); created.incrementAndGet();
         } catch (CategoryAlreadyExistsException duplicate) {
             conflicts.incrementAndGet();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted);
+        }
+    }
+
+    private static void tryRename(long client, long categoryId, String name, long version, CountDownLatch start,
+            AtomicInteger renamed, AtomicInteger stale) {
+        try {
+            start.await(); repository.rename(client, categoryId, CategoryName.from(name), "race_actor", version); renamed.incrementAndGet();
+        } catch (de.oopexpert.checkit.domain.VersionConflictException conflict) {
+            stale.incrementAndGet();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted);
         }

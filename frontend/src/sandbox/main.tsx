@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createMemoryRouter, RouterProvider, useLocation, useNavigate } from 'react-router';
+import { createMemoryRouter, RouterProvider, useNavigate } from 'react-router';
 import { I18nextProvider } from 'react-i18next';
 import { useTranslation } from 'react-i18next';
 import { createI18n } from '../i18n';
@@ -37,11 +37,11 @@ function App() {
   routeState.current = { entry, current, backend, marker, delay, dirty, setDirty, setMarker, setLogs,
     openDiscard: () => setDiscardOpen(true), discardOpen, closeDiscard: () => setDiscardOpen(false), confirmDiscard: () => { setDiscardOpen(false); setDirty(false); }, setDiscardConfirm };
   const router = useMemo(() => createMemoryRouter([{ path: '*', element: <SandboxRoute state={routeState} /> }],
-  { initialEntries: [entry.id === 'category-create' ? '/my-clients/Demo/categories/new' : '/my-clients/Demo/categories'] }), []);
+  { initialEntries: [entry.id === 'category-create' ? '/my-clients/Demo/categories/new' : entry.id === 'category-rename' ? '/my-clients/Demo/categories/B%C3%BCro/rename' : '/my-clients/Demo/categories'] }), []);
   routerRef.current = router;
   useEffect(() => { backend.delayMs = delay; }, [backend, delay]);
   return <div className="sandbox-layout">
-      <nav aria-label={t('sandbox.title')}><h1>{t('sandbox.title')}</h1>{registry.map((item) => <button key={item.id} type="button" onClick={() => { setEntryId(item.id); setScenarioId(item.scenarios[0].id); routerRef.current?.navigate(item.id === 'category-create' ? '/my-clients/Demo/categories/new' : '/my-clients/Demo/categories'); }}>{item.title}</button>)}</nav>
+      <nav aria-label={t('sandbox.title')}><h1>{t('sandbox.title')}</h1>{registry.map((item) => <button key={item.id} type="button" onClick={() => { setEntryId(item.id); setScenarioId(item.scenarios[0].id); routerRef.current?.navigate(item.id === 'category-create' ? '/my-clients/Demo/categories/new' : item.id === 'category-rename' ? '/my-clients/Demo/categories/B%C3%BCro/rename' : '/my-clients/Demo/categories'); }}>{item.title}</button>)}</nav>
     <main><div className="sandbox-controls"><label>{t('sandbox.scenario')} <select value={scenarioKey} onChange={(e) => setScenarioId(e.target.value)}>{entry.scenarios.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       <label>{t('sandbox.delay')} <input type="number" min="0" value={delay} onChange={(e) => setDelay(Number(e.target.value))} /></label>
       <button type="button" onClick={() => { setLogs([]); setMarker(undefined); setDirty(false); setEpoch((value) => value + 1); routerRef.current?.navigate(routerRef.current.state.location.pathname); }}>{t('sandbox.reload')}</button></div>
@@ -54,15 +54,13 @@ function App() {
 
 function SandboxRoute({ state }: { state: MutableRefObject<SandboxState> }) {
   const navigate = useNavigate();
-  const location = useLocation();
   const { current: scenario, backend, marker, delay, setDirty, setMarker, setLogs, openDiscard, discardOpen, closeDiscard, confirmDiscard, setDiscardConfirm } = state.current;
   backend.delayMs = delay;
   const control: SandboxControl = { backend, client: 'Demo', initialMarker: marker, log: (text: string) => setLogs((old) => [text, ...old].slice(0, 30)), clearMarker: () => setMarker(undefined),
     go: (path: string, nextState?: unknown) => { navigate(path, { state: nextState }); const name = (nextState as { newlyCreated?: string } | undefined)?.newlyCreated; if (name) setMarker(name); },
     useLeaveGuard: (isDirty) => ({ state: isDirty && discardOpen ? 'blocked' : 'unblocked', reset: closeDiscard, proceed: () => { confirmDiscard(); navigate(`/my-clients/Demo/categories`); } }),
      openDiscard: () => { setDiscardConfirm(() => () => { confirmDiscard(); navigate(`/my-clients/Demo/categories`); }); openDiscard(); }, cancelDiscard: closeDiscard };
-  const activeEntry = location.pathname.endsWith('/new') ? registry.find(({ id }) => id === 'category-create')! : registry.find(({ id }) => id === 'categories')!;
-  return <div onChange={(event) => { if ((event.target as HTMLElement).tagName === 'INPUT') setDirty(true); }}>{activeEntry.render(scenario, control)}</div>;
+  return <div onChange={(event) => { if ((event.target as HTMLElement).tagName === 'INPUT') setDirty(true); }}>{state.current.entry.render(scenario, control)}</div>;
 }
 
 const root = document.getElementById('root');

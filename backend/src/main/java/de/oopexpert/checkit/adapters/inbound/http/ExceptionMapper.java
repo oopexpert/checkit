@@ -13,7 +13,6 @@ import de.oopexpert.checkit.domain.OwnAccountProtectedException;
 import de.oopexpert.checkit.domain.SystemUserProtectedException;
 import de.oopexpert.checkit.domain.LastAdministratorException;
 import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
 import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import de.oopexpert.checkit.domain.ValidationException;
@@ -71,10 +70,6 @@ public class ExceptionMapper {
         }
         if (cause instanceof VersionConflictException) { respond(ctx, 409, "VERSION_CONFLICT"); return; }
         if (cause instanceof AlreadyExistsException alreadyExists) { respond(ctx, 409, alreadyExists.code()); return; }
-        if (cause instanceof CategoryAlreadyExistsException conflict) {
-            writeValidation(ctx, 409, conflict.code(), conflict.fieldErrors());
-            return;
-        }
         if (cause instanceof OwnAccountProtectedException) { respond(ctx, 409, "OWN_ACCOUNT_PROTECTED"); return; }
         if (cause instanceof SystemUserProtectedException) { respond(ctx, 409, "SYSTEM_USER_PROTECTED"); return; }
         if (cause instanceof LastAdministratorException) { respond(ctx, 409, "LAST_ADMINISTRATOR"); return; }
@@ -106,6 +101,8 @@ public class ExceptionMapper {
     public void handleClientNotFound(Context ctx) {
         respond(ctx, 404, "CLIENT_NOT_FOUND");
     }
+
+    public void handleCategoryNotFound(Context ctx) { respond(ctx, 404, "CATEGORY_NOT_FOUND"); }
 
     public void handleAssignmentNotFound(Context ctx) {
         respond(ctx, 404, "ASSIGNMENT_NOT_FOUND");
