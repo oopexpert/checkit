@@ -11,9 +11,11 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** HTTP-Vertrag von {@code GET /api/health} (AC1, AC2, AC5) ohne Datenbank: Profil {@code test} mit {@link FakeDatabaseProbe}. */
+@Tag("server")
 class HealthControllerTest {
 
     private static OOPDI<HttpServer> container;

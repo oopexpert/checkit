@@ -165,7 +165,8 @@
                         <include>**/*Test.java</include>
                         <include>**/*IT.java</include>
                     </includes>
-                    <!-- Integrationstests (*IT, Docker noetig) tragen @Tag("integration"); ausschliessen mit -DexcludedGroups=integration -->
+                    <!-- Teure Tests tragen ein Tag: "integration" = Docker noetig (*IT), "server" = startet Anwendung oder Server ohne Docker (Slice, Wiring, Startup).
+                         Schnell: -DexcludedGroups=integration,server | ohne Docker komplett: -DexcludedGroups=integration | nur Server-Tests: -Dgroups=server -->
                 </configuration>
             </plugin>
             <plugin>

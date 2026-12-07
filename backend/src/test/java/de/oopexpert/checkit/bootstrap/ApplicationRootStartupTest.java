@@ -13,9 +13,11 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** AC7: Start ohne Datenbank bricht kontrolliert ab (kein HTTP-Port, keine Zugangsdaten in Meldung und Log). Ohne Docker lauffaehig. */
+@Tag("server")
 class ApplicationRootStartupTest {
 
     private static final String PASSWORD = "geheimes-testpasswort-4711";
