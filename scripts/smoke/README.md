@@ -115,3 +115,9 @@ Im bestehenden Managerabschnitt wird vor der Zuordnung ein zweiter, fremder Mand
 ## Erweiterung fuer eine neue Story
 
 Ergaenze fuer eine neue UI-Story einen benannten `step('…', async () => { … })` in der Reise und pruefe das Ergebnis mit expliziten Assertions (`require`) statt nur einen Zustand auszugeben. Verwende `click`/`clickText` fuer echte Mausereignisse, `fill` fuer Texteingaben und `waitExpression` fuer zustandsbasierte Polling-Wartezeiten. Neue Testdaten muessen eindeutig sein und im Erfolgsfall in `attemptCleanup` entfernt werden. Bei Fokus-Akzeptanzkriterien den tatsaechlichen Fokus abfragen; bei Abweichung die Assertion nicht abschwaechen.
+
+## US-2.15: Prüfer zuordnen und auflisten
+
+Im Anschluss an US-2.14 oeffnet der Manager von der Mandantenuebersicht den Bereich „Prüfer“. Der Abschnitt prueft h1-Fokus und Dokumenttitel, den Manager als Listeneintrag mit Rolle „Manager“ und Hinweis „Prüfrecht über die Rolle Manager“ ohne Entziehaktion, den Pflichtfehler bei leerer Auswahl, die per Tastatur ausgewaehlte Zuordnung des zweiten bereits im Skript angelegten Benutzers, „Neu zugeordnet“, den Zaehler „2 Personen mit Prüfrecht“ sowie Feldfokus und geleertes Feld. Abschliessend prueft er die Mandantenuebersicht als Rueckweg und 320-px-Layout ohne horizontalen Seitenscroll. Der zweite Benutzer wird wiederverwendet; es werden keine weiteren Testkonten erzeugt.
+
+Gegenprobe: fuer diese Erweiterung wurde keine zusaetzliche Gegenprobe ausgefuehrt (Kontingent der Story: hoechstens eine). Sie ist fuer den abschliessenden Wellenlauf vorbehalten. Der Browserpfad „Manager ohne Leserolle“ entfaellt: das Entfernen und Wiederherstellen der Bibliotheksrolle waere unverhaeltnismaessig aufwendig fuer diesen Frontend-Auftrag; der dafuer benoetigte Fachzustand wird durch die Backend-Vertrags-/Slice-Tests abgedeckt. Screenreader-Ausgabe und andere Browser bleiben unverifiziert.

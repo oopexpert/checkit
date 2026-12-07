@@ -1,6 +1,6 @@
 # US-2.15: Prüfer zuordnen, Liste der Prüfer
 
-- **Status:** Draft | **Etappe:** E2 Mandanten und Schema | **Größe:** groß (Backend, Frontend, Browser-Rauchtest getrennt)
+- **Status:** Done | **Etappe:** E2 Mandanten und Schema | **Größe:** groß (Backend, Frontend, Browser-Rauchtest getrennt)
 - **Priorität:** Must – Prüfer müssen vor E4 zugeordnet werden können. **Abhängigkeiten:** US-2.7 (Leserolle), US-2.10, US-2.14 (die Leserolle des Managers entsteht in US-2.12)
 - **Parallelisierbar mit:** US-2.17 (Konfliktstellen: Sprachdatei, Routen, Bereichsnavigation)
 
@@ -30,21 +30,23 @@ Als Manager möchte ich Benutzer meinem Mandanten als Prüfer zuordnen und die P
 
 ## Prüfung
 
-| Kriterium | Test (Name) | Ergebnis |
-|---|---|---|
-| S-AUTH, S-CSRF | `InspectorAssignmentApiIT.refusesAnonymousInspectorAdministratorAndMissingProof` | |
-| S-DOPPELKLICK, S-FEHLER-SERVER | `InspectorsPage.test › eine Anfrage; sichere Meldung bei 503` | |
-| S-FOKUS-SEITENWECHSEL, S-FOKUS-FEHLER | `InspectorsPage.test › Fokus auf h1 und im Feld`; Rauchtest: Fehlzuordnung (Manager) | |
-| S-I18N, S-A11Y, S-SITZUNGSABLAUF | `i18n.test`; `InspectorsPage.test › besteht axe`; Rauchtest: 320 px, widerrufene Sitzung | |
-| S-NICHT-MEHR-VORHANDEN | `InspectorAssignmentApiIT.unknownClientIsNotFound`; `InspectorsPage.test › Rückweg` | |
-| AC1, AC2 | `InspectorAssignmentApiIT.inspectorHasOnlyInspectRight`; `InspectorsPage.test › Rolle „Manager“ ohne Entziehen` | |
-| AC3, AC4 | `InspectorAssignmentServiceTest` (Manager, doppelt, unbekannt); `InspectorsPage.test › Feldfehler` | |
-| AC5 | `InspectorAssignmentApiIT.managerCannotAppointManager` (nach vollständigem und nach abgebrochenem Setup) | |
-| AC6 | `InspectorAssignmentApiIT.foreignClientLooksNonexistent` | |
-| AC7 | `InspectorAssignmentApiIT.optionsOnlyUsernamesWithoutTechnicalAccounts`; Rauchtest: Tastaturauswahl | |
-| AC8 | `AssignmentLogIT.recordsInspectorAssignAndDenied` | |
-| AC9 | `InspectorAssignmentApiIT.managerWithoutReaderRoleGetsUnavailableNotEmptyList`; `InspectorsPage.test › Fehlerzustand statt Leerzustand`; Rauchtest: Manager ohne Leserolle (Rolle in der Testvorbereitung entzogen), danach erneute Zuordnung | |
+Backend 272 Tests im vollen Lauf mit Docker (1 begründeter Skip, 289 s), danach nach Review-Nachbesserung Unit-Suite 220 Tests und `LibraryClientAssignmentPostgresContractIT` (4 Tests, 18 s); Frontend 321 Tests in 31 Dateien; Rauchtest 52/52 gegen frischen Stack. T3 nur in der vorhandenen Vertragsklasse (eine neue Methode je Store, keine neue IT-Klasse).
 
+| Kriterium | Ebene | Test (Name) | Ergebnis |
+|---|---|---|---|
+| S-AUTH, S-CSRF | T1, T2 | `ClientContextResolverTest.managerContextChecksRoleBeforeLookupAndHidesForeignClients`, `…administratorAndInspectorAreRejectedForManagerContext`, `…managerContextChecksPasswordChangeBeforeRoleLookup`; `InspectorHttpSliceTest.requiresManagerAndHidesForeignClientEquallyWithMissing` (alle drei Routen: 401, Administrator 403, nur Prüfer 403, fremd == fehlend), `…authorizationAndCsrfPrecedeBodyParsing`; `RouteInventoryTest` | ✔ |
+| S-DOPPELKLICK, S-FEHLER-SERVER | T1 (Frontend) | `InspectorsPage.test › verhindert Doppelklick und sendet nur einen Zuordnungsrequest` | ✔ |
+| S-FOKUS-SEITENWECHSEL, S-FOKUS-FEHLER | T1 (Frontend), T4 | `InspectorsPage.test › zeigt h1-Fokus, Titel, Leerzustand, Rücklink und barrierefreie Aufgabe`, `… zeigt bei leerer Auswahl Feldfehler und Fokus ohne Request`; Rauchtest US-2.15 | ✔ |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `InspectorsPage.test`; Rauchtest 320 px | ✔ |
+| S-SITZUNGSABLAUF | – | zentral (`api/client`) | n. p. (zentral) |
+| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `InspectorHttpSliceTest.requiresManagerAndHidesForeignClientEquallyWithMissing`; `InspectorsPage.test › zeigt bei 404 CLIENT_NOT_FOUND einen Rückweg zur Mandantenliste` | ✔ |
+| AC1, AC2 | T3, T2, T1 (Frontend) | `LibraryClientAssignmentContractTest.managerAssignsInspectorWithinCeilingAndCannotAssignManagerOrActOnForeignClient` (beide Stores); `InspectorHttpSliceTest.listsRolesAndCandidatesAndAssignsWithFieldConflictsAndUnavailableSelection`; `InspectorsPage.test › zeigt Managerrolle als Text samt Hinweis ohne Entziehaktion und zählt Personen`, `… ordnet per Auswahl zu, …` | ✔ |
+| AC3, AC4 | T1, T2, T1 (Frontend) | `InspectorAssignmentServiceTest.managerCheckPrecedesUserLookupAndManagerAssignmentIsDeniedAndLogged`, `…unknownDuplicateAndSelectionFailureHaveStableOutcomes`; `InspectorHttpSliceTest` (409 `INSPECTOR_VIA_MANAGER`, 409 `ASSIGNMENT_ALREADY_EXISTS`, 422); `InspectorsPage.test` | ✔ |
+| AC5 | T3 | `LibraryClientAssignmentContractTest.managerAssignsInspectorWithinCeilingAndCannotAssignManagerOrActOnForeignClient` (Manager vergibt Manager abgelehnt, fremder Mandant abgelehnt; Gegenprobe Obergrenze entfernt: rot) | ✔ |
+| AC6 | T2 | `InspectorHttpSliceTest.requiresManagerAndHidesForeignClientEquallyWithMissing` | ✔ |
+| AC7 | T3, T2 | `LibraryClientAssignmentContractTest.managerReadsOwnClientRightsAndReaderPlausibility`, `…administratorQueriesHideTechnicalAccountAndDetectAdministrators` (Managerkontext ohne technische Konten und ohne Akteur); `InspectorHttpSliceTest` (Kandidaten nur Namen); Rauchtest Tastaturauswahl | ✔ (siehe Backlog M2) |
+| AC8 | T1 | `InspectorAssignmentServiceTest` (SUCCESS mit Ziel und Mandant, DENIED/`INSPECTOR_VIA_MANAGER`, FAILED mit festem Code, keiner bei 422/409) | ✔ |
+| AC9 | T3, T2, T1 (Frontend) | `LibraryClientAssignmentContractTest.managerReadsOwnClientRightsAndReaderPlausibility` (Manager ohne Leserolle: 503); `InspectorHttpSliceTest.listsRolesAndCandidatesAndAssignsWithFieldConflictsAndUnavailableSelection` (Liste bleibt 200); `InspectorsPage.test › stellt bei USER_SELECTION_UNAVAILABLE einen Feldfehler dar und lässt Prüfer sichtbar`, `… macht die Benutzerauswahl nach erneutem Laden wieder verfügbar`, `… zeigt USER_SELECTION_UNAVAILABLE beim Zuordnen am Feld …` | ✔ (Browserpfad „Manager ohne Leserolle“ entfällt, siehe Annahmen) |
 ## Annahmen und offene Fragen
 
 - Frage Auftraggeber: Darf ein Administrator als Prüfer zugeordnet werden (er erhielte damit Fachrecht)? Entscheidung 4 regelt nur Manager; Annahme: bis zur Antwort nicht verhindert, in der Liste erkennbar nicht.
@@ -57,9 +59,18 @@ Als Manager möchte ich Benutzer meinem Mandanten als Prüfer zuordnen und die P
 |---|---|---|
 | Draft | 2026-12-06 15:00 | schlank, Muster US-2.12 |
 | Draft (geändert) | 2026-12-06 | K13: Auswahl im Kontext des Managers (AC7), Fehlerfall ohne Leserolle (AC9); Abhängigkeit 2.8 entfernt |
+| In Progress (**Beginn**) | 2026-12-07 02:56 | Prüftabelle auf Ebenen (R2); erste Vergabe durch den Manager: Review |
+| Done (**Commit**) | siehe git log | Review: 1 hoch (Schutz ohne Test), behoben |
 
 ## Messung
 
 | Zeit bis Commit | Zeilen | Eigene AC | Standardkriterien | Übergaben | Mängel im Browser |
 |---|---|---|---|---|---|
-| – | – | – | – | – | – |
+| Aufträge: Backend 1 20:27 min (03:17 Ende), Backend 2 24:07 min, Frontend 8:19 min, Review ca. 6 min, Nachbesserung 2:14 min; Wellenlauf 289 s Backend plus 1 Rauchtest-Lauf. Maven-Läufe im Auftrag Backend 2: **20** (Regel: höchstens 3) | ca. 80 | 9 | 9 | 5 Entwickler-/Review-Aufträge | 0 Anwendungsmängel; 1 Skript-Erwartung veraltet (Hinweis ‚keine Bereiche‘) |
+
+## Backlog (Review, nicht blockierend)
+
+- M2: FakeClientAssignment.userExists kennt den Managerkontext nicht (liefert für security_admin 	rue); „technisches Konto im Body gleich 422“ ist auf T1/T2 nicht prüfbar, nur durch den Adapter-Vertragstest belegt.
+- M3: Jeder Fehler beim Laden der Kandidaten zeigt „Benutzerauswahl nicht verfügbar … wenden Sie sich an den Administrator“, nicht nur USER_SELECTION_UNAVAILABLE; der Hook sollte die Fehlerart unterscheiden.
+- Niedrig: doppelter i18n-Text userSelectionUnavailable; redundanter Override ASSIGNMENT_ALREADY_EXISTS in InspectorsPage; LibraryClientAssignmentPostgresContractIT hat vier Methoden (Soll höchstens drei); Wortkonkatenation {count} plus Nomen im Panel; geteilter AssignmentPanel (Fokusverhalten der Manager-Seite geändert, Rauchtest grün).
+- Auslassung: Browserpfad „Manager ohne Leserolle“ (Rolle müsste über die Bibliothek entzogen werden); belegt durch T3 und Frontend-Tests. Fehlzuordnung (Manager) im Browser nur als leere Auswahl.

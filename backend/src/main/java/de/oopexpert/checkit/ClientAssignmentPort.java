@@ -17,10 +17,10 @@ public class ClientAssignmentPort {
     public de.oopexpert.checkit.domain.AssignmentChange assignManager(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
-    public de.oopexpert.checkit.domain.AssignmentChange revokeManager(long clientId, String username) {
+    public de.oopexpert.checkit.domain.AssignmentChange assignInspector(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
-    public de.oopexpert.checkit.domain.AssignmentChange assignInspector(long clientId, String username) {
+    public de.oopexpert.checkit.domain.AssignmentChange revokeManager(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
     public de.oopexpert.checkit.domain.AssignmentChange revokeInspector(long clientId, String username) {

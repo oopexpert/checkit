@@ -46,22 +46,23 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     @Override
     public List<String> listUsernames() {
         return withTranslation(() -> {
-            List<String> visibleNames = security.useCase().getUsers().stream().map(UserView::name)
+            List<String> visibleNames = listVisibleUsers().stream().map(UserView::name)
                     .map(LibraryClientAssignment::normalize).distinct().toList();
-            if (!containsUsername(visibleNames, ADMIN_USERNAME)) {
-                throw new UserSelectionUnavailableException();
-            }
-            return visibleNames.stream().filter(name -> !name.equals(ADMIN_USERNAME))
-                    .distinct().toList();
+            return visibleNames;
         });
     }
 
     @Override
     public boolean userExists(String username) {
         String normalized = normalize(username);
-        return withTranslation(() -> security.useCase().getUsers().stream()
-                .map(UserView::name).map(LibraryClientAssignment::normalize)
-                .anyMatch(normalized::equals));
+        return withTranslation(() -> {
+            if (isAdministratorContext()) {
+                return security.useCase().getUsers().stream()
+                        .map(UserView::name).map(LibraryClientAssignment::normalize)
+                        .anyMatch(normalized::equals);
+            }
+            return containsUsername(listUsernames(), normalized);
+        });
     }
 
     @Override
@@ -101,6 +102,23 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
             boolean repaired = reconcileAfterMainStep(user, "assign_reader");
             return created || repaired ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
         }
+    }
+
+    @Override
+    public AssignmentChange assignInspector(long clientId, String username) {
+        return withTranslation(() -> {
+            UserView user = listVisibleUsers().stream()
+                    .filter(candidate -> normalize(candidate.name()).equals(normalize(username)))
+                    .findFirst()
+                    .orElseThrow(() -> new de.oopexpert.security.domain.model.exception.NotFoundException("User", username));
+            SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+            AuthorityId inspector = referenceAuthority("ROLE_INSPECTOR");
+            Optional<PermissionView> existing = security.useCase()
+                    .getPermission(user.subjectId(), inspector, target);
+            if (existing.isPresent()) return AssignmentChange.UNCHANGED;
+            security.useCase().grantPermission(new GrantPermissionCommand(user.subjectId(), inspector, target));
+            return AssignmentChange.CHANGED;
+        }, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
     }
 
     @Override
@@ -176,6 +194,25 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
         String normalized = normalize(username);
         return security.useCase().getUsers().stream()
                 .filter(user -> normalize(user.name()).equals(normalized)).findFirst();
+    }
+
+    private List<UserView> listVisibleUsers() {
+        List<UserView> visibleUsers = security.useCase().getUsers();
+        boolean plausible = visibleUsers.stream().map(UserView::name)
+                .map(LibraryClientAssignment::normalize).anyMatch(ADMIN_USERNAME::equals);
+        if (!plausible) throw new UserSelectionUnavailableException();
+        String actor = security.useCase().currentLogin()
+                .map(login -> normalize(login.username())).orElse("");
+        return visibleUsers.stream()
+                .filter(user -> !normalize(user.name()).equals(ADMIN_USERNAME))
+                .filter(user -> isAdministratorContext() || !normalize(user.name()).equals(actor))
+                .toList();
+    }
+
+    private boolean isAdministratorContext() {
+        return security.useCase().currentLogin()
+                .map(login -> normalize(login.username()).equals(ADMIN_USERNAME))
+                .orElse(false);
     }
 
     private AuthorityId referenceAuthority(String symbolicName) {

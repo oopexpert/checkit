@@ -62,7 +62,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 4 | AP-0 Leserolle-Sicherheitsfix | Done (21:36) | `ed0e0f2` |
 | 5 | US-2.11 Mandant umbenennen | Done (23:27) | `546d192` |
 | 5 | US-2.12 Manager zuordnen | Done (01:51) | `ccef7cf` |
-| 6 | US-2.13 Manager entziehen, US-2.14 Meine Mandanten | Done (gemeinsamer Commit) | siehe `git log` (Message `US-2.13, US-2.14: ...`) |
+| 6 | US-2.13 Manager entziehen, US-2.14 Meine Mandanten | Done (02:56) | `97411e9` |
+| 7 | US-2.15 Prüfer zuordnen | Done (Commit siehe `git log`) | siehe `git log` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -143,3 +144,18 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 - **Orchestrator-Funde:** (1) Eine feste `requestId` `00000000` für alle `CLIENT_NOT_FOUND` (Entwicklerentscheidung, um „byte-gleiche“ Bodies zu bekommen) nahm die Log-Korrelation; erkannt beim Lesen des Berichts, zurückgenommen. (2) Rauchtest-Diagnose vor Nachbesserung: beide Fehlschläge waren Skriptfehler, belegt an den Browserdaten (Tabelle sichtbar trotz roter Wartebedingung; zwei Entziehen-Buttons, kein Dialog, Backend alle 200/201, keine Exception im Log).
 - **Review (US-2.13/2.14):** keine kritischen oder hohen Befunde. Mittel: DELETE auf unbekannten Mandanten liefert `ASSIGNMENT_NOT_FOUND` statt `CLIENT_NOT_FOUND` (Javalin führt `error(404)` nach dem Mapper aus); unnötige, ungetestete Änderung am Passwortwechsel-Zweig des `AuthController`; `myClientRoles` verschluckte Ausnahmen ohne Log. Alle behoben.
 - **Offen:** US-2.15 ff. (Prüfer, Schema); AC2/AC4 von US-2.14 hängen an den Bereichsstories (Registry vorbereitet); F1 (Datenschutz Anmeldenamen), F2 (weitere Administratoren); einmaliger, nicht reproduzierter Hänger beim Abmelden (US-2.12) trat in vier Läufen nicht wieder auf.
+## Welle 7 (US-2.15): Wirkung der Regel „erst implementieren, dann Tests, wenige Läufe“
+
+| Auftrag | Beginn | Dauer | Testläufe |
+|---|---|---|---|
+| Backend 1 (Adapter `assignInspector`, Vertragstest) | 02:57 | 20:27 min | nicht erfasst |
+| Backend 2 (Dienst, Controller, Slice, Gegenprobe) | 03:27 | 24:07 min | **20 Maven-Läufe** (18 gezielt, 2 Suite), Regel verletzt; Ursachen laut Entwickler: mehrere fehlgeschlagene Test-Setups und Gegenproben; die zweite Gegenprobe ausgelassen, Protokollmatrix und Slice-Rechtefälle lückenhaft |
+| Frontend (Seite, Registry, Rauchtest-Abschnitt ausgeführt) | 03:53 | 8:19 min | 4 `npm test`, 1 Rauchtest (Regel eingehalten) |
+| Wellenlauf (Backend voll 272 Tests, Frontend 321, Rauchtest) und Review parallel | 04:02 | 6 min | 52/52 |
+| Backend Review-Nachbesserung (H1, M1, M5, Handgriffe) | 04:08 | 2:14 min | 3 Maven-Läufe |
+| PostgreSQL-Vertrags-IT nach Nachbesserung | 04:11 | 28 s | 4/4 |
+
+- **Wirkung:** Frontend und Nachbesserung hielten sich an die Regel (4 bzw. 3 Läufe, 8 bzw. 2 Minuten). Der Backend-Auftrag 2 nicht: 20 Läufe in 24 Minuten. Der Review fand deshalb genau die Lücken, die der Entwickler selbst als offen gemeldet hatte (Rechtefälle nur für einen Endpunkt, `inspector-candidates` ungeschützt getestet). Lehre: Die Regel braucht eine Obergrenze im Auftrag („höchstens 3 Läufe, sonst Abbruch und Bericht“), nicht nur einen Richtwert; die Rückmeldung der Laufzahl macht Verstöße sichtbar.
+- **Review (erste Vergabe durch den Manager):** 0 kritisch, 1 hoch (Schutz ohne Test: Rechte nur für `GET /inspectors` getestet), mehrere mittlere (Backlog in der Story). Sicherheit der Obergrenze, Mandantengrenze und Informationsabfluss ohne Befund; die Obergrenzen-Gegenprobe wurde rot.
+- **Gesamtdauer US-2.15:** 02:56 bis 04:13 (77 Minuten, davon rund 25 Minuten Wartezeit durch die Unterbrechung zum Anschauen der Anwendung).
+- **Offen:** US-2.16 ff.; Review-Backlog US-2.15; F1 (Datenschutz Anmeldenamen), F2 (weitere Administratoren).

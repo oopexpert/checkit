@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { assignManager, fetchManagerCandidates, fetchManagers, revokeManager } from './assignments';
+import { assignInspector, assignManager, fetchInspectorCandidates, fetchInspectors, fetchManagerCandidates, fetchManagers, revokeManager } from './assignments';
 
 describe('Manager-Zuordnungs-API', () => {
   afterEach(() => { vi.unstubAllGlobals(); resetApiClientForTests(); });
@@ -66,5 +66,36 @@ describe('Manager-Zuordnungs-API', () => {
     await expect(revokeManager('Ähre & Co', 'anna')).rejects.toMatchObject({
       status: 404, code: 'ASSIGNMENT_NOT_FOUND', requestId: 'request-delete',
     } satisfies Partial<ApiError>);
+  });
+});
+
+describe('Prüfer-Zuordnungs-API', () => {
+  afterEach(() => { vi.unstubAllGlobals(); resetApiClientForTests(); });
+
+  it('liest Prüfer samt Rolle und Kandidaten über exakt benannte Pfade', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ client: { name: 'Ähre & Co' }, inspectors: [{ username: 'anna', role: 'INSPECTOR' }, { username: 'berta', role: 'MANAGER' }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ users: [{ username: 'bernd' }] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchInspectors('Ähre & Co')).resolves.toEqual({ client: { name: 'Ähre & Co' }, inspectors: [{ username: 'anna', role: 'INSPECTOR' }, { username: 'berta', role: 'MANAGER' }] });
+    await expect(fetchInspectorCandidates('Ähre & Co')).resolves.toEqual({ users: [{ username: 'bernd' }] });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/clients/%C3%84hre%20%26%20Co/inspectors', '/api/clients/%C3%84hre%20%26%20Co/inspector-candidates',
+    ]);
+  });
+
+  it('sendet den Benutzernamen und erhält die reale 409-Feldfehlerform', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf-token' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 409, code: 'INSPECTOR_VIA_MANAGER', requestId: 'request-inspector', fieldErrors: [{ field: 'username', code: 'INSPECTOR_VIA_MANAGER' }] }), { status: 409 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(assignInspector('Ähre & Co', 'managerin')).rejects.toMatchObject({
+      status: 409, code: 'INSPECTOR_VIA_MANAGER', requestId: 'request-inspector',
+      fieldErrors: [{ field: 'username', code: 'INSPECTOR_VIA_MANAGER' }],
+    } satisfies Partial<ApiError>);
+    expect(fetchMock.mock.calls[1]).toMatchObject([
+      '/api/clients/%C3%84hre%20%26%20Co/inspectors',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ username: 'managerin' }) }),
+    ]);
   });
 });

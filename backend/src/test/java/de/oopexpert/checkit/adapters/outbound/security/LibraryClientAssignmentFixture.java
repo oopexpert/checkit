@@ -42,6 +42,7 @@ abstract class LibraryClientAssignmentFixture {
     private Map<String, AuthorityReference> references = Map.of();
     private final Map<String, UserId> users = new LinkedHashMap<>();
     private LibrarySecurity library;
+    private LibraryClientAccess clientAccess;
     private SecurityUseCase security;
     private AuthorityId manager;
     private AuthorityId inspector;
@@ -85,11 +86,11 @@ abstract class LibraryClientAssignmentFixture {
         clients.values().forEach(client -> security.registerSecuredObject(
                 new de.oopexpert.security.ports.inbound.command.RegisterSecuredObjectCommand(client)));
         AuthorityRefPort refs = createAuthorityRefPort();
-        LibraryClientAccess access = new LibraryClientAccess(library, new SecurityExceptionTranslator(), refs,
+        clientAccess = new LibraryClientAccess(library, new SecurityExceptionTranslator(), refs,
                 new de.oopexpert.checkit.ClientExistencePort() {
                     @Override public boolean exists(long clientId) { return clients.containsKey(clientId); }
                 });
-        access.ensureAuthorities();
+        clientAccess.ensureAuthorities();
         manager = authority("ROLE_MANAGER");
         inspector = authority("ROLE_INSPECTOR");
         reader = authority(READER_REFERENCE);

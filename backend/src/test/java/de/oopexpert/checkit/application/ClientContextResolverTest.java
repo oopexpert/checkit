@@ -85,6 +85,72 @@ class ClientContextResolverTest {
         assertEquals(List.of("authentication"), operations);
     }
 
+    @Test
+    void managerContextChecksRoleBeforeLookupAndHidesForeignClients() {
+        List<String> operations = new ArrayList<>();
+        var manager = new ClientContextResolver(authentication(new AuthenticatedUser("manager", false, false, false),
+                operations), repository(operations, true), access(operations, Map.of(7L,
+                        de.oopexpert.checkit.domain.ClientRole.MANAGER)));
+        assertEquals(de.oopexpert.checkit.domain.ClientRole.MANAGER, manager.forManager("Acme").role());
+        assertEquals(List.of("authentication", "roles", "lookup:acme"), operations);
+
+        operations.clear();
+        var foreign = new ClientContextResolver(authentication(new AuthenticatedUser("member", false, false, false),
+                operations), repository(operations, false), access(operations, Map.of()));
+        var missing = assertThrows(NotFoundException.class, () -> foreign.forManager("missing"));
+        assertEquals("CLIENT_NOT_FOUND", missing.code());
+        assertEquals(List.of("authentication", "roles", "lookup:missing"), operations);
+    }
+
+    @Test
+    void administratorAndInspectorAreRejectedForManagerContext() {
+        List<String> operations = new ArrayList<>();
+        var admin = resolver(new AuthenticatedUser("admin", false, true, true), operations, true);
+        assertThrows(AccessDeniedException.class, () -> admin.forManager("Acme"));
+        assertEquals(List.of("authentication"), operations);
+
+        operations.clear();
+        var inspector = new ClientContextResolver(authentication(
+                new AuthenticatedUser("inspector", false, false, false), operations), repository(operations, true),
+                access(operations, Map.of(7L, de.oopexpert.checkit.domain.ClientRole.INSPECTOR)));
+        assertThrows(AccessDeniedException.class, () -> inspector.forManager("Acme"));
+        assertEquals(List.of("authentication", "roles", "lookup:acme"), operations);
+    }
+
+    @Test
+    void managerContextChecksPasswordChangeBeforeRoleLookup() {
+        List<String> operations = new ArrayList<>();
+        var resolver = resolver(new AuthenticatedUser("manager", true, false, false), operations, true);
+
+        assertThrows(PasswordChangeRequiredException.class, () -> resolver.forManager("Acme"));
+        assertEquals(List.of("authentication"), operations);
+    }
+
+    private static AuthenticationPort authentication(AuthenticatedUser user, List<String> operations) {
+        return new AuthenticationPort() {
+            @Override public AuthenticatedUser currentUser() { operations.add("authentication"); return user; }
+        };
+    }
+
+    private static ClientRepositoryPort repository(List<String> operations, boolean clientExists) {
+        return new ClientRepositoryPort() {
+            @Override public Optional<Client> findByNameKey(String key) {
+                operations.add("lookup:" + key);
+                return clientExists ? Optional.of(new Client(7, ClientName.from("Acme"))) : Optional.empty();
+            }
+        };
+    }
+
+    private static ClientAccessPort access(List<String> operations,
+            Map<Long, de.oopexpert.checkit.domain.ClientRole> roles) {
+        return new ClientAccessPort() {
+            @Override public Map<Long, de.oopexpert.checkit.domain.ClientRole> myClientRoles() {
+                operations.add("roles");
+                return roles;
+            }
+        };
+    }
+
     private static ClientContextResolver resolver(AuthenticatedUser user, List<String> operations) {
         return resolver(user, operations, false);
     }

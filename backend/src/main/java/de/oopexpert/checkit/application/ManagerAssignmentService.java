@@ -4,13 +4,11 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientAssignmentPort;
 import de.oopexpert.checkit.domain.AssignmentChange;
-import de.oopexpert.checkit.domain.AssignmentIncompleteException;
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import de.oopexpert.checkit.domain.Username;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
@@ -64,7 +62,7 @@ public class ManagerAssignmentService {
                 throw failure;
             }
             record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.FAILED,
-                    failureReason(failure));
+                    AssignmentFailureReason.of(failure));
             throw failure;
         }
 
@@ -88,7 +86,7 @@ public class ManagerAssignmentService {
                         de.oopexpert.checkit.domain.AssignmentLogEntry.Action.REVOKE);
             } else {
                 record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.FAILED,
-                        failureReason(failure), de.oopexpert.checkit.domain.AssignmentLogEntry.Action.REVOKE);
+                        AssignmentFailureReason.of(failure), de.oopexpert.checkit.domain.AssignmentLogEntry.Action.REVOKE);
             }
             throw failure;
         }
@@ -115,24 +113,6 @@ public class ManagerAssignmentService {
 
     private static FieldConflictException conflict(String code) {
         return new FieldConflictException(code, List.of(new FieldError("username", code)));
-    }
-
-    private static String failureReason(RuntimeException failure) {
-        if (failure instanceof AssignmentIncompleteException) return "ASSIGNMENT_INCOMPLETE";
-        if (failure instanceof RightsSetupUnavailableException) return "RIGHTS_SETUP_UNAVAILABLE";
-        if (failure instanceof NotFoundException notFound && "CLIENT_NOT_FOUND".equals(notFound.code())) {
-            return "CLIENT_NOT_FOUND";
-        }
-        if (failure instanceof de.oopexpert.checkit.domain.UserSelectionUnavailableException || hasSqlCause(failure)) {
-            return "SERVICE_UNAVAILABLE";
-        }
-        return "INTERNAL_ERROR";
-    }
-
-    private static boolean hasSqlCause(Throwable failure) {
-        Throwable cause = failure.getCause();
-        return cause != null && cause != failure
-                && (cause.getClass().getName().equals("java.sql.SQLException") || hasSqlCause(cause));
     }
 
 }

@@ -22,6 +22,7 @@ const apiMessageKeys: Record<string, string> = {
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
   ASSIGNMENT_INCOMPLETE: 'assignment.errors.incomplete',
   ASSIGNMENT_NOT_FOUND: 'assignment.errors.notFound',
+  USER_SELECTION_UNAVAILABLE: 'assignment.errors.userSelectionUnavailable',
 };
 
 const fieldMessageKeys: Record<string, string> = {
@@ -39,6 +40,7 @@ const fieldMessageKeys: Record<string, string> = {
   USERNAME_TAKEN: 'users.errors.usernameTaken',
   USERNAME_UNKNOWN: 'assignment.errors.usernameUnknown',
   ASSIGNMENT_ALREADY_EXISTS: 'assignment.errors.alreadyExists',
+  INSPECTOR_VIA_MANAGER: 'assignment.errors.inspectorViaManager',
   ADMINISTRATOR_CANNOT_MANAGE: 'assignment.errors.administratorCannotManage',
   NAME_REQUIRED: 'clients.errors.nameRequired',
   NAME_TOO_LONG: 'clients.errors.nameTooLong',

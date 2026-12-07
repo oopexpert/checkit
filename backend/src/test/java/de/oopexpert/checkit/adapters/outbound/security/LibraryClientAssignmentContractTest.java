@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.oopexpert.checkit.AuthorityRefPort;
+import de.oopexpert.security.domain.model.ids.SecuredObjectId;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -25,7 +27,10 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
     void managerReadsOwnClientRightsAndReaderPlausibility() {
         admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
         as("manager_a", () -> {
-            assertTrue(assignments.listUsernames().containsAll(List.of("manager_a", "manager_b", "inspector")));
+            assertTrue(assignments.listUsernames().containsAll(List.of("manager_b", "inspector")));
+            assertFalse(assignments.listUsernames().contains("manager_a"));
+            assertTrue(assignments.userExists("manager_b"));
+            assertFalse(assignments.userExists(ADMIN));
             assertEquals(List.of("manager_a"), assignments.managers(1));
             assertEquals(Set.of("manager_a", "inspector"), Set.copyOf(assignments.inspectRightHolders(1)));
             return null;
@@ -33,6 +38,10 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
         as("manager_b", () -> {
             assertThrows(de.oopexpert.checkit.domain.UserSelectionUnavailableException.class,
                     assignments::listUsernames);
+            assertThrows(de.oopexpert.checkit.domain.UserSelectionUnavailableException.class,
+                    () -> assignments.userExists("manager_a"));
+            assertThrows(de.oopexpert.checkit.domain.UserSelectionUnavailableException.class,
+                    () -> assignments.assignInspector(2, "inspector"));
             assertEquals(List.of("manager_b"), assignments.managers(2));
             return null;
         });
@@ -86,6 +95,58 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
             assertTrue(readerPermissionExists("target_partial"));
             assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED, assignments.revokeManager(1, "target_partial"));
             assertFalse(readerPermissionExists("target_partial"));
+        });
+    }
+
+    @Test
+    void managerAssignsInspectorWithinCeilingAndCannotAssignManagerOrActOnForeignClient() {
+        admin(() -> createTestUser("target_inspector"));
+        admin(() -> createTestUser("target_ceiling"));
+        admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
+        de.oopexpert.security.domain.model.ids.SubjectId[] targetSubject = new de.oopexpert.security.domain.model.ids.SubjectId[1];
+        de.oopexpert.security.domain.model.ids.SubjectId[] ceilingSubject = new de.oopexpert.security.domain.model.ids.SubjectId[1];
+        admin(() -> targetSubject[0] = currentSecurity().getUsers().stream()
+                .filter(candidate -> candidate.name().equals("target_inspector")).findFirst().orElseThrow().subjectId());
+        admin(() -> ceilingSubject[0] = currentSecurity().getUsers().stream()
+                .filter(candidate -> candidate.name().equals("target_ceiling")).findFirst().orElseThrow().subjectId());
+
+        as("manager_a", () -> {
+            assertTrue(assignments.listUsernames().contains("target_inspector"));
+            assertFalse(assignments.listUsernames().contains(ADMIN));
+            assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+                    () -> assignments.assignInspector(2, "target_inspector"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.assignInspector(1, "target_inspector"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
+                    assignments.assignInspector(1, "TARGET_INSPECTOR"));
+
+            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
+                    new SecuredObjectId(1, CLIENT_TYPE)).isPresent());
+            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_MANAGER"),
+                    new SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
+
+            AuthorityRefPort managerRoleAsInspector = new AuthorityRefPort() {
+                @Override public java.util.Map<String, de.oopexpert.checkit.domain.AuthorityReference> findAll() {
+                    return java.util.Map.of("ROLE_INSPECTOR", new de.oopexpert.checkit.domain.AuthorityReference(
+                            "ROLE", roleAuthority("ROLE_MANAGER").value()));
+                }
+                @Override public void complete(java.util.Map<String, de.oopexpert.checkit.domain.AuthorityReference> values) { }
+            };
+            LibraryClientAssignment adapterAttemptingManager = new LibraryClientAssignment(
+                    currentLibrarySecurity(), managerRoleAsInspector, new SecurityExceptionTranslator());
+            assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+                    () -> adapterAttemptingManager.assignInspector(1, "target_ceiling"));
+
+            return null;
+        });
+
+        admin(() -> {
+            assertTrue(currentSecurity().getPermission(ceilingSubject[0], roleAuthority("ROLE_MANAGER"),
+                    new SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
+            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_MANAGER"),
+                    new SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
+            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
+                    new SecuredObjectId(2, CLIENT_TYPE)).isEmpty());
         });
     }
 

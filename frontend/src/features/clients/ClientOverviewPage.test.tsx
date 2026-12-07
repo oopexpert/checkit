@@ -5,9 +5,7 @@ import { resetApiClientForTests } from '../../api/client';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
 import { ClientOverviewPage } from './ClientOverviewPage';
-import { areasForRole, type ClientArea } from './clientAreas';
-
-const testArea: ClientArea = { key: 'inspectors', path: 'inspectors', roles: ['MANAGER'], titleKey: 'myClients.manager' };
+import { areasForRole, clientAreas } from './clientAreas';
 function renderPage(name = 'Acme') {
   return renderWithI18n(<main><MemoryRouter initialEntries={[`/my-clients/${encodeURIComponent(name)}`]}><Routes>
     <Route path="/my-clients/:client" element={<ClientOverviewPage />} />
@@ -23,14 +21,15 @@ describe('ClientOverviewPage', () => {
     const heading = await screen.findByRole('heading', { name: 'Ähre' });
     expect(heading).toHaveFocus();
     expect(screen.getByText('Manager')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Hier gibt es noch keine Bereiche.');
+    expect(screen.getByRole('link', { name: 'Prüfer' })).toHaveAttribute('href', '/my-clients/%C3%84hre/inspectors');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Meine Mandanten' })).toHaveAttribute('href', '/my-clients');
     expect(await runAxe(document.body)).toEqual([]);
   });
 
   it('filtert Registryeinträge nach Rolle', () => {
-    expect(areasForRole([testArea], 'MANAGER')).toEqual([testArea]);
-    expect(areasForRole([testArea], 'INSPECTOR')).toEqual([]);
+    expect(areasForRole(clientAreas, 'MANAGER')).toEqual(clientAreas);
+    expect(areasForRole(clientAreas, 'INSPECTOR')).toEqual([]);
   });
 
   it('zeigt den Prüferhinweis und stellt bei 404 den Rückweg bereit', async () => {

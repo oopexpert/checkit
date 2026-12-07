@@ -217,6 +217,28 @@
     "noInspectorAreas": "Für Prüfer gibt es hier noch keine Bereiche.",
     "areas": "Mandantenbereiche"
   },
+  "inspectors": {
+    "areaTitle": "Prüfer",
+    "user": "Benutzer",
+    "documentTitle": "Prüfer von {{client}} – CheckIt",
+    "heading": "Prüfer von {{client}}",
+    "loading": "Prüfer werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Diesem Mandanten sind noch keine Personen mit Prüfrecht zugeordnet.",
+    "emptyHint": "Wählen Sie oben einen Benutzer aus, um Prüfrecht zuzuordnen.",
+    "count_one": "{{count}} Person",
+    "count_other": "{{count}} Personen",
+    "countNoun": "mit Prüfrecht",
+    "assign": "Prüfer zuordnen",
+    "assignPending": "Prüfer wird zugeordnet…",
+    "role": "Prüfer",
+    "managerRole": "Manager",
+    "managerRoleHint": "Prüfrecht über die Rolle Manager",
+    "back": "Zur Mandantenübersicht",
+    "errors": {
+      "userSelectionUnavailable": "Die Benutzerauswahl ist derzeit nicht verfügbar. Bitte wenden Sie sich an den Administrator."
+    }
+  },
   "managers": {
     "documentTitle": "Manager von {{client}} – CheckIt",
     "user": "Benutzer",
@@ -250,6 +272,8 @@
       "usernameRequired": "Wählen Sie einen Benutzer aus.",
       "usernameUnknown": "Dieser Benutzer existiert nicht mehr.",
       "alreadyExists": "{{username}} ist bereits {{role}} dieses Mandanten.",
+      "inspectorViaManager": "{{username}} ist Manager dieses Mandanten und prüft bereits über diese Rolle.",
+      "userSelectionUnavailable": "Die Benutzerauswahl ist derzeit nicht verfügbar. Bitte wenden Sie sich an den Administrator.",
       "administratorCannotManage": "{{username}} ist Administrator und kann nicht als {{role}} eines Mandanten zugeordnet werden.",
       "incomplete": "Die Zuordnung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
       "revokeIncomplete": "Der Entzug konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",

@@ -13,6 +13,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Tag;
@@ -75,7 +76,10 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentF
     void managerReadsOwnClientRightsAndReaderPlausibility() {
         admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
         as("manager_a", () -> {
-            assertTrue(assignments.listUsernames().containsAll(List.of("manager_a", "manager_b", "inspector")));
+            assertTrue(assignments.listUsernames().containsAll(List.of("manager_b", "inspector")));
+            assertFalse(assignments.listUsernames().contains("manager_a"));
+            assertTrue(assignments.userExists("manager_b"));
+            assertFalse(assignments.userExists(ADMIN));
             assertEquals(List.of("manager_a"), assignments.managers(1));
             assertEquals(Set.of("manager_a", "inspector"), Set.copyOf(assignments.inspectRightHolders(1)));
             return null;
@@ -83,6 +87,12 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentF
         as("manager_b", () -> {
             org.junit.jupiter.api.Assertions.assertThrows(
                     de.oopexpert.checkit.domain.UserSelectionUnavailableException.class, assignments::listUsernames);
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    de.oopexpert.checkit.domain.UserSelectionUnavailableException.class,
+                    () -> assignments.userExists("manager_a"));
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    de.oopexpert.checkit.domain.UserSelectionUnavailableException.class,
+                    () -> assignments.assignInspector(2, "inspector"));
             assertEquals(List.of("manager_b"), assignments.managers(2));
             return null;
         });
@@ -120,6 +130,61 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentF
             assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
                     assignments.revokeManager(1, "target_partial_postgres"));
             assertFalse(readerPermissionExists("target_partial_postgres"));
+        });
+    }
+
+    @Test
+    void managerAssignsInspectorWithinCeilingAndCannotAssignManagerOrActOnForeignClient() {
+        admin(() -> createTestUser("target_inspector_postgres"));
+        admin(() -> createTestUser("target_ceiling_postgres"));
+        admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
+        de.oopexpert.security.domain.model.ids.SubjectId[] targetSubject =
+                new de.oopexpert.security.domain.model.ids.SubjectId[1];
+        de.oopexpert.security.domain.model.ids.SubjectId[] ceilingSubject =
+                new de.oopexpert.security.domain.model.ids.SubjectId[1];
+        admin(() -> targetSubject[0] = currentSecurity().getUsers().stream()
+                .filter(candidate -> candidate.name().equals("target_inspector_postgres"))
+                .findFirst().orElseThrow().subjectId());
+        admin(() -> ceilingSubject[0] = currentSecurity().getUsers().stream()
+                .filter(candidate -> candidate.name().equals("target_ceiling_postgres"))
+                .findFirst().orElseThrow().subjectId());
+
+        as("manager_a", () -> {
+            assertTrue(assignments.listUsernames().contains("target_inspector_postgres"));
+            assertFalse(assignments.listUsernames().contains(ADMIN));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.assignInspector(1, "target_inspector_postgres"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
+                    assignments.assignInspector(1, "TARGET_INSPECTOR_POSTGRES"));
+
+            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isPresent());
+            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_MANAGER"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
+
+            AuthorityRefPort managerAsInspector = new AuthorityRefPort() {
+                @Override public Map<String, AuthorityReference> findAll() {
+                    return Map.of("ROLE_INSPECTOR", new AuthorityReference("ROLE",
+                            roleAuthority("ROLE_MANAGER").value()));
+                }
+                @Override public void complete(Map<String, AuthorityReference> values) { }
+            };
+            LibraryClientAssignment adapterAttemptingManager = new LibraryClientAssignment(
+                    currentLibrarySecurity(), managerAsInspector, new SecurityExceptionTranslator());
+            assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+                    () -> adapterAttemptingManager.assignInspector(1, "target_ceiling_postgres"));
+            assertTrue(currentSecurity().getPermission(ceilingSubject[0], roleAuthority("ROLE_MANAGER"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
+            assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+                    () -> assignments.assignInspector(2, "target_inspector_postgres"));
+            return null;
+        });
+
+        admin(() -> {
+            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_MANAGER"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
+            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(2, CLIENT_TYPE)).isEmpty());
         });
     }
 }

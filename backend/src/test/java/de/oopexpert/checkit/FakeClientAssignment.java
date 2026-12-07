@@ -16,6 +16,7 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     private final java.util.Map<Long, List<String>> managersByClient = new java.util.LinkedHashMap<>();
     private final java.util.Map<Long, List<String>> inspectorsByClient = new java.util.LinkedHashMap<>();
     private final java.util.Map<Long, java.util.LinkedHashSet<String>> assignedManagersByClient = new java.util.LinkedHashMap<>();
+    private final java.util.Map<Long, java.util.LinkedHashSet<String>> assignedInspectorsByClient = new java.util.LinkedHashMap<>();
     private boolean userSelectionAvailable = true;
     private boolean assignmentFailure;
     private boolean revokeFailure;
@@ -36,12 +37,17 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     public void setInspectRightHolders(long clientId, List<String> values) {
         inspectorsByClient.put(clientId, normalized(values));
     }
+    public void addInspector(long clientId, String username) {
+        var users = new LinkedHashSet<>(inspectorsByClient.getOrDefault(clientId, List.of()));
+        users.add(normalize(username));
+        inspectorsByClient.put(clientId, List.copyOf(users));
+    }
     public void setUserSelectionAvailable(boolean available) { userSelectionAvailable = available; }
     public void setAssignmentFailure(boolean failure) { assignmentFailure = failure; }
     public void setRevokeFailure(boolean failure) { revokeFailure = failure; }
     public void reset() {
         usernames = List.of(); technicalUsernames = List.of(); administratorNames = Set.of();
-        managersByClient.clear(); inspectorsByClient.clear(); assignedManagersByClient.clear();
+        managersByClient.clear(); inspectorsByClient.clear(); assignedManagersByClient.clear(); assignedInspectorsByClient.clear();
         userSelectionAvailable = true; assignmentFailure = false; revokeFailure = false; partialRevokes.clear();
     }
 
@@ -51,6 +57,7 @@ public class FakeClientAssignment extends ClientAssignmentPort {
                 .filter(name -> !technicalUsernames.contains(name)).toList();
     }
     @Override public boolean userExists(String username) {
+        if (!userSelectionAvailable) throw new UserSelectionUnavailableException();
         return usernames.stream().anyMatch(normalize(username)::equals)
                 || technicalUsernames.contains(normalize(username))
                 || administratorNames.contains(normalize(username));
@@ -62,7 +69,15 @@ public class FakeClientAssignment extends ClientAssignmentPort {
         return List.copyOf(result);
     }
     @Override public List<String> inspectRightHolders(long clientId) {
-        return inspectorsByClient.getOrDefault(clientId, List.of());
+        java.util.LinkedHashSet<String> result = new java.util.LinkedHashSet<>(inspectorsByClient.getOrDefault(clientId, List.of()));
+        result.addAll(assignedInspectorsByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()));
+        return List.copyOf(result);
+    }
+    @Override public AssignmentChange assignInspector(long clientId, String username) {
+        if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
+        if (inspectRightHolders(clientId).contains(normalize(username))) return AssignmentChange.UNCHANGED;
+        return assignedInspectorsByClient.computeIfAbsent(clientId, ignored -> new java.util.LinkedHashSet<>())
+                .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
     @Override public AssignmentChange assignManager(long clientId, String username) {
         if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();

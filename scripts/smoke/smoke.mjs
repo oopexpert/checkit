@@ -869,13 +869,60 @@ try {
     await clickText('tbody a', managerClientName, 'Eigener Mandant öffnen')
     await waitExpression(`location.pathname.startsWith('/my-clients/') && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(managerClientName)}`, 'Mandantenübersicht')
     await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Mandantenübersicht')
-    await require(await evaluate(`document.body.innerText.includes('Manager') && document.body.innerText.includes('Hier gibt es noch keine Bereiche.')`), 'Rolle oder E2-Bereichshinweis fehlt')
+    await require(await evaluate(`document.body.innerText.includes('Manager') && [...document.querySelectorAll('a')].some((link) => link.textContent.trim() === 'Prüfer' && link.getAttribute('href') === ${JSON.stringify(`/my-clients/${encodeURIComponent(managerClientName)}/inspectors`)})`), 'Managerrolle oder Prüferbereich-Link fehlt')
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
       const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
       await require(widths.scroll <= widths.client && widths.client <= 320, `Übersicht: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
     } finally { await restoreWindowViewport() }
     return 'Übersicht mit Mandantenname und Manager-Rolle; 320 px ohne Seitenscroll'
+  })
+  const inspectorsPath = `/my-clients/${encodeURIComponent(managerClientName)}/inspectors`
+  await step('US-2.15 Prüferbereich öffnen -> h1-Fokus und Managerrolle', async () => {
+    await clickText('a', 'Prüfer', 'Bereich Prüfer')
+    await waitExpression(`location.pathname === ${JSON.stringify(inspectorsPath)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(`Prüfer von ${managerClientName}`)}`, 'Prüferseite und Mandantenüberschrift')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Prüfer-h1')
+    await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(userName)})`, 'Manager erscheint in der Prüferliste')
+    const managerItem = await evaluate(`[...document.querySelectorAll('.assignment-list li')].find((item) => item.textContent.includes(${JSON.stringify(userName)}))?.innerText ?? ''`)
+    await require(managerItem.includes('Manager') && managerItem.includes('Prüfrecht über die Rolle Manager'), `Managerrolle oder Hinweis fehlt: ${managerItem}`)
+    await require(await evaluate(`!document.querySelector('.assignment-list li button')`), 'Für Manager wird eine Entziehaktion angeboten')
+    await require(await evaluate(`document.title === ${JSON.stringify(`Prüfer von ${managerClientName} – CheckIt`)}`), 'Dokumenttitel nennt nicht Prüfer und Mandant')
+    return 'Manager in Liste mit Rolle und Hinweis; keine Entziehaktion'
+  })
+  await step('US-2.15 leere Auswahl -> Feldfehler und Fokus', async () => {
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfer zuordnen ohne Auswahl')
+    await waitExpression(`document.querySelector('.field-error')?.textContent.trim() === 'Wählen Sie einen Benutzer aus.'`, 'Pflichtfehler an der Benutzerauswahl')
+    await require(await evaluate(`document.activeElement === document.querySelector('[role=combobox]')`), 'Fokus nach Pflichtfehler nicht auf der Auswahl')
+    return `Fokus=${await focusDescription()}`
+  })
+  await step('US-2.15 Tastaturzuordnung -> Neu zugeordnet, Zähler und Feldfokus', async () => {
+    const inputSelector = '[role=combobox]'
+    await fill(inputSelector, secondManagerName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(secondManagerName)})`, 'Zweiter Benutzer als Prüferkandidat')
+    const choices = await evaluate(`[...document.querySelectorAll('[role=option]')].map((option) => option.textContent.trim())`)
+    await require(choices.includes(secondManagerName), 'Der zweite Benutzer fehlt in der Prüferauswahl')
+    await pressKey('ArrowDown', 'ArrowDown', 40)
+    await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfer zuordnen')
+    await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes('Neu zugeordnet')`, 'Neu-zugeordnet-Markierung')
+    await waitExpression(`document.querySelector(${JSON.stringify(inputSelector)})?.value === '' && document.activeElement === document.querySelector(${JSON.stringify(inputSelector)})`, 'Geleertes Feld behält den Fokus')
+    await require(await evaluate(`document.querySelector('.clients-count')?.textContent.trim() === '2 Personen mit Prüfrecht'`), 'Zähler nennt nicht 2 Personen mit Prüfrecht')
+    await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnötige Erfolgsmeldung neben sichtbarer Zuordnung')
+    return 'Neu zugeordnet; Feld geleert und fokussiert; 2 Personen mit Prüfrecht'
+  })
+  await step('US-2.15 Prüferseite bei 320 px ohne horizontalen Seitenscroll', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Prüferseite: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
+    } finally { await restoreWindowViewport() }
+    return '320 px; Prüferseite ohne horizontalen Seitenscroll'
+  })
+  await step('US-2.15 Rücklink zur Mandantenübersicht', async () => {
+    await clickText('a', 'Zur Mandantenübersicht')
+    await waitExpression(`location.pathname === ${JSON.stringify(`/my-clients/${encodeURIComponent(managerClientName)}`)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(managerClientName)}`, 'Mandantenübersicht nach Rückweg')
+    await require(await evaluate(`document.activeElement === document.querySelector('h1')`), 'Fokus nach Rückweg nicht auf der Hauptüberschrift')
+    return 'Mandantenübersicht wieder geöffnet'
   })
   await step('US-2.14 fremder Mandant -> gleicher Nichtvorhanden-Text mit Rückweg', async () => {
     await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(foreignClientName)}`)

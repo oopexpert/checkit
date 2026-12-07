@@ -55,6 +55,12 @@ public class ClientContextResolver {
         return new ClientRef(client.id(), client.name().value(), role);
     }
 
+    public ClientRef forManager(String rawName) {
+        var ref = forMember(rawName);
+        if (ref.role() != ClientRole.MANAGER) throw new AccessDeniedException();
+        return ref;
+    }
+
     private static void requireAdministratorRole(de.oopexpert.checkit.domain.AuthenticatedUser current) {
         if (!current.canManageClients()) throw new AccessDeniedException();
     }

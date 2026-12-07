@@ -34,6 +34,7 @@ public class HttpServer {
     private final UserController userController;
     private final ClientController clientController;
     private final ManagerAssignmentController managerAssignmentController;
+    private final InspectorAssignmentController inspectorAssignmentController;
     private final MyClientsController myClientsController;
     private Javalin app;
 
@@ -41,7 +42,8 @@ public class HttpServer {
             AuthController authController, PolicyController policyController, SecurityContextWrapper contextWrapper,
             OriginGuard originGuard,
             ApiAccess apiAccess, UserController userController, ClientController clientController,
-            ManagerAssignmentController managerAssignmentController, MyClientsController myClientsController) {
+            ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
+            MyClientsController myClientsController) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
@@ -54,6 +56,7 @@ public class HttpServer {
         this.userController = userController;
         this.clientController = clientController;
         this.managerAssignmentController = managerAssignmentController;
+        this.inspectorAssignmentController = inspectorAssignmentController;
         this.myClientsController = myClientsController;
     }
 
@@ -125,6 +128,12 @@ public class HttpServer {
                 RouteRole.SESSION_REQUIRED);
         apiAccess.delete(config.routes, ManagerAssignmentController.PATH + "/{username}",
                 managerAssignmentController::revoke, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, InspectorAssignmentController.PATH, inspectorAssignmentController::list,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, ClientController.PATH + "/{client}/inspector-candidates",
+                inspectorAssignmentController::candidates, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, InspectorAssignmentController.PATH, inspectorAssignmentController::assign,
+                RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH, clientController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH + "/{name}", clientController::find, RouteRole.SESSION_REQUIRED);
@@ -154,7 +163,8 @@ public class HttpServer {
         String[] segments = path.split("/", -1);
         if (segments.length == 4) return true;
         return segments.length == 5 && (segments[4].equals("managers")
-                || segments[4].equals("manager-candidates"));
+                || segments[4].equals("manager-candidates") || segments[4].equals("inspectors")
+                || segments[4].equals("inspector-candidates"));
     }
 
     private static boolean isManagerRevokePath(String path) {

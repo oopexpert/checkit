@@ -151,6 +151,18 @@ class ExceptionMapperTest {
     }
 
     @Test
+    void mapsInspectorConflictAndSelectionFailures() {
+        assertProblem(new de.oopexpert.checkit.domain.UserSelectionUnavailableException(), 503,
+                "USER_SELECTION_UNAVAILABLE");
+        assertProblem(new FieldConflictException("INSPECTOR_VIA_MANAGER",
+                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "INSPECTOR_VIA_MANAGER"))),
+                409, "INSPECTOR_VIA_MANAGER");
+        assertProblem(new FieldConflictException("ASSIGNMENT_ALREADY_EXISTS",
+                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "ASSIGNMENT_ALREADY_EXISTS"))),
+                409, "ASSIGNMENT_ALREADY_EXISTS");
+    }
+
+    @Test
     void mapsClientNotFoundThroughTheOrdinaryRandomRequestIdPath() {
         AtomicInteger status = new AtomicInteger();
         AtomicReference<String> body = new AtomicReference<>();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RefObject } from 'react';
 import type { AssignmentResult } from './useAssignmentData';
@@ -14,6 +14,14 @@ export interface AssignmentPanelProps {
   singularCountKey: string;
   pluralCountKey: string;
   roleNameKey: string;
+  userLabelKey?: string;
+  emptyKey?: string;
+  emptyHintKey?: string;
+  countNounKey?: string;
+  unavailableMessageKey?: string;
+  rolesByUsername?: Readonly<Record<string, 'inspectors.role' | 'inspectors.managerRole'>>;
+  managerRoleHintKey?: string;
+  fieldErrorOverrides?: Record<string, string>;
   usernames: readonly string[];
   candidates: readonly string[];
   loading: boolean;
@@ -26,13 +34,13 @@ export interface AssignmentPanelProps {
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 
-export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', inputRef: externalInputRef }: AssignmentPanelProps) {
+export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, userLabelKey = 'managers.user', emptyKey = 'managers.empty', emptyHintKey = 'managers.emptyHint', countNounKey, unavailableMessageKey, rolesByUsername, managerRoleHintKey, fieldErrorOverrides, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', inputRef: externalInputRef }: AssignmentPanelProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const ownInputRef = useRef<HTMLInputElement>(null);
   const inputRef = externalInputRef ?? ownInputRef;
   const submitRef = useRef<HTMLButtonElement>(null);
-  const { pending, submit } = useSubmit(submitRef);
+  const { pending, submit } = useSubmit(inputRef);
   const [value, setValue] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -56,6 +64,10 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
     if (actionError && !pending) submitRef.current?.focus();
   }, [actionError, pending]);
 
+  useLayoutEffect(() => {
+    if (fieldError && !pending) inputRef.current?.focus();
+  }, [fieldError, inputRef, pending]);
+
   const submitAssignment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
@@ -63,7 +75,9 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
     setFieldError('');
     setActionError('');
     if (!value) {
-      setFieldError(t('assignment.errors.usernameRequired'));
+      setFieldError(failed && unavailableMessageKey
+        ? translate(unavailableMessageKey)
+        : t('assignment.errors.usernameRequired'));
       inputRef.current?.focus();
       return;
     }
@@ -81,10 +95,15 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
           username: {
             fallbackKey: 'errors.action.GENERIC',
             params: { username: value, role: translate(roleNameKey) },
-            overrides: { USERNAME_REQUIRED: 'assignment.errors.usernameRequired' },
+            overrides: { USERNAME_REQUIRED: 'assignment.errors.usernameRequired', ...fieldErrorOverrides },
           },
         }, t);
         setFieldError(mapped.errors.username ?? translate('errors.action.GENERIC'));
+        inputRef.current?.focus();
+        return;
+      }
+      if (result.code === 'USER_SELECTION_UNAVAILABLE' && unavailableMessageKey) {
+        setFieldError(translate(unavailableMessageKey));
         inputRef.current?.focus();
         return;
       }
@@ -125,7 +144,8 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
 
   return <section className="assignment-panel">
     <form className="user-form" onSubmit={submitAssignment} noValidate>
-      <UserCombobox inputRef={inputRef} label={t('managers.user')} hint={t('assignment.selectionHint')} options={candidates} state={comboboxState} value={value}
+      <UserCombobox inputRef={inputRef} label={translate(userLabelKey)} hint={t('assignment.selectionHint')} options={candidates} state={comboboxState} value={value}
+        unavailableMessage={unavailableMessageKey ? translate(unavailableMessageKey) : undefined}
         onChange={updateValue} retry={onRetry} error={fieldError} resetKey={resetKey} />
       {actionError && <ErrorNotice code={actionError} />}
       <div className="user-form__actions">
@@ -134,11 +154,13 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
         </button>
       </div>
     </form>
-    <p className="clients-count" aria-live="polite">{count}</p>
+    <p className="clients-count" aria-live="polite">{count}{countNounKey ? ` ${translate(countNounKey)}` : ''}</p>
     {sortedUsernames.length === 0
-      ? <div role="status"><p>{t('managers.empty')}</p><p className="form-hint">{t('managers.emptyHint')}</p></div>
+      ? <div role="status"><p>{translate(emptyKey)}</p><p className="form-hint">{translate(emptyHintKey)}</p></div>
       : <ul className="assignment-list">{sortedUsernames.map((username) => <li key={username}>
         <span>{username}</span>
+        {rolesByUsername?.[username] && <span className="assignment-list__role">{translate(rolesByUsername[username])}</span>}
+        {rolesByUsername?.[username] === 'inspectors.managerRole' && managerRoleHintKey && <span className="form-hint">{translate(managerRoleHintKey)}</span>}
         {freshUsername === username && <span className="users-new"> {t('assignment.newlyAssigned')}</span>}
         {canRevoke && <button className="button button--danger" type="button"
           aria-label={translate('managers.revokeAccessible', { username })} onClick={(event) => {

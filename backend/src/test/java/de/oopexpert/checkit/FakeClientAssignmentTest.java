@@ -40,4 +40,19 @@ class FakeClientAssignmentTest {
         assertEquals(AssignmentChange.UNCHANGED, fake.revokeManager(12, "anna"));
         fake.reconcileReaders(List.of());
     }
+
+    @Test
+    void inspectorAssignmentIsIdempotentAndCanFail() {
+        FakeClientAssignment fake = new FakeClientAssignment();
+        fake.setInspectRightHolders(12, List.of("existing"));
+
+        assertEquals(AssignmentChange.CHANGED, fake.assignInspector(12, " Anna "));
+        assertEquals(AssignmentChange.UNCHANGED, fake.assignInspector(12, "ANNA"));
+        assertEquals(AssignmentChange.UNCHANGED, fake.assignInspector(12, "existing"));
+        assertTrue(fake.inspectRightHolders(12).contains("anna"));
+
+        fake.setAssignmentFailure(true);
+        assertThrows(de.oopexpert.checkit.domain.AssignmentIncompleteException.class,
+                () -> fake.assignInspector(12, "bob"));
+    }
 }

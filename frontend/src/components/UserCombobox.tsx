@@ -7,6 +7,7 @@ export interface UserComboboxProps {
   label: string;
   hint?: string;
   error?: string;
+  unavailableMessage?: string;
   options: readonly string[];
   state: UserComboboxState;
   value: string;
@@ -16,7 +17,7 @@ export interface UserComboboxProps {
   resetKey?: number;
 }
 
-export function UserCombobox({ label, hint, error, options, state, value, onChange, retry, inputRef: externalInputRef, resetKey = 0 }: UserComboboxProps) {
+export function UserCombobox({ label, hint, error, unavailableMessage, options, state, value, onChange, retry, inputRef: externalInputRef, resetKey = 0 }: UserComboboxProps) {
   const { t } = useTranslation();
   const accessibleLabel = label || t('managers.user');
   const id = useId();
@@ -129,7 +130,7 @@ export function UserCombobox({ label, hint, error, options, state, value, onChan
       {state === 'ready' && filteredOptions.length === 0 && <p role="status">{t('assignment.noMatchingUsers')}</p>}
     </div>
     {state === 'error' && <>
-      <p role="alert">{t('errors.action.GENERIC')}</p>
+      <p role="alert">{unavailableMessage ?? t('errors.action.GENERIC')}</p>
       <button className="button button--secondary" type="button" onClick={retry}>
         {t('assignment.retry')}
       </button>

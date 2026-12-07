@@ -14,6 +14,14 @@ export interface ManagerAssignment {
   username: string;
 }
 
+export interface InspectorList {
+  client: { name: string };
+  inspectors: Array<{ username: string; role: 'INSPECTOR' | 'MANAGER' }>;
+}
+
+export type InspectorCandidates = ManagerCandidates;
+export type InspectorAssignment = ManagerAssignment;
+
 export function fetchManagers(clientName: string): Promise<ManagerList> {
   return getJson(clientPath(clientName, 'managers'));
 }
@@ -28,4 +36,16 @@ export function assignManager(clientName: string, username: string): Promise<Man
 
 export function revokeManager(clientName: string, username: string): Promise<void> {
   return deleteJson(`${clientPath(clientName, 'managers')}/${encodeURIComponent(username)}`);
+}
+
+export function fetchInspectors(clientName: string): Promise<InspectorList> {
+  return getJson(clientPath(clientName, 'inspectors'));
+}
+
+export function fetchInspectorCandidates(clientName: string): Promise<InspectorCandidates> {
+  return getJson(clientPath(clientName, 'inspector-candidates'));
+}
+
+export function assignInspector(clientName: string, username: string): Promise<InspectorAssignment> {
+  return postJson(clientPath(clientName, 'inspectors'), { username });
 }
