@@ -81,7 +81,9 @@ function InspectorAssignmentView({ clientName }: { clientName: string }) {
       roleNameKey="inspectors.role" userLabelKey="inspectors.user" emptyKey="inspectors.empty" emptyHintKey="inspectors.emptyHint"
       fieldErrorOverrides={{ ASSIGNMENT_ALREADY_EXISTS: 'assignment.errors.alreadyExists' }}
       unavailableMessageKey="inspectors.errors.userSelectionUnavailable"
-      rolesByUsername={rolesByUsername} managerRoleHintKey="inspectors.managerRoleHint"
+       rolesByUsername={rolesByUsername} managerRoleHintKey="inspectors.managerRoleHint"
+       canRevoke onRevoke={data.revoke} revokeRole="inspector"
+       clientName={canonicalClient}
       usernames={usernames} candidates={data.candidates.filter((username) => !usernames.includes(username))}
       loading={data.loading} failed={data.candidatesFailed} onRetry={data.reload} onAssign={data.assign} />}
     <Link className="manager-back-link" to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('inspectors.back')}</Link>

@@ -122,6 +122,24 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     }
 
     @Override
+    public AssignmentChange revokeInspector(long clientId, String username) {
+        return withTranslation(() -> {
+            String normalized = normalize(username);
+            SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+            UserView user = security.useCase().getUsersWithAuthority(referenceRight(INSPECT_REFERENCE), target).stream()
+                    .filter(candidate -> normalize(candidate.name()).equals(normalized))
+                    .findFirst().orElse(null);
+            if (user == null) return AssignmentChange.UNCHANGED;
+            Optional<PermissionView> permission = security.useCase().getPermission(user.subjectId(),
+                    referenceAuthority("ROLE_INSPECTOR"), target);
+            if (permission.isEmpty()) throw new de.oopexpert.checkit.domain.FieldConflictException(
+                    "INSPECTOR_VIA_MANAGER", List.of());
+            security.useCase().revokePermission(permission.orElseThrow().id());
+            return AssignmentChange.CHANGED;
+        }, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+    }
+
+    @Override
     public AssignmentChange revokeManager(long clientId, String username) {
         synchronized (ASSIGNMENT_LOCK) {
             Optional<UserView> user = resolveUser(username);
@@ -253,6 +271,8 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
             return operation.get();
         } catch (UserSelectionUnavailableException unavailable) {
             throw unavailable;
+        } catch (de.oopexpert.checkit.domain.FieldConflictException conflict) {
+            throw conflict;
         } catch (RuntimeException failure) {
             throw translator.translate(failure, context);
         }

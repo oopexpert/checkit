@@ -72,9 +72,47 @@ public class InspectorAssignmentService {
         record(ref, username, AssignmentLogEntry.Outcome.SUCCESS, null);
     }
 
-    private void record(ClientRef ref, String username, AssignmentLogEntry.Outcome outcome, String reason) {
+    public void revokeInspector(ClientRef ref, String rawUsername) {
+        String username = Username.normalize(rawUsername);
+        AssignmentChange change;
+        try {
+            if (assignments.managers(ref.id()).contains(username)) {
+                throw new FieldConflictException("INSPECTOR_VIA_MANAGER", List.of());
+            }
+            change = assignments.revokeInspector(ref.id(), username);
+        } catch (FieldConflictException expected) {
+            if (expected.code().equals("INSPECTOR_VIA_MANAGER")) {
+                record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.DENIED,
+                        expected.code());
+            } else {
+                record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.FAILED,
+                        AssignmentFailureReason.of(expected));
+            }
+            throw expected;
+        } catch (RuntimeException failure) {
+            if (failure instanceof AccessDeniedException) {
+                record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.DENIED,
+                        "FORBIDDEN");
+            } else {
+                record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.FAILED,
+                        AssignmentFailureReason.of(failure));
+            }
+            throw failure;
+        }
+        if (change == AssignmentChange.UNCHANGED) throw new de.oopexpert.checkit.domain.NotFoundException("ASSIGNMENT_NOT_FOUND");
         logs.record(authentication.currentUser().username(), ref.id(), ref.name(), username,
-                AssignmentLogEntry.Role.INSPECTOR, AssignmentLogEntry.Action.ASSIGN, outcome, reason);
+                AssignmentLogEntry.Role.INSPECTOR, AssignmentLogEntry.Action.REVOKE,
+                AssignmentLogEntry.Outcome.SUCCESS, null);
+    }
+
+    private void record(ClientRef ref, String username, AssignmentLogEntry.Outcome outcome, String reason) {
+        record(ref, username, AssignmentLogEntry.Action.ASSIGN, outcome, reason);
+    }
+
+    private void record(ClientRef ref, String username, AssignmentLogEntry.Action action,
+            AssignmentLogEntry.Outcome outcome, String reason) {
+        logs.record(authentication.currentUser().username(), ref.id(), ref.name(), username,
+                AssignmentLogEntry.Role.INSPECTOR, action, outcome, reason);
     }
 
     private static ValidationException validation(String code) {

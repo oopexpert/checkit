@@ -90,6 +90,33 @@ class InspectorAssignmentServiceTest {
         assertEquals("FORBIDDEN", entries.getLast().reason());
     }
 
+    @Test void revokesOnlyAfterManagerCheckAndRecordsOutcomeExceptNotFound() {
+        assignments.holders = List.of("anna", "manager");
+        assignments.revokeResult = AssignmentChange.CHANGED;
+        service.revokeInspector(ref(), " ANNA ");
+        assertEquals(List.of("managers", "revokeInspector"), operations);
+        assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
+        assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
+        assertEquals(AssignmentLogEntry.Role.INSPECTOR, entries.getFirst().role());
+
+        entries.clear(); operations.clear();
+        assertEquals("INSPECTOR_VIA_MANAGER", assertThrows(FieldConflictException.class,
+                () -> service.revokeInspector(ref(), "MANAGER")).code());
+        assertEquals(List.of("managers"), operations);
+        assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
+        assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
+
+        entries.clear(); assignments.revokeResult = AssignmentChange.UNCHANGED;
+        assertEquals("ASSIGNMENT_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+                () -> service.revokeInspector(ref(), "bob")).code());
+        assertTrue(entries.isEmpty());
+
+        assignments.failure = new IllegalStateException("test");
+        assertThrows(IllegalStateException.class, () -> service.revokeInspector(ref(), "anna"));
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+        assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
+    }
+
     private static ClientRef ref() { return new ClientRef(42, "Acme", de.oopexpert.checkit.domain.ClientRole.MANAGER); }
 
     private final class FakeAssignments extends ClientAssignmentPort {
@@ -99,6 +126,7 @@ class InspectorAssignmentServiceTest {
         private boolean selectionUnavailable;
         private boolean existsUnavailable;
         private boolean unchanged;
+        private AssignmentChange revokeResult = AssignmentChange.UNCHANGED;
         private RuntimeException failure;
         @Override public List<String> managers(long id) { operations.add("managers"); return managers; }
         @Override public List<String> inspectRightHolders(long id) { operations.add("holders"); return holders; }
@@ -114,6 +142,11 @@ class InspectorAssignmentServiceTest {
         @Override public AssignmentChange assignInspector(long id, String username) {
             if (failure != null) throw failure;
             return unchanged ? AssignmentChange.UNCHANGED : AssignmentChange.CHANGED;
+        }
+        @Override public AssignmentChange revokeInspector(long id, String username) {
+            operations.add("revokeInspector");
+            if (failure != null) throw failure;
+            return revokeResult;
         }
     }
 }

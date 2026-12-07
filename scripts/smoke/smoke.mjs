@@ -910,6 +910,27 @@ try {
     await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnötige Erfolgsmeldung neben sichtbarer Zuordnung')
     return 'Neu zugeordnet; Feld geleert und fokussiert; 2 Personen mit Prüfrecht'
   })
+  await step('US-2.16 Prüfer entziehen -> Abbruch per Escape, Bestätigung und Kandidat', async () => {
+    const revokeButton = `button[aria-label=${JSON.stringify(`Prüfer entziehen: ${secondManagerName}`)}]`
+    const before = await evaluate(`document.querySelector('.clients-count')?.textContent.trim()`)
+    await click(`document.querySelector(${JSON.stringify(revokeButton)})`, 'Prüfer entziehen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Bestätigungsdialog für Prüferentzug')
+    await waitExpression(`document.querySelector('dialog[open] p')?.textContent.trim() === ${JSON.stringify(`${secondManagerName} kann ${managerClientName} nicht mehr prüfen.`)}`, 'Folge im Prüferdialog')
+    await waitExpression(`document.activeElement === document.querySelector('dialog[open] button')`, 'Fokus zuerst auf Abbrechen')
+    await pressKey('Escape', 'Escape', 27)
+    await waitExpression(`!document.querySelector('dialog[open]')`, 'Dialog nach Escape geschlossen')
+    await require(await evaluate(`document.querySelector('.clients-count')?.textContent.trim() === ${JSON.stringify(before)}`), 'Abbruch hat die Prüferzahl verändert')
+    await require(await evaluate(`document.activeElement === document.querySelector(${JSON.stringify(revokeButton)})`), 'Fokus nach Abbruch nicht auf Entziehknopf')
+    await click(`document.querySelector(${JSON.stringify(revokeButton)})`, 'Prüferentzug erneut öffnen')
+    await click(` [...document.querySelectorAll('dialog[open] button')].find((button) => button.textContent.trim() === 'Prüfer entziehen')`, 'Entzug bestätigen')
+    await waitExpression(`document.querySelector('.clients-count')?.textContent.trim() === '1 Person mit Prüfrecht'`, 'Prüferzahl nach Entzug')
+    await waitExpression(`!document.querySelector(${JSON.stringify(revokeButton)})`, 'Prüfer aus Liste entfernt')
+    await waitExpression(`document.activeElement === document.querySelector('[role=combobox]')`, 'Fokus nach Entzug auf Benutzerauswahl')
+    await fill('[role=combobox]', secondManagerName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(secondManagerName)})`, 'Entzogener Benutzer wieder Kandidat')
+    await require(await evaluate(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(secondManagerName)})`), 'Entzogener Prüfer steht nicht wieder in der Auswahl')
+    return 'Abbruch/Escape unverändert; bestätigt, 1 Person, Fokus auf Auswahl und Benutzer wieder Kandidat'
+  })
   await step('US-2.15 Prüferseite bei 320 px ohne horizontalen Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {

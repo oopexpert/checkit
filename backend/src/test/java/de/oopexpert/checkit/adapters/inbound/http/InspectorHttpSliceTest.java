@@ -47,6 +47,8 @@ class InspectorHttpSliceTest {
                 new InspectorRoute("GET", base + "/inspectors"),
                 new InspectorRoute("GET", base + "/inspector-candidates"),
                 new InspectorRoute("POST", base + "/inspectors"));
+        routes = new java.util.ArrayList<>(routes);
+        routes.add(new InspectorRoute("DELETE", base + "/inspectors/anna"));
         anonymous.session();
         for (InspectorRoute route : routes) {
             assertEquals(401, request(anonymous, route).statusCode(), route.toString());
@@ -100,11 +102,23 @@ class InspectorHttpSliceTest {
         assertEquals(201, manager.post(base + "/inspectors", "{\"username\":\"bob\"}").statusCode());
         assertTrue(manager.get(base + "/inspectors").body().contains("bob"));
 
+        assertProblem(manager.delete(base + "/inspectors/manager"), 409, "INSPECTOR_VIA_MANAGER");
+        assertEquals(204, manager.delete(base + "/inspectors/anna").statusCode());
+        assertFalse(manager.get(base + "/inspectors").body().contains("\"username\":\"anna\""));
+        assertTrue(manager.get(base + "/inspector-candidates").body().contains("anna"));
+        application.clientAssignment().addUsername("anna+tag");
+        application.clientAssignment().addInspector(1, "anna+tag");
+        assertEquals(204, manager.delete(base + "/inspectors/anna%2Btag").statusCode());
+        assertProblem(manager.delete(base + "/inspectors/anna"), 404, "ASSIGNMENT_NOT_FOUND");
+
         application.clientAssignment().setUserSelectionAvailable(false);
         assertProblem(manager.get(base + "/inspector-candidates"), 503, "USER_SELECTION_UNAVAILABLE");
         assertProblem(manager.post(base + "/inspectors", "{\"username\":\"bob\"}"), 503,
                 "USER_SELECTION_UNAVAILABLE");
-        assertEquals(200, manager.get(base + "/inspectors").statusCode());
+        assertEquals(204, manager.delete(base + "/inspectors/bob").statusCode());
+        var afterUnavailableSelectionRevoke = manager.get(base + "/inspectors");
+        assertEquals(200, afterUnavailableSelectionRevoke.statusCode());
+        assertFalse(afterUnavailableSelectionRevoke.body().contains("\"username\":\"bob\""));
     }
 
     @Test void authorizationAndCsrfPrecedeBodyParsing() {
@@ -116,6 +130,8 @@ class InspectorHttpSliceTest {
                 "CSRF_INVALID");
         assertProblem(manager.postWithCsrf(base + "/inspectors", "{\"username\":\"bob\"}", "wrong"), 403,
                 "CSRF_INVALID");
+        assertProblem(manager.deleteWithoutCsrf(base + "/inspectors/anna"), 403, "CSRF_INVALID");
+        assertProblem(manager.deleteWithCsrf(base + "/inspectors/anna", "wrong"), 403, "CSRF_INVALID");
         application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
         assertProblem(manager.post(base + "/inspectors", "not-json"), 422, "VALIDATION_FAILED");
     }
@@ -128,7 +144,7 @@ class InspectorHttpSliceTest {
     private static HttpResponse<String> request(SliceHttpClient client, InspectorRoute route) {
         return route.method().equals("POST")
                 ? client.post(route.path(), "{\"username\":\"bob\"}")
-                : client.get(route.path());
+                : route.method().equals("DELETE") ? client.delete(route.path()) : client.get(route.path());
     }
     private record InspectorRoute(String method, String path) { }
     private static void assertProblem(HttpResponse<String> response, int status, String code) {

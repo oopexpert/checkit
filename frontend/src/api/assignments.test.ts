@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { assignInspector, assignManager, fetchInspectorCandidates, fetchInspectors, fetchManagerCandidates, fetchManagers, revokeManager } from './assignments';
+import { assignInspector, assignManager, fetchInspectorCandidates, fetchInspectors, fetchManagerCandidates, fetchManagers, revokeInspector, revokeManager } from './assignments';
 
 describe('Manager-Zuordnungs-API', () => {
   afterEach(() => { vi.unstubAllGlobals(); resetApiClientForTests(); });
@@ -96,6 +96,18 @@ describe('Prüfer-Zuordnungs-API', () => {
     expect(fetchMock.mock.calls[1]).toMatchObject([
       '/api/clients/%C3%84hre%20%26%20Co/inspectors',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ username: 'managerin' }) }),
+    ]);
+  });
+
+  it('entzieht Prüfer per DELETE mit kodiertem Benutzerpfad', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf-token' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(revokeInspector('Ähre & Co', 'anna+tag')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1]).toMatchObject([
+      '/api/clients/%C3%84hre%20%26%20Co/inspectors/anna%2Btag',
+      expect.objectContaining({ method: 'DELETE' }),
     ]);
   });
 });

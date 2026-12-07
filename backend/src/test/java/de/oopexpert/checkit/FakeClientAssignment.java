@@ -79,6 +79,24 @@ public class FakeClientAssignment extends ClientAssignmentPort {
         return assignedInspectorsByClient.computeIfAbsent(clientId, ignored -> new java.util.LinkedHashSet<>())
                 .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
+    @Override public AssignmentChange revokeInspector(long clientId, String username) {
+        String normalized = normalize(username);
+        if (managers(clientId).contains(normalized)) {
+            throw new de.oopexpert.checkit.domain.FieldConflictException("INSPECTOR_VIA_MANAGER", List.of());
+        }
+        if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
+        boolean assigned = assignedInspectorsByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(normalized);
+        AssignmentChange configured = removeConfiguredInspector(clientId, normalized);
+        return assigned || configured == AssignmentChange.CHANGED
+                ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+    }
+
+    private AssignmentChange removeConfiguredInspector(long clientId, String username) {
+        List<String> configured = inspectorsByClient.getOrDefault(clientId, List.of());
+        if (!configured.contains(username)) return AssignmentChange.UNCHANGED;
+        inspectorsByClient.put(clientId, configured.stream().filter(name -> !name.equals(username)).toList());
+        return AssignmentChange.CHANGED;
+    }
     @Override public AssignmentChange assignManager(long clientId, String username) {
         if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
         return assignedManagersByClient.computeIfAbsent(clientId, ignored -> new java.util.LinkedHashSet<>())

@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from '../../api/client';
-import { assignInspector, fetchInspectorCandidates, fetchInspectors } from '../../api/assignments';
+import { assignInspector, fetchInspectorCandidates, fetchInspectors, revokeInspector } from '../../api/assignments';
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
 import { InspectorsPage } from './InspectorsPage';
 
-vi.mock('../../api/assignments', () => ({ fetchInspectors: vi.fn(), fetchInspectorCandidates: vi.fn(), assignInspector: vi.fn() }));
+vi.mock('../../api/assignments', () => ({ fetchInspectors: vi.fn(), fetchInspectorCandidates: vi.fn(), assignInspector: vi.fn(), revokeInspector: vi.fn() }));
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
 
 const list = (inspectors: Array<{ username: string; role: 'INSPECTOR' | 'MANAGER' }> = []) => ({ client: { name: 'Ähre & Co' }, inspectors });
@@ -34,6 +34,8 @@ async function selectUser(username = 'anna') {
 
 describe('InspectorsPage', () => {
   beforeEach(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
     vi.mocked(fetchInspectors).mockResolvedValue(list());
     vi.mocked(fetchInspectorCandidates).mockResolvedValue(choices);
@@ -67,6 +69,79 @@ describe('InspectorsPage', () => {
     expect(screen.getByText('anna').closest('li')).toHaveTextContent('Prüfer');
     expect(screen.getByRole('heading', { name: 'Prüfer von Ähre & Co' }).tagName).toBe('H1');
     expect(await runAxe(container)).toEqual([]);
+  });
+
+  it('bestätigt den Prüferentzug, bietet Escape und Abbruch an und fokussiert danach die Auswahl', async () => {
+    vi.mocked(fetchInspectors).mockResolvedValueOnce(list([{ username: 'bob', role: 'INSPECTOR' }]))
+      .mockResolvedValueOnce(list());
+    vi.mocked(fetchInspectorCandidates).mockResolvedValueOnce(choices).mockResolvedValueOnce({ users: [{ username: 'bob' }, ...choices.users] });
+    vi.mocked(revokeInspector).mockResolvedValue(undefined);
+    renderPage();
+    const trigger = await screen.findByRole('button', { name: 'Prüfer entziehen: bob' });
+    await userEvent.click(trigger);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('bob kann Ähre & Co nicht mehr prüfen.');
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('button', { name: 'Prüfer entziehen' }));
+    await waitFor(() => expect(revokeInspector).toHaveBeenCalledWith('Ähre & Co', 'bob'));
+    const userSelection = await screen.findByRole('combobox', { name: 'Benutzer' });
+    expect(userSelection).toHaveFocus();
+    await userEvent.type(userSelection, 'bob');
+    expect(await screen.findByRole('option', { name: 'bob' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('hält den Dialog bei Teilausfall offen, lädt bei 404 neu und meldet 409', async () => {
+    vi.mocked(fetchInspectors).mockResolvedValue(list([{ username: 'bob', role: 'INSPECTOR' }]));
+    vi.mocked(revokeInspector).mockRejectedValueOnce(new ApiError(503, 'ASSIGNMENT_INCOMPLETE'))
+      .mockResolvedValueOnce(undefined);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Prüfer entziehen: bob' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Prüfer entziehen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Der Entzug konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Prüfer entziehen' }));
+    await waitFor(() => expect(revokeInspector).toHaveBeenCalledTimes(2));
+  });
+
+  it('zeigt bei bereits entzogenem Prüfer nur Schließen und meldet INSPECTOR_VIA_MANAGER', async () => {
+    vi.mocked(fetchInspectors).mockResolvedValue(list([{ username: 'bob', role: 'INSPECTOR' }]));
+    vi.mocked(revokeInspector).mockRejectedValueOnce(new ApiError(404, 'ASSIGNMENT_NOT_FOUND'));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Prüfer entziehen: bob' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Prüfer entziehen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Diese Zuordnung existiert nicht mehr.');
+    expect(screen.queryByRole('button', { name: 'Prüfer entziehen' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Schließen' })).toBeInTheDocument();
+
+    vi.mocked(revokeInspector).mockRejectedValueOnce(new ApiError(409, 'INSPECTOR_VIA_MANAGER'));
+    await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Prüfer entziehen: bob' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Prüfer entziehen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('bob ist Manager dieses Mandanten');
+  });
+
+  it('bietet bei nicht verfügbarer Auswahl weiter den Prüferentzug an', async () => {
+    vi.mocked(fetchInspectors).mockResolvedValue(list([{ username: 'bob', role: 'INSPECTOR' }]));
+    vi.mocked(fetchInspectorCandidates).mockRejectedValue(new ApiError(503, 'USER_SELECTION_UNAVAILABLE'));
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Prüfer entziehen: bob' })).toBeEnabled();
+  });
+
+  it('verhindert Doppelklick beim Entzug und besteht axe im Bestätigungsdialog', async () => {
+    let resolve!: () => void;
+    vi.mocked(revokeInspector).mockReturnValue(new Promise<void>((done) => { resolve = done; }));
+    vi.mocked(fetchInspectors).mockResolvedValue(list([{ username: 'bob', role: 'INSPECTOR' }]));
+    const { container } = renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Prüfer entziehen: bob' }));
+    expect(await runAxe(container)).toEqual([]);
+    const confirm = screen.getByRole('button', { name: 'Prüfer entziehen' });
+    fireEvent.click(confirm); fireEvent.click(confirm);
+    expect(revokeInspector).toHaveBeenCalledTimes(1);
+    await act(async () => resolve());
   });
 
   it('ordnet per Auswahl zu, markiert die Zeile und lässt den Fokus im Feld', async () => {

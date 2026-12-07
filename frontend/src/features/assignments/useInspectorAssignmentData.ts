@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../api/client';
-import { assignInspector, fetchInspectorCandidates, fetchInspectors, type InspectorList } from '../../api/assignments';
+import { assignInspector, fetchInspectorCandidates, fetchInspectors, revokeInspector, type InspectorList } from '../../api/assignments';
 import type { AssignmentResult } from './useAssignmentData';
 
 interface InspectorDataState {
@@ -66,5 +66,21 @@ export function useInspectorAssignmentData(clientName: string) {
     }
   }, [clientName, reload]);
 
-  return { ...state, reload, assign };
+  const revoke = useCallback(async (username: string): Promise<AssignmentResult> => {
+    try {
+      await revokeInspector(clientName, username);
+      reload();
+      return { kind: 'success', username };
+    } catch (reason) {
+      const code = reason instanceof ApiError ? reason.code : 'INTERNAL_ERROR';
+      if (reason instanceof ApiError && reason.status === 404 && code === 'CLIENT_NOT_FOUND') {
+        setState((current) => ({ ...current, notFound: true }));
+      } else if (reason instanceof ApiError && reason.status === 404 && code === 'ASSIGNMENT_NOT_FOUND') {
+        reload();
+      }
+      return { kind: 'action-error', code };
+    }
+  }, [clientName, reload]);
+
+  return { ...state, reload, assign, revoke };
 }

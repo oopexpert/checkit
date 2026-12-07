@@ -63,7 +63,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 5 | US-2.11 Mandant umbenennen | Done (23:27) | `546d192` |
 | 5 | US-2.12 Manager zuordnen | Done (01:51) | `ccef7cf` |
 | 6 | US-2.13 Manager entziehen, US-2.14 Meine Mandanten | Done (02:56) | `97411e9` |
-| 7 | US-2.15 Prüfer zuordnen | Done (Commit siehe `git log`) | siehe `git log` |
+| 7 | US-2.15 Prüfer zuordnen | Done (04:12) | `b4a3286` |
+| 8 | US-2.16 Prüfer entziehen | Done (Commit siehe `git log`) | siehe `git log` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -159,3 +160,9 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 - **Review (erste Vergabe durch den Manager):** 0 kritisch, 1 hoch (Schutz ohne Test: Rechte nur für `GET /inspectors` getestet), mehrere mittlere (Backlog in der Story). Sicherheit der Obergrenze, Mandantengrenze und Informationsabfluss ohne Befund; die Obergrenzen-Gegenprobe wurde rot.
 - **Gesamtdauer US-2.15:** 02:56 bis 04:12 (76 Minuten, davon rund 10 Minuten Unterbrechung zwischen Backend 1 und Backend 2 (03:17 bis 03:27), in der der Auftraggeber die Anwendung ansah).
 - **Offen:** US-2.16 ff.; Review-Backlog US-2.15; F1 (Datenschutz Anmeldenamen), F2 (weitere Administratoren).
+## Welle 8 (US-2.16): erste Story nach „server“-Tag und harten Laufgrenzen
+
+- Ein Auftrag für Backend und Frontend (klein, kein Review). Der Erstauftrag brach durch einen Verbindungsabbruch zur Modell-API ab (08:37 bis 19:38 keine Verbindung), hatte aber bereits ca. 90 % umgesetzt; ein Restauftrag (10:11 min) behob einen Typfehler und einen roten Frontend-Test (echter Implementierungsfehler: Combobox-Popup blieb nach Fokus-Reset geschlossen), vervollständigte Tests und führte den Rauchtest aus (53/53).
+- **Laufzahlen Restauftrag (harte Grenzen eingehalten):** Maven 1 (Suite inklusive Server-Tests), npm 2, Rauchtest 1, Gegenproben 0. Damit hat die harte Obergrenze im Auftragstext gewirkt (zum Vergleich US-2.15 Backend: 20 Maven-Läufe).
+- Orchestrator-Prüfung vor dem Abschluss: Ist-Stand per einem Lauf ermittelt (Backend ohne Server-Tests, Frontend: 1 Typfehler, 1 roter Test), danach nur der Rest beauftragt statt alles neu; die genannten Testnamen existieren im Code (geprüft).
+- **Offen:** US-2.17 ff.; Rauchtest-Aufräumschritt meldet „Nicht gefunden: Benutzer löschen“.

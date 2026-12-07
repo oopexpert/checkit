@@ -38,7 +38,7 @@ export function UserCombobox({ label, hint, error, unavailableMessage, options, 
   useEffect(() => {
     setQuery('');
     setActiveIndex(-1);
-    setOpen(false);
+    setOpen(document.activeElement === inputRef.current);
   }, [resetKey]);
 
   const choose = (option: string) => {

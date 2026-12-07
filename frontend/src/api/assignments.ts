@@ -49,3 +49,7 @@ export function fetchInspectorCandidates(clientName: string): Promise<InspectorC
 export function assignInspector(clientName: string, username: string): Promise<InspectorAssignment> {
   return postJson(clientPath(clientName, 'inspectors'), { username });
 }
+
+export function revokeInspector(clientName: string, username: string): Promise<void> {
+  return deleteJson(`${clientPath(clientName, 'inspectors')}/${encodeURIComponent(username)}`);
+}

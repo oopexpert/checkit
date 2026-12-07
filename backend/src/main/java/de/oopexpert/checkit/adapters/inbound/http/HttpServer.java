@@ -134,6 +134,8 @@ public class HttpServer {
                 inspectorAssignmentController::candidates, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, InspectorAssignmentController.PATH, inspectorAssignmentController::assign,
                 RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, InspectorAssignmentController.PATH + "/{username}",
+                inspectorAssignmentController::revoke, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH, clientController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH + "/{name}", clientController::find, RouteRole.SESSION_REQUIRED);
@@ -146,6 +148,9 @@ public class HttpServer {
             if (ctx.path().startsWith(UserController.PATH + "/")) exceptionMapper.handleUserNotFound(ctx);
             else if (ctx.path().startsWith(MyClientsController.PATH + "/")) exceptionMapper.handleClientNotFound(ctx);
             else if (ctx.method().name().equals("DELETE") && isManagerRevokePath(ctx.path())) {
+                exceptionMapper.handleAssignmentNotFound(ctx);
+            }
+            else if (ctx.method().name().equals("DELETE") && isInspectorRevokePath(ctx.path())) {
                 exceptionMapper.handleAssignmentNotFound(ctx);
             }
             else if (isClientDetailPath(ctx.path())) {
@@ -171,6 +176,12 @@ public class HttpServer {
         String[] segments = path.split("/", -1);
         return segments.length == 6 && segments[1].equals("api") && segments[2].equals("clients")
                 && segments[4].equals("managers") && !segments[5].isBlank();
+    }
+
+    private static boolean isInspectorRevokePath(String path) {
+        String[] segments = path.split("/", -1);
+        return segments.length == 6 && segments[1].equals("api") && segments[2].equals("clients")
+                && segments[4].equals("inspectors") && !segments[5].isBlank();
     }
 
 }

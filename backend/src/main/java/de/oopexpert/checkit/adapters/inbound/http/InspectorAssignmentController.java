@@ -44,5 +44,11 @@ public class InspectorAssignmentController {
                 .result(json.write(Map.of("username", Username.normalize(request.username()))));
     }
 
+    public void revoke(Context context) {
+        ClientRef client = contexts.forManager(context.pathParam("client"));
+        inspectors.revokeInspector(client, context.pathParam("username"));
+        context.status(204);
+    }
+
     public record AssignInspectorRequest(String username) { }
 }

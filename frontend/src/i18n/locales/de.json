@@ -231,12 +231,18 @@
     "countNoun": "mit Prüfrecht",
     "assign": "Prüfer zuordnen",
     "assignPending": "Prüfer wird zugeordnet…",
+    "revoke": "Prüfer entziehen",
+    "revokeAccessible": "Prüfer entziehen: {{username}}",
+    "revokePending": "Prüfer wird entzogen…",
+    "revokeConfirmTitle": "Prüfer „{{username}}“ entziehen?",
+    "revokeConfirmDescription": "{{username}} kann {{client}} nicht mehr prüfen.",
     "role": "Prüfer",
     "managerRole": "Manager",
     "managerRoleHint": "Prüfrecht über die Rolle Manager",
     "back": "Zur Mandantenübersicht",
     "errors": {
-      "userSelectionUnavailable": "Die Benutzerauswahl ist derzeit nicht verfügbar. Bitte wenden Sie sich an den Administrator."
+      "userSelectionUnavailable": "Die Benutzerauswahl ist derzeit nicht verfügbar. Bitte wenden Sie sich an den Administrator.",
+      "inspectorViaManager": "{{username}} ist Manager dieses Mandanten und prüft bereits über diese Rolle."
     }
   },
   "managers": {

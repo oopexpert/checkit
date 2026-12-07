@@ -2,6 +2,7 @@ package de.oopexpert.checkit.adapters.outbound.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -14,6 +15,24 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 class LibraryClientAssignmentInMemoryContractTest extends LibraryClientAssignmentContractTest {
+    @Test
+    void managerRevokesExplicitInspectorRoleWithoutReaderAndCannotRevokeManagerRole() {
+        as("manager_a", () -> {
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.revokeInspector(1, "inspector"));
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
+                    assignments.revokeInspector(1, "inspector"));
+            assertThrows(de.oopexpert.checkit.domain.FieldConflictException.class,
+                    () -> assignments.revokeInspector(1, "manager_a"));
+            return null;
+        });
+        admin(() -> {
+            assertTrue(assignments.inspectRightHolders(1).contains("manager_a"));
+            assertFalse(currentSecurity().getPermission(currentSecurity().getUsers().stream()
+                    .filter(user -> user.name().equals("inspector")).findFirst().orElseThrow().subjectId(),
+                    roleAuthority("ROLE_INSPECTOR"), new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isPresent());
+        });
+    }
     @Test
     void serializesReaderReconciliationAcrossConcurrentAssignments() throws Exception {
         admin(() -> createTestUser("target_lock"));
