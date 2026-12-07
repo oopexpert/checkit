@@ -6,6 +6,7 @@ import { CategoryRename, type CategoryRenameDeps } from '../features/categories/
 import { FakeCategoryBackend } from './fakeCategoryBackend';
 import { CheckElementTypes, type CheckElementTypesDeps } from '../features/check-element-types/CheckElementTypesPage';
 import { CheckElementTypeCreate, type CheckElementTypeCreateDeps } from '../features/check-element-types/CheckElementTypeCreatePage';
+import { CheckElementTypeEdit, type CheckElementTypeEditDeps } from '../features/check-element-types/CheckElementTypeEditPage';
 
 export interface SandboxControl { backend: FakeCategoryBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
@@ -43,6 +44,15 @@ export const categoryRenameScenarios = [
   scenario('not-found', 'Mandant nicht gefunden'),
   scenario('forbidden', 'Prüfer'),
   scenario('server-error', '503', ({ backend }) => backend.setFailures({ rename: 503 })),
+];
+export const checkElementTypeEditScenarios = [
+  scenario('standard-edit', 'Standard', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
+  scenario('clear-unit', 'Einheit leeren', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
+  scenario('case-edit', 'Schreibweise ändern', ({ backend }) => backend.replaceCheckElementTypes(['Büro'])),
+  scenario('duplicate-edit', 'Duplikat', ({ backend }) => backend.replaceCheckElementTypes(['Fenster', 'Küche'])),
+  scenario('version-edit', 'VERSION_CONFLICT', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
+  scenario('type-not-found', 'Typ nicht gefunden'), scenario('not-found', 'Mandant nicht gefunden'), scenario('forbidden', 'Prüfer'),
+  scenario('unit-too-long-edit', 'Einheit zu lang', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
 ];
 
 function membership(s: Scenario): CategoryCreateDeps['membership'] {
@@ -93,5 +103,19 @@ export const registry: SandboxEntry[] = [
       create: (client, name, unit) => backend.createCheckElementType(client, name, unit), onCreated: (name) => control.go(`/my-clients/${encodeURIComponent(control.client)}/check-element-types`, { newlyCreated: name }),
       onCancel: () => control.go(`/my-clients/${encodeURIComponent(control.client)}/check-element-types`), useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <CheckElementTypeCreate deps={deps} />;
+  } },
+  { id: 'check-element-type-edit', title: 'Prüfmerkmaltyp ändern', scenarios: checkElementTypeEditScenarios, render: (s, control) => {
+    const backend = control.backend; const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'not-found' ? 'not-found' : 'manager';
+    const deps: CheckElementTypeEditDeps = { client: control.client, canonicalClient: control.client, membership, type: 'Fenster',
+      loadType: (client, type) => backend.getCheckElementType(client, s.id === 'type-not-found' ? 'missing' : type),
+      updateType: (client, type, value) => { if (s.id === 'duplicate-edit') return backend.updateCheckElementType(client, type, { ...value, name: 'Küche' });
+        if (s.id === 'version-edit') backend.changeCheckElementTypeBetweenRequests(type);
+        if (s.id === 'case-edit') return backend.updateCheckElementType(client, type, { ...value, name: 'FENSTER' });
+        if (s.id === 'unit-too-long-edit') return backend.updateCheckElementType(client, type, { ...value, unit: 'x'.repeat(21) });
+        if (s.id === 'clear-unit') return backend.updateCheckElementType(client, type, { ...value, unit: '' });
+        return backend.updateCheckElementType(client, type, value); },
+      onUpdated: (name) => { control.log(`Geändert: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/check-element-types`, { changed: name }); },
+      onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
+    return <CheckElementTypeEdit deps={deps} />;
   } },
 ];

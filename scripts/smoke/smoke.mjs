@@ -1040,6 +1040,50 @@ try {
     await waitExpression(`location.pathname === ${JSON.stringify(`/my-clients/${encodeURIComponent(managerClientName)}`)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(managerClientName)}`, 'Mandantenübersicht nach Typenbereich')
     return '320 px ohne horizontalen Seitenscroll; Mandanten-Rücklink'
   })
+  await step('US-2.20 Einheit ändern -> Geändert-Marker, persistiert nach Neuladen und Fokus', async () => {
+    await navigateDirect(`${baseUrl}${checkElementTypesPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && !!document.querySelector('tbody tr')`, 'Typenliste vor dem Aendern')
+    const editLink = `a[aria-label=${JSON.stringify(`Prüfmerkmaltyp ‚${checkElementTypeName}‘ ändern`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(editLink)})`, 'Ändern-Link des Prüfmerkmaltyps')
+    await click(`document.querySelector(${JSON.stringify(editLink)})`, 'Prüfmerkmaltyp ändern')
+    const editPath = `${checkElementTypesPath}/${encodeURIComponent(checkElementTypeName)}/edit`
+    await waitExpression(`location.pathname === ${JSON.stringify(editPath)} && !!document.querySelector('#check-element-type-unit')`, 'vorbelegtes Bearbeitungsformular')
+    await require(await evaluate(`document.querySelector('#check-element-type-unit').value === 'Stück'`), 'Vorhandene Einheit fehlt')
+    await fill('#check-element-type-unit', 'm²')
+    await click(`document.querySelector('button[type=submit]')`, 'Änderungen speichern')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && !!document.querySelector('tbody tr')`, 'Prüfmerkmaltypenliste nach Änderung')
+    const row = await evaluate(`[...document.querySelectorAll('tbody tr')].find((item) => item.innerText.toLowerCase().includes(${JSON.stringify(checkElementTypeName.toLowerCase())}))?.innerText ?? ''`)
+    await require(row.toLowerCase().includes(checkElementTypeName.toLowerCase()) && row.includes('Geändert') && row.includes('m²'), `Änderungsmarker oder Einheit fehlt: ${row}`)
+    await waitExpression(`document.activeElement?.matches('tbody td') && document.activeElement.textContent.toLowerCase().includes(${JSON.stringify(checkElementTypeName.toLowerCase())})`, 'Fokus auf geändertem Prüfmerkmaltyp')
+    await navigateDirect(`${baseUrl}${checkElementTypesPath}`)
+    await waitExpression(`[...document.querySelectorAll('tbody tr')].some((item) => item.innerText.toLowerCase().includes(${JSON.stringify(checkElementTypeName.toLowerCase())}) && item.innerText.includes('m²'))`, 'Einheit nach Neuladen gespeichert')
+    return `m² bleibt nach Neuladen; Fokus=${await focusDescription()}`
+  })
+  await step('US-2.20 Einheit leeren -> ohne Einheit; Duplikat und zu lange Einheit zeigen Feldfehler', async () => {
+    const editLink = `a[aria-label=${JSON.stringify(`Prüfmerkmaltyp ‚${checkElementTypeName}‘ ändern`)}]`
+    await click(`document.querySelector(${JSON.stringify(editLink)})`, 'Einheit erneut ändern')
+    await waitExpression(`!!document.querySelector('#check-element-type-unit')`, 'Einheitenformular')
+    await fill('#check-element-type-unit', '')
+    await click(`document.querySelector('button[type=submit]')`, 'Einheit leeren')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.innerText.toLowerCase().includes(${JSON.stringify(checkElementTypeName.toLowerCase())}) && row.querySelector('[aria-label="ohne Einheit"]'))`, 'Typ ohne Einheit in Liste')
+    await click(`document.querySelector(${JSON.stringify(editLink)})`, 'Bearbeitung für Duplikat öffnen')
+    await waitExpression(`!!document.querySelector('#check-element-type-name')`, 'Bearbeitungsformular für Duplikat')
+    await fill('#check-element-type-name', `Fläche ${clientSuffix}`)
+    await click(`document.querySelector('button[type=submit]')`, 'Duplikat speichern')
+    await waitExpression(`document.querySelector('#cet-name-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.'`, 'Duplikatfehler am Namensfeld')
+    await require(await evaluate(`document.activeElement === document.querySelector('#check-element-type-name')`), 'Fokus nach Duplikatfehler fehlt')
+    await fill('#check-element-type-name', checkElementTypeName)
+    await fill('#check-element-type-unit', 'x'.repeat(21))
+    await click(`document.querySelector('button[type=submit]')`, 'Zu lange Einheit speichern')
+    await waitExpression(`document.querySelector('#cet-unit-error')?.textContent.trim() === 'Die Einheit darf höchstens 20 Zeichen lang sein.'`, 'Einheitsfehler am Feld')
+    await require(await evaluate(`document.activeElement === document.querySelector('#check-element-type-unit')`), 'Fokus nach Einheitsfehler fehlt')
+    await fill('#check-element-type-unit', 'm²')
+    await clickText('a', 'Abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Verwerfungsdialog für Prüfmerkmaltyp')
+    await clickText('dialog[open] button', 'Eingaben verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && !document.querySelector('dialog[open]')`, 'Liste nach Verwerfen')
+    return 'Einheit leer, Duplikat und Einheit >20 mit Feldfehler; Abbrechen fragt nach'
+  })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {

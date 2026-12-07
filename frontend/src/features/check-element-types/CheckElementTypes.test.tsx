@@ -40,4 +40,14 @@ describe('CheckElementTypes', () => {
     await waitFor(() => expect(router.state.location.state).toBeNull());
     expect(screen.getByRole('cell', { name: 'Ähre Neu angelegt' })).toBeInTheDocument();
   });
+  it('renders edit link and retains changed marker after router state is cleared', async () => {
+    const backend = new FakeCategoryBackend(); backend.replaceCheckElementTypes(['Ähre']);
+    const router = createMemoryRouter([{ path: '*', element: <CheckElementTypes deps={{ client: 'Demo', canonicalClient: 'Demo', membership: 'manager',
+      load: (client) => backend.listCheckElementTypes(client), initialMarker: 'Ähre', markerKind: 'changed', clearMarker: () => { router.navigate('.', { replace: true, state: null }); } }} /> }],
+      { initialEntries: [{ pathname: '/my-clients/Demo/check-element-types', state: { changed: 'Ähre' } }] });
+    renderWithI18n(<RouterProvider router={router} />);
+    expect(await screen.findByRole('link', { name: 'Prüfmerkmaltyp ‚Ähre‘ ändern' })).toHaveAttribute('href', '/my-clients/Demo/check-element-types/%C3%84hre/edit');
+    const marker = await screen.findByRole('cell', { name: 'Ähre Geändert' }); await waitFor(() => expect(marker).toHaveFocus());
+    await waitFor(() => expect(router.state.location.state).toBeNull()); expect(screen.getByRole('cell', { name: 'Ähre Geändert' })).toBeInTheDocument();
+  });
 });

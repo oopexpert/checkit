@@ -25,7 +25,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** PostgreSQL belegt Unique-/FK-Constraints, Rennen, Stempel sowie Tabellen- und Mandantenisolation. */
+/** PostgreSQL belegt Unique-/FK-Constraints, Rennen, Stempel sowie Tabellen- und Mandantenisolation; das Integrationrisiko ist atomare Versionierung mit Race/Unique in PostgreSQL. */
 @Tag("integration")
 class CategoryRepositoryIT {
     private static TestDatabase database;
@@ -119,7 +119,7 @@ class CategoryRepositoryIT {
         }
     }
 
-    @Test void checkElementTypesEnforceSchemaUniquenessUnitBoundsAndClientScopedReads() throws SQLException {
+    @Test void checkElementTypesEnforceSchemaUniquenessUnitBoundsAndClientScopedReads() throws Exception {
         var typeRepository = new JdbcCheckElementTypeRepository(new DataSourcePort() { @Override public javax.sql.DataSource dataSource() { return pool; } });
         long first = createClient("cet-constraint-one"); long second = createClient("cet-constraint-two");
         var name = CheckElementTypeName.from("Fenster");
@@ -132,14 +132,37 @@ class CategoryRepositoryIT {
         assertTrue(typeRepository.findByNameKey(third, name.key()).isEmpty());
         assertEquals(1, typeRepository.findAllByClient(first).size());
         assertEquals(created, typeRepository.findByNameKey(first, name.key()).orElseThrow());
+        var changed = typeRepository.update(first, created.id(), name, "m²", "cet_update_actor", created.version());
+        assertEquals(1, changed.version()); assertEquals("m²", changed.unit());
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT updated_at, updated_by FROM check_element_type WHERE id = ?")) {
+            statement.setLong(1, created.id()); try (var row = statement.executeQuery()) {
+                assertTrue(row.next()); assertNotNull(row.getTimestamp("updated_at")); assertEquals("cet_update_actor", row.getString("updated_by"));
+            }
+        }
+        var cleared = typeRepository.update(first, created.id(), name, null, "cet_clear_actor", changed.version());
+        assertEquals(2, cleared.version()); assertEquals(null, cleared.unit());
+        assertEquals(cleared, typeRepository.findById(first, created.id()).orElseThrow());
+        var competing = typeRepository.create(first, CheckElementTypeName.from("Race"), null, "cet_race_actor");
+        AtomicInteger updated = new AtomicInteger(); AtomicInteger stale = new AtomicInteger(); CountDownLatch updateStart = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> tryTypeUpdate(typeRepository, first, competing.id(), "Race One", competing.version(), updateStart, updated, stale));
+            var two = executor.submit(() -> tryTypeUpdate(typeRepository, first, competing.id(), "Race Two", competing.version(), updateStart, updated, stale));
+            updateStart.countDown(); one.get(); two.get();
+        }
+        assertEquals(1, updated.get()); assertEquals(1, stale.get());
+        var winnerType = typeRepository.findById(first, competing.id()).orElseThrow();
+        var occupied = typeRepository.create(first, CheckElementTypeName.from("Occupied Type"), null, "cet_actor");
+        assertThrows(CheckElementTypeAlreadyExistsException.class, () -> typeRepository.update(first, winnerType.id(), occupied.name(), null, "cet_actor", winnerType.version()));
+        assertThrows(de.oopexpert.checkit.domain.NotFoundException.class, () -> typeRepository.update(first, Long.MAX_VALUE, CheckElementTypeName.from("Missing"), null, "actor", 0));
         assertEquals("23514", sqlState(() -> insertInvalidUnit(schemaId(first))));
         try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
                 var statement = connection.prepareStatement("SELECT created_at, updated_at, created_by, updated_by, version FROM check_element_type WHERE id = ?")) {
             statement.setLong(1, created.id());
             try (var row = statement.executeQuery()) {
                 assertTrue(row.next()); assertNotNull(row.getTimestamp("created_at")); assertNotNull(row.getTimestamp("updated_at"));
-                assertEquals("cet_actor", row.getString("created_by")); assertEquals("cet_actor", row.getString("updated_by"));
-                assertEquals(0, row.getLong("version"));
+                assertEquals("cet_actor", row.getString("created_by")); assertEquals("cet_clear_actor", row.getString("updated_by"));
+                assertEquals(2, row.getLong("version"));
             }
         }
     }
@@ -216,6 +239,14 @@ class CategoryRepositoryIT {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted);
         }
+    }
+
+    private static void tryTypeUpdate(JdbcCheckElementTypeRepository repository, long client, long id, String name, long version,
+            CountDownLatch start, AtomicInteger updated, AtomicInteger stale) {
+        try {
+            start.await(); repository.update(client, id, CheckElementTypeName.from(name), null, "cet_race_actor", version); updated.incrementAndGet();
+        } catch (de.oopexpert.checkit.domain.VersionConflictException conflict) { stale.incrementAndGet(); }
+        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
     }
 
     @FunctionalInterface private interface SqlAction { void run() throws SQLException; }

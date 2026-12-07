@@ -137,6 +137,11 @@ body {
 .category-context { margin: 0 0 var(--space-2); color: var(--color-text-muted); }
 .categories-results { min-height: calc(var(--row-height) * 2); }
 .categories-table { min-width: 0; }
+.check-element-types-table { min-width: 20rem; }
+.check-element-types-table th:first-child, .check-element-types-table td:first-child { width: auto; }
+.check-element-types-table th:nth-child(2), .check-element-types-table td:nth-child(2) { min-width: 5rem; }
+.check-element-types-table th:last-child, .check-element-types-table td:last-child { min-width: 5rem; }
+.check-element-types-table a { display: inline-flex; min-height: var(--target-size); align-items: center; }
 .assignment-panel { display: grid; gap: var(--space-4); }
 .assignment-panel .user-form { gap: var(--space-4); }
 .assignment-list { margin: 0; padding: 0; list-style: none; }

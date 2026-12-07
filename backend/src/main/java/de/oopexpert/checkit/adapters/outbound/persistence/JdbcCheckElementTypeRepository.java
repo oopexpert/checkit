@@ -5,6 +5,8 @@ import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.CheckElementType;
 import de.oopexpert.checkit.domain.CheckElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -50,6 +52,31 @@ public class JdbcCheckElementTypeRepository extends CheckElementTypeRepositoryPo
             statement.setLong(1, clientId); statement.setString(2, nameKey);
             try (var row = statement.executeQuery()) { return row.next() ? Optional.of(map(row)) : Optional.empty(); }
         } catch (SQLException failure) { throw persistenceFailure(failure); }
+    }
+
+    @Override public Optional<CheckElementType> findById(long clientId, long typeId) {
+        String sql = "SELECT c.id, c.name, c.name_key, c.unit, c.version FROM check_element_type c "
+                + "JOIN check_schema s ON s.id = c.check_schema_id WHERE s.client_id = ? AND c.id = ?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId); statement.setLong(2, typeId);
+            try (var row = statement.executeQuery()) { return row.next() ? Optional.of(map(row)) : Optional.empty(); }
+        } catch (SQLException failure) { throw persistenceFailure(failure); }
+    }
+
+    @Override public CheckElementType update(long clientId, long typeId, CheckElementTypeName name, String unit, String actor, long version) {
+        String sql = "UPDATE check_element_type c SET name = ?, name_key = ?, unit = ?, updated_by = ?, updated_at = now(), version = c.version + 1 "
+                + "FROM check_schema s WHERE c.check_schema_id = s.id AND s.client_id = ? AND c.id = ? AND c.version = ? "
+                + "RETURNING c.id, c.name, c.name_key, c.unit, c.version";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name.value()); statement.setString(2, name.key()); statement.setString(3, unit);
+            statement.setString(4, actor); statement.setLong(5, clientId); statement.setLong(6, typeId); statement.setLong(7, version);
+            try (var row = statement.executeQuery()) { if (row.next()) return map(row); }
+            if (findById(clientId, typeId).isEmpty()) throw new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND");
+            throw new VersionConflictException();
+        } catch (SQLException failure) {
+            if ("23505".equals(failure.getSQLState())) throw new CheckElementTypeAlreadyExistsException();
+            throw persistenceFailure(failure);
+        }
     }
 
     private static CheckElementType map(java.sql.ResultSet row) throws SQLException {

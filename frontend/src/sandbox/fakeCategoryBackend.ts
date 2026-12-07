@@ -4,14 +4,14 @@ import type { CategorySummary } from '../api/categories';
 export class FakeCategoryBackend {
   private categories: CategorySummary[];
   private checkElementTypes: { name: string; unit: string | null; version: number }[] = [];
-  private failures: { list?: number; create?: number; get?: number; rename?: number } = {};
+  private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number } = {};
   delayMs = 0;
 
   constructor(names: string[] = []) {
     this.categories = names.map((name, version) => ({ name, version }));
   }
 
-  setFailures(failures: { list?: number; create?: number; get?: number; rename?: number }): void { this.failures = { ...failures }; }
+  setFailures(failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number }): void { this.failures = { ...failures }; }
   replace(names: string[]): void { this.categories = names.map((name, version) => ({ name, version })); }
   replaceCheckElementTypes(names: string[], unit: string | null = null): void {
     this.checkElementTypes = names.map((name) => ({ name, unit, version: 0 }));
@@ -33,6 +33,35 @@ export class FakeCategoryBackend {
     if (this.checkElementTypes.some((entry) => key(entry.name) === key(name)))
       throw new ApiError(409, 'CHECK_ELEMENT_TYPE_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
     const created = { name, unit, version: 0 }; this.checkElementTypes.push(created); return created;
+  }
+  async getCheckElementType(_client: string, type: string) {
+    await this.wait();
+    if (this.failures.get) throw new ApiError(this.failures.get, this.failures.get === 404 ? 'CHECK_ELEMENT_TYPE_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
+    const found = this.checkElementTypes.find((entry) => this.key(entry.name) === this.key(type));
+    if (!found) throw new ApiError(404, 'CHECK_ELEMENT_TYPE_NOT_FOUND');
+    return { ...found };
+  }
+  async updateCheckElementType(_client: string, type: string, input: { name: string; unit: string | null; version: number }) {
+    await this.wait();
+    if (this.failures.updateType) throw new ApiError(this.failures.updateType, 'SERVICE_UNAVAILABLE');
+    const index = this.checkElementTypes.findIndex((entry) => this.key(entry.name) === this.key(type));
+    if (index < 0) throw new ApiError(404, 'CHECK_ELEMENT_TYPE_NOT_FOUND');
+    const current = this.checkElementTypes[index]; const name = input.name.trim().normalize('NFC');
+    const unitValue = input.unit?.trim() || null;
+    const fail = (field: string, code: string) => { throw new ApiError(422, 'VALIDATION_FAILED', [{ field, code }], 'sandbox-request'); };
+    if (!name) fail('name', 'NAME_REQUIRED'); if ([...name].length > 100) fail('name', 'NAME_TOO_LONG');
+    if (/[\/\\\p{Cc}]/u.test(name)) fail('name', 'NAME_INVALID'); if (['new', '.', '..'].includes(name.toLowerCase())) fail('name', 'NAME_RESERVED');
+    if (unitValue && [...unitValue].length > 20) fail('unit', 'UNIT_TOO_LONG');
+    if (this.checkElementTypes.some((entry, other) => other !== index && this.key(entry.name) === this.key(name)))
+      throw new ApiError(409, 'CHECK_ELEMENT_TYPE_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
+    if (current.version !== input.version) throw new ApiError(409, 'VERSION_CONFLICT');
+    if (current.name === name && current.unit === unitValue) return { ...current };
+    const updated = { name, unit: unitValue, version: current.version + 1 };
+    this.checkElementTypes[index] = updated; return { ...updated };
+  }
+  changeCheckElementTypeBetweenRequests(type: string): void {
+    const index = this.checkElementTypes.findIndex((entry) => this.key(entry.name) === this.key(type));
+    if (index >= 0) this.checkElementTypes[index] = { ...this.checkElementTypes[index], version: this.checkElementTypes[index].version + 1 };
   }
 
   async list(client: string) {

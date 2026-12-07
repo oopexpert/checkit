@@ -104,6 +104,8 @@ public class ExceptionMapper {
 
     public void handleCategoryNotFound(Context ctx) { respond(ctx, 404, "CATEGORY_NOT_FOUND"); }
 
+    public void handleCheckElementTypeNotFound(Context ctx) { respond(ctx, 404, "CHECK_ELEMENT_TYPE_NOT_FOUND"); }
+
     public void handleAssignmentNotFound(Context ctx) {
         respond(ctx, 404, "ASSIGNMENT_NOT_FOUND");
     }

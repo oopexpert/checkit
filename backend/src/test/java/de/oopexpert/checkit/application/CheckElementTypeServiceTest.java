@@ -40,4 +40,17 @@ class CheckElementTypeServiceTest {
         service.create(FIRST, "Büro", null); service.create(FIRST, "Ähre", null);
         assertEquals(List.of("Ähre", "Büro"), service.list(FIRST).stream().map(CheckElementTypeService.CheckElementTypeView::name).toList());
     }
+    @Test void updatesNameAndUnitAndRejectsOtherNameButAllowsOwnCaseAndNoOp() {
+        var fake = new de.oopexpert.checkit.FakeCheckElementTypeRepository();
+        AuthenticationPort auth = new AuthenticationPort() { @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); } };
+        var service = new CheckElementTypeService(fake, auth);
+        var created = service.create(FIRST, "Büro", "Stück"); service.create(FIRST, "Küche", null);
+        var changed = service.update(FIRST, "BÜRO", "BÜRO", "m²", created.version());
+        assertEquals("BÜRO", changed.name()); assertEquals("m²", changed.unit()); assertEquals(1, changed.version());
+        assertEquals(1, service.update(FIRST, "Büro", "BÜRO", "m²", 1).version());
+        assertEquals(null, service.update(FIRST, "BÜRO", "BÜRO", "  ", 1).unit());
+        assertThrows(CheckElementTypeAlreadyExistsException.class, () -> service.update(FIRST, "BÜRO", "Küche", null, 2));
+        assertThrows(VersionConflictException.class, () -> service.update(FIRST, "BÜRO", "Neu", null, 0));
+        assertEquals("CHECK_ELEMENT_TYPE_NOT_FOUND", assertThrows(NotFoundException.class, () -> service.find(FIRST, "alt")).code());
+    }
 }

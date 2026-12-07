@@ -24,6 +24,7 @@ import { CategoryCreatePage } from './features/categories/CategoryCreatePage';
 import { CategoryRenamePage } from './features/categories/CategoryRenamePage';
 import { CheckElementTypesPage } from './features/check-element-types/CheckElementTypesPage';
 import { CheckElementTypeCreatePage } from './features/check-element-types/CheckElementTypeCreatePage';
+import { CheckElementTypeEditPage } from './features/check-element-types/CheckElementTypeEditPage';
 
 function AuthenticatedLayout() {
   return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
@@ -82,6 +83,7 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
         { path: 'my-clients/:client/categories/new', element: <CategoryCreatePage /> },
         { path: 'my-clients/:client/check-element-types', element: <CheckElementTypesPage /> },
         { path: 'my-clients/:client/check-element-types/new', element: <CheckElementTypeCreatePage /> },
+        { path: 'my-clients/:client/check-element-types/:type/edit', element: <CheckElementTypeEditPage /> },
         { path: 'my-clients/:client/categories/:category/rename', element: <CategoryRenamePage /> },
       ],
     },

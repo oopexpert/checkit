@@ -3,6 +3,8 @@ package de.oopexpert.checkit;
 import de.oopexpert.checkit.domain.CheckElementType;
 import de.oopexpert.checkit.domain.CheckElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,5 +32,18 @@ public class FakeCheckElementTypeRepository extends CheckElementTypeRepositoryPo
     @Override public List<CheckElementType> findAllByClient(long clientId) { return List.copyOf(values.getOrDefault(clientId, List.of())); }
     @Override public Optional<CheckElementType> findByNameKey(long clientId, String nameKey) {
         return findAllByClient(clientId).stream().filter(value -> value.name().key().equals(nameKey)).findFirst();
+    }
+    @Override public Optional<CheckElementType> findById(long clientId, long typeId) {
+        return findAllByClient(clientId).stream().filter(value -> value.id() == typeId).findFirst();
+    }
+    @Override public CheckElementType update(long clientId, long typeId, CheckElementTypeName name, String unit, String actor, long version) {
+        lastActor = actor;
+        if (nextFailure != null) { RuntimeException failure = nextFailure; nextFailure = null; throw failure; }
+        var current = findById(clientId, typeId).orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND"));
+        if (current.version() != version) throw new VersionConflictException();
+        if (findByNameKey(clientId, name.key()).filter(other -> other.id() != typeId).isPresent()) throw new CheckElementTypeAlreadyExistsException();
+        var updated = new CheckElementType(typeId, name, unit, version + 1);
+        values.get(clientId).replaceAll(value -> value.id() == typeId ? updated : value);
+        return updated;
     }
 }

@@ -6,8 +6,10 @@ import de.oopexpert.checkit.domain.CheckElementType;
 import de.oopexpert.checkit.domain.CheckElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckElementTypeName;
 import de.oopexpert.checkit.domain.ClientRef;
+import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +33,31 @@ public class CheckElementTypeService {
             throw new ValidationException(List.of(new FieldError("unit", "UNIT_TOO_LONG", Map.of("max", 20))));
         if (repository.findByNameKey(client.id(), name.key()).isPresent()) throw new CheckElementTypeAlreadyExistsException();
         return view(repository.create(client.id(), name, unit, authentication.currentUser().username()));
+    }
+    public CheckElementTypeView find(ClientRef client, String pathName) {
+        return repository.findByNameKey(client.id(), CheckElementTypeName.lookupKey(pathName))
+                .map(CheckElementTypeService::view).orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND"));
+    }
+    public CheckElementTypeView update(ClientRef client, String pathName, String rawName, String rawUnit, long version) {
+        CheckElementTypeName name = CheckElementTypeName.from(rawName);
+        String unit = normalizeUnit(rawUnit);
+        validateUnit(unit);
+        CheckElementType current = repository.findByNameKey(client.id(), CheckElementTypeName.lookupKey(pathName))
+                .orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND"));
+        if (current.version() != version) throw new VersionConflictException();
+        repository.findByNameKey(client.id(), name.key()).filter(other -> other.id() != current.id())
+                .ifPresent(other -> { throw new CheckElementTypeAlreadyExistsException(); });
+        if (current.name().value().equals(name.value()) && java.util.Objects.equals(current.unit(), unit)) return view(current);
+        return view(repository.update(client.id(), current.id(), name, unit, authentication.currentUser().username(), version));
+    }
+    private static String normalizeUnit(String rawUnit) {
+        if (rawUnit == null) return null;
+        String unit = rawUnit.strip();
+        return unit.codePoints().allMatch(codePoint -> Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint)) ? null : unit;
+    }
+    private static void validateUnit(String unit) {
+        if (unit != null && unit.codePointCount(0, unit.length()) > 20)
+            throw new ValidationException(List.of(new FieldError("unit", "UNIT_TOO_LONG", Map.of("max", 20))));
     }
     private static CheckElementTypeView view(CheckElementType value) { return new CheckElementTypeView(value.name().value(), value.unit(), value.version()); }
     public record CheckElementTypeView(String name, String unit, long version) { }

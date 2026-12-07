@@ -30,5 +30,16 @@ public class CheckElementTypeController {
         context.status(201).header("Location", "/api/clients/" + encodedClient + "/check-element-types/" + encodedName)
                 .contentType("application/json; charset=utf-8").result(json.write(created));
     }
+    public void find(Context context) {
+        var client = contexts.forManager(context.pathParam("client"));
+        context.contentType("application/json; charset=utf-8").result(json.write(types.find(client, context.pathParam("type"))));
+    }
+    public void update(Context context) {
+        var client = contexts.forManager(context.pathParam("client"));
+        UpdateRequest request = json.read(context, UpdateRequest.class);
+        context.contentType("application/json; charset=utf-8")
+                .result(json.write(types.update(client, context.pathParam("type"), request.name(), request.unit(), request.version())));
+    }
     public record CreateRequest(String name, String unit) { }
+    public record UpdateRequest(String name, String unit, long version) { }
 }

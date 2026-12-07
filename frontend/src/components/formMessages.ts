@@ -31,6 +31,7 @@ const apiMessageKeys: Record<string, string> = {
   CHECK_ELEMENT_TYPE_ALREADY_EXISTS: 'checkElementTypes.errors.nameTaken',
   CLIENT_NOT_FOUND: 'clients.notFound',
   CATEGORY_NOT_FOUND: 'categories.notFound',
+  CHECK_ELEMENT_TYPE_NOT_FOUND: 'checkElementTypes.notFound',
   VERSION_CONFLICT: 'clients.versionConflict',
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
   ASSIGNMENT_INCOMPLETE: 'assignment.errors.incomplete',

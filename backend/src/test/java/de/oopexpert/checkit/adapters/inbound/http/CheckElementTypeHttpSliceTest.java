@@ -26,6 +26,7 @@ class CheckElementTypeHttpSliceTest {
     }
     @Test void accessIsCheckedBeforeBodyAndForeignClientIsHidden() {
         var admin = login("security_admin"); assertEquals(403, admin.get(base).statusCode()); assertEquals(403, admin.post(base, "bad").statusCode());
+        assertEquals(403, admin.put(base + "/missing", "not-json").statusCode());
         app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
         assertEquals(403, login("inspector").post(base, "not-json").statusCode());
         app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
@@ -53,6 +54,21 @@ class CheckElementTypeHttpSliceTest {
         assertProblem(manager.post(base, "{\"name\":\"BÜRO\"}"), 409, "CHECK_ELEMENT_TYPE_ALREADY_EXISTS");
         assertTrue(manager.post(base, "{\"name\":\"Ohne Einheit\",\"unit\":\"  \"}").body().contains("\"unit\":null"));
         assertFalse(manager.get(base).body().contains("\"id\""));
+    }
+    @Test void readsAndUpdatesTypeWithVersionAndStableNotFound() {
+        var manager = login("manager");
+        manager.post(base, "{\"name\":\"Fenster\",\"unit\":\"Stück\"}");
+        String item = base + "/Fenster";
+        assertTrue(manager.get(item).body().contains("\"version\":0"));
+        var updated = manager.put(item, "{\"name\":\"Fenster neu\",\"unit\":\"m²\",\"version\":0}");
+        assertEquals(200, updated.statusCode(), updated.body()); assertTrue(updated.body().contains("\"unit\":\"m²\"") && updated.body().contains("\"version\":1"));
+        assertTrue(manager.get(base + "/Fenster%20neu").body().contains("\"unit\":\"m²\""));
+        assertProblem(manager.put(base + "/Fenster%20neu", "{\"name\":\"Fenster neu\",\"unit\":null,\"version\":0}"), 409, "VERSION_CONFLICT");
+        assertProblem(manager.get(item), 404, "CHECK_ELEMENT_TYPE_NOT_FOUND");
+        assertProblem(manager.put(base + "/Missing", "{\"name\":\"Missing\",\"unit\":null,\"version\":0}"), 404, "CHECK_ELEMENT_TYPE_NOT_FOUND");
+        var cleared = manager.put(base + "/Fenster%20neu", "{\"name\":\"Fenster neu\",\"unit\":\"\",\"version\":1}");
+        assertEquals(200, cleared.statusCode(), cleared.body());
+        assertTrue(manager.get(base + "/Fenster%20neu").body().contains("\"unit\":null"));
     }
     private static String quote(String value) { return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
     private static SliceHttpClient login(String name) { var client = new SliceHttpClient(app.httpPort()); assertEquals(200, client.login(name).statusCode()); return client; }

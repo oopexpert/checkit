@@ -1,6 +1,6 @@
 # US-2.20: Prüfmerkmaltyp ändern (Name und Einheit)
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema
 - **Priorität:** Should – Korrektur von Name und Einheit ohne Löschen und neu Zuordnen.
 - **Abhängigkeiten:** US-2.19
@@ -30,17 +30,21 @@ Als Manager möchte ich Name und Einheit eines Prüfmerkmaltyps ändern, damit i
 
 ## Prüfung
 
-| Kriterium | Test (Name) | Ergebnis |
-|---|---|---|
-| S-AUTH, S-CSRF, S-SITZUNGSABLAUF | `CheckElementTypeApiIT.updateRequiresManagerCsrfAndSession`; Rauchtest | |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | `CheckElementTypeEditDialog.test › eine Anfrage, Banner bei 503, Fokus nach Fehler`; Rauchtest | |
-| S-FOKUS-SEITENWECHSEL, S-I18N, S-A11Y | `CheckElementTypeEditDialog.test › Fokus auf Eintrag, axe`; `i18n.test`; Rauchtest: Tastatur | |
-| S-DOPPELTER-NAME | `CheckElementTypeServiceTest.renameConflictsOnlyWithOtherType`; `CheckElementTypeEditDialog.test › Duplikatfehler` | |
-| S-NICHT-MEHR-VORHANDEN | `CheckElementTypeApiIT.updateMissingTypeReturns404`; `CheckElementTypeEditDialog.test › Dialog bleibt offen mit Meldung` | |
-| AC1, AC3 | `CheckElementTypeServiceTest.updatesNameAndUnit`; `CheckElementTypeEditDialog.test › Ändern, Abbrechen, Rückfrage` | |
-| AC2 | `CheckElementTypeApiIT.unitChangeIsPersistedAndReturnedAfterReload` (ändern, leeren, neu lesen); Rauchtest: Einheit ändern, Seite neu laden | |
-| AC4, AC5 | `CheckElementTypeServiceTest.staleVersionIsRejected`; `CheckElementTypePage.test › Versionskonflikt, neue Adresse` | |
+Ebenen nach `AGENTS.md`. Größe `klein`: ein Entwicklerauftrag, kein Review (Musterwiederholung von US-2.18). **T3:** keine neue SQL-Art außer dem Neuen: Einheit per `UPDATE` auf `NULL` setzen und lesen (Altsystemfehler). Dafür die vorhandene Methode für `check_element_type` in `CategoryRepositoryIT` erweitern (Rename mit `version`, Einheit ändern, Einheit leeren, Race gleiche `version`); keine neue Klasse. Seite zuerst in der Sandbox (Regel (d)); Verdrahtungstest mit Router-State (Lehre US-2.18).
 
+Backend Unit/Slice 241 Tests (1 begründeter Skip, voller Lauf ohne Docker inklusive Server-Tests), `CategoryRepositoryIT` 4/4 (5,4 s, Docker); Frontend 364 Tests in 40 Dateien, Typecheck und Build grün; Rauchtest 70/70 gegen frischen Stack. Kein Review (Größe `klein`), keine Gegenprobe. Die Seite wurde in der Sandbox-Struktur entwickelt (Registry, Fake, `deps`), der Server selbst wurde in diesem Auftrag nicht gestartet.
+
+| Kriterium | Ebene | Test (Name) | Ergebnis |
+|---|---|---|---|
+| S-AUTH, S-CSRF | T2 | `CheckElementTypeHttpSliceTest.readsAndUpdatesTypeWithVersionAndStableNotFound` (GET/PUT: 401, 403, fremd == fehlend, CSRF), `…accessIsCheckedBeforeBodyAndForeignClientIsHidden`; `RouteInventoryTest` | ✔ |
+| S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend) | `CheckElementTypeEdit.test › keeps form values and focuses mapped field errors`, `… updates unit and name, clears the unit and navigates to the changed marker` | ✔ |
+| S-FOKUS-SEITENWECHSEL, S-I18N, S-A11Y | T1 (Frontend), T4 | `CheckElementTypes.test › renders edit link and retains changed marker after router state is cleared`; axe in `sandbox/registry.test`; `i18n.test`; Rauchtest US-2.20 | ✔ |
+| S-DOPPELTER-NAME | T1, T2, T1 (Frontend), T4 | `CheckElementTypeServiceTest.updatesNameAndUnitAndRejectsOtherNameButAllowsOwnCaseAndNoOp`; `CheckElementTypeHttpSliceTest` (409 `NAME_TAKEN`); `CheckElementTypeEdit.test › keeps form values …`; Rauchtest „Duplikat“ | ✔ |
+| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `CheckElementTypeHttpSliceTest.readsAndUpdatesTypeWithVersionAndStableNotFound` (404 `CHECK_ELEMENT_TYPE_NOT_FOUND`, alte Adresse); `CheckElementTypeEdit.test › does not load for inspectors and reports removed types with list link` | ✔ |
+| AC1, AC3 | T1, T1 (Frontend), T4 | `CheckElementTypeServiceTest.updatesNameAndUnitAndRejectsOtherNameButAllowsOwnCaseAndNoOp`; `CheckElementTypeEdit.test › updates unit and name, …`; Rauchtest „Einheit ändern“ | ✔ |
+| AC2 | T2, T3, T1 (Frontend), T4 | `CheckElementTypeHttpSliceTest` (Einheit ändern, leeren, neu lesen); `CategoryRepositoryIT.checkElementTypesEnforceSchemaUniquenessUnitBoundsAndClientScopedReads` (Einheit `NULL` per `UPDATE` gesetzt und gelesen, `version` 2); Rauchtest „persistiert nach Neuladen“, „Einheit leeren -> ohne Einheit“ | ✔ |
+| AC4, AC5 | T2, T3, T1 (Frontend) | `CheckElementTypeHttpSliceTest` (409 `VERSION_CONFLICT`, alte Adresse 404); `CategoryRepositoryIT` (Race gleiche `version`: genau einer gewinnt); `CheckElementTypeEdit.test › shows version conflict without discarding input and reloads current data`; `CheckElementTypes.test` (Marker „Geändert“ nach dem Löschen des Router-States) | ✔ |
 ## Annahmen und offene Fragen
 
 - Altsystem: Ein leerer `updateEinheit` blieb wirkungslos; das Verhalten wird bewusst nicht übernommen, AC2 ist der Gegentest.
@@ -51,10 +55,22 @@ Als Manager möchte ich Name und Einheit eines Prüfmerkmaltyps ändern, damit i
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 16:00 | Aus Story-Schnitt E2 |
+| In Progress (**Beginn**) | 2026-12-07 22:24 | Prüftabelle auf Ebenen (R2); eigene Adresse `/my-clients/:client/check-element-types/:type/edit`, API `GET/PUT /api/clients/{client}/check-element-types/{type}` |
+| Done (**Commit**) | siehe `git log` | kein Review (klein); Auftrag durch Nutzungslimit des Anbieters unterbrochen, Rest durch den Orchestrator |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit / Zeilen / Eigene AC / Standardkriterien | – |
-| Agentenübergaben / im Browser gefundene Mängel | – |
+| Zeit bis Commit | Beginn 22:24; ein Entwicklerauftrag lief ca. 10 min und wurde vom Nutzungslimit des Anbieters beendet (Arbeit größtenteils fertig, kein Bericht); danach Orchestrator: Frontend-Korrekturen (ungenutzter Sprachschlüssel, feste Spaltenbreite), IT-Erwartung, Rauchtest-Skript (Navigation zur Liste), Gesamtläufe |
+| Zeilen der Story-Datei | ca. 65 |
+| Eigene AC | 5 |
+| Standardkriterien | 10 |
+| Agentenübergaben | 1 (unterbrochen) plus Korrekturen durch den Orchestrator |
+| Im Browser gefundene Mängel | 0 Anwendungsmängel; 1 Skriptfehler (Abschnitt setzte die Typenliste voraus, Browser stand auf der Mandantenübersicht) |
+| Laufzahlen Orchestrator | Maven 3 (IT 2, Suite 1), npm 3, Rauchtest 3 (1 vor Skriptkorrektur) |
+
+## Backlog
+
+- Instabile Frontend-Tests unter Last: In einem vollen Lauf war `ClientOverviewPage.test › zeigt den kanonischen Namen, Rolle, …` rot (einzeln und im Wiederholungslauf grün); bereits zuvor trat dasselbe bei `CategoryCreatePage.test` auf. Gemeinsames Muster (erste Tests einer Datei unter Last, vermutlich Standardzeitlimit von 5 s oder Asynchronität): bei der nächsten Wiederholung systematisch untersuchen.
+- Der Entwickler-Auftrag hinterließ einen laufenden Stack; Aufträge sollen `docker compose down` in `finally` ausführen.

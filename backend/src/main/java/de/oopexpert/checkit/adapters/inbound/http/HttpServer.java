@@ -151,6 +151,8 @@ public class HttpServer {
         apiAccess.put(config.routes, CategoryController.PATH + "/{category}", categoryController::rename, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckElementTypeController.PATH, checkElementTypeController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CheckElementTypeController.PATH, checkElementTypeController::create, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, CheckElementTypeController.PATH + "/{type}", checkElementTypeController::find, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckElementTypeController.PATH + "/{type}", checkElementTypeController::update, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH, myClientsController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH + "/{client}", myClientsController::find,
                 RouteRole.SESSION_REQUIRED);
@@ -171,7 +173,8 @@ public class HttpServer {
                 exceptionMapper.handleCategoryNotFound(ctx);
             }
             else if (isCheckElementTypePath(ctx.path())) {
-                exceptionMapper.handleStatus(ctx, 404);
+                if (ctx.path().split("/", -1).length == 6) exceptionMapper.handleCheckElementTypeNotFound(ctx);
+                else exceptionMapper.handleStatus(ctx, 404);
             }
             else {
                 exceptionMapper.handleStatus(ctx, 404);

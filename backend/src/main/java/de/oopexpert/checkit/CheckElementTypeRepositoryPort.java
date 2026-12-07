@@ -12,4 +12,6 @@ public class CheckElementTypeRepositoryPort {
     public CheckElementType create(long clientId, CheckElementTypeName name, String unit, String actor) { throw new UnsupportedOperationException(); }
     public List<CheckElementType> findAllByClient(long clientId) { throw new UnsupportedOperationException(); }
     public Optional<CheckElementType> findByNameKey(long clientId, String nameKey) { throw new UnsupportedOperationException(); }
+    public Optional<CheckElementType> findById(long clientId, long typeId) { throw new UnsupportedOperationException(); }
+    public CheckElementType update(long clientId, long typeId, CheckElementTypeName name, String unit, String actor, long version) { throw new UnsupportedOperationException(); }
 }

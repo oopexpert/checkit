@@ -67,7 +67,8 @@ Kleinere Punkte für den Product Owner: technische Konten (`security_admin`) in 
 | 8 | US-2.16 Prüfer entziehen | Done (19:50) | `a339821` |
 | 9 | US-2.17 Kategorien anlegen und auflisten (Muster Schema-Pflege) | Done (21:25) | `e11b6d7` |
 | 10 | US-2.18 Kategorie umbenennen | Done (21:56) | `96777a1` |
-| 11 | US-2.19 Prüfmerkmaltypen anlegen und auflisten | Done (Commit siehe `git log`) | siehe `git log` |
+| 11 | US-2.19 Prüfmerkmaltypen anlegen und auflisten | Done (22:22) | `8e1254e` |
+| 12 | US-2.20 Prüfmerkmaltyp ändern | Done (Commit siehe `git log`) | siehe `git log` |
 
 **Tatsächlich ausgeführte Checks (Stand nach Welle 1):** Backend `mvn test` 112 Tests grün (mit Docker, Integrationstests); Frontend `typecheck`, 191 Tests in 20 Dateien, `build` grün; Browser-Rauchtest `scripts/smoke` 15/15 auf frischem Stack mit Gegenproben (Pending-Felder deaktiviert, Rückkehrziel immer `/`: je rot; unveränderte Kopie grün).
 
@@ -191,3 +192,9 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 - **Lehre aus US-2.18 wirkte:** Der Auftrag verlangte einen Verdrahtungstest mit Router-State (Marker bleibt nach dem Löschen); er existiert (`CheckElementTypes.test › keeps new marker label …`), und der Rauchtest fand diesmal keinen Anwendungsmangel.
 - **Gesamtdauer US-2.19:** 21:57 bis 22:21 (24 Minuten bis zum grünen Gesamtlauf).
 - **Offen:** US-2.20 ff.; Ähnlichkeit der Seiten (Extraktion vor US-2.21 prüfen).
+## Welle 12 (US-2.20): Unterbrechung durch das Nutzungslimit
+
+- **Hinweis zur Zählung:** Die Nummern „Welle 5 bis 12“ in diesem Protokoll sind Arbeitsblöcke des Orchestrators, nicht die 14 Planwellen aus `story-schnitt.md`. Nach der Planung sind W1 bis W8 erledigt (19 von 30 Stories); offen W9 (2.20 erledigt, 2.21, 2.23) bis W14.
+- Der Entwicklerauftrag wurde nach ca. 10 Minuten vom Nutzungslimit des Anbieters beendet, hatte aber Backend, Frontend, Sandbox-Struktur und Rauchtest-Abschnitt geschrieben (28 geänderte Dateien) und sogar einen Rauchtest-Stack hinterlassen. Der Orchestrator prüfte den Ist-Stand per Lauf (nicht nach Bericht): Frontend 3 rote Tests (ungenutzter Sprachschlüssel `checkElementTypes.versionConflict`, feste Spaltenbreite im Stylesheet gegen die Stylesheet-Regel, ein instabiler Test), IT mit falscher Erwartung (`updated_by`/`version` nach zwei Änderungen), Rauchtest-Skript setzte die Typenliste voraus. Alles behoben.
+- **Rauchtest:** 3 Läufe; der erste Fehlschlag (68/70) war ein Skriptfehler (Browser stand auf der Mandantenübersicht), per Browserdaten diagnostiziert, der zweite Gesamtlauf 70/70.
+- **Offen:** US-2.21 ff.; instabile Frontend-Tests unter Last (siehe Story-Backlog); Extraktion gemeinsamer Seitenbausteine vor US-2.21 prüfen.
