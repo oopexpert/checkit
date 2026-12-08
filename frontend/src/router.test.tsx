@@ -216,6 +216,7 @@ describe('Produktive Routentabelle', () => {
     const user = userEvent.setup();
     renderProductionRoutes(['/'], true);
     await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
+    await user.click(screen.getByRole('button', { name: /admin/ }));
     await user.click(screen.getByRole('link', { name: 'Mein Konto' }));
     const heading = await screen.findByRole('heading', { name: 'Mein Konto' });
     expect(heading).toHaveFocus();

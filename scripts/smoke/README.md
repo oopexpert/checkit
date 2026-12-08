@@ -218,3 +218,15 @@ Gegenproben (Kopie nach den allgemeinen Regeln unter „Gegenprobe“, Compose-P
 2. Variante (b): in `backend/src/main/java/de/oopexpert/checkit/application/ClientContextResolver.java` in `forMember` die Zeile `if (role == null) throw new NotFoundException("CLIENT_NOT_FOUND");` durch `if (role == null) role = ClientRole.MANAGER;` ersetzen (Mandantengrenze entfernt). Ergebnis: Lauf 122/124, rot an „Mandantengrenze“ und am älteren Schritt „US-2.14 fremder Mandant -> …“.
 
 Der unveränderte Stand ist grün (124/124 im Hauptstack, kein Fehlschlag, keine Bereinigungshinweise). Probe-Container, -Volume, -Images und die Temp-Kopie wurden danach entfernt. Ohne `SMOKE_ADMIN_START_PASSWORD` endet das Skript mit Exit-Code 2. Screenreader, andere Browser/Engines, Touch und Zoom/Textskalierung bleiben unverifiziert.
+
+## Robustheit des Skripts (Welle 23, US-2.34)
+
+Das Skript fängt bekannte Wettläufe zwischen Skript und Seite ab und meldet jeden als `HINWEIS` im Protokoll (Hinweise sind Messdaten: sie zeigen, wo das Skript auf Wettläufe stößt):
+
+- **Schnellabbruch:** Antwortet der Browser dreimal in Folge nicht auf DevTools-Befehle (je 10 s), bricht der Lauf mit `ABBRUCH: Browser antwortet nicht mehr …` ab und zählt als fehlgeschlagen (früher: 50 Folgeschritte mit je 20 s, 18 Minuten Stille). Belegt durch Einfrieren des Browsers mitten im Lauf: Abbruch nach ca. 25 s.
+- **JavaScript-Dialoge:** Ein offener Dialog (z. B. `beforeunload` der Formulare bei ungespeicherten Eingaben) blockiert den Renderer. Das Skript bestätigt ihn und schreibt `HINWEIS JavaScript-Dialog …`.
+- **Klick mit Trefferprüfung:** Vor dem Drücken prüft `click` per `elementFromPoint`, ob an der Klickstelle noch das Ziel liegt (oder ein Nachfahre), und misst sonst bis zu dreimal neu (`HINWEIS Layout hat sich vor dem Klick verschoben …` mit dem Element, das stattdessen dort liegt). Vorher traf die gemessene Mitte nicht mehr, wenn z. B. eine „wird geladen“-Zeile über der Liste nach der Antwort verschwand.
+- **Netzwerkruhe:** Vor jeder Zielmessung wartet `settle` (höchstens 3 s), bis die letzte Netzwerkaktivität 150 ms her ist. Offene Anfragen werden bewusst nicht gezählt (nicht jede meldet ein Ende; die erste Fassung wartete bei jedem Klick die volle Zeit).
+- **Abmelden:** `logout` öffnet das Kontomenü, klickt „Abmelden“ und wiederholt bis zu dreimal, wenn die Anmeldeseite nicht erscheint (das Menü schließt sich, sobald die Seite beim Laden den Fokus verschiebt).
+
+Hintergrundläufe brauchen eine Gesamtfrist (ein Lauf dauert ca. 160 s): Fortschritt in kurzen Abständen aus der Ausgabedatei lesen, nicht blockierend warten. Nach einem Lauf mit manipulierter Kopie (Gegenprobe) das Image `checkit-frontend:local` aus dem echten Stand neu bauen (`docker compose build`), weil der Image-Name projektübergreifend gleich ist.

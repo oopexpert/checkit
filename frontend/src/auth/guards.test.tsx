@@ -41,6 +41,7 @@ describe('Routenschutz', () => {
     const router = renderRoutes([{ pathname: '/login', state: { from: '/account?tab=a' } } as never], true);
     await screen.findByRole('heading', { name: 'Mein Konto' });
     expect(router.state.location.pathname).toBe('/account');
+    expect(screen.getByRole('button', { name: /admin/ })).toHaveAttribute('aria-current', 'page');
 
     cleanup();
     const safeRouter = renderRoutes([{ pathname: '/login', state: { from: '//evil.example' } } as never], true);

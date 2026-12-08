@@ -70,6 +70,10 @@ let chrome
 let socket
 let nextId = 0
 const pending = new Map()
+// Netzwerkruhe: Layout und Zustand der Seite aendern sich meist kurz nach der Antwort eines API-Aufrufs (Liste erscheint,
+// "wird geladen"-Zeile verschwindet, Optionen werden geladen). Klicks direkt in diesem Fenster gehen ins Leere.
+const inflightRequests = new Set()
+let lastNetworkActivity = 0
 const completed = []
 const recentBrowserErrors = []
 const recentResponses = []
@@ -92,12 +96,25 @@ let secondManagerName
 let pageTargetId
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// Schnellabbruch: Antwortet der Browser dreimal in Folge nicht auf DevTools-Befehle (je 10 s), gilt er als tot.
+// Ohne diese Grenze wartet jeder weitere Schritt erneut (frueher: 18 Minuten Stille bei 50 Folgefehlern).
+const maxConsecutiveCdpTimeouts = 3
+let consecutiveCdpTimeouts = 0
+let browserDead = false
+class BrowserDeadError extends Error {
+  constructor() { super(`Browser antwortet nicht mehr (${maxConsecutiveCdpTimeouts} DevTools-Zeitueberschreitungen in Folge)`) }
+}
 function send(method, params = {}) {
+  if (browserDead) return Promise.reject(new Error('Browser antwortet nicht mehr'))
   if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('DevTools-Verbindung geschlossen'))
   const id = ++nextId
   socket.send(JSON.stringify({ id, method, params }))
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP-Timeout: ${method}`)) }, 10000)
+    const timer = setTimeout(() => {
+      pending.delete(id)
+      if (++consecutiveCdpTimeouts >= maxConsecutiveCdpTimeouts) browserDead = true
+      reject(new Error(`CDP-Timeout: ${method}`))
+    }, 10000)
     pending.set(id, { resolve, reject, timer })
   })
 }
@@ -116,6 +133,13 @@ async function until(test, description, ms = timeoutMs) {
 }
 async function waitExpression(expression, description, ms = timeoutMs) {
   await until(() => evaluate(`Boolean(${expression})`), description, ms)
+}
+// Wartet, bis die letzte Netzwerkaktivitaet quietMs her ist (hoechstens maxMs). Ohne Netzwerkaktivitaet kostet der Aufruf
+// nichts. Offene Anfragen werden bewusst NICHT gezaehlt: Nicht jede Anfrage meldet ein Ende (Messung: Wartezeit je Klick
+// stieg auf die Obergrenze, Schritte dauerten bis zu 47 s statt 3 s).
+async function settle(quietMs = 150, maxMs = 3000) {
+  const end = Date.now() + maxMs
+  while (Date.now() < end && Date.now() - lastNetworkActivity < quietMs) await pause(25)
 }
 async function restoreWindowViewport() {
   await send('Emulation.clearDeviceMetricsOverride').catch(() => undefined)
@@ -137,6 +161,20 @@ async function connectToPage() {
   socket.addEventListener('message', (message) => {
     const data = JSON.parse(message.data)
     if (!data.id) {
+      // Ein offener JavaScript-Dialog (z. B. beforeunload der Formulare bei ungespeicherten Eingaben) blockiert den Renderer:
+      // Danach laufen alle DevTools-Befehle in die Zeitueberschreitung. Daher bestaetigen und sichtbar melden.
+      if (data.method === 'Page.javascriptDialogOpening') {
+        console.log(`HINWEIS JavaScript-Dialog (${data.params?.type ?? 'unbekannt'}) automatisch bestaetigt: ${safeDiagnosticText(data.params?.message ?? '', 80)}`)
+        void send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {})
+      }
+      if (data.method === 'Network.requestWillBeSent' && ['Fetch', 'XHR'].includes(data.params?.type)) {
+        inflightRequests.add(data.params.requestId)
+        lastNetworkActivity = Date.now()
+      }
+      if (data.method === 'Network.loadingFinished' || data.method === 'Network.loadingFailed') {
+        inflightRequests.delete(data.params?.requestId)
+        lastNetworkActivity = Date.now()
+      }
       if (data.method === 'Runtime.exceptionThrown') recentBrowserErrors.push(`JS-Ausnahme ${data.params?.exceptionDetails?.text ?? 'unbekannt'}`)
       if (data.method === 'Log.entryAdded' && data.params?.entry?.level === 'error') recentBrowserErrors.push(`Konsole ${data.params.entry.text ?? data.params.entry.source ?? 'Fehler'}`)
       if (data.method === 'Network.loadingFailed') recentBrowserErrors.push(`Netzwerk ${data.params?.type ?? 'Request'} ${data.params?.errorText ?? 'fehlgeschlagen'}`)
@@ -181,6 +219,7 @@ async function connectToPage() {
     const item = pending.get(data.id)
     clearTimeout(item.timer)
     pending.delete(data.id)
+    consecutiveCdpTimeouts = 0
     if (data.error) item.reject(new Error(data.error.message))
     else item.resolve(data.result ?? data)
   })
@@ -210,6 +249,7 @@ async function leaveUnsavedCreateForm() {
   await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste nach Verwerfen')
 }
 async function targetRect(expression, label) {
+  await settle()
   const point = await evaluate(`(async () => {
     const e = ${expression}
     if (!e) return null
@@ -238,8 +278,19 @@ async function targetRect(expression, label) {
   return point
 }
 async function click(expression, label) {
-  const point = await targetRect(expression, label)
-  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+  // Rennen zwischen Messung und Klick: Springt das Layout nach der Messung (z. B. verschwindet eine "wird geladen"-Zeile
+  // ueber der Liste), trifft die gemessene Mitte das Element nicht mehr und der Klick bleibt ohne Wirkung. Deshalb vor dem
+  // Druecken pruefen, ob an der Stelle noch das Ziel (oder ein Nachfahre) liegt, und sonst neu messen.
+  let point
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    point = await targetRect(expression, label)
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+    const hit = await evaluate(`(() => { const e = ${expression}; const t = document.elementFromPoint(${point.x}, ${point.y}); return !!e && !!t && e.contains(t) })()`)
+    if (hit) break
+    const top = await evaluate(`(() => { const e = ${expression}; const t = document.elementFromPoint(${point.x}, ${point.y}); const r = e?.getBoundingClientRect(); return { top: t ? t.tagName + '.' + String(t.className).slice(0, 40) + ' "' + (t.textContent ?? '').trim().slice(0, 30) + '"' : null, target: e ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null, point: { x: Math.round(${point.x}), y: Math.round(${point.y}) }, scrollY: Math.round(scrollY) } })()`).catch(() => null)
+    if (attempt < 3) console.log(`HINWEIS Layout hat sich vor dem Klick verschoben, messe neu (${attempt}): ${safeDiagnosticText(label, 80)} ${safeDiagnosticText(JSON.stringify(top), 260)}`)
+    if (attempt === 3) console.log(`HINWEIS Klickziel verfehlt nach 3 Messungen, klicke trotzdem: ${safeDiagnosticText(label, 80)} ${safeDiagnosticText(JSON.stringify(top), 260)}`)
+  }
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
 }
@@ -266,6 +317,21 @@ async function doubleClick(expression, label) {
 }
 async function clickText(selector, text, label = text) {
   await click(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.offsetParent !== null && e.textContent.trim().includes(${JSON.stringify(text)}))`, label)
+}
+async function logout(label = 'Abmelden') {
+  // Das Kontomenue schliesst, sobald der Fokus den Bereich verlaesst. Laedt die Seite gerade (z. B. PageHeading mit
+  // focusOnMount setzt den Fokus auf die h1), schliesst das Menue zwischen Oeffnen und Klick. Abmelden endet immer auf
+  // /login; bleibt die Seite stehen, wird das Oeffnen und Klicken bis zu dreimal wiederholt.
+  const panelVisible = `(() => { const trigger=document.querySelector('.account-menu__trigger'); const panel=document.querySelector('.account-menu__panel'); return trigger?.getAttribute('aria-expanded') === 'true' && !!panel && panel.getBoundingClientRect().height > 0 && getComputedStyle(panel).visibility !== 'hidden' })()`
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (!await evaluate(`Boolean(${panelVisible})`)) await click('document.querySelector(\'.account-menu__trigger\')', `${label}: Kontomenue oeffnen`)
+    await waitExpression(panelVisible, `${label}: Kontomenue sichtbar`)
+    await click('document.querySelector(\'.account-menu__logout\')', label)
+    try { await until(() => evaluate(`location.pathname === '/login'`), `${label}: Anmeldeseite`, 3000); return } catch (error) {
+      if (attempt === 3) return
+      console.log(`HINWEIS Abmelden ohne Wirkung, Kontomenue schloss vermutlich beim Seitenladen; Versuch ${attempt + 1}: ${safeDiagnosticText(label, 80)}`)
+    }
+  }
 }
 async function fill(selector, value) {
   await click(`document.querySelector(${JSON.stringify(selector)})`, selector)
@@ -321,6 +387,10 @@ async function pressEscape() {
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
 }
+async function pressEnter() {
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+}
 async function pressKey(key, code, windowsVirtualKeyCode) {
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode })
@@ -338,6 +408,7 @@ async function step(name, action) {
     const entry = { name, ok: false, ms: Date.now() - start, reason: `${reason} — ${diagnostic}` }
     completed.push(entry)
     console.log(`FAIL ${name} (${entry.ms} ms) — ${entry.reason}`)
+    if (browserDead) throw new BrowserDeadError()
   }
 }
 
@@ -365,7 +436,7 @@ async function attemptCleanup() {
       try {
         if (!loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
           if (loggedIn) {
-            await clickText('button', 'Abmelden', 'Für Mandantenbereinigung abmelden')
+            await logout('Für Mandantenbereinigung abmelden')
             await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
             loggedIn = false
           } else {
@@ -379,7 +450,7 @@ async function attemptCleanup() {
         }
         if (!loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
           if (loggedIn) {
-            await clickText('button', 'Abmelden', 'Für Mandantenbereinigung abmelden')
+            await logout('Für Mandantenbereinigung abmelden')
             await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
             loggedIn = false
           } else {
@@ -419,7 +490,7 @@ async function attemptCleanup() {
         if ((result?.status === 409 || result?.status === 403) && loggedIn) {
           // A 409 means the client still has data. Switch to its manager and remove the
           // demo dependency chain through the same protected API used by the UI.
-          await clickText('button', 'Abmelden', 'Für Fehlerbereinigung zum Manager wechseln')
+          await logout('Für Fehlerbereinigung zum Manager wechseln')
           await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Fehlerbereinigung')
           loggedIn = false
           await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
@@ -437,7 +508,7 @@ async function attemptCleanup() {
             for(const category of categories.body.categories??[]){const detail=await get(base+'/categories/'+encodeURIComponent(category.name)+'/check-element-types');for(const type of detail.body.checkElementTypes??[])await remove(base+'/categories/'+encodeURIComponent(category.name)+'/check-element-types/'+encodeURIComponent(type.name));await remove(base+'/categories/'+encodeURIComponent(category.name))}
             const types=await get(base+'/check-element-types');for(const type of types.body.checkElementTypes??[])await remove(base+'/check-element-types/'+encodeURIComponent(type.name))
           })()`)
-          await clickText('button', 'Abmelden', 'Für Mandantenbereinigung abmelden')
+          await logout('Für Mandantenbereinigung abmelden')
           await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratorlogin zur Mandantenbereinigung')
           loggedIn = false
           await fill('#username', 'security_admin'); await fill('#password', newPassword)
@@ -553,6 +624,16 @@ try {
     loggedIn = true
     return await pageState()
   })
+  await step('US-2.34 Passwortwechsel: Kontomenue nur mit Abmelden', async () => {
+    await click('document.querySelector(\'.account-menu__trigger\')', 'Kontomenue beim Pflichtwechsel oeffnen')
+    await waitExpression(`(() => { const trigger=document.querySelector('.account-menu__trigger'); const panel=document.querySelector('.account-menu__panel'); return trigger?.getAttribute('aria-expanded') === 'true' && !!panel && panel.getBoundingClientRect().height > 0 })()`, 'Kontomenue beim Pflichtwechsel sichtbar')
+    const menu = await evaluate(`(() => { const panel=document.querySelector('.account-menu__panel'); return {text:panel?.innerText ?? '', accountLink:!!panel?.querySelector('.account-menu__link-control'), logout:!!panel?.querySelector('.account-menu__logout'), navigation:[...document.querySelectorAll('nav a')].map((link)=>link.textContent.trim())} })()`)
+    await require(menu.logout && !menu.accountLink && menu.text.includes('Abmelden') && menu.text.includes('Angemeldet als'), `Kontomenue beim Pflichtwechsel ist unerwartet: ${JSON.stringify(menu)}`)
+    await require(menu.navigation.length === 0, `Navigation ist beim Pflichtwechsel nicht gesperrt: ${menu.navigation.join(', ')}`)
+    await pressEscape()
+    await waitExpression(`document.querySelector('.account-menu__trigger')?.getAttribute('aria-expanded') === 'false' && document.activeElement === document.querySelector('.account-menu__trigger')`, 'Escape schliesst Kontomenue und stellt Fokus auf Ausloeser wieder her')
+    return 'Abmelden und Identitaet sichtbar; kein Mein Konto/Navigation; Escape schliesst mit Ausloeserfokus'
+  })
   await step('/users waehrend Pflichtwechsel gesperrt', async () => {
     await navigateDirect(`${baseUrl}/users`)
     await waitExpression(`location.pathname === '/password' && !!document.querySelector('h1')`, 'Sperre des Benutzerbereichs')
@@ -581,17 +662,17 @@ try {
   // US-2.31 endet im selben Zustand: Administrator angemeldet auf '/'.
   await step('US-2.31 Startseite: Text und Grafik, 320 px', async () => {
     const expectedIntro = 'CheckIt macht die Qualität Ihrer Reinigung prüfbar: Prüfschemata festlegen, Prüfungen durchführen, Ergebnisse auswerten.'
-    await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt' && !!document.querySelector('svg[aria-hidden="true"]')`, 'Willkommensseite mit konkreter h1 und Grafik')
+    await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt' && !!document.querySelector('.start-illustration[aria-hidden="true"]')`, 'Willkommensseite mit konkreter h1 und Grafik')
     await require(await evaluate(`document.activeElement === document.querySelector('h1')`), 'Fokus liegt nicht auf der Willkommens-h1')
     await require(await evaluate(`document.body.innerText.includes(${JSON.stringify(expectedIntro)})`), 'Erklärender Satz fehlt')
     await require(await evaluate(`document.title === 'Start - CheckIt'`), 'Dokumenttitel ist nicht Start - CheckIt')
-    const desktop = await evaluate(`(() => { const svg=document.querySelector('svg[aria-hidden="true"]'); const paragraph=[...document.querySelectorAll('p')].find((item)=>item.textContent.trim()===${JSON.stringify(expectedIntro)}); if(!svg||!paragraph) return null; const graphic=svg.getBoundingClientRect(); const text=paragraph.getBoundingClientRect(); return {svg:{left:graphic.left,right:graphic.right,width:graphic.width},paragraph:{left:text.left,right:text.right}} })()`)
+    const desktop = await evaluate(`(() => { const svg=document.querySelector('.start-illustration[aria-hidden="true"]'); const paragraph=[...document.querySelectorAll('p')].find((item)=>item.textContent.trim()===${JSON.stringify(expectedIntro)}); if(!svg||!paragraph) return null; const graphic=svg.getBoundingClientRect(); const text=paragraph.getBoundingClientRect(); return {svg:{left:graphic.left,right:graphic.right,width:graphic.width},paragraph:{left:text.left,right:text.right}} })()`)
     await require(desktop && desktop.svg.width > 0 && desktop.svg.left >= desktop.paragraph.right - 1, `Grafik und Text stehen am Desktop nicht nebeneinander: ${JSON.stringify(desktop)}`)
 
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
-      await waitExpression(`(() => { const svg=document.querySelector('svg[aria-hidden="true"]'); return !!svg && svg.getBoundingClientRect().width > 0 && getComputedStyle(svg).visibility === 'visible' && getComputedStyle(svg).display !== 'none' && [...document.querySelectorAll('p')].some((item)=>item.textContent.trim()===${JSON.stringify(expectedIntro)}) })()`, 'Sichtbare Grafik und Beschreibung nach 320-px-Emulation')
-      const mobile = await evaluate(`(() => { const svg=document.querySelector('svg[aria-hidden="true"]'); const paragraph=[...document.querySelectorAll('p')].find((item)=>item.textContent.trim()===${JSON.stringify(expectedIntro)}); if(!svg||!paragraph) return null; const graphic=svg.getBoundingClientRect(); const text=paragraph.getBoundingClientRect(); return {scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,svgBottom:graphic.bottom,textTop:text.top,svgWidth:graphic.width,visible:getComputedStyle(svg).visibility==='visible'&&getComputedStyle(svg).display!=='none'&&graphic.width>0} })()`)
+      await waitExpression(`(() => { const svg=document.querySelector('.start-illustration[aria-hidden="true"]'); return !!svg && svg.getBoundingClientRect().width > 0 && getComputedStyle(svg).visibility === 'visible' && getComputedStyle(svg).display !== 'none' && [...document.querySelectorAll('p')].some((item)=>item.textContent.trim()===${JSON.stringify(expectedIntro)}) })()`, 'Sichtbare Grafik und Beschreibung nach 320-px-Emulation')
+      const mobile = await evaluate(`(() => { const svg=document.querySelector('.start-illustration[aria-hidden="true"]'); const paragraph=[...document.querySelectorAll('p')].find((item)=>item.textContent.trim()===${JSON.stringify(expectedIntro)}); if(!svg||!paragraph) return null; const graphic=svg.getBoundingClientRect(); const text=paragraph.getBoundingClientRect(); return {scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,svgBottom:graphic.bottom,textTop:text.top,svgWidth:graphic.width,visible:getComputedStyle(svg).visibility==='visible'&&getComputedStyle(svg).display!=='none'&&graphic.width>0} })()`)
       await require(mobile && mobile.scrollWidth <= mobile.clientWidth, `Seitlicher Scroll bei 320 px: ${JSON.stringify(mobile)}`)
       await require(mobile && mobile.svgBottom <= mobile.textTop + 1, `Grafik steht bei 320 px nicht über dem Text: ${JSON.stringify(mobile)}`)
       return `Desktop SVG links=${desktop.svg.left.toFixed(1)}, Text rechts=${desktop.paragraph.right.toFixed(1)}; 320 px scroll=${mobile.scrollWidth}/${mobile.clientWidth}, SVG unten=${mobile.svgBottom.toFixed(1)}, Text oben=${mobile.textTop.toFixed(1)}`
@@ -599,6 +680,91 @@ try {
       await restoreWindowViewport()
       await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt'`, 'Willkommensseite nach Viewport-Wiederherstellung')
     }
+  })
+  // US-2.34 Kopfzeile endet wie US-2.31: Administrator angemeldet auf '/'.
+  await step('US-2.34 Kopfzeile: Navigation und Symbole', async () => {
+    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1') && !!document.querySelector('.account-menu__trigger')`, 'Startseite mit Kopfzeile')
+    const navigation = await evaluate(`(() => [...document.querySelectorAll('nav a')].map((link) => { const style=getComputedStyle(link); const icon=link.querySelector('svg[aria-hidden="true"]'); const rect=icon?.getBoundingClientRect(); return {text:link.textContent.trim(),current:link.getAttribute('aria-current'),decoration:style.textDecorationLine,fontWeight:Number(style.fontWeight),boxShadow:style.boxShadow,borderBottom:style.borderBottomStyle,iconWidth:rect?.width ?? 0,iconTitle:icon?.querySelector('title')?.textContent ?? null} }))()`)
+    const labels = navigation.map((link) => link.text)
+    await require(labels.join('|') === 'Start|Benutzer|Mandanten', `Administrator-Navigation falsch: ${labels.join(', ')}`)
+    await require(navigation.every((link) => link.iconWidth > 0 && link.iconTitle === null && link.decoration === 'none'), `Navigationssymbol/Linkdarstellung falsch: ${JSON.stringify(navigation)}`)
+    const active = navigation.find((link) => link.text === 'Start')
+    await require(active?.current === 'page' && active.fontWeight >= 600 && (active.boxShadow !== 'none' || active.borderBottom !== 'none'), `Aktiver Startlink nicht hervorgehoben: ${JSON.stringify(active)}`)
+    const userLink = ` [...document.querySelectorAll('nav a')].find((link)=>link.textContent.trim()==='Benutzer')`
+    const resting = await evaluate(`(() => { const link=${userLink}; const style=getComputedStyle(link); return {background:style.backgroundColor,color:style.color} })()`)
+    await hover(userLink, 'Navigationslink Benutzer')
+    await waitExpression(`getComputedStyle(${userLink}).backgroundColor === 'rgb(241, 244, 248)' && getComputedStyle(${userLink}).color === 'rgb(11, 92, 173)'`, 'Benutzerlink-Hover mit Flaechen- und Aktionsfarbe')
+    const hovered = await evaluate(`(() => { const style=getComputedStyle(${userLink}); return {background:style.backgroundColor,color:style.color} })()`)
+    await require(hovered.background !== resting.background && hovered.color !== resting.color, `Hover unterscheidet sich nicht von Ruhe: ${JSON.stringify({resting,hovered})}`)
+    await hover('document.querySelector(\'h1\')', 'Hover vom Navigationslink entfernen')
+    await waitExpression(`(() => { const link=${userLink}; const style=getComputedStyle(link); return style.backgroundColor === ${JSON.stringify(resting.background)} && style.color === ${JSON.stringify(resting.color)} })()`, 'Benutzerlink nach Hover wieder im Ruhezustand')
+    const username = await evaluate(`(() => { const trigger=document.querySelector('.account-menu__trigger'); const strong=trigger?.querySelector('strong'); return {name:strong?.textContent.trim() ?? '',weight:Number(strong ? getComputedStyle(strong).fontWeight : 0)} })()`)
+    await require(Boolean(username.name) && username.weight >= 600, `Anmeldename im Kontomenue-Ausloeser nicht fett: ${JSON.stringify(username)}`)
+    return `Navigation=${labels.join(', ')}; Symbole > 0; Start ${active.fontWeight}; Hover ${resting.background}/${resting.color} -> ${hovered.background}/${hovered.color} -> Ruhe; Anmeldename ${username.weight}`
+  })
+  // US-2.34 Kontomenue endet nach Rueckkehr ueber Start: Administrator angemeldet auf '/'.
+  await step('US-2.34 Kontomenue: Öffnen, Escape, Klick außerhalb, Mein Konto', async () => {
+    const trigger = `document.querySelector('.account-menu__trigger')`
+    const panel = `document.querySelector('.account-menu__panel')`
+    await waitExpression(`location.pathname === '/' && !!${trigger} && ${trigger}.getAttribute('aria-expanded') === 'false' && ${panel}?.hidden`, 'Geschlossenes Kontomenue auf Start')
+    await click(trigger, 'Kontomenue-Ausloeser')
+    await waitExpression(`(() => { const panel=${panel}; return ${trigger}?.getAttribute('aria-expanded') === 'true' && !!panel && panel.getBoundingClientRect().height > 0 })()`, 'Kontomenue nach Mausklick sichtbar')
+    const menuState = await evaluate(`(() => { const trigger=${trigger}; const panel=${panel}; return {focus:document.activeElement===trigger,text:panel.innerText,account:!!panel.querySelector('.account-menu__link-control'),logout:!!panel.querySelector('.account-menu__logout')} })()`)
+    await require(menuState.focus && menuState.account && menuState.logout && menuState.text.includes('Angemeldet als') && menuState.text.includes('Mein Konto') && menuState.text.includes('Abmelden'), `Kontomenue-Zustand/Fokus falsch: ${JSON.stringify(menuState)}`)
+    await pressEscape()
+    await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'false' && document.activeElement === ${trigger}`, 'Escape schliesst Kontomenue und fokussiert Ausloeser')
+    await waitExpression(`document.activeElement === ${trigger}`, 'Fokus vor Enter auf Kontomenue-Ausloeser')
+    await pressEnter()
+    await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'true' && ${panel}.getBoundingClientRect().height > 0`, 'Enter oeffnet Kontomenue')
+    await pressEscape()
+    await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'false' && document.activeElement === ${trigger}`, 'Escape nach Enter')
+    await pressKey(' ', 'Space', 32)
+    await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'true' && ${panel}.getBoundingClientRect().height > 0`, 'Leertaste oeffnet Kontomenue')
+    await pressKey('Tab', 'Tab', 9)
+    await waitExpression(`document.activeElement === ${panel}.querySelector('.account-menu__link-control')`, 'Tab fokussiert Mein Konto')
+    await pressKey('Tab', 'Tab', 9)
+    await waitExpression(`document.activeElement === ${panel}.querySelector('.account-menu__logout')`, 'Weiterer Tab fokussiert Abmelden')
+    await pressKey('Tab', 'Tab', 9)
+    await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'false' && !${panel}.getBoundingClientRect().height`, 'Tab nach Abmelden verlaesst Bereich und schliesst Menue')
+    await click(trigger, 'Kontomenue fuer Aussenklick oeffnen')
+    await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'true' && ${panel}.getBoundingClientRect().height > 0`, 'Kontomenue vor Aussenklick sichtbar')
+    await click('document.querySelector(\'h1\')', 'Seitenueberschrift ausserhalb des Menues')
+    await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'false' && !${panel}.getBoundingClientRect().height`, 'Aussenklick schliesst Kontomenue')
+    await click(trigger, 'Kontomenue fuer Mein Konto oeffnen')
+    await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'true' && !!${panel}.querySelector('.account-menu__link-control')`, 'Mein Konto Link im Kontomenue')
+    await click(`${panel}.querySelector('.account-menu__link-control')`, 'Mein Konto')
+    await waitExpression(`location.pathname === '/account' && !!document.querySelector('h1') && ${trigger}.getAttribute('aria-current') === 'page' && ${trigger}.getAttribute('aria-expanded') === 'false'`, 'Mein Konto-Seite und aktueller Ausloeser')
+    await click(trigger, 'Kontomenue auf Mein Konto oeffnen')
+    await waitExpression(`${panel}.querySelector('.account-menu__link-control')?.getAttribute('aria-current') === 'page' && ${panel}.getBoundingClientRect().height > 0`, 'Mein Konto-Eintrag als aktuelle Seite')
+    await pressEscape()
+    await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'false' && document.activeElement === ${trigger}`, 'Kontomenue auf Mein Konto per Escape schliessen')
+    await clickText('nav a', 'Start', 'Zur Startseite zurueckkehren')
+    await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt'`, 'Startseite nach Kontomenue-Abfolge')
+    return 'Maus/Enter/Leertaste, Escape/Fokus, Tab-Reihenfolge, Aussenklick und Mein Konto /account; zurueck auf /'
+  })
+  // US-2.34 320-px-Abschnitt endet wie c): Administrator angemeldet auf '/'.
+  await step('US-2.34 Kopfzeile bei 320 px', async () => {
+    let widths
+    let menu
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`location.pathname === '/' && !!document.querySelector('.account-menu__trigger') && document.documentElement.clientWidth <= 320`, 'Kopfzeile nach 320-px-Emulation')
+      widths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,viewport:innerWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Kopfzeile hat bei 320 px Seitenscroll: ${JSON.stringify(widths)}`)
+      const before = await evaluate(`(() => { const trigger=document.querySelector('.account-menu__trigger'); return {name:trigger?.querySelector('strong')?.textContent.trim() ?? '',links:[...document.querySelectorAll('nav a')].map((link)=>{const r=link.getBoundingClientRect();return {text:link.textContent.trim(),left:r.left,right:r.right}})} })()`)
+      await require(Boolean(before.name) && before.links.length > 0 && before.links.every((link) => link.left >= 0 && link.right <= widths.client), `Name oder Navigationslinks ausserhalb des 320-px-Bereichs: ${JSON.stringify(before)}`)
+      await click('document.querySelector(\'.account-menu__trigger\')', 'Kontomenue bei 320 px oeffnen')
+      await waitExpression(`(() => { const trigger=document.querySelector('.account-menu__trigger'); const panel=document.querySelector('.account-menu__panel'); const rect=panel?.getBoundingClientRect(); return trigger?.getAttribute('aria-expanded') === 'true' && !!rect && rect.height > 0 })()`, 'Kontomenue bei 320 px sichtbar')
+      menu = await evaluate(`(() => { const rect=document.querySelector('.account-menu__panel').getBoundingClientRect(); return {left:rect.left,right:rect.right,width:innerWidth,name:document.querySelector('.account-menu__trigger strong')?.textContent.trim() ?? ''} })()`)
+      await require(menu.left >= 0 && menu.right <= menu.width, `Kontomenue liegt bei 320 px nicht vollstaendig im sichtbaren Bereich: ${JSON.stringify(menu)}`)
+      await require(menu.name === before.name, 'Anmeldename fehlt im Kontomenue-Ausloeser bei 320 px')
+      await pressEscape()
+      await waitExpression(`document.querySelector('.account-menu__trigger')?.getAttribute('aria-expanded') === 'false' && document.activeElement === document.querySelector('.account-menu__trigger')`, 'Kontomenue bei 320 px per Escape schliessen')
+    } finally {
+      await restoreWindowViewport()
+      await waitExpression(`location.pathname === '/' && !!document.querySelector('.account-menu__trigger') && innerWidth > 320`, 'Startseite und Kopfzeile nach Viewport-Wiederherstellung')
+    }
+    return `320 px; scroll=${widths.scroll}/${widths.client}; Navigation innerhalb; Menue ${menu.left.toFixed(1)}..${menu.right.toFixed(1)}/${menu.width}; Name=${menu.name}; Fensterbreite wiederhergestellt`
   })
   await step('US-2.9 Navigation, leerer Zustand und h1-Fokus', async () => {
     await clickText('nav a', 'Mandanten')
@@ -1075,7 +1241,7 @@ try {
     await require(apiLogin.status === 200 && apiLogin.authenticatedUsername === userName && apiLogin.passwordChangeRequired === true,
       `Manager-API-Anmeldung fehlgeschlagen: ${JSON.stringify(apiLogin)}`)
     console.log(`INFO Manager-API-Anmeldung: HTTP ${apiLogin.status}; passwordChangeRequired=${apiLogin.passwordChangeRequired}; Berechtigungen=${JSON.stringify(apiLogin.permissions)}`)
-    await clickText('button', 'Abmelden')
+    await logout('Zum Managerlogin abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login fuer Manager', 30000)
     loggedIn = false
     await fill('#username', userName)
@@ -2087,7 +2253,7 @@ try {
     const needsAdminLogin = await evaluate(`location.pathname !== '/users' || !document.querySelector('table')`)
     if (needsAdminLogin) {
       if (await evaluate(`location.pathname !== '/login'`)) {
-        await clickText('button', 'Abmelden', 'Für Löschtestdaten als Administrator anmelden')
+        await logout('Für Löschtestdaten als Administrator anmelden')
         await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Löschtestdaten')
       }
       await fill('#username', 'security_admin')
@@ -2139,7 +2305,7 @@ try {
     await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
     await click(`document.querySelector('button[type=submit]')`, 'Zweiten Benutzer dem inhaltsreichen Mandanten zuordnen')
     await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(deletionOtherManagerName)}) && document.querySelector('.clients-count')?.textContent.trim() === '1 Manager'`, 'Zweiter Benutzer dem inhaltsreichen Mandanten zugeordnet')
-    await clickText('button', 'Abmelden', 'Zum Managerwechsel abmelden')
+    await logout('Zum Managerwechsel abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Inhaltsmanager')
     loggedIn = false
     await fill('#username', deletionOtherManagerName)
@@ -2161,7 +2327,7 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Kategorie für blockierten Mandanten anlegen')
     await waitExpression(`location.pathname === ${JSON.stringify(blockedCategoriesPath)} && !![...document.querySelectorAll('tbody tr')].find((row) => row.textContent.includes(${JSON.stringify(deletableCategoryName)}))`, 'Kategorie im Manager-Mandanten angelegt')
 
-    await clickText('button', 'Abmelden', 'Zum Manager von A wechseln')
+    await logout('Zum Manager von A wechseln')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Manager von A')
     loggedIn = false
     await fill('#username', deletionManagerName)
@@ -2179,7 +2345,7 @@ try {
     await waitExpression(`location.pathname === '/my-clients' && !!document.querySelector('table') && document.querySelectorAll('tbody tr').length === 1`, 'Manager von A sieht genau einen Mandanten')
     await require(await evaluate(`document.querySelector('tbody tr')?.textContent.includes(${JSON.stringify(deletableEmptyClientName)}) && !document.body.innerText.includes(${JSON.stringify(deletableBlockedClientName)})`), 'Anna verwaltet nicht ausschließlich Mandant A')
 
-    await clickText('button', 'Abmelden', 'Zur Administratoranmeldung zurückkehren')
+    await logout('Zur Administratoranmeldung zurückkehren')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Administrator wiederherstellen')
     loggedIn = false
     await fill('#username', 'security_admin')
@@ -2232,7 +2398,7 @@ try {
     await waitExpression(`!!document.querySelector('dialog[open]') && !document.querySelector('[role=alert]')`, 'Alte Blockademeldung beim erneuten Öffnen gelöscht')
     await clickText('dialog[open] button', 'Abbrechen', 'Erneuten blockierten Versuch schließen')
     await require(clientDeleteRequests.length === before + 1, 'Dialog erneut geöffnet ohne einen neuen Löschversuch')
-    await clickText('button', 'Abmelden', 'Zur Zugriffsprüfung des B-Managers abmelden')
+    await logout('Zur Zugriffsprüfung des B-Managers abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Manager des inhaltsreichen Mandanten')
     loggedIn = false
     await fill('#username', deletionOtherManagerName)
@@ -2244,7 +2410,7 @@ try {
     await clickText('nav a', 'Meine Mandanten')
     await waitExpression(`location.pathname === '/my-clients' && !!document.querySelector('table') && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(deletableBlockedClientName)}))`, 'Meine Mandanten zeigt den weiterhin zugeordneten B-Manager')
     await require(await evaluate(`![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(deletableEmptyClientName)}))`), 'Liste des B-Managers enthält den Mandanten A')
-    await clickText('button', 'Abmelden', 'Zur Administratorbereinigung der B-Managerzuordnung abmelden')
+    await logout('Zur Administratorbereinigung der B-Managerzuordnung abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Administrator nach Zugriffsprüfung')
     loggedIn = false
     await fill('#username', 'security_admin')
@@ -2279,7 +2445,7 @@ try {
     await require(clientDeleteRequests.length === before + 1 && clientDeleteRequests.at(-1)?.status === 204, `Erwartet genau ein DELETE mit 204, erhalten ${clientDeleteRequests.length - before} / ${clientDeleteRequests.at(-1)?.status}`)
     await require(await evaluate(`!document.querySelector('[role=alert]') && !document.body.innerText.includes('gelöscht')`), 'Erfolgsmeldung nach Listenwechsel')
 
-    await clickText('button', 'Abmelden', 'Zum Zugriff des gelöschten Mandantenmanagers wechseln')
+    await logout('Zum Zugriff des gelöschten Mandantenmanagers wechseln')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Manager nach Löschen von A')
     loggedIn = false
     await fill('#username', deletionManagerName)
@@ -2291,7 +2457,7 @@ try {
     await clickText('nav a', 'Meine Mandanten')
     await waitExpression(`location.pathname === '/my-clients' && (!!document.querySelector('table') || document.body.innerText.includes('Ihnen ist noch kein Mandant zugeordnet.'))`, 'Meine Mandanten nach Löschung von A geladen')
     await require(await evaluate(`![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(deletableEmptyClientName)})) && !document.body.innerText.includes(${JSON.stringify(deletableEmptyClientName)})`), 'Manager anna sieht A nach dessen Löschung weiterhin')
-    await clickText('button', 'Abmelden', 'Zum gelöschten Manager wechseln')
+    await logout('Zum gelöschten Manager wechseln')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Administrator nach Manager')
     loggedIn = false
     await fill('#username', 'security_admin')
@@ -2337,7 +2503,7 @@ try {
       await clickText('dialog[open] button', 'Abbrechen', 'Mandantenlöschdialog bei 320 px abbrechen')
       await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(trigger)})`, 'Dialog bei 320 px ohne Löschen geschlossen')
     } finally { await restoreWindowViewport() }
-    await clickText('button', 'Abmelden', 'Zum bestehenden Managerpfad zurückkehren')
+    await logout('Zum bestehenden Managerpfad zurückkehren')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für folgenden Managerabschnitt')
     loggedIn = false
     await fill('#username', userName)
@@ -2475,7 +2641,7 @@ try {
     return await pageState()
   })
   await step('US-2.12 zurueck als Administrator -> Benutzerbereich', async () => {
-    await clickText('button', 'Abmelden')
+    await logout('Vor der E2-Demo abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login fuer Administrator wiederherstellen', 30000)
     await fill('#username', 'security_admin')
     await fill('#password', newPassword)
@@ -2497,7 +2663,7 @@ try {
   const demoInspectorPath = `${demoManagerClientPath}/inspectors`
   const demoClientDeleteTrigger = `button[aria-label=${JSON.stringify(`Mandant ‚${demoClientName}‘ löschen`)}]`
   await step('Mandant und Manager anlegen', async () => {
-    await clickText('button', 'Abmelden', 'Bestehende Manager-Sitzung für E2-Demo beenden')
+    await logout('Bestehende Manager-Sitzung für E2-Demo beenden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für E2-Demo')
     loggedIn = false
     await fill('#username', 'security_admin'); await fill('#password', newPassword)
@@ -2520,7 +2686,7 @@ try {
     return 'Klinik Nord angelegt; anna als Manager zugeordnet'
   })
   await step('Schema anlegen', async () => {
-    await clickText('button', 'Abmelden', 'Administrator für die Managertour abmelden')
+    await logout('Administrator für die Managertour abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Anmeldung für anna')
     loggedIn = false
     await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
@@ -2620,7 +2786,7 @@ try {
     return 'Prüfmerkmal, Prüfobjekt und Zuordnung entfernt; Kategorie nennt WC und bleibt offen (ein DELETE)'
   })
   await step('Prüfer ohne Pflegefunktionen', async () => {
-    await clickText('button', 'Abmelden', 'anna für Benutzeranlage abmelden')
+    await logout('anna für Benutzeranlage abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für ben')
     loggedIn = false
     await fill('#username', 'security_admin'); await fill('#password', newPassword)
@@ -2634,7 +2800,7 @@ try {
     await waitExpression(`location.pathname === '/users' && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoInspectorName)}))`, 'ben in Benutzerliste')
     demoBenCreated = true
     // Die Pruefer-Zuordnung ist eine Manager-Funktion: anna ordnet ben zu, nicht der Administrator.
-    await clickText('button', 'Abmelden', 'Administrator vor Prüferzuordnung abmelden')
+    await logout('Administrator vor Prüferzuordnung abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für anna zur Prüferzuordnung')
     loggedIn = false
     await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
@@ -2648,7 +2814,7 @@ try {
     await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
     await click(`document.querySelector('button[type=submit]')`, 'ben zuordnen')
     await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(demoInspectorName)})`, 'ben als Prüfer zugeordnet')
-    await clickText('button', 'Abmelden', 'anna für Prüferanmeldung abmelden')
+    await logout('anna für Prüferanmeldung abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für ben')
     loggedIn = false
     await fill('#username', demoInspectorName); await fill('#password', demoBenInitialPassword)
@@ -2663,7 +2829,7 @@ try {
     return 'ben ist zugeordnet; Pflegebereich zeigt „Keine Berechtigung“'
   })
   await step('Administrator ohne Fachdaten', async () => {
-    await clickText('button', 'Abmelden', 'ben abmelden')
+    await logout('ben abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung')
     loggedIn = false
     await fill('#username', 'security_admin'); await fill('#password', newPassword)
@@ -2675,7 +2841,7 @@ try {
     return 'Fachdatenadresse zeigt „Keine Berechtigung“'
   })
   await step('Manager ernennt keinen Manager', async () => {
-    await clickText('button', 'Abmelden', 'Administrator für Managergrenze abmelden')
+    await logout('Administrator für Managergrenze abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Managergrenze')
     loggedIn = false
     await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
@@ -2689,7 +2855,7 @@ try {
     return 'Manageraktion nicht angeboten; direkter POST liefert 403 FORBIDDEN'
   })
   await step('Mandant löschen blockiert', async () => {
-    await clickText('button', 'Abmelden', 'anna für Mandantenlöschprüfung abmelden')
+    await logout('anna für Mandantenlöschprüfung abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für Mandantenlöschung')
     loggedIn = false
     await fill('#username', 'security_admin'); await fill('#password', newPassword)
@@ -2708,7 +2874,7 @@ try {
     return 'CLIENT_NOT_EMPTY (409); Anzahlen sichtbar, Dialog bleibt offen'
   })
   await step('Aufräumen und Mandant löschen', async () => {
-    await clickText('button', 'Abmelden', 'Administrator vor anna-Aufräumen abmelden')
+    await logout('Administrator vor anna-Aufräumen abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für anna zum Aufräumen')
     await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
     await click(`document.querySelector('button[type=submit]')`, 'Als anna zum Aufräumen anmelden')
@@ -2733,7 +2899,7 @@ try {
     await click(`document.querySelector(${JSON.stringify(deleteTypeButton)})`, 'Prüfmerkmaltyp beim Aufräumen löschen öffnen')
     await clickText('dialog[open] button', 'Prüfmerkmaltyp löschen', 'Prüfmerkmaltyp beim Aufräumen löschen bestätigen')
     await waitExpression(`location.pathname === ${JSON.stringify(demoTypesPath)} && ![...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(demoTypeName)}))`, 'Prüfmerkmaltyp beim Aufräumen entfernt')
-    await clickText('button', 'Abmelden', 'anna vor Mandantenlöschung abmelden')
+    await logout('anna vor Mandantenlöschung abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung zum Mandantenlöschen')
     loggedIn = false
     await fill('#username', 'security_admin'); await fill('#password', newPassword)
@@ -2751,7 +2917,7 @@ try {
     return 'Prüfmerkmal, Prüfobjekt, Zuordnung, Kategorie und Typ entfernt; Klinik Nord gelöscht'
   })
   await step('Mandantengrenze', async () => {
-    await clickText('button', 'Abmelden', 'Administrator vor Mandantengrenze abmelden')
+    await logout('Administrator vor Mandantengrenze abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'anna für Mandantengrenze anmelden')
     loggedIn = false
     await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
@@ -2763,7 +2929,7 @@ try {
     return 'anna kann den fremden Mandanten weder sehen noch öffnen'
   })
   await step('Mandant nicht mehr vorhanden', async () => {
-    await clickText('button', 'Abmelden', 'Administrator vor Prüfung des gelöschten Mandanten abmelden')
+    await logout('Administrator vor Prüfung des gelöschten Mandanten abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'anna für Prüfung der gelöschten Mandantengrenze anmelden')
     loggedIn = false
     await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
@@ -2772,7 +2938,7 @@ try {
     loggedIn = true
     await navigateDirect(`${baseUrl}${demoManagerClientPath}`)
     await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.'`, 'Gelöschter Klinik-Nord-Mandant für anna')
-    await clickText('button', 'Abmelden', 'anna vor Demo-Benutzerbereinigung abmelden')
+    await logout('anna vor Demo-Benutzerbereinigung abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung zur Demo-Benutzerbereinigung')
     loggedIn = false
     await fill('#username', 'security_admin'); await fill('#password', newPassword)
@@ -2845,7 +3011,7 @@ try {
     return 'Loeschaktion nicht angeboten'
   })
   await step('Abmelden -> Login; direkter Aufruf /users bleibt geschuetzt', async () => {
-    await clickText('button', 'Abmelden')
+    await logout('Abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('input[type=password]')`, 'Login nach Abmelden')
     loggedIn = false
     await send('Page.navigate', { url: `${baseUrl}/users` })
@@ -2866,8 +3032,13 @@ try {
     return actualAddress
   })
 } catch (error) {
-  console.error(`FAIL Start/Verbindung — ${String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 240)}`)
-  completed.push({ name: 'Start/Verbindung', ok: false, ms: 0 })
+  if (error instanceof BrowserDeadError) {
+    console.error(`ABBRUCH: ${error.message}; die restlichen Schritte wurden nicht ausgefuehrt (Lauf zaehlt als fehlgeschlagen).`)
+    completed.push({ name: 'Abbruch: Browser antwortet nicht mehr', ok: false, ms: 0 })
+  } else {
+    console.error(`FAIL Start/Verbindung - ${String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 240)}`)
+    completed.push({ name: 'Start/Verbindung', ok: false, ms: 0 })
+  }
 } finally {
   await attemptCleanup()
   try { socket?.close() } catch { /* Prozess wird ohnehin beendet */ }

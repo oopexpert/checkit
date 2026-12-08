@@ -205,7 +205,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText('Anmeldename'), 'security_admin');
     await userEvent.type(screen.getByLabelText('Passwort'), 'initial-password');
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
-    expect(await screen.findByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /security_admin/ })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('heading', { name: 'Willkommen bei CheckIt' })).toHaveFocus();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));

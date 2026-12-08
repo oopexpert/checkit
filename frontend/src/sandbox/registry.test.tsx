@@ -22,7 +22,8 @@ describe('Sandbox registry', () => {
         scenario.setup(control);
         const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
         const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
-      const heading = entry.id === 'delete-entity-action'
+       const heading = entry.id === 'account-menu' ? 'Kontomenü'
+            : entry.id === 'delete-entity-action'
             ? 'Komponenten'
             : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
            : scenario.id === 'forbidden'

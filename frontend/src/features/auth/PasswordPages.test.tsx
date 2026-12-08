@@ -38,11 +38,14 @@ describe('Passwortseiten', () => {
     await screen.findByRole('heading', { name: 'Neues Passwort festlegen' });
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Neues Passwort festlegen' })).toHaveFocus());
     expect(screen.getByText('Aus Sicherheitsgründen müssen Sie Ihr Initialpasswort ändern, bevor Sie fortfahren.')).toBeInTheDocument();
-    expect(screen.getByText('Angemeldet als admin')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
+    expect(document.querySelector('.app-account')).toHaveTextContent('admin');
+    expect(screen.getByRole('button', { name: /admin/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Abmelden' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Start' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/password'));
+    await userEvent.click(screen.getByRole('button', { name: /admin/ }));
+    expect(screen.getByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Abmelden' }));
     await screen.findByRole('heading', { name: 'Anmelden' });
     expect(fetchMock.mock.calls[2][0]).toBe('/api/auth/logout');

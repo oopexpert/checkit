@@ -32,6 +32,7 @@ function contrast(foreground: string, background: string): number {
 const pairs: Array<{ name: string; fg: string; bg: string; min: number }> = [
   { name: 'Text auf Hintergrund', fg: 'color-text', bg: 'color-background', min: 4.5 },
   { name: 'Text auf Flaeche (Statuszeile)', fg: 'color-text', bg: 'color-surface', min: 4.5 },
+  { name: 'Navigationslink auf ruhiger Flaeche', fg: 'color-text', bg: 'color-surface', min: 4.5 },
   { name: 'Hinweistext auf Hintergrund', fg: 'color-text-muted', bg: 'color-background', min: 4.5 },
   { name: 'Hinweistext auf Flaeche (deaktivierter Button)', fg: 'color-text-muted', bg: 'color-surface', min: 4.5 },
   { name: 'Buttontext auf Aktionsfarbe', fg: 'color-on-action', bg: 'color-action', min: 4.5 },
@@ -114,6 +115,22 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(baseCss.indexOf(secondary![0])).toBeGreaterThan(baseCss.indexOf(/\.button\s*\{/.exec(baseCss)![0]));
     expect(baseCss.indexOf(hover![0])).toBeGreaterThan(baseCss.indexOf(/\.button:hover:not\(:disabled\)\s*\{/.exec(baseCss)![0]));
     expect(contrast(colorToken('color-action-hover'), colorToken('color-surface'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('Kontomenü-Hover verwendet kontrastreiche Tokenfarben und der Menueintrag bleibt unverziert', () => {
+    expect(baseCss).toMatch(/\.account-menu__trigger:hover[\s\S]*background:\s*var\(--color-surface\)[\s\S]*color:\s*var\(--color-action-hover\)/);
+    expect(baseCss).toMatch(/\.account-menu__link-control:hover\s*\{[^}]*background:\s*var\(--color-surface\)[^}]*color:\s*var\(--color-action-hover\)[^}]*text-decoration:\s*none/);
+    expect(contrast(colorToken('color-action-hover'), colorToken('color-surface'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colorToken('color-action-hover'), colorToken('color-background'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('Navigationslinks sind unverziert, kontrastreich und erhalten Hover sowie Aktivbalken', () => {
+    expect(baseCss).toMatch(/\.app-header \.app-nav a\s*\{[^}]*color:\s*var\(--color-text\)[^}]*text-decoration:\s*none/);
+    expect(baseCss).toMatch(/\.app-header \.app-nav a:visited\s*\{[^}]*color:\s*var\(--color-text\)/);
+    expect(baseCss).toMatch(/\.app-header \.app-nav a:hover\s*\{[^}]*background:\s*var\(--color-surface\)[^}]*color:\s*var\(--color-action\)[^}]*text-decoration:\s*none/);
+    expect(baseCss).toMatch(/\.app-header \.app-nav a\[aria-current='page'\]\s*\{[^}]*box-shadow:\s*inset 0 calc\(-1 \* var\(--focus-ring-width\)\) 0 var\(--color-action\)/);
+    expect(contrast(colorToken('color-text'), colorToken('color-surface'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colorToken('color-action'), colorToken('color-surface'))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('Inhaltslinks sind unterstrichen, besuchen/hovern konsistent und lassen Navigation sowie Knopflinks aus', () => {

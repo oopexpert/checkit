@@ -17,6 +17,7 @@ import { UnitUnderTestDetail, type UnitUnderTestDetailDeps } from '../features/u
 import { DeleteEntityAction } from '../components/DeleteEntityAction';
 import { ClientRename, clientCountConflictIntro, type ClientRenameDeps } from '../features/clients/ClientRenamePage';
 import type { ClientDetail } from '../api/clients';
+import { AccountMenu } from '../components/AccountMenu';
 
 export interface SandboxControl { backend: FakeCategoryBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
@@ -177,6 +178,27 @@ export const clientRenameDeleteScenarios = [
   scenario('delete-pending', 'Langsames Löschen'),
 ];
 
+export const accountMenuScenarios = [
+  scenario('closed', 'Konto geschlossen'),
+  scenario('open', 'Konto geöffnet'),
+  scenario('password-pending', 'Passwortwechsel ausstehend (nur Abmelden)'),
+  scenario('active', 'Mein Konto aktiv'),
+  scenario('long-name', 'Langer Name'),
+];
+
+function AccountMenuSandbox({ scenario: current, control }: { scenario: Scenario; control: SandboxControl }) {
+  const { t } = useTranslation();
+  const username = current.id === 'long-name' ? 'benutzername'.repeat(12) : 'maria.muster';
+  return <section className="page"><h1>{t('sandbox.accountMenu.title')}</h1><AccountMenu
+    username={username}
+    canOpenAccount={current.id !== 'password-pending'}
+    accountActive={current.id === 'active'}
+    defaultOpen={current.id === 'open' || current.id === 'password-pending' || current.id === 'active'}
+    onLogout={() => control.log(t('app.logout'))}
+    renderAccountLink={({ className, ariaCurrent }) => <a href="/account" className={className} aria-current={ariaCurrent}>{t('app.account')}</a>}
+  /></section>;
+}
+
 function ClientRenameSandbox({ scenario: current, control }: { scenario: Scenario; control: SandboxControl }) {
   const detail: ClientDetail = { name: 'Klinik Nord', version: 1 };
   const deps: ClientRenameDeps = {
@@ -210,6 +232,7 @@ function membership(s: Scenario): CategoryCreateDeps['membership'] {
 }
 
 export const registry: SandboxEntry[] = [
+  { id: 'account-menu', title: 'Kontomenü', scenarios: accountMenuScenarios, render: (s, control) => <AccountMenuSandbox scenario={s} control={control} /> },
   { id: 'delete-entity-action', title: 'Löschaktion', scenarios: deleteEntityScenarios, render: (s, control) => <DeleteEntitySandbox scenario={s} control={control} /> },
   { id: 'client-rename-delete', title: 'Mandant löschen', scenarios: clientRenameDeleteScenarios, render: (s, control) => <ClientRenameSandbox scenario={s} control={control} /> },
   { id: 'categories', title: 'Kategorien', scenarios: categoryScenarios, render: (s, control) => {
