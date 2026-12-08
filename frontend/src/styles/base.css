@@ -40,6 +40,35 @@ body {
   overflow-wrap: anywhere;
 }
 
+.start-hero {
+  display: grid;
+  grid-template-areas: 'illustration' 'copy';
+  gap: var(--space-6);
+  align-items: center;
+}
+
+.start-illustration {
+  grid-area: illustration;
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  height: auto;
+  justify-self: center;
+}
+
+.start-hero__copy { grid-area: copy; min-width: 0; }
+.start-hero__heading { font-size: var(--font-size-heading-hero); }
+.start-hero__intro { max-width: 34rem; margin: 0; }
+
+@media (min-width: 48rem) {
+  .start-hero {
+    grid-template-areas: 'copy illustration';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .start-illustration { justify-self: end; }
+}
+
 /* Inhaltslinks nur innerhalb des Seiteninhalts gestalten; Kopfzeilennavigation bleibt separat. */
 .page a:not(.button):not(.app-brand):not(.skip-link) {
   color: var(--color-action);

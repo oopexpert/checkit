@@ -120,7 +120,7 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(createI18n({}, { language: 'de' }).t('errors.action.CSRF_INVALID'));
-    expect(screen.queryByRole('heading', { name: 'Start' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Willkommen bei CheckIt' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Anmelden' })).toBeEnabled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/login');
@@ -128,7 +128,7 @@ describe('LoginPage', () => {
     expect(fetchMock.mock.calls[2][0]).toBe('/api/auth/session');
 
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
-    expect(await screen.findByRole('heading', { name: 'Start' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(fetchMock.mock.calls[3][0]).toBe('/api/auth/login');
@@ -192,7 +192,7 @@ describe('LoginPage', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     await act(async () => resolveLogin?.(loginResponse()));
-    expect(await screen.findByRole('heading', { name: 'Start' })).toHaveFocus();
+    expect(await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' })).toHaveFocus();
   });
 
   it('AC4/AC11: nach Login Start, Fokus auf h1, keine Erfolgsmeldung; bestaetigt angemeldete Adresse', async () => {
@@ -206,7 +206,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText('Passwort'), 'initial-password');
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
     expect(await screen.findByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Start' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Willkommen bei CheckIt' })).toHaveFocus();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
@@ -223,7 +223,7 @@ describe('LoginPage', () => {
     // LoginPage interprets navigation state; inject the target through the current route's state in a test-only location update.
     await act(async () => router.navigate('/login', { state: { from: '/?section=home#overview' }, replace: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
-    await screen.findByRole('heading', { name: 'Start' });
+    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     expect(router.state.location.pathname).toBe('/');
     expect(router.state.location.search).toBe('?section=home');
     expect(router.state.location.hash).toBe('#overview');

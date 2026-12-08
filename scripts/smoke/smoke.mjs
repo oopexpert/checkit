@@ -574,8 +574,31 @@ try {
     await fill('#new-password', newPassword)
     await fill('#repeat-password', newPassword)
     await click(`document.querySelector('button[type=submit]')`, 'Passwort ändern')
-    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite nach Passwortwechsel')
+    await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt'`, 'Willkommens-h1 nach Passwortwechsel')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Willkommens-h1')
     return await pageState()
+  })
+  // US-2.31 endet im selben Zustand: Administrator angemeldet auf '/'.
+  await step('US-2.31 Startseite: Text und Grafik, 320 px', async () => {
+    const expectedIntro = 'CheckIt macht die Qualität Ihrer Reinigung prüfbar: Prüfschemata festlegen, Prüfungen durchführen, Ergebnisse auswerten.'
+    await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt' && !!document.querySelector('svg[aria-hidden="true"]')`, 'Willkommensseite mit konkreter h1 und Grafik')
+    await require(await evaluate(`document.activeElement === document.querySelector('h1')`), 'Fokus liegt nicht auf der Willkommens-h1')
+    await require(await evaluate(`document.body.innerText.includes(${JSON.stringify(expectedIntro)})`), 'Erklärender Satz fehlt')
+    await require(await evaluate(`document.title === 'Start - CheckIt'`), 'Dokumenttitel ist nicht Start - CheckIt')
+    const desktop = await evaluate(`(() => { const svg=document.querySelector('svg[aria-hidden="true"]'); const paragraph=[...document.querySelectorAll('p')].find((item)=>item.textContent.trim()===${JSON.stringify(expectedIntro)}); if(!svg||!paragraph) return null; const graphic=svg.getBoundingClientRect(); const text=paragraph.getBoundingClientRect(); return {svg:{left:graphic.left,right:graphic.right,width:graphic.width},paragraph:{left:text.left,right:text.right}} })()`)
+    await require(desktop && desktop.svg.width > 0 && desktop.svg.left >= desktop.paragraph.right - 1, `Grafik und Text stehen am Desktop nicht nebeneinander: ${JSON.stringify(desktop)}`)
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`(() => { const svg=document.querySelector('svg[aria-hidden="true"]'); return !!svg && svg.getBoundingClientRect().width > 0 && getComputedStyle(svg).visibility === 'visible' && getComputedStyle(svg).display !== 'none' && [...document.querySelectorAll('p')].some((item)=>item.textContent.trim()===${JSON.stringify(expectedIntro)}) })()`, 'Sichtbare Grafik und Beschreibung nach 320-px-Emulation')
+      const mobile = await evaluate(`(() => { const svg=document.querySelector('svg[aria-hidden="true"]'); const paragraph=[...document.querySelectorAll('p')].find((item)=>item.textContent.trim()===${JSON.stringify(expectedIntro)}); if(!svg||!paragraph) return null; const graphic=svg.getBoundingClientRect(); const text=paragraph.getBoundingClientRect(); return {scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,svgBottom:graphic.bottom,textTop:text.top,svgWidth:graphic.width,visible:getComputedStyle(svg).visibility==='visible'&&getComputedStyle(svg).display!=='none'&&graphic.width>0} })()`)
+      await require(mobile && mobile.scrollWidth <= mobile.clientWidth, `Seitlicher Scroll bei 320 px: ${JSON.stringify(mobile)}`)
+      await require(mobile && mobile.svgBottom <= mobile.textTop + 1, `Grafik steht bei 320 px nicht über dem Text: ${JSON.stringify(mobile)}`)
+      return `Desktop SVG links=${desktop.svg.left.toFixed(1)}, Text rechts=${desktop.paragraph.right.toFixed(1)}; 320 px scroll=${mobile.scrollWidth}/${mobile.clientWidth}, SVG unten=${mobile.svgBottom.toFixed(1)}, Text oben=${mobile.textTop.toFixed(1)}`
+    } finally {
+      await restoreWindowViewport()
+      await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt'`, 'Willkommensseite nach Viewport-Wiederherstellung')
+    }
   })
   await step('US-2.9 Navigation, leerer Zustand und h1-Fokus', async () => {
     await clickText('nav a', 'Mandanten')

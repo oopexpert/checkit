@@ -61,7 +61,7 @@ describe('Passwortseiten', () => {
     await userEvent.type(screen.getByLabelText('Neues Passwort'), 'replacement-password');
     await userEvent.type(screen.getByLabelText('Neues Passwort wiederholen'), 'replacement-password');
     await userEvent.click(screen.getByRole('button', { name: 'Passwort ändern' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Start' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Willkommen bei CheckIt' })).toHaveFocus());
     expect(router.state.location.pathname).toBe('/');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

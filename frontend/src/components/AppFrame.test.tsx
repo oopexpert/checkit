@@ -15,7 +15,7 @@ const session = (manageUsers = true, manageClients = true, myClients = false) =>
 function renderFrame(fetchMock: ReturnType<typeof vi.fn>) {
   vi.stubGlobal('fetch', fetchMock);
   const router = createMemoryRouter([
-    { path: '/', element: <AppFrame><PageHeading focusOnMount>Start</PageHeading></AppFrame> },
+    { path: '/', element: <AppFrame><PageHeading focusOnMount>Willkommen bei CheckIt</PageHeading></AppFrame> },
     { path: '/login', element: <PageHeading focusOnMount>Anmelden</PageHeading> },
   ], { initialEntries: ['/'] });
   render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}>
@@ -29,7 +29,7 @@ describe('AppFrame', () => {
 
   it('zeigt Navigation, angemeldeten Namen, Skip-Link und semantische Hauptregion', async () => {
     renderFrame(vi.fn().mockResolvedValue(session()));
-    await screen.findByRole('heading', { name: 'Start' });
+    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     expect(screen.getByRole('link', { name: 'CheckIt' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page');
@@ -44,7 +44,7 @@ describe('AppFrame', () => {
 
   it('zeigt Benutzer-Navigation nur mit manageUsers', async () => {
     renderFrame(vi.fn().mockResolvedValue(session(false, false)));
-    await screen.findByRole('heading', { name: 'Start' });
+    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     expect(screen.queryByRole('link', { name: 'Benutzer' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mandanten' })).not.toBeInTheDocument();
   });
@@ -57,10 +57,10 @@ describe('AppFrame', () => {
     expect(await screen.findByRole('link', { name: 'Mandanten' })).toHaveAttribute('aria-current', 'page');
 
     cleanup();
-    const noPermissionRouter = createMemoryRouter([{ path: '/', element: <AppFrame><PageHeading focusOnMount>Start</PageHeading></AppFrame> }]);
+    const noPermissionRouter = createMemoryRouter([{ path: '/', element: <AppFrame><PageHeading focusOnMount>Willkommen bei CheckIt</PageHeading></AppFrame> }]);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(session(true, false)));
     render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><AuthProvider><RouterProvider router={noPermissionRouter} /></AuthProvider></I18nextProvider>);
-    await screen.findByRole('heading', { name: 'Start' });
+    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     expect(screen.queryByRole('link', { name: 'Mandanten' })).not.toBeInTheDocument();
   });
 

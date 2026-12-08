@@ -1,6 +1,6 @@
 # US-2.31: Willkommensseite statt leerer Startseite
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema (Nachtrag aus der Abnahme)
 - **Priorität:** Should – die Startseite zeigt nur „Start“; der Auftraggeber wünscht eine einladende Seite mit Bild und kurzer Erklärung (2026-12-08).
 - **Abhängigkeiten:** US-1.1 bis US-1.3 (Startseite, Anwendungsrahmen)
@@ -31,13 +31,13 @@ Als angemeldeter Benutzer möchte ich nach der Anmeldung eine ansprechende Start
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| AC1 | T1 | `StartPage.test › zeigt Willkommensüberschrift, Satz und Grafik` | |
-| AC2 | T1 | `StartPage.test › blendet die Grafik für Screenreader aus` | |
-| AC3 | T4 | Rauchtest: „US-2.31 Startseite: Text und Grafik, 320 px“ | |
-| AC4 | T1, T4 | bestehende Tests `LoginPage.test › … Fokus` (auf neuen Text angepasst); Rauchtest-Schritt „Startseite nach Passwortwechsel“ | |
-| S-FOKUS-SEITENWECHSEL | T1 | wie AC4 | |
-| S-I18N | T1 | Sprachdatei-Vollständigkeitstest (bestehend) | |
-| S-A11Y | T1 | axe-Prüfung in `StartPage.test` | |
+| AC1 | T1 | `StartPage.test › zeigt Willkommensüberschrift, Satz und Grafik` | geprüft |
+| AC2 | T1 | `StartPage.test › blendet die Grafik für Screenreader aus` | geprüft |
+| AC3 | T4 | Rauchtest: „US-2.31 Startseite: Text und Grafik, 320 px“ (Lauf: Desktop Text links, Grafik rechts, 320 px: kein Seitenscroll, Grafik unten bei 525 px über dem Text oben bei 653 px) | geprüft |
+| AC4 | T1, T4 | bestehende Tests `LoginPage.test › … Fokus` (auf neuen Text angepasst); Rauchtest-Schritt „Startseite nach Passwortwechsel“ und der neue Schritt (Fokus auf der `h1`) | geprüft |
+| S-FOKUS-SEITENWECHSEL | T1 | wie AC4 | geprüft |
+| S-I18N | T1 | Sprachdatei-Vollständigkeitstest (bestehend), Frontend 476/476 | geprüft |
+| S-A11Y | T1 | `StartPage.test › besteht axe ohne Barrierefreiheitsverstöße` | geprüft |
 
 ## Annahmen und offene Fragen
 
@@ -49,15 +49,17 @@ Als angemeldeter Benutzer möchte ich nach der Anmeldung eine ansprechende Start
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 18:25 | Aus Auftraggeberwunsch, Texte und Grafik bestätigt |
-| In Progress (**Beginn**) | 2026-12-08 18:26 | Auftrag an Frontend-Entwickler |
+| In Progress (**Beginn**) | 2026-12-08 18:26 | Auftrag an Frontend-Entwickler (zunächst abgebrochen, dann nach Neuzuschnitt der Welle um 19:29 beauftragt) |
+| Done (**Commit**) | siehe `git log` | Rauchtest 129/129 (Entwickler, ein Lauf), eigene Läufe: Frontend 476/476, typecheck, build |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | – |
-| Zeilen der Story-Datei | – |
+| Zeit bis Commit | Beginn 19:29 (Neuzuschnitt), Commit siehe `git log` (ein Auftrag, Entwicklerlauf bis 19:37) |
+| Zeilen der Story-Datei | ca. 60 |
 | Eigene AC | 4 |
 | Standardkriterien | 3 |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | – |
+| Agentenübergaben | 1 Auftrag |
+| Im Browser gefundene Mängel | 0 |
+| Laufzahlen | Entwickler npm 3 (Grenze 3 eingehalten), Rauchtest 1 (Grenze 2); Orchestrator 1 x typecheck/test/build; Gesamtlauf Rauchtest folgt am Wellenende |

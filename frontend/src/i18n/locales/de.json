@@ -17,8 +17,9 @@
       "pending": "Anmeldung läuft…"
     },
     "start": {
-      "documentTitle": "Start – CheckIt",
-      "heading": "Start",
+      "documentTitle": "Start - CheckIt",
+      "heading": "Willkommen bei CheckIt",
+      "intro": "CheckIt macht die Qualität Ihrer Reinigung prüfbar: Prüfschemata festlegen, Prüfungen durchführen, Ergebnisse auswerten.",
       "signedInAs": "Angemeldet als {{username}}"
     },
     "account": {

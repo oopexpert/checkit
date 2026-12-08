@@ -107,14 +107,14 @@ describe('Produktive Routentabelle', () => {
 
   it('Administrator sieht Mandanten, nicht Meine Mandanten', async () => {
     renderProductionRoutes(['/'], true, false, true, undefined, true, false);
-    await screen.findByRole('heading', { name: 'Start' });
+    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     expect(screen.getByRole('link', { name: 'Mandanten' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Meine Mandanten' })).not.toBeInTheDocument();
   });
 
   it('laesst Benutzer mit Recht die geschuetzten Seiten erreichen', async () => {
     for (const [path, headingName, title] of [
-      ['/', 'Start', 'Start – CheckIt'],
+      ['/', 'Willkommen bei CheckIt', 'Start - CheckIt'],
       ['/account', 'Mein Konto', 'Mein Konto – CheckIt'],
       ['/users', 'Benutzer', 'Benutzer – CheckIt'],
       ['/users/new', 'Benutzer anlegen', 'Benutzer anlegen – CheckIt'],
@@ -197,7 +197,7 @@ describe('Produktive Routentabelle', () => {
   });
 
   it.each([
-    ['Start', '/', 'Start'],
+    ['Start', '/', 'Willkommen bei CheckIt'],
     ['Forbidden', '/users', 'Keine Berechtigung'],
     ['404', '/missing', 'Seite nicht gefunden'],
   ])('genau ein Rahmen, eine Hauptregion und eine h1 auf %s (axe)', async (_name, path, headingName) => {
@@ -215,7 +215,7 @@ describe('Produktive Routentabelle', () => {
   it('haelt bei Navigation den Rahmen einmalig und fokussiert die neue h1', async () => {
     const user = userEvent.setup();
     renderProductionRoutes(['/'], true);
-    await screen.findByRole('heading', { name: 'Start' });
+    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     await user.click(screen.getByRole('link', { name: 'Mein Konto' }));
     const heading = await screen.findByRole('heading', { name: 'Mein Konto' });
     expect(heading).toHaveFocus();

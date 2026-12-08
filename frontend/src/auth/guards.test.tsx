@@ -44,7 +44,7 @@ describe('Routenschutz', () => {
 
     cleanup();
     const safeRouter = renderRoutes([{ pathname: '/login', state: { from: '//evil.example' } } as never], true);
-    await screen.findByRole('heading', { name: 'Start' });
+    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     expect(safeRouter.state.location.pathname).toBe('/');
   });
 
@@ -80,7 +80,7 @@ describe('Routenschutz', () => {
 
   it('leitet /password nach erledigtem Wechsel auf /', async () => {
     const router = renderRoutes(['/password'], true, false);
-    await screen.findByRole('heading', { name: 'Start' });
+    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     expect(router.state.location.pathname).toBe('/');
   });
 
