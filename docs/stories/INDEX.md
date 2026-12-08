@@ -50,8 +50,18 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-2.33 | Knöpfe und Links: Hover, Unterstreichung, Lesbarkeit (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.33](../workflow/E2-mandanten-schema/US-2.33-knoepfe-und-links.md) |
 | US-2.34 | Kopfzeile: Navigation mit Symbolen, Kontomenü, Anmeldename (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.34](../workflow/E2-mandanten-schema/US-2.34-kopfzeile-navigation-kontomenue.md) |
 | US-2.35 | Layout-Feinschliff: Mandantenliste, Zuordnungsliste, Überschrift (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.35](../workflow/E2-mandanten-schema/US-2.35-layout-feinschliff.md) |
+| US-3.1 | Prüfprofil anlegen und auflisten (Schema des Mandanten) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.1](../workflow/E3-pruefprofile/US-3.1-pruefprofil-anlegen-liste.md) |
+| US-3.2 | Prüfprofil umbenennen | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.2](../workflow/E3-pruefprofile/US-3.2-pruefprofil-umbenennen.md) |
+| US-3.3 | Qualitätsmerkmaltypen eines Prüfprofils anlegen und auflisten (Detailseite des Prüfprofils) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.3](../workflow/E3-pruefprofile/US-3.3-qualitaetsmerkmaltypen-anlegen-liste.md) |
+| US-3.4 | Qualitätsmerkmaltyp umbenennen | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.4](../workflow/E3-pruefprofile/US-3.4-qualitaetsmerkmaltyp-umbenennen.md) |
+| US-3.5 | Qualitätsmerkmale setzen und entfernen (Matrix je Kategorie) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.5](../workflow/E3-pruefprofile/US-3.5-qualitaetsmerkmale-matrix.md) |
+| US-3.6 | Löschblockaden aus E2 um Prüfprofile und Qualitätsmerkmale ergänzen | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.6](../workflow/E3-pruefprofile/US-3.6-loeschblockaden-profile.md) |
+| US-3.7 | Vorschau der notwendigen Bewertungen eines Prüfprofils | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.7](../workflow/E3-pruefprofile/US-3.7-vorschau-notwendige-bewertungen.md) |
+| US-3.8 | Qualitätsmerkmaltyp löschen (blockiert durch Qualitätsmerkmale) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.8](../workflow/E3-pruefprofile/US-3.8-qualitaetsmerkmaltyp-loeschen.md) |
+| US-3.9 | Prüfprofil löschen (Kaskade in einer Transaktion mit Bestätigung) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.9](../workflow/E3-pruefprofile/US-3.9-pruefprofil-loeschen.md) |
+| US-3.10 | Rauchtest und Demo-Anleitung für E3 | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.10](../workflow/E3-pruefprofile/US-3.10-rauchtest-demo-e3.md) |
 
-E2 ist in 30 Stories geschnitten (Übersicht, Wellen: [story-schnitt.md](../workflow/E2-mandanten-schema/story-schnitt.md)); E3–E7 werden erst kurz vor ihrem Beginn zerlegt (siehe `docs/workflow/00-masterplan/roadmap.md`).
+E2 ist in 30 Stories geschnitten (Übersicht, Wellen: [story-schnitt.md](../workflow/E2-mandanten-schema/story-schnitt.md)). E3 ist in 10 Stories geschnitten (Schnitt, Wellen: [story-schnitt.md](../workflow/E3-pruefprofile/story-schnitt.md)); E4–E7 werden erst kurz vor ihrem Beginn zerlegt (siehe `docs/workflow/00-masterplan/roadmap.md`).
 
 ## Vorarbeiten und Prozess (Retrospektive R1)
 

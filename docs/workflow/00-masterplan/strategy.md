@@ -156,7 +156,9 @@ Verbindlich für UI-Texte (Deutsch) und Code-Bezeichner (Englisch). Nicht abweic
 | Bewertung | `Rating` | Erfasster Wert für Qualitätsmerkmal, Prüfmerkmaltyp und Prüfobjekt innerhalb einer Prüfung |
 | Bewertungswert | `value` | Der erfasste Zahlenwert einer Bewertung |
 | Ad-hoc-Maximalwert | `adHocMaxValue` | Für eine einzelne Bewertung abweichend festgelegter Maximalwert |
-| Fehlende Bewertung | `MissingRating` | Aus Prüfschema × Prüfprofil berechnete, noch nicht erfasste Bewertung |
+| Fehlende Bewertung | `MissingRating` | Aus Prüfschema × Prüfprofil berechnete, noch nicht erfasste Bewertung (E4: notwendige minus erfasste Bewertungen) |
+| Notwendige Bewertung | `RequiredRating` | Aus Prüfschema × Prüfprofil berechnete Bewertung (Prüfobjekt, Prüfmerkmaltyp, Qualitätsmerkmaltyp), die eine Prüfung verlangt; nur Vorschau (E3), nie gespeichert |
+| Nicht abgedecktes Prüfobjekt | `UncoveredUnit` | Prüfobjekt, für das ein Prüfprofil keine notwendige Bewertung ergibt |
 | Schema abgleichen (einseitig) | `synchronizeOneWay` | Änderungen eines Quellschemas auf ein Zielschema übertragen |
 | Schema kopieren | `copy` | Neues Prüfschema als Kopie eines bestehenden |
 | Benutzer | `User` | Anmeldekonto (Identity & Access, oopsecurity) |
