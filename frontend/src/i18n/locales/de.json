@@ -290,6 +290,21 @@
         "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angaben und versuchen Sie es erneut."
       }
     },
+    "delete": {
+      "action": "Kategorie löschen",
+      "accessible": "Kategorie ‚{{name}}‘ löschen",
+      "title": "Kategorie ‚{{name}}‘ löschen?",
+      "description": "Die Kategorie wird endgültig entfernt. Das lässt sich nicht rückgängig machen.",
+      "descriptionWithCount_one": "Die Kategorie und die Zuordnung ihres {{count}} Prüfmerkmaltyps werden endgültig entfernt. Die Prüfmerkmaltypen selbst bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+      "descriptionWithCount_other": "Die Kategorie und die Zuordnung ihrer {{count}} Prüfmerkmaltypen werden endgültig entfernt. Die Prüfmerkmaltypen selbst bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+      "confirm": "Kategorie löschen",
+      "pending": "Kategorie wird gelöscht…",
+      "notFound": "Diese Kategorie existiert nicht mehr.",
+      "inUse": {
+        "intro": "Die Kategorie kann nicht gelöscht werden, weil ihr noch Prüfobjekte zugeordnet sind. Betroffene Prüfobjekte ({{count}}):",
+        "hint": "Löschen Sie zuerst diese Prüfobjekte."
+      }
+    },
     "rename": "Umbenennen",
     "renamePending": "Kategorie wird umbenannt…",
     "notFound": "Diese Kategorie existiert nicht mehr.",

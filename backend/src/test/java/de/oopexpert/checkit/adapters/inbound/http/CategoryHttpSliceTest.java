@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.Importance;
+import de.oopexpert.checkit.domain.UnitUnderTestName;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;
@@ -32,6 +35,9 @@ class CategoryHttpSliceTest {
         base = "/api/clients/K%C3%BCche%20%26%2B%25%3B%20GmbH/categories";
         application.categoryRepository().reset();
         application.checkElementTypeRepository().reset();
+        application.categoryTypeRepository().reset();
+        application.unitUnderTestRepository().reset();
+        application.checkElementRepository().reset();
         application.fakeClientAccess().reset();
         application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
         application.clientAssignment().setUsernames(List.of("manager", "inspector", "security_admin"));
@@ -133,9 +139,74 @@ class CategoryHttpSliceTest {
         assertProblem(manager.put(base + "/missing", "not-json"), 404, "CLIENT_NOT_FOUND");
     }
 
+    @Test void deletesCategoryAndLeavesTypesAndMakesNameAvailable() {
+        var type = application.checkElementTypeRepository().create(1, CheckElementTypeName.from("Sauberkeit"), "Stück", "manager");
+        var category = application.categoryRepository().create(1, "Sanitär", "manager");
+        application.categoryTypeRepository().create(1, category.id(), type, Importance.rehydrate(5), "manager");
+        var manager = login("manager");
+        String path = base + "/Sanit%C3%A4r";
+        var removed = manager.delete(path);
+        assertEquals(204, removed.statusCode(), removed.body());
+        assertEquals("", removed.body());
+        assertProblem(manager.delete(path), 404, "CATEGORY_NOT_FOUND");
+        assertTrue(application.categoryRepository().findByNameKey(1, "sanitär").isEmpty());
+        assertEquals("Sanitär", application.categoryRepository().create(1, "Sanitär", "manager").name().value());
+        assertEquals("Sauberkeit", application.checkElementTypeRepository().findByNameKey(1, "sauberkeit").orElseThrow().name().value());
+        assertTrue(application.categoryTypeRepository().findAllByCategory(1, category.id()).isEmpty());
+    }
+
+    @Test void blockedDeleteReturnsReferenceConflictAndDoesNotRemoveAssignments() {
+        var type = application.checkElementTypeRepository().create(1, CheckElementTypeName.from("Sauberkeit"), "Stück", "manager");
+        var category = application.categoryRepository().create(1, "Sanitär", "manager");
+        application.categoryTypeRepository().create(1, category.id(), type, Importance.rehydrate(5), "manager");
+        List<String> names = List.of("Zulu", "Ähre", "Aal", "Apfel", "Beta", "Gamma", "Delta", "Epsilon", "Theta", "Omega", "Müller", "Öl");
+        application.unitUnderTestRepository().setCategoryName(category.id(), "Sanitär");
+        names.forEach(name -> application.unitUnderTestRepository().create(1, category.id(), UnitUnderTestName.from(name), "manager"));
+        var response = login("manager").delete(base + "/Sanit%C3%A4r");
+        assertProblem(response, 409, "CATEGORY_IN_USE");
+        assertTrue(response.body().contains("\"kind\":\"UNIT_UNDER_TEST\"") && response.body().contains("\"total\":12"), response.body());
+        assertFalse(response.body().contains("\"id\""), response.body());
+        assertTrue(response.body().indexOf("Aal") < response.body().indexOf("Ähre"), response.body());
+        assertEquals(12, application.categoryRepository().findUnitNamesUsing(1, category.id()).size());
+        assertEquals(1, application.categoryTypeRepository().findAllByCategory(1, category.id()).size());
+    }
+
+    @Test void deleteRequiresAuthorizationAndCsrfBeforeLookingUpOrNamingCategory() {
+        var category = application.categoryRepository().create(1, "Sanitär", "manager");
+        application.unitUnderTestRepository().setCategoryName(category.id(), "Sanitär");
+        application.unitUnderTestRepository().create(1, category.id(), UnitUnderTestName.from("WC"), "manager");
+        String path = base + "/Sanit%C3%A4r";
+        application.categoryRepository().resetCalls();
+        var anonymous = new SliceHttpClient(application.httpPort());
+        anonymous.session();
+        assertEquals(401, anonymous.delete(path).statusCode());
+        var administratorResponse = login("security_admin").delete(path);
+        assertProblem(administratorResponse, 403, "FORBIDDEN");
+        assertFalse(administratorResponse.body().contains("WC") || administratorResponse.body().contains("references"));
+        application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        var inspectorResponse = login("inspector").delete(path);
+        assertProblem(inspectorResponse, 403, "FORBIDDEN");
+        assertFalse(inspectorResponse.body().contains("WC") || inspectorResponse.body().contains("references"));
+        application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        var forcedChangeResponse = login("password-change-required-admin").delete(path);
+        assertProblem(forcedChangeResponse, 403, "PASSWORD_CHANGE_REQUIRED");
+        assertFalse(forcedChangeResponse.body().contains("WC") || forcedChangeResponse.body().contains("references"));
+        var manager = login("manager");
+        assertProblem(manager.deleteWithoutCsrf(path), 403, "CSRF_INVALID");
+        assertProblem(manager.deleteWithCsrf(path, "wrong"), 403, "CSRF_INVALID");
+        application.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        assertEquivalent404(manager, path, path.replace("K%C3%BCche%20%26%2B%25%3B%20GmbH", "Missing"), "DELETE");
+        assertEquals(List.of(), application.categoryRepository().calls());
+        assertFalse(manager.delete(path).body().contains("references"));
+        assertEquals(List.of("WC"), application.categoryRepository().findUnitNamesUsing(1, category.id()));
+        assertEquals(1, application.categoryRepository().findAllByClient(1).size());
+    }
+
     private static void assertEquivalent404(SliceHttpClient client, String path, String missing, String method) {
-        HttpResponse<String> foreign = method.equals("GET") ? client.get(path) : client.post(path, "{}");
-        HttpResponse<String> absent = method.equals("GET") ? client.get(missing) : client.post(missing, "{}");
+        HttpResponse<String> foreign = method.equals("GET") ? client.get(path)
+                : method.equals("DELETE") ? client.delete(path) : client.post(path, "{}");
+        HttpResponse<String> absent = method.equals("GET") ? client.get(missing)
+                : method.equals("DELETE") ? client.delete(missing) : client.post(missing, "{}");
         assertEquals(404, foreign.statusCode(), foreign.body());
         assertEquals(foreign.statusCode(), absent.statusCode());
         assertEquals(foreign.headers().firstValue("Content-Type"), absent.headers().firstValue("Content-Type"));

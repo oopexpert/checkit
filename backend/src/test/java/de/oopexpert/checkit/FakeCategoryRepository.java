@@ -4,6 +4,7 @@ import de.oopexpert.checkit.domain.Category;
 import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
 import de.oopexpert.checkit.domain.CategoryName;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
@@ -15,13 +16,28 @@ import java.util.HashMap;
 @Injectable(profiles = "test")
 public class FakeCategoryRepository extends CategoryRepositoryPort {
     private final Map<Long, List<Category>> categories = new HashMap<>();
+    private final Map<String, List<String>> blockers = new HashMap<>();
+    private final List<String> calls = new ArrayList<>();
+    private final FakeUnitUnderTestRepository units;
+    private final FakeCategoryTypeRepository categoryTypes;
     private long nextId = 1;
     private RuntimeException nextFailure;
     private String lastActor;
+    private boolean releaseAfterNextDelete;
+    public FakeCategoryRepository(FakeUnitUnderTestRepository units, FakeCategoryTypeRepository categoryTypes) {
+        this.units = units;
+        this.categoryTypes = categoryTypes;
+    }
     public String lastActor() { return lastActor; }
+    public List<String> calls() { return List.copyOf(calls); }
+    public void resetCalls() { calls.clear(); }
 
-    public void reset() { categories.clear(); nextId = 1; nextFailure = null; lastActor = null; }
+    public void reset() { categories.clear(); blockers.clear(); calls.clear(); nextId = 1; nextFailure = null; lastActor = null; releaseAfterNextDelete = false; }
     public void failNextCreate(RuntimeException failure) { nextFailure = failure; }
+    public void blockCategory(long clientId, long categoryId, List<String> names) {
+        blockers.put(blockKey(clientId, categoryId), List.copyOf(names));
+    }
+    public void releaseBlockersAfterNextDelete() { releaseAfterNextDelete = true; }
     public Category create(long clientId, String name, String actor) { return create(clientId, CategoryName.from(name), actor); }
     @Override public Category create(long clientId, CategoryName name, String actor) {
         lastActor = actor;
@@ -33,6 +49,7 @@ public class FakeCategoryRepository extends CategoryRepositoryPort {
     }
     @Override public List<Category> findAllByClient(long clientId) { return List.copyOf(categories.getOrDefault(clientId, List.of())); }
     @Override public Optional<Category> findByNameKey(long clientId, String nameKey) {
+        calls.add("findByNameKey");
         return findAllByClient(clientId).stream().filter(category -> category.name().key().equals(nameKey)).findFirst();
     }
     @Override public Category rename(long clientId, long categoryId, CategoryName name, String actor, long expectedVersion) {
@@ -48,4 +65,32 @@ public class FakeCategoryRepository extends CategoryRepositoryPort {
         scoped.set(index, updated);
         return updated;
     }
+
+    @Override public void deleteWithAssignments(long clientId, long categoryId) {
+        calls.add("deleteWithAssignments");
+        List<Category> scoped = categories.get(clientId);
+        Category found = scoped == null ? null : scoped.stream().filter(category -> category.id() == categoryId).findFirst().orElse(null);
+        if (found == null) throw new NotFoundException("CATEGORY_NOT_FOUND");
+        List<String> referenced = new ArrayList<>(units.namesUsingCategory(clientId, categoryId));
+        referenced.addAll(blockers.getOrDefault(blockKey(clientId, categoryId), List.of()));
+        if (!referenced.isEmpty()) {
+            if (releaseAfterNextDelete) {
+                blockers.remove(blockKey(clientId, categoryId));
+                units.removeForCategory(clientId, categoryId);
+                releaseAfterNextDelete = false;
+            }
+            throw new ReferenceRestrictedException();
+        }
+        scoped.removeIf(category -> category.id() == categoryId);
+        categoryTypes.removeForCategory(clientId, categoryId);
+    }
+
+    @Override public List<String> findUnitNamesUsing(long clientId, long categoryId) {
+        calls.add("findUnitNamesUsing");
+        List<String> names = new ArrayList<>(units.namesUsingCategory(clientId, categoryId));
+        names.addAll(blockers.getOrDefault(blockKey(clientId, categoryId), List.of()));
+        return List.copyOf(names);
+    }
+
+    private static String blockKey(long clientId, long categoryId) { return clientId + ":" + categoryId; }
 }

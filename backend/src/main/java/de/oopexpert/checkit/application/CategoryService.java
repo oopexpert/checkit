@@ -53,6 +53,13 @@ public class CategoryService {
         return view(categories.rename(client.id(), current.id(), name, authentication.currentUser().username(), expectedVersion));
     }
 
+    public void delete(ClientRef client, String categoryPath) {
+        Category category = categories.findByNameKey(client.id(), CategoryName.lookupKey(categoryPath))
+                .orElseThrow(() -> new NotFoundException("CATEGORY_NOT_FOUND"));
+        ReferenceConflicts.deleteOrConflict(() -> categories.deleteWithAssignments(client.id(), category.id()),
+                () -> categories.findUnitNamesUsing(client.id(), category.id()), "CATEGORY_IN_USE", "UNIT_UNDER_TEST");
+    }
+
     private static CategoryView view(Category category) {
         return new CategoryView(category.name().value(), category.version());
     }

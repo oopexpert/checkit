@@ -93,6 +93,71 @@ public class JdbcCategoryRepository extends CategoryRepositoryPort {
         }
     }
 
+    @Override
+    public void deleteWithAssignments(long clientId, long categoryId) {
+        try {
+            Transactions.run(dataSource, connection -> {
+                if (lockCategory(connection, clientId, categoryId) == 0) throw new NotFoundException("CATEGORY_NOT_FOUND");
+                deleteAssignments(connection, clientId, categoryId);
+                if (deleteCategory(connection, clientId, categoryId) == 0) throw new NotFoundException("CATEGORY_NOT_FOUND");
+                return null;
+            });
+        } catch (SQLException failure) {
+            throw removalFailure(failure);
+        }
+    }
+
+    static RuntimeException removalFailure(SQLException failure) {
+        return Transactions.removalFailure(failure);
+    }
+
+    @Override
+    public List<String> findUnitNamesUsing(long clientId, long categoryId) {
+        String sql = "SELECT u.name FROM unit_under_test u JOIN check_schema s ON s.id=u.check_schema_id "
+                + "WHERE s.client_id=? AND u.category_id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, categoryId);
+            try (var rows = statement.executeQuery()) {
+                List<String> names = new ArrayList<>();
+                while (rows.next()) names.add(rows.getString("name"));
+                return List.copyOf(names);
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    static int lockCategory(java.sql.Connection connection, long clientId, long categoryId) throws SQLException {
+        String sql = "SELECT c.id FROM category c JOIN check_schema s ON s.id=c.check_schema_id "
+                + "WHERE s.client_id=? AND c.id=? FOR UPDATE OF c";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, categoryId);
+            try (var row = statement.executeQuery()) { return row.next() ? 1 : 0; }
+        }
+    }
+
+    static int deleteAssignments(java.sql.Connection connection, long clientId, long categoryId) throws SQLException {
+        String sql = "DELETE FROM categorized_check_element_type a USING check_schema s "
+                + "WHERE a.check_schema_id=s.id AND s.client_id=? AND a.category_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, categoryId);
+            return statement.executeUpdate();
+        }
+    }
+
+    static int deleteCategory(java.sql.Connection connection, long clientId, long categoryId) throws SQLException {
+        String sql = "DELETE FROM category c USING check_schema s "
+                + "WHERE c.check_schema_id=s.id AND s.client_id=? AND c.id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, categoryId);
+            return statement.executeUpdate();
+        }
+    }
+
     private static Category map(java.sql.ResultSet row) throws SQLException {
         return new Category(row.getLong("id"), CategoryName.rehydrate(row.getString("name"), row.getString("name_key")),
                 row.getLong("version"));

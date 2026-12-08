@@ -45,6 +45,11 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
 
     public void releaseBlockersAfterNextDelete() { releaseAfterNextDelete = true; }
 
+    public void removeForCategory(long clientId, long categoryId) {
+        Map<Long, List<CategoryTypeAssignment>> scoped = assignments.get(clientId);
+        if (scoped != null) scoped.remove(categoryId);
+    }
+
     public void changeBetweenRequests(long clientId, long categoryId, String typeName) {
         List<CategoryTypeAssignment> scoped = assignments.getOrDefault(clientId, Map.of()).getOrDefault(categoryId, List.of());
         for (int index = 0; index < scoped.size(); index++) {

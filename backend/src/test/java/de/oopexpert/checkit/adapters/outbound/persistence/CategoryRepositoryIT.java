@@ -11,6 +11,11 @@ import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
 import de.oopexpert.checkit.domain.CategoryName;
 import de.oopexpert.checkit.domain.CheckElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.Importance;
+import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.UnitUnderTestName;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
@@ -25,12 +30,15 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** PostgreSQL belegt Constraints, Rennen, Stempel sowie Tabellen- und Mandantenisolation; Integrationsrisiko sind atomare Versionierung und gekoppelte Schema-FKs. */
+/** PostgreSQL belegt Constraints, Rennen, Stempel, Mandantenisolation sowie Kategorie-Kaskade, Transaktionsrollback und RESTRICT-FKs. */
 @Tag("integration")
 class CategoryRepositoryIT {
     private static TestDatabase database;
     private static com.zaxxer.hikari.HikariDataSource pool;
     private static CategoryRepositoryPort repository;
+    private static JdbcUnitUnderTestRepository units;
+    private static JdbcCategoryTypeRepository assignments;
+    private static JdbcCheckElementRepository checkElements;
 
     @BeforeAll static void startDatabase() {
         database = SharedPostgres.newDatabase();
@@ -41,9 +49,16 @@ class CategoryRepositoryIT {
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
         DataSourcePort source = new DataSourcePort() { @Override public javax.sql.DataSource dataSource() { return pool; } };
         repository = new JdbcCategoryRepository(source);
+        units = new JdbcUnitUnderTestRepository(source);
+        assignments = new JdbcCategoryTypeRepository(source);
+        checkElements = new JdbcCheckElementRepository(source);
     }
 
     @AfterAll static void closeDatabase() { if (pool != null) pool.close(); }
+
+    private static DataSourcePort source() {
+        return new DataSourcePort() { @Override public javax.sql.DataSource dataSource() { return pool; } };
+    }
 
     @Test void enforcesSchemaNameAndReferenceConstraints() throws SQLException {
         long first = createClient("cat-constraint-one");
@@ -225,10 +240,61 @@ class CategoryRepositoryIT {
         }
     }
 
+    @Test void categoryDeletionRollsBackAssignmentsWhenBlocked() throws Exception {
+        long client = createClient("category-delete-blocked");
+        long foreignClient = createClient("category-delete-foreign");
+        var category = repository.create(client, CategoryName.from("Sanitär"), "category_delete_actor");
+        var type = new JdbcCheckElementTypeRepository(source()).create(client, CheckElementTypeName.from("Sauberkeit"), "Stück", "category_delete_actor");
+        var assignment = assignments.create(client, category.id(), type, Importance.rehydrate(5), "category_delete_actor");
+        var withoutElement = units.create(client, category.id(), UnitUnderTestName.from("Waschbecken"), "category_delete_actor");
+
+        assertEquals(0, withConnection(connection -> JdbcCategoryRepository.lockCategory(connection, foreignClient, category.id())));
+        assertEquals(0, withConnection(connection -> JdbcCategoryRepository.deleteAssignments(connection, foreignClient, category.id())));
+        assertEquals(0, withConnection(connection -> JdbcCategoryRepository.deleteCategory(connection, foreignClient, category.id())));
+        assertTrue(repository.findUnitNamesUsing(foreignClient, category.id()).isEmpty());
+        assertEquals(1, assignments.findAllByCategory(client, category.id()).size());
+
+        assertThrows(ReferenceRestrictedException.class, () -> repository.deleteWithAssignments(client, category.id()));
+        assertEquals(1, assignments.findAllByCategory(client, category.id()).size());
+        assertEquals("Sanitär", repository.findByNameKey(client, category.name().key()).orElseThrow().name().value());
+
+        var withElement = units.create(client, category.id(), UnitUnderTestName.from("WC"), "category_delete_actor");
+        checkElements.create(client, withElement.id(), assignment, MaxValue.rehydrate(null), "category_delete_actor");
+        assertThrows(ReferenceRestrictedException.class, () -> repository.deleteWithAssignments(client, category.id()));
+        assertEquals(java.util.Set.of("Waschbecken", "WC"), java.util.Set.copyOf(repository.findUnitNamesUsing(client, category.id())));
+        assertTrue(repository.findUnitNamesUsing(foreignClient, category.id()).isEmpty());
+        assertEquals(1, assignments.findAllByCategory(client, category.id()).size());
+        assertEquals(0, withConnection(connection -> JdbcCategoryRepository.lockCategory(connection, foreignClient, category.id())));
+        assertEquals(0, withConnection(connection -> JdbcCategoryRepository.deleteAssignments(connection, foreignClient, category.id())));
+        assertEquals(0, withConnection(connection -> JdbcCategoryRepository.deleteCategory(connection, foreignClient, category.id())));
+        assertEquals(1, assignments.findAllByCategory(client, category.id()).size());
+        assertEquals(1, repository.findAllByClient(client).size());
+        assertEquals(1, assignments.findAllByCategory(client, category.id()).size());
+
+        assertThrows(NotFoundException.class, () -> repository.deleteWithAssignments(foreignClient, category.id()));
+        assertEquals(1, assignments.findAllByCategory(client, category.id()).size());
+        assertEquals(1, repository.findAllByClient(client).size());
+
+        checkElements.delete(client, checkElements.findAllByUnit(client, withElement.id()).getFirst().id());
+        units.deleteWithCheckElements(client, withElement.id());
+        units.deleteWithCheckElements(client, withoutElement.id());
+        repository.deleteWithAssignments(client, category.id());
+        assertTrue(repository.findAllByClient(client).isEmpty());
+        assertTrue(assignments.findAllByCategory(client, category.id()).isEmpty());
+        assertEquals(type.name().value(), new JdbcCheckElementTypeRepository(source())
+                .findByNameKey(client, type.name().key()).orElseThrow().name().value());
+    }
+
     private static void insertUnitWithForeignCategory(long schema, long category) throws SQLException {
         try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
                 var statement = connection.prepareStatement("INSERT INTO unit_under_test(check_schema_id,category_id,name,name_key,created_by,updated_by) VALUES (?,?,'Bad','bad','actor','actor')")) {
             statement.setLong(1, schema); statement.setLong(2, category); statement.executeUpdate();
+        }
+    }
+
+    private static int withConnection(SqlIntAction action) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password())) {
+            return action.run(connection);
         }
     }
 
@@ -315,4 +381,5 @@ class CategoryRepositoryIT {
     }
 
     @FunctionalInterface private interface SqlAction { void run() throws SQLException; }
+    @FunctionalInterface private interface SqlIntAction { int run(java.sql.Connection connection) throws SQLException; }
 }

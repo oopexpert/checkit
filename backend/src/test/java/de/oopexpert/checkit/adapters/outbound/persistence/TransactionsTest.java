@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.DataSourcePort;
+import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -80,6 +81,16 @@ class TransactionsTest {
 
         assertSame(resetFailure, thrown);
         assertEquals(List.of("setAutoCommit:false", "commit", "setAutoCommit:true", "close"), calls);
+    }
+
+    @Test
+    void mapsRestrictAndForeignKeyRemovalFailuresButPreservesOtherSqlErrors() {
+        assertTrue(Transactions.removalFailure(new SQLException("restrict", "23001")) instanceof ReferenceRestrictedException);
+        assertTrue(Transactions.removalFailure(new SQLException("foreign key", "23503")) instanceof ReferenceRestrictedException);
+        SQLException other = new SQLException("other", "23505");
+        RuntimeException failure = Transactions.removalFailure(other);
+        assertTrue(failure instanceof IllegalStateException);
+        assertSame(other, failure.getCause());
     }
 
     private static DataSourcePort source(Connection connection) {

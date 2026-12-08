@@ -42,6 +42,12 @@ public class CategoryController {
         context.contentType("application/json; charset=utf-8").result(json.write(category));
     }
 
+    public void remove(Context context) {
+        ClientRef client = contexts.forManager(context.pathParam("client"));
+        categories.delete(client, context.pathParam("category"));
+        context.status(204);
+    }
+
     public void create(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         CreateCategoryRequest request = json.read(context, CreateCategoryRequest.class);

@@ -14,7 +14,6 @@ import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.Importance;
 import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.Validation;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.VersionConflictException;
@@ -85,17 +84,9 @@ public class CategoryTypeService {
                 CheckElementTypeName.lookupKey(typePath))
                 .orElseThrow(() -> new NotFoundException("CATEGORY_TYPE_NOT_FOUND"));
 
-        for (int attempt = 0; attempt < 2; attempt++) {
-            try {
-                categoryTypes.delete(client.id(), assignment.id());
-                return;
-            } catch (ReferenceRestrictedException blocked) {
-                List<String> names = categoryTypes.findUnitNamesUsing(client.id(), assignment.id());
-                if (!names.isEmpty() || attempt == 1) {
-                    throw ReferenceConflicts.of("CATEGORY_TYPE_IN_USE", "UNIT_UNDER_TEST", names);
-                }
-            }
-        }
+        ReferenceConflicts.deleteOrConflict(() -> categoryTypes.delete(client.id(), assignment.id()),
+                () -> categoryTypes.findUnitNamesUsing(client.id(), assignment.id()),
+                "CATEGORY_TYPE_IN_USE", "UNIT_UNDER_TEST");
     }
 
     private Category findCategory(ClientRef client, String categoryPath) {

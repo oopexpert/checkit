@@ -43,7 +43,10 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
       .filter((key) => !key.startsWith('status.state.'))
       .filter((key) => {
         const escapedKey = key.replaceAll('.', '\\.');
-        return !new RegExp(`(?:'|"|\x60)${escapedKey}(?:'|"|\x60)`).test(code);
+        const pluralBase = key.replace(/_(one|other)$/u, '');
+        const exactUse = new RegExp(`(?:'|"|\x60)${escapedKey}(?:'|"|\x60)`).test(code);
+        const i18nextPluralUse = key !== pluralBase && new RegExp(`(?:'|"|\x60)${pluralBase}(?:'|"|\x60)`).test(code);
+        return !exactUse && !i18nextPluralUse;
       });
     expect(unused).toEqual([]);
     expect(code).toContain('`status.state.${');
@@ -80,5 +83,16 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.unitsUnderTest.delete.descriptionWithCount_one).toContain('{{count}} Prüfmerkmal');
     expect(de.unitsUnderTest.delete.descriptionWithCount_other).toContain('{{count}} Prüfmerkmale');
     expect(de.unitsUnderTest.delete.notFound).toBe('Dieses Prüfobjekt existiert nicht mehr.');
+  });
+
+  it('enthaelt die verbindlichen Texte zum Löschen einer Kategorie', () => {
+    expect(de.categories.delete.action).toBe('Kategorie löschen');
+    expect(de.categories.delete.title).toBe('Kategorie ‚{{name}}‘ löschen?');
+    expect(de.categories.delete.description).toBe('Die Kategorie wird endgültig entfernt. Das lässt sich nicht rückgängig machen.');
+    expect(de.categories.delete.descriptionWithCount_one).toBe('Die Kategorie und die Zuordnung ihres {{count}} Prüfmerkmaltyps werden endgültig entfernt. Die Prüfmerkmaltypen selbst bleiben erhalten. Das lässt sich nicht rückgängig machen.');
+    expect(de.categories.delete.descriptionWithCount_other).toContain('Zuordnung ihrer {{count}} Prüfmerkmaltypen');
+    expect(de.categories.delete.inUse.intro).toBe('Die Kategorie kann nicht gelöscht werden, weil ihr noch Prüfobjekte zugeordnet sind. Betroffene Prüfobjekte ({{count}}):');
+    expect(de.categories.delete.inUse.hint).toBe('Löschen Sie zuerst diese Prüfobjekte.');
+    expect(de.references.more).toBe('… und {{count}} weitere');
   });
 });

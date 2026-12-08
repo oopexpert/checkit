@@ -26,6 +26,17 @@ public class FakeUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
     public List<String> calls() { return List.copyOf(calls); }
     public void resetCalls() { calls.clear(); }
     public void setCategoryName(long categoryId, String name) { categoryNames.put(categoryId, name); }
+    public List<String> namesUsingCategory(long clientId, long categoryId) {
+        return units.getOrDefault(clientId, List.of()).stream().filter(unit -> unit.categoryId() == categoryId)
+                .map(unit -> unit.name().value()).toList();
+    }
+    public void removeForCategory(long clientId, long categoryId) {
+        List<UnitUnderTest> scoped = units.get(clientId);
+        if (scoped == null) return;
+        List<Long> removed = scoped.stream().filter(unit -> unit.categoryId() == categoryId).map(UnitUnderTest::id).toList();
+        scoped.removeIf(unit -> unit.categoryId() == categoryId);
+        removed.forEach(unitId -> checkElements.deleteForUnit(clientId, unitId));
+    }
     public void failNextCreate(RuntimeException failure) { nextFailure = failure; }
     public String lastActor() { return actor; }
     public void changeBetweenRequests(long clientId, String name) {

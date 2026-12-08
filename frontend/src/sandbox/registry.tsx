@@ -84,6 +84,12 @@ export const categoryDetailScenarios = [
   scenario('remove-block-many', 'Blockade mit zwölf Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12); }),
   scenario('remove-not-found', '404 Zuordnung beim Entfernen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveFailure(404); }),
   scenario('remove-server-error', '503 beim Entfernen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveFailure(503); }),
+  scenario('delete-ok', 'Kategorie löschen (ohne Zuordnungen)', ({ backend }) => backend.replace(['Sanitär'])),
+  scenario('delete-with-assignments', 'Kategorie löschen (mit Zuordnungen)', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit', 'Sicherheit'], 'Stück'); backend.replaceCategoryTypes(sampleAssignments); }),
+  scenario('delete-block-two', 'Kategorie löschen blockiert mit zwei Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryDeleteConflict(['WC', 'Waschbecken']); }),
+  scenario('delete-block-many', 'Kategorie löschen blockiert mit zwölf Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryDeleteConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12); }),
+  scenario('delete-not-found', 'Kategorie löschen (404)', ({ backend }) => { backend.replace(['Sanitär']); backend.setFailures({ deleteCategory: 404 }); }),
+  scenario('delete-server-error', 'Kategorie löschen (503)', ({ backend }) => { backend.replace(['Sanitär']); backend.setFailures({ deleteCategory: 503 }); }),
 ];
 export const checkElementTypeEditScenarios = [
   scenario('standard-edit', 'Standard', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
@@ -188,8 +194,9 @@ export const registry: SandboxEntry[] = [
       }),
       assign: (client, name, type, importance) => control.backend.assignCategoryType(client, name, type, importance),
       updateImportance: (client, name, type, importance, version) => control.backend.updateCategoryTypeImportance(client, name, type, importance, version),
-      remove: (client, name, type) => control.backend.deleteCategoryType(client, name, type),
-      onRename: () => control.go('/rename'), onBack: () => control.go('/categories') };
+       remove: (client, name, type) => control.backend.deleteCategoryType(client, name, type),
+       deleteCategory: (client, name) => control.backend.deleteCategory(client, name),
+       onRename: () => control.go('/rename'), onBack: () => control.go('/categories'), onDeleted: () => control.go('/categories'), onGone: () => control.log('Kategorie erneut laden') };
     return <CategoryDetail deps={deps} />;
   } },
   { id: 'check-element-types', title: 'Prüfmerkmaltypen', scenarios: checkElementTypeScenarios, render: (s, control) => {

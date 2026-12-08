@@ -12,6 +12,9 @@ import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.FieldError;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ReferenceConflictException;
+import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.ValidationException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -62,6 +65,90 @@ class CategoryServiceTest {
         CategoryService service = service(repository);
         assertThrows(ValidationException.class, () -> service.create(FIRST, "new"));
         assertEquals(List.of(), operations);
+    }
+
+    @Test void deletesCategoryAndReportsSortedNamesAfterDeleteAttempt() {
+        var repository = new CategoryRepositoryPort() {
+            @Override public Optional<Category> findByNameKey(long clientId, String nameKey) {
+                operations.add("find:" + clientId + ":" + nameKey);
+                return Optional.of(category(7, "Sanitär"));
+            }
+            @Override public void deleteWithAssignments(long clientId, long categoryId) {
+                operations.add("delete:" + clientId + ":" + categoryId);
+                throw new ReferenceRestrictedException();
+            }
+            @Override public List<String> findUnitNamesUsing(long clientId, long categoryId) {
+                operations.add("names:" + clientId + ":" + categoryId);
+                return List.of("Zulu", "Ähre", "Aal", "aBC", "Abc", "Apfel", "Ärger", "Beta", "Gamma", "Müller", "Öl", "Omega");
+            }
+        };
+        ReferenceConflictException conflict = assertThrows(ReferenceConflictException.class,
+                () -> service(repository).delete(FIRST, "Sanitär"));
+        assertEquals("CATEGORY_IN_USE", conflict.code());
+        assertEquals(12, conflict.total());
+        assertEquals(List.of("Aal", "aBC", "Abc", "Ähre", "Apfel", "Ärger", "Beta", "Gamma", "Müller", "Öl"),
+                conflict.references().stream().map(ReferenceConflictException.Reference::name).toList());
+        assertEquals(List.of("find:1:sanitär", "delete:1:7", "names:1:7"), operations);
+    }
+
+    @Test void deletesWithoutNameLookupAndReportsMissingCategoryBeforeDelete() {
+        CategoryRepositoryPort repository = new CategoryRepositoryPort() {
+            @Override public Optional<Category> findByNameKey(long clientId, String nameKey) {
+                operations.add("find:" + clientId + ":" + nameKey);
+                return nameKey.equals("missing") ? Optional.empty() : Optional.of(category(7, "Sanitär"));
+            }
+            @Override public void deleteWithAssignments(long clientId, long categoryId) { operations.add("delete:" + clientId + ":" + categoryId); }
+            @Override public List<String> findUnitNamesUsing(long clientId, long categoryId) { operations.add("names"); return List.of(); }
+        };
+        var service = service(repository);
+        service.delete(FIRST, "Sanitär");
+        assertEquals(List.of("find:1:sanitär", "delete:1:7"), operations);
+        operations.clear();
+        assertEquals("CATEGORY_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.delete(FIRST, "Missing")).code());
+        assertEquals(List.of("find:1:missing"), operations);
+    }
+
+    @Test void retriesAfterEmptyNamesAndReportsConflictAfterSecondEmptyResult() {
+        var repository = new CategoryRepositoryPort() {
+            int deleteAttempts;
+            @Override public Optional<Category> findByNameKey(long clientId, String nameKey) {
+                operations.add("find");
+                return Optional.of(category(7, "Sanitär"));
+            }
+            @Override public void deleteWithAssignments(long clientId, long categoryId) {
+                operations.add("delete");
+                if (deleteAttempts++ < 2) throw new ReferenceRestrictedException();
+            }
+            @Override public List<String> findUnitNamesUsing(long clientId, long categoryId) {
+                operations.add("names");
+                return List.of();
+            }
+        };
+        ReferenceConflictException conflict = assertThrows(ReferenceConflictException.class,
+                () -> service(repository).delete(FIRST, "Sanitär"));
+        assertEquals(0, conflict.total());
+        assertEquals(List.of("find", "delete", "names", "delete", "names"), operations);
+    }
+
+    @Test void retriesDeleteOnceWhenBlockersDisappear() {
+        var repository = new CategoryRepositoryPort() {
+            int deleteAttempts;
+            @Override public Optional<Category> findByNameKey(long clientId, String nameKey) {
+                operations.add("find");
+                return Optional.of(category(7, "Sanitär"));
+            }
+            @Override public void deleteWithAssignments(long clientId, long categoryId) {
+                operations.add("delete");
+                if (deleteAttempts++ == 0) throw new ReferenceRestrictedException();
+            }
+            @Override public List<String> findUnitNamesUsing(long clientId, long categoryId) {
+                operations.add("names");
+                return List.of();
+            }
+        };
+        service(repository).delete(FIRST, "Sanitär");
+        assertEquals(List.of("find", "delete", "names", "delete"), operations);
     }
 
     @Test void findsAndRenamesWithinClientAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion() {

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
+import { deleteCategory } from '../../api/categories';
 import { assignCategoryType, deleteCategoryType, fetchCategoryTypes, updateCategoryTypeImportance, type CategoryTypesList } from '../../api/categoryTypes';
 import { fetchCheckElementTypes, type CheckElementTypeSummary } from '../../api/checkElementTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -21,8 +23,11 @@ export interface CategoryDetailDeps extends Omit<CategoryTypesSectionDeps, 'clie
   category: string;
   load(client: string, category: string): Promise<CategoryTypesList>;
   loadTypes(client: string): Promise<{ client: { name: string }; checkElementTypes: CheckElementTypeSummary[] }>;
+  deleteCategory(client: string, category: string): Promise<void>;
   onRename(): void;
   onBack(): void;
+  onDeleted(): void;
+  onGone(): void;
 }
 
 export function CategoryDetailPage() {
@@ -32,7 +37,8 @@ export function CategoryDetailPage() {
   const base = `/my-clients/${encodeURIComponent(canonicalClient)}/categories`;
   return <CategoryDetail deps={{ client: routeClient, canonicalClient, membership, category,
     load: fetchCategoryTypes, loadTypes: fetchCheckElementTypes, assign: assignCategoryType, updateImportance: updateCategoryTypeImportance, remove: deleteCategoryType,
-    onRename: () => navigate(`${base}/${encodeURIComponent(category)}/rename`), onBack: () => navigate(base) }} />;
+    deleteCategory, onRename: () => navigate(`${base}/${encodeURIComponent(category)}/rename`), onBack: () => navigate(base),
+    onDeleted: () => navigate(base, { replace: true }), onGone: () => window.location.reload() }} />;
 }
 
 export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
@@ -90,6 +96,12 @@ export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
     {detail && <>
       <div className="clients-actions"><Link className="button button--secondary users-create-link" to={`${listPath}/${encodeURIComponent(categoryName)}/rename`}>{t('categories.rename')}</Link></div>
       <CategoryTypesSection deps={{ ...deps, clientName, categoryName, assignments: detail.checkElementTypes, types, onChanged: (assignments) => setDetail((current) => current ? { ...current, checkElementTypes: [...assignments].sort(compareType) } : current), onReload: reload, typePath }} />
+      <DeleteEntityAction name={categoryName} labels={{ action: 'categories.delete.action', accessible: 'categories.delete.accessible',
+        title: 'categories.delete.title', cancel: 'categories.cancel', confirm: 'categories.delete.confirm', pending: 'categories.delete.pending', notFound: 'categories.delete.notFound' }}
+        description={detail.checkElementTypes.length === 0 ? t('categories.delete.description')
+          : t('categories.delete.descriptionWithCount', { count: detail.checkElementTypes.length })}
+        remove={() => deps.deleteCategory(canonicalClient || client, category)} onDeleted={deps.onDeleted} onGone={deps.onGone}
+        blockedCode="CATEGORY_IN_USE" inUse={{ intro: 'categories.delete.inUse.intro', hint: 'categories.delete.inUse.hint' }} />
     </>}
     <Link className="manager-back-link" to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('categories.detailBackToList')}</Link>
   </section>;

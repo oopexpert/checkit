@@ -264,3 +264,9 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 - **Review (Backend):** 0 kritisch, 1 hoch („Schutz ohne Test“: Bei mehreren Anweisungen in einer Transaktion belegte der Fremdmandanten-Aufruf nur die erste (die gefilterte Sperre); die beiden `DELETE`-Filter waren nie einzeln belegt), behoben durch einzeln aufrufbare Methoden und IT-Prüfung je Anweisung, Gegenprobe (Filter im Kaskaden-`DELETE` entfernt) rot. Niedrige Befunde im Story-Backlog.
 - **Orchestrator-Prüfung (Ist-Stand per Lauf):** Backend 301 Tests, ITs 14/14, Frontend 443 Tests, Typecheck und Build grün, Rauchtest 95/95 gegen frischen Stack. Keine Reste.
 - **Stand:** 25 von 29 aktiven E2-Stories fertig. Offen: US-2.27 (Kategorie löschen), 2.28 (Typ löschen), 2.29, 2.30.
+
+## Welle 19 (US-2.27 Kategorie löschen): Wiederverwendung statt Neubau
+- **Ablauf:** Zwei Aufträge (Backend, Frontend), kein Review. Die Lehren aus US-2.26 (jede Anweisung der Kaskade einzeln aufrufbar und einzeln gegengeprobt; Rechte-Beleg im Slice-Test nur mit vorhandenem, blockiertem Objekt) standen im Auftrag und wurden umgesetzt (gegengelesen: `lockCategory`, `deleteAssignments`, `deleteCategory` je mit fremdem Mandanten und aktueller Id; `calls()` leer bei Verweigerung mit blockierter Kategorie). `ReferenceConflicts.deleteOrConflict` ersetzt die Schleife aus 2.25; `DeleteEntityAction` wurde ohne Änderung wiederverwendet.
+- **Laufzahlen:** Backend Maven 4 (Grenze 4); Frontend npm 10 statt 3 (neunte gezielte Läufe nach dem Schreiben, offen berichtet); Rauchtest 2 (ein Skript-Assertion-Fehler: Pluralform).
+- **Orchestrator-Prüfung (Ist-Stand per Lauf):** Backend 315 Tests, ITs 15/15, Frontend 449 Tests, Typecheck und Build grün, Rauchtest 101/101 gegen frischen Stack. Keine Reste.
+- **Stand:** 26 von 29 aktiven E2-Stories fertig. Offen: US-2.28 (Typ löschen), 2.29 (Klärung K11), 2.30.

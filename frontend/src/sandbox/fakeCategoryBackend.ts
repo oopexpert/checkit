@@ -11,10 +11,11 @@ export class FakeCategoryBackend {
   private checkElements: CheckElement[] = [];
   private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
     categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
-    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number } = {};
+    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number; deleteCategory?: number } = {};
   private categoryTypeFailure?: { status: number; code: string; field: string; fieldCode: string };
   private categoryTypeRemoveFailure?: number;
   private categoryTypeRemoveConflict?: { references: { kind: string; name: string }[]; total: number };
+  private categoryDeleteConflict?: { references: { kind: string; name: string }[]; total: number };
   private checkElementFailure?: { status: number; code: string; field: string; fieldCode: string };
   delayMs = 0;
 
@@ -24,11 +25,16 @@ export class FakeCategoryBackend {
 
   setFailures(failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
     categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
-    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number }): void { this.failures = { ...failures }; }
+    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number; deleteCategory?: number }): void { this.failures = { ...failures }; }
   setCategoryTypeFailure(failure?: { status: number; code: string; field: string; fieldCode: string }): void { this.categoryTypeFailure = failure ? { ...failure } : undefined; }
   setCategoryTypeRemoveFailure(status?: number): void { this.categoryTypeRemoveFailure = status; }
   setCategoryTypeRemoveConflict(references?: string[], total = references?.length ?? 0): void {
     this.categoryTypeRemoveConflict = references
+      ? { references: references.map((name) => ({ kind: 'UNIT_UNDER_TEST', name })), total }
+      : undefined;
+  }
+  setCategoryDeleteConflict(references?: string[], total = references?.length ?? 0): void {
+    this.categoryDeleteConflict = references
       ? { references: references.map((name) => ({ kind: 'UNIT_UNDER_TEST', name })), total }
       : undefined;
   }
@@ -282,6 +288,16 @@ export class FakeCategoryBackend {
     const found = this.categories.find((entry) => this.key(entry.name) === this.key(category));
     if (!found) throw new ApiError(404, 'CATEGORY_NOT_FOUND');
     return { ...found };
+  }
+
+  async deleteCategory(_client: string, category: string): Promise<void> {
+    await this.wait();
+    if (this.failures.deleteCategory) throw this.error(this.failures.deleteCategory, 'CATEGORY_NOT_FOUND');
+    const index = this.categories.findIndex((entry) => this.key(entry.name) === this.key(category));
+    if (index < 0) throw new ApiError(404, 'CATEGORY_NOT_FOUND');
+    if (this.categoryDeleteConflict) throw new ApiError(409, 'CATEGORY_IN_USE', [], undefined, this.categoryDeleteConflict);
+    this.categories.splice(index, 1);
+    this.categoryTypes = [];
   }
 
   async rename(_client: string, category: string, input: string, version: number): Promise<CategorySummary> {

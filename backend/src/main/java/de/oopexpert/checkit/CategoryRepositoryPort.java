@@ -14,4 +14,7 @@ public class CategoryRepositoryPort {
     public List<Category> findAllByClient(long clientId) { throw new UnsupportedOperationException(); }
     public Optional<Category> findByNameKey(long clientId, String nameKey) { throw new UnsupportedOperationException(); }
     public Category rename(long clientId, long categoryId, CategoryName name, String actor, long expectedVersion) { throw new UnsupportedOperationException(); }
+    public void deleteWithAssignments(long clientId, long categoryId) { throw new UnsupportedOperationException(); }
+    /** Returns all referencing unit names; additional foreign keys to category require updating this lookup. */
+    public List<String> findUnitNamesUsing(long clientId, long categoryId) { throw new UnsupportedOperationException(); }
 }

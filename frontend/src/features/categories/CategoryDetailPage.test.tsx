@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -112,5 +112,121 @@ describe('CategoryDetailPage', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Prüfmerkmaltypen (0)' })).toBeInTheDocument());
     expect(fetch.mock.calls.some(([input, init]) => String(input).endsWith('/categories/Sanit%C3%A4r/check-element-types/Sauberkeit')
       && init?.method === 'DELETE' && init.body === undefined)).toBe(true);
+  });
+
+  it('Löschdialog nennt Kategorie und Zuordnungen', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf', user: { username: 'manager', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: true } } }), { status: 200 });
+      if (url === '/api/my/clients/Acme') return new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 });
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return new Response(JSON.stringify({ ...assignmentList, client: { name: 'Acme' } }), { status: 200 });
+      if (url.endsWith('/check-element-types') && !url.includes('/categories/')) return new Response(JSON.stringify({ client: { name: 'Acme' }, checkElementTypes: [] }), { status: 200 });
+      return new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderDetail('/my-clients/Acme/categories/Sanit%C3%A4r');
+    await user.click(await screen.findByRole('button', { name: 'Kategorie ‚Sanitär‘ löschen' }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Kategorie ‚Sanitär‘ löschen?' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Die Kategorie und die Zuordnung ihres 1 Prüfmerkmaltyps werden endgültig entfernt. Die Prüfmerkmaltypen selbst bleiben erhalten. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+  });
+
+  it('Löschen navigiert ersetzend zur Liste ohne State und fokussiert die h1', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    let categories = [{ name: 'Sanitär', version: 0 }];
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf', user: { username: 'manager', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: true } } }), { status: 200 });
+      if (url === '/api/my/clients/Acme') return new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 });
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return new Response(JSON.stringify({ ...assignmentList, client: { name: 'Acme' } }), { status: 200 });
+      if (url.endsWith('/check-element-types') && !url.includes('/categories/')) return new Response(JSON.stringify({ client: { name: 'Acme' }, checkElementTypes: [] }), { status: 200 });
+      if (url === '/api/clients/Acme/categories/Sanit%C3%A4r' && init?.method === 'DELETE') { categories = []; return new Response(null, { status: 204 }); }
+      if (url === '/api/clients/Acme/categories') return new Response(JSON.stringify({ client: { name: 'Acme' }, categories }), { status: 200 });
+      return new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const { router } = renderDetail('/my-clients/Acme/categories/Sanit%C3%A4r');
+    await user.click(await screen.findByRole('button', { name: 'Kategorie ‚Sanitär‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Die Kategorie und die Zuordnung ihres 1 Prüfmerkmaltyps werden endgültig entfernt. Die Prüfmerkmaltypen selbst bleiben erhalten. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Kategorie löschen' }));
+    const heading = await screen.findByRole('heading', { name: 'Kategorien' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(router.state.location.pathname).toBe('/my-clients/Acme/categories');
+    expect(router.state.location.state).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Sanitär' })).not.toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([input, init]) => String(input).includes('/categories/Sanit%C3%A4r') && init?.method === 'DELETE')).toHaveLength(1);
+    expect(fetch.mock.calls.find(([input, init]) => String(input).includes('/categories/Sanit%C3%A4r') && init?.method === 'DELETE')?.[1]).toMatchObject({ body: undefined });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    router.dispose();
+  });
+
+  it('Blockade nennt Prüfobjekte und erlaubt Wiederholung', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    let blocked = true;
+    let deletes = 0;
+    const conflict = { type: 'about:blank', status: 409, code: 'CATEGORY_IN_USE', requestId: '12345678', references: [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }, { kind: 'UNIT_UNDER_TEST', name: 'Waschbecken' }], total: 2 };
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf', user: { username: 'manager', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: true } } }), { status: 200 });
+      if (url === '/api/my/clients/Acme') return new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 });
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return new Response(JSON.stringify({ ...assignmentList, client: { name: 'Acme' } }), { status: 200 });
+      if (url.endsWith('/check-element-types') && !url.includes('/categories/')) return new Response(JSON.stringify({ client: { name: 'Acme' }, checkElementTypes: [] }), { status: 200 });
+      if (url.endsWith('/categories/Sanit%C3%A4r') && init?.method === 'DELETE') {
+        deletes++;
+        if (blocked) return new Response(JSON.stringify(conflict), { status: 409 });
+        return new Response(null, { status: 204 });
+      }
+      return new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderDetail('/my-clients/Acme/categories/Sanit%C3%A4r');
+    await user.click(await screen.findByRole('button', { name: 'Kategorie ‚Sanitär‘ löschen' }));
+    let dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Kategorie löschen' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Betroffene Prüfobjekte (2):');
+    expect(within(alert).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['WC', 'Waschbecken']);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Kategorie löschen' })).toHaveFocus());
+    expect(await screen.findByText('Gewichtung 5')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await user.click(screen.getByRole('button', { name: 'Kategorie ‚Sanitär‘ löschen' }));
+    dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    blocked = false;
+    await user.click(within(dialog).getByRole('button', { name: 'Kategorie löschen' }));
+    await screen.findByRole('heading', { name: 'Kategorien' });
+    expect(deletes).toBe(2);
+  });
+
+  it('404 im Löschdialog hält ihn offen und lädt beim Schließen neu', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf', user: { username: 'manager', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: true } } }), { status: 200 });
+      if (url === '/api/my/clients/Acme') return new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 });
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return new Response(JSON.stringify({ ...assignmentList, client: { name: 'Acme' } }), { status: 200 });
+      if (url.endsWith('/check-element-types') && !url.includes('/categories/')) return new Response(JSON.stringify({ client: { name: 'Acme' }, checkElementTypes: [] }), { status: 200 });
+      if (url.endsWith('/categories/Sanit%C3%A4r') && init?.method === 'DELETE') return new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CATEGORY_NOT_FOUND', requestId: '12345678' }), { status: 404 });
+      return new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderDetail('/my-clients/Acme/categories/Sanit%C3%A4r');
+    await user.click(await screen.findByRole('button', { name: 'Kategorie ‚Sanitär‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Kategorie löschen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Diese Kategorie existiert nicht mehr.');
+    expect(dialog).toHaveAttribute('open');
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

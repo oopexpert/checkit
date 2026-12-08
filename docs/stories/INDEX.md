@@ -41,7 +41,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-2.24 | Prüfmerkmale eines Prüfobjekts anlegen, Maximalwert ändern, entfernen | E2 Mandanten & Schema-Stammdaten | Done | [US-2.24](../workflow/E2-mandanten-schema/US-2.24-pruefmerkmale.md) |
 | US-2.25 | Zuordnung Prüfmerkmaltyp–Kategorie entfernen (erster Beleg für Löschen mit Abhängigkeit) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.25](../workflow/E2-mandanten-schema/US-2.25-zuordnung-entfernen.md) |
 | US-2.26 | Prüfobjekt löschen (Fachkaskade auf seine Prüfmerkmale) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.26](../workflow/E2-mandanten-schema/US-2.26-pruefobjekt-loeschen.md) |
-| US-2.27 | Kategorie löschen (blockiert durch Prüfobjekte, Zuordnungen werden mitgelöscht) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.27](../workflow/E2-mandanten-schema/US-2.27-kategorie-loeschen.md) |
+| US-2.27 | Kategorie löschen (blockiert durch Prüfobjekte, Zuordnungen werden mitgelöscht) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.27](../workflow/E2-mandanten-schema/US-2.27-kategorie-loeschen.md) |
 | US-2.28 | Prüfmerkmaltyp löschen (blockiert durch Zuordnungen) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.28](../workflow/E2-mandanten-schema/US-2.28-pruefmerkmaltyp-loeschen.md) |
 | US-2.29 | Mandant löschen (nur wenn leer, Zuordnungen werden aufgeräumt) | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.29](../workflow/E2-mandanten-schema/US-2.29-mandant-loeschen.md) |
 | US-2.30 | Rauchtest und Demo-Anleitung für E2 | E2 Mandanten & Schema-Stammdaten | Draft | [US-2.30](../workflow/E2-mandanten-schema/US-2.30-rauchtest-demo-e2.md) |

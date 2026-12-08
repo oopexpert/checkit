@@ -63,6 +63,7 @@ const recentBrowserErrors = []
 const recentResponses = []
 const categoryTypeDeleteRequests = []
 const unitUnderTestDeleteRequests = []
+const categoryDeleteRequests = []
 let userName
 let loggedIn = false
 let userCreated = false
@@ -129,6 +130,10 @@ async function connectToPage() {
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
         && /\/units-under-test\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
         unitUnderTestDeleteRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+        && /\/categories\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+        categoryDeleteRequests.push(new URL(data.params.request.url).pathname)
       }
       if (data.method === 'Network.responseReceived') {
         const response = data.params?.response
@@ -1588,6 +1593,153 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Prüfobjekt gleichen Namens neu anlegen')
     await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.toLowerCase().includes(${JSON.stringify(recreatedName.toLowerCase())}))`, 'Neu angelegter gleichnamiger Eintrag')
     return 'Gleichnamiges Prüfobjekt mit anderer Schreibweise erneut angelegt'
+  })
+  const cascadeCategoryName = `Kaskadenkategorie ${clientSuffix}`
+  const cascadeTypeName = `Kaskadentyp ${clientSuffix}`
+  const cascadeUnitName = `Kaskadenobjekt ${clientSuffix}`
+  const cascadeCategoryPath = `${categoriesPath}/${encodeURIComponent(cascadeCategoryName)}`
+  const cascadeUnitPath = `${unitsUnderTestPath}/${encodeURIComponent(cascadeUnitName)}`
+  await step('US-2.27 eigene Kategorie, Typ, Zuordnung und Prüfobjekt anlegen', async () => {
+    await navigateDirect(`${baseUrl}${categoriesCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesCreatePath)} && !!document.querySelector('#category-name')`, 'Kategorieformular für US-2.27')
+    await fill('#category-name', cascadeCategoryName)
+    await click(`document.querySelector('button[type=submit]')`, 'Kategorie für US-2.27 anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(cascadeCategoryName)}))`, 'Eigene Kategorie für US-2.27 geladen')
+
+    await navigateDirect(`${baseUrl}${checkElementTypeCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypeCreatePath)} && !!document.querySelector('#check-element-type-name')`, 'Prüfmerkmaltypformular für US-2.27')
+    await fill('#check-element-type-name', cascadeTypeName); await fill('#check-element-type-unit', 'Stück')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp für US-2.27 anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(cascadeTypeName)}))`, 'Eigener Prüfmerkmaltyp für US-2.27 geladen')
+
+    await navigateDirect(`${baseUrl}${cascadeCategoryPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(cascadeCategoryPath)} && !!document.querySelector('[role=combobox]') && !!document.querySelector('#category-type-importance')`, 'Eigene Kategorie-Detailseite mit Zuordnungsformular')
+    await fill('[role=combobox]', cascadeTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${cascadeTypeName} (`)}))`, 'Eigener Typ auswählbar')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await fill('#category-type-importance', '5')
+    await click(`document.querySelector('button[type=submit]')`, 'Typ eigener Kategorie zuordnen')
+    await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(cascadeTypeName)}))`, 'Eigene Zuordnung geladen')
+
+    await navigateDirect(`${baseUrl}${unitUnderTestCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(unitUnderTestCreatePath)} && !!document.querySelector('#unit-under-test-name') && !!document.querySelector('[role=combobox]')`, 'Prüfobjektformular für US-2.27')
+    await fill('#unit-under-test-name', cascadeUnitName); await fill('[role=combobox]', cascadeCategoryName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(cascadeCategoryName)})`, 'Eigene Kategorie als Auswahl')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfobjekt für US-2.27 anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(cascadeUnitName)}))`, 'Eigenes Prüfobjekt für US-2.27 geladen')
+    return 'Eigene Kategorie, Typ, Zuordnung und Prüfobjekt unabhängig von früheren Abschnitten angelegt'
+  })
+  await step('US-2.27 Abbrechen und Escape -> Zuordnungszahl, Rückfokus und kein DELETE', async () => {
+    const trigger = `button[aria-label=${JSON.stringify(`Kategorie ‚${cascadeCategoryName}‘ löschen`)}]`
+    await navigateDirect(`${baseUrl}${cascadeCategoryPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(cascadeCategoryPath)} && !!document.querySelector(${JSON.stringify(trigger)}) && document.querySelector('.category-types h2')?.textContent.trim() === 'Prüfmerkmaltypen (1)'`, 'Kategorie-Detail mit geladener Zuordnung')
+    const before = categoryDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Kategorie löschen öffnen')
+    await waitExpression(`document.querySelector('dialog[open] h2')?.textContent.trim() === ${JSON.stringify(`Kategorie ‚${cascadeCategoryName}‘ löschen?`)}`, 'Dialog nennt eigene Kategorie')
+    await waitExpression(`document.querySelector('dialog[open] p')?.textContent.trim() === 'Die Kategorie und die Zuordnung ihres 1 Prüfmerkmaltyps werden endgültig entfernt. Die Prüfmerkmaltypen selbst bleiben erhalten. Das lässt sich nicht rückgängig machen.'`, 'Dialog nennt Folge und eine Zuordnung')
+    await waitExpression(`document.activeElement === document.querySelector('dialog[open] button.button--secondary') && document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Anfangsfokus')
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]') && document.activeElement === document.querySelector(${JSON.stringify(trigger)})`, 'Escape schließt Dialog und stellt Fokus wieder her')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Kategorie erneut zur Abbrechenprüfung öffnen')
+    await clickText('dialog[open] button', 'Abbrechen', 'Kategorie löschen abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(trigger)})`, 'Abbrechen lässt Kategorie bestehen')
+    await require(categoryDeleteRequests.length === before, 'Abbrechen oder Escape hat DELETE gesendet')
+    return 'Dialog nennt Kategorie und 1 Zuordnung; Escape/Abbrechen ohne Mutation und mit Rückfokus'
+  })
+  await step('US-2.27 Blockade -> Prüfobjektname, Dialogfokus, unveränderte Zuordnung und Wiederholung', async () => {
+    const trigger = `button[aria-label=${JSON.stringify(`Kategorie ‚${cascadeCategoryName}‘ löschen`)}]`
+    await navigateDirect(`${baseUrl}${cascadeCategoryPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(cascadeCategoryPath)} && !!document.querySelector(${JSON.stringify(trigger)}) && !!document.querySelector('.category-types__list li')`, 'Eigene Kategorie vor blockiertem Löschen')
+    const before = categoryDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Blockierten Löschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !document.querySelector('dialog[open] button.button--danger').disabled`, 'Löschaktion vor Bestätigung bedienbar')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Blockiertes Löschen bestätigen')
+    await waitExpression(`document.querySelector('.reference-conflict[role=alert]')?.innerText.includes(${JSON.stringify(cascadeUnitName)})`, 'Blockade nennt eigenes Prüfobjekt')
+    await waitExpression(`(() => { const button=document.querySelector('dialog[open] button.button--danger'); return Boolean(button && !button.disabled && document.activeElement===button) })()`, 'Fokus nach Blockade bleibt auf Hauptaktion im Dialog')
+    await require(await evaluate(`!!document.querySelector('dialog[open]') && document.querySelector('.reference-conflict ul')?.innerText.trim() === ${JSON.stringify(cascadeUnitName)} && !!document.querySelector('.category-types__list li')`), 'Dialog, Prüfobjektname oder unveränderte Zuordnung fehlt')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      const widths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Blockadedialog hat horizontalen Seitenscroll ${JSON.stringify(widths)}`)
+      await require(await evaluate(`!!document.querySelector('dialog[open]') && !!document.querySelector('.reference-conflict ul') && [...document.querySelectorAll('dialog[open] button')].filter((button) => !button.disabled).length === 2`), 'Dialog, Meldung, Namensliste oder beide Aktionen fehlen bei 320 px')
+    } finally { await restoreWindowViewport() }
+    await clickText('dialog[open] button', 'Abbrechen', 'Blockade abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]')`, 'Blockadedialog schließen')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Blockade erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && !document.querySelector('.reference-conflict')`, 'Alte Blockademeldung gelöscht')
+    await clickText('dialog[open] button', 'Abbrechen', 'Erneuten Versuch abbrechen')
+    await require(categoryDeleteRequests.length === before + 1, `Blockade muss genau ein DELETE ergeben, erhielt ${categoryDeleteRequests.length - before}`)
+    return 'CATEGORY_IN_USE nennt Prüfobjekt, Zuordnung bleibt; Fokus im Dialog und Meldung wird beim erneuten Öffnen geleert'
+  })
+  await step('US-2.27 404 im Dialog bleibt offen', async () => {
+    const notFoundCategoryName = `404-Kategorie ${clientSuffix}`
+    const notFoundCategoryPath = `${categoriesPath}/${encodeURIComponent(notFoundCategoryName)}`
+    await navigateDirect(`${baseUrl}${categoriesCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesCreatePath)} && !!document.querySelector('#category-name')`, 'Kategorieformular für 404-Gegenprobe')
+    await fill('#category-name', notFoundCategoryName)
+    await click(`document.querySelector('button[type=submit]')`, 'Kategorie für 404-Gegenprobe anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(notFoundCategoryName)}))`, 'Eigene 404-Kategorie angelegt')
+    await navigateDirect(`${baseUrl}${notFoundCategoryPath}`)
+    const trigger = `button[aria-label=${JSON.stringify(`Kategorie ‚${notFoundCategoryName}‘ löschen`)}]`
+    await waitExpression(`location.pathname === ${JSON.stringify(notFoundCategoryPath)} && !!document.querySelector(${JSON.stringify(trigger)})`, 'Kategorie-Detail für 404-Schritt')
+    const result = await evaluate(`(async () => { const session = await fetch('/api/auth/session', {cache:'no-store'}); const body = await session.json(); const response = await fetch(${JSON.stringify(`/api/clients/${encodeURIComponent(managerClientName)}/categories/${encodeURIComponent(notFoundCategoryName)}`)}, {method:'DELETE',headers:{'X-CSRF-Token':body.csrfToken},cache:'no-store'}); return response.status })()`)
+    await require(result === 204, `Vorbereitendes konkurrierendes Löschen ergab ${result}, nicht 204`)
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, '404-Löschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !document.querySelector('dialog[open] button.button--danger').disabled`, 'Löschaktion vor 404-Anfrage')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Kategorie löschen mit 404')
+    await waitExpression(`document.querySelector('dialog[open] [role=alert]')?.textContent.trim() === 'Diese Kategorie existiert nicht mehr.'`, '404-Meldung bleibt im Dialog')
+    await require(await evaluate(`!!document.querySelector('dialog[open]')`), '404 hat den Dialog geschlossen')
+    await clickText('dialog[open] button', 'Abbrechen', '404-Dialog schließen')
+    await waitExpression(`location.pathname === ${JSON.stringify(notFoundCategoryPath)} && document.querySelector('h1')?.textContent.trim() === 'Diese Kategorie existiert nicht mehr.'`, 'Seite nach 404 beim Schließen neu geladen')
+    return 'CATEGORY_NOT_FOUND bleibt im Dialog sichtbar; Schließen lädt die Detailseite neu'
+  })
+  await step('US-2.27 Prüfobjekt löschen und Kategorie erfolgreich löschen -> Liste, h1-Fokus und Nebenbedingungen', async () => {
+    await navigateDirect(`${baseUrl}${cascadeUnitPath}`)
+    const unitDeleteTrigger = `button[aria-label=${JSON.stringify(`Prüfobjekt ‚${cascadeUnitName}‘ löschen`)}]`
+    await waitExpression(`location.pathname === ${JSON.stringify(cascadeUnitPath)} && !!document.querySelector(${JSON.stringify(unitDeleteTrigger)})`, 'Eigenes Prüfobjekt-Detail zum Auflösen der Blockade')
+    await click(`document.querySelector(${JSON.stringify(unitDeleteTrigger)})`, 'Eigenes Prüfobjekt löschen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !document.querySelector('dialog[open] button.button--danger').disabled`, 'Prüfobjekt-Löschaktion bedienbar')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Eigenes Prüfobjekt löschen')
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && !!document.querySelector('table') && ![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(cascadeUnitName)}))`, 'Eigenes Prüfobjekt entfernt')
+
+    await navigateDirect(`${baseUrl}${cascadeCategoryPath}`)
+    const trigger = `button[aria-label=${JSON.stringify(`Kategorie ‚${cascadeCategoryName}‘ löschen`)}]`
+    await waitExpression(`location.pathname === ${JSON.stringify(cascadeCategoryPath)} && !!document.querySelector(${JSON.stringify(trigger)}) && document.querySelector('.category-types h2')?.textContent.trim() === 'Prüfmerkmaltypen (1)'`, 'Kategorie mit Typzuordnung vor Erfolg')
+    const before = categoryDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Kategorie endgültig löschen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !document.querySelector('dialog[open] button.button--danger').disabled`, 'Kategorie-Löschaktion vor Klick bedienbar')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Kategorie endgültig löschen bestätigen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !!document.querySelector('table') && !document.querySelector('dialog[open]')`, 'Kategorienliste nach Löschen geladen')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Kategorien-h1 nach Löschen')
+    await waitExpression(`![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(cascadeCategoryName)}))`, 'Gelöschte Kategorie fehlt in der geladenen Liste')
+    await require(categoryDeleteRequests.length === before + 1, `Erwartet genau ein Kategorie-DELETE, erhalten ${categoryDeleteRequests.length - before}`)
+    await require(!categoryDeleteRequests.at(-1)?.includes('?'), 'Kategorie-DELETE enthält unerwartete Version oder Query')
+    await require(await evaluate(`!document.querySelector('[role=alert]') && !document.body.innerText.includes('gelöscht')`), 'Erfolgsmeldung nach Listenwechsel')
+    await navigateDirect(`${baseUrl}${checkElementTypesPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && !!document.querySelector('table') && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(cascadeTypeName)}))`, 'Prüfmerkmaltyp besteht nach Kategorienlöschung weiter')
+    await navigateDirect(`${baseUrl}${categoriesCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesCreatePath)} && !!document.querySelector('#category-name')`, 'Formular für wiederverwendbaren Kategorienamen')
+    await fill('#category-name', cascadeCategoryName.toLocaleUpperCase('de'))
+    await click(`document.querySelector('button[type=submit]')`, 'Gleichnamige Kategorie in anderer Schreibweise anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.toLocaleLowerCase('de').includes(${JSON.stringify(cascadeCategoryName.toLocaleUpperCase('de').toLocaleLowerCase('de'))}))`, 'Gleichnamige Kategorie erneut angelegt')
+    return 'Prüfobjekt entfernt; ein Kategorie-DELETE ohne Version; Liste und h1-Fokus; Typ bleibt, Name wieder vergebbar'
+  })
+  await step('US-2.27 Löschdialog, Konfliktliste und Aktionen bei 320 px', async () => {
+    const recreatedCategoryName = cascadeCategoryName.toLocaleUpperCase('de')
+    const recreatedCategoryPath = `${categoriesPath}/${encodeURIComponent(recreatedCategoryName)}`
+    await navigateDirect(`${baseUrl}${recreatedCategoryPath}`)
+    const trigger = `button[aria-label=${JSON.stringify(`Kategorie ‚${recreatedCategoryName}‘ löschen`)}]`
+    await waitExpression(`location.pathname === ${JSON.stringify(recreatedCategoryPath)} && !!document.querySelector(${JSON.stringify(trigger)})`, 'Wieder angelegte Kategorie bei schmalem Viewport')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Kategorie-Löschdialog bei 320 px öffnen')
+      await waitExpression(`!!document.querySelector('dialog[open]') && !!document.querySelector('dialog[open] button.button--secondary')`, 'Dialog bei 320 px und sichere Aktion')
+      const widths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Löschdialog: horizontaler Seitenscroll ${JSON.stringify(widths)}`)
+      await clickText('dialog[open] button', 'Abbrechen', 'Löschdialog bei 320 px abbrechen')
+    } finally { await restoreWindowViewport() }
+    return '320 px; Dialog und beide Aktionen bedienbar, kein horizontaler Seitenscroll'
   })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })

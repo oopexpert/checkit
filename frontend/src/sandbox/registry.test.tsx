@@ -95,6 +95,44 @@ describe('Sandbox registry', () => {
     }
   }, 20000);
 
+  it('covers category deletion scenarios and reference conflict notices with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'category-detail');
+    expect(entry).toBeDefined();
+    const user = userEvent.setup();
+    for (const id of ['delete-ok', 'delete-with-assignments', 'delete-block-two', 'delete-block-many', 'delete-not-found', 'delete-server-error']) {
+      const scenario = entry!.scenarios.find((item) => item.id === id);
+      expect(scenario).toBeDefined();
+      const backend = new FakeCategoryBackend();
+      const control = { backend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      scenario!.setup(control);
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario!, control) }], { initialEntries: ['/category'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await user.click(await view.findByRole('button', { name: 'Kategorie ‚Sanitär‘ löschen' }));
+      const dialog = await view.findByRole('dialog');
+      expect(within(dialog).getByRole('heading', { name: 'Kategorie ‚Sanitär‘ löschen?' })).toBeInTheDocument();
+      if (id === 'delete-ok') expect(within(dialog).getByText('Die Kategorie wird endgültig entfernt. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+      if (id === 'delete-with-assignments') expect(within(dialog).getByText('Die Kategorie und die Zuordnung ihrer 2 Prüfmerkmaltypen werden endgültig entfernt. Die Prüfmerkmaltypen selbst bleiben erhalten. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+      if (id.startsWith('delete-block')) {
+        await user.click(within(dialog).getByRole('button', { name: 'Kategorie löschen' }));
+        const alert = await within(dialog).findByRole('alert');
+        if (id === 'delete-block-two') expect(within(alert).getAllByRole('listitem')).toHaveLength(2);
+        if (id === 'delete-block-many') {
+          expect(within(alert).getAllByRole('listitem')).toHaveLength(10);
+          expect(within(alert).getByText('… und 2 weitere')).toBeInTheDocument();
+        }
+        expect(await runAxe(view.container), `category-detail/${id}`).toEqual([]);
+      } else if (id === 'delete-not-found' || id === 'delete-server-error') {
+        await user.click(within(dialog).getByRole('button', { name: 'Kategorie löschen' }));
+        await within(dialog).findByRole('alert');
+        expect(await runAxe(view.container), `category-detail/${id}`).toEqual([]);
+      } else {
+        expect(await runAxe(view.container), `category-detail/${id}`).toEqual([]);
+      }
+      view.unmount(); router.dispose();
+    }
+  }, 20000);
+
   it('covers delete action dialog, not-found, conflict, server error and pending scenarios with axe', async () => {
     const entry = registry.find(({ id }) => id === 'delete-entity-action');
     expect(entry).toBeDefined();

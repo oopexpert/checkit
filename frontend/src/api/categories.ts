@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from './client';
+import { deleteJson, getJson, postJson, putJson } from './client';
 import { clientPath } from './clients';
 
 export interface CategorySummary {
@@ -25,4 +25,8 @@ export function fetchCategory(client: string, category: string): Promise<Categor
 
 export function renameCategory(client: string, category: string, name: string, version: number): Promise<CategorySummary> {
   return putJson(`${clientPath(client, 'categories')}/${encodeURIComponent(category)}`, { name, version });
+}
+
+export function deleteCategory(client: string, category: string): Promise<void> {
+  return deleteJson(`${clientPath(client, 'categories')}/${encodeURIComponent(category)}`);
 }

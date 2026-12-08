@@ -101,6 +101,7 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 - Die Bestätigung selbst (benennt Gegenstand und Folge, Fokus zuerst auf „Abbrechen“, Escape bricht ab) ist Bestandteil jeder Löschstory (US-1.6), nicht dieser Kennung.
 - **Testtyp:** T1/T2/T3 je nach Integrationsrisiko (Backend: Abhängigkeit, Ablehnung, Zustand unverändert), T1 (Frontend: Dialog bleibt offen, Meldung), T4.
 - **Beleg US-2.25:** `CategoryTypeHttpSliceTest.removesAndReportsNotFoundAndBlockWithNamesAndLimit`; `CategoryTypesSection.test.tsx` › `hält den Dialog bei CATEGORY_TYPE_IN_USE offen und nennt Prüfobjekte`; Browser: „US-2.25 Zuordnung entfernen: blockiert“.
+- **Beleg US-2.27:** `CategoryHttpSliceTest.blockedDeleteReturnsReferenceConflictAndDoesNotRemoveAssignments`; `CategoryDetailPage.test.tsx` › `Blockade nennt Prüfobjekte und erlaubt Wiederholung`; Browser: „US-2.27 Kategorie löschen: blockiert“.
 
 ## S-LOESCHEN-DIALOG – gezielte Löschbestätigung
 
