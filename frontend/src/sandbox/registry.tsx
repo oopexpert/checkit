@@ -99,6 +99,11 @@ export const checkElementTypeEditScenarios = [
   scenario('version-edit', 'VERSION_CONFLICT', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
   scenario('type-not-found', 'Typ nicht gefunden'), scenario('not-found', 'Mandant nicht gefunden'), scenario('forbidden', 'Prüfer'),
   scenario('unit-too-long-edit', 'Einheit zu lang', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
+  scenario('delete-ok', 'Prüfmerkmaltyp löschen', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
+  scenario('delete-block-two', 'Löschen blockiert mit zwei Kategorien', ({ backend }) => { backend.replaceCheckElementTypes(['Fenster'], 'Stück'); backend.setCheckElementTypeDeleteConflict(['Küche', 'Sanitär']); }),
+  scenario('delete-block-many', 'Löschen blockiert mit zwölf Kategorien', ({ backend }) => { backend.replaceCheckElementTypes(['Fenster'], 'Stück'); backend.setCheckElementTypeDeleteConflict(Array.from({ length: 10 }, (_, index) => `Kategorie ${index + 1}`), 12); }),
+  scenario('delete-not-found', 'Prüfmerkmaltyp löschen (404)', ({ backend }) => { backend.replaceCheckElementTypes(['Fenster'], 'Stück'); backend.setFailures({ deleteCheckElementType: 404 }); }),
+  scenario('delete-server-error', 'Prüfmerkmaltyp löschen (503)', ({ backend }) => { backend.replaceCheckElementTypes(['Fenster'], 'Stück'); backend.setFailures({ deleteCheckElementType: 503 }); }),
 ];
 export const unitUnderTestScenarios = [
   scenario('empty', 'Leer', ({ backend }) => backend.replace(['Büro'])), scenario('three', '3 Einträge', ({ backend }) => { backend.replace(['Küche', 'Büro']); backend.replaceUnitsUnderTest(['Raum 1', 'Büro', 'Sanitär']); }),
@@ -224,7 +229,9 @@ export const registry: SandboxEntry[] = [
         if (s.id === 'unit-too-long-edit') return backend.updateCheckElementType(client, type, { ...value, unit: 'x'.repeat(21) });
         if (s.id === 'clear-unit') return backend.updateCheckElementType(client, type, { ...value, unit: '' });
         return backend.updateCheckElementType(client, type, value); },
-      onUpdated: (name) => { control.log(`Geändert: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/check-element-types`, { changed: name }); },
+       deleteType: (client, type) => backend.deleteCheckElementType(client, type),
+       onDeleted: () => control.go(`/my-clients/${encodeURIComponent(control.client)}/check-element-types`), onGone: () => control.log('Prüfmerkmaltyp erneut laden'),
+       onUpdated: (name) => { control.log(`Geändert: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/check-element-types`, { changed: name }); },
       onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <CheckElementTypeEdit deps={deps} />;
   } },

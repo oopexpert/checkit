@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from './client';
+import { deleteJson, getJson, postJson, putJson } from './client';
 import { clientPath } from './clients';
 
 export interface CheckElementTypeSummary { name: string; unit: string | null; version: number }
@@ -14,4 +14,7 @@ export function fetchCheckElementType(client: string, type: string): Promise<Che
 }
 export function updateCheckElementType(client: string, type: string, value: CheckElementTypeSummary): Promise<CheckElementTypeSummary> {
   return putJson(`${clientPath(client, 'check-element-types')}/${encodeURIComponent(type)}`, value);
+}
+export function deleteCheckElementType(client: string, type: string): Promise<void> {
+  return deleteJson(`${clientPath(client, 'check-element-types')}/${encodeURIComponent(type)}`);
 }

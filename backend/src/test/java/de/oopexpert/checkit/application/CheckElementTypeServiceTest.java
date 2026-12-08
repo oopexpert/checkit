@@ -1,7 +1,9 @@
 package de.oopexpert.checkit.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckElementTypeRepositoryPort;
 import de.oopexpert.checkit.domain.*;
@@ -52,5 +54,49 @@ class CheckElementTypeServiceTest {
         assertThrows(CheckElementTypeAlreadyExistsException.class, () -> service.update(FIRST, "BÜRO", "Küche", null, 2));
         assertThrows(VersionConflictException.class, () -> service.update(FIRST, "BÜRO", "Neu", null, 0));
         assertEquals("CHECK_ELEMENT_TYPE_NOT_FOUND", assertThrows(NotFoundException.class, () -> service.find(FIRST, "alt")).code());
+    }
+
+    @Test void deletesTypeAndLooksUpNamesOnlyAfterRestriction() {
+        var fake = new de.oopexpert.checkit.FakeCheckElementTypeRepository();
+        AuthenticationPort auth = new AuthenticationPort() { @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); } };
+        var service = new CheckElementTypeService(fake, auth);
+        service.create(FIRST, "Sauberkeit", null);
+        fake.resetCalls();
+
+        service.delete(FIRST, "Sauberkeit");
+
+        assertEquals(List.of("findByNameKey", "delete"), fake.calls());
+        fake.resetCalls();
+        assertTrue(fake.findByNameKey(FIRST.id(), "sauberkeit").isEmpty());
+        fake.resetCalls();
+        assertEquals("CHECK_ELEMENT_TYPE_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.delete(FIRST, "Sauberkeit")).code());
+        assertEquals(List.of("findByNameKey"), fake.calls());
+    }
+
+    @Test void reportsSortedLimitedCategoryNamesAndRetriesOnceWhenReferencesDisappear() {
+        var fake = new de.oopexpert.checkit.FakeCheckElementTypeRepository();
+        AuthenticationPort auth = new AuthenticationPort() { @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); } };
+        var service = new CheckElementTypeService(fake, auth);
+        var created = service.create(FIRST, "Sauberkeit", null);
+        List<String> names = List.of("Zulu", "Ähre", "aBC", "Abc", "Öl", "Apfel", "Müller", "Beta", "Aal", "Zebra", "Ärger", "Gamma");
+        fake.blockType(FIRST.id(), 1, names);
+        fake.resetCalls();
+
+        ReferenceConflictException conflict = assertThrows(ReferenceConflictException.class, () -> service.delete(FIRST, "Sauberkeit"));
+
+        assertEquals("CHECK_ELEMENT_TYPE_IN_USE", conflict.code());
+        assertEquals(12, conflict.total());
+        assertEquals(List.of("Aal", "aBC", "Abc", "Ähre", "Apfel", "Ärger", "Beta", "Gamma", "Müller", "Öl"),
+                conflict.references().stream().map(ReferenceConflictException.Reference::name).toList());
+        assertTrue(conflict.references().stream().allMatch(reference -> reference.kind().equals("CATEGORY")));
+        assertEquals(List.of("findByNameKey", "delete", "findCategoryNamesUsing"), fake.calls());
+
+        fake.resetCalls();
+        fake.releaseBlockersAfterNextDelete();
+        service.delete(FIRST, created.name());
+        assertEquals(List.of("findByNameKey", "delete", "findCategoryNamesUsing", "delete"), fake.calls());
+        fake.resetCalls();
+        assertFalse(fake.findByNameKey(FIRST.id(), "sauberkeit").isPresent());
     }
 }

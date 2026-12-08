@@ -158,4 +158,36 @@ describe('Sandbox registry', () => {
       view.unmount(); router.dispose();
     }
   }, 20000);
+
+  it('covers check-element-type deletion sandbox scenarios and category reference notices with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'check-element-type-edit');
+    expect(entry).toBeDefined();
+    const user = userEvent.setup();
+    for (const id of ['delete-ok', 'delete-block-two', 'delete-block-many', 'delete-not-found', 'delete-server-error']) {
+      const scenario = entry!.scenarios.find((item) => item.id === id);
+      expect(scenario).toBeDefined();
+      const backend = new FakeCategoryBackend();
+      const control = { backend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      scenario!.setup(control);
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario!, control) }], { initialEntries: ['/Fenster/edit'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('button', { name: 'Prüfmerkmaltyp ‚Fenster‘ löschen' });
+      await user.click(view.getByRole('button', { name: 'Prüfmerkmaltyp ‚Fenster‘ löschen' }));
+      const dialog = view.getByRole('dialog');
+      expect(within(dialog).getByRole('heading', { name: 'Prüfmerkmaltyp ‚Fenster‘ löschen?' })).toBeInTheDocument();
+      expect(within(dialog).getByText('Der Prüfmerkmaltyp wird endgültig entfernt. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+      if (id !== 'delete-ok') {
+        await user.click(within(dialog).getByRole('button', { name: 'Prüfmerkmaltyp löschen' }));
+        const alert = await within(dialog).findByRole('alert');
+        if (id.startsWith('delete-block')) {
+          expect(alert).toHaveTextContent(id === 'delete-block-two' ? 'Betroffene Kategorien (2):' : 'Betroffene Kategorien (12):');
+          expect(within(alert).getAllByRole('listitem')).toHaveLength(id === 'delete-block-two' ? 2 : 10);
+          if (id === 'delete-block-many') expect(within(alert).getByText('… und 2 weitere')).toBeInTheDocument();
+        } else if (id === 'delete-not-found') expect(alert).toHaveTextContent('Dieser Prüfmerkmaltyp existiert nicht mehr.');
+      }
+      expect(await runAxe(view.container), `check-element-type-edit/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  }, 20000);
 });

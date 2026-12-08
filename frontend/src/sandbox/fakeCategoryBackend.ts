@@ -11,11 +11,12 @@ export class FakeCategoryBackend {
   private checkElements: CheckElement[] = [];
   private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
     categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
-    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number; deleteCategory?: number } = {};
+    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number; deleteCategory?: number; deleteCheckElementType?: number } = {};
   private categoryTypeFailure?: { status: number; code: string; field: string; fieldCode: string };
   private categoryTypeRemoveFailure?: number;
   private categoryTypeRemoveConflict?: { references: { kind: string; name: string }[]; total: number };
   private categoryDeleteConflict?: { references: { kind: string; name: string }[]; total: number };
+  private checkElementTypeDeleteConflict?: { references: { kind: string; name: string }[]; total: number };
   private checkElementFailure?: { status: number; code: string; field: string; fieldCode: string };
   delayMs = 0;
 
@@ -25,7 +26,7 @@ export class FakeCategoryBackend {
 
   setFailures(failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
     categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
-    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number; deleteCategory?: number }): void { this.failures = { ...failures }; }
+    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number; deleteCategory?: number; deleteCheckElementType?: number }): void { this.failures = { ...failures }; }
   setCategoryTypeFailure(failure?: { status: number; code: string; field: string; fieldCode: string }): void { this.categoryTypeFailure = failure ? { ...failure } : undefined; }
   setCategoryTypeRemoveFailure(status?: number): void { this.categoryTypeRemoveFailure = status; }
   setCategoryTypeRemoveConflict(references?: string[], total = references?.length ?? 0): void {
@@ -36,6 +37,11 @@ export class FakeCategoryBackend {
   setCategoryDeleteConflict(references?: string[], total = references?.length ?? 0): void {
     this.categoryDeleteConflict = references
       ? { references: references.map((name) => ({ kind: 'UNIT_UNDER_TEST', name })), total }
+      : undefined;
+  }
+  setCheckElementTypeDeleteConflict(references?: string[], total = references?.length ?? 0): void {
+    this.checkElementTypeDeleteConflict = references
+      ? { references: references.map((name) => ({ kind: 'CATEGORY', name })), total }
       : undefined;
   }
   setCheckElementFailure(failure?: { status: number; code: string; field: string; fieldCode: string }): void { this.checkElementFailure = failure ? { ...failure } : undefined; }
@@ -234,6 +240,14 @@ export class FakeCategoryBackend {
     const found = this.checkElementTypes.find((entry) => this.key(entry.name) === this.key(type));
     if (!found) throw new ApiError(404, 'CHECK_ELEMENT_TYPE_NOT_FOUND');
     return { ...found };
+  }
+  async deleteCheckElementType(_client: string, type: string): Promise<void> {
+    await this.wait();
+    if (this.failures.deleteCheckElementType) throw this.error(this.failures.deleteCheckElementType, 'CHECK_ELEMENT_TYPE_NOT_FOUND');
+    const index = this.checkElementTypes.findIndex((entry) => this.key(entry.name) === this.key(type));
+    if (index < 0) throw new ApiError(404, 'CHECK_ELEMENT_TYPE_NOT_FOUND');
+    if (this.checkElementTypeDeleteConflict) throw new ApiError(409, 'CHECK_ELEMENT_TYPE_IN_USE', [], undefined, this.checkElementTypeDeleteConflict);
+    this.checkElementTypes.splice(index, 1);
   }
   async updateCheckElementType(_client: string, type: string, input: { name: string; unit: string | null; version: number }) {
     await this.wait();

@@ -79,6 +79,36 @@ public class JdbcCheckElementTypeRepository extends CheckElementTypeRepositoryPo
         }
     }
 
+    @Override public void delete(long clientId, long typeId) {
+        String sql = "DELETE FROM check_element_type t USING check_schema s "
+                + "WHERE t.check_schema_id=s.id AND s.client_id=? AND t.id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, typeId);
+            if (statement.executeUpdate() == 0) throw new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND");
+        } catch (SQLException failure) {
+            throw Transactions.removalFailure(failure);
+        }
+    }
+
+    @Override public List<String> findCategoryNamesUsing(long clientId, long typeId) {
+        String sql = "SELECT c.name FROM categorized_check_element_type a "
+                + "JOIN category c ON c.id=a.category_id AND c.check_schema_id=a.check_schema_id "
+                + "JOIN check_schema s ON s.id=a.check_schema_id "
+                + "WHERE s.client_id=? AND a.check_element_type_id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, typeId);
+            try (var rows = statement.executeQuery()) {
+                List<String> names = new ArrayList<>();
+                while (rows.next()) names.add(rows.getString("name"));
+                return List.copyOf(names);
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
     private static CheckElementType map(java.sql.ResultSet row) throws SQLException {
         return new CheckElementType(row.getLong("id"), CheckElementTypeName.rehydrate(row.getString("name"), row.getString("name_key")),
                 row.getString("unit"), row.getLong("version"));

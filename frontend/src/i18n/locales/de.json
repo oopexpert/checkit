@@ -353,6 +353,19 @@
     "backToList": "Zur Prüfmerkmaltypenliste",
     "reload": "Neu laden",
     "editDiscardDescription": "Die Änderungen am Prüfmerkmaltyp gehen verloren.",
+    "delete": {
+      "action": "Prüfmerkmaltyp löschen",
+      "accessible": "Prüfmerkmaltyp ‚{{name}}‘ löschen",
+      "title": "Prüfmerkmaltyp ‚{{name}}‘ löschen?",
+      "description": "Der Prüfmerkmaltyp wird endgültig entfernt. Das lässt sich nicht rückgängig machen.",
+      "confirm": "Prüfmerkmaltyp löschen",
+      "pending": "Prüfmerkmaltyp wird gelöscht…",
+      "notFound": "Dieser Prüfmerkmaltyp existiert nicht mehr.",
+      "inUse": {
+        "intro": "Der Prüfmerkmaltyp kann nicht gelöscht werden, weil Kategorien ihn noch verwenden. Betroffene Kategorien ({{count}}):",
+        "hint": "Entfernen Sie zuerst die Zuordnung in diesen Kategorien."
+      }
+    },
     "withoutUnit": "ohne Einheit",
     "pending": "Prüfmerkmaltyp wird angelegt…",
     "discardTitle": "Eingaben verwerfen?",

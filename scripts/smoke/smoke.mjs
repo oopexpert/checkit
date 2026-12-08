@@ -64,6 +64,7 @@ const recentResponses = []
 const categoryTypeDeleteRequests = []
 const unitUnderTestDeleteRequests = []
 const categoryDeleteRequests = []
+const checkElementTypeDeleteRequests = []
 let userName
 let loggedIn = false
 let userCreated = false
@@ -134,6 +135,10 @@ async function connectToPage() {
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
         && /\/categories\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
         categoryDeleteRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+        && /\/api\/clients\/[^/]+\/check-element-types\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+        checkElementTypeDeleteRequests.push(new URL(data.params.request.url).pathname)
       }
       if (data.method === 'Network.responseReceived') {
         const response = data.params?.response
@@ -1740,6 +1745,127 @@ try {
       await clickText('dialog[open] button', 'Abbrechen', 'Löschdialog bei 320 px abbrechen')
     } finally { await restoreWindowViewport() }
     return '320 px; Dialog und beide Aktionen bedienbar, kein horizontaler Seitenscroll'
+  })
+  const typeDeleteCategoryName = `Typloeschkategorie ${clientSuffix}`
+  const typeDeleteName = `Typloeschung ${clientSuffix}`
+  const typeDeleteCategoryPath = `${categoriesPath}/${encodeURIComponent(typeDeleteCategoryName)}`
+  await step('US-2.28 eigene Kategorie, Prüfmerkmaltyp und Zuordnung anlegen', async () => {
+    await navigateDirect(`${baseUrl}${categoriesCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesCreatePath)} && !!document.querySelector('#category-name')`, 'Kategorieformular für US-2.28')
+    await fill('#category-name', typeDeleteCategoryName)
+    await click(`document.querySelector('button[type=submit]')`, 'Kategorie für US-2.28 anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(typeDeleteCategoryName)}))`, 'Eigene Kategorie für US-2.28 geladen')
+
+    await navigateDirect(`${baseUrl}${checkElementTypeCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypeCreatePath)} && !!document.querySelector('#check-element-type-name')`, 'Prüfmerkmaltypformular für US-2.28')
+    await fill('#check-element-type-name', typeDeleteName); await fill('#check-element-type-unit', 'Stück')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp für US-2.28 anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(typeDeleteName)}))`, 'Eigener Prüfmerkmaltyp für US-2.28 geladen')
+
+    await navigateDirect(`${baseUrl}${typeDeleteCategoryPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(typeDeleteCategoryPath)} && !!document.querySelector('[role=combobox]') && !!document.querySelector('#category-type-importance')`, 'Eigene Kategorie für Zuordnung')
+    await fill('[role=combobox]', typeDeleteName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${typeDeleteName} (`)}))`, 'Eigener Prüfmerkmaltyp ist zuordenbar')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await fill('#category-type-importance', '5')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp eigener Kategorie zuordnen')
+    await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(typeDeleteName)}))`, 'Eigene Zuordnung für US-2.28 geladen')
+    return 'Eigene Kategorie, Prüfmerkmaltyp und Zuordnung aus diesem Abschnitt angelegt'
+  })
+  const typeEditPath = `${checkElementTypesPath}/${encodeURIComponent(typeDeleteName)}/edit`
+  const typeDeleteTrigger = `button[aria-label=${JSON.stringify(`Prüfmerkmaltyp ‚${typeDeleteName}‘ löschen`)}]`
+  await step('US-2.28 Abbrechen und Escape -> Dialog nennt Typ, nichts gelöscht, Fokus zurück', async () => {
+    await navigateDirect(`${baseUrl}${typeEditPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(typeEditPath)} && !!document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Typ-Pflege für Abbruch/Escape')
+    const before = checkElementTypeDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Prüfmerkmaltyp löschen öffnen')
+    await waitExpression(`document.querySelector('dialog[open] h2')?.textContent.trim() === ${JSON.stringify(`Prüfmerkmaltyp ‚${typeDeleteName}‘ löschen?`)}`, 'Löschdialog nennt den Prüfmerkmaltyp')
+    await waitExpression(`document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Anfangsfokus beim Typ-Löschen')
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]') && document.activeElement === document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Escape schließt Dialog und stellt Fokus auf Auslöser wieder her')
+    await click(`document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Prüfmerkmaltyp zur Abbrechenprüfung erneut öffnen')
+    await clickText('dialog[open] button', 'Abbrechen', 'Typ-Löschdialog abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Abbrechen erhält den Prüfmerkmaltyp')
+    await require(checkElementTypeDeleteRequests.length === before, 'Abbrechen oder Escape hat DELETE gesendet')
+    return 'Dialog benennt den Typ; Abbrechen/Escape ohne Mutation und mit Rückfokus'
+  })
+  await step('US-2.28 Blockade -> Kategorienamen, Dialogfokus, Wiederholung und Auflösung', async () => {
+    await navigateDirect(`${baseUrl}${typeEditPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(typeEditPath)} && !!document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Typ-Pflege vor blockiertem Löschen')
+    const before = checkElementTypeDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Blockierten Typ-Löschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !document.querySelector('dialog[open] button.button--danger').disabled`, 'Löschaktion vor Bestätigung bedienbar')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Blockiertes Typ-Löschen bestätigen')
+    await waitExpression(`document.querySelector('.reference-conflict[role=alert]')?.innerText.includes(${JSON.stringify(typeDeleteCategoryName)})`, 'Blockade nennt eigene Kategorie')
+    await waitExpression(`(() => { const button=document.querySelector('dialog[open] button.button--danger'); return Boolean(button && !button.disabled && document.activeElement===button) })()`, 'Fokus nach Blockade bleibt auf Hauptaktion im Dialog')
+    await require(await evaluate(`!!document.querySelector('dialog[open]') && document.querySelector('.reference-conflict ul')?.innerText.trim() === ${JSON.stringify(typeDeleteCategoryName)}`), 'Dialog oder Kategoriename in Referenzmeldung fehlt')
+    await clickText('dialog[open] button', 'Abbrechen', 'Blockierten Typ-Löschdialog abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Blockade abbrechen erhält Typ')
+    await click(`document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Blockade erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && !document.querySelector('.reference-conflict')`, 'Alte Blockademeldung beim erneuten Öffnen gelöscht')
+    await clickText('dialog[open] button', 'Abbrechen', 'Erneuten blockierten Versuch schließen')
+    await require(checkElementTypeDeleteRequests.length === before + 1, `Blockade muss genau ein DELETE ergeben, erhielt ${checkElementTypeDeleteRequests.length - before}`)
+
+    await navigateDirect(`${baseUrl}${typeDeleteCategoryPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(typeDeleteCategoryPath)} && !!document.querySelector('.category-types__list li')`, 'Eigene Zuordnung zum Auflösen der Blockade')
+    const assignmentRemove = `button[aria-label=${JSON.stringify(`Zuordnung von ‚${typeDeleteName}‘ entfernen`)}]`
+    await click(`document.querySelector(${JSON.stringify(assignmentRemove)})`, 'Blockierende Typzuordnung entfernen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && !!document.querySelector('dialog[open] button.button--danger')`, 'Zuordnungsdialog zum Auflösen der Blockade')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Blockierende Typzuordnung entfernen')
+    await waitExpression(`![...document.querySelectorAll('.category-types__list li')].some((item) => item.textContent.includes(${JSON.stringify(typeDeleteName)}))`, 'Blockierende Zuordnung entfernt')
+    return 'CHECK_ELEMENT_TYPE_IN_USE nennt Kategorie und fokussiert Dialog; Zuordnung lässt sich gezielt entfernen'
+  })
+  await step('US-2.28 Typ löschen -> Liste, ein DELETE, h1-Fokus und Name wieder vergebbar', async () => {
+    await navigateDirect(`${baseUrl}${typeEditPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(typeEditPath)} && !!document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Typ-Pflege nach Auflösen der Blockade')
+    const before = checkElementTypeDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(typeDeleteTrigger)})`, 'Prüfmerkmaltyp endgültig löschen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !document.querySelector('dialog[open] button.button--danger').disabled`, 'Typ-Löschaktion vor Klick bedienbar')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Prüfmerkmaltyp endgültig löschen bestätigen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && !!document.querySelector('table') && !document.querySelector('dialog[open]')`, 'Prüfmerkmaltypenliste nach Löschen geladen')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Prüfmerkmaltypen-h1 nach Löschen')
+    await waitExpression(`![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(typeDeleteName)}))`, 'Gelöschter Prüfmerkmaltyp fehlt in Liste')
+    await require(checkElementTypeDeleteRequests.length === before + 1, `Erwartet genau ein Typ-DELETE, erhalten ${checkElementTypeDeleteRequests.length - before}`)
+    await require(!checkElementTypeDeleteRequests.at(-1)?.includes('?'), 'Typ-DELETE enthält unerwartete Version oder Query')
+    await require(await evaluate(`!document.querySelector('[role=alert]') && !document.body.innerText.includes('gelöscht')`), 'Erfolgsmeldung nach Listenwechsel')
+
+    await navigateDirect(`${baseUrl}${checkElementTypeCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypeCreatePath)} && !!document.querySelector('#check-element-type-name')`, 'Formular für erneut vergebbaren Typnamen')
+    await fill('#check-element-type-name', typeDeleteName.toLocaleUpperCase('de'))
+    await fill('#check-element-type-unit', 'Stück')
+    await click(`document.querySelector('button[type=submit]')`, 'Gleichnamigen Prüfmerkmaltyp in anderer Schreibweise anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.toLocaleLowerCase('de').includes(${JSON.stringify(typeDeleteName.toLocaleUpperCase('de').toLocaleLowerCase('de'))}))`, 'Gleichnamiger Prüfmerkmaltyp erneut angelegt')
+    return 'Ein DELETE ohne Version; Liste und h1-Fokus; keine Erfolgsmeldung; Typname wieder vergebbar'
+  })
+  await step('US-2.28 Löschdialog, Blockademeldung, Namensliste und Aktionen bei 320 px', async () => {
+    const recreatedTypeName = typeDeleteName.toLocaleUpperCase('de')
+    const recreatedTypePath = `${checkElementTypesPath}/${encodeURIComponent(recreatedTypeName)}/edit`
+    const recreatedTypeTrigger = `button[aria-label=${JSON.stringify(`Prüfmerkmaltyp ‚${recreatedTypeName}‘ löschen`)}]`
+    await navigateDirect(`${baseUrl}${typeEditPath}`)
+    await navigateDirect(`${baseUrl}${recreatedTypePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(recreatedTypePath)} && !!document.querySelector(${JSON.stringify(recreatedTypeTrigger)})`, 'Neu angelegter Prüfmerkmaltyp bei schmalem Viewport')
+    await navigateDirect(`${baseUrl}${typeDeleteCategoryPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(typeDeleteCategoryPath)} && !!document.querySelector('[role=combobox]')`, 'Kategorie für 320-px-Blockade vorbereiten')
+    await fill('[role=combobox]', recreatedTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.toLocaleLowerCase('de').includes(${JSON.stringify(typeDeleteName.toLocaleLowerCase('de'))}))`, 'Wieder angelegter Typ für erneute Zuordnung')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await fill('#category-type-importance', '5')
+    await click(`document.querySelector('button[type=submit]')`, 'Typ für 320-px-Blockade zuordnen')
+    await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.toLocaleLowerCase('de').includes(${JSON.stringify(typeDeleteName.toLocaleLowerCase('de'))}))`, 'Zuordnung für 320-px-Blockade geladen')
+    await navigateDirect(`${baseUrl}${recreatedTypePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(recreatedTypePath)} && !!document.querySelector(${JSON.stringify(recreatedTypeTrigger)})`, 'Typ-Pflege für 320 px')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await click(`document.querySelector(${JSON.stringify(recreatedTypeTrigger)})`, 'Typ-Löschdialog bei 320 px öffnen')
+      await waitExpression(`!!document.querySelector('dialog[open]') && !!document.querySelector('dialog[open] button.button--secondary')`, 'Typ-Löschdialog bei 320 px und sichere Aktion')
+      await click(`document.querySelector('dialog[open] button.button--danger')`, 'Typ-Löschung bei 320 px blockieren')
+      await waitExpression(`!!document.querySelector('.reference-conflict ul') && document.querySelector('.reference-conflict ul')?.innerText.includes(${JSON.stringify(typeDeleteCategoryName)})`, 'Kategoriename im 320-px-Dialog')
+      const widths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Löschdialog: horizontaler Seitenscroll ${JSON.stringify(widths)}`)
+      await require(await evaluate(`!!document.querySelector('dialog[open]') && !!document.querySelector('.reference-conflict ul') && [...document.querySelectorAll('dialog[open] button')].filter((button) => !button.disabled).length === 2`), 'Dialog, Meldung, Namensliste oder beide Aktionen fehlen bei 320 px')
+      await clickText('dialog[open] button', 'Abbrechen', 'Typ-Löschdialog bei 320 px abbrechen')
+    } finally { await restoreWindowViewport() }
+    return '320 px; Dialog, Meldung, Kategorie und beide Aktionen bedienbar, kein horizontaler Seitenscroll'
   })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })

@@ -14,4 +14,9 @@ public class CheckElementTypeRepositoryPort {
     public Optional<CheckElementType> findByNameKey(long clientId, String nameKey) { throw new UnsupportedOperationException(); }
     public Optional<CheckElementType> findById(long clientId, long typeId) { throw new UnsupportedOperationException(); }
     public CheckElementType update(long clientId, long typeId, CheckElementTypeName name, String unit, String actor, long version) { throw new UnsupportedOperationException(); }
+
+    public void delete(long clientId, long typeId) { throw new UnsupportedOperationException(); }
+
+    /** Future foreign keys to check_element_type must also be reflected in this name lookup. */
+    public List<String> findCategoryNamesUsing(long clientId, long typeId) { throw new UnsupportedOperationException(); }
 }

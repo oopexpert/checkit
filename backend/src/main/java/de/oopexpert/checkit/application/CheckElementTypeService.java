@@ -38,6 +38,14 @@ public class CheckElementTypeService {
         return repository.findByNameKey(client.id(), CheckElementTypeName.lookupKey(pathName))
                 .map(CheckElementTypeService::view).orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND"));
     }
+
+    public void delete(ClientRef client, String pathName) {
+        CheckElementType type = repository.findByNameKey(client.id(), CheckElementTypeName.lookupKey(pathName))
+                .orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND"));
+        ReferenceConflicts.deleteOrConflict(() -> repository.delete(client.id(), type.id()),
+                () -> repository.findCategoryNamesUsing(client.id(), type.id()), "CHECK_ELEMENT_TYPE_IN_USE", "CATEGORY");
+    }
+
     public CheckElementTypeView update(ClientRef client, String pathName, String rawName, String rawUnit, long version) {
         CheckElementTypeName name = CheckElementTypeName.from(rawName);
         String unit = normalizeUnit(rawUnit);

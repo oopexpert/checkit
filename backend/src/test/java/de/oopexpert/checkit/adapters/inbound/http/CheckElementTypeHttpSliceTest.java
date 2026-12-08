@@ -1,6 +1,8 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
 import static org.junit.jupiter.api.Assertions.*;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.support.SliceHttpClient;
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.*;
 
 @Tag("server")
 class CheckElementTypeHttpSliceTest {
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static TestApplication app;
     private static String base;
     @BeforeAll static void start() { app = TestApplication.slice(); }
@@ -69,6 +72,75 @@ class CheckElementTypeHttpSliceTest {
         var cleared = manager.put(base + "/Fenster%20neu", "{\"name\":\"Fenster neu\",\"unit\":\"\",\"version\":1}");
         assertEquals(200, cleared.statusCode(), cleared.body());
         assertTrue(manager.get(base + "/Fenster%20neu").body().contains("\"unit\":null"));
+    }
+
+    @Test void deletesTypeAfterAuthorizationAndReportsCategoryConflict() {
+        var type = app.checkElementTypeRepository().create(1, de.oopexpert.checkit.domain.CheckElementTypeName.from("Sauberkeit"), "Stück", "manager");
+        List<String> categories = List.of("Zulu", "Ähre", "aBC", "Abc", "Öl", "Apfel", "Müller", "Beta", "Aal", "Zebra", "Ärger", "Gamma");
+        app.checkElementTypeRepository().blockType(1, type.id(), categories);
+        assertTrue(app.checkElementTypeRepository().findById(1, type.id()).isPresent());
+        String item = base + "/Sauberkeit";
+        app.checkElementTypeRepository().resetCalls();
+
+        var anonymous = new SliceHttpClient(app.httpPort());
+        anonymous.session();
+        assertEquals(401, anonymous.delete(item).statusCode());
+        var adminResponse = login("security_admin").delete(item);
+        assertProblem(adminResponse, 403, "FORBIDDEN");
+        assertFalse(adminResponse.body().contains("references") || adminResponse.body().contains("Sanitär"));
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        var inspectorResponse = login("inspector").delete(item);
+        assertProblem(inspectorResponse, 403, "FORBIDDEN");
+        assertFalse(inspectorResponse.body().contains("references") || inspectorResponse.body().contains("Zulu"));
+        var passwordResponse = login("password-change-required-admin").delete(item);
+        assertProblem(passwordResponse, 403, "PASSWORD_CHANGE_REQUIRED");
+        assertFalse(passwordResponse.body().contains("references") || passwordResponse.body().contains("Zulu"));
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        var manager = login("manager");
+        assertProblem(manager.deleteWithoutCsrf(item), 403, "CSRF_INVALID");
+        assertProblem(manager.deleteWithCsrf(item, "wrong"), 403, "CSRF_INVALID");
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        String missing = item.replace("K%C3%BCche%20%26%2B%25%3B%20GmbH", "Missing");
+        var foreign = manager.delete(item);
+        var absent = manager.delete(missing);
+        assertEquals(404, foreign.statusCode());
+        assertEquals(foreign.statusCode(), absent.statusCode());
+        assertEquals(normalizeRequestId(foreign.body()), normalizeRequestId(absent.body()));
+        assertTrue(foreign.body().contains("CLIENT_NOT_FOUND"));
+        assertEquals(List.of(), app.checkElementTypeRepository().calls());
+        assertFalse(foreign.body().contains("references") || foreign.body().contains("Zulu"));
+
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        JsonNode conflict = json(login("manager").delete(item).body());
+        assertEquals(409, conflict.path("status").asInt());
+        assertEquals("CHECK_ELEMENT_TYPE_IN_USE", conflict.path("code").asText());
+        assertEquals(12, conflict.path("total").asInt());
+        assertEquals(10, conflict.path("references").size());
+        assertEquals(List.of("Aal", "aBC", "Abc", "Ähre", "Apfel", "Ärger", "Beta", "Gamma", "Müller", "Öl"),
+                java.util.stream.StreamSupport.stream(conflict.path("references").spliterator(), false)
+                        .map(reference -> reference.path("name").asText()).toList());
+        assertTrue(java.util.stream.StreamSupport.stream(conflict.path("references").spliterator(), false)
+                .allMatch(reference -> reference.path("kind").asText().equals("CATEGORY")));
+        assertFalse(conflict.toString().contains("\"id\""));
+        assertEquals(List.of("findByNameKey", "delete", "findCategoryNamesUsing"), app.checkElementTypeRepository().calls());
+
+        app.checkElementTypeRepository().resetCalls();
+        var free = app.checkElementTypeRepository().create(1, de.oopexpert.checkit.domain.CheckElementTypeName.from("Fenster"), null, "manager");
+        String freePath = base + "/Fenster";
+        var removed = login("manager").delete(freePath);
+        assertEquals(204, removed.statusCode(), removed.body());
+        assertEquals("", removed.body());
+        assertProblem(login("manager").delete(freePath), 404, "CHECK_ELEMENT_TYPE_NOT_FOUND");
+        assertEquals("Fenster", app.checkElementTypeRepository().create(1,
+                de.oopexpert.checkit.domain.CheckElementTypeName.from("Fenster"), null, "manager").name().value());
+    }
+
+    private static JsonNode json(String body) {
+        try { return JSON.readTree(body); }
+        catch (Exception failure) { throw new AssertionError("Invalid JSON response: " + body, failure); }
+    }
+    private static String normalizeRequestId(String body) {
+        return body.replaceAll("\"requestId\":\"[0-9a-f]{8}\"", "\"requestId\":\"<normalized>\"");
     }
     private static String quote(String value) { return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
     private static SliceHttpClient login(String name) { var client = new SliceHttpClient(app.httpPort()); assertEquals(200, client.login(name).statusCode()); return client; }

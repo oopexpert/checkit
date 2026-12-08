@@ -95,4 +95,12 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.categories.delete.inUse.hint).toBe('Löschen Sie zuerst diese Prüfobjekte.');
     expect(de.references.more).toBe('… und {{count}} weitere');
   });
+
+  it('enthaelt die verbindlichen Texte zum Löschen eines Prüfmerkmaltyps', () => {
+    expect(de.checkElementTypes.delete.action).toBe('Prüfmerkmaltyp löschen');
+    expect(de.checkElementTypes.delete.title).toBe('Prüfmerkmaltyp ‚{{name}}‘ löschen?');
+    expect(de.checkElementTypes.delete.description).toBe('Der Prüfmerkmaltyp wird endgültig entfernt. Das lässt sich nicht rückgängig machen.');
+    expect(de.checkElementTypes.delete.inUse.intro).toBe('Der Prüfmerkmaltyp kann nicht gelöscht werden, weil Kategorien ihn noch verwenden. Betroffene Kategorien ({{count}}):');
+    expect(de.checkElementTypes.delete.inUse.hint).toBe('Entfernen Sie zuerst die Zuordnung in diesen Kategorien.');
+  });
 });

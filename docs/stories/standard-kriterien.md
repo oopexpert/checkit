@@ -102,6 +102,7 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 - **Testtyp:** T1/T2/T3 je nach Integrationsrisiko (Backend: Abhängigkeit, Ablehnung, Zustand unverändert), T1 (Frontend: Dialog bleibt offen, Meldung), T4.
 - **Beleg US-2.25:** `CategoryTypeHttpSliceTest.removesAndReportsNotFoundAndBlockWithNamesAndLimit`; `CategoryTypesSection.test.tsx` › `hält den Dialog bei CATEGORY_TYPE_IN_USE offen und nennt Prüfobjekte`; Browser: „US-2.25 Zuordnung entfernen: blockiert“.
 - **Beleg US-2.27:** `CategoryHttpSliceTest.blockedDeleteReturnsReferenceConflictAndDoesNotRemoveAssignments`; `CategoryDetailPage.test.tsx` › `Blockade nennt Prüfobjekte und erlaubt Wiederholung`; Browser: „US-2.27 Kategorie löschen: blockiert“.
+- **Beleg US-2.28:** `CheckElementTypeHttpSliceTest.deletesTypeAfterAuthorizationAndReportsCategoryConflict`; `CheckElementTypeEdit.test.tsx` › `Blockade nennt Kategorien, fokussiert Dialogaktion, lässt Wiederholung zu und löscht nach Auflösung`; Browser: „US-2.28 Blockade“.
 
 ## S-LOESCHEN-DIALOG – gezielte Löschbestätigung
 

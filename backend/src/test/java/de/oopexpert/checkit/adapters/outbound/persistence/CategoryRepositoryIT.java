@@ -21,6 +21,7 @@ import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -180,6 +181,24 @@ class CategoryRepositoryIT {
                 assertEquals(2, row.getLong("version"));
             }
         }
+
+        long categoryClient = createClient("cet-delete-category");
+        long foreignClient = createClient("cet-delete-foreign");
+        var category = repository.create(categoryClient, CategoryName.from("Sanitär"), "cet_actor");
+        var assignedType = typeRepository.create(categoryClient, CheckElementTypeName.from("Assigned"), null, "cet_actor");
+        var assignment = assignments.create(categoryClient, category.id(), assignedType, Importance.rehydrate(5), "cet_actor");
+        assertThrows(ReferenceRestrictedException.class, () -> typeRepository.delete(categoryClient, assignedType.id()));
+        assertEquals(List.of("Sanitär"), typeRepository.findCategoryNamesUsing(categoryClient, assignedType.id()));
+
+        assertThrows(NotFoundException.class, () -> typeRepository.delete(foreignClient, assignedType.id()));
+        assertEquals("Assigned", typeRepository.findById(categoryClient, assignedType.id()).orElseThrow().name().value());
+        assertEquals(1, assignments.findAllByCategory(categoryClient, category.id()).size());
+        assertTrue(typeRepository.findCategoryNamesUsing(foreignClient, assignedType.id()).isEmpty());
+
+        assignments.delete(categoryClient, assignment.id());
+        typeRepository.delete(categoryClient, assignedType.id());
+        assertThrows(NotFoundException.class, () -> typeRepository.delete(categoryClient, assignedType.id()));
+        assertTrue(typeRepository.findById(categoryClient, assignedType.id()).isEmpty());
     }
 
     @Test void unitUnderTestConstraintsAndClientScopedReads() throws Exception {

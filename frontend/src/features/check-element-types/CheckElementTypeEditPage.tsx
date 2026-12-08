@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { fetchCheckElementType, updateCheckElementType, type CheckElementTypeSummary } from '../../api/checkElementTypes';
+import { deleteCheckElementType, fetchCheckElementType, updateCheckElementType, type CheckElementTypeSummary } from '../../api/checkElementTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { FormField } from '../../components/FormField';
 import { apiErrorMessage, checkElementTypeFieldErrorOverrides, mapApiFieldErrors } from '../../components/formMessages';
@@ -19,6 +20,8 @@ import type { LeaveGuard } from '../categories/CategoryCreatePage';
 export type CheckElementTypeEditDeps = { client: string; canonicalClient: string; membership: import('../clients/useManagerClient').ManagerClientState; type: string;
   loadType(client: string, type: string): Promise<CheckElementTypeSummary>;
   updateType(client: string, type: string, value: CheckElementTypeSummary): Promise<CheckElementTypeSummary>;
+  deleteType(client: string, type: string): Promise<void>;
+  onDeleted(): void; onGone(): void;
   onUpdated(name: string): void; onCancel(): void; useLeaveGuard?(dirty: boolean, pending: boolean, allow: RefObject<boolean>): LeaveGuard };
 
 function routerGuard(dirty: boolean, pending: boolean, allow: RefObject<boolean>): LeaveGuard {
@@ -29,7 +32,8 @@ function routerGuard(dirty: boolean, pending: boolean, allow: RefObject<boolean>
 export function CheckElementTypeEditPage() {
   const { routeClient, canonicalClient, membership } = useManagerClient(); const { type = '' } = useParams(); const navigate = useNavigate();
   const listPath = `/my-clients/${encodeURIComponent(canonicalClient)}/check-element-types`;
-  return <CheckElementTypeEdit deps={{ client: routeClient, canonicalClient, membership, type, loadType: fetchCheckElementType, updateType: updateCheckElementType,
+  return <CheckElementTypeEdit deps={{ client: routeClient, canonicalClient, membership, type, loadType: fetchCheckElementType, updateType: updateCheckElementType, deleteType: deleteCheckElementType,
+    onDeleted: () => navigate(listPath, { replace: true }), onGone: () => window.location.reload(),
     onUpdated: (name) => navigate(listPath, { replace: true, state: { changed: name } }), onCancel: () => navigate(listPath), useLeaveGuard: routerGuard }} />;
 }
 
@@ -94,15 +98,21 @@ export function CheckElementTypeEdit({ deps }: { deps: CheckElementTypeEditDeps 
       <FormField id="check-element-type-name" label={t('checkElementTypes.name')} hint={t('checkElementTypes.nameHint')} hintId="cet-name-hint" error={errors.name} errorId="cet-name-error">
         <input ref={nameRef} id="check-element-type-name" name="name" autoComplete="off" value={name} onChange={(event) => { setName(event.target.value); setErrors({}); setFormError(''); }} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'cet-name-hint cet-name-error' : 'cet-name-hint'} />
       </FormField>
-      <FormField id="check-element-type-unit" label={t('checkElementTypes.unit')} hint={t('checkElementTypes.unitHint')} hintId="cet-unit-hint" error={errors.unit} errorId="cet-unit-error">
+       <FormField id="check-element-type-unit" label={t('checkElementTypes.unit')} hint={t('checkElementTypes.unitHint')} hintId="cet-unit-hint" error={errors.unit} errorId="cet-unit-error">
         <input ref={unitRef} id="check-element-type-unit" name="unit" autoComplete="off" value={unit} onChange={(event) => { setUnit(event.target.value); setErrors({}); setFormError(''); }} aria-invalid={Boolean(errors.unit)} aria-describedby={errors.unit ? 'cet-unit-hint cet-unit-error' : 'cet-unit-hint'} />
       </FormField>
-      {formError && <ErrorNotice code={formError} />}<div className="user-form__actions">
+       {formError && <ErrorNotice code={formError} />}<div className="user-form__actions">
         <button ref={submitRef} className="button" type="submit" disabled={pending}>{pending ? t('checkElementTypes.savePending') : t('checkElementTypes.saveChanges')}</button>
         <Link ref={cancelRef} className="button button--secondary" to={listPath} onClick={(event) => { event.preventDefault(); deps.onCancel(); }}>{t('checkElementTypes.cancel')}</Link>
       </div></form>
       <ConfirmDialog open={blocker.state === 'blocked'} title={t('checkElementTypes.discardTitle')} description={t('checkElementTypes.editDiscardDescription')}
         cancelLabel={t('clients.continueEditing')} confirmLabel={t('clients.discard')} confirmButtonRef={dialogRef} returnFocusRef={cancelRef} onCancel={() => blocker.reset?.()} onConfirm={() => blocker.proceed?.()} />
+      <DeleteEntityAction name={detail.name} labels={{ action: 'checkElementTypes.delete.action', accessible: 'checkElementTypes.delete.accessible',
+        title: 'checkElementTypes.delete.title', cancel: 'checkElementTypes.cancel', confirm: 'checkElementTypes.delete.confirm',
+        pending: 'checkElementTypes.delete.pending', notFound: 'checkElementTypes.delete.notFound' }}
+        description={t('checkElementTypes.delete.description')} remove={() => deps.deleteType(deps.canonicalClient || deps.client, deps.type)}
+        onDeleted={() => { allow.current = true; deps.onDeleted(); }} onGone={deps.onGone}
+        blockedCode="CHECK_ELEMENT_TYPE_IN_USE" inUse={{ intro: 'checkElementTypes.delete.inUse.intro', hint: 'checkElementTypes.delete.inUse.hint' }} />
     </>}
   </section>;
 }

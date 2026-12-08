@@ -40,6 +40,11 @@ public class CheckElementTypeController {
         context.contentType("application/json; charset=utf-8")
                 .result(json.write(types.update(client, context.pathParam("type"), request.name(), request.unit(), request.version())));
     }
+    public void remove(Context context) {
+        var client = contexts.forManager(context.pathParam("client"));
+        types.delete(client, context.pathParam("type"));
+        context.status(204);
+    }
     public record CreateRequest(String name, String unit) { }
     public record UpdateRequest(String name, String unit, long version) { }
 }
