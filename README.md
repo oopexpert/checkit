@@ -78,6 +78,25 @@ Hinweise: Nach fünf falschen Anmeldeversuchen wird ein Konto vorübergehend ges
 
 Ohne `-d` läuft Compose im Vordergrund und zeigt die Logs; beenden mit Strg+C. Logs eines laufenden Systems: `docker compose logs --tail 50 backend`.
 
+## Demo: Mandanten und Schema (Etappe E2)
+
+Voraussetzung: frischer Start mit leerer Datenbank (`docker compose down -v`, dann `docker compose up -d --build`); `SECURITY_ADMIN_PASSWORD` in `.env` gesetzt. Die Roadmap baut auf der E1-Demo auf: Der Administrator legt einen Mandanten an, ordnet anna als Manager zu; anna pflegt Kategorie, Prüfmerkmaltyp, Prüfobjekt, Gewichtung und Prüfmerkmal. Danach werden Fehler und Rollengrenzen geprüft und die Daten wieder entfernt.
+
+1. Als `security_admin` anmelden und das Passwort wie in der E1-Demo wechseln. Unter **„Mandanten“** **„Mandant anlegen“** wählen und den Namen `Klinik Nord` speichern. Erwartet: **„Klinik Nord“** erscheint in der Mandantenliste.
+2. In der Zeile von **„Klinik Nord“** **„Manager“** öffnen und unter **„Benutzer“** `anna` auswählen, dann **„Manager zuordnen“**. Erwartet: anna erscheint in der Liste als Manager.
+3. Abmelden und als `anna` anmelden; beim ersten Login ein neues Passwort vergeben. Unter **„Meine Mandanten“** **„Klinik Nord“** öffnen. **„Kategorien“** wählen, **„Kategorie anlegen“** und `Sanitär` speichern. Erwartet: die Kategorie erscheint in der Liste.
+4. **„Prüfmerkmaltypen“** öffnen, **„Prüfmerkmaltyp anlegen“** wählen, `Sauberkeit` als **„Name“** und `Stück` als **„Einheit“** eintragen und speichern. Erwartet: Sauberkeit wird mit der Einheit Stück angezeigt.
+5. Unter **„Prüfobjekte“** **„Prüfobjekt anlegen“** wählen, `WC` als **„Name“** eingeben und bei **„Kategorie“** `Sanitär` auswählen. Erwartet: WC erscheint mit der Kategorie Sanitär.
+6. Zurück zu **„Kategorien“**, `Sanitär` öffnen und Sauberkeit mit **„Gewichtung“** `5` zuordnen. Danach WC öffnen, im Abschnitt **„Prüfmerkmale (0)“** Sauberkeit auswählen und als **„Maximalwert (optional)“** `3` eintragen. Erwartet: die Zuordnung zeigt **„Gewichtung 5“**, das Prüfmerkmal **„Maximalwert 3“**.
+7. Erneut **„Kategorie anlegen“** wählen und `sanitär` eingeben. Erwartet am Feld **„Name“** die Meldung **„Dieser Name ist bereits vergeben.“**; Eingabe und Feldfokus bleiben erhalten.
+8. Auf der Detailseite von WC das Prüfmerkmal über **„Prüfmerkmal entfernen“** entfernen. Zurück bei Sanitär **„Zuordnung von ‚Sauberkeit‘ entfernen“** und bestätigen. Danach **„Kategorie ‚Sanitär‘ löschen“** versuchen. Erwartet: die Zuordnung lässt sich nach Entfernen des Prüfmerkmals löschen; beim Kategorienlöschen bleibt der Dialog offen und nennt WC.
+9. Abmelden und als Administrator unter **„Benutzer“** `ben` mit einem Initialpasswort `<Passwort>` anlegen. Bei **„Prüfer“** des Mandanten ben zuordnen. Abmelden, als `ben` anmelden und das Passwort wechseln. Erwartet: ein Pflegebereich wie **„Kategorien“** zeigt **„Keine Berechtigung“**.
+10. Als Administrator (abmelden, mit `security_admin` anmelden) die Adresse <http://127.0.0.1:18081/my-clients/Klinik%20Nord/categories> direkt im Browser öffnen. Erwartet ebenfalls **„Keine Berechtigung“**: Der Administrator pflegt keine Fachdaten. Als `anna` die Seite **„Manager“** des Mandanten (<http://127.0.0.1:18081/clients/Klinik%20Nord/managers>) öffnen. Erwartet **„Keine Berechtigung“**: Ein Manager ernennt keinen weiteren Manager, die Aktion wird nicht angeboten (ein direkter Aufruf der Programmierschnittstelle würde mit `403 FORBIDDEN` abgelehnt; das prüft der Rauchtest).
+11. Als Administrator in der Zeile von **„Klinik Nord“** **„Umbenennen“** wählen und auf der Seite **„Mandant umbenennen“** **„Mandant löschen“** bestätigen. Erwartet: Der Dialog bleibt offen und meldet **„Der Mandant kann nicht gelöscht werden, weil er noch Inhalte hat: 1 Kategorie, 1 Prüfmerkmaltyp, 1 Prüfobjekt.“** (Fehlercode `CLIENT_NOT_EMPTY`). Mit **„Abbrechen“** schließen.
+12. Als anna das Prüfmerkmal, das Prüfobjekt, die Typzuordnung, die Kategorie und den Prüfmerkmaltyp löschen. Als Administrator den nun leeren Mandanten **„Klinik Nord“** löschen. Erwartet: Rückkehr zur Mandantenliste mit Fokus auf der Hauptüberschrift; bei einem erneuten Zugriff durch anna erscheint **„Dieser Mandant existiert nicht mehr.“**.
+
+Initialpasswörter für neu angelegte Benutzer sind jeweils ein eigener Wert `<Passwort>`; sie werden nicht in dieser Anleitung hinterlegt. Zum automatisierten Browser-Rauchtest und zur Bereinigung siehe [`scripts/smoke/README.md`](scripts/smoke/README.md).
+
 ## Demo: Ausfall und Erholung der Datenbank
 
 1. **Normalzustand:** <http://127.0.0.1:18081/status> öffnen. Es erscheinen „Backend: ok“ und „Datenbank: ok“.

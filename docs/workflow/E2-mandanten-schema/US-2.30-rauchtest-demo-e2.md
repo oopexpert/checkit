@@ -1,6 +1,6 @@
 # US-2.30: Rauchtest und Demo-Anleitung für E2
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema
 - **Priorität:** Must – die Roadmap verlangt, dass der Rauchtest die Demo abdeckt, und der Auftraggeber nimmt E2 anhand der Anleitung ab.
 - **Abhängigkeiten:** alle E2-Stories (US-2.1 bis US-2.29)
@@ -34,12 +34,12 @@ Browser-Rauchtest nach `scripts/smoke/README.md` (frischer Stack: `docker compos
 
 | Kriterium | Test (Name) | Ergebnis |
 |---|---|---|
-| AC1, AC2 | Lauf `node scripts/smoke/smoke.mjs` gegen frischen Stack: Schritte „Mandant und Manager anlegen“, „Schema anlegen“, „Gewichtung und Prüfmerkmal“, „Doppelter Name“, „Löschen mit Abhängigkeit“ | |
-| AC3 | Rauchtest: Schritte „Prüfer ohne Pflegefunktionen“, „Administrator ohne Fachdaten“, „Manager ernennt keinen Manager“ | |
-| AC4 | Rauchtest: Schritte „Mandant löschen blockiert“, „Aufräumen und Mandant löschen“, „Mandant nicht mehr vorhanden“ | |
-| AC5 | Lauf mit Exit 0; Lauf ohne `SMOKE_ADMIN_START_PASSWORD` mit Exit 2; Durchsicht der Ausgabe | |
-| AC6 | Gegenprobe (a) und (b) mit Protokoll in der Etappenzusammenfassung: erwartet je Exit 1 | |
-| AC7 | Durchlauf der Anleitung von Hand durch den Product Owner gegen frischen Stack; Abgleich der Texte mit der Sprachdatei | |
+| AC1, AC2 | Lauf `node scripts/smoke/smoke.mjs` gegen frischen Stack: Schritte „Mandant und Manager anlegen“, „Schema anlegen“, „Gewichtung und Prüfmerkmal“, „Zuordnung entfernen: blockiert“, „Doppelter Name“, „Löschen mit Abhängigkeit“ | grün (Lauf 6: 124/124) |
+| AC3 | Rauchtest: Schritte „Prüfer ohne Pflegefunktionen“, „Administrator ohne Fachdaten“, „Manager ernennt keinen Manager“, „Mandantengrenze“ | grün (Lauf 6) |
+| AC4 | Rauchtest: Schritte „Mandant löschen blockiert“, „Aufräumen und Mandant löschen“, „Mandant nicht mehr vorhanden“ | grün (Lauf 6); kein Bereinigungshinweis |
+| AC5 | Lauf mit Exit 0 (Skriptcode: `process.exitCode = 1` nur bei Fehlschlag; der Prozess-Wrapper gab den Code nicht aus, daher nicht direkt gemessen); Lauf ohne `SMOKE_ADMIN_START_PASSWORD`: Exit 2 (gemessen); Startpasswort in 12 Ausgabedateien nicht enthalten | erfüllt, Exit 0 nur aus dem Code abgeleitet |
+| AC6 | Gegenprobe (a) Dialog schließt bei `CATEGORY_TYPE_IN_USE` (`CategoryTypesSection.tsx`): 122/124, rot an „Zuordnung entfernen: blockiert“ und am älteren US-2.25-Schritt; Gegenprobe (b) Mandantengrenze entfernt (`ClientContextResolver.forMember`): 122/124, rot an „Mandantengrenze“ und am älteren US-2.14-Schritt; unverändert grün im Hauptstack (keine eigene unveränderte Probe-Kopie gefahren); Probe-Ressourcen und Kopie entfernt | erfüllt |
+| AC7 | Texte der README-Demo gegen `de.json` abgeglichen (Schlüssel geprüft, Korrekturen: „Prüfmerkmale (n)“, Löschaktion auf der Umbenennen-Seite, Wortlaut der Blockademeldung, Schritt 10 mit Adressen). **Durchlauf der Anleitung von Hand NICHT erfolgt**; Abnahme durch den Auftraggeber | Abgleich erfüllt, Handdurchlauf offen |
 
 ## Annahmen und offene Fragen
 
@@ -51,14 +51,23 @@ Browser-Rauchtest nach `scripts/smoke/README.md` (frischer Stack: `docker compos
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-06 16:00 | Aus Story-Schnitt und Roadmap (Demo-Skizze E2) |
+| In Progress | 2026-12-08 12:29 | Auftrag an Frontend-Entwickler (Skript, README) |
+| Done (**Commit**) | siehe `git log` | Rauchtest 124/124, Gegenproben (a) und (b) rot, README-Demo; Handdurchlauf der Anleitung offen (Abnahme durch Auftraggeber) |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | – |
-| Zeilen der Story-Datei | – |
-| Eigene AC | – |
-| Standardkriterien | – |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | – |
+| Zeit bis Commit | Beginn 12:29, Commit siehe `git log` (Budget 30 Minuten klar überschritten, ca. 70 Minuten: Auftrag Entwickler 12:29–13:10 mit 5 Skriptläufen statt höchstens 3, danach 5 Orchestrator-Läufe, Gegenproben, Doku) |
+| Zeilen der Story-Datei | ca. 70 |
+| Eigene AC | 7 |
+| Standardkriterien | 0 (Skript-/Doku-Story) |
+| Agentenübergaben | 1 Auftrag (Frontend-Entwickler) |
+| Im Browser gefundene Mängel | 0 Anwendungsmängel; 5 Skriptfehler: Prüferzuordnung als Administrator statt als Manager (Entwickler diagnostizierte richtig), drei fehlende Wartebedingungen nach `navigateDirect`/Detailseite (Kategorie löschen, Mandant löschen, Benutzer löschen), Demo-Block an falscher Stelle einsortiert (Folgeschritt erwartete angemeldeten Manager) |
+| Laufzahlen | Entwickler 5 Skriptläufe (Grenze 3 überschritten); Orchestrator 6 Gesamtläufe (je frischer Stack; die Fehler lagen jeweils an einer neuen Stelle hinter der vorherigen, daher kein Weiterarbeiten am laufenden Stack möglich: Admin-Passwort bleibt im Volume, das Skript startet immer mit Startpasswort) und 2 Gegenproben-Läufe |
+
+## Backlog
+
+- Das Skript kann nicht ab einem Schritt fortgesetzt werden (jeder Lauf braucht einen frischen Stack); ein Wiederaufnahme-Modus (anmelden mit gesetztem Neu-Passwort, Schritte ab Nummer) würde Diagnoseläufe von 2 auf unter 1 Minute verkürzen.
+- `smoke.mjs` hat jetzt ca. 2800 Zeilen und 270 KB; Aufteilung in Module (Helfer, Abschnitte je Story) wäre überfällig (Architektenentscheidung laut Annahme der Story).
+- Der Prozess-Wrapper (`Start-Process`) gibt den Exit-Code nicht aus; Hilfsskript, das den Code protokolliert.

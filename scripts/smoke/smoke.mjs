@@ -23,6 +23,14 @@ const deletionManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url
 const deletionManagerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 const deletionOtherManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 const deletionOtherManagerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+const demoClientName = 'Klinik Nord'
+const demoManagerName = 'anna'
+const demoInspectorName = 'ben'
+const demoCategoryName = 'Sanitär'
+const demoTypeName = 'Sauberkeit'
+const demoUnitName = 'WC'
+const demoBenInitialPassword = `Bn-${randomBytes(24).toString('base64url')}!`
+const demoBenNewPassword = `Bn-${randomBytes(24).toString('base64url')}!`
 const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 
 if (!startPassword) {
@@ -78,6 +86,8 @@ let deletionManagerCreated = false
 let deletionManagerName
 let deletionOtherManagerCreated = false
 let deletionOtherManagerName
+let demoClientCreated = false
+let demoBenCreated = false
 let secondManagerName
 let pageTargetId
 
@@ -344,22 +354,122 @@ async function startBrowser() {
 }
 
 async function attemptCleanup() {
-  if (!loggedIn || !socket || socket.readyState !== WebSocket.OPEN) return
+  if (!socket || socket.readyState !== WebSocket.OPEN) return
   try {
     await leaveUnsavedCreateForm()
+    if (demoClientCreated) {
+      try {
+        if (!loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
+          if (loggedIn) {
+            await clickText('button', 'Abmelden', 'Für Mandantenbereinigung abmelden')
+            await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
+            loggedIn = false
+          } else {
+            await navigateDirect(`${baseUrl}/login`)
+            await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
+          }
+          await fill('#username', 'security_admin'); await fill('#password', newPassword)
+          await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenbereinigung anmelden')
+          await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Mandantenbereinigung angemeldet')
+          loggedIn = true
+        }
+        if (!loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
+          if (loggedIn) {
+            await clickText('button', 'Abmelden', 'Für Mandantenbereinigung abmelden')
+            await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
+            loggedIn = false
+          } else {
+            await navigateDirect(`${baseUrl}/login`)
+            await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
+          }
+          await fill('#username', 'security_admin'); await fill('#password', newPassword)
+          await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenbereinigung anmelden')
+          await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Mandantenbereinigung angemeldet')
+          loggedIn = true
+        }
+        // Best effort: the client is empty after a successful demo. On failure, a manager
+        // session can remove the demo's dependent data through the real API before deletion.
+        let result = await evaluate(`(async () => {
+          const session = await fetch('/api/auth/session', {cache:'no-store'}).then((response) => response.json())
+          const client = ${JSON.stringify(demoClientName)}
+          const base = '/api/clients/' + encodeURIComponent(client)
+          const request = async (path, method = 'DELETE') => fetch(path, {method, headers:{'X-CSRF-Token':session.csrfToken}, cache:'no-store'})
+          let failures = []
+          const types = await fetch(base + '/check-element-types', {cache:'no-store'}).then((response) => response.ok ? response.json() : null).catch(() => null)
+          const categories = await fetch(base + '/categories', {cache:'no-store'}).then((response) => response.ok ? response.json() : null).catch(() => null)
+          const units = await fetch(base + '/units-under-test', {cache:'no-store'}).then((response) => response.ok ? response.json() : null).catch(() => null)
+          for (const unit of units?.unitsUnderTest ?? []) {
+            const detail = await fetch(base + '/units-under-test/' + encodeURIComponent(unit.name) + '/check-elements', {cache:'no-store'}).then((response) => response.ok ? response.json() : null).catch(() => null)
+            for (const element of detail?.checkElements ?? []) await request(base + '/units-under-test/' + encodeURIComponent(unit.name) + '/check-elements/' + encodeURIComponent(element.checkElementType))
+            await request(base + '/units-under-test/' + encodeURIComponent(unit.name))
+          }
+          for (const category of categories?.categories ?? []) {
+            const detail = await fetch(base + '/categories/' + encodeURIComponent(category.name), {cache:'no-store'}).then((response) => response.ok ? response.json() : null).catch(() => null)
+            for (const type of detail?.checkElementTypes ?? []) await request(base + '/categories/' + encodeURIComponent(category.name) + '/check-element-types/' + encodeURIComponent(type.name))
+            await request(base + '/categories/' + encodeURIComponent(category.name))
+          }
+          for (const type of types?.checkElementTypes ?? []) await request(base + '/check-element-types/' + encodeURIComponent(type.name))
+          const response = await request(base)
+          return {status:response.status}
+        })()`)
+        if ((result?.status === 409 || result?.status === 403) && loggedIn) {
+          // A 409 means the client still has data. Switch to its manager and remove the
+          // demo dependency chain through the same protected API used by the UI.
+          await clickText('button', 'Abmelden', 'Für Fehlerbereinigung zum Manager wechseln')
+          await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Fehlerbereinigung')
+          loggedIn = false
+          await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
+          await click(`document.querySelector('button[type=submit]')`, 'Als anna für Fehlerbereinigung anmelden')
+          await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna für Fehlerbereinigung angemeldet')
+          loggedIn = true
+          await evaluate(`(async () => {
+            const session=await fetch('/api/auth/session',{cache:'no-store'}).then((r)=>r.json())
+            const base='/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})
+            const get=async(path)=>fetch(path,{cache:'no-store'}).then(async(r)=>({status:r.status,body:await r.json().catch(()=>({}))}))
+            const remove=async(path)=>fetch(path,{method:'DELETE',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'})
+            const units=await get(base+'/units-under-test')
+            for(const unit of units.body.unitsUnderTest??[]){const detail=await get(base+'/units-under-test/'+encodeURIComponent(unit.name)+'/check-elements');for(const element of detail.body.checkElements??[])await remove(base+'/units-under-test/'+encodeURIComponent(unit.name)+'/check-elements/'+encodeURIComponent(element.checkElementType));await remove(base+'/units-under-test/'+encodeURIComponent(unit.name))}
+            const categories=await get(base+'/categories')
+            for(const category of categories.body.categories??[]){const detail=await get(base+'/categories/'+encodeURIComponent(category.name)+'/check-element-types');for(const type of detail.body.checkElementTypes??[])await remove(base+'/categories/'+encodeURIComponent(category.name)+'/check-element-types/'+encodeURIComponent(type.name));await remove(base+'/categories/'+encodeURIComponent(category.name))}
+            const types=await get(base+'/check-element-types');for(const type of types.body.checkElementTypes??[])await remove(base+'/check-element-types/'+encodeURIComponent(type.name))
+          })()`)
+          await clickText('button', 'Abmelden', 'Für Mandantenbereinigung abmelden')
+          await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratorlogin zur Mandantenbereinigung')
+          loggedIn = false
+          await fill('#username', 'security_admin'); await fill('#password', newPassword)
+          await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenbereinigung anmelden')
+          await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Mandantenbereinigung angemeldet')
+          loggedIn = true
+          result = await evaluate(`(async () => { const session=await fetch('/api/auth/session',{cache:'no-store'}).then((r)=>r.json()); const r=await fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)}),{method:'DELETE',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'}); return {status:r.status} })()`)
+        }
+        if (result?.status === 204 || result?.status === 404) demoClientCreated = false
+      } catch { /* Bereinigung darf einen bereits fehlgeschlagenen Lauf nicht zusaetzlich rot machen */ }
+    }
+    if (!loggedIn) {
+      await navigateDirect(`${baseUrl}/login`)
+      await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratorlogin zur Benutzerbereinigung')
+      await fill('#username', 'security_admin'); await fill('#password', newPassword)
+      await click(`document.querySelector('button[type=submit]')`, 'Administrator zur Benutzerbereinigung anmelden')
+      await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator zur Benutzerbereinigung angemeldet')
+      loggedIn = true
+    }
     const cleanupUsers = [
       ...(userCreated && userName ? [{ username: userName, markDeleted: () => { userCreated = false } }] : []),
       ...(secondManagerCreated && secondManagerName ? [{ username: secondManagerName, markDeleted: () => { secondManagerCreated = false } }] : []),
       ...(deletionManagerCreated && deletionManagerName ? [{ username: deletionManagerName, markDeleted: () => { deletionManagerCreated = false } }] : []),
       ...(deletionOtherManagerCreated && deletionOtherManagerName ? [{ username: deletionOtherManagerName, markDeleted: () => { deletionOtherManagerCreated = false } }] : []),
+      ...(demoBenCreated ? [{ username: demoInspectorName, markDeleted: () => { demoBenCreated = false } }] : []),
     ]
     for (const user of cleanupUsers) {
       if (await evaluate(`location.pathname !== '/users'`)) {
         await clickText('nav a', 'Benutzer')
       }
       await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste zur Bereinigung')
+      const exists = await evaluate(`[...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(user.username)}))`)
+      if (!exists) { user.markDeleted(); continue }
       await clickText('table a', user.username, 'Testbenutzer-Detail zur Bereinigung')
       await waitExpression(`location.pathname === ${JSON.stringify(`/users/${user.username}`)} && !!document.querySelector('h1')`, 'Testbenutzer-Detail zum Aufraeumen')
+      await waitExpression(`[...document.querySelectorAll('button')].some((button) => button.textContent.trim() === 'Benutzer löschen')`, `Loeschaktion fuer ${user.username} sichtbar`)
       await clickText('button', 'Benutzer löschen')
       await waitExpression(`!!document.querySelector('dialog[open]')`, 'Loeschdialog zur Bereinigung')
       await clickText('dialog[open] button', 'Benutzer löschen', 'Benutzerloeschung')
@@ -2298,6 +2408,314 @@ try {
     await waitExpression(`location.pathname === '/users' && document.querySelector('h1')?.textContent.trim() === 'Benutzer' && !!document.querySelector('table')`, 'Benutzerliste nach Managerpruefung')
     loggedIn = true
     return 'Administrator angemeldet; Benutzerliste als Fortsetzung'
+  })
+  const demoClientPath = `/clients/${encodeURIComponent(demoClientName)}/rename`
+  const demoManagerClientPath = `/my-clients/${encodeURIComponent(demoClientName)}`
+  const demoCategoriesPath = `${demoManagerClientPath}/categories`
+  const demoTypesPath = `${demoManagerClientPath}/check-element-types`
+  const demoUnitsPath = `${demoManagerClientPath}/units-under-test`
+  const demoCategoryPath = `${demoCategoriesPath}/${encodeURIComponent(demoCategoryName)}`
+  const demoUnitPath = `${demoUnitsPath}/${encodeURIComponent(demoUnitName)}`
+  const demoManagerAssignmentPath = `/clients/${encodeURIComponent(demoClientName)}/managers`
+  const demoInspectorPath = `${demoManagerClientPath}/inspectors`
+  const demoClientDeleteTrigger = `button[aria-label=${JSON.stringify(`Mandant ‚${demoClientName}‘ löschen`)}]`
+  await step('Mandant und Manager anlegen', async () => {
+    await clickText('button', 'Abmelden', 'Bestehende Manager-Sitzung für E2-Demo beenden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für E2-Demo')
+    loggedIn = false
+    await fill('#username', 'security_admin'); await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Administrator für E2-Demo anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin') && [...document.querySelectorAll('nav a')].some((link) => link.textContent.trim() === 'Mandanten')`, 'Administrator für E2-Demo angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}/clients/new`)
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Formular für Klinik Nord')
+    await fill('#client-name', demoClientName)
+    await click(`document.querySelector('button[type=submit]')`, 'Klinik Nord anlegen')
+    await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoClientName)}))`, 'Klinik Nord in Mandantenliste')
+    demoClientCreated = true
+    await navigateDirect(`${baseUrl}${demoManagerAssignmentPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(demoManagerAssignmentPath)} && !!document.querySelector('[role=combobox]')`, 'Managerzuordnung für Klinik Nord')
+    await fill('[role=combobox]', demoManagerName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(demoManagerName)})`, 'anna als Managerkandidatin')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'anna als Manager zuordnen')
+    await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(demoManagerName)}) && document.querySelector('.clients-count')?.textContent.trim() === '1 Manager'`, 'anna als Manager angezeigt')
+    return 'Klinik Nord angelegt; anna als Manager zugeordnet'
+  })
+  await step('Schema anlegen', async () => {
+    await clickText('button', 'Abmelden', 'Administrator für die Managertour abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Anmeldung für anna')
+    loggedIn = false
+    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als anna anmelden')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna ist angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}/`)
+    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite für anna')
+    await navigateDirect(`${baseUrl}${demoCategoriesPath}/new`)
+    await waitExpression(`location.pathname === ${JSON.stringify(`${demoCategoriesPath}/new`)} && !!document.querySelector('#category-name')`, 'Kategorieformular')
+    await fill('#category-name', demoCategoryName)
+    await click(`document.querySelector('button[type=submit]')`, 'Kategorie Sanitär anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(demoCategoriesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoCategoryName)}))`, 'Kategorie Sanitär gespeichert')
+    await navigateDirect(`${baseUrl}${demoTypesPath}/new`)
+    await waitExpression(`!!document.querySelector('#check-element-type-name') && !!document.querySelector('#check-element-type-unit')`, 'Prüfmerkmaltypformular')
+    await fill('#check-element-type-name', demoTypeName); await fill('#check-element-type-unit', 'Stück')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp Sauberkeit anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(demoTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoTypeName)}) && row.textContent.includes('Stück'))`, 'Sauberkeit mit Einheit Stück gespeichert')
+    await navigateDirect(`${baseUrl}${demoUnitsPath}/new`)
+    await waitExpression(`!!document.querySelector('#unit-under-test-name') && !!document.querySelector('[role=combobox]')`, 'Prüfobjektformular')
+    await fill('#unit-under-test-name', demoUnitName); await fill('[role=combobox]', demoCategoryName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(demoCategoryName)})`, 'Sanitär als Prüfobjektkategorie')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfobjekt WC anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(demoUnitsPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoUnitName)}) && row.textContent.includes(${JSON.stringify(demoCategoryName)}))`, 'WC in Kategorie Sanitär gespeichert')
+    return 'Sanitär, Sauberkeit (Stück) und WC angelegt'
+  })
+  await step('Gewichtung und Prüfmerkmal', async () => {
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(demoCategoryPath)} && !!document.querySelector('[role=combobox]') && !!document.querySelector('#category-type-importance')`, 'Zuordnungsformular für Sauberkeit')
+    await fill('[role=combobox]', demoTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${demoTypeName} (`)}))`, 'Sauberkeit auswählbar')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await fill('#category-type-importance', '5')
+    await click(`document.querySelector('button[type=submit]')`, 'Sauberkeit mit Gewichtung 5 zuordnen')
+    await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(demoTypeName)}) && item.textContent.includes('Gewichtung 5'))`, 'Gewichtung 5 gespeichert')
+    await navigateDirect(`${baseUrl}${demoUnitPath}`)
+    await waitExpression(`!!document.querySelector('[role=combobox]') && !!document.querySelector('#check-element-max-value')`, 'Prüfmerkmalformular für WC')
+    await fill('[role=combobox]', demoTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${demoTypeName} (`)}))`, 'Sauberkeit für WC auswählbar')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await fill('#check-element-max-value', '3')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmal mit Maximalwert 3 anlegen')
+    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find((item) => item.textContent.includes(${JSON.stringify(demoTypeName)}) && item.textContent.includes('Maximalwert 3'))`, 'Prüfmerkmal Sauberkeit mit Maximalwert 3')
+    return 'Gewichtung 5; Prüfmerkmal Sauberkeit mit Maximalwert 3'
+  })
+  await step('Zuordnung entfernen: blockiert', async () => {
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    const removeAssignment = `button[aria-label=${JSON.stringify(`Zuordnung von ‚${demoTypeName}‘ entfernen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(removeAssignment)})`, 'Zuordnung von Sauberkeit mit Prüfmerkmal')
+    const before = categoryTypeDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(removeAssignment)})`, 'Zuordnung entfernen öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Zuordnung trotz Prüfmerkmal entfernen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('.reference-conflict ul')?.innerText.includes(${JSON.stringify(demoUnitName)})`, 'Dialog bleibt bei CATEGORY_TYPE_IN_USE offen und nennt WC')
+    await waitExpression(`document.activeElement === document.querySelector('dialog[open] button.button--danger')`, 'Fokus bleibt im Dialog bei der Hauptaktion')
+    await require(categoryTypeDeleteRequests.length === before + 1, `Blockierung muss genau ein DELETE ergeben, erhielt ${categoryTypeDeleteRequests.length - before}`)
+    await clickText('dialog[open] button', 'Abbrechen', 'Blockierte Zuordnungsentfernung schließen')
+    return 'CATEGORY_TYPE_IN_USE nennt WC; Dialog und Fokus bleiben erhalten'
+  })
+  await step('Doppelter Name', async () => {
+    await navigateDirect(`${baseUrl}${demoCategoriesPath}/new`)
+    await waitExpression(`!!document.querySelector('#category-name')`, 'Formular für doppelten Kategorienamen')
+    await fill('#category-name', 'sanitär')
+    await click(`document.querySelector('button[type=submit]')`, 'Doppelten Kategorienamen absenden')
+    await waitExpression(`document.querySelector('#category-name-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.'`, 'Duplikatfeldfehler')
+    await waitExpression(`document.activeElement === document.querySelector('#category-name')`, 'Fokus auf fehlerhaftem Kategorienamen')
+    await require(await evaluate(`document.querySelector('#category-name').value === 'sanitär'`), 'Eingabe beim Feldfehler nicht erhalten')
+    return 'Dieser Name ist bereits vergeben.; Eingabe und Feldfokus erhalten'
+  })
+  await step('Löschen mit Abhängigkeit', async () => {
+    await clickText('a', 'Abbrechen', 'Doppeltes Kategorienformular verlassen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open]').innerText.includes('Die Angaben für die neue Kategorie gehen verloren.')`, 'Verwerfungsdialog nach Duplikatfehler')
+    await clickText('dialog[open] button', 'Eingaben verwerfen', 'Doppeltes Kategorienformular verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(demoCategoriesPath)} && !!document.querySelector('table')`, 'Kategorienliste nach Verwerfen')
+    await navigateDirect(`${baseUrl}${demoUnitPath}`)
+    const removeCheckElement = `button[aria-label=${JSON.stringify(`Prüfmerkmal ‚${demoTypeName}‘ entfernen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(removeCheckElement)})`, 'Prüfmerkmal zum Auflösen der Abhängigkeit')
+    await click(`document.querySelector(${JSON.stringify(removeCheckElement)})`, 'Prüfmerkmal entfernen öffnen')
+    await clickText('dialog[open] button', 'Prüfmerkmal entfernen', 'Prüfmerkmal entfernen bestätigen')
+    await waitExpression(`!document.querySelector('.check-elements__list li')`, 'Prüfmerkmal entfernt')
+    const removeAssignment = `button[aria-label=${JSON.stringify(`Zuordnung von ‚${demoTypeName}‘ entfernen`)}]`
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    await waitExpression(`!!document.querySelector(${JSON.stringify(removeAssignment)})`, 'Zuordnung von Sauberkeit')
+    const assignmentBefore = categoryTypeDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(removeAssignment)})`, 'Zuordnung entfernen öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Zuordnung entfernen bestätigen')
+    await waitExpression(`!document.querySelector('dialog[open]') && ![...document.querySelectorAll('.category-types__list li')].some((item)=>item.textContent.includes(${JSON.stringify(demoTypeName)}))`, 'Zuordnung entfernt')
+    await require(categoryTypeDeleteRequests.length === assignmentBefore + 1, `Erwartet genau ein Zuordnungs-DELETE, erhielt ${categoryTypeDeleteRequests.length - assignmentBefore}`)
+    const categoryTrigger = `button[aria-label=${JSON.stringify(`Kategorie ‚${demoCategoryName}‘ löschen`)}]`
+    await click(`document.querySelector(${JSON.stringify(categoryTrigger)})`, 'Kategorie löschen öffnen')
+    const categoryDeleteBefore = categoryDeleteRequests.length
+    await doubleClick(`document.querySelector('dialog[open] button.button--danger')`, 'Abhängige Kategorie löschen (Doppelklick)')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('.reference-conflict ul')?.innerText.includes(${JSON.stringify(demoUnitName)})`, 'Dialog bleibt mit betroffenem WC offen')
+    await waitExpression(`document.activeElement === document.querySelector('dialog[open] button.button--danger')`, 'Fokus im offenen Dialog')
+    await require(categoryDeleteRequests.length === categoryDeleteBefore + 1, `Erwartet genau ein Kategorie-DELETE, erhielt ${categoryDeleteRequests.length - categoryDeleteBefore}`)
+    await clickText('dialog[open] button', 'Abbrechen', 'Blockierten Kategoriedialog schließen')
+    return 'Prüfmerkmal, Prüfobjekt und Zuordnung entfernt; Kategorie nennt WC und bleibt offen (ein DELETE)'
+  })
+  await step('Prüfer ohne Pflegefunktionen', async () => {
+    await clickText('button', 'Abmelden', 'anna für Benutzeranlage abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für ben')
+    loggedIn = false
+    await fill('#username', 'security_admin'); await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Administrator für Benutzeranlage anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Benutzeranlage angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}/users/new`)
+    await waitExpression(`location.pathname === '/users/new' && !!document.querySelector('#new-username')`, 'Benutzerformular für ben')
+    await fill('#new-username', demoInspectorName); await fill('#initial-password', demoBenInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfer ben anlegen')
+    await waitExpression(`location.pathname === '/users' && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoInspectorName)}))`, 'ben in Benutzerliste')
+    demoBenCreated = true
+    // Die Pruefer-Zuordnung ist eine Manager-Funktion: anna ordnet ben zu, nicht der Administrator.
+    await clickText('button', 'Abmelden', 'Administrator vor Prüferzuordnung abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für anna zur Prüferzuordnung')
+    loggedIn = false
+    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als anna zur Prüferzuordnung anmelden')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna zur Prüferzuordnung angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${demoInspectorPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(demoInspectorPath)} && !!document.querySelector('[role=combobox]')`, 'Prüferzuordnung für Klinik Nord')
+    await fill('[role=combobox]', demoInspectorName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(demoInspectorName)})`, 'ben als Prüfer auswählbar')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'ben zuordnen')
+    await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(demoInspectorName)})`, 'ben als Prüfer zugeordnet')
+    await clickText('button', 'Abmelden', 'anna für Prüferanmeldung abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für ben')
+    loggedIn = false
+    await fill('#username', demoInspectorName); await fill('#password', demoBenInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als ben anmelden')
+    await waitExpression(`location.pathname === '/password' && !!document.querySelector('#current-password')`, 'ben muss Passwort wechseln')
+    await fill('#current-password', demoBenInitialPassword); await fill('#new-password', demoBenNewPassword); await fill('#repeat-password', demoBenNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Passwort für ben wechseln')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoInspectorName)})`, 'ben nach Passwortwechsel angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${demoCategoriesPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Keine Berechtigung' && document.body.innerText.includes('Sie dürfen diese Seite nicht aufrufen.')`, 'Prüfer hat keine Pflegeberechtigung')
+    return 'ben ist zugeordnet; Pflegebereich zeigt „Keine Berechtigung“'
+  })
+  await step('Administrator ohne Fachdaten', async () => {
+    await clickText('button', 'Abmelden', 'ben abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung')
+    loggedIn = false
+    await fill('#username', 'security_admin'); await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Administrator anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${demoCategoriesPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Keine Berechtigung' && document.body.innerText.includes('Sie dürfen diese Seite nicht aufrufen.')`, 'Administrator hat keinen Fachdatenzugriff')
+    return 'Fachdatenadresse zeigt „Keine Berechtigung“'
+  })
+  await step('Manager ernennt keinen Manager', async () => {
+    await clickText('button', 'Abmelden', 'Administrator für Managergrenze abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Managergrenze')
+    loggedIn = false
+    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als anna für Managergrenze anmelden')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna für Managergrenze angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${demoManagerAssignmentPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(demoManagerAssignmentPath)} && document.querySelector('h1')?.textContent.trim() === 'Keine Berechtigung'`, 'Managerzuordnung ist für anna nicht verfügbar')
+    const response = await evaluate(`(async () => { const session=await fetch('/api/auth/session',{cache:'no-store'}).then((r)=>r.json()); const result=await fetch(${JSON.stringify(`/api/clients/${encodeURIComponent(demoClientName)}/managers`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({username:${JSON.stringify(demoInspectorName)}}),cache:'no-store'}); return {status:result.status,body:await result.json().catch(()=>({}))} })()`)
+    await require(response.status === 403 && response.body.code === 'FORBIDDEN', `Manager-POST soll 403 FORBIDDEN liefern, erhielt ${response.status} ${response.body.code ?? ''}`)
+    return 'Manageraktion nicht angeboten; direkter POST liefert 403 FORBIDDEN'
+  })
+  await step('Mandant löschen blockiert', async () => {
+    await clickText('button', 'Abmelden', 'anna für Mandantenlöschprüfung abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für Mandantenlöschung')
+    loggedIn = false
+    await fill('#username', 'security_admin'); await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenlöschprüfung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Löschprüfung angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${demoClientPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(demoClientPath)} && !!document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`, 'Löschaktion für Klinik Nord')
+    const before = clientDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`, 'Löschdialog für Klinik Nord öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Mandant mit Inhalt löschen')
+    await waitExpression(`document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Kategorie') && document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Prüfmerkmaltyp') && document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Prüfobjekt')`, 'CLIENT_NOT_EMPTY nennt alle drei Anzahlen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.activeElement === document.querySelector('dialog[open] button.button--danger')`, 'Blockadedialog bleibt offen und hat Fokus')
+    await require(clientDeleteRequests.length === before + 1 && clientDeleteRequests.at(-1)?.status === 409, `Erwartet ein DELETE mit 409, erhalten ${clientDeleteRequests.length - before}/${clientDeleteRequests.at(-1)?.status}`)
+    await clickText('dialog[open] button', 'Abbrechen', 'Blockierten Mandantendialog schließen')
+    return 'CLIENT_NOT_EMPTY (409); Anzahlen sichtbar, Dialog bleibt offen'
+  })
+  await step('Aufräumen und Mandant löschen', async () => {
+    await clickText('button', 'Abmelden', 'Administrator vor anna-Aufräumen abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für anna zum Aufräumen')
+    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als anna zum Aufräumen anmelden')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna zum Aufräumen angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${demoUnitPath}`)
+    const deleteUnitButton = `button[aria-label=${JSON.stringify(`Prüfobjekt ‚${demoUnitName}‘ löschen`)}]`
+    await waitExpression(`location.pathname === ${JSON.stringify(demoUnitPath)} && !!document.querySelector(${JSON.stringify(deleteUnitButton)})`, 'Leeres Prüfobjekt für Aufräumen')
+    await click(`document.querySelector(${JSON.stringify(deleteUnitButton)})`, 'Prüfobjekt beim Aufräumen löschen öffnen')
+    await clickText('dialog[open] button', 'Prüfobjekt löschen', 'Prüfobjekt beim Aufräumen löschen bestätigen')
+    await waitExpression(`location.pathname === ${JSON.stringify(demoUnitsPath)} && ![...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(demoUnitName)}))`, 'Prüfobjekt beim Aufräumen entfernt')
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    const categoryRemove = `button[aria-label=${JSON.stringify(`Kategorie ‚${demoCategoryName}‘ löschen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(categoryRemove)})`, 'Kategorie zum Aufraeumen sichtbar')
+    await click(`document.querySelector(${JSON.stringify(categoryRemove)})`, 'Kategorie beim Aufräumen löschen öffnen')
+    await clickText('dialog[open] button', 'Kategorie löschen', 'Kategorie beim Aufräumen löschen bestätigen')
+    await waitExpression(`location.pathname === ${JSON.stringify(demoCategoriesPath)} && ![...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(demoCategoryName)}))`, 'Kategorie beim Aufräumen entfernt')
+    const demoTypeEditPath = `${demoTypesPath}/${encodeURIComponent(demoTypeName)}/edit`
+    const deleteTypeButton = `button[aria-label=${JSON.stringify(`Prüfmerkmaltyp ‚${demoTypeName}‘ löschen`)}]`
+    await navigateDirect(`${baseUrl}${demoTypeEditPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(demoTypeEditPath)} && !!document.querySelector(${JSON.stringify(deleteTypeButton)})`, 'Prüfmerkmaltyp für Aufräumen')
+    await click(`document.querySelector(${JSON.stringify(deleteTypeButton)})`, 'Prüfmerkmaltyp beim Aufräumen löschen öffnen')
+    await clickText('dialog[open] button', 'Prüfmerkmaltyp löschen', 'Prüfmerkmaltyp beim Aufräumen löschen bestätigen')
+    await waitExpression(`location.pathname === ${JSON.stringify(demoTypesPath)} && ![...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(demoTypeName)}))`, 'Prüfmerkmaltyp beim Aufräumen entfernt')
+    await clickText('button', 'Abmelden', 'anna vor Mandantenlöschung abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung zum Mandantenlöschen')
+    loggedIn = false
+    await fill('#username', 'security_admin'); await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenlöschung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${demoClientPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(demoClientPath)} && !!document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`, 'Loeschaktion fuer leeren Mandanten sichtbar')
+    const before = clientDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`, 'Leeren Mandanten löschen öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Leeren Mandanten endgültig löschen')
+    await waitExpression(`location.pathname === '/clients' && document.activeElement === document.querySelector('h1') && ![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoClientName)}))`, 'Mandant gelöscht, Liste geladen und h1 fokussiert')
+    await require(clientDeleteRequests.length === before + 1 && clientDeleteRequests.at(-1)?.status === 204, `Erwartet genau ein Mandanten-DELETE mit 204, erhalten ${clientDeleteRequests.length - before}/${clientDeleteRequests.at(-1)?.status}`)
+    demoClientCreated = false
+    return 'Prüfmerkmal, Prüfobjekt, Zuordnung, Kategorie und Typ entfernt; Klinik Nord gelöscht'
+  })
+  await step('Mandantengrenze', async () => {
+    await clickText('button', 'Abmelden', 'Administrator vor Mandantengrenze abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'anna für Mandantengrenze anmelden')
+    loggedIn = false
+    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als anna für Mandantengrenze anmelden')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna für Mandantengrenze angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(foreignClientName)}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.' && document.body.innerText.includes('Dieser Mandant existiert nicht mehr.')`, 'Fremder Mandant wird nicht offengelegt')
+    return 'anna kann den fremden Mandanten weder sehen noch öffnen'
+  })
+  await step('Mandant nicht mehr vorhanden', async () => {
+    await clickText('button', 'Abmelden', 'Administrator vor Prüfung des gelöschten Mandanten abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'anna für Prüfung der gelöschten Mandantengrenze anmelden')
+    loggedIn = false
+    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als anna für Prüfung der gelöschten Mandantengrenze anmelden')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna nach Mandantenlöschung angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${demoManagerClientPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.'`, 'Gelöschter Klinik-Nord-Mandant für anna')
+    await clickText('button', 'Abmelden', 'anna vor Demo-Benutzerbereinigung abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung zur Demo-Benutzerbereinigung')
+    loggedIn = false
+    await fill('#username', 'security_admin'); await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Administrator für Demo-Benutzerbereinigung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator angemeldet zur Demo-Benutzerbereinigung')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}/users`)
+    for (const username of [demoInspectorName, demoManagerName]) {
+      await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste zur Demo-Benutzerbereinigung')
+      if (!await evaluate(`[...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(username)}))`)) continue
+      await clickText('table a', username, `${username} zum Löschen öffnen`)
+      await waitExpression(`location.pathname === ${JSON.stringify(`/users/${username}`)} && !!document.querySelector('h1')`, `${username}-Detail zum Aufräumen`)
+      await waitExpression(`[...document.querySelectorAll('button')].some((button) => button.textContent.trim() === 'Benutzer löschen')`, `Loeschaktion fuer ${username} sichtbar`)
+      await clickText('button', 'Benutzer löschen', `${username} löschen öffnen`)
+      await clickText('dialog[open] button', 'Benutzer löschen', `${username} löschen bestätigen`)
+      await waitExpression(`location.pathname === '/users' && !!document.querySelector('table') && ![...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(username)}))`, `${username} entfernt`)
+      if (username === demoInspectorName) demoBenCreated = false
+      if (username === demoManagerName) deletionManagerCreated = false
+    }
+    return 'Dieser Mandant existiert nicht mehr.; anna und ben entfernt'
   })
   await step('Doppelter Name -> verstaendliche Meldung', async () => {
     await clickText('a,button', 'Benutzer anlegen')
