@@ -681,6 +681,11 @@ try {
       await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt'`, 'Willkommensseite nach Viewport-Wiederherstellung')
     }
   })
+  await step('US-2.32 Administrator sieht keine zuletzt bearbeiteten Objekte', async () => {
+    await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt'`, 'Startseite des Administrators')
+    await require(await evaluate(`!Array.from(document.querySelectorAll('h2')).some((heading) => heading.textContent.trim() === 'Zuletzt bearbeitet')`), 'Administrator sieht den Abschnitt Zuletzt bearbeitet')
+    return 'Administrator angemeldet auf /; kein Abschnitt Zuletzt bearbeitet'
+  })
   // US-2.34 Kopfzeile endet wie US-2.31: Administrator angemeldet auf '/'.
   await step('US-2.34 Kopfzeile: Navigation und Symbole', async () => {
     await waitExpression(`location.pathname === '/' && !!document.querySelector('h1') && !!document.querySelector('.account-menu__trigger')`, 'Startseite mit Kopfzeile')
@@ -1539,6 +1544,7 @@ try {
     return 'Duplikat und Pflichtfehler erhalten Eingabe/Fokus; Abbruchdialog, 320 px und Rücklink'
   })
   const renamedUnitName = unitUnderTestName.toLocaleUpperCase('de')
+  const duplicateUnitName = `Zweitraum ${clientSuffix}`
   const unitUnderTestRenamePath = (name) => `${unitsUnderTestPath}/${encodeURIComponent(name)}/rename`
   await step('US-2.22 direkt öffnen und Schreibweise ändern -> Marker und Fokus', async () => {
     await navigateDirect(`${baseUrl}${unitUnderTestRenamePath(unitUnderTestName)}`)
@@ -1551,7 +1557,6 @@ try {
     return 'Schreibweise geändert, Kategorie blieb lesbar, Marker und Fokus vorhanden'
   })
   await step('US-2.22 Duplikatfehler und Abbrechen', async () => {
-    const duplicateUnitName = `Zweitraum ${clientSuffix}`
     await navigateDirect(`${baseUrl}${unitUnderTestCreatePath}`)
     await waitExpression(`location.pathname === ${JSON.stringify(unitUnderTestCreatePath)} && !!document.querySelector('#unit-under-test-name') && !!document.querySelector('[role=combobox]')`, 'Formular für zweites Prüfobjekt')
     await fill('#unit-under-test-name', duplicateUnitName)
@@ -1573,6 +1578,33 @@ try {
     await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && !document.querySelector('dialog[open]')`, 'Liste nach Abbrechen')
     return 'Namenskonflikt zeigt Feldfehler und Eingabe; Abbrechen mit Rückfrage'
   })
+  await step('US-2.32 Startseite listet zuletzt bearbeitete Objekte', async () => {
+    const expectedPath = `${unitsUnderTestPath}/${encodeURIComponent(duplicateUnitName)}`
+    await navigateDirect(`${baseUrl}/`)
+    await waitExpression(`location.pathname === '/' && [...document.querySelectorAll('section')].some((section) => section.querySelector('h2')?.textContent.trim() === 'Zuletzt bearbeitet')`, 'Konkreter Zuletzt-bearbeitet-Abschnitt auf Manager-Startseite')
+    const details = await evaluate(`(() => { const section=[...document.querySelectorAll('section')].find((item)=>item.querySelector('h2')?.textContent.trim()==='Zuletzt bearbeitet'); const rows=[...section.querySelectorAll('li')].map((row)=>({text:row.innerText,link:row.querySelector('a')?.getAttribute('href'),time:row.querySelector('time')?.textContent.trim(),dateTime:row.querySelector('time')?.getAttribute('datetime')})); return {rows,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth} })()`)
+    await require(details.rows.length >= 1 && details.rows.length <= 5, `Erwartet 1 bis 5 Einträge: ${details.rows.length}`)
+    await require(details.rows.every((row) => row.link?.startsWith('/my-clients/') && !row.link.split('/').some((segment) => /^\d+$/.test(segment))), `Link enthält keinen Mandantenpfad oder eine ID: ${JSON.stringify(details.rows)}`)
+    await require(details.rows.every((row) => row.text.includes('Kategorie') || row.text.includes('Prüfmerkmaltyp') || row.text.includes('Prüfobjekt')), `Art fehlt: ${JSON.stringify(details.rows)}`)
+    await require(details.rows.every((row) => /^\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} Uhr$/.test(row.time ?? '') && !!row.dateTime), `Zeitformat oder dateTime ungültig: ${JSON.stringify(details.rows)}`)
+    await require(details.rows.every((row) => row.text.includes(`von ${userName}`)), `Bearbeiter ist nicht ${userName}: ${JSON.stringify(details.rows)}`)
+    await require(details.rows[0].link === expectedPath && details.rows[0].text.includes(duplicateUnitName), `Zuletzt bearbeitetes Prüfobjekt steht nicht vorn: ${JSON.stringify(details.rows[0])}`)
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    let mobileWidths
+    try {
+      await waitExpression(`!![...document.querySelectorAll('section')].find((section)=>section.querySelector('h2')?.textContent.trim()==='Zuletzt bearbeitet')?.querySelector('li a')`, 'Eintragslink bei 320 px')
+      mobileWidths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(mobileWidths.scroll <= mobileWidths.client && mobileWidths.client <= 320, `Startseite mit zuletzt bearbeitetem Abschnitt scrollt horizontal: ${JSON.stringify(mobileWidths)}`)
+    } finally { await restoreWindowViewport() }
+    await waitExpression(`location.pathname === '/' && !![...document.querySelectorAll('section')].find((section)=>section.querySelector('h2')?.textContent.trim()==='Zuletzt bearbeitet')?.querySelector('li a')`, 'Konkreter Eintrag nach Viewport-Wiederherstellung')
+    await click(`[...document.querySelectorAll('section')].find((section)=>section.querySelector('h2')?.textContent.trim()==='Zuletzt bearbeitet').querySelector('li a')`, 'Zuletzt bearbeitetes Objekt öffnen')
+    await waitExpression(`location.pathname === ${JSON.stringify(expectedPath)} && document.querySelector('h1')?.textContent.includes(${JSON.stringify(duplicateUnitName)})`, 'Prüfobjektseite des ersten Eintrags')
+    const destination = await evaluate(`({path:location.pathname,heading:document.querySelector('h1')?.textContent.trim()})`)
+    await clickText('nav a', 'Start')
+    await waitExpression(`location.pathname === '/' && [...document.querySelectorAll('section')].some((section)=>section.querySelector('h2')?.textContent.trim()==='Zuletzt bearbeitet' && !!section.querySelector('li a'))`, 'Zurück auf Manager-Startseite mit Eintrag')
+    return `Manager=${userName}; Anzahl=${details.rows.length}; zuerst=${details.rows[0].link}; Ziel=${destination.path}; 320 px=${mobileWidths.scroll}/${mobileWidths.client}`
+  })
+  // US-2.32 endet im Managerpfad nach der Rueckkehr ueber den Navigationslink Start auf '/' mit Eintraegen.
   const categoryDetailName = categoryName.toUpperCase()
   const categoryDetailPath = `${categoriesPath}/${encodeURIComponent(categoryDetailName)}`
   await step('US-2.23 Kategorie über Namenslink öffnen -> h1, Titel und Zuordnungsformular', async () => {

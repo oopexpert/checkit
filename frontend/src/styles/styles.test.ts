@@ -155,4 +155,13 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(baseCss).toMatch(/\.assignment-list li\s*>\s*\.button\s*\{[^}]*margin-inline-start:\s*auto/);
     expect(baseCss).toMatch(/\.assignment-list \.users-new\s*\{[^}]*margin-inline-start:\s*0/);
   });
+
+  it('Zuletzt-bearbeitet-Zeilen umbrechen und Links erhalten die Touch-Zielgroesse', () => {
+    expect(baseCss).toMatch(/\.recent-changes__item\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/);
+    expect(baseCss).toMatch(/\.recent-changes__item\s*>\s*\*\s*\{[^}]*overflow-wrap:\s*anywhere/);
+    expect(baseCss).toMatch(/\.recent-changes__name\s*\{[^}]*min-height:\s*var\(--target-size\)/);
+    expect(baseCss).toMatch(/\.recent-changes__loading\s*\{[^}]*min-height:/);
+    expect(contrast(colorToken('color-action'), colorToken('color-background'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colorToken('color-text-muted'), colorToken('color-background'))).toBeGreaterThanOrEqual(4.5);
+  });
 });

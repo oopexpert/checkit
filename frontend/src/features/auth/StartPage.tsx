@@ -3,6 +3,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { StartIllustration } from './StartIllustration';
+import { RecentChanges } from './RecentChanges';
 
 export function StartPage() {
   const { t } = useTranslation();
@@ -19,6 +20,7 @@ export function StartPage() {
           <p className="start-hero__intro">{t('auth.start.intro')}</p>
         </div>
       </div>
+      {state.user.permissions.myClients && <RecentChanges />}
     </section>
   );
 }

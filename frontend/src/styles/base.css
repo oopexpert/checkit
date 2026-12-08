@@ -60,6 +60,17 @@ body {
 .start-hero__heading { font-size: var(--font-size-heading-hero); }
 .start-hero__intro { max-width: 34rem; margin: 0; }
 
+.recent-changes { margin-block-start: var(--space-8); min-width: 0; min-height: calc(var(--row-height) * 3); }
+.recent-changes__heading { margin: 0 0 var(--space-4); font-size: var(--font-size-body); font-weight: var(--font-weight-heading); }
+.recent-changes__loading { display: flex; align-items: center; min-height: calc(var(--row-height) * 2); margin: 0; color: var(--color-text-muted); }
+.recent-changes__list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.recent-changes__item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; padding-block: var(--space-2); border-bottom: var(--border-width) solid var(--color-border); }
+.recent-changes__item > * { min-width: 0; overflow-wrap: anywhere; }
+.recent-changes__name { display: inline-flex; min-height: var(--target-size); align-items: center; }
+.recent-changes__item time, .recent-changes__item > span { color: var(--color-text-muted); }
+.recent-changes__error { display: grid; justify-items: start; gap: var(--space-3); min-height: calc(var(--row-height) * 2); }
+.recent-changes__error .form-error { margin: 0; }
+
 @media (min-width: 48rem) {
   .start-hero {
     grid-template-areas: 'copy illustration';

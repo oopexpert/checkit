@@ -21,7 +21,20 @@
       "heading": "Willkommen bei CheckIt",
       "intro": "CheckIt macht die Qualität Ihrer Reinigung prüfbar: Prüfschemata festlegen, Prüfungen durchführen, Ergebnisse auswerten.",
       "signedInAs": "Angemeldet als {{username}}",
-      "signedInAsLabel": "Angemeldet als"
+      "signedInAsLabel": "Angemeldet als",
+      "recent": {
+        "heading": "Zuletzt bearbeitet",
+        "loading": "Zuletzt bearbeitet wird geladen.",
+        "error": "Die zuletzt bearbeiteten Objekte konnten nicht geladen werden.",
+        "retry": "Erneut versuchen",
+        "time": "{{value}} Uhr",
+        "updatedBy": "von {{username}}",
+        "kind": {
+          "CATEGORY": "Kategorie",
+          "CHECK_ELEMENT_TYPE": "Prüfmerkmaltyp",
+          "UNIT_UNDER_TEST": "Prüfobjekt"
+        }
+      }
     },
     "account": {
       "documentTitle": "Mein Konto – CheckIt",

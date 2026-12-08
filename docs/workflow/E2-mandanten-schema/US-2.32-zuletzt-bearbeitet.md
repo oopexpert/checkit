@@ -1,6 +1,6 @@
 # US-2.32: Zuletzt bearbeitete Objekte auf der Startseite
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema (Nachtrag aus der Abnahme)
 - **Priorität:** Should – der Auftraggeber wünscht auf der Startseite die letzten fünf bearbeiteten Objekte als schnellen Einstieg (2026-12-08).
 - **Abhängigkeiten:** US-2.31 (Startseite), US-2.14 (Mandantenkontext), US-2.17 bis US-2.22 (Objekte mit Änderungsstempel)
@@ -36,14 +36,14 @@ Als Manager möchte ich auf der Startseite die zuletzt bearbeiteten Kategorien, 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
 | AC1, AC2 | T1 | `RecentChangesServiceTest` (`sortsAcrossKindsByUpdateThenCreationAndLimitsToFive`, `usesCreationTimeAndStableKindAndIdForUpdateTiesAcrossManagedClients`) | Backend geprüft |
-| AC3 | T1 | `RecentChangesServiceTest › restrictsRepositoryLookupToManagerClientIdsOnly` (mehrere Mandanten); Mandantenangabe nur bei mehreren Mandanten ist Sache des Frontends | Backend geprüft, Frontend offen |
+| AC3 | T1 | `RecentChangesServiceTest › restrictsRepositoryLookupToManagerClientIdsOnly` (mehrere Mandanten); Frontend: `RecentChanges.test › zeigt den Mandanten nur bei mehreren Manager-Mandanten; bei Fehlern faellt es auf die gelieferte Liste zurueck`, `… laedt Mandantenangabe aus der eigentlichen Managerliste; genau ein Manager-Mandant wird nicht dupliziert`, `… bei Fehler der Zusatzabfrage werden mehrere Mandanten aus den Einträgen erkannt` | geprüft |
 | AC4 | T3 | `RecentChangesRepositoryIT › filtersEveryKindBySuppliedManagerClientIds` (Integrationsrisiko: Mandantenfilter in der Mehrtabellen-SQL). Gegenproben je Teil-SELECT einzeln (Orchestrator): Filter in Kategorie-, Prüfmerkmaltyp- und Prüfobjekt-SELECT je einzeln entfernt, jeweils rot an derselben Assertion („expected 3 but was 5“ bzw. 4, `RecentChangesRepositoryIT.java:90`) | geprüft |
 | AC4, AC5 | T1/T2 | `RecentChangesServiceTest › inspectorOnlyGetsEmptyWithoutDatabaseLookup`, `administratorIsRejectedBeforeRoleAndObjectLookup` (Rekorder: Recht vor Suche); `RecentChangesHttpSliceTest › returnsItemsWithExactPublicFieldsAndNoIdentifiers`, `anonymousAdministratorPasswordChangeAndInspectorBoundaries` | geprüft |
 | AC2 (Löschen) | T3 | `RecentChangesRepositoryIT › deletingAnObjectRemovesItAndFillsTheNextResult`; Reihenfolge und Limit: `ordersAllThreeTablesWithCreationTieBreakAndDatabaseLimit` | geprüft |
-| AC6, AC7, AC8 | T1 | `RecentChanges.test` (Frontend: Links, Zustände, Zeit) | offen |
-| AC1 bis AC8 (Browser) | T4 | Rauchtest: „US-2.32 Startseite listet zuletzt bearbeitete Objekte“ | offen |
+| AC6, AC7, AC8 | T1 | `RecentChanges.test › zeigt die API-Reihenfolge, lesbare Arten, formatierte Zeiten und kodierte Links ohne IDs` (AC1, AC6, AC8), `… zeigt einen Ladezustand und bei Fehler eine erneute Aktion, die den Abruf wiederholt` (AC7), `… zeigt bei leerer Antwort keinen Abschnitt` (AC7); `StartPage.test › Administrator hat weder Abschnitt noch Recent-Changes-Abruf`, `… Manager sieht Einträge unter dem Hero und der Fokus bleibt auf der h1`, `… Prüfer mit myClients und leerer Antwort sieht keinen Abschnitt` (AC5) | geprüft |
+| AC1 bis AC8 (Browser) | T4 | Rauchtest: „US-2.32 Startseite listet zuletzt bearbeitete Objekte“ (Lauf: Manager, 5 Einträge, neuester Eintrag `…/units-under-test/Zweitraum …` vorn, Klick führt zu derselben Adresse, 320 px kein Seitenscroll) und „US-2.32 Administrator sieht keine zuletzt bearbeiteten Objekte“ | geprüft (135/135, 2 Läufe des Entwicklers, 1 Lauf des Orchestrators) |
 | S-AUTH | T2 | Routentabelle (zentral, `RouteInventoryTest`) | geprüft |
-| S-FEHLER-SERVER | T1 | Frontend-Test Fehlerzustand mit „Erneut versuchen“ | offen |
+| S-FEHLER-SERVER | T1 | `RecentChanges.test › zeigt einen Ladezustand und bei Fehler eine erneute Aktion, die den Abruf wiederholt` | geprüft |
 
 ## Annahmen und offene Fragen
 
@@ -58,6 +58,7 @@ Als Manager möchte ich auf der Startseite die zuletzt bearbeiteten Kategorien, 
 |---|---|---|
 | Ready | 2026-12-08 18:25 | Aus Auftraggeberwunsch („letzte 5 Objekte, die bearbeitet wurden“) |
 | In Progress (**Beginn**) | 2026-12-08 18:53 | Backend-Auftrag; Backend-Teil fertig und committet (Review ohne kritisch/hoch), Frontend steht aus |
+| Done (**Commit**) | siehe `git log` | Frontend umgesetzt; Rauchtest 135/135; Frontend 503/503 |
 
 ## Backend-Stand und Backlog (Review, unabhängig, nur lesend)
 
@@ -69,9 +70,17 @@ Als Manager möchte ich auf der Startseite die zuletzt bearbeiteten Kategorien, 
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | – |
-| Zeilen der Story-Datei | – |
+| Zeit bis Commit | Beginn 18:53 (Backend), Frontend-Auftrag 22:35 bis ca. 22:48, Commit siehe `git log`; dazwischen lag die Umsetzung von US-2.31, 2.33, 2.34, 2.35 (Welle 23), keine reine Bearbeitungszeit |
+| Zeilen der Story-Datei | ca. 85 |
 | Eigene AC | 8 |
 | Standardkriterien | 4 |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | – |
+| Agentenübergaben | 3 Aufträge (Backend, Review, Frontend) |
+| Im Browser gefundene Mängel | 0 Anwendungsmängel im neuen Abschnitt; der bekannte „Abmelden ohne Wirkung“-Hinweis (Kontomenü, siehe US-2.34) trat im Lauf des Orchestrators wieder auf |
+| Laufzahlen Frontend | npm 6 (Grenze 4, Ursache: i18n-Schlüssel fielen erst im Gesamtlauf auf), Rauchtest 2 (Grenze 3); Orchestrator: 1 x typecheck/test/build (503/503), 1 x Rauchtest 135/135 |
+
+## Backlog Frontend
+
+- Der Mandantenname erscheint erst, wenn die Zusatzabfrage „Meine Mandanten“ zurück ist: kurzer Layoutsprung bei Managern mit mehreren Mandanten (besser beide Antworten abwarten).
+- Bei leerer Liste (Prüfer) blitzt kurz „Zuletzt bearbeitet wird geladen.“ auf, bevor der Abschnitt entfällt; ein Prüfer ohne Managerrolle sollte den Abruf gar nicht erst auslösen (Rolle aus `GET /api/my/clients`).
+- Zwei Abrufe je Startseitenaufruf (Liste und Mandanten): bei Bedarf der Antwort des Backends den Mandantenzähler beigeben.
+- Einrückung in `RecentChanges.tsx` Zeile 70 (`<time>`), kosmetisch.
