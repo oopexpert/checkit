@@ -29,12 +29,18 @@
 
 .PARAMETER Project
   Compose-Projektname (Standard: checkitsmoke; nie "checkit" verwenden).
+
+.PARAMETER Snapshot
+  Name eines Datenbankabzugs. Der Lauf erzeugt ihn vor "Aufraeumen und Mandant loeschen" nach
+  scripts/smoke/snapshots/<Name>.dump (mit festen Dummy-Passwoertern aus seed-accounts.json, siehe README,
+  Abschnitt "Entwicklung mit Abzug"). Einspielen: scripts/smoke/restore-snapshot.ps1.
 #>
 param(
   [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) 'checkit-smoke-run.txt'),
   [switch]$Build,
   [string]$Dir = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
-  [string]$Project = 'checkitsmoke'
+  [string]$Project = 'checkitsmoke',
+  [string]$Snapshot = ''
 )
 $ErrorActionPreference = 'Continue'
 if ($Project -eq 'checkit') { throw 'Das Projekt "checkit" ist die eigene Instanz und wird hier nie angefasst.' }
@@ -48,6 +54,8 @@ do { Start-Sleep 4; $s = docker compose -p $Project ps --format "{{.Name}} {{.He
 if ($ok -lt 3) { 'STACK NICHT BEREIT' | Out-File $Out -Encoding UTF8; exit 1 }
 if (Test-Path $Out) { Remove-Item $Out -Force }
 $env:SMOKE_ADMIN_START_PASSWORD = ((Get-Content (Join-Path $Dir '.env') | Where-Object { $_ -like 'SECURITY_ADMIN_PASSWORD=*' }) -replace '^[^=]*=', '')
-$p = Start-Process node -ArgumentList 'scripts/smoke/smoke.mjs', '--base-url', 'http://127.0.0.1:38081' -NoNewWindow -PassThru -RedirectStandardOutput $Out -RedirectStandardError "$Out.err"
+$smokeArgs = @('scripts/smoke/smoke.mjs', '--base-url', 'http://127.0.0.1:38081')
+if ($Snapshot) { $smokeArgs += @('--snapshot-dir', (Join-Path $Dir 'scripts\smoke\snapshots'), '--snapshot-name', $Snapshot, '--compose-project', $Project) }
+$p = Start-Process node -ArgumentList $smokeArgs -NoNewWindow -PassThru -RedirectStandardOutput $Out -RedirectStandardError "$Out.err"
 Remove-Item Env:\SMOKE_ADMIN_START_PASSWORD
 "gestartet PID $($p.Id) um $(Get-Date -Format 'HH:mm:ss'), Ausgabe: $Out"

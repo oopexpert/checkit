@@ -4,8 +4,9 @@ import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { existsSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
 const args = process.argv.slice(2)
@@ -13,14 +14,28 @@ function argument(name) {
   const index = args.indexOf(name)
   return index < 0 ? undefined : args[index + 1]
 }
-const positional = args.find((value) => !value.startsWith('--'))
+// Abzug und Teilausfuehrung (scripts/smoke/README.md, Abschnitt "Entwicklung mit Abzug"):
+//   --snapshot-dir <Ordner>   erzeugt vor "Aufräumen und Mandant löschen" einen Datenbankabzug (pg_dump) dorthin
+//   --snapshot-name <Name>    Dateiname ohne Endung (Standard: vor-aufraeumen)
+//   --compose-project <Name>  Compose-Projekt des Stacks (Standard: checkitsmoke); der DB-Container heisst <Name>-db-1
+//   --only <Praefix>          fuehrt nur Schritte aus, deren Name mit dem Praefix beginnt (kein Aufraeumen)
+//   --login <Benutzer>        meldet sich vor den Schritten mit dem Seed-Passwort an (admin, anna oder ben)
+//   --seed                    feste Dummy-Passwoerter aus seed-accounts.json (gilt automatisch fuer die drei Optionen oben)
+const snapshotDir = argument('--snapshot-dir')
+const snapshotName = argument('--snapshot-name') ?? 'vor-aufraeumen'
+const composeProject = argument('--compose-project') ?? 'checkitsmoke'
+const onlyPrefix = argument('--only')
+const loginAs = argument('--login')
+const seedMode = args.includes('--seed') || Boolean(snapshotDir) || Boolean(onlyPrefix)
+const positional = args.find((value, index) => !value.startsWith('--') && !(index > 0 && args[index - 1].startsWith('--') && !['--seed'].includes(args[index - 1])))
 const baseUrl = (argument('--base-url') ?? positional ?? process.env.BASE_URL ?? 'http://127.0.0.1:18081').replace(/\/$/, '')
+const seed = seedMode ? JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'seed-accounts.json'), 'utf8')) : undefined
 const startPassword = process.env.SMOKE_ADMIN_START_PASSWORD
-const newPassword = process.env.SMOKE_ADMIN_NEW_PASSWORD ?? `Sm-${randomBytes(24).toString('base64url')}!`
+const newPassword = seed?.admin.password ?? process.env.SMOKE_ADMIN_NEW_PASSWORD ?? `Sm-${randomBytes(24).toString('base64url')}!`
 const managerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 const managerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 const deletionManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
-const deletionManagerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+const deletionManagerNewPassword = seed?.anna.password ?? `Mg-${randomBytes(24).toString('base64url')}!`
 const deletionOtherManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 const deletionOtherManagerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 const demoClientName = 'Klinik Nord'
@@ -30,10 +45,14 @@ const demoCategoryName = 'Sanitär'
 const demoTypeName = 'Sauberkeit'
 const demoUnitName = 'WC'
 const demoBenInitialPassword = `Bn-${randomBytes(24).toString('base64url')}!`
-const demoBenNewPassword = `Bn-${randomBytes(24).toString('base64url')}!`
+const demoBenNewPassword = seed?.ben.password ?? `Bn-${randomBytes(24).toString('base64url')}!`
 const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 
-if (!startPassword) {
+if (loginAs && !seed?.[loginAs]) {
+  console.error('FAIL Konfiguration: --login erwartet admin, anna oder ben.')
+  process.exit(2)
+}
+if (!startPassword && !onlyPrefix) {
   console.error('FAIL Konfiguration: SMOKE_ADMIN_START_PASSWORD ist erforderlich (Wert nicht ausgeben).')
   process.exit(2)
 }
@@ -396,6 +415,7 @@ async function pressKey(key, code, windowsVirtualKeyCode) {
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode })
 }
 async function step(name, action) {
+  if (onlyPrefix && !name.startsWith(onlyPrefix)) return
   const start = Date.now()
   try {
     const detail = await action()
@@ -428,7 +448,54 @@ async function startBrowser() {
   await connectToPage()
 }
 
+function docker(...dockerArgs) {
+  return execFileSync('docker', dockerArgs, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+}
+
+// Sichert die Datenbank des Stacks (pg_dump im DB-Container, Datei per docker cp, keine Pipe wegen Binaerdaten).
+// Metadaten (ohne Passwoerter) liegen daneben; die Dummy-Passwoerter stehen in seed-accounts.json.
+function createSnapshot() {
+  const db = `${composeProject}-db-1`
+  const dir = resolve(snapshotDir)
+  mkdirSync(dir, { recursive: true })
+  const remote = `/tmp/${snapshotName}.dump`
+  docker('exec', db, 'sh', '-c', `pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f ${remote}`)
+  docker('cp', `${db}:${remote}`, join(dir, `${snapshotName}.dump`))
+  docker('exec', db, 'rm', '-f', remote)
+  const flywayVersion = docker('exec', db, 'sh', '-c', `psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1"`).trim()
+  let commit = 'unbekannt'
+  let uncommittedChanges = null
+  try {
+    commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim()
+    uncommittedChanges = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim().length > 0
+  } catch { /* ohne Git-Arbeitskopie nur ohne Commit-Angabe */ }
+  writeFileSync(join(dir, `${snapshotName}.json`), JSON.stringify({
+    name: snapshotName,
+    createdAt: new Date().toISOString(),
+    commit,
+    uncommittedChanges,
+    flywayVersion,
+    accounts: { admin: seed.admin.username, manager: seed.anna.username, inspector: seed.ben.username },
+    demoClient: demoClientName,
+    zustand: 'Abzug unmittelbar vor "Aufräumen und Mandant löschen": Klinik Nord mit anna, ben, Sanitär, Sauberkeit und WC; Passwörter siehe seed-accounts.json',
+  }, null, 2) + '\n', 'utf8')
+  return `${snapshotName}.dump, Flyway-Stand ${flywayVersion}, Commit ${commit}`
+}
+
+// Meldet sich fuer eine Teilausfuehrung (--only) mit einem Seed-Konto an; Voraussetzung ist ein eingespielter Abzug.
+async function loginForPartialRun(account) {
+  await navigateDirect(`${baseUrl}/login`)
+  await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login fuer Teilausfuehrung')
+  await fill('#username', seed[account].username)
+  await fill('#password', seed[account].password)
+  await click(`document.querySelector('button[type=submit]')`, `${seed[account].username} fuer Teilausfuehrung anmelden`)
+  await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(seed[account].username)})`, `${seed[account].username} angemeldet`)
+  loggedIn = true
+  console.log(`Teilausfuehrung: angemeldet als ${seed[account].username}, nur Schritte mit Praefix "${onlyPrefix}"`)
+}
+
 async function attemptCleanup() {
+  if (onlyPrefix) return // Teilausfuehrung gegen einen eingespielten Abzug: nichts aufraeumen
   if (!socket || socket.readyState !== WebSocket.OPEN) return
   try {
     await leaveUnsavedCreateForm()
@@ -568,6 +635,7 @@ try {
   deletionManagerName = 'anna'
   deletionOtherManagerName = `rauchtest-inhalt-${randomBytes(4).toString('hex')}`
   await startBrowser()
+  if (onlyPrefix && loginAs) await loginForPartialRun(loginAs)
 
   await step('Geschuetzte Seite ohne Anmeldung -> Login', async () => {
     await navigateDirect(`${baseUrl}/users`)
@@ -1581,7 +1649,7 @@ try {
   await step('US-2.32 Startseite listet zuletzt bearbeitete Objekte', async () => {
     const expectedPath = `${unitsUnderTestPath}/${encodeURIComponent(duplicateUnitName)}`
     await navigateDirect(`${baseUrl}/`)
-    await waitExpression(`location.pathname === '/' && [...document.querySelectorAll('section')].some((section) => section.querySelector('h2')?.textContent.trim() === 'Zuletzt bearbeitet')`, 'Konkreter Zuletzt-bearbeitet-Abschnitt auf Manager-Startseite')
+    await waitExpression(`location.pathname === '/' && [...document.querySelectorAll('section')].some((section) => section.querySelector('h2')?.textContent.trim() === 'Zuletzt bearbeitet' && !!section.querySelector('li a'))`, 'Konkreter Zuletzt-bearbeitet-Abschnitt mit Eintrag auf Manager-Startseite')
     const details = await evaluate(`(() => { const section=[...document.querySelectorAll('section')].find((item)=>item.querySelector('h2')?.textContent.trim()==='Zuletzt bearbeitet'); const rows=[...section.querySelectorAll('li')].map((row)=>({text:row.innerText,link:row.querySelector('a')?.getAttribute('href'),time:row.querySelector('time')?.textContent.trim(),dateTime:row.querySelector('time')?.getAttribute('datetime')})); return {rows,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth} })()`)
     await require(details.rows.length >= 1 && details.rows.length <= 5, `Erwartet 1 bis 5 Einträge: ${details.rows.length}`)
     await require(details.rows.every((row) => row.link?.startsWith('/my-clients/') && !row.link.split('/').some((segment) => /^\d+$/.test(segment))), `Link enthält keinen Mandantenpfad oder eine ID: ${JSON.stringify(details.rows)}`)
@@ -2905,6 +2973,9 @@ try {
     await clickText('dialog[open] button', 'Abbrechen', 'Blockierten Mandantendialog schließen')
     return 'CLIENT_NOT_EMPTY (409); Anzahlen sichtbar, Dialog bleibt offen'
   })
+  if (snapshotDir) {
+    await step('Abzug erzeugen: vor Aufräumen und Mandant löschen', async () => createSnapshot())
+  }
   await step('Aufräumen und Mandant löschen', async () => {
     await logout('Administrator vor anna-Aufräumen abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für anna zum Aufräumen')

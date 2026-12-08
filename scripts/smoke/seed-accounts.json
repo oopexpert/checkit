@@ -1,0 +1,6 @@
+{
+  "_hinweis": "Offensichtliche Dummy-Werte nur fuer lokale Entwicklungsstacks (Abzugslauf, --seed/--only). Nie fuer echte Umgebungen verwenden.",
+  "admin": { "username": "security_admin", "password": "Dev-Seed-Admin-2026!" },
+  "anna": { "username": "anna", "password": "Dev-Seed-Anna-2026!" },
+  "ben": { "username": "ben", "password": "Dev-Seed-Ben-2026!" }
+}

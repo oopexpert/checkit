@@ -231,3 +231,38 @@ Das Skript fängt bekannte Wettläufe zwischen Skript und Seite ab und meldet je
 
 Hintergrundläufe brauchen eine Gesamtfrist (ein Lauf dauert ca. 160 s): Fortschritt in kurzen Abständen aus der Ausgabedatei lesen, nicht blockierend warten. Nach einem Lauf mit manipulierter Kopie (Gegenprobe) das Image `checkit-frontend:local` aus dem echten Stand neu bauen (`docker compose build`), weil der Image-Name projektübergreifend gleich ist.
 Isolierter Hintergrundlauf: `scripts/smoke/run-isolated.ps1 -Out <Datei> [-Build]` setzt im eigenen Compose-Projekt `checkitsmoke` (Ports 58441/38080/38081) einen frischen Stack auf und startet den Rauchtest im Hintergrund (kehrt sofort zurueck, die eigene Instanz `checkit` bleibt unberuehrt). Den Fortschritt in kurzen Abfragen aus der Ausgabedatei lesen; am Ende `docker compose -p checkitsmoke down -v` (mit gesetzten `CHECKIT_*`-Variablen).
+
+## Entwicklung mit Abzug (Datenbank-Dump und Teilausfuehrung)
+
+Zweck: Wer an einem Teilbereich arbeitet (z. B. Frontend einer neuen Seite), spielt einen vom Rauchtest erzeugten Datenbankzustand ein und fuehrt nur die Schritte aus, an denen er arbeitet, statt jedes Mal die ganze Reise (ca. 150 s) zu fahren. Gemessen: Einspielen ca. 22 s, ein Teilschritt ca. 7 s.
+
+**1. Abzug erzeugen (Volllauf, frischer Stack):**
+
+```powershell
+scripts\smoke\run-isolated.ps1 -Out <Datei> -Snapshot vor-aufraeumen
+```
+
+Der Lauf nutzt feste Dummy-Passwoerter aus `seed-accounts.json` (Administrator `security_admin`, Managerin `anna`, Pruefer `ben`) und sichert die Datenbank unmittelbar vor dem Schritt „Aufräumen und Mandant löschen“ nach `scripts/smoke/snapshots/vor-aufraeumen.dump` (+ `.json` mit Commit, Flyway-Stand, Zeit; Ordner nicht eingecheckt). Zustand dort: Mandant Klinik Nord mit anna (Manager), ben (Pruefer), Kategorie Sanitaer, Pruefmerkmaltyp Sauberkeit, Pruefobjekt WC sowie die uebrigen Daten der frueheren Abschnitte, soweit nicht geloescht.
+
+**2. Abzug einspielen (eigenes Projekt `checkitdev`, Ports 58442/38090/38091, die Instanzen `checkit` und `checkitsmoke` bleiben unberuehrt):**
+
+```powershell
+scripts\smoke\restore-snapshot.ps1 [-Name vor-aufraeumen] [-Build]
+```
+
+`-Build` baut Backend und Frontend neu (noetig bei geaenderten Quellen; die Image-Namen `checkit-*:local` gelten projektuebergreifend). Das Backend migriert die Datenbank beim Start per Flyway auf den Stand des Codes: ein Abzug mit aelterem Stand genuegt auch dann, wenn die Story eine neue Migration mitbringt (belegt: Abzug Stand V10, Backend mit V11 -> V11 angewandt). Ist das Backend danach nicht gesund (z. B. nachtraeglich geaenderte, bereits angewandte Migration: `FlywayValidateException`), bricht das Skript mit den Fehlerzeilen ab; ein defekter Abzug bricht mit der Meldung von `pg_restore` ab. Es gibt keinen stillen Fallback. Beenden: `docker compose -p checkitdev down -v` (mit gesetzten `CHECKIT_*`-Variablen).
+
+**3. Nur die eigenen Schritte ausfuehren:**
+
+```powershell
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:38091 --only "US-3.5" --login anna
+```
+
+- `--only <Praefix>` fuehrt nur Schritte aus, deren Name mit dem Praefix beginnt (die anderen werden ohne Ausgabe uebersprungen), und raeumt nicht auf.
+- `--login admin|anna|ben` meldet sich vorher mit dem Seed-Passwort an. Der Browserzustand ist nicht Teil des Abzugs: Jeder Schritt setzt eine Anmeldung voraus, der Entwickler waehlt die passende Rolle. Beispiel: „Mandant löschen blockiert“ beginnt mit Abmelden, `--login anna` genuegt.
+- `--seed` allein setzt nur die festen Passwoerter (die drei Optionen `--snapshot-dir`, `--only` setzen sie von selbst). Weitere Optionen: `--snapshot-dir`, `--snapshot-name`, `--compose-project` (Standard `checkitsmoke`, DB-Container `<Projekt>-db-1`).
+- Neue Schritte sollen mit den Abzugsdaten auskommen oder ihre Daten selbst anlegen (wie US-2.25 bis 2.29). Ein zweiter Lauf gegen denselben Stand kollidiert mit den Daten des ersten (Duplikate): vorher erneut einspielen.
+
+**Grenzen:** Ein Teillauf kann gruen sein, obwohl der Gesamtlauf rot waere (der Abzug kennt Aenderungen an frueheren Schritten nicht). Er beschleunigt die Entwicklung, ersetzt aber nicht den Volllauf je Welle auf frischem Stack; dieser erzeugt den Abzug neu. Ungueltig wird ein Abzug bei Versionssprung der Sicherheitsbibliothek (`sec_*` migriert sie selbst) oder wenn eine Story das Verhalten frueherer Schritte aendert; dann neu erzeugen. Die Dummy-Passwoerter gelten nur fuer lokale Entwicklungsstacks.
+
+Belege (2026-12-09): Volllauf mit Abzug 136/136 OK; Restore + Teillauf gruen; Gegenproben: ein defekter Abzug (Zufallsbytes) -> `pg_restore`-Meldung, Exit 1; ein Abzug mit manipulierter Flyway-Pruefsumme -> Abbruch nach 16 s mit `FlywayValidateException`, Exit 1.
