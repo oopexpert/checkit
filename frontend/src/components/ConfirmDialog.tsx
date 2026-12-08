@@ -7,6 +7,7 @@ interface ConfirmDialogProps {
   cancelLabel: string;
   confirmLabel: string;
   confirmAvailable?: boolean;
+  cancelDisabled?: boolean;
   pendingLabel?: string;
   pending?: boolean;
   error?: ReactNode;
@@ -17,7 +18,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ open, title, description, cancelLabel, confirmLabel, pendingLabel,
-  confirmAvailable = true, pending = false, error, onCancel, onConfirm, returnFocusRef, confirmButtonRef }: ConfirmDialogProps) {
+  confirmAvailable = true, cancelDisabled = false, pending = false, error, onCancel, onConfirm, returnFocusRef, confirmButtonRef }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -39,7 +40,7 @@ export function ConfirmDialog({ open, title, description, cancelLabel, confirmLa
   }, [open, returnFocusRef]);
 
   return <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-description"
-    onCancel={() => onCancel()} onKeyDown={(event) => {
+     onCancel={(event) => { if (cancelDisabled) event.preventDefault(); else onCancel(); }} onKeyDown={(event) => {
       if (event.key !== 'Tab') return;
       const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]');
       const first = controls[0];
@@ -56,7 +57,7 @@ export function ConfirmDialog({ open, title, description, cancelLabel, confirmLa
     <p id="confirm-dialog-description">{description}</p>
     {error}
     <div className="user-form__actions">
-      <button ref={cancelRef} className="button button--secondary" type="button" onClick={onCancel}>{cancelLabel}</button>
+      <button ref={cancelRef} className="button button--secondary" type="button" disabled={cancelDisabled} onClick={onCancel}>{cancelLabel}</button>
       {confirmAvailable && <button ref={confirmButtonRef} className="button button--danger" type="button" disabled={pending} onClick={onConfirm}>{pending ? pendingLabel : confirmLabel}</button>}
     </div>
   </dialog>;

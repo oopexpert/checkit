@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
 import { CategoryCreate, type CategoryCreateDeps } from '../features/categories/CategoryCreatePage';
 import { Categories, type CategoriesDeps } from '../features/categories/CategoriesPage';
@@ -13,10 +14,21 @@ import { UnitsUnderTest, type UnitsUnderTestDeps } from '../features/units-under
 import { UnitUnderTestCreate, type UnitUnderTestCreateDeps } from '../features/units-under-test/UnitUnderTestCreatePage';
 import { UnitUnderTestRename, type UnitUnderTestRenameDeps } from '../features/units-under-test/UnitUnderTestRenamePage';
 import { UnitUnderTestDetail, type UnitUnderTestDetailDeps } from '../features/units-under-test/UnitUnderTestDetailPage';
+import { DeleteEntityAction } from '../components/DeleteEntityAction';
 
 export interface SandboxControl { backend: FakeCategoryBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
 export interface SandboxEntry { id: string; title: string; scenarios: Scenario[]; render(scenario: Scenario, control: SandboxControl): ReactNode }
+
+function DeleteEntitySandbox({ scenario: current, control }: { scenario: Scenario; control: SandboxControl }) {
+  const { t } = useTranslation();
+  return <main className="page"><h1>{t('sandbox.title')}</h1><DeleteEntityAction name="WC" labels={{ action: 'unitsUnderTest.delete.action', accessible: 'unitsUnderTest.delete.accessible',
+    title: 'unitsUnderTest.delete.title', cancel: 'unitsUnderTest.cancel', confirm: 'unitsUnderTest.delete.confirm', pending: 'unitsUnderTest.delete.pending', notFound: 'unitsUnderTest.delete.notFound' }}
+    description={t(current.id === 'delete-empty' ? 'unitsUnderTest.delete.description' : 'unitsUnderTest.delete.descriptionWithCount_one', { count: 1 })}
+    remove={() => current.id === 'delete-blocked' ? control.backend.deleteCategoryType(control.client, 'Sanitär', 'Sauberkeit') : control.backend.deleteUnitUnderTest(control.client, 'WC')}
+    onDeleted={() => control.go('/units-under-test')} onGone={() => control.log('Prüfobjekt erneut laden')}
+    {...(current.id === 'delete-blocked' ? { blockedCode: 'CATEGORY_TYPE_IN_USE', inUse: { intro: 'categories.types.remove.inUse.intro', hint: 'categories.types.remove.inUse.hint' } } : {})} /></main>;
+}
 
 const scenario = (id: string, title: string, setup: Scenario['setup'] = () => undefined): Scenario => ({ id, title, setup });
 export const checkElementTypeScenarios = [
@@ -119,6 +131,15 @@ export const checkElementScenarios = [
   scenario('delete-dialog', 'Löschdialog', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.replaceCheckElements([{ ...sampleCheckElements[0] }]); }),
   scenario('forbidden', 'Prüferrolle'), scenario('not-found', 'Mandant nicht gefunden'),
   scenario('server-error', '503', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.setFailures({ checkElements: 503 }); }),
+  scenario('delete-unit', 'Löschen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElements([{ ...sampleCheckElements[0] }]); }),
+];
+export const deleteEntityScenarios = [
+  scenario('delete-dialog', 'Dialog mit Zähler', ({ backend }) => { backend.replaceUnitsUnderTest(['WC']); backend.replaceCheckElements([{ checkElementType: 'Sauberkeit', unit: 'Stück', maxValue: 1, version: 0 }]); }),
+  scenario('delete-empty', 'Dialog ohne Prüfmerkmale', ({ backend }) => backend.replaceUnitsUnderTest(['WC'])),
+  scenario('delete-blocked', 'Blockade mit zwölf Namen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.setCategoryTypeRemoveConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12); }),
+  scenario('delete-not-found', '404 Prüfobjekt', ({ backend }) => { backend.replaceUnitsUnderTest(['WC']); backend.setFailures({ deleteUnit: 404 }); }),
+  scenario('delete-server-error', '503', ({ backend }) => { backend.replaceUnitsUnderTest(['WC']); backend.setFailures({ deleteUnit: 503 }); }),
+  scenario('delete-pending', 'Langsames Löschen', ({ backend }) => { backend.replaceUnitsUnderTest(['WC']); backend.delayMs = 1200; }),
 ];
 
 function membership(s: Scenario): CategoryCreateDeps['membership'] {
@@ -129,6 +150,7 @@ function membership(s: Scenario): CategoryCreateDeps['membership'] {
 }
 
 export const registry: SandboxEntry[] = [
+  { id: 'delete-entity-action', title: 'Löschaktion', scenarios: deleteEntityScenarios, render: (s, control) => <DeleteEntitySandbox scenario={s} control={control} /> },
   { id: 'categories', title: 'Kategorien', scenarios: categoryScenarios, render: (s, control) => {
     const deps: CategoriesDeps = { client: control.client, canonicalClient: control.client, membership: membership(s),
       loadCategories: async (client) => { try { return await control.backend.list(client); } catch (error) { control.log(`Laden: ${error instanceof ApiError ? error.code : 'Fehler'}`); throw error; } },
@@ -233,7 +255,9 @@ export const registry: SandboxEntry[] = [
       create: (client, unit, type, value) => backend.createCheckElement(client, unit, type, value),
       updateMaxValue: (client, unit, type, value, version) => backend.updateCheckElementMaxValue(client, unit, type, value, version),
       remove: (client, unit, type) => backend.deleteCheckElement(client, unit, type),
-      onRename: () => control.go('/rename'), onBack: () => control.go('/units-under-test') };
+      deleteUnit: (client, unit) => backend.deleteUnitUnderTest(client, unit),
+      onRename: () => control.go('/rename'), onBack: () => control.go('/units-under-test'),
+      onDeleted: () => control.go('/units-under-test'), onGone: () => control.log('Prüfobjekt erneut laden') };
     return <UnitUnderTestDetail deps={deps} />;
   } },
 ];

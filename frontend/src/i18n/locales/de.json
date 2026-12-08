@@ -389,6 +389,17 @@
     "renameAccessName": "Prüfobjekt ‚{{name}}‘ umbenennen",
     "renamePending": "Prüfobjekt wird umbenannt…",
     "categoryRenameHint": "Die Kategorie lässt sich nicht ändern. Zum Wechseln Prüfobjekt löschen und neu anlegen.",
+    "delete": {
+      "action": "Prüfobjekt löschen",
+      "accessible": "Prüfobjekt ‚{{name}}‘ löschen",
+      "title": "Prüfobjekt ‚{{name}}‘ löschen?",
+      "description": "Das Prüfobjekt wird endgültig entfernt. Das lässt sich nicht rückgängig machen.",
+      "descriptionWithCount_one": "Das Prüfobjekt und sein {{count}} Prüfmerkmal werden endgültig entfernt. Das lässt sich nicht rückgängig machen.",
+      "descriptionWithCount_other": "Das Prüfobjekt und seine {{count}} Prüfmerkmale werden endgültig entfernt. Das lässt sich nicht rückgängig machen.",
+      "confirm": "Prüfobjekt löschen",
+      "pending": "Prüfobjekt wird gelöscht…",
+      "notFound": "Dieses Prüfobjekt existiert nicht mehr."
+    },
     "backToList": "Zur Prüfobjektliste",
     "reload": "Neu laden",
     "renameDiscardDescription": "Die Änderungen am Prüfobjekt gehen verloren.",

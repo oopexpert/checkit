@@ -157,6 +157,7 @@ body {
 .check-elements__edit { grid-column: 1 / -1; display: grid; gap: var(--space-3); min-width: 0; }
 .check-elements__new { border-inline-start: var(--focus-ring-width) solid var(--color-status-ok); }
 .check-elements__error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.danger-zone { margin-block-start: var(--space-8); padding-block-start: var(--space-6); border-top: var(--border-width) solid var(--color-border); }
 @media (max-width: 30rem) {
   .check-elements__list li { grid-template-columns: minmax(0, 1fr); }
   .check-elements__actions .button { flex: 1 1 auto; }

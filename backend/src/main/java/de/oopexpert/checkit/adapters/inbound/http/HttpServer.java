@@ -164,6 +164,7 @@ public class HttpServer {
         apiAccess.post(config.routes, UnitUnderTestController.PATH, unitUnderTestController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, UnitUnderTestController.ITEM_PATH, unitUnderTestController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, UnitUnderTestController.ITEM_PATH, unitUnderTestController::rename, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, UnitUnderTestController.ITEM_PATH, unitUnderTestController::remove, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CategoryTypeController.PATH, categoryTypeController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CategoryTypeController.PATH, categoryTypeController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CategoryTypeController.PATH + "/{type}", categoryTypeController::changeImportance,

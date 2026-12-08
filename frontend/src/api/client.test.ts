@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, deleteJson, getSession, postJson, resetApiClientForTests } from './client';
 import { deleteCategoryType } from './categoryTypes';
+import { deleteUnitUnderTest } from './unitsUnderTest';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -75,6 +76,17 @@ describe('API-Client', () => {
     vi.stubGlobal('fetch', fetchMock);
     await expect(deleteCategoryType('Demo & Co', 'Sanitär', 'Fenster / Glas')).resolves.toBeUndefined();
     expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo%20%26%20Co/categories/Sanit%C3%A4r/check-element-types/Fenster%20%2F%20Glas');
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'DELETE', body: undefined });
+    expect(String(fetchMock.mock.calls[1][0])).not.toContain('version');
+  });
+
+  it('löscht ein Prüfobjekt über die versionslose Route und verarbeitet 204', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ authenticated: true, csrfToken: 'unit-delete-csrf' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(deleteUnitUnderTest('Demo & Co', 'WC / Raum')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo%20%26%20Co/units-under-test/WC%20%2F%20Raum');
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'DELETE', body: undefined });
     expect(String(fetchMock.mock.calls[1][0])).not.toContain('version');
   });

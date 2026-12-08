@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { createCheckElement, deleteCheckElement, fetchCheckElementTypes, fetchCheckElements, updateCheckElementMaxValue, type CheckElement, type CheckElementsList } from '../../api/checkElements';
+import { deleteUnitUnderTest } from '../../api/unitsUnderTest';
 import type { CategoryTypeAssignment } from '../../api/categoryTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -19,7 +21,8 @@ export interface UnitUnderTestDetailDeps {
   create(client: string, unit: string, type: string, maxValue: number | null): Promise<CheckElement>;
   updateMaxValue(client: string, unit: string, type: string, maxValue: number | null, version: number): Promise<CheckElement>;
   remove(client: string, unit: string, type: string): Promise<void>;
-  onRename(): void; onBack(): void;
+  deleteUnit(client: string, unit: string): Promise<void>;
+  onRename(): void; onBack(): void; onDeleted(): void; onGone(): void;
 }
 
 export function UnitUnderTestDetailPage() {
@@ -29,8 +32,9 @@ export function UnitUnderTestDetailPage() {
   const base = `/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test`;
   return <UnitUnderTestDetail deps={{ client: routeClient, canonicalClient, membership, unit,
     load: fetchCheckElements, loadTypes: fetchCheckElementTypes, create: createCheckElement,
-    updateMaxValue: updateCheckElementMaxValue, remove: deleteCheckElement,
-    onRename: () => navigate(`${base}/${encodeURIComponent(unit)}/rename`), onBack: () => navigate(base) }} />;
+    updateMaxValue: updateCheckElementMaxValue, remove: deleteCheckElement, deleteUnit: deleteUnitUnderTest,
+    onRename: () => navigate(`${base}/${encodeURIComponent(unit)}/rename`), onBack: () => navigate(base),
+    onDeleted: () => navigate(base, { replace: true }), onGone: () => undefined }} />;
 }
 
 export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps }) {
@@ -65,6 +69,7 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
   }, [canonicalClient, client, membership, reloadKey, unit]);
 
   const listPath = `/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test`;
+  const onGone = () => deps.onGone();
   const heading = t('unitsUnderTest.detailHeading', { unit: detail?.unitUnderTest.name ?? unit });
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
@@ -83,6 +88,11 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
       <p className="unit-under-test-category">{t('unitsUnderTest.detail.category')} <Link to={categoryPath}>{categoryName}</Link></p>
       <div className="clients-actions"><Link className="button button--secondary users-create-link" to={`${listPath}/${encodeURIComponent(detail.unitUnderTest.name)}/rename`} onClick={(event) => { event.preventDefault(); deps.onRename(); }}>{t('unitsUnderTest.rename')}</Link></div>
       <CheckElementsSection deps={{ ...deps, detail, onChanged: (checkElements) => setDetail((current) => current ? { ...current, checkElements: [...checkElements].sort((a, b) => a.checkElementType.localeCompare(b.checkElementType, 'de', { sensitivity: 'base' })) } : current), onReload: () => setReloadKey((key) => key + 1), categoryPath }} />
+      <DeleteEntityAction name={detail.unitUnderTest.name} labels={{ action: 'unitsUnderTest.delete.action', accessible: 'unitsUnderTest.delete.accessible',
+        title: 'unitsUnderTest.delete.title', cancel: 'unitsUnderTest.cancel', confirm: 'unitsUnderTest.delete.confirm', pending: 'unitsUnderTest.delete.pending', notFound: 'unitsUnderTest.delete.notFound' }}
+        description={detail.checkElements.length === 0 ? t('unitsUnderTest.delete.description')
+          : t(detail.checkElements.length === 1 ? 'unitsUnderTest.delete.descriptionWithCount_one' : 'unitsUnderTest.delete.descriptionWithCount_other', { count: detail.checkElements.length })}
+        remove={() => deps.deleteUnit(canonicalClient || client, unit)} onDeleted={deps.onDeleted} onGone={onGone} />
     </>}
     <Link className="manager-back-link" to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('unitsUnderTest.detailBackToList')}</Link>
   </section>;

@@ -1,0 +1,116 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiError } from '../api/client';
+import { ConfirmDialog } from './ConfirmDialog';
+import { ErrorNotice } from './ErrorNotice';
+import { ReferenceConflictNotice } from './ReferenceConflictNotice';
+import { useSubmit } from '../hooks/useSubmit';
+
+export interface DeleteEntityLabels {
+  action: string;
+  accessible: string;
+  title: string;
+  cancel: string;
+  confirm: string;
+  pending: string;
+  notFound: string;
+}
+
+export interface DeleteEntityActionProps {
+  name: string;
+  labels: DeleteEntityLabels;
+  description: string;
+  remove(): Promise<void>;
+  onDeleted(): void;
+  onGone(): void;
+  blockedCode?: string;
+  inUse?: { intro: string; hint: string };
+}
+
+type DeleteError = { kind: 'notFound' } | { kind: 'blocked'; error: ApiError } | { kind: 'other'; code: string };
+
+export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse }: DeleteEntityActionProps) {
+  const { t } = useTranslation();
+  const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<DeleteError>();
+  const [gone, setGone] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const active = useRef(false);
+  const { pending, submit } = useSubmit(confirmRef);
+  useLayoutEffect(() => {
+    if (!pending && error) requestAnimationFrame(() => confirmRef.current?.focus());
+  }, [error, pending]);
+
+  const openDialog = (trigger: HTMLButtonElement) => {
+    triggerRef.current = trigger;
+    setError(undefined);
+    setGone(false);
+    setOpen(true);
+  };
+
+  const closeDialog = () => {
+    const shouldReload = gone;
+    setOpen(false);
+    setError(undefined);
+    setGone(false);
+    if (shouldReload) onGone();
+  };
+
+  const confirmDelete = async () => {
+    if (active.current) return;
+    active.current = true;
+    try {
+      await submit(async () => {
+        try {
+          await remove();
+          setOpen(false);
+          setError(undefined);
+          onDeleted();
+        } catch (caught) {
+          if (caught instanceof ApiError && caught.status === 404 && caught.code === 'CLIENT_NOT_FOUND') {
+            onGone();
+            return;
+          }
+          if (caught instanceof ApiError && caught.status === 404 && caught.code.endsWith('_NOT_FOUND')) {
+            setGone(true);
+            setError({ kind: 'notFound' });
+            return;
+          }
+          if (caught instanceof ApiError && caught.status === 409 && caught.code === blockedCode && caught.conflict) {
+            setError({ kind: 'blocked', error: caught });
+            return;
+          }
+          setError({ kind: 'other', code: caught instanceof ApiError ? caught.code : 'INTERNAL_ERROR' });
+        }
+      });
+    } finally {
+      active.current = false;
+    }
+  };
+
+  const resolvedError = error?.kind === 'other' && error.code === 'UNIT_UNDER_TEST_NOT_FOUND'
+    ? { kind: 'notFound' as const }
+    : error;
+
+  const errorContent = resolvedError?.kind === 'notFound'
+      ? <div className="confirm-dialog__error" role="alert"><p>{translate(labels.notFound)}</p></div>
+    : resolvedError?.kind === 'blocked' && inUse
+      ? <ReferenceConflictNotice intro={translate(inUse.intro, { count: resolvedError.error.conflict?.total ?? 0 })}
+          references={resolvedError.error.conflict?.references ?? []} total={resolvedError.error.conflict?.total ?? 0} hint={translate(inUse.hint)} />
+      : resolvedError?.kind === 'blocked'
+        ? <div className="confirm-dialog__error"><ErrorNotice code={resolvedError.error.code} /></div>
+      : resolvedError?.kind === 'other'
+        ? <div className="confirm-dialog__error"><ErrorNotice code={resolvedError.code} /></div>
+        : undefined;
+
+  return <div className="danger-zone">
+    <button ref={triggerRef} className="button button--danger" type="button" aria-label={translate(labels.accessible, { name })}
+      onClick={(event) => openDialog(event.currentTarget)}>{translate(labels.action)}</button>
+    <ConfirmDialog open={open} title={translate(labels.title, { name })} description={description}
+      cancelLabel={translate(labels.cancel)} confirmLabel={translate(labels.confirm)} pending={pending} cancelDisabled={pending} pendingLabel={translate(labels.pending)}
+      onCancel={closeDialog} onConfirm={() => void confirmDelete()} returnFocusRef={triggerRef}
+      confirmButtonRef={confirmRef} error={errorContent} />
+  </div>;
+}

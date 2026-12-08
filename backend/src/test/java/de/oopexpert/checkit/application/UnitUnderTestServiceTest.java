@@ -93,6 +93,29 @@ class UnitUnderTestServiceTest {
         assertEquals(List.of("find:1:raum 1"), operations);
         assertThrows(NotFoundException.class, () -> service.find(CLIENT, "fehlt"));
     }
+    @Test void deleteLooksUpNameThenDeletesExactlyOnce() {
+        units.put(1L, new ArrayList<>(List.of(new UnitUnderTest(7, UnitUnderTestName.from("WC"), 10, "Büro", 0))));
+        UnitUnderTestRepositoryPort deletingRepository = new UnitUnderTestRepositoryPort() {
+            @Override public Optional<UnitUnderTest> findByNameKey(long client, String key) {
+                operations.add("find:" + client + ":" + key);
+                return units.getOrDefault(client, List.of()).stream().filter(unit -> unit.name().key().equals(key)).findFirst();
+            }
+            @Override public void deleteWithCheckElements(long client, long unitId) {
+                operations.add("deleteWithCheckElements:" + client + ":" + unitId);
+            }
+        };
+        var service = new UnitUnderTestService(deletingRepository, categories,
+                new AuthenticationPort() { @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); } });
+
+        service.delete(CLIENT, "wc");
+
+        assertEquals(List.of("find:1:wc", "deleteWithCheckElements:1:7"), operations);
+        operations.clear();
+        NotFoundException missing = assertThrows(NotFoundException.class, () -> service.delete(CLIENT, "missing"));
+        assertEquals("UNIT_UNDER_TEST_NOT_FOUND", missing.code());
+        assertEquals(List.of("find:1:missing"), operations);
+    }
+
     private UnitUnderTestService service() {
         AuthenticationPort auth = new AuthenticationPort() { @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); } };
         return new UnitUnderTestService(repository, categories, auth);

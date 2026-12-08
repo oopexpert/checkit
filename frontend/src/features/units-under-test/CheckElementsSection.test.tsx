@@ -15,7 +15,8 @@ function makeDeps(overrides: Partial<CheckElementsSectionDeps> = {}): CheckEleme
     load: vi.fn(async () => detail), loadTypes: vi.fn(async () => [{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 8, version: 0 }]),
     create: vi.fn(async (_client: string, _unit: string, type: string, maxValue: number | null) => ({ checkElementType: type, unit: type === 'Sauberkeit' ? 'Stück' : 'm²', maxValue, version: 0 })),
     updateMaxValue: vi.fn(async (_client: string, _unit: string, type: string, maxValue: number | null, version: number) => ({ checkElementType: type, unit: 'Stück', maxValue, version: version + 1 })),
-    remove: vi.fn(async () => undefined), onChanged: vi.fn(), onReload: vi.fn(), onRename: vi.fn(), onBack: vi.fn(), categoryPath: '/my-clients/Acme/categories/Sanit%C3%A4r', ...overrides };
+     remove: vi.fn(async () => undefined), deleteUnit: vi.fn(async () => undefined), onChanged: vi.fn(), onReload: vi.fn(), onRename: vi.fn(), onBack: vi.fn(),
+     onDeleted: vi.fn(), onGone: vi.fn(), categoryPath: '/my-clients/Acme/categories/Sanit%C3%A4r', ...overrides };
 }
 function renderSection(deps = makeDeps()) { return { deps, ...renderWithI18n(<MemoryRouter><CheckElementsSection deps={deps} /></MemoryRouter>) }; }
 

@@ -106,7 +106,7 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 
 - **Given** eine fachliche Zuordnung soll entfernt werden, **When** die Entfernung ausgelöst wird, **Then** benennt der modale Dialog Gegenstand und Folge, fokussiert zuerst „Abbrechen“, unterstützt Escape und gibt beim Schließen den Fokus an den Auslöser zurück; nach erfolgreichem Löschen, wenn der Auslöser entfällt, liegt der Fokus auf der Abschnittsüberschrift. Erfolg wird nicht zusätzlich gemeldet.
 - **Testtyp:** T1 (Frontend: Dialogtexte und Fokus), T4 (echte Tastatur-/Mausereignisse und Fokus).
-- **Belege:** US-2.24 `CheckElementsSection.test.tsx` › `starts on the safe action, supports Escape, restores trigger focus and keeps focus within the modal`; US-2.25 `CategoryTypesSection.test.tsx` › `Dialog benennt Gegenstand und Folge, Fokus auf Abbrechen, Escape, Fokusrückgabe` und `entfernt, aktualisiert Zähler, Fokus auf Überschrift`.
+- **Belege:** US-2.24 `CheckElementsSection.test.tsx` › `starts on the safe action, supports Escape, restores trigger focus and keeps focus within the modal`; US-2.25 `CategoryTypesSection.test.tsx` › `Dialog benennt Gegenstand und Folge, Fokus auf Abbrechen, Escape, Fokusrückgabe` und `entfernt, aktualisiert Zähler, Fokus auf Überschrift`; US-2.26 `DeleteEntityAction.test.tsx` > `dialog names object and consequence, focuses cancel, supports Escape and restores trigger focus` (wiederverwendbare Komponente, ab US-2.26 Beleg für US-2.27 und US-2.28).
 
 ## S-I18N – keine hartkodierten Texte
 

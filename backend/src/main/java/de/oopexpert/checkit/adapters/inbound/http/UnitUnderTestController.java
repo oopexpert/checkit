@@ -43,6 +43,11 @@ public class UnitUnderTestController {
         context.contentType("application/json; charset=utf-8")
                 .result(json.write(units.rename(client, context.pathParam("unit"), request.name(), request.version())));
     }
+    public void remove(Context context) {
+        var client = contexts.forManager(context.pathParam("client"));
+        units.delete(client, context.pathParam("unit"));
+        context.status(204);
+    }
     public record CreateRequest(String name, String category) { }
     public record RenameRequest(String name, long version) { }
 }

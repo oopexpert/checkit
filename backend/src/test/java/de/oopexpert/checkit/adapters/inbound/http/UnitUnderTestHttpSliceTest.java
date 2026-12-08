@@ -6,6 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.CategoryTypeAssignment;
+import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.Importance;
+import de.oopexpert.checkit.domain.MaxValue;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;
@@ -37,6 +41,7 @@ class UnitUnderTestHttpSliceTest {
         application.clientAssignment().setUsernames(List.of("manager", "inspector", "security_admin"));
         application.clientAssignment().setAdministrators(Set.of("security_admin"));
         application.unitUnderTestRepository().reset();
+        application.checkElementRepository().reset();
         application.unitUnderTestRepository().setCategoryName(1, "Büro");
     }
 
@@ -197,13 +202,70 @@ class UnitUnderTestHttpSliceTest {
         assertTrue(manager.get(item).body().contains("\"name\":\"Raum 1\""));
     }
 
+    @Test void deleteRequiresManagerBeforeLookupAndDoesNotMutateWhenDenied() {
+        var setup = login("manager");
+        assertEquals(201, setup.post(base, "{\"name\":\"WC\",\"category\":\"Büro\"}").statusCode());
+        String item = base + "/WC";
+        application.unitUnderTestRepository().resetCalls();
+        var anonymous = new SliceHttpClient(application.httpPort());
+        anonymous.session();
+        assertEquals(401, anonymous.delete(item).statusCode());
+        assertProblem(login("security_admin").delete(item), 403, "FORBIDDEN");
+        assertProblem(login("password-change-required-admin").delete(item), 403, "PASSWORD_CHANGE_REQUIRED");
+        application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        assertProblem(login("inspector").delete(item), 403, "FORBIDDEN");
+        assertEquals(List.of(), application.unitUnderTestRepository().calls());
+
+        application.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        var foreignManager = login("manager");
+        String missingClient = base.replace("K%C3%BCche%20%26%2B%25%3B%20GmbH", "Missing");
+        assertEquivalent404(foreignManager, item, missingClient + "/WC", "DELETE");
+        assertEquals(List.of(), application.unitUnderTestRepository().calls());
+        assertEquals(1, application.unitUnderTestRepository().findAllByClient(1).size());
+    }
+
+    @Test void deleteRequiresCsrfAndDeletesUnitAndCheckElementsOnce() {
+        var manager = login("manager");
+        var unit = application.unitUnderTestRepository().create(1, 1,
+                de.oopexpert.checkit.domain.UnitUnderTestName.from("WC"), "manager");
+        var assignment = new CategoryTypeAssignment(1, CheckElementTypeName.from("Sauberkeit"), "Stück", Importance.rehydrate(5), 0);
+        application.checkElementRepository().create(1, unit.id(), assignment, MaxValue.rehydrate(3), "manager");
+        application.unitUnderTestRepository().resetCalls();
+        String item = base + "/WC";
+        assertProblem(manager.deleteWithoutCsrf(item), 403, "CSRF_INVALID");
+        assertProblem(manager.deleteWithCsrf(item, "wrong"), 403, "CSRF_INVALID");
+        assertEquals(1, application.unitUnderTestRepository().findAllByClient(1).size());
+        assertEquals(1, application.checkElementRepository().findAllByUnit(1, unit.id()).size());
+
+        var deleted = manager.delete(item);
+        assertEquals(204, deleted.statusCode(), deleted.body());
+        assertEquals("", deleted.body());
+        assertFalse(deleted.headers().firstValue("Content-Type").orElse("").contains("json"));
+        assertEquals(1, application.unitUnderTestRepository().calls().stream()
+                .filter(call -> call.equals("deleteWithCheckElements")).count());
+        assertProblem(manager.delete(item), 404, "UNIT_UNDER_TEST_NOT_FOUND");
+        assertTrue(application.unitUnderTestRepository().findAllByClient(1).isEmpty());
+        assertTrue(application.checkElementRepository().findAllByUnit(1, unit.id()).isEmpty());
+        assertTrue(manager.get(base).body().contains("\"unitsUnderTest\":[]"));
+        assertEquals(201, manager.post(base, "{\"name\":\"wc\",\"category\":\"Büro\"}").statusCode());
+    }
+
     private static void assertEquivalent404(SliceHttpClient client, String path, String missing, String method) {
-        HttpResponse<String> foreign = method.equals("GET") ? client.get(path) : method.equals("PUT") ? client.put(path, "not-json") : client.post(path, "not-json");
-        HttpResponse<String> absent = method.equals("GET") ? client.get(missing) : method.equals("PUT") ? client.put(missing, "not-json") : client.post(missing, "not-json");
+        HttpResponse<String> foreign = request(client, method, path);
+        HttpResponse<String> absent = request(client, method, missing);
         assertProblem(foreign, 404, "CLIENT_NOT_FOUND");
         assertEquals(foreign.statusCode(), absent.statusCode());
         assertEquals(foreign.headers().firstValue("Content-Type"), absent.headers().firstValue("Content-Type"));
         assertEquals(normalizeRequestId(foreign.body()), normalizeRequestId(absent.body()));
+    }
+
+    private static HttpResponse<String> request(SliceHttpClient client, String method, String path) {
+        return switch (method) {
+            case "GET" -> client.get(path);
+            case "PUT" -> client.put(path, "not-json");
+            case "DELETE" -> client.delete(path);
+            default -> client.post(path, "not-json");
+        };
     }
 
     private static String normalizeRequestId(String body) {

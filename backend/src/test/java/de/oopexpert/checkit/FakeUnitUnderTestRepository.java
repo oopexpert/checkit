@@ -16,10 +16,15 @@ import java.util.Optional;
 public class FakeUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
     private final Map<Long, List<UnitUnderTest>> units = new HashMap<>();
     private final Map<Long, String> categoryNames = new HashMap<>();
+    private final List<String> calls = new ArrayList<>();
+    private final FakeCheckElementRepository checkElements;
     private long nextId = 1;
     private RuntimeException nextFailure;
     private String actor;
-    public void reset() { units.clear(); categoryNames.clear(); nextId = 1; nextFailure = null; actor = null; }
+    public FakeUnitUnderTestRepository(FakeCheckElementRepository checkElements) { this.checkElements = checkElements; }
+    public void reset() { units.clear(); categoryNames.clear(); calls.clear(); nextId = 1; nextFailure = null; actor = null; }
+    public List<String> calls() { return List.copyOf(calls); }
+    public void resetCalls() { calls.clear(); }
     public void setCategoryName(long categoryId, String name) { categoryNames.put(categoryId, name); }
     public void failNextCreate(RuntimeException failure) { nextFailure = failure; }
     public String lastActor() { return actor; }
@@ -35,6 +40,7 @@ public class FakeUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
     }
     @Override public List<UnitUnderTest> findAllByClient(long clientId) { return List.copyOf(units.getOrDefault(clientId, List.of())); }
     @Override public Optional<UnitUnderTest> findByNameKey(long clientId, String nameKey) {
+        calls.add("findByNameKey");
         return findAllByClient(clientId).stream().filter(unit -> unit.name().key().equals(nameKey)).findFirst();
     }
     @Override public UnitUnderTest create(long clientId, long categoryId, UnitUnderTestName name, String actor) {
@@ -59,5 +65,13 @@ public class FakeUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
         UnitUnderTest updated = new UnitUnderTest(unitId, name, current.categoryId(), current.categoryName(), current.version() + 1);
         scoped.set(index, updated);
         return updated;
+    }
+    @Override public void deleteWithCheckElements(long clientId, long unitId) {
+        calls.add("deleteWithCheckElements");
+        List<UnitUnderTest> scoped = units.get(clientId);
+        if (scoped == null) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND");
+        boolean removed = scoped.removeIf(unit -> unit.id() == unitId);
+        if (!removed) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND");
+        checkElements.deleteForUnit(clientId, unitId);
     }
 }

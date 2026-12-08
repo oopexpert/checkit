@@ -19,6 +19,8 @@ function renderDetail(path = '/my-clients/%C3%84hre%20%26%20Co/units-under-test/
 function reply(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status }); }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); resetApiClientForTests(); });
+Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
 
 describe('UnitUnderTestDetailPage', () => {
   it('lädt mit Router-State, zeigt Prüfobjekt und erreicht Umbenennen', async () => {
@@ -89,6 +91,53 @@ describe('UnitUnderTestDetailPage', () => {
     await user.click(screen.getByRole('link', { name: 'Zurück zu den Prüfobjekten' }));
     const heading = await screen.findByRole('heading', { name: 'Prüfobjekte' });
     await waitFor(() => expect(heading).toHaveFocus());
+    router.dispose();
+  });
+
+  it('zeigt die Prüfmerkmalzahl im Löschdialog und lässt sie bei null weg', async () => {
+    for (const [elements, expected] of [[[{ checkElementType: 'Sauberkeit', unit: 'Stück', maxValue: 1, version: 0 }], 'Das Prüfobjekt und sein 1 Prüfmerkmal werden endgültig entfernt. Das lässt sich nicht rückgängig machen.'],
+      [[], 'Das Prüfobjekt wird endgültig entfernt. Das lässt sich nicht rückgängig machen.']] as const) {
+      const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === '/api/auth/session') return reply(session);
+        if (url === '/api/my/clients/Acme') return reply({ name: 'Acme', role: 'MANAGER' });
+        if (url.endsWith('/check-elements')) return reply({ ...list, client: { name: 'Acme' }, checkElements: elements });
+        if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return reply({ client: { name: 'Acme' }, category: { name: 'Sanitär' }, checkElementTypes: [] });
+        return reply({}, 404);
+      });
+      renderDetail('/my-clients/Acme/units-under-test/WC', fetcher);
+      await screen.findByRole('heading', { name: 'Prüfobjekt ‚WC‘' });
+      await userEvent.setup().click(await screen.findByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' }));
+      expect(screen.getByRole('dialog')).toContainElement(screen.getByRole('heading', { name: 'Prüfobjekt ‚WC‘ löschen?' }));
+      await waitFor(() => expect(screen.getByText(expected)).toBeInTheDocument());
+      cleanup(); vi.unstubAllGlobals(); resetApiClientForTests();
+    }
+  });
+
+  it('Löschen navigiert ersetzend zur Liste ohne State und fokussiert die h1', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return reply(session);
+      if (url === '/api/my/clients/Acme') return reply({ name: 'Acme', role: 'MANAGER' });
+      if (url.endsWith('/units-under-test/WC/check-elements')) return reply({ ...list, client: { name: 'Acme' }, checkElements: [] });
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return reply({ client: { name: 'Acme' }, category: { name: 'Sanitär' }, checkElementTypes: [] });
+      if (url === '/api/clients/Acme/units-under-test/WC' && init?.method === 'DELETE') return new Response(null, { status: 204 });
+      if (url === '/api/clients/Acme/units-under-test') return reply({ client: { name: 'Acme' }, unitsUnderTest: [] });
+      return reply({}, 404);
+    });
+    const { router } = renderDetail('/my-clients/Acme/units-under-test/WC', fetcher);
+    await screen.findByRole('heading', { name: 'Prüfobjekt ‚WC‘' });
+    await screen.findByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' }));
+    await user.click(screen.getByRole('button', { name: 'Prüfobjekt löschen' }));
+    const heading = await screen.findByRole('heading', { name: 'Prüfobjekte' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(router.state.location.state).toBeNull();
+    expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
+    expect(fetcher.mock.calls.find(([, init]) => init?.method === 'DELETE')?.[1]?.body).toBeUndefined();
+    expect(await screen.findByText('Noch keine Prüfobjekte. Legen Sie das erste Prüfobjekt an.')).toBeInTheDocument();
     router.dispose();
   });
 });

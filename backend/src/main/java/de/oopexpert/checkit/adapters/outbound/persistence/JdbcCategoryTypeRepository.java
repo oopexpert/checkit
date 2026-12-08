@@ -9,7 +9,6 @@ import de.oopexpert.checkit.domain.CheckElementTypeName;
 import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.Importance;
 import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
@@ -139,10 +138,7 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
     }
 
     static RuntimeException removalFailure(SQLException failure) {
-        if ("23001".equals(failure.getSQLState()) || "23503".equals(failure.getSQLState())) {
-            return new ReferenceRestrictedException();
-        }
-        return persistenceFailure(failure);
+        return Transactions.removalFailure(failure);
     }
 
     private static CategoryTypeAssignment findById(java.sql.Connection connection, long clientId, long id) throws SQLException {

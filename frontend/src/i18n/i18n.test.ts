@@ -73,4 +73,12 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.categories.types.remove.inUse.intro).toBe('Die Zuordnung kann nicht entfernt werden, weil Prüfmerkmale sie noch verwenden. Betroffene Prüfobjekte ({{count}}):');
     expect(de.references.more).toBe('… und {{count}} weitere');
   });
+
+  it('enthaelt die gezielte Bestätigung zum Löschen eines Prüfobjekts', () => {
+    expect(de.unitsUnderTest.delete.title).toBe('Prüfobjekt ‚{{name}}‘ löschen?');
+    expect(de.unitsUnderTest.delete.description).toBe('Das Prüfobjekt wird endgültig entfernt. Das lässt sich nicht rückgängig machen.');
+    expect(de.unitsUnderTest.delete.descriptionWithCount_one).toContain('{{count}} Prüfmerkmal');
+    expect(de.unitsUnderTest.delete.descriptionWithCount_other).toContain('{{count}} Prüfmerkmale');
+    expect(de.unitsUnderTest.delete.notFound).toBe('Dieses Prüfobjekt existiert nicht mehr.');
+  });
 });

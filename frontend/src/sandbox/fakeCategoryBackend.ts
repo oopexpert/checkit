@@ -11,7 +11,7 @@ export class FakeCategoryBackend {
   private checkElements: CheckElement[] = [];
   private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
     categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
-    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number } = {};
+    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number } = {};
   private categoryTypeFailure?: { status: number; code: string; field: string; fieldCode: string };
   private categoryTypeRemoveFailure?: number;
   private categoryTypeRemoveConflict?: { references: { kind: string; name: string }[]; total: number };
@@ -24,7 +24,7 @@ export class FakeCategoryBackend {
 
   setFailures(failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
     categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
-    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number }): void { this.failures = { ...failures }; }
+    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number }): void { this.failures = { ...failures }; }
   setCategoryTypeFailure(failure?: { status: number; code: string; field: string; fieldCode: string }): void { this.categoryTypeFailure = failure ? { ...failure } : undefined; }
   setCategoryTypeRemoveFailure(status?: number): void { this.categoryTypeRemoveFailure = status; }
   setCategoryTypeRemoveConflict(references?: string[], total = references?.length ?? 0): void {
@@ -173,6 +173,14 @@ export class FakeCategoryBackend {
     const found = this.unitsUnderTest.find((entry) => this.key(entry.name) === this.key(unit));
     if (!found) throw new ApiError(404, 'UNIT_UNDER_TEST_NOT_FOUND');
     return { ...found };
+  }
+  async deleteUnitUnderTest(_client: string, unit: string): Promise<void> {
+    await this.wait();
+    if (this.failures.deleteUnit) throw new ApiError(this.failures.deleteUnit, this.failures.deleteUnit === 404 ? 'UNIT_UNDER_TEST_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
+    const index = this.unitsUnderTest.findIndex((entry) => this.key(entry.name) === this.key(unit));
+    if (index < 0) throw new ApiError(404, 'UNIT_UNDER_TEST_NOT_FOUND');
+    this.unitsUnderTest.splice(index, 1);
+    this.checkElements = [];
   }
   async renameUnitUnderTest(_client: string, unit: string, input: string, version: number) {
     await this.wait();

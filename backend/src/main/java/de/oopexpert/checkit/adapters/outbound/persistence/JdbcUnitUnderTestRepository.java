@@ -89,6 +89,50 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
             throw persistenceFailure(failure);
         }
     }
+    @Override public void deleteWithCheckElements(long clientId, long unitId) {
+        try {
+            Transactions.run(source, connection -> {
+                if (lockUnit(connection, clientId, unitId) == 0) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND");
+                deleteCheckElements(connection, clientId, unitId);
+                if (deleteUnit(connection, clientId, unitId) == 0) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND");
+                return null;
+            });
+        } catch (SQLException failure) {
+            throw new IllegalStateException("Pruefobjekt-Loeschen fehlgeschlagen", failure);
+        }
+    }
+
+    static int lockUnit(java.sql.Connection connection, long clientId, long unitId) throws SQLException {
+        String sql = "SELECT u.id FROM unit_under_test u JOIN check_schema s ON s.id=u.check_schema_id "
+                + "WHERE s.client_id=? AND u.id=? FOR UPDATE OF u";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, unitId);
+            try (var row = statement.executeQuery()) {
+                return row.next() ? 1 : 0;
+            }
+        }
+    }
+
+    static int deleteCheckElements(java.sql.Connection connection, long clientId, long unitId) throws SQLException {
+        String sql = "DELETE FROM check_element e USING unit_under_test u, check_schema s "
+                + "WHERE u.id=e.unit_under_test_id AND s.id=u.check_schema_id AND s.client_id=? AND u.id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, unitId);
+            return statement.executeUpdate();
+        }
+    }
+
+    static int deleteUnit(java.sql.Connection connection, long clientId, long unitId) throws SQLException {
+        String sql = "DELETE FROM unit_under_test u USING check_schema s "
+                + "WHERE u.check_schema_id=s.id AND s.client_id=? AND u.id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, unitId);
+            return statement.executeUpdate();
+        }
+    }
     private static UnitUnderTest map(java.sql.ResultSet row) throws SQLException {
         return new UnitUnderTest(row.getLong("id"), UnitUnderTestName.rehydrate(row.getString("name"), row.getString("name_key")),
                 row.getLong("category_id"), row.getString("category_name"), row.getLong("version"));

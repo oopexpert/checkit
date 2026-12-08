@@ -22,11 +22,13 @@ import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -34,12 +36,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** PostgreSQL uniquely verifies coupled foreign keys, SQLSTATE mapping, atomic versioning and client-scoped writes/deletes. */
+/** PostgreSQL uniquely verifies FK errors, atomicity, client scoping, delete cascades, transaction rollback and row-lock races. */
 @Tag("integration")
 class CheckElementRepositoryIT {
     private static TestDatabase database;
     private static com.zaxxer.hikari.HikariDataSource pool;
     private static CheckElementRepositoryPort repository;
+    private static JdbcUnitUnderTestRepository units;
 
     @BeforeAll
     static void startDatabase() {
@@ -52,6 +55,7 @@ class CheckElementRepositoryIT {
         pool = new com.zaxxer.hikari.HikariDataSource(config);
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
         repository = new JdbcCheckElementRepository(source());
+        units = new JdbcUnitUnderTestRepository(source());
     }
 
     @AfterAll
@@ -139,6 +143,91 @@ class CheckElementRepositoryIT {
         assertFalse(repository.findByTypeNameKey(fixture.client(), fixture.unit().id(), fixture.type().name().key()).isPresent());
     }
 
+    @Test
+    void unitDeletionIsAtomicAndClientScoped() throws Exception {
+        Fixture fixture = fixture("unit-delete-atomic");
+        Fixture otherUnit = fixtureWithClient(fixture.client(), "unit-delete-other");
+        var element = repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), MaxValue.rehydrate(3), "creator");
+        var otherElement = repository.create(fixture.client(), otherUnit.unit().id(), otherUnit.assignment(), MaxValue.rehydrate(4), "creator");
+
+        long foreignClient = client("unit-delete-foreign");
+        try (Connection connection = pool.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                assertEquals(0, JdbcUnitUnderTestRepository.lockUnit(connection, foreignClient, fixture.unit().id()));
+                assertEquals(0, JdbcUnitUnderTestRepository.deleteCheckElements(connection, foreignClient, fixture.unit().id()));
+                assertEquals(0, JdbcUnitUnderTestRepository.deleteUnit(connection, foreignClient, fixture.unit().id()));
+                assertTrue(unitExists(fixture.unit().id()));
+                assertEquals(element.id(), repository.findAllByUnit(fixture.client(), fixture.unit().id()).getFirst().id());
+
+                assertEquals(1, JdbcUnitUnderTestRepository.lockUnit(connection, fixture.client(), fixture.unit().id()));
+                assertEquals(1, JdbcUnitUnderTestRepository.deleteCheckElements(connection, fixture.client(), fixture.unit().id()));
+                assertEquals(1, JdbcUnitUnderTestRepository.deleteUnit(connection, fixture.client(), fixture.unit().id()));
+            } finally {
+                connection.rollback();
+            }
+        }
+        assertTrue(unitExists(fixture.unit().id()));
+        assertEquals(1, repository.findAllByUnit(fixture.client(), fixture.unit().id()).size());
+        assertEquals(element.id(), repository.findAllByUnit(fixture.client(), fixture.unit().id()).getFirst().id());
+        assertEquals(otherElement.id(), repository.findAllByUnit(fixture.client(), otherUnit.unit().id()).getFirst().id());
+
+        String table = "it_ref_" + UUID.randomUUID().toString().replace("-", "");
+        createRestrictTable(table, fixture.unit().id());
+        try {
+            IllegalStateException restricted = assertThrows(IllegalStateException.class,
+                    () -> units.deleteWithCheckElements(fixture.client(), fixture.unit().id()));
+            assertEquals("23001", ((SQLException) restricted.getCause()).getSQLState());
+            assertEquals(1, repository.findAllByUnit(fixture.client(), fixture.unit().id()).size());
+            assertEquals(element.id(), repository.findAllByUnit(fixture.client(), fixture.unit().id()).getFirst().id());
+            assertEquals(otherElement.id(), repository.findAllByUnit(fixture.client(), otherUnit.unit().id()).getFirst().id());
+            assertTrue(unitExists(fixture.unit().id()));
+
+            NotFoundException foreign = assertThrows(NotFoundException.class,
+                    () -> units.deleteWithCheckElements(foreignClient, fixture.unit().id()));
+            assertEquals("UNIT_UNDER_TEST_NOT_FOUND", foreign.code());
+            assertTrue(unitExists(fixture.unit().id()));
+            assertEquals(1, repository.findAllByUnit(fixture.client(), fixture.unit().id()).size());
+
+            dropRestrictTable(table);
+            units.deleteWithCheckElements(fixture.client(), fixture.unit().id());
+            assertFalse(unitExists(fixture.unit().id()));
+            assertTrue(repository.findAllByUnit(fixture.client(), fixture.unit().id()).isEmpty());
+            assertEquals(1, repository.findAllByUnit(fixture.client(), otherUnit.unit().id()).size());
+        } finally {
+            dropRestrictTable(table);
+        }
+    }
+
+    @Test
+    void unitDeletionWaitsForConcurrentCheckElementInsert() throws Exception {
+        Fixture fixture = fixture("unit-delete-race");
+        CountDownLatch inserted = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2);
+                Connection insertConnection = pool.getConnection()) {
+            insertConnection.setAutoCommit(false);
+            try {
+                try (var insert = insertConnection.prepareStatement("INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,created_by,updated_by) "
+                        + "VALUES(?,?,?,'race_insert','race_insert')")) {
+                    insert.setLong(1, fixture.unit().id());
+                    insert.setLong(2, fixture.assignment().id());
+                    insert.setLong(3, fixture.unit().categoryId());
+                    insert.executeUpdate();
+                }
+                inserted.countDown();
+                var deletion = executor.submit(() -> units.deleteWithCheckElements(fixture.client(), fixture.unit().id()));
+                assertTrue(inserted.await(1, TimeUnit.SECONDS));
+                assertTrue(awaitDeleteLockWait(), "DELETE muss nachweislich auf den KEY SHARE Lock warten");
+                insertConnection.commit();
+                deletion.get(5, TimeUnit.SECONDS);
+            } finally {
+                if (!insertConnection.getAutoCommit()) insertConnection.rollback();
+            }
+        }
+        assertFalse(unitExists(fixture.unit().id()));
+        assertTrue(repository.findAllByUnit(fixture.client(), fixture.unit().id()).isEmpty());
+    }
+
     private static DataSourcePort source() {
         return new DataSourcePort() {
             @Override public javax.sql.DataSource dataSource() { return pool; }
@@ -187,6 +276,42 @@ class CheckElementRepositoryIT {
             statement.setLong(1, id);
             statement.executeUpdate();
         }
+    }
+
+    private static void createRestrictTable(String table, long unitId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE " + table + " (unit_id bigint NOT NULL REFERENCES unit_under_test(id) ON DELETE RESTRICT)");
+        }
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement("INSERT INTO " + table + "(unit_id) VALUES (?)")) {
+            statement.setLong(1, unitId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void dropRestrictTable(String table) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("DROP TABLE IF EXISTS " + table);
+        }
+    }
+
+    private static boolean unitExists(long unitId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement("SELECT 1 FROM unit_under_test WHERE id=?")) {
+            statement.setLong(1, unitId);
+            try (var row = statement.executeQuery()) { return row.next(); }
+        }
+    }
+
+    private static boolean awaitDeleteLockWait() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                    "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' "
+                            + "AND query LIKE '%FOR UPDATE OF u%'")) {
+                try (var row = statement.executeQuery()) { if (row.next()) return true; }
+            }
+            Thread.sleep(20);
+        }
+        return false;
     }
 
     private static String sqlState(SqlAction action) throws SQLException {

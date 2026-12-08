@@ -91,6 +91,12 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
         scoped.removeIf(value -> value.id() == checkElementId);
     }
 
+    public void deleteForUnit(long clientId, long unitId) {
+        calls.add("deleteForUnit");
+        Map<Long, List<CheckElement>> clientValues = values.get(clientId);
+        if (clientValues != null) clientValues.remove(unitId);
+    }
+
     private List<CheckElement> allWithoutRecording(long clientId, long unitId) {
         return values.getOrDefault(clientId, Map.of()).getOrDefault(unitId, List.of());
     }

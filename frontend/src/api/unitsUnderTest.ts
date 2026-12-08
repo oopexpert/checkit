@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from './client';
+import { deleteJson, getJson, postJson, putJson } from './client';
 import { clientPath } from './clients';
 
 export interface UnitUnderTestSummary { name: string; category: string; version: number }
@@ -14,4 +14,7 @@ export function fetchUnitUnderTest(client: string, unit: string): Promise<UnitUn
 }
 export function renameUnitUnderTest(client: string, unit: string, name: string, version: number): Promise<UnitUnderTestSummary> {
   return putJson(`${clientPath(client, 'units-under-test')}/${encodeURIComponent(unit)}`, { name, version });
+}
+export function deleteUnitUnderTest(client: string, unit: string): Promise<void> {
+  return deleteJson(`${clientPath(client, 'units-under-test')}/${encodeURIComponent(unit)}`);
 }

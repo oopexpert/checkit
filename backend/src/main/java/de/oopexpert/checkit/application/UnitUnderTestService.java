@@ -50,6 +50,11 @@ public class UnitUnderTestService {
                 .ifPresent(other -> { throw new UnitUnderTestAlreadyExistsException(); });
         return view(repository.rename(client.id(), current.id(), name, authentication.currentUser().username(), expectedVersion));
     }
+    public void delete(ClientRef client, String pathName) {
+        UnitUnderTest current = repository.findByNameKey(client.id(), UnitUnderTestName.lookupKey(pathName))
+                .orElseThrow(() -> new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"));
+        repository.deleteWithCheckElements(client.id(), current.id());
+    }
     private static ValidationException fieldError(String code) {
         return new ValidationException(List.of(new FieldError("category", code)), "VALIDATION_FAILED");
     }
