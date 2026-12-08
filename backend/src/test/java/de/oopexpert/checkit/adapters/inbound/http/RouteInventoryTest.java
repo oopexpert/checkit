@@ -48,6 +48,7 @@ class RouteInventoryTest {
             assertTrue(routes.contains("DELETE /api/clients/{client}/inspectors/{username}"), routes.toString());
             assertTrue(routes.contains("GET /api/my/clients"), routes.toString());
             assertTrue(routes.contains("GET /api/my/clients/{client}"), routes.toString());
+            assertTrue(routes.contains("GET /api/my/recent-changes"), routes.toString());
             assertFalse(routes.stream().anyMatch(route -> route.toLowerCase(java.util.Locale.ROOT).contains("assignment-log")
                     || route.toLowerCase(java.util.Locale.ROOT).contains("assignment_log")), routes.toString());
         }

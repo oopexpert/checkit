@@ -41,6 +41,7 @@ public class HttpServer {
     private final ManagerAssignmentController managerAssignmentController;
     private final InspectorAssignmentController inspectorAssignmentController;
     private final MyClientsController myClientsController;
+    private final RecentChangesController recentChangesController;
     private Javalin app;
 
     public HttpServer(Settings settings, HealthController healthController, ExceptionMapper exceptionMapper, JsonSupport json,
@@ -49,7 +50,8 @@ public class HttpServer {
             ApiAccess apiAccess, UserController userController, ClientController clientController,
             CategoryController categoryController, CheckElementTypeController checkElementTypeController,
             ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
-            MyClientsController myClientsController, UnitUnderTestController unitUnderTestController,
+            MyClientsController myClientsController, RecentChangesController recentChangesController,
+            UnitUnderTestController unitUnderTestController,
             CategoryTypeController categoryTypeController, CheckElementController checkElementController) {
         this.settings = settings;
         this.healthController = healthController;
@@ -67,6 +69,7 @@ public class HttpServer {
         this.managerAssignmentController = managerAssignmentController;
         this.inspectorAssignmentController = inspectorAssignmentController;
         this.myClientsController = myClientsController;
+        this.recentChangesController = recentChangesController;
         this.unitUnderTestController = unitUnderTestController;
         this.categoryTypeController = categoryTypeController;
         this.checkElementController = checkElementController;
@@ -182,6 +185,8 @@ public class HttpServer {
                 RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH, myClientsController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH + "/{client}", myClientsController::find,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, RecentChangesController.PATH, recentChangesController::list,
                 RouteRole.SESSION_REQUIRED);
         config.routes.error(404, ctx -> {
             if (exceptionMapper.hasWrittenResponse(ctx)) return;

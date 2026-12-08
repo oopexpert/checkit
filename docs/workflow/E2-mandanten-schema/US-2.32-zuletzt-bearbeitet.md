@@ -35,14 +35,15 @@ Als Manager möchte ich auf der Startseite die zuletzt bearbeiteten Kategorien, 
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| AC1, AC2 | T1 | `RecentChangesServiceTest` (Reihenfolge, Grenze fünf, Gleichstand, Gelöscht) | |
-| AC3 | T1 | `RecentChangesServiceTest › mehrere Mandanten` | |
-| AC4 | T3 | `RecentChangesRepositoryIT › Mandantenfilter, mit Gegenprobe` (Integrationsrisiko: Mandantenfilter in der Mehrtabellen-SQL; ein Fake-Repository belegt ihn nicht) | |
-| AC4, AC5 | T1/T2 | `RecentChangesServiceTest › Prüfer und Entzug`; `RecentChangesHttpSliceTest` (Rolle, Fehlerform) | |
-| AC6, AC7, AC8 | T1 | `RecentChanges.test` (Frontend: Links, Zustände, Zeit) | |
-| AC1 bis AC8 (Browser) | T4 | Rauchtest: „US-2.32 Startseite listet zuletzt bearbeitete Objekte“ | |
-| S-AUTH | T2 | Routentabelle (zentral) | |
-| S-FEHLER-SERVER | T1 | Frontend-Test Fehlerzustand mit „Erneut versuchen“ | |
+| AC1, AC2 | T1 | `RecentChangesServiceTest` (`sortsAcrossKindsByUpdateThenCreationAndLimitsToFive`, `usesCreationTimeAndStableKindAndIdForUpdateTiesAcrossManagedClients`) | Backend geprüft |
+| AC3 | T1 | `RecentChangesServiceTest › restrictsRepositoryLookupToManagerClientIdsOnly` (mehrere Mandanten); Mandantenangabe nur bei mehreren Mandanten ist Sache des Frontends | Backend geprüft, Frontend offen |
+| AC4 | T3 | `RecentChangesRepositoryIT › filtersEveryKindBySuppliedManagerClientIds` (Integrationsrisiko: Mandantenfilter in der Mehrtabellen-SQL). Gegenproben je Teil-SELECT einzeln (Orchestrator): Filter in Kategorie-, Prüfmerkmaltyp- und Prüfobjekt-SELECT je einzeln entfernt, jeweils rot an derselben Assertion („expected 3 but was 5“ bzw. 4, `RecentChangesRepositoryIT.java:90`) | geprüft |
+| AC4, AC5 | T1/T2 | `RecentChangesServiceTest › inspectorOnlyGetsEmptyWithoutDatabaseLookup`, `administratorIsRejectedBeforeRoleAndObjectLookup` (Rekorder: Recht vor Suche); `RecentChangesHttpSliceTest › returnsItemsWithExactPublicFieldsAndNoIdentifiers`, `anonymousAdministratorPasswordChangeAndInspectorBoundaries` | geprüft |
+| AC2 (Löschen) | T3 | `RecentChangesRepositoryIT › deletingAnObjectRemovesItAndFillsTheNextResult`; Reihenfolge und Limit: `ordersAllThreeTablesWithCreationTieBreakAndDatabaseLimit` | geprüft |
+| AC6, AC7, AC8 | T1 | `RecentChanges.test` (Frontend: Links, Zustände, Zeit) | offen |
+| AC1 bis AC8 (Browser) | T4 | Rauchtest: „US-2.32 Startseite listet zuletzt bearbeitete Objekte“ | offen |
+| S-AUTH | T2 | Routentabelle (zentral, `RouteInventoryTest`) | geprüft |
+| S-FEHLER-SERVER | T1 | Frontend-Test Fehlerzustand mit „Erneut versuchen“ | offen |
 
 ## Annahmen und offene Fragen
 
@@ -56,6 +57,13 @@ Als Manager möchte ich auf der Startseite die zuletzt bearbeiteten Kategorien, 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 18:25 | Aus Auftraggeberwunsch („letzte 5 Objekte, die bearbeitet wurden“) |
+| In Progress (**Beginn**) | 2026-12-08 18:53 | Backend-Auftrag; Backend-Teil fertig und committet (Review ohne kritisch/hoch), Frontend steht aus |
+
+## Backend-Stand und Backlog (Review, unabhängig, nur lesend)
+
+- Vertrag: `GET /api/my/recent-changes` → `{"items":[{"kind","name","clientName","updatedAt","updatedBy"}]}`; Reihenfolge `updated_at` ↓, `created_at` ↓, Art, Id; Grenze 5 in der Datenbank; Administrator 403 `FORBIDDEN`, ausstehender Passwortwechsel 403 `PASSWORD_CHANGE_REQUIRED`, Prüfer ohne Managerrolle 200 mit leerer Liste.
+- Review: 0 kritisch, 0 hoch, 1 mittel (Gegenprobe belegte nur eine der drei Anweisungen: vom Orchestrator für alle drei einzeln nachgeholt, siehe Prüftabelle), 5 niedrig im Backlog: (1) Prüfung „Administrator/Passwortwechsel“ steht doppelt (`RecentChangesService` und `ClientContextResolver.requireNonAdministrator`), besser über den Resolver; (2) Pseudo-Assertion `allMatch(id -> id > 0)` im IT streichen; (3) Abfrage liest je Aufruf alle Objekte der Manager-Mandanten vor dem `LIMIT`, kein Index auf `updated_at`; bei großem Bestand je Teil-SELECT `ORDER BY … LIMIT 5` und Javadoc am Port „höchstens fünf, sortiert“; (4) Gleichstand `kind`/`id` nur im Dienst-Test belegt, nicht im IT; (5) Passwortwechsel-Fall im Dienst-Test ohne Rekorder-Beleg („weder Rollen- noch Suchaufruf“). Der anonyme 401-Fall im Slice-Test dupliziert die zentrale Routentabelle.
+- Laufzahlen Backend-Entwickler: Maven 9 (Grenze 5 überschritten; Ursachen: zwei Gegenprobenläufe, ein Timeout, ein Architekturverstoß), Server-Tests 3 Läufe (Grenze 2).
 
 ## Messung
 

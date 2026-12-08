@@ -109,6 +109,9 @@ public class TestApplication implements AutoCloseable {
     public de.oopexpert.checkit.FakeUnitUnderTestRepository unitUnderTestRepository() { return container.getInstance(de.oopexpert.checkit.FakeUnitUnderTestRepository.class); }
     public de.oopexpert.checkit.FakeCategoryTypeRepository categoryTypeRepository() { return container.getInstance(de.oopexpert.checkit.FakeCategoryTypeRepository.class); }
     public de.oopexpert.checkit.FakeCheckElementRepository checkElementRepository() { return container.getInstance(de.oopexpert.checkit.FakeCheckElementRepository.class); }
+    public de.oopexpert.checkit.FakeRecentChangesPort recentChangesRepository() {
+        return container.getInstance(de.oopexpert.checkit.FakeRecentChangesPort.class);
+    }
 
     public FakeClientAssignment clientAssignment() { return container.getInstance(FakeClientAssignment.class); }
 
