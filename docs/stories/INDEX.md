@@ -45,6 +45,11 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-2.28 | Prüfmerkmaltyp löschen (blockiert durch Zuordnungen) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.28](../workflow/E2-mandanten-schema/US-2.28-pruefmerkmaltyp-loeschen.md) |
 | US-2.29 | Mandant löschen (nur wenn leer, Zuordnungen werden aufgeräumt) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.29](../workflow/E2-mandanten-schema/US-2.29-mandant-loeschen.md) |
 | US-2.30 | Rauchtest und Demo-Anleitung für E2 | E2 Mandanten & Schema-Stammdaten | Done | [US-2.30](../workflow/E2-mandanten-schema/US-2.30-rauchtest-demo-e2.md) |
+| US-2.31 | Willkommensseite statt leerer Startseite (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Ready | [US-2.31](../workflow/E2-mandanten-schema/US-2.31-willkommensseite.md) |
+| US-2.32 | Zuletzt bearbeitete Objekte auf der Startseite (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Ready | [US-2.32](../workflow/E2-mandanten-schema/US-2.32-zuletzt-bearbeitet.md) |
+| US-2.33 | Knöpfe und Links: Hover, Unterstreichung, Lesbarkeit (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Ready | [US-2.33](../workflow/E2-mandanten-schema/US-2.33-knoepfe-und-links.md) |
+| US-2.34 | Kopfzeile: Navigation mit Symbolen, Kontomenü, Anmeldename (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Ready | [US-2.34](../workflow/E2-mandanten-schema/US-2.34-kopfzeile-navigation-kontomenue.md) |
+| US-2.35 | Layout-Feinschliff: Mandantenliste, Zuordnungsliste, Überschrift (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Ready | [US-2.35](../workflow/E2-mandanten-schema/US-2.35-layout-feinschliff.md) |
 
 E2 ist in 30 Stories geschnitten (Übersicht, Wellen: [story-schnitt.md](../workflow/E2-mandanten-schema/story-schnitt.md)); E3–E7 werden erst kurz vor ihrem Beginn zerlegt (siehe `docs/workflow/00-masterplan/roadmap.md`).
 
