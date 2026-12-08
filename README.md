@@ -48,6 +48,27 @@ Die Ports sind so gewählt, dass sie 5432, 3306, 55433, 8080 und 5173 nicht bele
 
 ## Start
 
+### Schnellstart mit einem Klick (saubere Umgebung)
+
+Doppelklick auf **`start.cmd`** (oder in PowerShell `scripts\start.ps1`, mit `-Open` öffnet sich zusätzlich der Browser). Das Skript
+
+1. verwirft den bisherigen CheckIt-Stack samt Datenbank (`docker compose down -v`; fremde Container bleiben unberührt),
+2. erzeugt ein **zufälliges Initialpasswort** für `security_admin` und übergibt es nur über die Umgebung des Prozesses (keine Datei, auch nicht `.env`),
+3. baut und startet alles und wartet, bis Datenbank, Backend und Frontend `healthy` sind,
+4. gibt am Ende Adresse, Anmeldename und Passwort aus, ähnlich wie Vite seine URL:
+
+```text
+  CheckIt laeuft.
+
+  Anwendung:    http://127.0.0.1:18081
+  Anmeldename:  security_admin
+  Passwort:     <zufälliger Wert dieses Starts>
+```
+
+Beim ersten Login verlangt die Anwendung einen Passwortwechsel. Alle bisherigen Daten gehen bei jedem Aufruf verloren; für einen Neustart ohne Datenverlust `docker compose down` und `docker compose up -d` verwenden. Fehlt `.env`, legt das Skript sie aus `.env.example` an (nur Dummy-Werte). Ports und Adresse folgen `.env`.
+
+### Start von Hand
+
 Im Repo-Wurzelverzeichnis (nach dem Anlegen der `.env`):
 
 ```powershell
