@@ -1,0 +1,100 @@
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useParams } from 'react-router';
+import { ApiError } from '../../api/client';
+import { assignCategoryType, fetchCategoryTypes, updateCategoryTypeImportance, type CategoryTypesList } from '../../api/categoryTypes';
+import { fetchCheckElementTypes, type CheckElementTypeSummary } from '../../api/checkElementTypes';
+import { ClientNotFound } from '../../components/ClientNotFound';
+import { ErrorNotice } from '../../components/ErrorNotice';
+import { PageHeading } from '../../components/PageHeading';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { ForbiddenPage } from '../auth/ForbiddenPage';
+import { useManagerClient } from '../clients/useManagerClient';
+import { CategoryTypesSection, type CategoryTypesSectionDeps } from './CategoryTypesSection';
+
+type Membership = import('./CategoriesPage').CategoryMembership;
+
+export interface CategoryDetailDeps extends Omit<CategoryTypesSectionDeps, 'clientName' | 'categoryName' | 'assignments' | 'types' | 'typePath' | 'onChanged' | 'onReload'> {
+  client: string;
+  canonicalClient: string;
+  membership: Membership;
+  category: string;
+  load(client: string, category: string): Promise<CategoryTypesList>;
+  loadTypes(client: string): Promise<{ client: { name: string }; checkElementTypes: CheckElementTypeSummary[] }>;
+  onRename(): void;
+  onBack(): void;
+}
+
+export function CategoryDetailPage() {
+  const { routeClient, canonicalClient, membership } = useManagerClient();
+  const { category = '' } = useParams();
+  const navigate = useNavigate();
+  const base = `/my-clients/${encodeURIComponent(canonicalClient)}/categories`;
+  return <CategoryDetail deps={{ client: routeClient, canonicalClient, membership, category,
+    load: fetchCategoryTypes, loadTypes: fetchCheckElementTypes, assign: assignCategoryType, updateImportance: updateCategoryTypeImportance,
+    onRename: () => navigate(`${base}/${encodeURIComponent(category)}/rename`), onBack: () => navigate(base) }} />;
+}
+
+export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
+  const { t } = useTranslation();
+  const { client, canonicalClient, membership, category } = deps;
+  const [detail, setDetail] = useState<CategoryTypesList>();
+  const [types, setTypes] = useState<CheckElementTypeSummary[]>([]);
+  const [clientName, setClientName] = useState(canonicalClient);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const [clientNotFound, setClientNotFound] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadRef = useRef(deps.load);
+  const loadTypesRef = useRef(deps.loadTypes);
+  loadRef.current = deps.load;
+  loadTypesRef.current = deps.loadTypes;
+  useDocumentTitle('categories.detailDocumentTitle', { category: detail?.category.name ?? category, client: clientName });
+
+  useEffect(() => {
+    if (membership !== 'manager') return;
+    let active = true;
+    setLoading(true); setFailed(false); setNotFound(false); setClientNotFound(false); setDetail(undefined);
+    void Promise.all([loadRef.current(canonicalClient || client, category), loadTypesRef.current(canonicalClient || client)])
+      .then(([result, typeList]) => {
+        if (!active) return;
+        setDetail({ ...result, checkElementTypes: [...result.checkElementTypes].sort(compareType) });
+        setTypes([...typeList.checkElementTypes].sort(compareType));
+        setClientName(result.client.name);
+      }).catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 404 && error.code === 'CATEGORY_NOT_FOUND') setNotFound(true);
+        else if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setClientNotFound(true);
+        else setFailed(true);
+      }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [canonicalClient, category, client, membership, reloadKey]);
+
+  const reload = () => setReloadKey((key) => key + 1);
+  if (membership === 'forbidden') return <ForbiddenPage />;
+  if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
+  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('categories.notFound')}</PageHeading><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/categories`}>{t('categories.detailBackToList')}</Link></section>;
+  if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('categories.detailHeading', { category })}</PageHeading><ErrorNotice code="GENERIC" /></section>;
+  if (membership !== 'manager') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
+
+  const categoryName = detail?.category.name ?? category;
+  const listPath = `/my-clients/${encodeURIComponent(canonicalClient)}/categories`;
+  const typePath = `/my-clients/${encodeURIComponent(canonicalClient)}/check-element-types`;
+  const heading = t('categories.detailHeading', { category: categoryName });
+  return <section className="page">
+    {detail && <p className="category-context">{clientName}</p>}
+    <PageHeading focusOnMount focusKey={categoryName}>{heading}</PageHeading>
+    {loading && <p className="status-loading" role="status" aria-live="polite">{t('categories.detail.loading')}</p>}
+    {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={reload}>{t('categories.retry')}</button></div>}
+    {detail && <>
+      <div className="clients-actions"><Link className="button button--secondary users-create-link" to={`${listPath}/${encodeURIComponent(categoryName)}/rename`}>{t('categories.rename')}</Link></div>
+      <CategoryTypesSection deps={{ ...deps, clientName, categoryName, assignments: detail.checkElementTypes, types, onChanged: (assignments) => setDetail((current) => current ? { ...current, checkElementTypes: [...assignments].sort(compareType) } : current), onReload: reload, typePath }} />
+    </>}
+    <Link className="manager-back-link" to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('categories.detailBackToList')}</Link>
+  </section>;
+}
+
+function compareType(a: { name: string }, b: { name: string }): number {
+  return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
+}

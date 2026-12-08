@@ -1,23 +1,73 @@
 import { ApiError } from '../api/client';
 import type { CategorySummary } from '../api/categories';
+import type { CategoryTypeAssignment } from '../api/categoryTypes';
 
 export class FakeCategoryBackend {
   private categories: CategorySummary[];
   private checkElementTypes: { name: string; unit: string | null; version: number }[] = [];
   private unitsUnderTest: { name: string; category: string; version: number }[] = [];
-  private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number } = {};
+  private categoryTypes: CategoryTypeAssignment[] = [];
+  private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
+    categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number } = {};
+  private categoryTypeFailure?: { status: number; code: string; field: string; fieldCode: string };
   delayMs = 0;
 
   constructor(names: string[] = []) {
     this.categories = names.map((name, version) => ({ name, version }));
   }
 
-  setFailures(failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number }): void { this.failures = { ...failures }; }
+  setFailures(failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
+    categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number }): void { this.failures = { ...failures }; }
+  setCategoryTypeFailure(failure?: { status: number; code: string; field: string; fieldCode: string }): void { this.categoryTypeFailure = failure ? { ...failure } : undefined; }
   replace(names: string[]): void { this.categories = names.map((name, version) => ({ name, version })); }
   replaceCheckElementTypes(names: string[], unit: string | null = null): void {
     this.checkElementTypes = names.map((name) => ({ name, unit, version: 0 }));
   }
   replaceUnitsUnderTest(names: string[], category = 'Büro'): void { this.unitsUnderTest = names.map((name) => ({ name, category, version: 0 })); }
+  replaceCategoryTypes(items: CategoryTypeAssignment[]): void { this.categoryTypes = items.map((item) => ({ ...item })); }
+  async listCategoryTypes(client: string, category: string) {
+    await this.wait();
+    if (this.failures.categoryTypes) throw this.error(this.failures.categoryTypes, 'CATEGORY_NOT_FOUND');
+    if (!this.categories.some((item) => item.name === category) && this.categories.length > 0) throw new ApiError(404, 'CATEGORY_NOT_FOUND');
+    return { client: { name: client }, category: { name: category }, checkElementTypes: [...this.categoryTypes].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' })) };
+  }
+  async assignCategoryType(_client: string, _category: string, name: string, importance: number): Promise<CategoryTypeAssignment> {
+    await this.wait();
+    if (this.categoryTypeFailure) {
+      const { status, code, field, fieldCode } = this.categoryTypeFailure;
+      throw new ApiError(status, code, [{ field, code: fieldCode, ...(fieldCode === 'IMPORTANCE_OUT_OF_RANGE' ? { params: { min: 1, max: 10 } } : {}) }]);
+    }
+    const failure = this.failures.assignCategoryType;
+    if (failure === 409) {
+      const type = this.checkElementTypes.find((item) => item.name === name);
+      if (type && !this.categoryTypes.some((item) => item.name === name)) this.categoryTypes.push({ ...type, importance, version: 0 });
+      throw new ApiError(409, 'CATEGORY_TYPE_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_ALREADY_ASSIGNED' }]);
+    }
+    if (failure === 422) {
+      this.checkElementTypes = this.checkElementTypes.filter((item) => item.name !== name);
+      throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_UNKNOWN' }]);
+    }
+    if (failure === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
+    if (!this.checkElementTypes.some((item) => item.name === name)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_UNKNOWN' }]);
+    if (this.categoryTypes.some((item) => item.name === name)) throw new ApiError(409, 'CATEGORY_TYPE_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_ALREADY_ASSIGNED' }]);
+    if (!Number.isInteger(importance) || importance < 1 || importance > 10) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'importance', code: 'IMPORTANCE_OUT_OF_RANGE', params: { min: 1, max: 10 } }]);
+    const type = this.checkElementTypes.find((item) => item.name === name)!;
+    const created = { name, unit: type.unit, importance, version: 0 };
+    this.categoryTypes = [...this.categoryTypes, created];
+    return { ...created };
+  }
+  async updateCategoryTypeImportance(_client: string, _category: string, name: string, importance: number, version: number): Promise<CategoryTypeAssignment> {
+    await this.wait();
+    if (this.failures.updateCategoryType === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
+    const index = this.categoryTypes.findIndex((item) => item.name === name);
+    if (index < 0 || this.failures.updateCategoryType === 404) throw new ApiError(404, 'CATEGORY_TYPE_NOT_FOUND');
+    const current = this.categoryTypes[index];
+    if (this.failures.updateCategoryType === 409 || current.version !== version) throw new ApiError(409, 'VERSION_CONFLICT');
+    if (!Number.isInteger(importance) || importance < 1 || importance > 10) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'importance', code: 'IMPORTANCE_OUT_OF_RANGE', params: { min: 1, max: 10 } }]);
+    const updated = { ...current, importance, version: current.version + 1 };
+    this.categoryTypes[index] = updated;
+    return { ...updated };
+  }
   async listUnitsUnderTest(client: string) {
     await this.wait();
     if (this.failures.list) throw new ApiError(this.failures.list, this.failures.list === 404 ? 'CLIENT_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
@@ -68,7 +118,8 @@ export class FakeCategoryBackend {
   }
   async listCheckElementTypes(client: string) {
     await this.wait();
-    if (this.failures.list) throw new ApiError(this.failures.list, this.failures.list === 404 ? 'CLIENT_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
+    const failure = this.failures.checkTypes ?? this.failures.list;
+    if (failure) throw new ApiError(failure, failure === 404 ? 'CLIENT_NOT_FOUND' : 'SERVICE_UNAVAILABLE');
     return { client: { name: client }, checkElementTypes: [...this.checkElementTypes].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' })) };
   }
   async createCheckElementType(_client: string, rawName: string, rawUnit: string) {
@@ -174,6 +225,10 @@ export class FakeCategoryBackend {
   }
 
   private key(value: string): string { return value.trim().normalize('NFC').toLowerCase(); }
+
+  private error(status: number, notFoundCode: string): ApiError {
+    return new ApiError(status, status === 404 ? notFoundCode : 'SERVICE_UNAVAILABLE');
+  }
 
   private wait(): Promise<void> { return new Promise((resolve) => setTimeout(resolve, this.delayMs)); }
 }

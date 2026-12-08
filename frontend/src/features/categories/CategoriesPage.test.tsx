@@ -51,7 +51,7 @@ describe('CategoriesPage', () => {
     const { container, unmount } = renderPage();
     expect(await screen.findByText('3 Kategorien')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: 'Ähre' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ähre' })).toHaveAttribute('href', '/my-clients/Kanonischer%20Mandant/categories/%C3%84hre');
     expect(screen.getByRole('link', { name: 'Kategorie ‚Ähre‘ umbenennen' })).toHaveAttribute('href', '/my-clients/Kanonischer%20Mandant/categories/%C3%84hre/rename');
     expect(screen.getByRole('cell', { name: 'x'.repeat(100) })).toHaveClass('clients-name');
     expect(container.textContent).not.toMatch(/\b(?:id|version)\b/i);

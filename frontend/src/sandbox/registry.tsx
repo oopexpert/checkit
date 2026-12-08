@@ -3,6 +3,8 @@ import { ApiError } from '../api/client';
 import { CategoryCreate, type CategoryCreateDeps } from '../features/categories/CategoryCreatePage';
 import { Categories, type CategoriesDeps } from '../features/categories/CategoriesPage';
 import { CategoryRename, type CategoryRenameDeps } from '../features/categories/CategoryRenamePage';
+import { CategoryDetail, type CategoryDetailDeps } from '../features/categories/CategoryDetailPage';
+import type { CategoryTypeAssignment } from '../api/categoryTypes';
 import { FakeCategoryBackend } from './fakeCategoryBackend';
 import { CheckElementTypes, type CheckElementTypesDeps } from '../features/check-element-types/CheckElementTypesPage';
 import { CheckElementTypeCreate, type CheckElementTypeCreateDeps } from '../features/check-element-types/CheckElementTypeCreatePage';
@@ -47,6 +49,23 @@ export const categoryRenameScenarios = [
   scenario('not-found', 'Mandant nicht gefunden'),
   scenario('forbidden', 'Prüfer'),
   scenario('server-error', '503', ({ backend }) => backend.setFailures({ rename: 503 })),
+];
+const sampleAssignments: CategoryTypeAssignment[] = [
+  { name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 },
+  { name: 'Sicherheit', unit: 'm²', importance: 8, version: 1 },
+];
+export const categoryDetailScenarios = [
+  scenario('empty', 'Leer', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit', 'Sicherheit'], 'Stück'); }),
+  scenario('two-assignments', 'Zwei Zuordnungen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit', 'Sicherheit', 'Temperatur'], 'Stück'); backend.replaceCategoryTypes(sampleAssignments); }),
+  scenario('no-types', 'Keine Prüfmerkmaltypen im Mandanten', ({ backend }) => backend.replace(['Sanitär'])),
+  scenario('already-assigned', '409 bereits zugeordnet', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.setFailures({ assignCategoryType: 409 }); }),
+  scenario('unknown-type', '422 unbekannter Typ', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.setFailures({ assignCategoryType: 422 }); }),
+  scenario('importance-required', '422 Gewichtung Pflicht', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); }),
+  scenario('importance-range', '422 Gewichtungsbereich', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.setCategoryTypeFailure({ status: 422, code: 'VALIDATION_FAILED', field: 'importance', fieldCode: 'IMPORTANCE_OUT_OF_RANGE' }); }),
+  scenario('version-conflict', 'VERSION_CONFLICT', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setFailures({ updateCategoryType: 409 }); }),
+  scenario('category-not-found', '404 Kategorie', ({ backend }) => { backend.replace(['Sanitär']); backend.setFailures({ categoryTypes: 404 }); }),
+  scenario('assignment-not-found', '404 Zuordnung', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setFailures({ updateCategoryType: 404 }); }),
+  scenario('server-error', '503', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.setFailures({ categoryTypes: 503 }); }),
 ];
 export const checkElementTypeEditScenarios = [
   scenario('standard-edit', 'Standard', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
@@ -109,6 +128,20 @@ export const registry: SandboxEntry[] = [
       onRenamed: (name) => { control.log(`Umbenannt: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/categories`, { renamed: name }); },
       onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <CategoryRename deps={deps} />;
+  } },
+  { id: 'category-detail', title: 'Kategorie', scenarios: categoryDetailScenarios, render: (s, control) => {
+    const category = 'Sanitär';
+    const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'not-found' ? 'not-found' : 'manager';
+    const deps: CategoryDetailDeps = { client: control.client, canonicalClient: control.client, membership, category,
+      load: (client, name) => control.backend.listCategoryTypes(client, s.id === 'category-not-found' ? 'missing' : name),
+      loadTypes: (client) => control.backend.listCheckElementTypes(client).then((result) => {
+        if (s.id === 'server-error') throw new ApiError(503, 'SERVICE_UNAVAILABLE');
+        return result;
+      }),
+      assign: (client, name, type, importance) => control.backend.assignCategoryType(client, name, type, importance),
+      updateImportance: (client, name, type, importance, version) => control.backend.updateCategoryTypeImportance(client, name, type, importance, version),
+      onRename: () => control.go('/rename'), onBack: () => control.go('/categories') };
+    return <CategoryDetail deps={deps} />;
   } },
   { id: 'check-element-types', title: 'Prüfmerkmaltypen', scenarios: checkElementTypeScenarios, render: (s, control) => {
     const backend = control.backend;

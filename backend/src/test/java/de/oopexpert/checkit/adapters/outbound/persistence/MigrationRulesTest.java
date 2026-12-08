@@ -44,7 +44,8 @@ class MigrationRulesTest {
 
         assertEquals(versions.size(), versions.stream().distinct().count());
         assertEquals(List.of("V1__app_metadata.sql", "V2__authority_ref.sql", "V4__client.sql",
-                "V5__assignment_log.sql", "V6__category.sql", "V7__check_element_type.sql", "V8__unit_under_test.sql"), migrationFileNames());
+                "V5__assignment_log.sql", "V6__category.sql", "V7__check_element_type.sql", "V8__unit_under_test.sql",
+                "V9__categorized_check_element_type.sql"), migrationFileNames());
     }
 
     private static List<String> migrationFileNames() throws IOException {

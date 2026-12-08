@@ -1,0 +1,161 @@
+package de.oopexpert.checkit.adapters.outbound.persistence;
+
+import de.oopexpert.checkit.CategoryTypeRepositoryPort;
+import de.oopexpert.checkit.DataSourcePort;
+import de.oopexpert.checkit.domain.CategoryTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.CategoryTypeAssignment;
+import de.oopexpert.checkit.domain.CheckElementType;
+import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.FieldError;
+import de.oopexpert.checkit.domain.Importance;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.postgresql.util.PSQLException;
+
+@Injectable(profiles = "prod")
+public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
+    private static final String ASSIGNMENT_SELECT = "SELECT a.id, t.name, t.name_key, t.unit, a.importance, a.version "
+            + "FROM categorized_check_element_type a JOIN check_schema s ON s.id=a.check_schema_id "
+            + "JOIN category c ON c.id=a.category_id AND c.check_schema_id=a.check_schema_id "
+            + "JOIN check_element_type t ON t.id=a.check_element_type_id AND t.check_schema_id=a.check_schema_id ";
+    private final DataSourcePort dataSource;
+
+    public JdbcCategoryTypeRepository(DataSourcePort dataSource) { this.dataSource = dataSource; }
+
+    @Override
+    public List<CategoryTypeAssignment> findAllByCategory(long clientId, long categoryId) {
+        String sql = ASSIGNMENT_SELECT + "WHERE s.client_id=? AND a.category_id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, categoryId);
+            try (var rows = statement.executeQuery()) {
+                List<CategoryTypeAssignment> assignments = new ArrayList<>();
+                while (rows.next()) assignments.add(map(rows));
+                return List.copyOf(assignments);
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public Optional<CategoryTypeAssignment> findByTypeNameKey(long clientId, long categoryId, String typeNameKey) {
+        String sql = ASSIGNMENT_SELECT + "WHERE s.client_id=? AND a.category_id=? AND t.name_key=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, categoryId);
+            statement.setString(3, typeNameKey);
+            try (var row = statement.executeQuery()) {
+                return row.next() ? Optional.of(map(row)) : Optional.empty();
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public CategoryTypeAssignment create(long clientId, long categoryId, CheckElementType type, Importance importance, String actor) {
+        String insert = "INSERT INTO categorized_check_element_type(check_schema_id,category_id,check_element_type_id,importance,created_by,updated_by) "
+                + "SELECT s.id,?,?,?,?,? FROM check_schema s WHERE s.client_id=? RETURNING id";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(insert)) {
+            statement.setLong(1, categoryId);
+            statement.setLong(2, type.id());
+            statement.setInt(3, importance.value());
+            statement.setString(4, actor);
+            statement.setString(5, actor);
+            statement.setLong(6, clientId);
+            long id;
+            try (var row = statement.executeQuery()) {
+                if (!row.next()) throw new NotFoundException("CLIENT_NOT_FOUND");
+                id = row.getLong("id");
+            }
+            return findById(connection, clientId, id);
+        } catch (SQLException failure) {
+            throw mapConstraintFailure(failure);
+        }
+    }
+
+    @Override
+    public CategoryTypeAssignment changeImportance(long clientId, CategoryTypeAssignment current, Importance importance,
+            String actor, long expectedVersion) {
+        String update = "UPDATE categorized_check_element_type a SET importance=?, updated_by=?, updated_at=now(), version=a.version+1 "
+                + "FROM check_schema s WHERE a.check_schema_id=s.id AND s.client_id=? AND a.id=? AND a.version=? RETURNING a.id";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(update)) {
+            statement.setInt(1, importance.value());
+            statement.setString(2, actor);
+            statement.setLong(3, clientId);
+            statement.setLong(4, current.id());
+            statement.setLong(5, expectedVersion);
+            long id;
+            try (var row = statement.executeQuery()) {
+                if (!row.next()) id = -1;
+                else id = row.getLong("id");
+            }
+            if (id >= 0) return findById(connection, clientId, id);
+            if (!exists(connection, clientId, current.id())) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
+            throw new VersionConflictException();
+        } catch (SQLException failure) {
+            throw mapConstraintFailure(failure);
+        }
+    }
+
+    private static CategoryTypeAssignment findById(java.sql.Connection connection, long clientId, long id) throws SQLException {
+        String sql = ASSIGNMENT_SELECT + "WHERE s.client_id=? AND a.id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, id);
+            try (var row = statement.executeQuery()) {
+                if (!row.next()) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
+                return map(row);
+            }
+        }
+    }
+
+    private static boolean exists(java.sql.Connection connection, long clientId, long id) throws SQLException {
+        String sql = "SELECT 1 FROM categorized_check_element_type a JOIN check_schema s ON s.id=a.check_schema_id "
+                + "WHERE s.client_id=? AND a.id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, id);
+            try (var row = statement.executeQuery()) { return row.next(); }
+        }
+    }
+
+    private static CategoryTypeAssignment map(java.sql.ResultSet row) throws SQLException {
+        return new CategoryTypeAssignment(row.getLong("id"),
+                CheckElementTypeName.rehydrate(row.getString("name"), row.getString("name_key")), row.getString("unit"),
+                Importance.rehydrate(row.getInt("importance")), row.getLong("version"));
+    }
+
+    private static RuntimeException mapConstraintFailure(SQLException failure) {
+        if ("23505".equals(failure.getSQLState())) return new CategoryTypeAlreadyExistsException();
+        if ("23514".equals(failure.getSQLState())) return importanceOutOfRange();
+        if ("23503".equals(failure.getSQLState())) {
+            String constraint = failure instanceof PSQLException postgres && postgres.getServerErrorMessage() != null
+                    ? postgres.getServerErrorMessage().getConstraint() : null;
+            if ("fk_cct_type_schema".equals(constraint)) return unknownType();
+            if ("fk_cct_category_schema".equals(constraint)) return new NotFoundException("CATEGORY_NOT_FOUND");
+        }
+        return persistenceFailure(failure);
+    }
+
+    private static ValidationException importanceOutOfRange() {
+        return new ValidationException(List.of(new FieldError("importance", "IMPORTANCE_OUT_OF_RANGE", Map.of("min", Importance.MIN,
+                "max", Importance.MAX))));
+    }
+
+    private static ValidationException unknownType() {
+        return new ValidationException(List.of(new FieldError("checkElementType", "CHECK_ELEMENT_TYPE_UNKNOWN")));
+    }
+
+    private static RuntimeException persistenceFailure(SQLException failure) {
+        return new IllegalStateException("Category type persistence failed", failure);
+    }
+}

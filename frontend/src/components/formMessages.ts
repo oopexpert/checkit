@@ -16,6 +16,13 @@ export const categoryFieldErrorOverrides: Record<string, string> = {
   NAME_TAKEN: 'categories.errors.nameTaken',
   NAME_INVALID: 'categories.errors.nameInvalid',
 };
+export const categoryTypeFieldErrorOverrides: Record<string, string> = {
+  CHECK_ELEMENT_TYPE_REQUIRED: 'categories.types.errors.typeRequired',
+  CHECK_ELEMENT_TYPE_UNKNOWN: 'categories.types.errors.typeUnknown',
+  CHECK_ELEMENT_TYPE_ALREADY_ASSIGNED: 'categories.types.errors.typeAssigned',
+  IMPORTANCE_REQUIRED: 'categories.types.errors.importanceRequired',
+  IMPORTANCE_OUT_OF_RANGE: 'categories.types.errors.importanceRange',
+};
 export const checkElementTypeFieldErrorOverrides: Record<string, string> = {
   NAME_TAKEN: 'checkElementTypes.errors.nameTaken',
   NAME_INVALID: 'checkElementTypes.errors.nameInvalid',
@@ -37,6 +44,8 @@ const apiMessageKeys: Record<string, string> = {
   UNIT_UNDER_TEST_ALREADY_EXISTS: 'unitsUnderTest.errors.nameTaken',
   CLIENT_NOT_FOUND: 'clients.notFound',
   CATEGORY_NOT_FOUND: 'categories.notFound',
+  CATEGORY_TYPE_NOT_FOUND: 'categories.types.assignmentNotFound',
+  CATEGORY_TYPE_ALREADY_EXISTS: 'categories.types.errors.generic',
   CHECK_ELEMENT_TYPE_NOT_FOUND: 'checkElementTypes.notFound',
   UNIT_UNDER_TEST_NOT_FOUND: 'unitsUnderTest.notFound',
   VERSION_CONFLICT: 'clients.versionConflict',

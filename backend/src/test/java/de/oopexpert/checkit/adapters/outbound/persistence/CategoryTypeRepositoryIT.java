@@ -1,0 +1,221 @@
+package de.oopexpert.checkit.adapters.outbound.persistence;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.oopexpert.checkit.CategoryTypeRepositoryPort;
+import de.oopexpert.checkit.DataSourcePort;
+import de.oopexpert.checkit.domain.CategoryName;
+import de.oopexpert.checkit.domain.CategoryTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.CheckElementType;
+import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.ClientName;
+import de.oopexpert.checkit.domain.FieldError;
+import de.oopexpert.checkit.domain.Importance;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.support.SharedPostgres;
+import de.oopexpert.checkit.support.TestDatabase;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/** PostgreSQL uniquely verifies coupled schema foreign keys, RESTRICT deletes and atomic optimistic updates. */
+@Tag("integration")
+class CategoryTypeRepositoryIT {
+    private static TestDatabase database;
+    private static com.zaxxer.hikari.HikariDataSource pool;
+    private static CategoryTypeRepositoryPort repository;
+
+    @BeforeAll
+    static void startDatabase() {
+        database = SharedPostgres.newDatabase();
+        var config = new com.zaxxer.hikari.HikariConfig();
+        config.setJdbcUrl(database.jdbcUrl());
+        config.setUsername(database.user());
+        config.setPassword(database.password());
+        config.setMaximumPoolSize(6);
+        pool = new com.zaxxer.hikari.HikariDataSource(config);
+        Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
+        repository = new JdbcCategoryTypeRepository(source());
+    }
+
+    @AfterAll
+    static void closeDatabase() {
+        if (pool != null) pool.close();
+    }
+
+    @Test
+    void constraintsMapToDomainErrors() throws SQLException {
+        long client = client("constraints");
+        var category = category(client, "Constraint Category");
+        var type = type(client, "Constraint Type");
+        repository.create(client, category.id(), type, Importance.rehydrate(5), "constraint_actor");
+
+        assertThrows(CategoryTypeAlreadyExistsException.class,
+                () -> repository.create(client, category.id(), type, Importance.rehydrate(6), "duplicate_actor"));
+        ValidationException invalidImportance = assertThrows(ValidationException.class,
+                () -> repository.create(client, category.id(), type(client, "Out Of Range"), Importance.rehydrate(11), "range_actor"));
+        assertEquals("VALIDATION_FAILED", invalidImportance.code());
+        assertEquals(new FieldError("importance", "IMPORTANCE_OUT_OF_RANGE", java.util.Map.of("min", 1, "max", 10)),
+                invalidImportance.fieldErrors().getFirst());
+        assertEquals("23514", sqlState(() -> insertInvalidImportance(client, category.id(), type(client, "Direct Invalid"))));
+    }
+
+    @Test
+    void foreignSchemaReferencesMapToDomainErrors() throws SQLException {
+        long first = client("foreign-first");
+        long second = client("foreign-second");
+        var firstCategory = category(first, "First Category");
+        var secondCategory = category(second, "Second Category");
+        var firstType = type(first, "First Type");
+        var secondType = type(second, "Second Type");
+
+        NotFoundException foreignCategory = assertThrows(NotFoundException.class,
+                () -> repository.create(first, secondCategory.id(), firstType, Importance.rehydrate(2), "foreign_actor"));
+        assertEquals("CATEGORY_NOT_FOUND", foreignCategory.code());
+        ValidationException foreignType = assertThrows(ValidationException.class,
+                () -> repository.create(first, firstCategory.id(), secondType, Importance.rehydrate(2), "foreign_actor"));
+        assertEquals("CHECK_ELEMENT_TYPE_UNKNOWN", foreignType.fieldErrors().getFirst().code());
+
+        repository.create(first, firstCategory.id(), firstType, Importance.rehydrate(2), "delete_actor");
+        // ON DELETE RESTRICT meldet PostgreSQL als restrict_violation (23001), nicht als 23503 (NO ACTION).
+        assertEquals("23001", sqlState(() -> deleteCategory(firstCategory.id())));
+        assertEquals("23001", sqlState(() -> deleteType(firstType.id())));
+    }
+
+    @Test
+    void versionedUpdateIsAtomicAndClientScoped() throws Exception {
+        long client = client("update-race");
+        long foreignClient = client("update-foreign");
+        var category = category(client, "Race Category");
+        var type = type(client, "Race Type");
+        var foreignCategory = category(foreignClient, "Foreign Category");
+        var foreignType = type(foreignClient, "Foreign Type");
+        var assignment = repository.create(client, category.id(), type, Importance.rehydrate(3), "create_actor");
+
+        AtomicInteger updated = new AtomicInteger();
+        AtomicInteger conflicts = new AtomicInteger();
+        CountDownLatch start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> tryChange(client, assignment, 4, "race_one", start, updated, conflicts));
+            var two = executor.submit(() -> tryChange(client, assignment, 5, "race_two", start, updated, conflicts));
+            start.countDown();
+            one.get();
+            two.get();
+        }
+        assertEquals(1, updated.get());
+        assertEquals(1, conflicts.get());
+        assertTrue(repository.findAllByCategory(foreignClient, category.id()).isEmpty());
+        assertTrue(repository.findByTypeNameKey(foreignClient, category.id(), type.name().key()).isEmpty());
+        var current = repository.findByTypeNameKey(client, category.id(), type.name().key()).orElseThrow();
+        int importanceBefore;
+        String updatedByBefore;
+        long versionBefore;
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT importance,updated_by,version FROM categorized_check_element_type WHERE id=?")) {
+            statement.setLong(1, current.id());
+            try (var row = statement.executeQuery()) {
+                assertTrue(row.next());
+                importanceBefore = row.getInt("importance");
+                updatedByBefore = row.getString("updated_by");
+                versionBefore = row.getLong("version");
+            }
+        }
+        NotFoundException foreignUpdate = assertThrows(NotFoundException.class,
+                () -> repository.changeImportance(foreignClient, current, Importance.rehydrate(8), "foreign_actor", current.version()));
+        assertEquals("CATEGORY_TYPE_NOT_FOUND", foreignUpdate.code());
+        assertTrue(repository.findAllByCategory(foreignClient, foreignCategory.id()).isEmpty());
+        assertTrue(repository.findByTypeNameKey(foreignClient, foreignCategory.id(), foreignType.name().key()).isEmpty());
+
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT importance,updated_by,version FROM categorized_check_element_type WHERE id=?")) {
+            statement.setLong(1, current.id());
+            try (var row = statement.executeQuery()) {
+                assertTrue(row.next());
+                assertEquals(importanceBefore, row.getInt("importance"));
+                assertEquals(updatedByBefore, row.getString("updated_by"));
+                assertEquals(versionBefore, row.getLong("version"));
+            }
+        }
+    }
+
+    private static DataSourcePort source() {
+        return new DataSourcePort() {
+            @Override public javax.sql.DataSource dataSource() { return pool; }
+        };
+    }
+
+    private static long client(String prefix) {
+        String unique = prefix + "-" + UUID.randomUUID();
+        return new JdbcClientRepository(source()).create(unique, ClientName.lookupKey(unique), "category_type_it").id();
+    }
+
+    private static de.oopexpert.checkit.domain.Category category(long clientId, String name) {
+        return new JdbcCategoryRepository(source()).create(clientId, CategoryName.from(name), "category_type_it");
+    }
+
+    private static CheckElementType type(long clientId, String name) {
+        return new JdbcCheckElementTypeRepository(source()).create(clientId, CheckElementTypeName.from(name), "m²", "category_type_it");
+    }
+
+    private static void insertInvalidImportance(long clientId, long categoryId, CheckElementType type) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("INSERT INTO categorized_check_element_type(check_schema_id,category_id,check_element_type_id,importance,created_by,updated_by) "
+                        + "SELECT id,?,?,11,'actor','actor' FROM check_schema WHERE client_id=?")) {
+            statement.setLong(1, categoryId);
+            statement.setLong(2, type.id());
+            statement.setLong(3, clientId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void deleteCategory(long categoryId) throws SQLException {
+        executeDelete("DELETE FROM category WHERE id=?", categoryId);
+    }
+
+    private static void deleteType(long typeId) throws SQLException {
+        executeDelete("DELETE FROM check_element_type WHERE id=?", typeId);
+    }
+
+    private static void executeDelete(String sql, long id) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, id);
+            statement.executeUpdate();
+        }
+    }
+
+    private static String sqlState(SqlAction action) throws SQLException {
+        return assertThrows(SQLException.class, action::run).getSQLState();
+    }
+
+    private static void tryChange(long clientId, de.oopexpert.checkit.domain.CategoryTypeAssignment assignment, int value,
+            String actor, CountDownLatch start, AtomicInteger updated, AtomicInteger conflicts) {
+        try {
+            start.await();
+            repository.changeImportance(clientId, assignment, Importance.rehydrate(value), actor, assignment.version());
+            updated.incrementAndGet();
+        } catch (VersionConflictException conflict) {
+            conflicts.incrementAndGet();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(interrupted);
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlAction { void run() throws SQLException; }
+}

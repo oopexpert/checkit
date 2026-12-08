@@ -1172,6 +1172,83 @@ try {
     await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && !document.querySelector('dialog[open]')`, 'Liste nach Abbrechen')
     return 'Namenskonflikt zeigt Feldfehler und Eingabe; Abbrechen mit Rückfrage'
   })
+  const categoryDetailName = categoryName.toUpperCase()
+  const categoryDetailPath = `${categoriesPath}/${encodeURIComponent(categoryDetailName)}`
+  await step('US-2.23 Kategorie über Namenslink öffnen -> h1, Titel und Zuordnungsformular', async () => {
+    await navigateDirect(`${baseUrl}${checkElementTypesPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && !!document.querySelector('table')`, 'Prüfmerkmaltypen für Kategoriezuordnung')
+    const typeExists = await evaluate(`[...document.querySelectorAll('tbody tr')].some((row) => row.innerText.toLowerCase().includes(${JSON.stringify(checkElementTypeName.toLowerCase())}))`)
+    if (!typeExists) {
+      await navigateDirect(`${baseUrl}${checkElementTypeCreatePath}`)
+      await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypeCreatePath)} && !!document.querySelector('#check-element-type-name')`, 'Formular zum Anlegen des fehlenden Typs')
+      await fill('#check-element-type-name', checkElementTypeName)
+      await fill('#check-element-type-unit', 'Stück')
+      await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp für Kategorie anlegen')
+      await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.innerText.includes(${JSON.stringify(checkElementTypeName)}))`, 'Fehlender Prüfmerkmaltyp angelegt')
+    }
+    await navigateDirect(`${baseUrl}${categoriesPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !![...document.querySelectorAll('tbody a')].find((link) => link.textContent.trim() === ${JSON.stringify(categoryDetailName)})`, 'Kategoriename als Detail-Link')
+    await click(`[...document.querySelectorAll('tbody a')].find((link) => link.textContent.trim() === ${JSON.stringify(categoryDetailName)})`, 'Kategorie öffnen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoryDetailPath)} && !!document.querySelector('[role=combobox]') && !!document.querySelector('#category-type-importance')`, 'Kategorie-Detail und Zuordnungsformular')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Kategorie-h1')
+    await require(await evaluate(`document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(`Kategorie ‚${categoryDetailName}‘`)}`), 'Detailseitenüberschrift weicht ab')
+    await require(await evaluate(`document.title === ${JSON.stringify(`Kategorie ${categoryDetailName} – ${managerClientName} – CheckIt`)}`), 'Dokumenttitel nennt Kategorie und Mandant nicht')
+    return await pageState()
+  })
+  await step('US-2.23 Typ zuordnen -> Neu-Marker, Zähler und Auswahlfokus', async () => {
+    const typeInput = '[role=combobox]'
+    await fill(typeInput, checkElementTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${checkElementTypeName} (`)}))`, 'Prüfmerkmaltyp mit aktueller Einheit in Auswahl')
+    await pressKey('ArrowDown', 'ArrowDown', 40)
+    await pressKey('Enter', 'Enter', 13)
+    await fill('#category-type-importance', '5')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp zuordnen')
+    await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.innerText.includes(${JSON.stringify(checkElementTypeName)}) && item.innerText.includes('Neu zugeordnet'))`, 'Neu zugeordneter Prüfmerkmaltyp')
+    await waitExpression(`document.activeElement === document.querySelector('[role=combobox]')`, 'Fokus nach Zuordnung im Auswahlfeld')
+    await require(await evaluate(`document.querySelector('.category-types h2')?.textContent.trim() === 'Prüfmerkmaltypen (1)'`), 'Zuordnungszähler ist nicht 1')
+    await require(await evaluate(`document.querySelector('[role=combobox]').value === '' && document.querySelector('#category-type-importance').value === ''`), 'Zuordnungsformular wurde nicht geleert')
+    return 'Neu zugeordnet; 1 Prüfmerkmaltyp; Auswahlfeld fokussiert'
+  })
+  await step('US-2.23 Gewichtung ändern -> Zahl gespeichert und Fokus zum Auslöser', async () => {
+    const trigger = `button[aria-label=${JSON.stringify(`Gewichtung von ‚${checkElementTypeName}‘ ändern`)}]`
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Gewichtung ändern')
+    await waitExpression(`!!document.querySelector('.category-types__edit input[type=number]')`, 'Inline-Gewichtungsfeld')
+    await waitExpression(`document.activeElement === document.querySelector('.category-types__edit input[type=number]')`, 'Fokus im Zahlenfeld')
+    await fill('.category-types__edit input[type=number]', '7')
+    await clickText('.category-types__edit button', 'Gewichtung speichern')
+    await waitExpression(`document.activeElement === document.querySelector(${JSON.stringify(trigger)})`, 'Fokus zurück auf Gewichtungsauslöser')
+    await require(await evaluate(`[...document.querySelectorAll('.category-types__list li')].some((item) => item.innerText.includes(${JSON.stringify(checkElementTypeName)}) && item.innerText.includes('Gewichtung 7'))`), 'Neue Gewichtung wird nicht angezeigt')
+    return 'Gewichtung 7; Auslöser fokussiert'
+  })
+  await step('US-2.23 Gewichtung 11 und leer -> Feldfehler mit Eingabe und Fokus', async () => {
+    const trigger = `button[aria-label=${JSON.stringify(`Gewichtung von ‚${checkElementTypeName}‘ ändern`)}]`
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Gewichtung erneut ändern')
+    await waitExpression(`!!document.querySelector('.category-types__edit input[type=number]')`, 'Zahlenfeld für Gewichtungsfehler')
+    const input = '.category-types__edit input[type=number]'
+    await fill(input, '11')
+    await clickText('.category-types__edit button', 'Gewichtung speichern')
+    await waitExpression(`document.querySelector('.category-types__edit .field-error')?.textContent.trim() === 'Die Gewichtung muss eine ganze Zahl von 1 bis 10 sein.'`, 'Bereichsfehler an der Gewichtung')
+    await require(await evaluate(`document.activeElement === document.querySelector(${JSON.stringify(input)}) && document.querySelector(${JSON.stringify(input)}).value === '11'`), 'Fokus oder Eingabe bei Gewichtung 11 verloren')
+    await fill(input, '')
+    await clickText('.category-types__edit button', 'Gewichtung speichern')
+    await waitExpression(`document.querySelector('.category-types__edit .field-error')?.textContent.trim() === 'Geben Sie eine Gewichtung an.'`, 'Pflichtfehler an der Gewichtung')
+    await require(await evaluate(`document.activeElement === document.querySelector(${JSON.stringify(input)}) && document.querySelector(${JSON.stringify(input)}).value === ''`), 'Fokus oder leere Eingabe verloren')
+    await clickText('.category-types__edit button', 'Abbrechen')
+    await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)})`, 'Gewichtungszeile nach Abbrechen')
+    return 'Gewichtung 11 und leer zeigen exakten Feldfehler; Feldfokus und Eingabe bleiben'
+  })
+  await step('US-2.23 Detailseite bei 320 px und Rückweg zur Kategorienliste', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await navigateDirect(`${baseUrl}${categoryDetailPath}`)
+      await waitExpression(`location.pathname === ${JSON.stringify(categoryDetailPath)} && !!document.querySelector('.category-types')`, 'Kategorie-Detail bei 320 px')
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Kategorie-Detail: horizontaler Seitenscroll ${JSON.stringify(widths)}`)
+    } finally { await restoreWindowViewport() }
+    await clickText('a', 'Zurück zu den Kategorien')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !!document.querySelector('table')`, 'Kategorienliste als Rückweg')
+    return '320 px ohne horizontalen Seitenscroll; Kategorienliste erreichbar'
+  })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {

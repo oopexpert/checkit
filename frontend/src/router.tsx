@@ -22,6 +22,7 @@ import { InspectorsPage } from './features/assignments/InspectorsPage';
 import { CategoriesPage } from './features/categories/CategoriesPage';
 import { CategoryCreatePage } from './features/categories/CategoryCreatePage';
 import { CategoryRenamePage } from './features/categories/CategoryRenamePage';
+import { CategoryDetailPage } from './features/categories/CategoryDetailPage';
 import { CheckElementTypesPage } from './features/check-element-types/CheckElementTypesPage';
 import { CheckElementTypeCreatePage } from './features/check-element-types/CheckElementTypeCreatePage';
 import { CheckElementTypeEditPage } from './features/check-element-types/CheckElementTypeEditPage';
@@ -84,6 +85,7 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
         { path: 'my-clients/:client/inspectors', element: <InspectorsPage /> },
         { path: 'my-clients/:client/categories', element: <CategoriesPage /> },
         { path: 'my-clients/:client/categories/new', element: <CategoryCreatePage /> },
+        { path: 'my-clients/:client/categories/:category', element: <CategoryDetailPage /> },
         { path: 'my-clients/:client/check-element-types', element: <CheckElementTypesPage /> },
         { path: 'my-clients/:client/check-element-types/new', element: <CheckElementTypeCreatePage /> },
         { path: 'my-clients/:client/check-element-types/:type/edit', element: <CheckElementTypeEditPage /> },

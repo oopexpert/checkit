@@ -48,4 +48,12 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(unused).toEqual([]);
     expect(code).toContain('`status.state.${');
   });
+
+  it('enthaelt die verbindlichen Texte zur Kategorienzuordnung', () => {
+    expect(de.categories.types.importanceHint).toBe('Ganze Zahl von 1 bis 10. Je höher, desto stärker zählt der Typ in der Auswertung.');
+    expect(de.categories.types.errors.typeAssigned).toBe('‚{{type}}‘ ist der Kategorie ‚{{category}}‘ bereits zugeordnet. Ändern Sie dort die Gewichtung.');
+    expect(de.categories.types.empty).toBe('Dieser Kategorie ist noch kein Prüfmerkmaltyp zugeordnet.');
+    expect(de.categories.notFound).toBe('Diese Kategorie existiert nicht mehr.');
+    expect(de.categories.types.assignmentNotFound).toBe('Diese Zuordnung existiert nicht mehr.');
+  });
 });

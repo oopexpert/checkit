@@ -112,7 +112,7 @@ export function Categories({ deps }: { deps: CategoriesDeps }) {
               const isNew = name === markerName;
               const renamePath = `/my-clients/${encodeURIComponent(canonicalClient)}/categories/${encodeURIComponent(name)}/rename`;
               return <tr key={name}><td ref={isNew ? newCell : undefined} className="clients-name" tabIndex={isNew ? -1 : undefined}
-                aria-label={isNew ? `${name} ${t(deps.markerKind === 'renamed' ? 'categories.renamed' : 'categories.newlyCreated')}` : undefined}>{name}{isNew && <span className="users-new"> {t(deps.markerKind === 'renamed' ? 'categories.renamed' : 'categories.newlyCreated')}</span>}</td>
+                aria-label={isNew ? `${name} ${t(deps.markerKind === 'renamed' ? 'categories.renamed' : 'categories.newlyCreated')}` : undefined}><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/categories/${encodeURIComponent(name)}`} onClick={() => setMarkerName(undefined)}>{name}</Link>{isNew && <span className="users-new"> {t(deps.markerKind === 'renamed' ? 'categories.renamed' : 'categories.newlyCreated')}</span>}</td>
                 <td><Link to={renamePath} aria-label={t('categories.renameAccessName', { name })}>{t('categories.rename')}</Link></td></tr>;
             })}</tbody>
           </table>

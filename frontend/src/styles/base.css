@@ -137,6 +137,14 @@ body {
 .category-context { margin: 0 0 var(--space-2); color: var(--color-text-muted); }
 .categories-results { min-height: calc(var(--row-height) * 2); }
 .categories-table { min-width: 0; }
+.category-types { display: grid; gap: var(--space-4); }
+.category-types h2 { margin: 0; font-size: var(--font-size-body); font-weight: var(--font-weight-action); }
+.category-types__form { margin-block-end: var(--space-2); }
+.category-types__list { display: grid; gap: var(--space-2); }
+.category-types__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2) var(--space-3); }
+.category-types__importance { color: var(--color-text-muted); }
+.category-types__edit { grid-column: 1 / -1; display: grid; gap: var(--space-3); }
+.category-types__new { border-inline-start: var(--focus-ring-width) solid var(--color-status-ok); }
 .check-element-types-table { min-width: 20rem; }
 .check-element-types-table th:first-child, .check-element-types-table td:first-child { width: auto; }
 .check-element-types-table th:nth-child(2), .check-element-types-table td:nth-child(2) { min-width: 5rem; }
