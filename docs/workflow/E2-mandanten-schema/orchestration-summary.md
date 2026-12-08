@@ -296,6 +296,12 @@ Gemessene Auftragszeiten (alle mit `Get-Date`, ab jetzt Regel):
 - **Orchestrator-Prüfung (Ist-Stand per Lauf):** Rauchtest 124/124 gegen frischen Stack (122 s), Exit-Code 2 ohne Startpasswort gemessen, Startpasswort in keiner der 12 Ausgabedateien; Backend und Frontend unverändert (nur Skript und Doku), daher keine Suite-Läufe. Keine Reste (Container `checkitprobe*`, Volume, Images, Kopie entfernt; Hauptstack mit `docker compose down` gestoppt, Volume `checkit_db-data` bleibt).
 - **Stand:** **29 von 29 aktiven E2-Stories fertig.** Offen: Etappenende (Reflexion `AGENTS.md`, Prozess-Retrospektive E2) und die Abnahme der E2-Demo durch den Auftraggeber.
 
+## Etappenende E2 (2026-12-08)
+
+- **Reflexion `AGENTS.md` (Skill `session-reflection-agents-md`):** Der Absatz „Lehren E2“ mit fünf Punkten (Gegenprobe-Güte, Kaskaden und Rechte-Belege, Entwicklerbericht mit Browserbeleg, Rauchtest-Skript, Edit-Tool und Kodierung) wurde in `AGENTS.md` aufgenommen, jeweils mit Beleg aus den Wellen 17 bis 22. Verworfen: Einzelheiten zu `23001`/`23503` (stehen in `design.md` und im Code), Verschärfung der Abbruchregel (kein Gewinn in US-2.30), Wellenbeschreibungen.
+- **Prozess-Retrospektive (Skill `process-retrospective`):** [R3-retrospektive-e2/retrospektive.md](../R3-retrospektive-e2/retrospektive.md) mit 11 gemessenen Befunden, 6 projektspezifischen Ergebnissen (P1 umgesetzt, P2 bis P6 offen) und 6 projektübergreifenden Vorschlägen (X1 bis X6, nicht in `agent-setup` übertragen; nur auf Anweisung des Auftraggebers).
+- **Offen für den Auftraggeber:** Abnahme der E2-Demo (README „Demo: Mandanten und Schema (Etappe E2)“, Handdurchlauf), die Fragen F1, F2, Hilfetext Gewichtung und „Prüfobjekt verschieben“, Entscheidung zur Übertragung X1 bis X6 ins Setup, danach Detailplanung E3.
+
 ## Wiederaufnahme (Stand 2026-12-08, Ende der Session auf Wunsch des Auftraggebers: Kontextwechsel; Historie, aktueller Stand siehe Welle 22)
 
 - **Stand:** Alles committet bis US-2.29 (siehe `git log`), nichts uncommittet, kein Container (ausser dem fremden `aitest-db-1`), kein Dauerprozess. **28 von 29 aktiven E2-Stories fertig.** Offen: **US-2.30** (Rauchtest-Abschnitte zur Demo-Reise zusammenführen, Lücken schließen, README-Demo-Anleitung, Gegenproben (a) Dialog schließt bei Blockade, (b) Mandantengrenze entfernt), danach **Etappenende**: Reflexion `AGENTS.md` (Skill `session-reflection-agents-md`) und Prozess-Retrospektive (Skill `process-retrospective`), Ergebnis hier vermerken.
