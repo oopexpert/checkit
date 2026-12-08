@@ -67,6 +67,11 @@ export const categoryDetailScenarios = [
   scenario('category-not-found', '404 Kategorie', ({ backend }) => { backend.replace(['Sanitär']); backend.setFailures({ categoryTypes: 404 }); }),
   scenario('assignment-not-found', '404 Zuordnung', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setFailures({ updateCategoryType: 404 }); }),
   scenario('server-error', '503', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.setFailures({ categoryTypes: 503 }); }),
+  scenario('remove-dialog', 'Entfernungsdialog', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); }),
+  scenario('remove-block-two', 'Blockade mit zwei Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveConflict(['WC', 'Waschbecken']); }),
+  scenario('remove-block-many', 'Blockade mit zwölf Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12); }),
+  scenario('remove-not-found', '404 Zuordnung beim Entfernen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveFailure(404); }),
+  scenario('remove-server-error', '503 beim Entfernen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveFailure(503); }),
 ];
 export const checkElementTypeEditScenarios = [
   scenario('standard-edit', 'Standard', ({ backend }) => backend.replaceCheckElementTypes(['Fenster'], 'Stück')),
@@ -161,6 +166,7 @@ export const registry: SandboxEntry[] = [
       }),
       assign: (client, name, type, importance) => control.backend.assignCategoryType(client, name, type, importance),
       updateImportance: (client, name, type, importance, version) => control.backend.updateCategoryTypeImportance(client, name, type, importance, version),
+      remove: (client, name, type) => control.backend.deleteCategoryType(client, name, type),
       onRename: () => control.go('/rename'), onBack: () => control.go('/categories') };
     return <CategoryDetail deps={deps} />;
   } },

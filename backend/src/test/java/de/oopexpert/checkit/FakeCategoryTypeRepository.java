@@ -5,6 +5,7 @@ import de.oopexpert.checkit.domain.CategoryTypeAssignment;
 import de.oopexpert.checkit.domain.CheckElementType;
 import de.oopexpert.checkit.domain.Importance;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
@@ -20,6 +21,8 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
     private long nextId = 1;
     private RuntimeException nextFailure;
     private String actor;
+    private final Map<String, List<String>> blockers = new HashMap<>();
+    private boolean releaseAfterNextDelete;
 
     public void reset() {
         assignments.clear();
@@ -27,11 +30,20 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
         nextId = 1;
         nextFailure = null;
         actor = null;
+        blockers.clear();
+        releaseAfterNextDelete = false;
     }
 
     public void failNext(RuntimeException failure) { nextFailure = failure; }
     public String lastActor() { return actor; }
     public List<String> calls() { return List.copyOf(calls); }
+    public void resetCalls() { calls.clear(); }
+
+    public void blockAssignment(long clientId, long assignmentId, List<String> names) {
+        blockers.put(blockKey(clientId, assignmentId), List.copyOf(names));
+    }
+
+    public void releaseBlockersAfterNextDelete() { releaseAfterNextDelete = true; }
 
     public void changeBetweenRequests(long clientId, long categoryId, String typeName) {
         List<CategoryTypeAssignment> scoped = assignments.getOrDefault(clientId, Map.of()).getOrDefault(categoryId, List.of());
@@ -91,6 +103,30 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
         return updated;
     }
 
+    @Override
+    public void delete(long clientId, long assignmentId) {
+        calls.add("delete");
+        failIfRequested();
+        List<CategoryTypeAssignment> scoped = findById(clientId, assignmentId);
+        if (scoped == null) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
+        String key = blockKey(clientId, assignmentId);
+        if (blockers.containsKey(key)) {
+            if (releaseAfterNextDelete) {
+                blockers.remove(key);
+                releaseAfterNextDelete = false;
+            }
+            throw new ReferenceRestrictedException();
+        }
+        scoped.removeIf(item -> item.id() == assignmentId);
+    }
+
+    @Override
+    public List<String> findUnitNamesUsing(long clientId, long assignmentId) {
+        calls.add("findUnitNamesUsing");
+        failIfRequested();
+        return blockers.getOrDefault(blockKey(clientId, assignmentId), List.of());
+    }
+
     private List<CategoryTypeAssignment> findAllWithoutRecording(long clientId, long categoryId) {
         return assignments.getOrDefault(clientId, Map.of()).getOrDefault(categoryId, List.of());
     }
@@ -116,4 +152,6 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
         nextFailure = null;
         throw failure;
     }
+
+    private static String blockKey(long clientId, long assignmentId) { return clientId + ":" + assignmentId; }
 }

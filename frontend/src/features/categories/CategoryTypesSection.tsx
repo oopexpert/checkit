@@ -5,6 +5,8 @@ import { ApiError } from '../../api/client';
 import type { CategoryTypeAssignment } from '../../api/categoryTypes';
 import type { CheckElementTypeSummary } from '../../api/checkElementTypes';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ReferenceConflictNotice } from '../../components/ReferenceConflictNotice';
 import { FilterCombobox } from '../../components/UserCombobox';
 import { FormField } from '../../components/FormField';
 import { categoryTypeFieldErrorOverrides, fieldErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
@@ -24,6 +26,7 @@ export interface CategoryTypesSectionDeps {
   loadTypes(client: string): Promise<{ client: { name: string }; checkElementTypes: CheckElementTypeSummary[] }>;
   assign(client: string, category: string, type: string, importance: number): Promise<CategoryTypeAssignment>;
   updateImportance(client: string, category: string, type: string, importance: number, version: number): Promise<CategoryTypeAssignment>;
+  remove(client: string, category: string, type: string): Promise<void>;
   onChanged(assignments: CategoryTypeAssignment[]): void;
   onReload(): void;
 }
@@ -46,6 +49,9 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
   const [editUnavailable, setEditUnavailable] = useState(false);
   const [editPending, setEditPending] = useState(false);
   const [newlyAssigned, setNewlyAssigned] = useState<string>();
+  const [removeTarget, setRemoveTarget] = useState<CategoryTypeAssignment>();
+  const [removeBlock, setRemoveBlock] = useState<{ references: { kind: string; name: string }[]; total: number }>();
+  const [removeError, setRemoveError] = useState('');
   const [focusRestoreName, setFocusRestoreName] = useState<string>();
   const [optionsState, setOptionsState] = useState<'ready' | 'loading' | 'error'>('ready');
   const [resetKey, setResetKey] = useState(0);
@@ -55,7 +61,13 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
   const submitButton = useRef<HTMLButtonElement>(null);
   const editInput = useRef<HTMLInputElement>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
+  const removeConfirm = useRef<HTMLButtonElement>(null);
+  const sectionHeading = useRef<HTMLHeadingElement>(null);
+  const returnFocus = useRef<HTMLElement>(null);
   const { pending, submit } = useSubmit(submitButton);
+  const { pending: removePending, submit: submitRemove } = useSubmit(removeConfirm);
+  const removeActive = useRef(false);
+  const restoreRemoveConfirmFocus = useRef(false);
   const focusFirstError = useFocusFirstError([typeInput, importanceInput], submitButton);
   const assignedNames = new Set(assignments.map(({ name }) => name));
   const updateAssignments = (next: CategoryTypeAssignment[]) => {
@@ -168,9 +180,74 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
     }
   };
 
+  const cancelRemove = () => {
+    setRemoveTarget(undefined);
+    setRemoveBlock(undefined);
+    setRemoveError('');
+  };
+
+  const confirmRemove = async () => {
+    if (!removeTarget || removeActive.current) return;
+    removeActive.current = true;
+    removeConfirm.current?.focus();
+    try {
+      await submitRemove(async () => {
+        try {
+          await deps.remove(deps.canonicalClient || deps.client, deps.category, removeTarget.name);
+          updateAssignments(assignments.filter(({ name }) => name !== removeTarget.name));
+          setNewlyAssigned(undefined);
+          setRemoveTarget(undefined);
+          setRemoveBlock(undefined);
+          setRemoveError('');
+          returnFocus.current = sectionHeading.current;
+          requestAnimationFrame(() => sectionHeading.current?.focus());
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 409 && error.code === 'CATEGORY_TYPE_IN_USE') {
+            setRemoveBlock(error.conflict ?? { references: [], total: 0 });
+            setRemoveError('');
+            restoreRemoveConfirmFocus.current = true;
+            return;
+          }
+          if (error instanceof ApiError && error.status === 404 && error.code === 'CATEGORY_TYPE_NOT_FOUND') {
+            setRemoveError('categories.types.remove.notFound');
+            setRemoveBlock(undefined);
+            restoreRemoveConfirmFocus.current = true;
+            return;
+          }
+          if (error instanceof ApiError && error.status === 404 && ['CATEGORY_NOT_FOUND', 'CLIENT_NOT_FOUND'].includes(error.code)) {
+            deps.onReload();
+            return;
+          }
+          setRemoveError(error instanceof ApiError ? error.code : 'INTERNAL_ERROR');
+          setRemoveBlock(undefined);
+          restoreRemoveConfirmFocus.current = true;
+        }
+      });
+    } finally {
+      removeActive.current = false;
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (removeTarget || removePending || !returnFocus.current) return;
+    returnFocus.current?.focus();
+  }, [removePending, removeTarget]);
+
+  useLayoutEffect(() => {
+    if (!removeTarget || removePending || !restoreRemoveConfirmFocus.current) return;
+    restoreRemoveConfirmFocus.current = false;
+    requestAnimationFrame(() => removeConfirm.current?.focus());
+  }, [removePending, removeTarget]);
+
+  const closeRemoveDialog = () => {
+    const shouldReload = removeError === 'categories.types.remove.notFound';
+    cancelRemove();
+    if (shouldReload) void reloadData();
+  };
+
   const headingId = 'category-types-heading';
   return <section className="category-types" aria-labelledby={headingId}>
-    <h2 id={headingId}>{t('categories.types.heading', { count: assignments.length })}</h2>
+    <h2 id={headingId} ref={sectionHeading} tabIndex={-1}>{t('categories.types.heading', { count: assignments.length })}</h2>
     <form className="user-form category-types__form" onSubmit={submitAssignment} noValidate>
       <FilterCombobox label={t('categories.types.type')} hint={t('categories.types.typeHint')} error={errors.checkElementType}
         options={availableChoices} state={optionsState} value={selectedType ? displayType(selectedType, availableTypes.find(({ name }) => name === selectedType)?.unit ?? null) : ''}
@@ -202,10 +279,23 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
           <button className="button button--secondary" type="button" disabled={editPending} onClick={cancelEdit}>{t('categories.cancel')}</button></div>
       </div> : <>
         <span className="category-types__importance">{t('categories.types.importanceValue', { value: assignment.importance })}</span>
-        <button ref={editTrigger} data-type-name={assignment.name} className="button button--secondary" type="button" aria-label={t('categories.types.changeAccessible', { name: assignment.name })}
-          onClick={(event) => { setNewlyAssigned(undefined); beginEdit(assignment, event.currentTarget); }}>{t('categories.types.change')}</button>
+       <div className="category-types__actions">
+         <button ref={editTrigger} data-type-name={assignment.name} className="button button--secondary" type="button" aria-label={t('categories.types.changeAccessible', { name: assignment.name })}
+            onClick={(event) => { setNewlyAssigned(undefined); beginEdit(assignment, event.currentTarget); }}>{t('categories.types.change')}</button>
+         <button className="button button--danger" type="button" aria-label={t('categories.types.remove.accessible', { name: assignment.name })}
+           onClick={(event) => { setNewlyAssigned(undefined); setRemoveBlock(undefined); setRemoveError(''); returnFocus.current = event.currentTarget; setRemoveTarget(assignment); }}>{t('categories.types.remove.action')}</button>
+       </div>
       </>}
     </li>)}</ul>}
+    <ConfirmDialog open={Boolean(removeTarget)} title={removeTarget ? t('categories.types.remove.title', { type: removeTarget.name, category: deps.categoryName ?? deps.category }) : ''}
+      description={removeTarget ? t('categories.types.remove.description', { importance: removeTarget.importance }) : ''}
+      cancelLabel={t('categories.cancel')} confirmLabel={t('categories.types.remove.confirm')} pending={removePending}
+      pendingLabel={t('categories.types.remove.pending')} onCancel={closeRemoveDialog}
+      onConfirm={() => void confirmRemove()} returnFocusRef={returnFocus} confirmButtonRef={removeConfirm}
+      error={removeBlock ? <ReferenceConflictNotice intro={t('categories.types.remove.inUse.intro', { count: removeBlock.total })}
+        references={removeBlock.references} total={removeBlock.total} hint={t('categories.types.remove.inUse.hint')} />
+        : removeError === 'categories.types.remove.notFound' ? <div className="confirm-dialog__error" role="alert"><p>{t(removeError)}</p></div>
+          : removeError ? <div className="confirm-dialog__error"><ErrorNotice code={removeError} /></div> : undefined} />
   </section>;
 }
 

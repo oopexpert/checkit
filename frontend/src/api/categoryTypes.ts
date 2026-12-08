@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from './client';
+import { deleteJson, getJson, postJson, putJson } from './client';
 import { clientPath } from './clients';
 
 export interface CategoryTypeAssignment {
@@ -24,4 +24,8 @@ export function assignCategoryType(client: string, category: string, checkElemen
 
 export function updateCategoryTypeImportance(client: string, category: string, type: string, importance: number, version: number): Promise<CategoryTypeAssignment> {
   return putJson(`${clientPath(client, 'categories', category, 'check-element-types')}/${encodeURIComponent(type)}`, { importance, version });
+}
+
+export function deleteCategoryType(client: string, category: string, type: string): Promise<void> {
+  return deleteJson(`${clientPath(client, 'categories', category, 'check-element-types')}/${encodeURIComponent(type)}`);
 }

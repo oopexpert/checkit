@@ -65,4 +65,12 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.unitsUnderTest.checkElements.errors.maxValueRange).toBe('Der Maximalwert muss eine ganze Zahl von 1 bis 1.000.000 sein.');
     expect(de.unitsUnderTest.checkElements.removeDescription).toBe('Das Prüfmerkmal und sein Maximalwert werden endgültig entfernt. Der Prüfmerkmaltyp bleibt der Kategorie zugeordnet.');
   });
+
+  it('enthaelt die verbindlichen Texte zum Entfernen einer Prüfmerkmaltyp-Zuordnung', () => {
+    expect(de.categories.types.remove.action).toBe('Zuordnung entfernen');
+    expect(de.categories.types.remove.title).toBe('Zuordnung ‚{{type}}‘ aus Kategorie ‚{{category}}‘ entfernen?');
+    expect(de.categories.types.remove.description).toBe('Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung ({{importance}}) geht verloren. Das lässt sich nicht rückgängig machen.');
+    expect(de.categories.types.remove.inUse.intro).toBe('Die Zuordnung kann nicht entfernt werden, weil Prüfmerkmale sie noch verwenden. Betroffene Prüfobjekte ({{count}}):');
+    expect(de.references.more).toBe('… und {{count}} weitere');
+  });
 });

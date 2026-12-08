@@ -168,6 +168,8 @@ public class HttpServer {
         apiAccess.post(config.routes, CategoryTypeController.PATH, categoryTypeController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CategoryTypeController.PATH + "/{type}", categoryTypeController::changeImportance,
                 RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, CategoryTypeController.PATH + "/{type}", categoryTypeController::remove,
+                RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckElementController.PATH, checkElementController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CheckElementController.PATH, checkElementController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckElementController.PATH + "/{type}", checkElementController::changeMaxValue,

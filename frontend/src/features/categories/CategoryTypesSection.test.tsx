@@ -30,6 +30,7 @@ function makeDeps(items: CategoryTypeAssignment[] = [], available = types) {
     loadTypes: async () => ({ client: { name: 'Acme' }, checkElementTypes: available }),
     assign: (client, category, name, importance) => backend.assignCategoryType(client, category, name, importance),
     updateImportance: (client, category, name, importance, version) => backend.updateCategoryTypeImportance(client, category, name, importance, version),
+    remove: (client, category, name) => backend.deleteCategoryType(client, category, name),
     onChanged, onReload: vi.fn(), typePath: '/my-clients/Acme/check-element-types',
   };
   return { deps, backend, onChanged };
@@ -208,5 +209,197 @@ describe('CategoryTypesSection', () => {
     await waitFor(() => expect(button).toHaveFocus());
     expect(type).toHaveValue('Sauberkeit (Stück)');
     expect(importance).toHaveValue(4);
+  });
+
+  it('Auslöser je Zeile mit eindeutigem Namen', async () => {
+    renderSection(makeDeps(assignments).deps);
+    expect(await screen.findByRole('button', { name: 'Zuordnung von ‚Ähre‘ entfernen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' })).toBeInTheDocument();
+    const row = screen.getAllByRole('listitem').find((item) => item.textContent?.includes('Zebra'))!;
+    expect(within(row).getByRole('button', { name: 'Gewichtung von ‚Zebra‘ ändern' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' })).toHaveClass('button--danger');
+  });
+
+  it('Dialog benennt Gegenstand und Folge, Fokus auf Abbrechen, Escape, Fokusrückgabe', async () => {
+    const user = userEvent.setup();
+    const { deps } = makeDeps([assignments[0]]);
+    deps.remove = vi.fn(deps.remove);
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    const showModal = vi.fn(function (this: HTMLDialogElement) { this.setAttribute('open', ''); });
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: showModal });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Zuordnung ‚Zebra‘ aus Kategorie ‚Sanitär‘ entfernen?' });
+    expect(within(dialog).getByText('Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung (5) geht verloren. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus());
+    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
+    expect(deps.remove).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.querySelector('dialog')).not.toHaveAttribute('open'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' })).toHaveFocus());
+    expect(await runAxe(document.body)).toEqual([]);
+    expect(deps.remove).not.toHaveBeenCalled();
+  });
+
+  it('entfernt, aktualisiert Zähler, Fokus auf Überschrift', async () => {
+    const user = userEvent.setup();
+    const { deps, onChanged } = makeDeps([assignments[0]]);
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    await user.click(screen.getByRole('button', { name: /^Zuordnung entfernen$/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Prüfmerkmaltypen (0)' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Prüfmerkmaltypen (0)' })).toHaveFocus());
+    expect(onChanged).toHaveBeenLastCalledWith([]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('stellt nach erfolgreichem Dialogschließen den Fokus auf den Auslöser zurück', async () => {
+    const user = userEvent.setup();
+    const { deps } = makeDeps([assignments[0]]);
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    const cancel = screen.getByRole('button', { name: 'Abbrechen' });
+    await user.click(cancel);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' })).toHaveFocus());
+  });
+
+  it('hält den Dialog bei CATEGORY_TYPE_IN_USE offen und nennt Prüfobjekte', async () => {
+    const user = userEvent.setup();
+    const { deps, backend } = makeDeps([assignments[0]]);
+    backend.setCategoryTypeRemoveConflict(['Waschbecken', 'WC']);
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    const confirm = screen.getByRole('button', { name: /^Zuordnung entfernen$/ });
+    await user.click(confirm);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Die Zuordnung kann nicht entfernt werden, weil Prüfmerkmale sie noch verwenden. Betroffene Prüfobjekte (2):');
+    expect(within(alert).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Waschbecken', 'WC']);
+    expect(alert).toHaveTextContent('Entfernen Sie zuerst diese Prüfmerkmale.');
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Zuordnung entfernen$/ })).toHaveFocus());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(confirm).toBeEnabled();
+    expect(await runAxe(document.body)).toEqual([]);
+  });
+
+  it('nennt höchstens 10 Namen und „… und n weitere“', async () => {
+    const user = userEvent.setup();
+    const { deps, backend } = makeDeps([assignments[0]]);
+    backend.setCategoryTypeRemoveConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12);
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    await user.click(screen.getByRole('button', { name: /^Zuordnung entfernen$/ }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Betroffene Prüfobjekte (12):');
+    expect(within(alert).getAllByRole('listitem')).toHaveLength(10);
+    expect(alert).toHaveTextContent('… und 2 weitere');
+    expect(alert.querySelector('li')).toHaveAttribute('style', 'overflow-wrap: anywhere;');
+  });
+
+  it('erlaubt Wiederholung nach aufgelöster Blockade', async () => {
+    const user = userEvent.setup();
+    const { deps, backend } = makeDeps([assignments[0]]);
+    backend.setCategoryTypeRemoveConflict(['WC']);
+    const remove = vi.fn(async (...args: Parameters<CategoryTypesSectionDeps['remove']>) => {
+      try { await backend.deleteCategoryType(...args); } catch (error) {
+        if (error instanceof ApiError && error.code === 'CATEGORY_TYPE_IN_USE') {
+          backend.setCategoryTypeRemoveConflict();
+          throw error;
+        }
+        throw error;
+      }
+    });
+    deps.remove = remove;
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    const confirm = screen.getByRole('button', { name: /^Zuordnung entfernen$/ });
+    await user.click(confirm);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Betroffene Prüfobjekte (1):');
+    await user.click(screen.getByRole('button', { name: /^Zuordnung entfernen$/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(remove).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('hält den Dialog bei 404 offen', async () => {
+    const user = userEvent.setup();
+    const { deps } = makeDeps([assignments[0]]);
+    deps.remove = vi.fn().mockRejectedValue(new ApiError(404, 'CATEGORY_TYPE_NOT_FOUND'));
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    await user.click(screen.getByRole('button', { name: /^Zuordnung entfernen$/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Diese Zuordnung existiert nicht mehr.');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('lädt nach dem Schließen eines 404-Dialogs die Zuordnungsliste neu', async () => {
+    const user = userEvent.setup();
+    const { deps } = makeDeps([assignments[0]]);
+    deps.remove = vi.fn().mockRejectedValue(new ApiError(404, 'CATEGORY_TYPE_NOT_FOUND'));
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    const load = vi.fn(deps.load);
+    deps.load = load;
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    await user.click(screen.getByRole('button', { name: /^Zuordnung entfernen$/ }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(load).toHaveBeenCalled());
+  });
+
+  it('ruft bei fehlender Kategorie deps.onReload auf', async () => {
+    const user = userEvent.setup();
+    const { deps } = makeDeps([assignments[0]]);
+    const onReload = vi.fn();
+    deps.onReload = onReload;
+    deps.remove = vi.fn().mockRejectedValue(new ApiError(404, 'CATEGORY_NOT_FOUND'));
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    await user.click(screen.getByRole('button', { name: /^Zuordnung entfernen$/ }));
+    await waitFor(() => expect(onReload).toHaveBeenCalledOnce());
+  });
+
+  it('sendet beim Entfernen höchstens eine Anfrage', async () => {
+    let resolve!: () => void;
+    const { deps } = makeDeps([assignments[0]]);
+    const remove = vi.fn(() => new Promise<void>((done) => { resolve = done; }));
+    deps.remove = remove;
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    const confirm = screen.getByRole('button', { name: /^Zuordnung entfernen$/ });
+    fireEvent.click(confirm); fireEvent.click(confirm);
+    expect(remove).toHaveBeenCalledTimes(1);
+    resolve();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('zeigt bei 503 eine sichere Meldung im Dialog', async () => {
+    const user = userEvent.setup();
+    const { deps } = makeDeps([assignments[0]]);
+    deps.remove = vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE'));
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    await user.click(screen.getByRole('button', { name: /^Zuordnung entfernen$/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut.');
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Zuordnung entfernen$/ })).toHaveFocus());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

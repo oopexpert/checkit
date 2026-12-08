@@ -18,6 +18,7 @@ import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
+import de.oopexpert.checkit.domain.ReferenceConflictException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.util.UUID;
@@ -69,6 +70,14 @@ public class ExceptionMapper {
             return;
         }
         if (cause instanceof VersionConflictException) { respond(ctx, 409, "VERSION_CONFLICT"); return; }
+        if (cause instanceof ReferenceConflictException conflict) {
+            String requestId = newRequestId();
+            ctx.status(409);
+            ctx.contentType(ProblemResponse.CONTENT_TYPE);
+            ctx.result(json.write(new ReferenceProblem(409, conflict.code(), conflict.references(), conflict.total(), requestId)));
+            ctx.attribute(RESPONSE_WRITTEN_ATTRIBUTE, true);
+            return;
+        }
         if (cause instanceof AlreadyExistsException alreadyExists) { respond(ctx, 409, alreadyExists.code()); return; }
         if (cause instanceof OwnAccountProtectedException) { respond(ctx, 409, "OWN_ACCOUNT_PROTECTED"); return; }
         if (cause instanceof SystemUserProtectedException) { respond(ctx, 409, "SYSTEM_USER_PROTECTED"); return; }
@@ -179,6 +188,14 @@ public class ExceptionMapper {
         private ValidationProblem(int status, String code,
                 java.util.List<de.oopexpert.checkit.domain.FieldError> fieldErrors, String requestId) {
             this("about:blank", status, code, fieldErrors, requestId);
+        }
+    }
+
+    private record ReferenceProblem(String type, int status, String code,
+            java.util.List<ReferenceConflictException.Reference> references, int total, String requestId) {
+        private ReferenceProblem(int status, String code, java.util.List<ReferenceConflictException.Reference> references,
+                int total, String requestId) {
+            this("about:blank", status, code, references, total, requestId);
         }
     }
 }

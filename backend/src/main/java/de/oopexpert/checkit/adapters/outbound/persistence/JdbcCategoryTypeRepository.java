@@ -9,6 +9,7 @@ import de.oopexpert.checkit.domain.CheckElementTypeName;
 import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.Importance;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
@@ -104,6 +105,44 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
         } catch (SQLException failure) {
             throw mapConstraintFailure(failure);
         }
+    }
+
+    @Override
+    public void delete(long clientId, long assignmentId) {
+        String sql = "DELETE FROM categorized_check_element_type a USING check_schema s "
+                + "WHERE a.check_schema_id=s.id AND s.client_id=? AND a.id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, assignmentId);
+            if (statement.executeUpdate() == 0) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
+        } catch (SQLException failure) {
+            throw removalFailure(failure);
+        }
+    }
+
+    @Override
+    public List<String> findUnitNamesUsing(long clientId, long assignmentId) {
+        String sql = "SELECT u.name FROM check_element e JOIN unit_under_test u ON u.id=e.unit_under_test_id "
+                + "JOIN check_schema s ON s.id=u.check_schema_id "
+                + "WHERE s.client_id=? AND e.categorized_check_element_type_id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, assignmentId);
+            try (var rows = statement.executeQuery()) {
+                List<String> names = new ArrayList<>();
+                while (rows.next()) names.add(rows.getString("name"));
+                return List.copyOf(names);
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    static RuntimeException removalFailure(SQLException failure) {
+        if ("23001".equals(failure.getSQLState()) || "23503".equals(failure.getSQLState())) {
+            return new ReferenceRestrictedException();
+        }
+        return persistenceFailure(failure);
     }
 
     private static CategoryTypeAssignment findById(java.sql.Connection connection, long clientId, long id) throws SQLException {

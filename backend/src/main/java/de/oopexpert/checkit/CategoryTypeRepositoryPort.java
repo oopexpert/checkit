@@ -22,4 +22,9 @@ public class CategoryTypeRepositoryPort {
             String actor, long expectedVersion) {
         throw new UnsupportedOperationException();
     }
+
+    public void delete(long clientId, long assignmentId) { throw new UnsupportedOperationException(); }
+
+    /** Future foreign keys to categorized_check_element_type must also be reflected in this name lookup. */
+    public List<String> findUnitNamesUsing(long clientId, long assignmentId) { throw new UnsupportedOperationException(); }
 }

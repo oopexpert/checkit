@@ -15,6 +15,7 @@ import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.Importance;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.checkit.support.SharedPostgres;
@@ -32,7 +33,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** PostgreSQL uniquely verifies coupled schema foreign keys, RESTRICT deletes and atomic optimistic updates. */
+/** PostgreSQL uniquely verifies coupled schema foreign keys, DELETE restriction mapping and atomic optimistic updates. */
 @Tag("integration")
 class CategoryTypeRepositoryIT {
     private static TestDatabase database;
@@ -91,6 +92,13 @@ class CategoryTypeRepositoryIT {
         assertEquals("CHECK_ELEMENT_TYPE_UNKNOWN", foreignType.fieldErrors().getFirst().code());
 
         repository.create(first, firstCategory.id(), firstType, Importance.rehydrate(2), "delete_actor");
+        var assignment = repository.findByTypeNameKey(first, firstCategory.id(), firstType.name().key()).orElseThrow();
+        var unit = new JdbcUnitUnderTestRepository(source()).create(first, firstCategory.id(),
+                de.oopexpert.checkit.domain.UnitUnderTestName.from("Referenced Unit"), "delete_actor");
+        new JdbcCheckElementRepository(source()).create(first, unit.id(), assignment,
+                de.oopexpert.checkit.domain.MaxValue.rehydrate(null), "delete_actor");
+        assertThrows(ReferenceRestrictedException.class, () -> repository.delete(first, assignment.id()));
+        assertEquals(List.of("Referenced Unit"), repository.findUnitNamesUsing(first, assignment.id()));
         // ON DELETE RESTRICT meldet PostgreSQL als restrict_violation (23001), nicht als 23503 (NO ACTION).
         assertEquals("23001", sqlState(() -> deleteCategory(firstCategory.id())));
         assertEquals("23001", sqlState(() -> deleteType(firstType.id())));
@@ -105,6 +113,11 @@ class CategoryTypeRepositoryIT {
         var foreignCategory = category(foreignClient, "Foreign Category");
         var foreignType = type(foreignClient, "Foreign Type");
         var assignment = repository.create(client, category.id(), type, Importance.rehydrate(3), "create_actor");
+
+        NotFoundException foreignDelete = assertThrows(NotFoundException.class, () -> repository.delete(foreignClient, assignment.id()));
+        assertEquals("CATEGORY_TYPE_NOT_FOUND", foreignDelete.code());
+        assertTrue(repository.findUnitNamesUsing(foreignClient, assignment.id()).isEmpty());
+        assertTrue(repository.findByTypeNameKey(client, category.id(), type.name().key()).isPresent());
 
         AtomicInteger updated = new AtomicInteger();
         AtomicInteger conflicts = new AtomicInteger();
@@ -150,6 +163,21 @@ class CategoryTypeRepositoryIT {
                 assertEquals(versionBefore, row.getLong("version"));
             }
         }
+        var unit = new JdbcUnitUnderTestRepository(source()).create(client, category.id(),
+                de.oopexpert.checkit.domain.UnitUnderTestName.from("Scoped Unit"), "create_actor");
+        var currentAssignment = repository.findByTypeNameKey(client, category.id(), type.name().key()).orElseThrow();
+        var element = new JdbcCheckElementRepository(source()).create(client, unit.id(), currentAssignment,
+                de.oopexpert.checkit.domain.MaxValue.rehydrate(null), "create_actor");
+        assertEquals(List.of("Scoped Unit"), repository.findUnitNamesUsing(client, currentAssignment.id()));
+        assertTrue(repository.findUnitNamesUsing(foreignClient, currentAssignment.id()).isEmpty());
+        NotFoundException scopedDelete = assertThrows(NotFoundException.class,
+                () -> repository.delete(foreignClient, currentAssignment.id()));
+        assertEquals("CATEGORY_TYPE_NOT_FOUND", scopedDelete.code());
+        assertEquals(1, new JdbcCheckElementRepository(source()).findAllByUnit(client, unit.id()).size());
+        new JdbcCheckElementRepository(source()).delete(client, element.id());
+        repository.delete(client, currentAssignment.id());
+        NotFoundException secondDelete = assertThrows(NotFoundException.class, () -> repository.delete(client, currentAssignment.id()));
+        assertEquals("CATEGORY_TYPE_NOT_FOUND", secondDelete.code());
     }
 
     private static DataSourcePort source() {

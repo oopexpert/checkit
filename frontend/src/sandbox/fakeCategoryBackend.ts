@@ -13,6 +13,8 @@ export class FakeCategoryBackend {
     categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
     checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number } = {};
   private categoryTypeFailure?: { status: number; code: string; field: string; fieldCode: string };
+  private categoryTypeRemoveFailure?: number;
+  private categoryTypeRemoveConflict?: { references: { kind: string; name: string }[]; total: number };
   private checkElementFailure?: { status: number; code: string; field: string; fieldCode: string };
   delayMs = 0;
 
@@ -24,6 +26,12 @@ export class FakeCategoryBackend {
     categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
     checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number }): void { this.failures = { ...failures }; }
   setCategoryTypeFailure(failure?: { status: number; code: string; field: string; fieldCode: string }): void { this.categoryTypeFailure = failure ? { ...failure } : undefined; }
+  setCategoryTypeRemoveFailure(status?: number): void { this.categoryTypeRemoveFailure = status; }
+  setCategoryTypeRemoveConflict(references?: string[], total = references?.length ?? 0): void {
+    this.categoryTypeRemoveConflict = references
+      ? { references: references.map((name) => ({ kind: 'UNIT_UNDER_TEST', name })), total }
+      : undefined;
+  }
   setCheckElementFailure(failure?: { status: number; code: string; field: string; fieldCode: string }): void { this.checkElementFailure = failure ? { ...failure } : undefined; }
   replace(names: string[]): void { this.categories = names.map((name, version) => ({ name, version })); }
   replaceCheckElementTypes(names: string[], unit: string | null = null): void {
@@ -130,6 +138,14 @@ export class FakeCategoryBackend {
     const updated = { ...current, importance, version: current.version + 1 };
     this.categoryTypes[index] = updated;
     return { ...updated };
+  }
+  async deleteCategoryType(_client: string, _category: string, name: string): Promise<void> {
+    await this.wait();
+    if (this.categoryTypeRemoveFailure === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
+    const index = this.categoryTypes.findIndex((item) => item.name === name);
+    if (index < 0 || this.categoryTypeRemoveFailure === 404) throw new ApiError(404, 'CATEGORY_TYPE_NOT_FOUND');
+    if (this.categoryTypeRemoveConflict) throw new ApiError(409, 'CATEGORY_TYPE_IN_USE', [], undefined, this.categoryTypeRemoveConflict);
+    this.categoryTypes.splice(index, 1);
   }
   async listUnitsUnderTest(client: string) {
     await this.wait();

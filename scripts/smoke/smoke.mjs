@@ -61,6 +61,7 @@ const pending = new Map()
 const completed = []
 const recentBrowserErrors = []
 const recentResponses = []
+const categoryTypeDeleteRequests = []
 let userName
 let loggedIn = false
 let userCreated = false
@@ -119,6 +120,10 @@ async function connectToPage() {
       if (data.method === 'Network.loadingFailed') recentBrowserErrors.push(`Netzwerk ${data.params?.type ?? 'Request'} ${data.params?.errorText ?? 'fehlgeschlagen'}`)
       if (data.method === 'Network.requestWillBeSent' && /\/api\/auth\/(logout|login)/.test(data.params?.request?.url ?? '')) {
         recentResponses.push(`${data.params.request.method} ${new URL(data.params.request.url).pathname} gesendet`)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+        && /\/categories\/[^/]+\/check-element-types\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+        categoryTypeDeleteRequests.push(new URL(data.params.request.url).pathname)
       }
       if (data.method === 'Network.responseReceived') {
         const response = data.params?.response
@@ -1260,6 +1265,11 @@ try {
   })
   const checkElementUnitName = renamedUnitName
   const checkElementDetailPath = `${unitsUnderTestPath}/${encodeURIComponent(checkElementUnitName)}`
+  const removalCategoryName = `Löschkategorie ${clientSuffix}`
+  const removalTypeName = `Löschtyp ${clientSuffix}`
+  const removalUnitName = `Löschraum ${clientSuffix}`
+  const removalCategoryPath = `${categoriesPath}/${encodeURIComponent(removalCategoryName)}`
+  const removalUnitPath = `${unitsUnderTestPath}/${encodeURIComponent(removalUnitName)}`
   await step('US-2.24 Prüfobjekt über Namenslink öffnen -> Detail und Kategoriezuordnung bereitstellen', async () => {
     await navigateDirect(`${baseUrl}${unitsUnderTestPath}`)
     const nameLink = `a[href=${JSON.stringify(checkElementDetailPath)}]`
@@ -1360,6 +1370,114 @@ try {
     await clickText('a', 'Zurück zu den Prüfobjekten')
     await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && !!document.querySelector('table')`, 'Prüfobjektliste als Rückweg')
     return '320 px ohne horizontalen Seitenscroll; Prüfobjektliste erreichbar'
+  })
+  await step('US-2.25 eigene Zuordnung und Prüfobjekt für Löschpfade vorbereiten', async () => {
+    await navigateDirect(`${baseUrl}${categoriesCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesCreatePath)} && !!document.querySelector('#category-name')`, 'Kategorieformular für US-2.25')
+    await fill('#category-name', removalCategoryName)
+    await click(`document.querySelector('button[type=submit]')`, 'Kategorie für US-2.25 anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(removalCategoryName)}))`, 'Eigene Kategorie für US-2.25')
+    await navigateDirect(`${baseUrl}${checkElementTypeCreatePath}`)
+    await waitExpression(`!!document.querySelector('#check-element-type-name')`, 'Formular für eigenen Prüfmerkmaltyp')
+    await fill('#check-element-type-name', removalTypeName); await fill('#check-element-type-unit', 'Stück')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp für US-2.25 anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(removalTypeName)}))`, 'Eigener Prüfmerkmaltyp für US-2.25')
+    await navigateDirect(`${baseUrl}${removalCategoryPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(removalCategoryPath)} && !!document.querySelector('[role=combobox]')`, 'Eigene Kategorie-Detailseite')
+    await fill('[role=combobox]', removalTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${removalTypeName} (`)}))`, 'Eigener Prüfmerkmaltyp zur Auswahl')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await fill('#category-type-importance', '5')
+    await click(`document.querySelector('button[type=submit]')`, 'Eigene Zuordnung anlegen')
+    await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(removalTypeName)}))`, 'Eigene Zuordnung für US-2.25')
+    await navigateDirect(`${baseUrl}${unitUnderTestCreatePath}`)
+    await waitExpression(`!!document.querySelector('#unit-under-test-name') && !!document.querySelector('[role=combobox]')`, 'Prüfobjektformular für US-2.25')
+    await fill('#unit-under-test-name', removalUnitName); await fill('[role=combobox]', removalCategoryName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(removalCategoryName)})`, 'Eigene Kategorie im Prüfobjektformular')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfobjekt für US-2.25 anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(removalUnitName)}))`, 'Eigenes Prüfobjekt für US-2.25')
+    return 'Eigene Kategorie, Prüfmerkmaltyp, Zuordnung und Prüfobjekt erstellt; Prüfobjekt ohne Prüfmerkmal'
+  })
+  await step('US-2.25 direkte Detailnavigation auf eigene Kategorie abwarten', async () => {
+    await navigateDirect(`${baseUrl}${removalCategoryPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(removalCategoryPath)} && !!document.querySelector('.category-types__list li')`, 'Geladene eigene Zuordnung')
+    return 'Eigene Kategorie und Zuordnung geladen'
+  })
+  await step('US-2.25 Zuordnung ohne Abhängigkeit -> Abbrechen und genau ein DELETE', async () => {
+    await navigateDirect(`${baseUrl}${removalCategoryPath}`)
+    await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(removalTypeName)}))`, 'Zuordnung für Happy Path')
+    const trigger = `button[aria-label=${JSON.stringify(`Zuordnung von ‚${removalTypeName}‘ entfernen`)}]`
+    const countBefore = categoryTypeDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Zuordnung entfernen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open] h2')?.textContent.trim() === ${JSON.stringify(`Zuordnung ‚${removalTypeName}‘ aus Kategorie ‚${removalCategoryName}‘ entfernen?`)}`, 'Bestätigungsdialog für Zuordnung')
+    await waitExpression(`document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Dialogfokus')
+    await require(await evaluate(`document.querySelector('dialog[open] p')?.textContent.trim() === ${JSON.stringify(`Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung (5) geht verloren. Das lässt sich nicht rückgängig machen.`)}`), 'Dialog benennt Folge und Gewichtungsverlust nicht')
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]')`, 'Escape schließt Zuordnungsdialog')
+    await require(await evaluate(`!!document.querySelector(${JSON.stringify(trigger)})`), 'Escape hat Zuordnung verändert')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Zuordnung erneut öffnen')
+    await click(`document.querySelector('dialog[open] button:not(.button--danger)')`, 'Zuordnung abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(trigger)})`, 'Abbrechen erhält Zuordnung')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Zuordnung zum Entfernen öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Zuordnung bestätigen')
+    await waitExpression(`![...document.querySelectorAll('.category-types__list li')].some((item) => item.textContent.includes(${JSON.stringify(removalTypeName)})) && document.activeElement === document.querySelector('.category-types h2')`, 'Zuordnung entfernt, Fokus auf Abschnittsüberschrift')
+    await require(categoryTypeDeleteRequests.length === countBefore + 1, `Erwartet genau ein DELETE, erhalten ${categoryTypeDeleteRequests.length - countBefore}`)
+    await require(!categoryTypeDeleteRequests.at(-1)?.includes('?'), 'DELETE enthält unerwartete Version oder Query')
+    await require(await evaluate(`document.querySelector('.category-types h2')?.textContent.trim() === 'Prüfmerkmaltypen (0)' && !document.querySelector('[role=alert]')`), 'Zähler falsch oder Erfolgsmeldung sichtbar')
+    return 'Escape/Abbrechen unverändert; eine DELETE-Anfrage; Zeile weg, Zähler 0, Abschnittsüberschrift fokussiert'
+  })
+  await step('US-2.25 Blockade -> Prüfmerkmal erstellen, Namen/Fokus prüfen, lösen und entfernen', async () => {
+    await navigateDirect(`${baseUrl}${removalCategoryPath}`)
+    await waitExpression(`!!document.querySelector('[role=combobox]') && !!document.querySelector('#category-type-importance')`, 'Zuordnungsformular nach erfolgreicher Entfernung')
+    await fill('[role=combobox]', removalTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${removalTypeName} (`)}))`, 'Prüfmerkmaltyp nach Entfernung erneut zuordenbar')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await fill('#category-type-importance', '5')
+    await click(`document.querySelector('button[type=submit]')`, 'Zuordnung für Blockade wiederherstellen')
+    await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(removalTypeName)}))`, 'Zuordnung für Blockade vorhanden')
+    await navigateDirect(`${baseUrl}${removalUnitPath}`)
+    await waitExpression(`!!document.querySelector('[role=combobox]') && !!document.querySelector('#check-element-max-value')`, 'Prüfmerkmalformular für Blockade')
+    await fill('[role=combobox]', removalTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${removalTypeName} (`)}))`, 'Typ für blockierendes Prüfmerkmal auswählen')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'Blockierendes Prüfmerkmal anlegen')
+    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find((item) => item.textContent.includes(${JSON.stringify(removalTypeName)}))`, 'Blockierendes Prüfmerkmal vorhanden')
+    await navigateDirect(`${baseUrl}${removalCategoryPath}`)
+    const trigger = `button[aria-label=${JSON.stringify(`Zuordnung von ‚${removalTypeName}‘ entfernen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)})`, 'Entfernungsauslöser mit Prüfmerkmal')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Blockade-Dialog öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Blockierte Entfernung bestätigen')
+    await waitExpression(`document.querySelector('.reference-conflict[role=alert]')?.innerText.includes(${JSON.stringify(removalUnitName)})`, 'Blockade nennt betroffenen Prüfobjektnamen')
+    await waitExpression(`(() => { const button=document.querySelector('dialog[open] button.button--danger'); return Boolean(button && !button.disabled && document.activeElement===button) })()`, 'Hauptaktion im Dialog nach Ende der blockierten Anfrage fokussiert und bedienbar')
+    await require(await evaluate(`!!document.querySelector('dialog[open]') && document.activeElement === document.querySelector('dialog[open] button.button--danger')`), `Fokus nach Blockade nicht auf Hauptaktion im Dialog: ${await focusDescription()}`)
+    await require(await evaluate(`document.querySelector('.reference-conflict ul')?.innerText.trim() === ${JSON.stringify(removalUnitName)} && document.querySelector('.category-types__list li')?.textContent.includes('Gewichtung 5')`), 'Referenzname oder unveränderte Gewichtung fehlt')
+    await clickText('dialog[open] button', 'Abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(trigger)})`, 'Blockade abbrechen')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Blockade erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && !document.querySelector('.reference-conflict')`, 'Alte Blockademeldung beim erneuten Öffnen gelöscht')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Blockade erneut bestätigen')
+    await waitExpression(`!!document.querySelector('.reference-conflict[role=alert]')`, 'Blockade erneut sichtbar')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      const widths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Blockadedialog hat horizontalen Seitenscroll ${JSON.stringify(widths)}`)
+      await require(await evaluate(`!!document.querySelector('dialog[open]') && !!document.querySelector('.reference-conflict ul') && [...document.querySelectorAll('dialog[open] button')].filter((button) => !button.disabled).length === 2`), 'Dialog, Namensliste oder beide Aktionen fehlen bei 320 px')
+      await clickText('dialog[open] button', 'Abbrechen', 'Blockade bei 320 px abbrechen')
+    } finally { await restoreWindowViewport() }
+    await navigateDirect(`${baseUrl}${removalUnitPath}`)
+    await waitExpression(`!!document.querySelector('button[aria-label=${JSON.stringify(`Prüfmerkmal ‚${removalTypeName}‘ entfernen`)}]')`, 'Entfernen-Schaltfläche des blockierenden Prüfmerkmals')
+    await click(`document.querySelector('button[aria-label=${JSON.stringify(`Prüfmerkmal ‚${removalTypeName}‘ entfernen`)}]')`, 'Blockierendes Prüfmerkmal entfernen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Prüfmerkmal-Löschdialog')
+    await clickText('dialog[open] button', 'Prüfmerkmal entfernen')
+    await waitExpression(`!document.querySelector('.check-elements__list li')`, 'Blockierendes Prüfmerkmal entfernt')
+    await navigateDirect(`${baseUrl}${removalCategoryPath}`)
+    await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)})`, 'Zuordnung nach Entfernen des Prüfmerkmals')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Zuordnung abschließend öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Zuordnung nach Auflösen der Blockade entfernen')
+    await waitExpression(`![...document.querySelectorAll('.category-types__list li')].some((item) => item.textContent.includes(${JSON.stringify(removalTypeName)})) && document.activeElement === document.querySelector('.category-types h2')`, 'Entfernung nach Auflösen gelingt')
+    await require(await evaluate(`!document.querySelector('[role=alert]') && document.querySelector('.category-types h2')?.textContent.trim() === 'Prüfmerkmaltypen (0)'`), 'Blockademeldung oder falscher Zähler nach erfolgreicher Entfernung')
+    return 'Blockade nennt Prüfobjekt, Fokus bleibt auf Hauptaktion; 320 px bedienbar; nach Aufräumen erneuter Versuch erfolgreich'
   })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })

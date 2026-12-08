@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { assignCategoryType, fetchCategoryTypes, updateCategoryTypeImportance, type CategoryTypesList } from '../../api/categoryTypes';
+import { assignCategoryType, deleteCategoryType, fetchCategoryTypes, updateCategoryTypeImportance, type CategoryTypesList } from '../../api/categoryTypes';
 import { fetchCheckElementTypes, type CheckElementTypeSummary } from '../../api/checkElementTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -31,7 +31,7 @@ export function CategoryDetailPage() {
   const navigate = useNavigate();
   const base = `/my-clients/${encodeURIComponent(canonicalClient)}/categories`;
   return <CategoryDetail deps={{ client: routeClient, canonicalClient, membership, category,
-    load: fetchCategoryTypes, loadTypes: fetchCheckElementTypes, assign: assignCategoryType, updateImportance: updateCategoryTypeImportance,
+    load: fetchCategoryTypes, loadTypes: fetchCheckElementTypes, assign: assignCategoryType, updateImportance: updateCategoryTypeImportance, remove: deleteCategoryType,
     onRename: () => navigate(`${base}/${encodeURIComponent(category)}/rename`), onBack: () => navigate(base) }} />;
 }
 

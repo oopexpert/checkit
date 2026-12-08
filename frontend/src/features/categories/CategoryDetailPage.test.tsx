@@ -89,4 +89,28 @@ describe('CategoryDetailPage', () => {
     await waitFor(() => expect(heading).toHaveFocus());
     router.dispose();
   });
+
+  it('verdrahtet Entfernen mit DELETE auf der Zuordnungsroute ohne Version', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf', user: { username: 'manager', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: true } } }), { status: 200 });
+      if (url === '/api/my/clients/Acme') return new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 });
+      if (url.endsWith('/check-element-types/Sauberkeit') && init?.method === 'DELETE') return new Response(null, { status: 204 });
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) {
+        return new Response(JSON.stringify({ ...assignmentList, client: { name: 'Acme' } }), { status: 200 });
+      }
+      if (url.endsWith('/check-element-types') && !url.includes('/categories/')) return new Response(JSON.stringify({ client: { name: 'Acme' }, checkElementTypes: [] }), { status: 200 });
+      return new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderDetail('/my-clients/Acme/categories/Sanit%C3%A4r');
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Sauberkeit‘ entfernen' }));
+    await user.click(screen.getByRole('button', { name: /^Zuordnung entfernen$/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Prüfmerkmaltypen (0)' })).toBeInTheDocument());
+    expect(fetch.mock.calls.some(([input, init]) => String(input).endsWith('/categories/Sanit%C3%A4r/check-element-types/Sauberkeit')
+      && init?.method === 'DELETE' && init.body === undefined)).toBe(true);
+  });
 });

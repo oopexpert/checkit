@@ -52,6 +52,12 @@ public class CategoryTypeController {
         context.contentType("application/json; charset=utf-8").result(json.write(changed));
     }
 
+    public void remove(Context context) {
+        var client = contexts.forManager(context.pathParam("client"));
+        categoryTypes.remove(client, context.pathParam("category"), context.pathParam("type"));
+        context.status(204);
+    }
+
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }

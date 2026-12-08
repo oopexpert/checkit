@@ -56,15 +56,18 @@ class CategoryTypeHttpSliceTest {
         assertEquals(401, anonymous.get(base).statusCode());
         assertEquals(401, anonymous.post(base, "{}").statusCode());
         assertEquals(401, anonymous.put(item, "{}").statusCode());
+        assertEquals(401, anonymous.delete(item).statusCode());
 
         SliceHttpClient administrator = login("security_admin");
         assertProblem(administrator.get(base), 403, "FORBIDDEN");
         assertProblem(administrator.post(base, "not-json"), 403, "FORBIDDEN");
         assertProblem(administrator.put(item, "not-json"), 403, "FORBIDDEN");
+        assertProblem(administrator.delete(item), 403, "FORBIDDEN");
         SliceHttpClient forcedChange = login("password-change-required-admin");
         assertProblem(forcedChange.get(base), 403, "PASSWORD_CHANGE_REQUIRED");
         assertProblem(forcedChange.post(base, "not-json"), 403, "PASSWORD_CHANGE_REQUIRED");
         assertProblem(forcedChange.put(item, "not-json"), 403, "PASSWORD_CHANGE_REQUIRED");
+        assertProblem(forcedChange.delete(item), 403, "PASSWORD_CHANGE_REQUIRED");
 
         app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
         SliceHttpClient inspector = login("inspector");
@@ -83,6 +86,28 @@ class CategoryTypeHttpSliceTest {
     }
 
     @Test
+    void deniedDeleteDoesNotReadReferencesOrMutateAssignment() {
+        SliceHttpClient setupManager = login("manager");
+        assertEquals(201, setupManager.post(base,
+                "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        String item = base + "/Sauberkeit";
+        String referencedName = "Erkennbar zugeordnetes Objekt";
+        app.categoryTypeRepository().blockAssignment(1, 1, List.of(referencedName));
+
+        assertDeniedDeleteDoesNotReadReferences(login("security_admin"), item, 1, 1,
+                403, "FORBIDDEN", referencedName);
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        assertDeniedDeleteDoesNotReadReferences(login("inspector"), item, 1, 1,
+                403, "FORBIDDEN", referencedName);
+        assertDeniedDeleteDoesNotReadReferences(login("password-change-required-admin"), item, 1, 1,
+                403, "PASSWORD_CHANGE_REQUIRED", referencedName);
+
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        assertDeniedDeleteDoesNotReadReferences(login("manager"), item, 1, 1,
+                404, "CLIENT_NOT_FOUND", referencedName);
+    }
+
+    @Test
     void requiresCsrfForCreateAndChangeAndDoesNotMutate() {
         SliceHttpClient manager = login("manager");
         String create = "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}";
@@ -92,7 +117,10 @@ class CategoryTypeHttpSliceTest {
         String item = base + "/Sauberkeit";
         assertProblem(manager.putWithoutCsrf(item, "{\"importance\":6,\"version\":0}"), 403, "CSRF_INVALID");
         assertProblem(manager.putWithCsrf(item, "{\"importance\":6,\"version\":0}", "wrong"), 403, "CSRF_INVALID");
+        assertProblem(manager.deleteWithoutCsrf(item), 403, "CSRF_INVALID");
+        assertProblem(manager.deleteWithCsrf(item, "wrong"), 403, "CSRF_INVALID");
         assertEquals(5, number(manager.get(base).body(), "checkElementTypes", 0, "importance"));
+        assertEquals(1, json(manager.get(base).body()).path("checkElementTypes").size());
     }
 
     @Test
@@ -162,11 +190,40 @@ class CategoryTypeHttpSliceTest {
         assertProblem(manager.put(item, "{\"importance\":7,\"version\":1}"), 409, "VERSION_CONFLICT");
     }
 
+    @Test
+    void removesAndReportsNotFoundAndBlockWithNamesAndLimit() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        String item = base + "/Sauberkeit";
+        HttpResponse<String> removed = manager.delete(item);
+        assertEquals(204, removed.statusCode());
+        assertEquals("", removed.body());
+        assertProblem(manager.delete(item), 404, "CATEGORY_TYPE_NOT_FOUND");
+        assertProblem(manager.delete(base.replace("Sanit%C3%A4r", "Missing") + "/Sauberkeit"), 404, "CATEGORY_NOT_FOUND");
+
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        List<String> names = List.of("Zulu", "Ähre", "aBC", "Abc", "Öl", "Apfel", "Müller", "Beta", "Aal", "Zebra", "Ärger", "Gamma");
+        app.categoryTypeRepository().blockAssignment(1, 2, names);
+        JsonNode conflict = json(manager.delete(item).body());
+        assertEquals(409, conflict.path("status").asInt());
+        assertEquals("CATEGORY_TYPE_IN_USE", conflict.path("code").asText());
+        assertEquals(12, conflict.path("total").asInt());
+        assertEquals(10, conflict.path("references").size());
+        assertEquals(List.of("Aal", "aBC", "Abc", "Ähre", "Apfel", "Ärger", "Beta", "Gamma", "Müller", "Öl"),
+                java.util.stream.StreamSupport.stream(conflict.path("references").spliterator(), false)
+                        .map(reference -> reference.path("name").asText()).toList());
+        assertTrue(java.util.stream.StreamSupport.stream(conflict.path("references").spliterator(), false)
+                .allMatch(reference -> reference.path("kind").asText().equals("UNIT_UNDER_TEST")));
+        assertFalse(conflict.toString().contains("\"id\""));
+        assertEquals(1, json(manager.get(base).body()).path("checkElementTypes").size());
+    }
+
     private static HttpResponse<String> request(SliceHttpClient client, String method, String path) {
         return switch (method) {
             case "GET" -> client.get(path);
             case "POST" -> client.post(path, "not-json");
-            default -> client.put(path + "/Sauberkeit", "not-json");
+            case "PUT" -> client.put(path + "/Sauberkeit", "not-json");
+            default -> client.delete(path + "/Sauberkeit");
         };
     }
 
@@ -175,6 +232,22 @@ class CategoryTypeHttpSliceTest {
         assertEquals(missing.statusCode(), foreign.statusCode());
         assertEquals(missing.headers().firstValue("Content-Type"), foreign.headers().firstValue("Content-Type"));
         assertEquals(normalizeRequestId(missing.body()), normalizeRequestId(foreign.body()));
+    }
+
+    private static void assertDeniedDeleteDoesNotReadReferences(SliceHttpClient client, String item, long clientId,
+            long categoryId, int status, String code, String referencedName) {
+        var assignmentBefore = app.categoryTypeRepository().findByTypeNameKey(clientId, categoryId, "sauberkeit").orElseThrow();
+        app.categoryTypeRepository().resetCalls();
+
+        HttpResponse<String> response = client.delete(item);
+
+        assertProblem(response, status, code);
+        assertFalse(json(response.body()).has("references"), response.body());
+        assertFalse(response.body().contains(referencedName), response.body());
+        assertFalse(app.categoryTypeRepository().calls().contains("delete"));
+        assertFalse(app.categoryTypeRepository().calls().contains("findUnitNamesUsing"));
+        var assignmentAfter = app.categoryTypeRepository().findByTypeNameKey(clientId, categoryId, "sauberkeit").orElseThrow();
+        assertEquals(assignmentBefore, assignmentAfter);
     }
 
     private static String normalizeRequestId(String body) {

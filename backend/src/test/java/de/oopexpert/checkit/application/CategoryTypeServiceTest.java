@@ -20,6 +20,8 @@ import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.Importance;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ReferenceConflictException;
+import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import java.util.ArrayList;
@@ -123,6 +125,52 @@ class CategoryTypeServiceTest {
         assertTrue(operations.contains("assignment:1:10:missing"));
     }
 
+    @Test
+    void removesUnusedAssignmentWithoutNameLookup() {
+        assignments.values.add(assignment(1, "Sauberkeit", "Stück", 5, 0));
+        service.remove(CLIENT, "Sanitär", "Sauberkeit");
+        assertEquals(List.of("category:1:sanitär", "assignment:1:10:sauberkeit", "delete"), operations);
+        assertTrue(assignments.values.isEmpty());
+    }
+
+    @Test
+    void reportsMissingCategoryOrAssignmentBeforeDelete() {
+        assertEquals("CATEGORY_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.remove(CLIENT, "Missing", "Sauberkeit")).code());
+        assertEquals(List.of("category:1:missing"), operations);
+        operations.clear();
+        assertEquals("CATEGORY_TYPE_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.remove(CLIENT, "Sanitär", "Missing")).code());
+        assertEquals(List.of("category:1:sanitär", "assignment:1:10:missing"), operations);
+    }
+
+    @Test
+    void blockedRemovalNamesUnitsSortedGermanBeforeLimitWithTotal() {
+        assignments.values.add(assignment(1, "Sauberkeit", "Stück", 5, 0));
+        List<String> names = List.of("Zulu", "Ähre", "aBC", "Abc", "Öl", "Apfel", "Müller", "Beta", "Aal", "Zebra", "Ärger", "Gamma");
+        assignments.blockers = names;
+        ReferenceConflictException conflict = assertThrows(ReferenceConflictException.class,
+                () -> service.remove(CLIENT, "Sanitär", "Sauberkeit"));
+        assertEquals("CATEGORY_TYPE_IN_USE", conflict.code());
+        assertEquals(12, conflict.total());
+        assertEquals(List.of("Aal", "aBC", "Abc", "Ähre", "Apfel", "Ärger", "Beta", "Gamma", "Müller", "Öl"),
+                conflict.references().stream().map(ReferenceConflictException.Reference::name).toList());
+        assertTrue(conflict.references().stream().allMatch(reference -> reference.kind().equals("UNIT_UNDER_TEST")));
+        assertEquals(List.of("category:1:sanitär", "assignment:1:10:sauberkeit", "delete", "findUnitNamesUsing"), operations);
+        assertEquals(1, assignments.values.size());
+    }
+
+    @Test
+    void retriesOnceWhenBlockersVanishAndThenRemoves() {
+        assignments.values.add(assignment(1, "Sauberkeit", "Stück", 5, 0));
+        assignments.blockers = List.of("WC");
+        assignments.releaseAfterNextDelete = true;
+        service.remove(CLIENT, "Sanitär", "Sauberkeit");
+        assertEquals(List.of("category:1:sanitär", "assignment:1:10:sauberkeit", "delete", "findUnitNamesUsing", "delete"),
+                operations);
+        assertTrue(assignments.values.isEmpty());
+    }
+
     private static CheckElementType type(long id, String name, String unit) {
         return new CheckElementType(id, CheckElementTypeName.from(name), unit, 0);
     }
@@ -149,6 +197,8 @@ class CategoryTypeServiceTest {
 
     private final class TestAssignmentRepository extends CategoryTypeRepositoryPort {
         private final List<CategoryTypeAssignment> values = new ArrayList<>();
+        private List<String> blockers = List.of();
+        private boolean releaseAfterNextDelete;
         private String actor;
         @Override public List<CategoryTypeAssignment> findAllByCategory(long clientId, long categoryId) {
             operations.add("list:" + clientId + ":" + categoryId);
@@ -174,6 +224,18 @@ class CategoryTypeServiceTest {
                     importance, current.version() + 1);
             values.replaceAll(value -> value.id() == current.id() ? changed : value);
             return changed;
+        }
+        @Override public void delete(long clientId, long assignmentId) {
+            operations.add("delete");
+            if (!blockers.isEmpty()) {
+                if (releaseAfterNextDelete) { blockers = List.of(); releaseAfterNextDelete = false; }
+                throw new ReferenceRestrictedException();
+            }
+            if (!values.removeIf(value -> value.id() == assignmentId)) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
+        }
+        @Override public List<String> findUnitNamesUsing(long clientId, long assignmentId) {
+            operations.add("findUnitNamesUsing");
+            return blockers;
         }
     }
 }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, deleteJson, getSession, postJson, resetApiClientForTests } from './client';
+import { deleteCategoryType } from './categoryTypes';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -44,6 +45,19 @@ describe('API-Client', () => {
     });
   });
 
+  it('parst Referenzkonflikte defensiv und verwendet bei fehlendem total die gültige Namensanzahl', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 409, code: 'CATEGORY_TYPE_IN_USE', requestId: 'ref',
+      references: [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }, { kind: 'UNIT_UNDER_TEST' }, null, { kind: 7, name: 'Waschbecken' }] }, 409)));
+    await expect(getSession()).rejects.toMatchObject({
+      status: 409,
+      code: 'CATEGORY_TYPE_IN_USE',
+      conflict: { references: [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }, { kind: '', name: 'Waschbecken' }], total: 2 },
+    });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 409, code: 'CATEGORY_TYPE_IN_USE', references: 'invalid', total: 12 }, 409)));
+    await expect(getSession()).rejects.toMatchObject({ conflict: undefined });
+  });
+
   it('sendet DELETE mit CSRF-Header ohne Payload und verarbeitet 204', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(json({ authenticated: true, csrfToken: 'delete-csrf' }))
@@ -52,6 +66,17 @@ describe('API-Client', () => {
 
     await expect(deleteJson('/api/users/anna')).resolves.toBeUndefined();
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'DELETE', body: undefined, headers: { 'X-CSRF-Token': 'delete-csrf' } });
+  });
+
+  it('entfernt die Kategoriezuordnung per DELETE ohne Version oder Payload', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ authenticated: true, csrfToken: 'category-delete-csrf' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(deleteCategoryType('Demo & Co', 'Sanitär', 'Fenster / Glas')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo%20%26%20Co/categories/Sanit%C3%A4r/check-element-types/Fenster%20%2F%20Glas');
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'DELETE', body: undefined });
+    expect(String(fetchMock.mock.calls[1][0])).not.toContain('version');
   });
 
   it('ordnet nicht lesbare Antworten und Netzwerkfehler auf einen sicheren Code ab', async () => {

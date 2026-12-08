@@ -97,10 +97,16 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 
 ## S-LOESCHEN-REFERENZ – Löschen mit Abhängigkeit (ab E2)
 
-- **Given** ein Objekt wird noch von anderen Objekten verwendet (z. B. Mandant mit Prüfschemata), **When** das Löschen bestätigt wird, **Then** antwortet das Backend 409 mit einem **fachlichen Konflikt-Code der Story** (nicht erfunden hier), nichts wird gelöscht oder verändert, der Bestätigungsdialog bleibt offen, und die Meldung nennt Gegenstand und Abhängigkeit **in Fachsprache** (nie technische IDs); der Fokus bleibt im Dialog, die Aktion bleibt wiederholbar.
+- **Given** ein Objekt wird noch von anderen Objekten verwendet (z. B. Prüfmerkmaltyp von Prüfmerkmalen), **When** das Löschen bestätigt wird, **Then** antwortet das Backend 409 mit dem fachlichen Konflikt-Code der Story und – wo der API-Vertrag Referenzen vorsieht – den menschenlesbaren Namen der betroffenen Objekte; nichts wird gelöscht oder verändert, der Bestätigungsdialog bleibt offen, und die Meldung nennt Gegenstand und Abhängigkeit in Fachsprache (nie technische IDs); der Fokus bleibt im Dialog, die Aktion bleibt wiederholbar.
 - Die Bestätigung selbst (benennt Gegenstand und Folge, Fokus zuerst auf „Abbrechen“, Escape bricht ab) ist Bestandteil jeder Löschstory (US-1.6), nicht dieser Kennung.
-- **Testtyp:** Integration (Backend: Abhängigkeit anlegen, Löschen abgelehnt, Zustand unverändert), Unit (Frontend: Dialog bleibt offen, Meldung), Browser.
-- **Beleg fehlt:** E1 kennt keine Referenzen. Nächstliegendes Muster mit gleicher Dialogmechanik (Schutzregeln, kein Referenzbeleg): `UserDetailPage.test.tsx` › `hält den Dialog bei %s offen und zeigt eine verständliche Meldung` (409 `LAST_ADMINISTRATOR`, `SYSTEM_USER_PROTECTED`); `SecurityExceptionTranslatorTest` › `mapsProtectedUserAndLastAdministratorFailuresToStableCodes`.
+- **Testtyp:** T1/T2/T3 je nach Integrationsrisiko (Backend: Abhängigkeit, Ablehnung, Zustand unverändert), T1 (Frontend: Dialog bleibt offen, Meldung), T4.
+- **Beleg US-2.25:** `CategoryTypeHttpSliceTest.removesAndReportsNotFoundAndBlockWithNamesAndLimit`; `CategoryTypesSection.test.tsx` › `hält den Dialog bei CATEGORY_TYPE_IN_USE offen und nennt Prüfobjekte`; Browser: „US-2.25 Zuordnung entfernen: blockiert“.
+
+## S-LOESCHEN-DIALOG – gezielte Löschbestätigung
+
+- **Given** eine fachliche Zuordnung soll entfernt werden, **When** die Entfernung ausgelöst wird, **Then** benennt der modale Dialog Gegenstand und Folge, fokussiert zuerst „Abbrechen“, unterstützt Escape und gibt beim Schließen den Fokus an den Auslöser zurück; nach erfolgreichem Löschen, wenn der Auslöser entfällt, liegt der Fokus auf der Abschnittsüberschrift. Erfolg wird nicht zusätzlich gemeldet.
+- **Testtyp:** T1 (Frontend: Dialogtexte und Fokus), T4 (echte Tastatur-/Mausereignisse und Fokus).
+- **Belege:** US-2.24 `CheckElementsSection.test.tsx` › `starts on the safe action, supports Escape, restores trigger focus and keeps focus within the modal`; US-2.25 `CategoryTypesSection.test.tsx` › `Dialog benennt Gegenstand und Folge, Fokus auf Abbrechen, Escape, Fokusrückgabe` und `entfernt, aktualisiert Zähler, Fokus auf Überschrift`.
 
 ## S-I18N – keine hartkodierten Texte
 
@@ -155,3 +161,4 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 | 2026-12-06 | Browser-Verweise auf scripts/smoke/ (A3) aktualisiert. |
 | 2026-12-06 | S-AUTH: Für mandantengebundene Routen gilt 404 ohne Existenzhinweis, für reine Administrator-Routen 403 (E2, Klärung K1). |
 | 2026-12-06 | R2: Testebenen T1 bis T4 statt „Integration (HTTP)“ je Story. S-AUTH, S-CSRF, S-SITZUNGSABLAUF sind zentral getestet (Routentabelle, Rekorder-Fake); eine Story ergänzt nur ihre Routenzeile, den Dienst-Test (Recht vor Suche) und den Frontend-Guard-Test. S-DOPPELTER-NAME, S-NICHT-MEHR-VORHANDEN und `VERSION_CONFLICT` prüft die Story auf T1/T2; Unique-Index/Race und `UPDATE … WHERE version` einmal je SQL-Art als T3. |
+| 2026-12-08 | S-LOESCHEN-REFERENZ: erster Referenzbeleg US-2.25; neue Kennung S-LOESCHEN-DIALOG für die in US-2.24 und US-2.25 belegte gezielte Dialog-/Fokusmechanik. |

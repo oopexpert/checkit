@@ -70,4 +70,26 @@ describe('Sandbox registry', () => {
     expect(await runAxe(view.container)).toEqual([]);
     view.unmount();
   });
+
+  it('covers the category assignment removal dialogs and reference conflict notices with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'category-detail');
+    expect(entry).toBeDefined();
+    for (const id of ['remove-dialog', 'remove-block-two', 'remove-block-many', 'remove-not-found', 'remove-server-error']) {
+      const scenario = entry!.scenarios.find((item) => item.id === id);
+      expect(scenario).toBeDefined();
+      const backend = new FakeCategoryBackend();
+      Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+      Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+      const control = { backend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      scenario!.setup(control);
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario!, control) }], { initialEntries: ['/category'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      const trigger = await view.findByRole('button', { name: 'Zuordnung von ‚Sauberkeit‘ entfernen' });
+      await userEvent.setup().click(trigger);
+      if (id.startsWith('remove-block')) await userEvent.setup().click(await view.findByRole('button', { name: /^Zuordnung entfernen$/ }));
+      expect(await runAxe(view.container), `category-detail/${id}`).toEqual([]);
+      view.unmount();
+    }
+  }, 20000);
 });

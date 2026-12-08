@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
 import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
 import de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException;
 import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
+import de.oopexpert.checkit.domain.ReferenceConflictException;
 import io.javalin.http.Context;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -133,6 +135,24 @@ class ExceptionMapperTest {
     }
 
     @Test
+    void referenceConflictCarriesReferencesAndTotalWithoutIdsAndOtherErrorsDoNot() throws Exception {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        new ExceptionMapper(new JsonSupport()).handle(new ReferenceConflictException("CATEGORY_TYPE_IN_USE",
+                java.util.List.of(new ReferenceConflictException.Reference("UNIT_UNDER_TEST", "WC")), 12), context(status, body));
+        assertEquals(409, status.get());
+        JsonNode response = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body.get());
+        assertEquals("about:blank", response.path("type").asText());
+        assertEquals("CATEGORY_TYPE_IN_USE", response.path("code").asText());
+        assertEquals(12, response.path("total").asInt());
+        assertEquals(java.util.Set.of("kind", "name"), fieldNames(response.path("references").get(0)));
+        assertFalse(body.get().contains("\"id\""));
+        body.set(null);
+        new ExceptionMapper(new JsonSupport()).handle(new AccessDeniedException(), context(status, body));
+        assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().readTree(body.get()).has("references"));
+    }
+
+    @Test
     void mapsCategoryAlreadyExistsToConflictWithNameTakenFieldError() {
         AtomicInteger status = new AtomicInteger();
         AtomicReference<String> body = new AtomicReference<>();
@@ -229,5 +249,11 @@ class ExceptionMapperTest {
                     if (method.getName().equals("result") && args[0] instanceof String value) body.set(value);
                     return proxy;
                 });
+    }
+
+    private static java.util.Set<String> fieldNames(JsonNode node) {
+        java.util.Set<String> fields = new java.util.HashSet<>();
+        node.fieldNames().forEachRemaining(fields::add);
+        return fields;
     }
 }
