@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.application.ClientService;
+import de.oopexpert.checkit.application.ClientDeletionService;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.util.Map;
@@ -9,10 +10,12 @@ import java.util.Map;
 public class ClientController {
     public static final String PATH = "/api/clients";
     private final ClientService clients;
+    private final ClientDeletionService deletions;
     private final JsonSupport json;
 
-    public ClientController(ClientService clients, JsonSupport json) {
+    public ClientController(ClientService clients, ClientDeletionService deletions, JsonSupport json) {
         this.clients = clients;
+        this.deletions = deletions;
         this.json = json;
     }
 
@@ -40,6 +43,12 @@ public class ClientController {
         RenameClientRequest request = json.read(context, RenameClientRequest.class);
         ClientService.ClientView client = clients.rename(context.pathParam("name"), request.name(), request.version());
         context.contentType("application/json; charset=utf-8").result(json.write(client));
+    }
+
+    public void delete(Context context) {
+        clients.requireAdministrator();
+        deletions.delete(context.pathParam("name"));
+        context.status(204);
     }
 
     private static String encodePathSegment(String value) {

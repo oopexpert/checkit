@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, deleteJson, getSession, postJson, resetApiClientForTests } from './client';
 import { deleteCategoryType } from './categoryTypes';
 import { deleteUnitUnderTest } from './unitsUnderTest';
+import { deleteClient } from './clients';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -59,6 +60,19 @@ describe('API-Client', () => {
     await expect(getSession()).rejects.toMatchObject({ conflict: undefined });
   });
 
+  it('parst Anzahlen in der realen CLIENT_NOT_EMPTY-Problemform und verwirft ungültige Einträge defensiv', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ type: 'about:blank', status: 409, code: 'CLIENT_NOT_EMPTY',
+      counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 }, requestId: 'count-conflict' }, 409)));
+    await expect(getSession()).rejects.toMatchObject({
+      status: 409, code: 'CLIENT_NOT_EMPTY', counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 },
+    });
+
+    for (const counts of [null, [], { categories: -1 }, { categories: 1.5 }, { categories: Number.POSITIVE_INFINITY }, { categories: '2' }]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 409, code: 'CLIENT_NOT_EMPTY', counts }, 409)));
+      await expect(getSession()).rejects.toMatchObject({ counts: undefined });
+    }
+  });
+
   it('sendet DELETE mit CSRF-Header ohne Payload und verarbeitet 204', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(json({ authenticated: true, csrfToken: 'delete-csrf' }))
@@ -89,6 +103,16 @@ describe('API-Client', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo%20%26%20Co/units-under-test/WC%20%2F%20Raum');
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'DELETE', body: undefined });
     expect(String(fetchMock.mock.calls[1][0])).not.toContain('version');
+  });
+
+  it('löscht einen Mandanten über seinen kodierten Namen und verarbeitet 204', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ authenticated: true, csrfToken: 'client-delete-csrf' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(deleteClient('Demo & Co')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo%20%26%20Co');
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'DELETE', body: undefined });
   });
 
   it('ordnet nicht lesbare Antworten und Netzwerkfehler auf einen sicheren Code ab', async () => {

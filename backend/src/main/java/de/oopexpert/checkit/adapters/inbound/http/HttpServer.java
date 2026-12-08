@@ -152,6 +152,7 @@ public class HttpServer {
         apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH + "/{name}", clientController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, ClientController.PATH + "/{name}", clientController::rename, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, ClientController.PATH + "/{name}", clientController::delete, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CategoryController.PATH, categoryController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CategoryController.PATH, categoryController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CategoryController.PATH + "/{category}", categoryController::find, RouteRole.SESSION_REQUIRED);

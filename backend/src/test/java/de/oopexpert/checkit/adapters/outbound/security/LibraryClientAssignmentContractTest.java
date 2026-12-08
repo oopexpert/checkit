@@ -6,9 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.AuthorityRefPort;
+import de.oopexpert.security.domain.model.ids.AuthorityId;
 import de.oopexpert.security.domain.model.ids.SecuredObjectId;
+import de.oopexpert.security.domain.model.ids.SubjectId;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignmentFixture {
@@ -173,6 +176,102 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
             assertTrue(currentSecurity().getPermission(managerB.subjectId(), roleAuthority("ROLE_INSPECTOR"),
                     new SecuredObjectId(1, CLIENT_TYPE)).isPresent());
         });
+    }
+
+    @Test
+    void removalUnregistersAllAssignmentsAndReleasesOnlyOrphanedReaders() {
+        admin(() -> {
+            createTestUser("anna");
+            createTestUser("bob");
+            createTestUser("carol");
+            assignments.assignManager(1, "anna");
+            assignments.assignManager(1, "bob");
+            assignments.assignManager(2, "bob");
+            assignments.assignInspector(1, "carol");
+            assignments.releaseReaders(1, List.of("anna", "bob"));
+            assertFalse(readerPermissionExists("anna"), "anna verliert die Leserolle bereits vor dem Unregister");
+            assertTrue(readerPermissionExists("bob"), "bob behält die Leserolle wegen seines weiteren Mandats");
+            assertTrue(assignments.managers(1).containsAll(List.of("anna", "bob")),
+                    "Mandatsrechte auf A bleiben bis zum Unregister bestehen");
+            assertTrue(assignments.inspectors(1).contains("carol"),
+                    "Prüferrecht auf A bleibt bis zum Unregister bestehen");
+        });
+
+        as("anna", () -> {
+            assertEquals(List.of("anna"), currentSecurity().getUsers().stream()
+                    .map(de.oopexpert.security.ports.inbound.view.UserView::name).toList(),
+                    "anna kann nach der Leserollenbereinigung und vor dem Unregister nur sich selbst abfragen");
+            return null;
+        });
+
+        admin(() -> {
+            clientAccess.ensureUnregistered(1);
+            assignments.releaseReaders(1, List.of("anna", "bob"));
+            clientAccess.ensureUnregistered(1);
+
+            List<AuthorityId> clientRights = List.of(securityRight(MANAGE_RIGHT), securityRight(INSPECT_RIGHT));
+            SecuredObjectId removedClient = new SecuredObjectId(1, CLIENT_TYPE);
+            for (String username : List.of("anna", "bob", "carol")) {
+                SubjectId subject = subject(username);
+                for (AuthorityId right : clientRights) {
+                    assertFalse(currentSecurity().getPermittedSecuredObjects(subject, right,
+                            ClientSecuredObject.class).stream().anyMatch(client -> client.id().id() == 1));
+                    assertFalse(currentSecurity().getUsersWithAuthority(right, removedClient).stream()
+                            .anyMatch(user -> user.name().equals(username)));
+                }
+            }
+            assertTrue(currentSecurity().getPermittedSecuredObjects(subject("bob"), securityRight(MANAGE_RIGHT),
+                    ClientSecuredObject.class).stream().anyMatch(client -> client.id().id() == 2));
+            assertFalse(readerPermissionExists("anna"));
+            assertTrue(readerPermissionExists("bob"));
+
+            clientAccess.ensureRegistered(1);
+            assignments.assignManager(1, "anna");
+            assertTrue(assignments.managers(1).contains("anna"));
+        });
+    }
+
+    @Test
+    void failureBeforeUnregisterRestoresReadersAndRetryCompletes() {
+        admin(() -> {
+            createTestUser("removal_anna");
+            createTestUser("removal_bob");
+            createTestUser("removal_carol");
+            assignments.assignManager(1, "removal_anna");
+            assignments.assignManager(1, "removal_bob");
+            assignments.assignManager(1, "removal_carol");
+            AtomicInteger revokeSteps = new AtomicInteger();
+            onAssignmentStep(step -> {
+                if (step.equals("release_before_reader_revoke") && revokeSteps.incrementAndGet() == 2) {
+                    throw new IllegalStateException("injected failure after first reader revoke");
+                }
+            });
+            try {
+                assertThrows(IllegalStateException.class,
+                        () -> assignments.releaseReaders(1, List.of("removal_anna", "removal_carol")));
+            } finally {
+                onAssignmentStep(step -> { });
+            }
+            assertFalse(readerPermissionExists("removal_anna"));
+            assertTrue(readerPermissionExists("removal_carol"));
+            assertTrue(assignments.managers(1).containsAll(List.of("removal_anna", "removal_bob", "removal_carol")));
+            assignments.reconcileReaders(List.of("removal_anna", "removal_carol"));
+            assertTrue(readerPermissionExists("removal_anna"));
+            assignments.releaseReaders(1, List.of("removal_anna", "removal_carol"));
+            clientAccess.ensureUnregistered(1);
+            assertFalse(readerPermissionExists("removal_anna"));
+            assertFalse(readerPermissionExists("removal_carol"));
+        });
+    }
+
+    private SubjectId subject(String username) {
+        return currentSecurity().getUsers().stream().filter(user -> user.name().equals(username))
+                .findFirst().orElseThrow().subjectId();
+    }
+
+    private AuthorityId securityRight(String name) {
+        return currentSecurity().getRights().stream().filter(right -> right.name().equals(name))
+                .findFirst().orElseThrow().authorityId();
     }
 
 }

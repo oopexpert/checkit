@@ -125,6 +125,8 @@ Feldcodes für Namen sind **gemeinsam** (`field = name`): `NAME_REQUIRED`, `NAME
 | `CATEGORY_TYPE_ALREADY_EXISTS`, `CHECK_ELEMENT_ALREADY_EXISTS` | 409 | Zuordnung bzw. Prüfmerkmal besteht (Gewichtung/Maximalwert ändert ein eigener Aufruf) | Kategorie, Typ bzw. Prüfobjekt |
 | `VERSION_CONFLICT` | 409 | Umbenennen/Ändern mit veralteter `version` (Frage 7) | „Zwischenzeitlich geändert, bitte neu laden.“ |
 | `CATEGORY_IN_USE`, `CHECK_ELEMENT_TYPE_IN_USE`, `CATEGORY_TYPE_IN_USE`, `CLIENT_NOT_EMPTY` | 409 | Löschen blockiert; Antwort trägt `references` (`kind`, `name`; höchstens 10, dazu `total`); Dialog bleibt offen | Gegenstand + benannte Abhängigkeiten |
+
+**Nachtrag (2026-12-08, US-2.29):** CLIENT_NOT_EMPTY hat eine eigene Antwortform ohne eferences und ohne 	otal: counts:{categories,checkElementTypes,unitsUnderTest} (nur Anzahlen, weil der Administrator keine Fachdaten sieht, K9). Details: [design-mandant-loeschen.md](design-mandant-loeschen.md). ON DELETE RESTRICT meldet beim DELETE den SQLSTATE 23001 (nicht 23503), beide werden als Blockade behandelt.
 | `ASSIGNMENT_ALREADY_EXISTS` | 409 | Manager/Prüfer bereits zugeordnet | Benutzer, Mandant |
 | `ASSIGNMENT_NOT_FOUND` | 404 | Entzug einer nicht (mehr) bestehenden Zuordnung | Benutzer, Mandant |
 | `ADMINISTRATOR_CANNOT_MANAGE` | 409 | Fachregel: Administrator nicht als Manager | Benutzer |

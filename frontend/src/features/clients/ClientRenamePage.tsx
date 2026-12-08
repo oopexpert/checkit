@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { fetchClient, renameClient, type ClientDetail } from '../../api/clients';
+import { deleteClient, fetchClient, renameClient, type ClientDetail } from '../../api/clients';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { FormField } from '../../components/FormField';
 import { fieldErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
@@ -12,13 +13,42 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError';
 import { useSubmit } from '../../hooks/useSubmit';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
+import type { LeaveGuard } from '../categories/CategoryCreatePage';
 
 type FieldErrors = { name?: string };
+type ClientTranslate = (key: string, options?: Record<string, string | number>) => string;
+
+export type ClientRenameDeps = {
+  client: string;
+  load(client: string): Promise<ClientDetail>;
+  rename(client: string, name: string, version: number): Promise<ClientDetail>;
+  remove(client: string): Promise<void>;
+  onRenamed(name: string): void;
+  onDeleted(): void;
+  onCancel(): void;
+  useLeaveGuard?(dirty: boolean, pending: boolean, allow: RefObject<boolean>): LeaveGuard;
+};
+
+function routerGuard(dirty: boolean, pending: boolean, allow: RefObject<boolean>): LeaveGuard {
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !pending
+    && !allow.current && currentLocation.pathname !== nextLocation.pathname);
+  return blocker.state === 'blocked'
+    ? { state: 'blocked', reset: () => blocker.reset(), proceed: () => blocker.proceed() }
+    : { state: 'unblocked' };
+}
 
 export function ClientRenamePage() {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const { client: routeName = '' } = useParams();
+  return <ClientRename deps={{ client: routeName, load: fetchClient, rename: renameClient, remove: deleteClient,
+    onRenamed: (name) => navigate('/clients', { replace: true, state: { renamed: name } }),
+    onDeleted: () => navigate('/clients', { replace: true }), onCancel: () => navigate('/clients', { replace: true }), useLeaveGuard: routerGuard }} />;
+}
+
+export function ClientRename({ deps }: { deps: ClientRenameDeps }) {
+  const { t } = useTranslation();
+  const translate = t as unknown as ClientTranslate;
+  const routeName = deps.client;
   const [client, setClient] = useState<ClientDetail>();
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(true);
@@ -36,9 +66,10 @@ export function ClientRenamePage() {
   const focusFirstError = useFocusFirstError([nameRef], submitButtonRef);
   const { pending, submit } = useSubmit(submitButtonRef);
   const allowNavigation = useRef(false);
+  const loadClientRef = useRef(deps.load);
+  loadClientRef.current = deps.load;
   const dirty = Boolean(client && name.trim() !== client.name.trim());
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !pending
-    && !allowNavigation.current && currentLocation.pathname !== nextLocation.pathname);
+  const blocker = (deps.useLeaveGuard ?? routerGuard)(dirty, pending, allowNavigation);
   useDocumentTitle('clients.renameDocumentTitle');
 
   useEffect(() => {
@@ -48,7 +79,7 @@ export function ClientRenamePage() {
     setNotFound(false);
     setForbidden(false);
     setLoadError(false);
-    void fetchClient(routeName).then((result) => {
+    void loadClientRef.current(routeName).then((result) => {
       if (!active) return;
       setClient(result);
       setName(result.name);
@@ -81,14 +112,14 @@ export function ClientRenamePage() {
     }
     if (name.trim() === client.name.trim()) {
       allowNavigation.current = true;
-      navigate('/clients', { replace: true });
+      deps.onCancel();
       return;
     }
     await submit(async () => {
       try {
-        const renamed = await renameClient(routeName, name.trim(), client.version);
+        const renamed = await deps.rename(routeName, name.trim(), client.version);
         allowNavigation.current = true;
-        navigate('/clients', { replace: true, state: { renamed: renamed.name } });
+        deps.onRenamed(renamed.name);
       } catch (reason) {
         if (reason instanceof ApiError && reason.status === 404 && reason.code === 'CLIENT_NOT_FOUND') {
           setNotFound(true);
@@ -154,6 +185,28 @@ export function ClientRenamePage() {
         description={t('clients.renameDiscardDescription')} cancelLabel={t('clients.continueEditing')}
         confirmLabel={t('clients.discard')} confirmButtonRef={discardButtonRef} returnFocusRef={cancelRef}
         onCancel={cancelDiscard} onConfirm={confirmDiscard} />
+      <DeleteEntityAction name={client.name} labels={{ action: 'clients.delete.action', accessible: 'clients.delete.accessible',
+        title: 'clients.delete.title', cancel: 'clients.delete.cancel', confirm: 'clients.delete.confirm',
+        pending: 'clients.delete.pending', notFound: 'clients.delete.notFound' }}
+        description={t('clients.delete.description')} remove={() => deps.remove(routeName)}
+        onDeleted={() => { allowNavigation.current = true; deps.onDeleted(); }}
+        onGone={() => setNotFound(true)} blockedCode="CLIENT_NOT_EMPTY"
+        countConflict={{ intro: (counts) => clientCountConflictIntro(counts, translate), hint: 'clients.delete.inUse.hint' }} />
     </>}
   </section>;
+}
+
+type ClientContentCounts = Record<string, number>;
+export function clientCountConflictIntro(counts: ClientContentCounts, t: ClientTranslate): string {
+  const entries = [
+    ['categories', 'clients.delete.counts.categories'],
+    ['checkElementTypes', 'clients.delete.counts.checkElementTypes'],
+    ['unitsUnderTest', 'clients.delete.counts.unitsUnderTest'],
+  ] as const;
+  const list = entries.flatMap(([key, translation]) => {
+    const count = counts[key];
+    return typeof count === 'number' && count > 0 ? [t(translation, { count })] : [];
+  });
+  if (list.length === 0) return t('clients.delete.inUse.introUnknown');
+  return t('clients.delete.inUse.intro', { list: list.join(t('clients.delete.counts.separator')) });
 }

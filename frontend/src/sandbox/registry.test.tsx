@@ -22,8 +22,9 @@ describe('Sandbox registry', () => {
         scenario.setup(control);
         const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
         const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
-         const heading = entry.id === 'delete-entity-action'
-           ? 'Komponenten'
+      const heading = entry.id === 'delete-entity-action'
+            ? 'Komponenten'
+            : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
            : scenario.id === 'forbidden'
           ? 'Keine Berechtigung'
           : scenario.id === 'not-found'
@@ -148,13 +149,40 @@ describe('Sandbox registry', () => {
       const dialog = await view.findByRole('dialog');
       if (!['delete-dialog', 'delete-empty'].includes(scenario.id)) await user.click(within(dialog).getByRole('button', { name: 'Prüfobjekt löschen' }));
       if (scenario.id === 'delete-pending') await waitFor(() => expect(dialog.querySelector('button.button--danger')).toBeDisabled());
-      else if (scenario.id === 'delete-blocked') await within(dialog).findByText(/Betroffene Prüfobjekte/);
+       else if (scenario.id === 'delete-blocked') await within(dialog).findByText(/Betroffene Prüfobjekte/);
+       else if (scenario.id === 'delete-counts') await within(dialog).findByText(/2 Kategorien, 1 Prüfmerkmaltyp, 5 Prüfobjekte/);
       else if (scenario.id === 'delete-not-found') await within(dialog).findByText('Dieses Prüfobjekt existiert nicht mehr.');
       else if (scenario.id === 'delete-server-error') await within(dialog).findByRole('alert');
       if (scenario.id === 'delete-dialog' || scenario.id === 'delete-empty') expect(within(dialog).getByRole('heading', { name: 'Prüfobjekt ‚WC‘ löschen?' })).toBeInTheDocument();
       if (scenario.id === 'delete-empty') expect(within(dialog).getByText('Das Prüfobjekt wird endgültig entfernt. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
       expect(await runAxe(view.container), `delete-entity-action/${scenario.id}`).toEqual([]);
       if (scenario.id === 'delete-pending') await waitFor(() => expect(dialog).not.toHaveAttribute('open'), { timeout: 3000 });
+      view.unmount(); router.dispose();
+    }
+  }, 20000);
+
+  it('covers mandant deletion count, error and pending scenarios with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'client-rename-delete');
+    expect(entry).toBeDefined();
+    for (const scenario of entry!.scenarios) {
+      const backend = new FakeCategoryBackend();
+      const control = { backend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      scenario.setup(control);
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario, control) }], { initialEntries: ['/clients/Klinik%20Nord/rename'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      const trigger = await view.findByRole('button', { name: 'Mandant ‚Klinik Nord‘ löschen' });
+      await userEvent.setup().click(trigger);
+      const dialog = view.getByRole('dialog');
+      expect(within(dialog).getByRole('heading', { name: 'Mandant ‚Klinik Nord‘ löschen?' })).toBeInTheDocument();
+      if (scenario.id !== 'delete-ok') await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
+      if (scenario.id === 'delete-blocked') await within(dialog).findByText(/2 Kategorien, 1 Prüfmerkmaltyp, 5 Prüfobjekte/);
+      if (scenario.id === 'delete-one-kind') await within(dialog).findByText(/1 Prüfmerkmaltyp/);
+      if (scenario.id === 'delete-zero-counts') await within(dialog).findByText(/noch Inhalte hat\./);
+      if (scenario.id === 'delete-not-found') await view.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' });
+      if (scenario.id === 'delete-server-error') await within(dialog).findByRole('alert');
+      if (scenario.id === 'delete-pending') await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Mandant wird gelöscht…' })).toBeDisabled());
+      expect(await runAxe(view.container), `client-rename-delete/${scenario.id}`).toEqual([]);
       view.unmount(); router.dispose();
     }
   }, 20000);

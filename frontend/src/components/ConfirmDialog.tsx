@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -22,6 +22,8 @@ export function ConfirmDialog({ open, title, description, cancelLabel, confirmLa
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const titleId = useId();
+  const descriptionId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -39,7 +41,7 @@ export function ConfirmDialog({ open, title, description, cancelLabel, confirmLa
     }
   }, [open, returnFocusRef]);
 
-  return <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-description"
+  return <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
      onCancel={(event) => { if (cancelDisabled) event.preventDefault(); else onCancel(); }} onKeyDown={(event) => {
       if (event.key !== 'Tab') return;
       const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]');
@@ -53,8 +55,8 @@ export function ConfirmDialog({ open, title, description, cancelLabel, confirmLa
         first?.focus();
       }
     }}>
-    <h2 id="confirm-dialog-title">{title}</h2>
-    <p id="confirm-dialog-description">{description}</p>
+     <h2 id={titleId}>{title}</h2>
+     <p id={descriptionId}>{description}</p>
     {error}
     <div className="user-form__actions">
       <button ref={cancelRef} className="button button--secondary" type="button" disabled={cancelDisabled} onClick={onCancel}>{cancelLabel}</button>

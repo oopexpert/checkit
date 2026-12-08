@@ -604,6 +604,20 @@ abstract class LibraryClientAccessContractTest {
     }
 
     @Test
+    void ensureUnregisteredIsIdempotentAndStillTranslatesAuthorizationFailures() {
+        admin(() -> {
+            clientAccess.ensureUnregistered(1);
+            clientAccess.ensureUnregistered(1);
+            assertTrue(assignments.managers(1).isEmpty());
+            clientAccess.ensureRegistered(1);
+            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+                    assignments.assignManager(1, "target"));
+        });
+        assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+                () -> as("manager_a", () -> { clientAccess.ensureUnregistered(1); return null; }));
+    }
+
+    @Test
     void myClientRolesUseManageAndInspectRightsAndFailClosedWithoutReferences() {
         as("manager_a", () -> {
             assertEquals(Map.of(1L, de.oopexpert.checkit.domain.ClientRole.MANAGER), clientAccess.myClientRoles());

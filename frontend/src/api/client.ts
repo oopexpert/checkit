@@ -6,6 +6,7 @@ export interface ApiFieldError {
 
 export interface ApiReference { kind: string; name: string }
 export interface ApiReferenceConflict { references: ApiReference[]; total: number }
+export type ApiCounts = Record<string, number>;
 
 export class ApiError extends Error {
   constructor(
@@ -14,6 +15,7 @@ export class ApiError extends Error {
     readonly fieldErrors: ApiFieldError[] = [],
     readonly requestId?: string,
     readonly conflict?: ApiReferenceConflict,
+    readonly counts?: ApiCounts,
   ) {
     super(code);
     this.name = 'ApiError';
@@ -27,6 +29,7 @@ interface ProblemBody {
   requestId?: unknown;
   references?: unknown;
   total?: unknown;
+  counts?: unknown;
 }
 
 let csrfToken: string | undefined;
@@ -56,6 +59,13 @@ function parseReferenceConflict(references: unknown, total: unknown): ApiReferen
   return { references: parsed, total: count };
 }
 
+function parseCounts(value: unknown): ApiCounts | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value);
+  if (entries.some(([, count]) => typeof count !== 'number' || !Number.isFinite(count) || !Number.isInteger(count) || count < 0)) return undefined;
+  return Object.fromEntries(entries) as ApiCounts;
+}
+
 async function responseError(response: Response): Promise<ApiError> {
   try {
     const body = await response.json() as ProblemBody;
@@ -65,6 +75,7 @@ async function responseError(response: Response): Promise<ApiError> {
       parseFieldErrors(body.fieldErrors),
       typeof body.requestId === 'string' ? body.requestId : undefined,
       parseReferenceConflict(body.references, body.total),
+      parseCounts(body.counts),
     );
   } catch {
     return new ApiError(response.status, 'BACKEND_UNREACHABLE');

@@ -1,6 +1,7 @@
 package de.oopexpert.checkit;
 
 import de.oopexpert.checkit.domain.Client;
+import de.oopexpert.checkit.domain.ClientContentCounts;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Optional;
@@ -19,4 +20,7 @@ public class ClientRepositoryPort {
         throw new UnsupportedOperationException();
     }
     public void delete(long clientId) { throw new UnsupportedOperationException(); }
+    /** New foreign keys referencing check_schema must also be included in this content count. */
+    public ClientContentCounts countContent(long clientId) { throw new UnsupportedOperationException(); }
+    public void deleteWithSchema(long clientId) { throw new UnsupportedOperationException(); }
 }

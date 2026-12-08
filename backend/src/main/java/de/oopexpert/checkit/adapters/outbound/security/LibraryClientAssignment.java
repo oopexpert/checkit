@@ -184,6 +184,18 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
         }
     }
 
+    @Override
+    public void releaseReaders(long clientId, Collection<String> usernames) {
+        synchronized (ASSIGNMENT_LOCK) {
+            withTranslation(() -> {
+                for (String username : usernames) {
+                    resolveUser(username).ifPresent(user -> reconcile(user, "release", clientId));
+                }
+                return null;
+            }, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+        }
+    }
+
     private boolean reconcileAfterMainStep(UserView user, String operation) {
         try {
             return reconcile(user, operation);
@@ -198,9 +210,15 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     }
 
     private boolean reconcile(UserView user, String operation) {
+        return reconcile(user, operation, null);
+    }
+
+    private boolean reconcile(UserView user, String operation, Long excludedClientId) {
         var useCase = security.useCase();
-        int managerClientCount = useCase.getPermittedSecuredObjects(user.subjectId(),
-                referenceRight(MANAGE_RIGHT_REFERENCE), ClientSecuredObject.class).size();
+        int managerClientCount = (int) useCase.getPermittedSecuredObjects(user.subjectId(),
+                referenceRight(MANAGE_RIGHT_REFERENCE), ClientSecuredObject.class).stream()
+                .filter(client -> excludedClientId == null || client.id().id() != excludedClientId)
+                .count();
         AuthorityId reader = referenceAuthority(READER_REFERENCE);
         SecuredObjectId root = security.rootTarget();
         Optional<PermissionView> existing = useCase.getPermission(user.subjectId(), reader, root);

@@ -64,4 +64,22 @@ class FakeClientAssignmentTest {
         assertThrows(de.oopexpert.checkit.domain.AssignmentIncompleteException.class,
                 () -> fake.assignInspector(12, "bob"));
     }
+
+    @Test
+    void releasingReadersCountsOnlyOtherManagerMandatesAndRecordsFailures() {
+        FakeClientAssignment fake = new FakeClientAssignment();
+        fake.setManagers(1, List.of("anna", "bob"));
+        fake.setManagers(2, List.of("bob"));
+        fake.setReader("anna", true);
+        fake.setReader("bob", true);
+
+        fake.releaseReaders(1, List.of("anna", "bob"));
+        assertFalse(fake.hasReader("anna"));
+        assertTrue(fake.hasReader("bob"));
+        assertEquals(List.of("releaseReaders:1"), fake.calls());
+
+        fake.failNext("releaseReaders:1", new IllegalStateException("injected"));
+        assertThrows(IllegalStateException.class, () -> fake.releaseReaders(1, List.of("anna")));
+        assertEquals(List.of("releaseReaders:1", "releaseReaders:1"), fake.calls());
+    }
 }

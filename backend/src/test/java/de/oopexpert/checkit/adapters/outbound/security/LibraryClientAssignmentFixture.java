@@ -42,7 +42,7 @@ abstract class LibraryClientAssignmentFixture {
     private Map<String, AuthorityReference> references = Map.of();
     private final Map<String, UserId> users = new LinkedHashMap<>();
     private LibrarySecurity library;
-    private LibraryClientAccess clientAccess;
+    protected LibraryClientAccess clientAccess;
     private SecurityUseCase security;
     private AuthorityId manager;
     private AuthorityId inspector;

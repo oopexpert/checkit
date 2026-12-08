@@ -103,12 +103,14 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 - **Beleg US-2.25:** `CategoryTypeHttpSliceTest.removesAndReportsNotFoundAndBlockWithNamesAndLimit`; `CategoryTypesSection.test.tsx` › `hält den Dialog bei CATEGORY_TYPE_IN_USE offen und nennt Prüfobjekte`; Browser: „US-2.25 Zuordnung entfernen: blockiert“.
 - **Beleg US-2.27:** `CategoryHttpSliceTest.blockedDeleteReturnsReferenceConflictAndDoesNotRemoveAssignments`; `CategoryDetailPage.test.tsx` › `Blockade nennt Prüfobjekte und erlaubt Wiederholung`; Browser: „US-2.27 Kategorie löschen: blockiert“.
 - **Beleg US-2.28:** `CheckElementTypeHttpSliceTest.deletesTypeAfterAuthorizationAndReportsCategoryConflict`; `CheckElementTypeEdit.test.tsx` › `Blockade nennt Kategorien, fokussiert Dialogaktion, lässt Wiederholung zu und löscht nach Auflösung`; Browser: „US-2.28 Blockade“.
+- **Beleg US-2.29:** `ClientHttpSliceTest` (409 `CLIENT_NOT_EMPTY`, Anzahlen ohne Namen, vor Bibliothekswirkung); `DeleteEntityAction.test` › counts; Browser: „US-2.29 Blockade“.
+- **Hinweis US-2.29:** `CLIENT_NOT_EMPTY` liefert Anzahlen statt Namen, weil der Administrator kein Fachrecht für die Schema-Inhalte hat.
 
 ## S-LOESCHEN-DIALOG – gezielte Löschbestätigung
 
 - **Given** eine fachliche Zuordnung soll entfernt werden, **When** die Entfernung ausgelöst wird, **Then** benennt der modale Dialog Gegenstand und Folge, fokussiert zuerst „Abbrechen“, unterstützt Escape und gibt beim Schließen den Fokus an den Auslöser zurück; nach erfolgreichem Löschen, wenn der Auslöser entfällt, liegt der Fokus auf der Abschnittsüberschrift. Erfolg wird nicht zusätzlich gemeldet.
 - **Testtyp:** T1 (Frontend: Dialogtexte und Fokus), T4 (echte Tastatur-/Mausereignisse und Fokus).
-- **Belege:** US-2.24 `CheckElementsSection.test.tsx` › `starts on the safe action, supports Escape, restores trigger focus and keeps focus within the modal`; US-2.25 `CategoryTypesSection.test.tsx` › `Dialog benennt Gegenstand und Folge, Fokus auf Abbrechen, Escape, Fokusrückgabe` und `entfernt, aktualisiert Zähler, Fokus auf Überschrift`; US-2.26 `DeleteEntityAction.test.tsx` > `dialog names object and consequence, focuses cancel, supports Escape and restores trigger focus` (wiederverwendbare Komponente, ab US-2.26 Beleg für US-2.27 und US-2.28).
+- **Belege:** US-2.24 `CheckElementsSection.test.tsx` › `starts on the safe action, supports Escape, restores trigger focus and keeps focus within the modal`; US-2.25 `CategoryTypesSection.test.tsx` › `Dialog benennt Gegenstand und Folge, Fokus auf Abbrechen, Escape, Fokusrückgabe` und `entfernt, aktualisiert Zähler, Fokus auf Überschrift`; US-2.26 `DeleteEntityAction.test.tsx` > `dialog names object and consequence, focuses cancel, supports Escape and restores trigger focus` (wiederverwendbare Komponente, ab US-2.26 Beleg für US-2.27 und US-2.28); US-2.29 `DeleteEntityAction.test` › counts.
 
 ## S-I18N – keine hartkodierten Texte
 
@@ -164,3 +166,4 @@ Wiederkehrende Akzeptanzkriterien stehen hier **einmal** mit fester Kennung (`S-
 | 2026-12-06 | S-AUTH: Für mandantengebundene Routen gilt 404 ohne Existenzhinweis, für reine Administrator-Routen 403 (E2, Klärung K1). |
 | 2026-12-06 | R2: Testebenen T1 bis T4 statt „Integration (HTTP)“ je Story. S-AUTH, S-CSRF, S-SITZUNGSABLAUF sind zentral getestet (Routentabelle, Rekorder-Fake); eine Story ergänzt nur ihre Routenzeile, den Dienst-Test (Recht vor Suche) und den Frontend-Guard-Test. S-DOPPELTER-NAME, S-NICHT-MEHR-VORHANDEN und `VERSION_CONFLICT` prüft die Story auf T1/T2; Unique-Index/Race und `UPDATE … WHERE version` einmal je SQL-Art als T3. |
 | 2026-12-08 | S-LOESCHEN-REFERENZ: erster Referenzbeleg US-2.25; neue Kennung S-LOESCHEN-DIALOG für die in US-2.24 und US-2.25 belegte gezielte Dialog-/Fokusmechanik. |
+| 2026-12-08 | S-LOESCHEN-REFERENZ und S-LOESCHEN-DIALOG um Belege US-2.29 ergänzt; Hinweis zu Anzahlen statt Namen bei `CLIENT_NOT_EMPTY`. |

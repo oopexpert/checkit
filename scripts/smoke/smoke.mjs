@@ -19,6 +19,10 @@ const startPassword = process.env.SMOKE_ADMIN_START_PASSWORD
 const newPassword = process.env.SMOKE_ADMIN_NEW_PASSWORD ?? `Sm-${randomBytes(24).toString('base64url')}!`
 const managerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 const managerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+const deletionManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+const deletionManagerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+const deletionOtherManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+const deletionOtherManagerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 
 if (!startPassword) {
@@ -65,10 +69,15 @@ const categoryTypeDeleteRequests = []
 const unitUnderTestDeleteRequests = []
 const categoryDeleteRequests = []
 const checkElementTypeDeleteRequests = []
+const clientDeleteRequests = []
 let userName
 let loggedIn = false
 let userCreated = false
 let secondManagerCreated = false
+let deletionManagerCreated = false
+let deletionManagerName
+let deletionOtherManagerCreated = false
+let deletionOtherManagerName
 let secondManagerName
 let pageTargetId
 
@@ -136,12 +145,18 @@ async function connectToPage() {
         && /\/categories\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
         categoryDeleteRequests.push(new URL(data.params.request.url).pathname)
       }
-      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
-        && /\/api\/clients\/[^/]+\/check-element-types\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+         && /\/api\/clients\/[^/]+\/check-element-types\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
         checkElementTypeDeleteRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+        && /^\/api\/clients\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+        clientDeleteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
       }
       if (data.method === 'Network.responseReceived') {
         const response = data.params?.response
+        const clientDelete = clientDeleteRequests.findLast((request) => request.requestId === data.params?.requestId)
+        if (clientDelete && response) clientDelete.status = response.status
         if (response && (response.status >= 400 || response.url.includes('/api/'))) {
           let path = '[request]'
           try { path = new URL(response.url).pathname } catch { /* URL-Inhalt nicht protokollieren */ }
@@ -335,6 +350,8 @@ async function attemptCleanup() {
     const cleanupUsers = [
       ...(userCreated && userName ? [{ username: userName, markDeleted: () => { userCreated = false } }] : []),
       ...(secondManagerCreated && secondManagerName ? [{ username: secondManagerName, markDeleted: () => { secondManagerCreated = false } }] : []),
+      ...(deletionManagerCreated && deletionManagerName ? [{ username: deletionManagerName, markDeleted: () => { deletionManagerCreated = false } }] : []),
+      ...(deletionOtherManagerCreated && deletionOtherManagerName ? [{ username: deletionOtherManagerName, markDeleted: () => { deletionOtherManagerCreated = false } }] : []),
     ]
     for (const user of cleanupUsers) {
       if (await evaluate(`location.pathname !== '/users'`)) {
@@ -363,6 +380,8 @@ try {
   const managerClientName = `Manager ${clientSuffix}`
   const foreignClientName = `Fremd ${clientSuffix}`
   secondManagerName = `rauchtest-z-${randomBytes(4).toString('hex')}`
+  deletionManagerName = 'anna'
+  deletionOtherManagerName = `rauchtest-inhalt-${randomBytes(4).toString('hex')}`
   await startBrowser()
 
   await step('Geschuetzte Seite ohne Anmeldung -> Login', async () => {
@@ -1866,6 +1885,282 @@ try {
       await clickText('dialog[open] button', 'Abbrechen', 'Typ-Löschdialog bei 320 px abbrechen')
     } finally { await restoreWindowViewport() }
     return '320 px; Dialog, Meldung, Kategorie und beide Aktionen bedienbar, kein horizontaler Seitenscroll'
+  })
+  const deletableEmptyClientName = `Leermandant ${clientSuffix}`
+  const deletableBlockedClientName = `Inhaltsmandant ${clientSuffix}`
+  const deletableEmptyClientPath = `/clients/${encodeURIComponent(deletableEmptyClientName)}/rename`
+  const deletableBlockedClientPath = `/clients/${encodeURIComponent(deletableBlockedClientName)}/rename`
+  const deletableCategoryName = `Löschinhalt ${clientSuffix}`
+  const recreatedClientName = deletableEmptyClientName.toLocaleUpperCase('de')
+  const recreatedClientPath = `/clients/${encodeURIComponent(recreatedClientName)}/rename`
+  const deletionTrigger = (name) => `button[aria-label=${JSON.stringify(`Mandant ‚${name}‘ löschen`)}]`
+  await step('US-2.29 eigene Benutzer und zwei eigene Mandanten anlegen', async () => {
+    await navigateDirect(`${baseUrl}/users`)
+    await waitExpression(`location.pathname === '/users' && !!document.querySelector('table') || location.pathname === '/login' && !!document.querySelector('#username') || document.querySelector('h1')?.textContent.trim() === 'Keine Berechtigung'`, 'Administratorzugriff für eigene Löschtestdaten')
+    const needsAdminLogin = await evaluate(`location.pathname !== '/users' || !document.querySelector('table')`)
+    if (needsAdminLogin) {
+      if (await evaluate(`location.pathname !== '/login'`)) {
+        await clickText('button', 'Abmelden', 'Für Löschtestdaten als Administrator anmelden')
+        await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Löschtestdaten')
+      }
+      await fill('#username', 'security_admin')
+      await fill('#password', newPassword)
+      await click(`document.querySelector('button[type=submit]')`, 'Als Administrator für Löschtestdaten anmelden')
+      await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste als Administrator für Löschtestdaten')
+      loggedIn = true
+    }
+    await waitExpression(`location.pathname === '/users' && !!document.querySelector('.users-create-link')`, 'Benutzerliste für Löschmanager')
+    await click(`document.querySelector('.users-create-link')`, 'Benutzer für Löschmanager anlegen')
+    await waitExpression(`location.pathname === '/users/new' && !!document.querySelector('#new-username')`, 'Benutzerformular für Löschmanager')
+    await fill('#new-username', deletionManagerName)
+    await fill('#initial-password', deletionManagerInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Löschmanager anlegen')
+    await waitExpression(`location.pathname === '/users' && !![...document.querySelectorAll('tbody tr')].find((row) => row.textContent.includes(${JSON.stringify(deletionManagerName)}))`, 'Eigener Löschmanager in Benutzerliste')
+    deletionManagerCreated = true
+    await click(`document.querySelector('.users-create-link')`, 'Zweiten Benutzer für inhaltsreichen Mandanten anlegen')
+    await waitExpression(`location.pathname === '/users/new' && !!document.querySelector('#new-username')`, 'Formular für zweiten eigenen Benutzer')
+    await fill('#new-username', deletionOtherManagerName)
+    await fill('#initial-password', deletionOtherManagerInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Zweiten eigenen Benutzer anlegen')
+    await waitExpression(`location.pathname === '/users' && !![...document.querySelectorAll('tbody tr')].find((row) => row.textContent.includes(${JSON.stringify(deletionOtherManagerName)}))`, 'Zweiter eigener Benutzer in Benutzerliste')
+    deletionOtherManagerCreated = true
+
+    const createClient = async (name, label) => {
+      await navigateDirect(`${baseUrl}/clients/new`)
+      await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, `${label}: Mandantenformular`)
+      await fill('#client-name', name)
+      await click(`document.querySelector('button[type=submit]')`, `${label} anlegen`)
+      await waitExpression(`location.pathname === '/clients' && !![...document.querySelectorAll('tbody tr')].find((row) => row.textContent.includes(${JSON.stringify(name)}))`, `${label} in Mandantenliste`)
+    }
+    await createClient(deletableEmptyClientName, 'Leerer eigener Mandant')
+    await createClient(deletableBlockedClientName, 'Eigener Mandant mit Inhalt')
+
+    const emptyManagerPath = `/clients/${encodeURIComponent(deletableEmptyClientName)}/managers`
+    await navigateDirect(`${baseUrl}${emptyManagerPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(emptyManagerPath)} && !!document.querySelector('[role=combobox]')`, 'Managerzuordnung für leeren eigenen Mandanten')
+    await fill('[role=combobox]', deletionManagerName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(deletionManagerName)})`, 'Eigener Löschmanager als Option')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'Löschmanager dem leeren Mandanten zuordnen')
+    await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(deletionManagerName)}) && document.querySelector('.clients-count')?.textContent.trim() === '1 Manager'`, 'Löschmanager dem leeren Mandanten zugeordnet')
+
+    const blockedManagerPath = `/clients/${encodeURIComponent(deletableBlockedClientName)}/managers`
+    await navigateDirect(`${baseUrl}${blockedManagerPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(blockedManagerPath)} && !!document.querySelector('[role=combobox]')`, 'Managerzuordnung für inhaltsreichen Mandanten')
+    await fill('[role=combobox]', deletionOtherManagerName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(deletionOtherManagerName)})`, 'Zweiter eigener Benutzer als Manageroption')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'Zweiten Benutzer dem inhaltsreichen Mandanten zuordnen')
+    await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(deletionOtherManagerName)}) && document.querySelector('.clients-count')?.textContent.trim() === '1 Manager'`, 'Zweiter Benutzer dem inhaltsreichen Mandanten zugeordnet')
+    await clickText('button', 'Abmelden', 'Zum Managerwechsel abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Inhaltsmanager')
+    loggedIn = false
+    await fill('#username', deletionOtherManagerName)
+    await fill('#password', deletionOtherManagerInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Inhaltsmanager anmelden')
+    await waitExpression(`location.pathname === '/password' && !!document.querySelector('#current-password')`, 'Inhaltsmanager muss Passwort ändern')
+    await fill('#current-password', deletionOtherManagerInitialPassword)
+    await fill('#new-password', deletionOtherManagerNewPassword)
+    await fill('#repeat-password', deletionOtherManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Inhaltsmanagerpasswort ändern')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(deletionOtherManagerName)})`, 'Inhaltsmanager nach Passwortwechsel angemeldet')
+    await navigateDirect(`${baseUrl}/`)
+    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite des Inhaltsmanagers')
+    const blockedCategoriesPath = `/my-clients/${encodeURIComponent(deletableBlockedClientName)}/categories`
+    const blockedCategoriesCreatePath = `${blockedCategoriesPath}/new`
+    await navigateDirect(`${baseUrl}${blockedCategoriesCreatePath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(blockedCategoriesCreatePath)} && !!document.querySelector('#category-name')`, 'Kategorieformular zum Füllen des blockierten Mandanten')
+    await fill('#category-name', deletableCategoryName)
+    await click(`document.querySelector('button[type=submit]')`, 'Kategorie für blockierten Mandanten anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(blockedCategoriesPath)} && !![...document.querySelectorAll('tbody tr')].find((row) => row.textContent.includes(${JSON.stringify(deletableCategoryName)}))`, 'Kategorie im Manager-Mandanten angelegt')
+
+    await clickText('button', 'Abmelden', 'Zum Manager von A wechseln')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Manager von A')
+    loggedIn = false
+    await fill('#username', deletionManagerName)
+    await fill('#password', deletionManagerInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Manager von A anmelden')
+    await waitExpression(`location.pathname === '/password' && !!document.querySelector('#current-password')`, 'Manager von A muss Initialpasswort ändern')
+    await fill('#current-password', deletionManagerInitialPassword)
+    await fill('#new-password', deletionManagerNewPassword)
+    await fill('#repeat-password', deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Passwort des Managers von A ändern')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(deletionManagerName)})`, 'Manager von A nach Passwortwechsel angemeldet')
+    await navigateDirect(`${baseUrl}/`)
+    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite des Managers von A')
+    await clickText('nav a', 'Meine Mandanten')
+    await waitExpression(`location.pathname === '/my-clients' && !!document.querySelector('table') && document.querySelectorAll('tbody tr').length === 1`, 'Manager von A sieht genau einen Mandanten')
+    await require(await evaluate(`document.querySelector('tbody tr')?.textContent.includes(${JSON.stringify(deletableEmptyClientName)}) && !document.body.innerText.includes(${JSON.stringify(deletableBlockedClientName)})`), 'Anna verwaltet nicht ausschließlich Mandant A')
+
+    await clickText('button', 'Abmelden', 'Zur Administratoranmeldung zurückkehren')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Administrator wiederherstellen')
+    loggedIn = false
+    await fill('#username', 'security_admin')
+    await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Administrator anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin') && [...document.querySelectorAll('nav a')].some((link) => link.textContent.trim() === 'Mandanten')`, 'Administrator nach Manager-Sitzungswechsel')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${deletableBlockedClientPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(deletableBlockedClientPath)} && !!document.querySelector(${JSON.stringify(deletionTrigger(deletableBlockedClientName))})`, 'Pflegeansicht des inhaltsreichen eigenen Mandanten')
+    return 'Eigener Manager anna und zwei eigene Mandanten; B hat eine Kategorie'
+  })
+  await step('US-2.29 Abbrechen und Escape -> nichts gelöscht, Auslöser wieder fokussiert', async () => {
+    await navigateDirect(`${baseUrl}${deletableEmptyClientPath}`)
+    const trigger = deletionTrigger(deletableEmptyClientName)
+    await waitExpression(`location.pathname === ${JSON.stringify(deletableEmptyClientPath)} && !!document.querySelector(${JSON.stringify(trigger)})`, 'Pflegeansicht des leeren Mandanten')
+    await waitExpression(`(() => { const button=document.querySelector(${JSON.stringify(trigger)}); return Boolean(button && !button.disabled) })()`, 'Löschschaltfläche vor Dialogklick bedienbar')
+    const before = clientDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Leeren Mandanten löschen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open] h2')?.textContent.trim() === ${JSON.stringify(`Mandant ‚${deletableEmptyClientName}‘ löschen?`)}`, 'Dialog nennt den eigenen Mandanten')
+    await waitExpression(`document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Anfangsfokus beim Mandantenlöschen')
+    await require(await evaluate(`document.querySelector('dialog[open] p')?.textContent.trim() === 'Der Mandant wird endgültig entfernt. Seine zugeordneten Manager und Prüfer verlieren den Zugriff. Das lässt sich nicht rückgängig machen.'`), 'Bestätigungsdialog benennt die Löschfolge nicht vollständig')
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]') && document.activeElement === document.querySelector(${JSON.stringify(trigger)})`, 'Escape schließt Dialog und stellt Fokus auf Auslöser wieder her')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Mandantenlöschdialog erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && !document.querySelector('[role=alert]')`, 'Dialog ohne alte Meldung erneut geöffnet')
+    await clickText('dialog[open] button', 'Abbrechen', 'Mandantenlöschung abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(trigger)})`, 'Abbrechen erhält den Mandanten')
+    await require(await evaluate(`document.activeElement === document.querySelector(${JSON.stringify(trigger)})`), 'Fokus nach Abbrechen nicht auf dem auslösenden Löschknopf')
+    await require(clientDeleteRequests.length === before, `Abbrechen oder Escape hat DELETE gesendet (${clientDeleteRequests.length - before})`)
+    return 'Dialog benennt den Mandanten; Escape und Abbrechen unverändert mit Rückfokus'
+  })
+  await step('US-2.29 Blockade -> 409 mit Anzahl, Dialogfokus und erneuter Versuch', async () => {
+    await navigateDirect(`${baseUrl}${deletableBlockedClientPath}`)
+    const trigger = deletionTrigger(deletableBlockedClientName)
+    await waitExpression(`location.pathname === ${JSON.stringify(deletableBlockedClientPath)} && !!document.querySelector(${JSON.stringify(trigger)})`, 'Pflegeansicht vor Blockade')
+    const before = clientDeleteRequests.length
+    await waitExpression(`(() => { const button=document.querySelector(${JSON.stringify(trigger)}); return Boolean(button && !button.disabled) })()`, 'Löschschaltfläche vor Blockade bedienbar')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Löschdialog für Mandant mit Inhalt öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !document.querySelector('dialog[open] button.button--danger').disabled`, 'Hauptaktion vor Blockade bedienbar')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Löschen des inhaltsreichen Mandanten bestätigen')
+    await waitExpression(`document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Kategorie')`, 'Blockademeldung mit genau einer Kategorie')
+    await waitExpression(`(() => { const button=document.querySelector('dialog[open] button.button--danger'); return Boolean(button && !button.disabled && document.activeElement===button) })()`, 'Fokus nach Blockade auf Hauptaktion im offenen Dialog')
+    const alert = await evaluate(`document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.trim() ?? ''`)
+    await require(alert.includes('Ein Manager des Mandanten muss sie zuerst löschen.') && !alert.includes(deletableCategoryName), `Blockadehinweis oder Namensschutz falsch: ${alert}`)
+    await require(await evaluate(`location.pathname === ${JSON.stringify(deletableBlockedClientPath)} && !!document.querySelector(${JSON.stringify(trigger)}) && !!document.querySelector('dialog[open]')`), 'Mandant nicht weiter in der Pflegeansicht oder Dialog geschlossen')
+    await require(clientDeleteRequests.length === before + 1 && clientDeleteRequests.at(-1)?.status === 409, `Erwartet genau ein DELETE mit 409, erhalten ${clientDeleteRequests.length - before} / ${clientDeleteRequests.at(-1)?.status}`)
+    await clickText('dialog[open] button', 'Abbrechen', 'Blockierten Mandantenversuch abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(trigger)})`, 'Blockade abbrechen erhält Mandant')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Blockierten Löschdialog erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && !document.querySelector('[role=alert]')`, 'Alte Blockademeldung beim erneuten Öffnen gelöscht')
+    await clickText('dialog[open] button', 'Abbrechen', 'Erneuten blockierten Versuch schließen')
+    await require(clientDeleteRequests.length === before + 1, 'Dialog erneut geöffnet ohne einen neuen Löschversuch')
+    await clickText('button', 'Abmelden', 'Zur Zugriffsprüfung des B-Managers abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Manager des inhaltsreichen Mandanten')
+    loggedIn = false
+    await fill('#username', deletionOtherManagerName)
+    await fill('#password', deletionOtherManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Manager des inhaltsreichen Mandanten anmelden')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(deletionOtherManagerName)})`, 'B-Manager nach Anmeldung')
+    await navigateDirect(`${baseUrl}/`)
+    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite des B-Managers')
+    await clickText('nav a', 'Meine Mandanten')
+    await waitExpression(`location.pathname === '/my-clients' && !!document.querySelector('table') && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(deletableBlockedClientName)}))`, 'Meine Mandanten zeigt den weiterhin zugeordneten B-Manager')
+    await require(await evaluate(`![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(deletableEmptyClientName)}))`), 'Liste des B-Managers enthält den Mandanten A')
+    await clickText('button', 'Abmelden', 'Zur Administratorbereinigung der B-Managerzuordnung abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Administrator nach Zugriffsprüfung')
+    loggedIn = false
+    await fill('#username', 'security_admin')
+    await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Administrator zur Bereinigung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator zur Bereinigung angemeldet')
+    loggedIn = true
+    const blockedManagersPath = `/clients/${encodeURIComponent(deletableBlockedClientName)}/managers`
+    await navigateDirect(`${baseUrl}${blockedManagersPath}`)
+    const blockedManagerRevoke = `button[aria-label=${JSON.stringify(`Manager entziehen: ${deletionOtherManagerName}`)}]`
+    await waitExpression(`location.pathname === ${JSON.stringify(blockedManagersPath)} && !!document.querySelector(${JSON.stringify(blockedManagerRevoke)})`, 'B-Managerzuordnung zum Entfernen geladen')
+    await click(`document.querySelector(${JSON.stringify(blockedManagerRevoke)})`, 'B-Managerzuordnung zum Aufräumen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Anfangsfokus beim Aufräumen der B-Zuordnung')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'B-Managerzuordnung aufräumen')
+    await waitExpression(`!document.querySelector(${JSON.stringify(blockedManagerRevoke)}) && document.querySelector('.clients-count')?.textContent.trim() === '0 Manager'`, 'B-Managerzuordnung entfernt')
+    await navigateDirect(`${baseUrl}/users`)
+    await waitExpression(`location.pathname === '/users' && !![...document.querySelectorAll('tbody tr')].find((row) => row.textContent.includes(${JSON.stringify(deletionOtherManagerName)}))`, 'Inhaltsmanager besteht als Benutzer')
+    return `409; ${alert}; Dialogaktion fokussiert; erneutes Öffnen ohne alte Meldung`
+  })
+  await step('US-2.29 leeren Mandanten löschen -> Liste, ein DELETE, Fokus und Name wiedervergebbar', async () => {
+    await navigateDirect(`${baseUrl}${deletableEmptyClientPath}`)
+    const trigger = deletionTrigger(deletableEmptyClientName)
+    await waitExpression(`location.pathname === ${JSON.stringify(deletableEmptyClientPath)} && !!document.querySelector(${JSON.stringify(trigger)})`, 'Eigener leerer Mandant zum Löschen geladen')
+    const before = clientDeleteRequests.length
+    await waitExpression(`(() => { const button=document.querySelector(${JSON.stringify(trigger)}); return Boolean(button && !button.disabled) })()`, 'Mandantenlöschschaltfläche vor Bestätigung bedienbar')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Leeren Mandanten-Löschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !document.querySelector('dialog[open] button.button--danger').disabled`, 'Bestätigungsaktion vor dem Löschen bedienbar')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Leeren Mandanten endgültig löschen')
+    await waitExpression(`location.pathname === '/clients' && !!document.querySelector('table') && !document.querySelector('dialog[open]')`, 'Mandantenliste nach Löschen geladen')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Mandantenlisten-h1 nach Löschen')
+    await waitExpression(`![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(deletableEmptyClientName)}))`, 'Gelöschter Mandant fehlt in geladener Liste')
+    await require(clientDeleteRequests.length === before + 1 && clientDeleteRequests.at(-1)?.status === 204, `Erwartet genau ein DELETE mit 204, erhalten ${clientDeleteRequests.length - before} / ${clientDeleteRequests.at(-1)?.status}`)
+    await require(await evaluate(`!document.querySelector('[role=alert]') && !document.body.innerText.includes('gelöscht')`), 'Erfolgsmeldung nach Listenwechsel')
+
+    await clickText('button', 'Abmelden', 'Zum Zugriff des gelöschten Mandantenmanagers wechseln')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Manager nach Löschen von A')
+    loggedIn = false
+    await fill('#username', deletionManagerName)
+    await fill('#password', deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Manager des gelöschten Mandanten anmelden')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(deletionManagerName)})`, 'A-Manager nach Anmeldung')
+    await navigateDirect(`${baseUrl}/`)
+    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite des A-Managers nach Löschung')
+    await clickText('nav a', 'Meine Mandanten')
+    await waitExpression(`location.pathname === '/my-clients' && (!!document.querySelector('table') || document.body.innerText.includes('Ihnen ist noch kein Mandant zugeordnet.'))`, 'Meine Mandanten nach Löschung von A geladen')
+    await require(await evaluate(`![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(deletableEmptyClientName)})) && !document.body.innerText.includes(${JSON.stringify(deletableEmptyClientName)})`), 'Manager anna sieht A nach dessen Löschung weiterhin')
+    await clickText('button', 'Abmelden', 'Zum gelöschten Manager wechseln')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Administrator nach Manager')
+    loggedIn = false
+    await fill('#username', 'security_admin')
+    await fill('#password', newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als Administrator für alten Link anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administratoranmeldung nach Managerwechsel')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${deletableEmptyClientPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(deletableEmptyClientPath)} && document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.'`, 'Alte Mandantenadresse zeigt nicht mehr vorhanden')
+    await require(await evaluate(`[...document.querySelectorAll('a')].some((link) => link.getAttribute('href') === '/clients' && link.textContent.trim() === 'Zur Mandantenliste')`), 'Listenrückweg bei alter Adresse fehlt')
+
+    await navigateDirect(`${baseUrl}/clients/new`)
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Formular für wiedervergebbaren Mandantennamen')
+    await fill('#client-name', recreatedClientName)
+    await click(`document.querySelector('button[type=submit]')`, 'Mandant gleichen Namens in anderer Schreibweise anlegen')
+    await waitExpression(`location.pathname === '/clients' && !![...document.querySelectorAll('tbody tr')].find((row) => row.textContent.toLocaleLowerCase('de').includes(${JSON.stringify(deletableEmptyClientName.toLocaleLowerCase('de'))}))`, 'Gleichnamiger Mandant nach Löschung neu angelegt')
+    await navigateDirect(`${baseUrl}${recreatedClientPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(recreatedClientPath)} && !!document.querySelector(${JSON.stringify(deletionTrigger(recreatedClientName))})`, 'Neue Pflegeansicht für gleichnamigen Mandanten')
+    const recreatedManagersPath = `/clients/${encodeURIComponent(recreatedClientName)}/managers`
+    await navigateDirect(`${baseUrl}${recreatedManagersPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(recreatedManagersPath)} && document.body.innerText.includes('Dieser Mandant hat noch keinen Manager.')`, 'Gleichnamiger neuer Mandant hat keine Manager')
+    await clickText('nav a', 'Benutzer')
+    await navigateDirect(`${baseUrl}/users`)
+    await waitExpression(`location.pathname === '/users' && !![...document.querySelectorAll('tbody tr')].find((row) => row.textContent.includes(${JSON.stringify(deletionManagerName)}))`, 'Eigener Löschmanager bleibt als Testbenutzer vorhanden')
+    return 'Ein DELETE 204; Liste und h1-Fokus ohne Erfolgsmeldung; Manager bleibt, verliert Zugriff; alte Adresse und Neuanlage geprüft'
+  })
+  await step('US-2.29 Dialog, Anzahlmeldung und Aktionen bei 320 px', async () => {
+    await navigateDirect(`${baseUrl}${deletableBlockedClientPath}`)
+    const trigger = deletionTrigger(deletableBlockedClientName)
+    await waitExpression(`location.pathname === ${JSON.stringify(deletableBlockedClientPath)} && !!document.querySelector(${JSON.stringify(trigger)})`, 'Inhaltsmandant für 320-px-Dialog geladen')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`(() => { const button=document.querySelector(${JSON.stringify(trigger)}); return Boolean(button && !button.disabled) })()`, 'Löschschaltfläche bei 320 px bedienbar')
+      await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Mandantenlöschdialog bei 320 px öffnen')
+      await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !!document.querySelector('dialog[open] button.button--secondary')`, 'Löschdialog und sichere Aktion bei 320 px')
+      await waitExpression(`document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Dialogfokus bei 320 px')
+      await click(`document.querySelector('dialog[open] button.button--danger')`, 'Mandant bei 320 px blockiert löschen')
+      await waitExpression(`document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Kategorie')`, 'Anzahlmeldung bei 320 px')
+      await waitExpression(`(() => { const button=document.querySelector('dialog[open] button.button--danger'); return Boolean(button && !button.disabled && document.activeElement===button) })()`, 'Fokus auf Dialogaktion bei 320 px')
+      const widths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Löschdialog: horizontaler Seitenscroll ${JSON.stringify(widths)}`)
+      await require(await evaluate(`!!document.querySelector('dialog[open]') && document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Kategorie') && [...document.querySelectorAll('dialog[open] button')].filter((button) => !button.disabled).length === 2`), 'Dialog, Anzahlmeldung oder beide Aktionen fehlen bei 320 px')
+      await clickText('dialog[open] button', 'Abbrechen', 'Mandantenlöschdialog bei 320 px abbrechen')
+      await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(trigger)})`, 'Dialog bei 320 px ohne Löschen geschlossen')
+    } finally { await restoreWindowViewport() }
+    await clickText('button', 'Abmelden', 'Zum bestehenden Managerpfad zurückkehren')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für folgenden Managerabschnitt')
+    loggedIn = false
+    await fill('#username', userName)
+    await fill('#password', managerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Bestehenden Managerpfad anmelden')
+    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(userName)})`, 'Bestehender Managerpfad angemeldet')
+    await navigateDirect(`${baseUrl}/`)
+    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1') && [...document.querySelectorAll('nav a')].some((link) => link.textContent.trim() === 'Meine Mandanten')`, 'Bestehender Managerpfad nach US-2.29')
+    loggedIn = true
+    return '320 px; Anzahlmeldung und beide Aktionen bedienbar, kein horizontaler Seitenscroll'
   })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })

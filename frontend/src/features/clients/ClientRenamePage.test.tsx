@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiClientForTests } from '../../api/client';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
@@ -38,6 +38,16 @@ function csrf(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 describe('ClientRenamePage', () => {
+  beforeEach(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true,
+      value: function (this: HTMLDialogElement) { this.removeAttribute('open'); },
+    });
+  });
   afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); resetApiClientForTests(); });
 
   it('zeigt Laden, lädt Mandantenvorbelegung, Titel und barrierearmes Formular', async () => {
@@ -159,6 +169,48 @@ describe('ClientRenamePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
     expect(await screen.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Zur Mandantenliste' })).toBeInTheDocument();
+  });
+
+  it('löscht trotz geänderter Eingabe ersetzend ohne Router-State und fokussiert die Mandantenliste', async () => {
+    const { fetchClients } = await import('../../api/clients');
+    vi.mocked(fetchClients).mockResolvedValue({ clients: [] });
+    const fetchMock = vi.fn(); detailResponse(fetchMock); csrf(fetchMock);
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const { router } = renderPage(fetchMock);
+    await userEvent.clear(await screen.findByLabelText('Name'));
+    await userEvent.type(screen.getByLabelText('Name'), 'Geänderter Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ löschen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mandant ‚Acme‘ löschen?' });
+    expect(within(dialog).getByText('Der Mandant wird endgültig entfernt. Seine zugeordneten Manager und Prüfer verlieren den Zugriff. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
+    const heading = await screen.findByRole('heading', { name: 'Mandanten' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(router.state.location.pathname).toBe('/clients');
+    expect(router.state.location.state).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith('/api/clients/Acme', expect.objectContaining({ method: 'DELETE' }));
+    expect(screen.queryByText('Geändert')).not.toBeInTheDocument();
+  });
+
+  it('zeigt den Anzahlkonflikt fokussiert im Dialog und nach 404 den Nicht-mehr-vorhanden-Zustand', async () => {
+    const fetchMock = vi.fn(); detailResponse(fetchMock); csrf(fetchMock);
+    fetchMock.mockImplementationOnce(async () => json({ type: 'about:blank', status: 409, code: 'CLIENT_NOT_EMPTY',
+      counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 }, requestId: 'delete-conflict' }, 409));
+    fetchMock.mockResolvedValueOnce(problem(404, 'CLIENT_NOT_FOUND'));
+    renderPage(fetchMock);
+    await screen.findByLabelText('Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Der Mandant kann nicht gelöscht werden, weil er noch Inhalte hat: 2 Kategorien, 1 Prüfmerkmaltyp, 5 Prüfobjekte.');
+    expect(alert).toHaveTextContent('Ein Manager des Mandanten muss sie zuerst löschen.');
+    expect(within(alert).queryByRole('list')).not.toBeInTheDocument();
+    const confirm = within(dialog).getByRole('button', { name: 'Mandant löschen' });
+    await waitFor(() => expect(confirm).toHaveFocus());
+    await userEvent.click(confirm);
+    expect(await screen.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zur Mandantenliste' })).toHaveAttribute('href', '/clients');
   });
 
   it('sendet bei Doppelklick genau eine Anfrage und hält das Feld aktiv', async () => {

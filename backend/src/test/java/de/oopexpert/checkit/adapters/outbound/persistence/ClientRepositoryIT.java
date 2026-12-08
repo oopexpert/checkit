@@ -1,12 +1,18 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
+import de.oopexpert.checkit.domain.ClientNotEmptyException;
+import de.oopexpert.checkit.domain.ClientContentCounts;
+import de.oopexpert.checkit.domain.CategoryName;
+import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.UnitUnderTestName;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.checkit.support.SharedPostgres;
@@ -20,8 +26,10 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
-/** Integrationsrisiko: PostgreSQL muss versionierte Updates, Unique-Index-Races und Audit-Stempel atomar abbilden. */
+/** Integrationsrisiko: PostgreSQL muss Updates, Audit-Stempel, transaktionalen Rollback und konkurrierende Sperren korrekt abbilden. */
 @Tag("integration")
 class ClientRepositoryIT {
     @Test void findByIdsReturnsOnlyMatchingClientsAndAcceptsEmptyInput() {
@@ -162,6 +170,136 @@ class ClientRepositoryIT {
                 () -> fixture.repository.rename(auditedClient.id(), "Stale", "stale", "other_admin", 0));
         fixture.close();
         collision.close();
+    }
+
+    @Test
+    void contentCountsAndDeletionRollBackOnRestrictAndKeepLog() throws Exception {
+        Fixture fixture = fixture();
+        var client = fixture.repository.create("Delete Client", "delete-client", "security_admin");
+        var categories = new JdbcCategoryRepository(source(fixture));
+        var types = new JdbcCheckElementTypeRepository(source(fixture));
+        var units = new JdbcUnitUnderTestRepository(source(fixture));
+        var category = categories.create(client.id(), CategoryName.from("Category"), "actor");
+        types.create(client.id(), CheckElementTypeName.from("Type"), "unit", "actor");
+        units.create(client.id(), category.id(), UnitUnderTestName.from("Unit"), "actor");
+        assertEquals(new ClientContentCounts(1, 1, 1), fixture.repository.countContent(client.id()));
+
+        String table = "it_ref_" + UUID.randomUUID().toString().replace("-", "");
+        createClientRestrictTable(fixture, table, client.id());
+        try {
+            deleteContent(fixture, client.id());
+            ClientNotEmptyException restricted = assertThrows(ClientNotEmptyException.class,
+                    () -> fixture.repository.deleteWithSchema(client.id()));
+            assertTrue(restricted.counts().isEmpty(), "RESTRICT-Neuzaehlung kann nach dem ersten DELETE Nullzaehler liefern");
+            assertTrue(clientExists(fixture, client.id()));
+            assertTrue(schemaExists(fixture, client.id()));
+
+            dropClientRestrictTable(fixture, table);
+            insertAssignmentLog(fixture, client.id());
+            fixture.repository.deleteWithSchema(client.id());
+            assertFalse(clientExists(fixture, client.id()));
+            assertFalse(schemaExists(fixture, client.id()));
+            assertEquals(1, count(fixture.database, "assignment_log"));
+            assertEquals("delete-client", fixture.repository.create("Delete Client", "delete-client", "actor").name().key());
+        } finally {
+            dropClientRestrictTable(fixture, table);
+            fixture.close();
+        }
+    }
+
+    @Test
+    void deletionWaitsForConcurrentCategoryInsertAndRecounts() throws Exception {
+        Fixture fixture = fixture();
+        var client = fixture.repository.create("Race Client", "race-client", "actor");
+        try (var executor = Executors.newFixedThreadPool(2);
+                var insertConnection = fixture.pool.getConnection()) {
+            insertConnection.setAutoCommit(false);
+            try {
+                try (var insert = insertConnection.prepareStatement(
+                        "INSERT INTO category(check_schema_id,name,name_key,created_by,updated_by) "
+                                + "SELECT id,'Race','race','actor','actor' FROM check_schema WHERE client_id=?")) {
+                    insert.setLong(1, client.id());
+                    assertEquals(1, insert.executeUpdate());
+                }
+                var deletion = executor.submit(() -> assertThrows(ClientNotEmptyException.class,
+                        () -> fixture.repository.deleteWithSchema(client.id())));
+                assertTrue(awaitClientDeleteLockWait(fixture), "DELETE muss nachweislich auf den Client/Schema-Lock warten");
+                insertConnection.commit();
+                assertEquals(new ClientContentCounts(1, 0, 0), deletion.get(5, TimeUnit.SECONDS).counts());
+            } finally {
+                if (!insertConnection.getAutoCommit()) insertConnection.rollback();
+            }
+        } finally {
+            fixture.close();
+        }
+    }
+
+    private static DataSourcePort source(Fixture fixture) {
+        return new DataSourcePort() { @Override public javax.sql.DataSource dataSource() { return fixture.pool; } };
+    }
+
+    private static boolean clientExists(Fixture fixture, long clientId) throws SQLException {
+        return exists(fixture, "SELECT 1 FROM client WHERE id=?", clientId);
+    }
+
+    private static boolean schemaExists(Fixture fixture, long clientId) throws SQLException {
+        return exists(fixture, "SELECT 1 FROM check_schema WHERE client_id=?", clientId);
+    }
+
+    private static boolean exists(Fixture fixture, String sql, long id) throws SQLException {
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, id);
+            try (var row = statement.executeQuery()) { return row.next(); }
+        }
+    }
+
+    private static void createClientRestrictTable(Fixture fixture, String table, long clientId) throws SQLException {
+        try (var connection = fixture.pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE " + table + " (client_id bigint NOT NULL REFERENCES client(id) ON DELETE RESTRICT)");
+        }
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO " + table + "(client_id) VALUES (?)")) {
+            statement.setLong(1, clientId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void dropClientRestrictTable(Fixture fixture, String table) throws SQLException {
+        try (var connection = fixture.pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("DROP TABLE IF EXISTS " + table);
+        }
+    }
+
+    private static void deleteContent(Fixture fixture, long clientId) throws SQLException {
+        for (String table : List.of("categorized_check_element_type", "unit_under_test", "check_element_type", "category")) {
+            try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
+                    "DELETE FROM " + table + " WHERE check_schema_id=(SELECT id FROM check_schema WHERE client_id=?)")) {
+                statement.setLong(1, clientId);
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    private static void insertAssignmentLog(Fixture fixture, long clientId) throws SQLException {
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO assignment_log(actor_username,client_id,client_name,target_username,role,action,outcome) "
+                        + "VALUES('actor',?,'Delete Client','target','MANAGER','ASSIGN','SUCCESS')")) {
+            statement.setLong(1, clientId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static boolean awaitClientDeleteLockWait(Fixture fixture) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
+                    "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' "
+                            + "AND query LIKE '%FOR UPDATE OF c, s%'")) {
+                try (var row = statement.executeQuery()) { if (row.next()) return true; }
+            }
+            Thread.sleep(20);
+        }
+        return false;
     }
 
     private static AuditStamps auditStamps(TestDatabase database, long clientId) throws SQLException {

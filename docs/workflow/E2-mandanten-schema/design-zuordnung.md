@@ -210,6 +210,8 @@ Je „klein“-Story (2.13, 2.16) ein Entwicklerauftrag für B und F nacheinande
 
 ## 10. K11: Mandant löschen (Wettlauf), Vorschlag für 2.29
 
+> **Ersetzt (2026-12-08):** Dieser Abschnitt gilt nicht mehr. Maßgeblich für Mandant löschen (Reihenfolge, Teilausfall, Wettlauf, Leserolle) ist [design-mandant-loeschen.md](design-mandant-loeschen.md).
+
 Eine Datenbanktransaktion `T` hält die Mandantenzeile gesperrt, die Bibliothek arbeitet über eigene Verbindungen:
 1. `T`: `SELECT … FROM client c JOIN check_schema s … WHERE c.id = ? FOR UPDATE` (Mandant und Schema). Jede parallele Anlage eines Schema-Objekts nimmt über den Fremdschlüssel einen Share-Lock auf `check_schema` und wartet, bis `T` endet; danach scheitert sie an `23503` ⇒ `CLIENT_NOT_FOUND`.
 2. `T`: Kinder zählen (Kategorien, Typen, Prüfobjekte); nicht leer ⇒ Rollback, 409 `CLIENT_NOT_EMPTY` (für den Administrator nur Anzahlen, K9).

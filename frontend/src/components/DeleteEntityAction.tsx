@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ErrorNotice } from './ErrorNotice';
 import { ReferenceConflictNotice } from './ReferenceConflictNotice';
+import { CountConflictNotice } from './CountConflictNotice';
 import { useSubmit } from '../hooks/useSubmit';
 
 export interface DeleteEntityLabels {
@@ -25,11 +26,12 @@ export interface DeleteEntityActionProps {
   onGone(): void;
   blockedCode?: string;
   inUse?: { intro: string; hint: string };
+  countConflict?: { intro(counts: Record<string, number>): string; hint: string };
 }
 
 type DeleteError = { kind: 'notFound' } | { kind: 'blocked'; error: ApiError } | { kind: 'other'; code: string };
 
-export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse }: DeleteEntityActionProps) {
+export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, countConflict }: DeleteEntityActionProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const [open, setOpen] = useState(false);
@@ -78,7 +80,7 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
             setError({ kind: 'notFound' });
             return;
           }
-          if (caught instanceof ApiError && caught.status === 409 && caught.code === blockedCode && caught.conflict) {
+          if (caught instanceof ApiError && caught.status === 409 && caught.code === blockedCode && (caught.conflict || caught.counts)) {
             setError({ kind: 'blocked', error: caught });
             return;
           }
@@ -96,7 +98,9 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
 
   const errorContent = resolvedError?.kind === 'notFound'
       ? <div className="confirm-dialog__error" role="alert"><p>{translate(labels.notFound)}</p></div>
-    : resolvedError?.kind === 'blocked' && inUse
+      : resolvedError?.kind === 'blocked' && countConflict && resolvedError.error.counts
+        ? <CountConflictNotice intro={countConflict.intro(resolvedError.error.counts)} hint={translate(countConflict.hint)} />
+      : resolvedError?.kind === 'blocked' && inUse && resolvedError.error.conflict
       ? <ReferenceConflictNotice intro={translate(inUse.intro, { count: resolvedError.error.conflict?.total ?? 0 })}
           references={resolvedError.error.conflict?.references ?? []} total={resolvedError.error.conflict?.total ?? 0} hint={translate(inUse.hint)} />
       : resolvedError?.kind === 'blocked'

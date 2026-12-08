@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
  * adapter; an InMemory fake cannot establish database-backed permission resolution or persisted grants.
  */
 @Tag("integration")
-class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentFixture {
+class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentContractTest {
     private TestDatabase database;
     private HikariDataSource dataSource;
     private JdbcAuthorityRefRepository authorityRepository;
@@ -71,6 +71,7 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentF
             assertTrue(assignments.listUsernames().contains("manager_a"));
         });
     }
+
 
     @Test
     void managerReadsOwnClientRightsAndReaderPlausibility() {

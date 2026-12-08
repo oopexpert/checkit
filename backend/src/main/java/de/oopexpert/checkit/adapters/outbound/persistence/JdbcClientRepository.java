@@ -5,6 +5,9 @@ import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.Client;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
+import de.oopexpert.checkit.domain.ClientContentCounts;
+import de.oopexpert.checkit.domain.ClientNotEmptyException;
+import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -162,6 +165,90 @@ public class JdbcClientRepository extends ClientRepositoryPort {
         } catch (SQLException failure) {
             throw persistenceFailure(failure);
         }
+    }
+
+    @Override
+    public ClientContentCounts countContent(long clientId) {
+        try (var connection = dataSource.dataSource().getConnection()) {
+            return countContent(connection, clientId);
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public void deleteWithSchema(long clientId) {
+        try {
+            Transactions.run(dataSource, connection -> {
+                if (lockClientAndSchemas(connection, clientId) == 0) {
+                    throw new NotFoundException("CLIENT_NOT_FOUND");
+                }
+                ClientContentCounts counts = countContent(connection, clientId);
+                if (!counts.isEmpty()) throw new ClientNotEmptyException(counts);
+                deleteSchema(connection, clientId);
+                deleteClient(connection, clientId);
+                return null;
+            });
+        } catch (SQLException failure) {
+            if (isRestriction(failure)) {
+                throw new ClientNotEmptyException(countContentOnNewConnection(clientId));
+            }
+            throw persistenceFailure(failure);
+        }
+    }
+
+    static int lockClientAndSchemas(java.sql.Connection connection, long clientId) throws SQLException {
+        String sql = "SELECT s.id FROM check_schema s JOIN client c ON c.id=s.client_id "
+                + "WHERE c.id=? FOR UPDATE OF c, s";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var rows = statement.executeQuery()) {
+                return rows.next() ? 1 : 0;
+            }
+        }
+    }
+
+    static ClientContentCounts countContent(java.sql.Connection connection, long clientId) throws SQLException {
+        String sql = "SELECT "
+                + "(SELECT count(*) FROM category t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS categories, "
+                + "(SELECT count(*) FROM check_element_type t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS check_element_types, "
+                + "(SELECT count(*) FROM unit_under_test t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS units_under_test";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, clientId);
+            statement.setLong(3, clientId);
+            try (var row = statement.executeQuery()) {
+                row.next();
+                return new ClientContentCounts(row.getInt("categories"), row.getInt("check_element_types"),
+                        row.getInt("units_under_test"));
+            }
+        }
+    }
+
+    static int deleteSchema(java.sql.Connection connection, long clientId) throws SQLException {
+        try (var statement = connection.prepareStatement("DELETE FROM check_schema WHERE client_id=?")) {
+            statement.setLong(1, clientId);
+            return statement.executeUpdate();
+        }
+    }
+
+    static int deleteClient(java.sql.Connection connection, long clientId) throws SQLException {
+        try (var statement = connection.prepareStatement("DELETE FROM client WHERE id=?")) {
+            statement.setLong(1, clientId);
+            return statement.executeUpdate();
+        }
+    }
+
+    private ClientContentCounts countContentOnNewConnection(long clientId) {
+        try (var connection = dataSource.dataSource().getConnection()) {
+            return countContent(connection, clientId);
+        } catch (SQLException countFailure) {
+            throw persistenceFailure(countFailure);
+        }
+    }
+
+    private static boolean isRestriction(SQLException failure) {
+        return "23001".equals(failure.getSQLState()) || "23503".equals(failure.getSQLState());
     }
 
     private static RuntimeException persistenceFailure(SQLException failure) {

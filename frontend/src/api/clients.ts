@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from './client';
+import { deleteJson, getJson, postJson, putJson } from './client';
 
 export interface ClientSummary {
   name: string;
@@ -29,4 +29,8 @@ export function fetchClient(name: string): Promise<ClientDetail> {
 
 export function renameClient(name: string, newName: string, version: number): Promise<ClientDetail> {
   return putJson(clientPath(name), { name: newName, version });
+}
+
+export function deleteClient(name: string): Promise<void> {
+  return deleteJson(clientPath(name));
 }

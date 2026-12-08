@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.FakeClientRepository;
+import de.oopexpert.checkit.FakeClientAssignment;
+import de.oopexpert.checkit.adapters.outbound.security.FakeClientAccess;
+import de.oopexpert.checkit.domain.ClientContentCounts;
+import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;
@@ -18,18 +22,22 @@ import org.junit.jupiter.api.Test;
 class ClientHttpSliceTest {
     private static TestApplication application;
     private static FakeClientRepository repository;
+    private static FakeClientAssignment assignments;
+    private static FakeClientAccess access;
 
     @BeforeAll
     static void startSlice() {
         application = TestApplication.slice();
         repository = application.clientRepository();
+        assignments = application.clientAssignment();
+        access = application.fakeClientAccess();
     }
 
     @AfterAll
     static void stopSlice() { application.close(); }
 
     @BeforeEach
-    void resetState() { repository.reset(); }
+    void resetState() { repository.reset(); assignments.reset(); access.reset(); }
 
     @Test
     void anonymousRequestsAreUnauthorized() {
@@ -178,6 +186,89 @@ class ClientHttpSliceTest {
                 "{\"name\":\"Other\",\"version\":1}");
         assertEquals(409, taken.statusCode(), taken.body());
         assertTrue(taken.body().contains("NAME_TAKEN"));
+    }
+
+    @Test
+    void administratorDeletesClientAndCanReuseNameWhileUsersRemain() {
+        SliceHttpClient client = administrator();
+        var saved = repository.create("Acme", ClientName.lookupKey("Acme"), "security_admin");
+        assignments.setUsernames(java.util.List.of("anna", "security_admin"));
+        assignments.setAdministrators(java.util.Set.of("security_admin"));
+        assignments.setManagers(saved.id(), java.util.List.of("anna"));
+
+        HttpResponse<String> deleted = client.delete(ClientController.PATH + "/Acme");
+
+        assertEquals(204, deleted.statusCode(), deleted.body());
+        assertTrue(deleted.body().isEmpty());
+        assertTrue(repository.findAll().isEmpty());
+        assertTrue(assignments.listUsernames().contains("anna"));
+        assertTrue(repository.calls().contains("deleteWithSchema:" + saved.id()));
+
+        HttpResponse<String> repeated = client.delete(ClientController.PATH + "/Acme");
+        assertEquals(404, repeated.statusCode(), repeated.body());
+        assertTrue(client.post(ClientController.PATH, "{\"name\":\"Acme\"}").statusCode() == 201);
+        assertTrue(assignments.listUsernames().contains("anna"));
+    }
+
+    @Test
+    void deleteRequiresAdministratorBeforeAnyEffects() {
+        SliceHttpClient administrator = administrator();
+        var saved = repository.create("Deletable", ClientName.lookupKey("Deletable"), "security_admin");
+        assignments.setManagers(saved.id(), java.util.List.of("anna"));
+        assignments.setUsernames(java.util.List.of("anna", "inspector", "foreign-manager", "security_admin"));
+
+        SliceHttpClient anonymous = new SliceHttpClient(application.httpPort());
+        anonymous.session();
+        assertEquals(401, anonymous.delete(ClientController.PATH + "/Deletable").statusCode());
+        for (String user : java.util.List.of("ordinary-user", "inspector", "foreign-manager")) {
+            SliceHttpClient denied = new SliceHttpClient(application.httpPort());
+            assertEquals(200, denied.login(user).statusCode());
+            assertEquals(403, denied.delete(ClientController.PATH + "/Deletable").statusCode());
+        }
+        SliceHttpClient forced = new SliceHttpClient(application.httpPort());
+        assertEquals(200, forced.login("password-change-required-admin").statusCode());
+        HttpResponse<String> passwordRequired = forced.delete(ClientController.PATH + "/Deletable");
+        assertEquals(403, passwordRequired.statusCode(), passwordRequired.body());
+        assertTrue(passwordRequired.body().contains("PASSWORD_CHANGE_REQUIRED"));
+
+        assertTrue(repository.findById(saved.id()).isPresent());
+        assertFalse(repository.calls().stream().anyMatch(call -> call.startsWith("deleteWithSchema:")));
+        assertTrue(assignments.calls().isEmpty());
+        assertTrue(access.calls().isEmpty());
+        assertEquals(0, repository.calls().stream().filter(call -> call.startsWith("countContent:")).count());
+    }
+
+    @Test
+    void deleteCsrfAndNonEmptyConflictDoNotChangeClientOrAssignments() throws Exception {
+        SliceHttpClient client = administrator();
+        var saved = repository.create("Protected", ClientName.lookupKey("Protected"), "security_admin");
+        assignments.setManagers(saved.id(), java.util.List.of("anna"));
+        repository.setContent(saved.id(), new ClientContentCounts(2, 1, 5));
+
+        assertEquals(403, client.deleteWithoutCsrf(ClientController.PATH + "/Protected").statusCode());
+        assertEquals(403, client.deleteWithCsrf(ClientController.PATH + "/Protected", "wrong-token").statusCode());
+        assertTrue(repository.findById(saved.id()).isPresent());
+        assertTrue(access.calls().isEmpty());
+        assertTrue(assignments.calls().isEmpty());
+
+        HttpResponse<String> conflict = client.delete(ClientController.PATH + "/Protected");
+        assertEquals(409, conflict.statusCode(), conflict.body());
+        var response = new com.fasterxml.jackson.databind.ObjectMapper().readTree(conflict.body());
+        assertEquals(java.util.Set.of("type", "status", "code", "counts", "requestId"), fieldNames(response));
+        assertEquals("CLIENT_NOT_EMPTY", response.path("code").asText());
+        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest"), fieldNames(response.path("counts")));
+        assertFalse(conflict.body().contains("Protected"));
+        assertFalse(conflict.body().contains("references"));
+        assertFalse(conflict.body().contains("total"));
+        assertTrue(repository.findAll().stream().anyMatch(value -> value.id() == saved.id()));
+        assertTrue(access.calls().isEmpty());
+        assertTrue(assignments.calls().isEmpty());
+    }
+
+    private static java.util.Set<String> fieldNames(com.fasterxml.jackson.databind.JsonNode node) {
+        java.util.Set<String> fields = new java.util.HashSet<>();
+        node.fieldNames().forEachRemaining(fields::add);
+        return fields;
     }
 
     private SliceHttpClient administrator() {

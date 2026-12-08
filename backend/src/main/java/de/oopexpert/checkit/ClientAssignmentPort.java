@@ -28,4 +28,5 @@ public class ClientAssignmentPort {
         throw new UnsupportedOperationException();
     }
     public void reconcileReaders(Collection<String> usernames) { throw new UnsupportedOperationException(); }
+    public void releaseReaders(long clientId, Collection<String> usernames) { throw new UnsupportedOperationException(); }
 }

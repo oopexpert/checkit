@@ -98,6 +98,18 @@ public class LibraryClientAccess extends ClientAccessPort {
         }
     }
 
+    @Override
+    public void ensureUnregistered(long clientId) {
+        try {
+            security.useCase().unregisterSecuredObject(new UnregisterSecuredObjectCommand(
+                    new SecuredObjectId(clientId, CLIENT_TYPE)));
+        } catch (de.oopexpert.security.domain.model.exception.NotFoundException alreadyUnregistered) {
+            // Deletion retries are idempotent although the library operation itself is not.
+        } catch (RuntimeException failure) {
+            throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+        }
+    }
+
     private void ensureAuthoritiesInLibrary() {
         var useCase = security.useCase();
         var inspect = ensureRight(INSPECT_RIGHT);
