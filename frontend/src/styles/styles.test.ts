@@ -36,7 +36,13 @@ const pairs: Array<{ name: string; fg: string; bg: string; min: number }> = [
   { name: 'Hinweistext auf Flaeche (deaktivierter Button)', fg: 'color-text-muted', bg: 'color-surface', min: 4.5 },
   { name: 'Buttontext auf Aktionsfarbe', fg: 'color-on-action', bg: 'color-action', min: 4.5 },
   { name: 'Buttontext auf Aktionsfarbe (Hover)', fg: 'color-on-action', bg: 'color-action-hover', min: 4.5 },
-{ name: 'Buttontext auf Gefahrenfarbe (destruktive Aktion)', fg: 'color-on-action', bg: 'color-status-error', min: 4.5 },
+  { name: 'Inhaltslink auf Hintergrund', fg: 'color-action', bg: 'color-background', min: 4.5 },
+  { name: 'Inhaltslink auf Flaeche', fg: 'color-action', bg: 'color-surface', min: 4.5 },
+  { name: 'Inhaltslink im Hover auf Hintergrund', fg: 'color-action-hover', bg: 'color-background', min: 4.5 },
+  { name: 'Inhaltslink im Hover auf Flaeche', fg: 'color-action-hover', bg: 'color-surface', min: 4.5 },
+  { name: 'Sekundaerer Buttontext im Hover auf Hintergrund', fg: 'color-action-hover', bg: 'color-background', min: 4.5 },
+  { name: 'Sekundaerer Buttontext im Hover auf Flaeche', fg: 'color-action-hover', bg: 'color-surface', min: 4.5 },
+  { name: 'Buttontext auf Gefahrenfarbe (destruktive Aktion)', fg: 'color-on-action', bg: 'color-status-error', min: 4.5 },
   { name: 'Button-Rand auf Hintergrund', fg: 'color-action', bg: 'color-background', min: 3 },
   { name: 'Rand des deaktivierten Buttons auf Hintergrund', fg: 'color-border', bg: 'color-background', min: 3 },
   { name: 'Fokusring auf Hintergrund', fg: 'color-focus', bg: 'color-background', min: 3 },
@@ -97,5 +103,39 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     const danger = /\.button\.button--danger\s*\{[^}]*background:\s*var\(--color-status-error\)/.exec(baseCss);
     expect(danger).not.toBeNull();
     expect(baseCss).not.toMatch(/^\.button--danger\s*\{/m);
+  });
+
+  it('sekundaerer Button behaelt im Hover helle Flaeche und lesbare Aktionsfarbe mit hoeherer Spezifitaet', () => {
+    const secondary = /\.button\.button--secondary\s*\{[^}]*background:\s*var\(--color-background\)[^}]*color:\s*var\(--color-action\)/.exec(baseCss);
+    const hover = /\.button\.button--secondary:hover:not\(:disabled\)\s*\{[^}]*background:\s*var\(--color-surface\)[^}]*border-color:\s*var\(--color-action-hover\)[^}]*color:\s*var\(--color-action-hover\)/.exec(baseCss);
+    expect(secondary).not.toBeNull();
+    expect(hover).not.toBeNull();
+    expect(baseCss).not.toMatch(/^\.button--secondary(?:\s|:)/m);
+    expect(baseCss.indexOf(secondary![0])).toBeGreaterThan(baseCss.indexOf(/\.button\s*\{/.exec(baseCss)![0]));
+    expect(baseCss.indexOf(hover![0])).toBeGreaterThan(baseCss.indexOf(/\.button:hover:not\(:disabled\)\s*\{/.exec(baseCss)![0]));
+    expect(contrast(colorToken('color-action-hover'), colorToken('color-surface'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('Inhaltslinks sind unterstrichen, besuchen/hovern konsistent und lassen Navigation sowie Knopflinks aus', () => {
+    const selector = String.raw`\.page a:not\(\.button\):not\(\.app-brand\):not\(\.skip-link\)`;
+    expect(baseCss).toMatch(new RegExp(`${selector}\\s*\\{[^}]*color:\\s*var\\(--color-action\\)[^}]*text-decoration-thickness:\\s*1px[^}]*text-underline-offset:\\s*0\\.18em[^}]*text-decoration-skip-ink:\\s*none`));
+    expect(baseCss).toMatch(new RegExp(`${selector}:visited\\s*\\{[^}]*color:\\s*var\\(--color-action\\)`));
+    expect(baseCss).toMatch(new RegExp(`${selector}:hover\\s*\\{[^}]*color:\\s*var\\(--color-action-hover\\)[^}]*text-decoration-thickness:\\s*2px`));
+    expect(baseCss).not.toMatch(/\.app-nav\s+a[^{}]*text-decoration/);
+    expect(baseCss).toMatch(/\.app-brand\s*\{[^}]*text-decoration:\s*none/);
+    expect(baseCss).toMatch(/\.skip-link\s*\{/);
+    expect(baseCss).toMatch(/\.user-form__actions\s+\.button\s*\{[^}]*text-decoration:\s*none/);
+    expect(baseCss).toMatch(/\.page a:not\(\.button\):not\(\.app-brand\):not\(\.skip-link\)/);
+  });
+
+  it('.page-heading umschliesst nur den Text und laesst lange Namen umbrechen', () => {
+    expect(baseCss).toMatch(/\.page-heading\s*\{[^}]*width:\s*fit-content[^}]*max-width:\s*100%[^}]*overflow-wrap:\s*anywhere/);
+  });
+
+  it('Zuordnungszeilen trennen Marke und Aktion mit Flex-Gap und erlauben Umbruch', () => {
+    expect(baseCss).toMatch(/\.assignment-list li\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap[^}]*gap:\s*var\(--space-3\)/);
+    expect(baseCss).toMatch(/\.assignment-list__content\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap[^}]*min-width:\s*0/);
+    expect(baseCss).toMatch(/\.assignment-list li\s*>\s*\.button\s*\{[^}]*margin-inline-start:\s*auto/);
+    expect(baseCss).toMatch(/\.assignment-list \.users-new\s*\{[^}]*margin-inline-start:\s*0/);
   });
 });

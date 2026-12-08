@@ -61,6 +61,31 @@ describe('ManagersPage', () => {
     expect(await screen.findByText('1 Manager')).toBeInTheDocument();
   });
 
+  it('AssignmentPanel zeigt Name, Marke und Aktion getrennt in einer flexiblen Zeile', async () => {
+    vi.mocked(fetchManagers).mockResolvedValueOnce(managerList([])).mockResolvedValueOnce(managerList(['anna']));
+    vi.mocked(assignManager).mockResolvedValue({ username: 'anna' });
+    renderPage();
+    await selectUser();
+    await userEvent.click(screen.getByRole('button', { name: 'Manager zuordnen' }));
+
+    const item = await screen.findByRole('listitem');
+    const content = item.querySelector<HTMLDivElement>('.assignment-list__content');
+    const identity = item.querySelector<HTMLDivElement>('.assignment-list__identity');
+    const name = identity?.querySelector<HTMLSpanElement>('span');
+    const marker = item.querySelector<HTMLSpanElement>('.users-new');
+    const action = within(item).getByRole('button', { name: 'Manager entziehen: anna' });
+    expect(item).toHaveClass('assignment-list__row');
+    expect(content?.contains(identity ?? null)).toBe(true);
+    expect(identity?.contains(name ?? null)).toBe(true);
+    expect(identity?.contains(marker ?? null)).toBe(true);
+    expect(item.contains(action)).toBe(true);
+    expect(name).toHaveTextContent('anna');
+    expect(marker).toHaveTextContent('Neu zugeordnet');
+    expect(marker?.parentElement).toBe(identity);
+    expect(action.parentElement).toBe(item);
+    expect(name?.textContent).not.toContain('Neu zugeordnet');
+  });
+
   it('verwendet fuer Dokumenttitel und Hauptueberschrift denselben kanonischen Mandantennamen', async () => {
     vi.mocked(fetchManagers).mockResolvedValue({ client: { name: 'Kanonischer Name' }, managers: [] });
     renderPage();

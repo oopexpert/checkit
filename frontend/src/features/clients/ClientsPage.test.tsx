@@ -45,7 +45,7 @@ describe('ClientsPage', () => {
     expect(await screen.findByText('1 Mandant')).toBeInTheDocument();
   });
 
-  it('sagt Laden, Fehler, Wiederholen und Leerzustand an', async () => {
+  it('zeigt im Leerzustand genau eine Aktion „Mandant anlegen“ und sagt Laden, Fehler und Wiederholen an', async () => {
     vi.mocked(fetchClients).mockRejectedValueOnce(new Error('private database detail')).mockResolvedValueOnce({ clients: [] });
     renderPage();
     expect(screen.getByRole('status')).toHaveTextContent('Mandanten werden geladen');
@@ -54,7 +54,7 @@ describe('ClientsPage', () => {
     expect(screen.queryByText('private database detail')).not.toBeInTheDocument();
     await screen.findByRole('button', { name: 'Erneut versuchen' }).then((button) => button.click());
     expect(await screen.findByText('Noch keine Mandanten. Legen Sie den ersten Mandanten an.')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Mandant anlegen' })).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: 'Mandant anlegen' })).toHaveLength(1);
   });
 
   it('markiert Neuanlage mit zugänglichem Text, fokussiert die Zelle und setzt den Titel', async () => {

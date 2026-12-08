@@ -243,6 +243,10 @@ async function click(expression, label) {
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
 }
+async function hover(expression, label) {
+  const point = await targetRect(expression, label)
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+}
 // Klick auf die erste Textzeile eines Elements: Bricht ein Inline-Link auf mehrere Zeilen um, liegt die Mitte seiner
 // umschliessenden Box in der Luecke neben der kurzen Zeile und trifft das umgebende Element (Skriptfehler, kein Anwendungsmangel).
 async function clickFirstLine(expression, label) {
@@ -580,8 +584,18 @@ try {
     await waitExpression(`document.body.innerText.includes('Noch keine Mandanten.')`, 'Leerzustand der Mandantenliste')
     await require(await evaluate(`document.title === 'Mandanten – CheckIt'`), 'Dokumenttitel nennt Mandanten nicht')
     await require(await evaluate(`document.body.innerText.includes('Noch keine Mandanten. Legen Sie den ersten Mandanten an.')`), 'Leerzustand fehlt')
-    await require(await evaluate(`[...document.querySelectorAll('a')].some((link) => link.offsetParent !== null && link.textContent.trim() === 'Mandant anlegen' && link.getAttribute('href') === '/clients/new')`), 'Aktion Mandant anlegen fehlt im Leerzustand')
+    await require(await evaluate(`[...document.querySelectorAll('a')].filter((link) => link.offsetParent !== null && link.textContent.trim() === 'Mandant anlegen' && link.getAttribute('href') === '/clients/new').length === 1`), 'Im Leerzustand muss genau eine feste Aktion Mandant anlegen sichtbar sein')
     return await pageState()
+  })
+  // US-2.33 endet als Administrator im Mandantenformular, bereit zum Abbruch.
+  await step('US-2.33 Hover sekundärer Knopf bleibt lesbar', async () => {
+    await clickText('a,button', 'Mandant anlegen')
+    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name') && !![...document.querySelectorAll('a.button--secondary')].find((link) => link.textContent.trim() === 'Abbrechen')`, 'Mandantenformular mit Abbrechen-Link')
+    await hover(` [...document.querySelectorAll('a.button--secondary')].find((link) => link.textContent.trim() === 'Abbrechen')`, 'Abbrechen-Link als sekundaerer Knopf')
+    await waitExpression(`(() => { const e=[...document.querySelectorAll('a.button--secondary')].find((link)=>link.textContent.trim()==='Abbrechen'); if(!e) return false; const s=getComputedStyle(e); return s.backgroundColor==='rgb(241, 244, 248)' && s.color==='rgb(8, 70, 127)' })()`, 'Stabile Hoverfarben des sekundaeren Knopfs')
+    const colors = await evaluate(`(() => { const e=[...document.querySelectorAll('a.button--secondary')].find((link)=>link.textContent.trim()==='Abbrechen'); const s=getComputedStyle(e); const rgb=(value)=>value.match(/[\\d.]+/g).slice(0,3).map(Number).map((v)=>{v/=255;return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4}); const [a,b]=[rgb(s.color),rgb(s.backgroundColor)].map((c)=>0.2126*c[0]+0.7152*c[1]+0.0722*c[2]).sort((x,y)=>y-x); return {color:s.color,background:s.backgroundColor,contrast:(a+0.05)/(b+0.05)} })()`)
+    await require(colors.color !== colors.background && colors.contrast >= 4.5, `Sekundaerer Hover ist nicht lesbar: ${JSON.stringify(colors)}`)
+    return `Abbrechen-Link; ${colors.contrast.toFixed(2)}:1; Text und Flaeche verschieden`
   })
   await step('US-2.9 Leerer Name -> Feldfehler und Fokus', async () => {
     await clickText('a,button', 'Mandant anlegen')
@@ -603,6 +617,18 @@ try {
     await require(row === `${validClientName} Neu angelegt`, `Name oder Markierung weicht ab: ${row}`)
     await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnoetige Erfolgsmeldung nach Rueckkehr zur Liste')
     return `Fokus=${await focusDescription()}; ${row}`
+  })
+  // US-2.33 endet als Administrator in der Mandantenliste mit einem Mandanten.
+  await step('US-2.33 Link-Hover und geschlossene Unterstreichung', async () => {
+    await waitExpression(`location.pathname === '/clients' && !![...document.querySelectorAll('tbody a')].find((link)=>link.textContent.trim()==='Umbenennen')`, 'Mandantentabelle mit Inhaltslink')
+    const linkExpression = `[...document.querySelectorAll('tbody a')].find((link)=>link.textContent.trim()==='Umbenennen')`
+    const resting = await evaluate(`(() => { const s=getComputedStyle(${linkExpression}); return {color:s.color,skipInk:s.textDecorationSkipInk,thickness:s.textDecorationThickness} })()`)
+    await require(resting.skipInk === 'none', `Unterstreichung spart Unterlaengen aus: ${JSON.stringify(resting)}`)
+    await hover(linkExpression, 'Umbenennen-Inhaltslink')
+    await waitExpression(`getComputedStyle(${linkExpression}).color === 'rgb(8, 70, 127)' && getComputedStyle(${linkExpression}).textDecorationThickness === '2px'`, 'Hoverfarbe und dickere Link-Unterstreichung')
+    const hovered = await evaluate(`(() => { const s=getComputedStyle(${linkExpression}); return {color:s.color,skipInk:s.textDecorationSkipInk,thickness:s.textDecorationThickness} })()`)
+    await require(resting.color !== hovered.color && hovered.skipInk === 'none' && hovered.thickness === '2px', `Link-Hover weicht nicht von der Ruhefarbe ab: ${JSON.stringify({resting,hovered})}`)
+    return `Inhaltslink; Farbe ${resting.color} -> ${hovered.color}; skip-ink=${hovered.skipInk}`
   })
   await step('US-2.9 Duplikat ACME gegen Acme -> exakter Feldfehler, Eingabe bleibt', async () => {
     await clickText('a,button', 'Mandant anlegen')
@@ -889,6 +915,14 @@ try {
     await require(await evaluate(`${input}.value === ''`), 'Benutzerfeld ist im leeren Zustand nicht leer')
     return 'h1-Fokus; Leerzustand; sichtbare Combobox Benutzer'
   })
+  // US-2.35 endet weiterhin als Administrator auf der Manager-Zuordnungsseite, h1 fokussiert.
+  await step('US-2.35 Fokusrahmen der Überschrift', async () => {
+    await waitExpression(`document.activeElement === document.querySelector('h1.page-heading')`, 'Tatsaechlicher Fokus auf Seiten-h1')
+    const sizes = await evaluate(`(() => { const heading=document.querySelector('h1.page-heading'); const content=document.querySelector('.page') || document.querySelector('main'); const range=document.createRange(); range.selectNodeContents(heading); const style=getComputedStyle(content); const contentBox=content.getBoundingClientRect().width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight); return {active:document.activeElement===heading,heading:heading.getBoundingClientRect().width,text:range.getBoundingClientRect().width,contentBox} })()`)
+    // Gegenprobe (Kopie mit altem base.css): Die h1 ist dort so breit wie der Inhaltsbereich (contentBox), nicht so breit wie ihr Text.
+    await require(sizes.active && sizes.heading <= sizes.text + 4, `Fokussierte Ueberschrift umschliesst nicht nur den Text: ${JSON.stringify(sizes)}`)
+    return `h1-Fokus; Rahmenbreite ${sizes.heading.toFixed(1)} px, Textbreite ${sizes.text.toFixed(1)} px, Inhaltsbreite ${sizes.contentBox.toFixed(1)} px`
+  })
   await step('US-2.12 Leere Auswahl -> Feldfehler und Fokus', async () => {
     await require(await evaluate(`document.querySelector('[role=combobox]')?.value === ''`), 'Benutzerfeld ist vor dem Pflichtauswahltest nicht leer')
     await click(`document.querySelector('button[type=submit]')`, 'Manager zuordnen ohne Auswahl')
@@ -915,6 +949,26 @@ try {
     await require(await evaluate(`document.querySelector('.clients-count')?.textContent.trim() === '1 Manager'`), 'Zaehler nennt nicht exakt 1 Manager')
     await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unnoetige Erfolgsmeldung nach angezeigter Zuordnung')
     return `Neu zugeordnet; Feld geleert und fokussiert; 1 Manager`
+  })
+  // US-2.35 endet als Administrator auf derselben Manager-Zuordnungsseite mit Fensterbreite wiederhergestellt.
+  await step('US-2.35 Zuordnungsliste: Abstand zwischen Marke und Aktion', async () => {
+    const markerSelector = '.assignment-list .users-new'
+    const actionSelector = `button[aria-label=${JSON.stringify(`Manager entziehen: ${userName}`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(markerSelector)}) && !!document.querySelector(${JSON.stringify(actionSelector)})`, 'Marke und Managerentzug in der Zuordnungsliste')
+    const gap = await evaluate(`(() => { const marker=document.querySelector(${JSON.stringify(markerSelector)}).getBoundingClientRect(); const action=document.querySelector(${JSON.stringify(actionSelector)}).getBoundingClientRect(); return action.left >= marker.right ? action.left-marker.right : marker.left-action.right })()`)
+    await require(gap >= 8, `Abstand zwischen Marke und Aktion kleiner als 8 px: ${gap}`)
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`!!document.querySelector(${JSON.stringify(markerSelector)}) && !!document.querySelector(${JSON.stringify(actionSelector)})`, 'Zuordnungsmarke und Aktion bei 320 px')
+      const mobileGap = await evaluate(`(() => { const marker=document.querySelector(${JSON.stringify(markerSelector)}).getBoundingClientRect(); const action=document.querySelector(${JSON.stringify(actionSelector)}).getBoundingClientRect(); const overlap=marker.top < action.bottom && action.top < marker.bottom; return overlap ? Math.max(0,action.left-marker.right,marker.left-action.right) : Math.max(0,action.top-marker.bottom,marker.top-action.bottom) })()`)
+      await require(mobileGap >= 8, `Abstand zwischen Marke und Aktion bei 320 px kleiner als 8 px: ${mobileGap}`)
+      const widths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,viewport:innerWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Zuordnungsliste bei 320 px hat horizontalen Seitenscroll: ${JSON.stringify(widths)}`)
+    } finally {
+      await restoreWindowViewport()
+      await waitExpression(`!!document.querySelector(${JSON.stringify(markerSelector)}) && !!document.querySelector(${JSON.stringify(actionSelector)})`, 'Zuordnungsliste nach Wiederherstellung der Fensterbreite')
+    }
+    return `Marke und Aktion mindestens ${gap.toFixed(1)} px am Desktop und 8 px bei 320 px getrennt; kein Seitenscroll`
   })
   await step('US-2.12 zweiten Managerbenutzer fuer Doppelklick anlegen', async () => {
     await clickText('nav a', 'Benutzer')

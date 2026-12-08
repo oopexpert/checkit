@@ -1,6 +1,6 @@
 # US-2.33: Knöpfe und Links – Hover, Unterstreichung, Lesbarkeit
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E2 Mandanten und Schema (Nachtrag aus der Abnahme)
 - **Priorität:** Must (Hover „Abbrechen“ unlesbar, betrifft fast alle Seiten) / Should (Linkgestaltung)
 - **Abhängigkeiten:** keine
@@ -31,13 +31,13 @@ Als Benutzer möchte ich, dass sekundäre Knöpfe beim Darüberfahren lesbar ble
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| AC1 | T1 | `styles.test › sekundärer Knopf im Hover: Kontrast Schrift auf Hintergrund mindestens 4,5:1` und Regelreihenfolge/Spezifität | |
-| AC1 | T4 | Rauchtest: „US-2.33 Hover sekundärer Knopf bleibt lesbar“ (Maus über „Abbrechen“, berechnete Schrift- und Hintergrundfarbe unterscheiden sich, Kontrast mindestens 4,5:1) | |
-| AC2 | T1 | `styles.test › Inhaltslinks: Farbe, :visited gleiche Farbe, Hover` (Regeltext) und Kontrast von `--color-action` und `--color-action-hover` auf Hintergrund und `--color-surface` | |
-| AC2 | T4 | Rauchtest: „US-2.33 Link-Hover“ (berechnete Farbe und Linienstärke ändern sich beim Hover) | |
-| AC3 | T1/T4 | `styles.test › text-decoration-skip-ink: none`; Rauchtest: berechneter Stil `textDecorationSkipInk` ist `none` am Link „Prüfmerkmaltypen“ | |
-| AC4 | T1 | `styles.test › Ausnahmen für .button, .app-brand, .skip-link` | |
-| S-A11Y | T1 | bestehende axe-Tests unverändert grün | |
+| AC1 | T1 | `styles.test › sekundaerer Button behaelt im Hover helle Flaeche und lesbare Aktionsfarbe mit hoeherer Spezifitaet` (Regeltext, Spezifität, Kontrast) | geprüft |
+| AC1 | T4 | Rauchtest: „US-2.33 Hover sekundärer Knopf bleibt lesbar“ (Lauf: 8,68:1, Text und Fläche verschieden; Gegenprobe mit altem CSS: rot) | geprüft |
+| AC2 | T1 | `styles.test › Inhaltslinks sind unterstrichen, besuchen/hovern konsistent und lassen Navigation sowie Knopflinks aus` (Regeltext inkl. `:visited`, Kontraste der Tokens) | geprüft |
+| AC2 | T4 | Rauchtest: „US-2.33 Link-Hover und geschlossene Unterstreichung“ (Farbe `rgb(11, 92, 173)` → `rgb(8, 70, 127)`; Gegenprobe mit altem CSS: rot, Standardblau `rgb(0, 0, 238)`) | geprüft |
+| AC3 | T1/T4 | `styles.test` (gleicher Test, `text-decoration-skip-ink: none`); Rauchtest: „US-2.33 Link-Hover und geschlossene Unterstreichung“ (`skip-ink=none`; Gegenprobe: `auto`) | geprüft |
+| AC4 | T1 | `styles.test › Inhaltslinks … lassen Navigation sowie Knopflinks aus` | geprüft |
+| S-A11Y | T1 | bestehende axe-Tests unverändert grün (Frontend 473/473) | geprüft |
 
 ## Annahmen und offene Fragen
 
@@ -49,14 +49,17 @@ Als Benutzer möchte ich, dass sekundäre Knöpfe beim Darüberfahren lesbar ble
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 18:52 | Aus Abnahmebefunden 3, 4 und Wunsch 6 |
+| In Progress (**Beginn**) | 2026-12-08 18:53 | gemeinsamer Auftrag mit US-2.35 |
+| Done (**Commit**) | siehe `git log` | gemeinsamer Commit mit US-2.35; Rauchtest 128/128, Gegenprobe mit altem CSS: vier neue Schritte rot |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | – |
-| Zeilen der Story-Datei | – |
+| Zeit bis Commit | Beginn 18:53, Commit siehe `git log` (gemeinsam mit US-2.35; davon Entwicklerauftrag bis 19:09, Orchestratorprüfung und zwei Gegenprobenläufe danach) |
+| Zeilen der Story-Datei | ca. 70 |
 | Eigene AC | 4 |
 | Standardkriterien | 1 |
-| Agentenübergaben | – |
-| Im Browser gefundene Mängel | – |
+| Agentenübergaben | 1 Auftrag (Frontend, gemeinsam mit US-2.35) |
+| Im Browser gefundene Mängel | 0 Anwendungsmängel; 1 Testmangel („Schutz ohne Test“, siehe US-2.35, Überschriften-Schritt) |
+| Laufzahlen | Entwickler npm 6 (Grenze 3 überschritten, Ursache: zwei Korrekturen vor dem Abschlusslauf); Orchestrator 1 x typecheck/test/build, 2 x Rauchtest-Gesamtlauf auf eigenem Projekt `checkitsmoke`, 2 x Gegenprobenlauf in Kopie |

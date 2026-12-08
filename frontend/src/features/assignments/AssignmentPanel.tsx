@@ -187,11 +187,17 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
     <p className="clients-count" aria-live="polite">{count}{countNounKey ? ` ${translate(countNounKey)}` : ''}</p>
     {sortedUsernames.length === 0
       ? <div role="status"><p>{translate(emptyKey)}</p><p className="form-hint">{translate(emptyHintKey)}</p></div>
-      : <ul className="assignment-list">{sortedUsernames.map((username) => <li key={username}>
-        <span>{username}</span>
-        {rolesByUsername?.[username] && <span className="assignment-list__role">{translate(rolesByUsername[username])}</span>}
-        {rolesByUsername?.[username] === 'inspectors.managerRole' && managerRoleHintKey && <span className="form-hint">{translate(managerRoleHintKey)}</span>}
-        {freshUsername === username && <span className="users-new"> {t('assignment.newlyAssigned')}</span>}
+      : <ul className="assignment-list">{sortedUsernames.map((username) => <li className="assignment-list__row" key={username}>
+        <div className="assignment-list__content">
+          <div className="assignment-list__identity">
+            <span>{username}</span>
+            {freshUsername === username && <span className="users-new">{t('assignment.newlyAssigned')}</span>}
+          </div>
+          {rolesByUsername?.[username] && <div className="assignment-list__details">
+            <span className="assignment-list__role">{translate(rolesByUsername[username])}</span>
+            {rolesByUsername?.[username] === 'inspectors.managerRole' && managerRoleHintKey && <span className="form-hint">{translate(managerRoleHintKey)}</span>}
+          </div>}
+        </div>
         {canRevoke && (!rolesByUsername || rolesByUsername[username] !== 'inspectors.managerRole') && <button className="button button--danger" type="button"
           aria-label={translate(revokeKeys.accessible, { username })} onClick={(event) => {
             revokeTriggerRef.current = event.currentTarget;

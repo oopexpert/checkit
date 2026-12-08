@@ -54,9 +54,7 @@ export function ClientsPage() {
       <section className="clients-results">
         {clients === undefined && !failed && <p className="status-loading" role="status" aria-live="polite">{t('clients.loading')}</p>}
         {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => { clearNewMarker(); load(); }}>{t('clients.retry')}</button></div>}
-        {clients && clients.length === 0 && <div role="status" aria-live="polite"><p>{t('clients.empty')}</p>
-          <Link className="button users-create-link" to="/clients/new" onClick={clearNewMarker}>{t('clients.create')}</Link>
-        </div>}
+        {clients && clients.length === 0 && <div role="status" aria-live="polite"><p>{t('clients.empty')}</p></div>}
         {clients && clients.length > 0 && <>
           <p className="clients-count" aria-live="polite">{clients.length === 1 ? t('clients.count_one', { count: clients.length }) : t('clients.count_other', { count: clients.length })}</p>
           <div className="users-table-scroll" role="region" aria-label={t('clients.tableRegion')} tabIndex={0}>
