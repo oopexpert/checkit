@@ -27,6 +27,7 @@ describe('UnitsUnderTestPage Router-Verdrahtung', () => {
     const { router, unmount } = renderPage({ newlyCreated: 'Raum 1' });
     const cell = await screen.findByRole('cell', { name: 'Raum 1 Neu angelegt' });
     await waitFor(() => expect(cell).toHaveFocus());
+    expect(screen.getByRole('link', { name: 'Raum 1' })).toHaveAttribute('href', '/my-clients/Acme/units-under-test/Raum%201');
     await waitFor(() => expect(router.state.location.state).toBeNull());
     expect(screen.getByRole('cell', { name: 'Raum 1 Neu angelegt' })).toBeInTheDocument();
     expect(screen.queryByText('Neu angelegt')).toHaveTextContent('Neu angelegt');

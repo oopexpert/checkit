@@ -37,6 +37,7 @@ public class HttpServer {
     private final CheckElementTypeController checkElementTypeController;
     private final UnitUnderTestController unitUnderTestController;
     private final CategoryTypeController categoryTypeController;
+    private final CheckElementController checkElementController;
     private final ManagerAssignmentController managerAssignmentController;
     private final InspectorAssignmentController inspectorAssignmentController;
     private final MyClientsController myClientsController;
@@ -49,7 +50,7 @@ public class HttpServer {
             CategoryController categoryController, CheckElementTypeController checkElementTypeController,
             ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
             MyClientsController myClientsController, UnitUnderTestController unitUnderTestController,
-            CategoryTypeController categoryTypeController) {
+            CategoryTypeController categoryTypeController, CheckElementController checkElementController) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
@@ -68,6 +69,7 @@ public class HttpServer {
         this.myClientsController = myClientsController;
         this.unitUnderTestController = unitUnderTestController;
         this.categoryTypeController = categoryTypeController;
+        this.checkElementController = checkElementController;
     }
 
     public void start() {
@@ -165,6 +167,12 @@ public class HttpServer {
         apiAccess.get(config.routes, CategoryTypeController.PATH, categoryTypeController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CategoryTypeController.PATH, categoryTypeController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CategoryTypeController.PATH + "/{type}", categoryTypeController::changeImportance,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, CheckElementController.PATH, checkElementController::list, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, CheckElementController.PATH, checkElementController::create, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckElementController.PATH + "/{type}", checkElementController::changeMaxValue,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, CheckElementController.PATH + "/{type}", checkElementController::remove,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH, myClientsController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH + "/{client}", myClientsController::find,

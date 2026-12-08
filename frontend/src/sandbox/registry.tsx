@@ -12,6 +12,7 @@ import { CheckElementTypeEdit, type CheckElementTypeEditDeps } from '../features
 import { UnitsUnderTest, type UnitsUnderTestDeps } from '../features/units-under-test/UnitsUnderTestPage';
 import { UnitUnderTestCreate, type UnitUnderTestCreateDeps } from '../features/units-under-test/UnitUnderTestCreatePage';
 import { UnitUnderTestRename, type UnitUnderTestRenameDeps } from '../features/units-under-test/UnitUnderTestRenamePage';
+import { UnitUnderTestDetail, type UnitUnderTestDetailDeps } from '../features/units-under-test/UnitUnderTestDetailPage';
 
 export interface SandboxControl { backend: FakeCategoryBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
@@ -93,6 +94,26 @@ export const unitUnderTestRenameScenarios = [
   scenario('version-conflict', 'VERSION_CONFLICT', ({ backend }) => { backend.replace(['Büro']); backend.replaceUnitsUnderTest(['Raum 1']); }),
   scenario('not-found', 'Mandant nicht gefunden'), scenario('forbidden', 'Prüfer'),
   scenario('server-error', '503', ({ backend }) => { backend.replace(['Büro']); backend.replaceUnitsUnderTest(['Raum 1']); backend.setFailures({ renameUnit: 503 }); }),
+];
+const sampleCheckElements = [
+  { checkElementType: 'Sauberkeit', unit: 'Stück', maxValue: 12, version: 0 },
+  { checkElementType: 'Sicherheit', unit: 'm²', maxValue: null, version: 1 },
+];
+export const checkElementScenarios = [
+  scenario('empty', 'Leer', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); }),
+  scenario('last-type', 'Letzter Typ', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); }),
+  scenario('two', 'Zwei Einträge', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit', 'Sicherheit', 'Fenster'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 8, version: 0 }]); backend.replaceCheckElements(sampleCheckElements); }),
+  scenario('no-types', 'Kategorie ohne Typen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); }),
+  scenario('all-used', 'Alle Typen verwendet', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.replaceCheckElements([{ ...sampleCheckElements[0] }]); }),
+  scenario('duplicate', '409 bereits vorhanden', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.setFailures({ createCheckElement: 409 }); }),
+  scenario('unknown-type', '422 Prüfmerkmaltyp', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.setFailures({ createCheckElement: 422 }); }),
+  scenario('invalid-max', '422 Maximalwert', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.setCheckElementFailure({ status: 422, code: 'VALIDATION_FAILED', field: 'maxValue', fieldCode: 'MAX_VALUE_OUT_OF_RANGE' }); }),
+  scenario('version', 'VERSION_CONFLICT', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.replaceCheckElements([{ ...sampleCheckElements[0] }]); backend.setFailures({ updateCheckElement: 409 }); }),
+  scenario('unit-not-found', '404 Prüfobjekt', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.setFailures({ checkElements: 404 }); }),
+  scenario('element-not-found', '404 Prüfmerkmal', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.replaceCheckElements([{ ...sampleCheckElements[0] }]); backend.setFailures({ deleteCheckElement: 404 }); }),
+  scenario('delete-dialog', 'Löschdialog', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.replaceCheckElements([{ ...sampleCheckElements[0] }]); }),
+  scenario('forbidden', 'Prüferrolle'), scenario('not-found', 'Mandant nicht gefunden'),
+  scenario('server-error', '503', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceUnitsUnderTest(['WC'], 'Sanitär'); backend.setFailures({ checkElements: 503 }); }),
 ];
 
 function membership(s: Scenario): CategoryCreateDeps['membership'] {
@@ -197,5 +218,16 @@ export const registry: SandboxEntry[] = [
       onRenamed: (name) => { control.log(`Umbenannt: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/units-under-test`, { renamed: name }); },
       onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <UnitUnderTestRename deps={deps} />;
+  } },
+  { id: 'unit-under-test-detail', title: 'Prüfobjekt', scenarios: checkElementScenarios, render: (s, control) => {
+    const backend = control.backend; const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'not-found' ? 'not-found' : 'manager';
+    const deps: UnitUnderTestDetailDeps = { client: control.client, canonicalClient: control.client, membership, unit: 'WC',
+      load: (client, unit) => backend.listCheckElements(client, s.id === 'unit-not-found' ? 'missing' : unit),
+      loadTypes: (client, category) => backend.listCategoryTypeAssignments(client, category),
+      create: (client, unit, type, value) => backend.createCheckElement(client, unit, type, value),
+      updateMaxValue: (client, unit, type, value, version) => backend.updateCheckElementMaxValue(client, unit, type, value, version),
+      remove: (client, unit, type) => backend.deleteCheckElement(client, unit, type),
+      onRename: () => control.go('/rename'), onBack: () => control.go('/units-under-test') };
+    return <UnitUnderTestDetail deps={deps} />;
   } },
 ];

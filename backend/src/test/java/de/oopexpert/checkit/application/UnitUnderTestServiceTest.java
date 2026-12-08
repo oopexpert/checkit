@@ -27,7 +27,7 @@ class UnitUnderTestServiceTest {
         @Override public List<UnitUnderTest> findAllByClient(long client) { return units.getOrDefault(client, List.of()); }
         @Override public UnitUnderTest create(long client, long category, UnitUnderTestName name, String actor) {
             operations.add("create:" + client + ":" + category + ":" + actor);
-            var value = new UnitUnderTest(units.getOrDefault(client, List.of()).size() + 1, name, "Büro", 0);
+             var value = new UnitUnderTest(units.getOrDefault(client, List.of()).size() + 1, name, category, "Büro", 0);
             units.computeIfAbsent(client, ignored -> new ArrayList<>()).add(value); return value;
         }
         @Override public UnitUnderTest rename(long client, long id, UnitUnderTestName name, String actor, long version) {
@@ -39,7 +39,7 @@ class UnitUnderTestServiceTest {
             UnitUnderTest current = scoped.get(index);
             if (current.version() != version) throw new VersionConflictException();
             if (findByNameKey(client, name.key()).filter(other -> other.id() != id).isPresent()) throw new UnitUnderTestAlreadyExistsException();
-            UnitUnderTest updated = new UnitUnderTest(id, name, current.categoryName(), current.version() + 1);
+             UnitUnderTest updated = new UnitUnderTest(id, name, current.categoryId(), current.categoryName(), current.version() + 1);
             scoped.set(index, updated); return updated;
         }
     };
@@ -70,8 +70,8 @@ class UnitUnderTestServiceTest {
         assertEquals(List.of("Ähre", "Zebra"), service().list(CLIENT).stream().map(UnitUnderTestService.UnitUnderTestView::name).toList());
     }
     @Test void findsAndRenamesWithinClientAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion() {
-        units.put(1L, new ArrayList<>(List.of(new UnitUnderTest(1, UnitUnderTestName.from("Raum 1"), "Büro", 0),
-                new UnitUnderTest(2, UnitUnderTestName.from("Küche"), "Flur", 0))));
+         units.put(1L, new ArrayList<>(List.of(new UnitUnderTest(1, UnitUnderTestName.from("Raum 1"), 10, "Büro", 0),
+                 new UnitUnderTest(2, UnitUnderTestName.from("Küche"), 11, "Flur", 0))));
         var service = service();
         assertEquals("Büro", service.find(CLIENT, "RAUM 1").category());
         operations.clear();

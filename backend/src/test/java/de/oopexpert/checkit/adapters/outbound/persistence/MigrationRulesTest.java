@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -45,7 +46,7 @@ class MigrationRulesTest {
         assertEquals(versions.size(), versions.stream().distinct().count());
         assertEquals(List.of("V1__app_metadata.sql", "V2__authority_ref.sql", "V4__client.sql",
                 "V5__assignment_log.sql", "V6__category.sql", "V7__check_element_type.sql", "V8__unit_under_test.sql",
-                "V9__categorized_check_element_type.sql"), migrationFileNames());
+                "V9__categorized_check_element_type.sql", "V10__check_element.sql"), migrationFileNames());
     }
 
     private static List<String> migrationFileNames() throws IOException {
@@ -54,7 +55,13 @@ class MigrationRulesTest {
 
     private static List<Path> migrationFiles() throws IOException {
         try (Stream<Path> files = Files.list(MIGRATIONS)) {
-            return files.filter(path -> path.toString().endsWith(".sql")).sorted().toList();
+            return files.filter(path -> path.toString().endsWith(".sql"))
+                    .sorted(Comparator.comparingInt(MigrationRulesTest::version)).toList();
         }
+    }
+
+    private static int version(Path migration) {
+        String name = migration.getFileName().toString();
+        return Integer.parseInt(name.substring(1, name.indexOf("__")));
     }
 }

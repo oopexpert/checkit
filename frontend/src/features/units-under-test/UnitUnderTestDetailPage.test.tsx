@@ -1,0 +1,94 @@
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { RouterProvider } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetApiClientForTests } from '../../api/client';
+import { AuthProvider } from '../../auth/AuthProvider';
+import { I18nextProvider } from 'react-i18next';
+import { createI18n } from '../../i18n';
+import { createTestRouter } from '../../router';
+import { renderWithI18n } from '../../test/render';
+
+const session = { authenticated: true, sessionExpired: false, csrfToken: 'csrf', user: { username: 'manager', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: true } } };
+const list = { client: { name: 'Ähre & Co' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [] };
+function renderDetail(path = '/my-clients/%C3%84hre%20%26%20Co/units-under-test/WC', fetcher: typeof fetch) {
+  vi.stubGlobal('fetch', fetcher);
+  const router = createTestRouter([path]);
+  return { router, ...renderWithI18n(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><AuthProvider><RouterProvider router={router} /></AuthProvider></I18nextProvider>) };
+}
+function reply(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status }); }
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); resetApiClientForTests(); });
+
+describe('UnitUnderTestDetailPage', () => {
+  it('lädt mit Router-State, zeigt Prüfobjekt und erreicht Umbenennen', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return reply(session);
+      if (url === '/api/my/clients/%C3%84hre%20%26%20Co') return reply({ name: 'Ähre & Co', role: 'MANAGER' });
+      if (url.endsWith('/units-under-test/WC/check-elements')) return reply(list);
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return reply({ client: { name: 'Ähre & Co' }, category: { name: 'Sanitär' }, checkElementTypes: [] });
+      return reply({ status: 404, code: 'NOT_FOUND' }, 404);
+    });
+    const { router } = renderDetail(undefined, fetcher);
+    const heading = await screen.findByRole('heading', { name: 'Prüfobjekt ‚WC‘' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(await screen.findByRole('link', { name: 'Sanitär' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/categories/Sanit%C3%A4r');
+    expect(screen.getByRole('link', { name: 'Umbenennen' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/units-under-test/WC/rename');
+    expect(await screen.findByRole('link', { name: 'Zurück zu den Prüfobjekten' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/units-under-test');
+    expect(document.title).toBe('Prüfobjekt WC – Ähre & Co – CheckIt');
+    const calls = fetcher.mock.calls.map(([url]) => String(url));
+    const listIndex = calls.findIndex((url) => url.endsWith('/units-under-test/WC/check-elements'));
+    const typesIndex = calls.findIndex((url) => url.endsWith('/categories/Sanit%C3%A4r/check-element-types'));
+    expect(listIndex).toBeGreaterThan(-1); expect(typesIndex).toBeGreaterThan(listIndex);
+    router.dispose();
+  });
+
+  it('Prüfer und Administrator sehen Forbidden', async () => {
+    for (const role of ['INSPECTOR', 'ADMINISTRATOR']) {
+      const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === '/api/auth/session') return reply({ ...session, user: { ...session.user, permissions: { manageUsers: role === 'ADMINISTRATOR', manageClients: role === 'ADMINISTRATOR', myClients: role === 'INSPECTOR' } } });
+        if (url === '/api/my/clients/Acme') return reply({ name: 'Acme', role });
+        return reply({ status: 403, code: 'FORBIDDEN' }, 403);
+      });
+      const { router } = renderDetail('/my-clients/Acme/units-under-test/WC', fetcher);
+      expect(await screen.findByRole('heading', { name: 'Keine Berechtigung' })).toBeInTheDocument();
+      expect(fetcher.mock.calls.some(([input]) => String(input).includes('/check-elements'))).toBe(false);
+      router.dispose(); cleanup(); vi.unstubAllGlobals(); resetApiClientForTests();
+    }
+  });
+
+  it('Prüfobjekt nicht mehr vorhanden', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return reply(session);
+      if (url === '/api/my/clients/Acme') return reply({ name: 'Acme', role: 'MANAGER' });
+      if (url.endsWith('/check-elements')) return reply({ status: 404, code: 'UNIT_UNDER_TEST_NOT_FOUND' }, 404);
+      return reply({}, 404);
+    });
+    renderDetail('/my-clients/Acme/units-under-test/WC', fetcher);
+    const heading = await screen.findByRole('heading', { name: 'Dieses Prüfobjekt existiert nicht mehr.' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByRole('link', { name: 'Zur Prüfobjektliste' })).toHaveAttribute('href', '/my-clients/Acme/units-under-test');
+  });
+
+  it('Rückweg fokussiert h1', async () => {
+    const user = userEvent.setup();
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return reply(session);
+      if (url === '/api/my/clients/Acme') return reply({ name: 'Acme', role: 'MANAGER' });
+      if (url.endsWith('/units-under-test/WC/check-elements')) return reply({ ...list, client: { name: 'Acme' } });
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return reply({ client: { name: 'Acme' }, category: { name: 'Sanitär' }, checkElementTypes: [] });
+      if (url === '/api/clients/Acme/units-under-test') return reply({ client: { name: 'Acme' }, unitsUnderTest: [] });
+      return reply({}, 404);
+    });
+    const { router } = renderDetail('/my-clients/Acme/units-under-test/WC', fetcher);
+    await screen.findByRole('heading', { name: 'Prüfobjekt ‚WC‘' });
+    await user.click(screen.getByRole('link', { name: 'Zurück zu den Prüfobjekten' }));
+    const heading = await screen.findByRole('heading', { name: 'Prüfobjekte' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    router.dispose();
+  });
+});

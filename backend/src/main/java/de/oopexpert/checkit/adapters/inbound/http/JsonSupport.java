@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,6 +39,11 @@ public class JsonSupport {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("JSON-Ausgabe nicht moeglich: " + e.getClass().getSimpleName());
         }
+    }
+
+    public static Number numberOrNaN(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        return node.isNumber() ? node.numberValue() : Double.NaN;
     }
 
     /** Liest JSON-Anfragekoerper zentral und lehnt ungueltige oder zu grosse Koerper ohne Parserdetails ab. */

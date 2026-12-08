@@ -198,6 +198,15 @@ async function click(expression, label) {
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
 }
+// Klick auf die erste Textzeile eines Elements: Bricht ein Inline-Link auf mehrere Zeilen um, liegt die Mitte seiner
+// umschliessenden Box in der Luecke neben der kurzen Zeile und trifft das umgebende Element (Skriptfehler, kein Anwendungsmangel).
+async function clickFirstLine(expression, label) {
+  await targetRect(expression, label)
+  const point = await evaluate(`(() => { const r = (${expression}).getClientRects()[0]; return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
+}
 async function doubleClick(expression, label) {
   const point = await targetRect(expression, label)
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
@@ -1248,6 +1257,109 @@ try {
     await clickText('a', 'Zurück zu den Kategorien')
     await waitExpression(`location.pathname === ${JSON.stringify(categoriesPath)} && !!document.querySelector('table')`, 'Kategorienliste als Rückweg')
     return '320 px ohne horizontalen Seitenscroll; Kategorienliste erreichbar'
+  })
+  const checkElementUnitName = renamedUnitName
+  const checkElementDetailPath = `${unitsUnderTestPath}/${encodeURIComponent(checkElementUnitName)}`
+  await step('US-2.24 Prüfobjekt über Namenslink öffnen -> Detail und Kategoriezuordnung bereitstellen', async () => {
+    await navigateDirect(`${baseUrl}${unitsUnderTestPath}`)
+    const nameLink = `a[href=${JSON.stringify(checkElementDetailPath)}]`
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && !!document.querySelector(${JSON.stringify(nameLink)})`, 'Prüfobjekt-Namenslink')
+    const linkDetails = await evaluate(`(() => { const link=document.querySelector(${JSON.stringify(nameLink)}); return link ? {text:link.textContent.trim(), href:link.getAttribute('href'), absolute:link.href} : null })()`)
+    await require(linkDetails?.text.toLowerCase() === checkElementUnitName.toLowerCase(), `Namenslinktext stimmt nicht: ${JSON.stringify(linkDetails)}`)
+    await require(linkDetails?.href === checkElementDetailPath, `Namenslinkziel stimmt nicht: ${JSON.stringify(linkDetails)}`)
+    await clickFirstLine(`document.querySelector(${JSON.stringify(nameLink)})`, 'Prüfobjekt öffnen')
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementDetailPath)}`, `Navigation zum Namenslinkziel ${checkElementDetailPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(`Prüfobjekt ‚${checkElementUnitName}‘`)}`, 'Prüfobjektdetailseite')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Prüfobjekt-h1')
+    await require(await evaluate(`document.title === ${JSON.stringify(`Prüfobjekt ${checkElementUnitName} – ${managerClientName} – CheckIt`)}`), 'Dokumenttitel nennt Prüfobjekt und Mandant nicht')
+
+    // Frühere Storyabschnitte dürfen Zuordnungen geändert haben. Stelle den erwarteten Typ hier über die UI sicher.
+    await navigateDirect(`${baseUrl}${categoryDetailPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(categoryDetailPath)} && !!document.querySelector('.category-types h2') && !!document.querySelector('.category-types__list li, .category-types [role=combobox]')`, 'Kategorie mit geladenem Zuordnungsabschnitt')
+    const assigned = await evaluate(`[...document.querySelectorAll('.category-types__list li')].some((item) => item.textContent.toLowerCase().includes(${JSON.stringify(checkElementTypeName.toLowerCase())}))`)
+    if (!assigned) {
+      await fill('[role=combobox]', checkElementTypeName)
+      await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${checkElementTypeName} (`)}))`, 'Prüfmerkmaltyp für Kategoriezuordnung')
+      await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+      await fill('#category-type-importance', '5')
+      await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp zuordnen')
+      await waitExpression(`[...document.querySelectorAll('.category-types__list li')].some((item) => item.textContent.toLowerCase().includes(${JSON.stringify(checkElementTypeName.toLowerCase())}))`, 'Typ der Kategorie zugeordnet')
+    }
+    await navigateDirect(`${baseUrl}${checkElementDetailPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(checkElementDetailPath)} && !!document.querySelector('.check-elements h2') && !!document.querySelector('[role=combobox]')`, 'Detailseite mit Auswahlfeld')
+    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus nach direkter Detailnavigation')
+    return 'Namenslink öffnet Detail; Typzuordnung wird im eigenen Abschnitt bereitgestellt'
+  })
+  await step('US-2.24 Prüfmerkmal anlegen -> Neu-Marker, Zähler und Fokus', async () => {
+    const typeInput = '[role=combobox]'
+    await fill(typeInput, checkElementTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${checkElementTypeName} (`)}))`, 'Zugeordneter Prüfmerkmaltyp verfügbar')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    const choice = await evaluate(`document.querySelector(${JSON.stringify(typeInput)}).value`)
+    await fill('#check-element-max-value', '12')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmal anlegen')
+    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find((item) => item.textContent.includes(${JSON.stringify(checkElementTypeName)}) && item.textContent.includes('Neu angelegt'))`, 'Neu angelegtes Prüfmerkmal')
+    await waitExpression(`document.activeElement === [...document.querySelectorAll('.check-elements__list li .check-elements__name')].find((item) => item.textContent.includes(${JSON.stringify(checkElementTypeName)}) && item.textContent.includes('Neu angelegt'))`, 'Fokus auf neuem Prüfmerkmal bei letztem Typ')
+    await require(await evaluate(`document.querySelector('.check-elements h2')?.textContent.trim() === 'Prüfmerkmale (1)'`), 'Prüfmerkmalszähler nach Anlegen ist nicht 1')
+    await require(await evaluate(`!document.querySelector(${JSON.stringify(typeInput)}) && !document.querySelector('#check-element-max-value') && document.body.innerText.includes('Alle Prüfmerkmaltypen dieser Kategorie werden bereits verwendet.')`), 'Formular oder Hinweis für vollständig verwendete Typen stimmt nicht')
+    await require(await evaluate(`[...document.querySelectorAll('.check-elements__list li')].some((item) => item.textContent.includes(${JSON.stringify(`${choice} – Maximalwert 12`)}))`), 'Prüfmerkmal mit Maximalwert 12 fehlt')
+    const accessibleName = await evaluate(`document.activeElement?.getAttribute('aria-label')`)
+    await require(accessibleName?.startsWith(`Prüfmerkmal ‚${checkElementTypeName}‘ (`) && accessibleName.endsWith('), Neu angelegt'), `Der neue Eintrag hat keinen zugänglichen Namen mit Typ und Markierung: ${accessibleName}`)
+    return `Neu-Marker; Prüfmerkmale (1); letzter Typ, Formular ausgeblendet und Eintrag fokussiert; ${choice}`
+  })
+  await step('US-2.24 Maximalwert ändern und leeren -> Fokus zum Auslöser', async () => {
+    const accessibleName = `Maximalwert von ‚${checkElementTypeName}‘ ändern`
+    const trigger = `button[aria-label=${JSON.stringify(accessibleName)}]`
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Maximalwert ändern')
+    await waitExpression(`!!document.querySelector('#check-element-edit-max-value') && document.activeElement === document.querySelector('#check-element-edit-max-value')`, 'Inline-Maximalwertfeld')
+    await fill('#check-element-edit-max-value', '24')
+    await clickText('.check-elements__edit button', 'Maximalwert speichern')
+    await waitExpression(`document.activeElement === document.querySelector(${JSON.stringify(trigger)})`, 'Fokus zurück auf Maximalwert-Auslöser')
+    await require(await evaluate(`[...document.querySelectorAll('.check-elements__list li')].some((item) => item.textContent.includes(${JSON.stringify(`${checkElementTypeName} (`)}) && item.textContent.includes('Maximalwert 24'))`), 'Maximalwert 24 wird nicht angezeigt')
+
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Maximalwert erneut ändern')
+    await waitExpression(`!!document.querySelector('#check-element-edit-max-value')`, 'Inline-Feld zum Leeren')
+    await fill('#check-element-edit-max-value', '')
+    await clickText('.check-elements__edit button', 'Maximalwert speichern')
+    await waitExpression(`document.activeElement === document.querySelector(${JSON.stringify(trigger)}) && [...document.querySelectorAll('.check-elements__list li')].some((item) => item.textContent.includes(${JSON.stringify(`${checkElementTypeName} (`)}) && item.textContent.includes('ohne Maximalwert'))`, 'Leerer Maximalwert und Auslöserfokus')
+    return 'Maximalwert 24 gespeichert, dann geleert; Fokus jeweils zum Auslöser'
+  })
+  await step('US-2.24 Prüfmerkmal entfernen -> Dialogfokus, bestätigte Entfernung und Abschnittsfokus', async () => {
+    const removeName = `Prüfmerkmal ‚${checkElementTypeName}‘ entfernen`
+    await click(`[...document.querySelectorAll('button')].find((button) => button.getAttribute('aria-label') === ${JSON.stringify(removeName)})`, 'Prüfmerkmal entfernen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open]').innerText.includes(${JSON.stringify(`Prüfmerkmal ‚${checkElementTypeName}‘ von ‚${checkElementUnitName}‘ entfernen?`)})`, 'Prüfmerkmal-Bestätigungsdialog')
+    await waitExpression(`document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Dialogfokus Abbrechen')
+    await require(await evaluate(`document.querySelector('dialog[open]').innerText.includes('Das Prüfmerkmal und sein Maximalwert werden endgültig entfernt. Der Prüfmerkmaltyp bleibt der Kategorie zugeordnet.')`), 'Gezielte Löschfolge fehlt im Dialog')
+    await clickText('dialog[open] button', 'Prüfmerkmal entfernen')
+    await waitExpression(`document.querySelector('.check-elements h2')?.textContent.trim() === 'Prüfmerkmale (0)' && document.activeElement === document.querySelector('.check-elements h2')`, 'Prüfmerkmalszähler und Fokus nach Entfernen')
+    await require(await evaluate(`!document.querySelector('.check-elements__list li') && !document.querySelector('[role=alert]')`), 'Prüfmerkmal bleibt stehen oder Erfolgsmeldung wird angezeigt')
+    return 'Abbrechen zuerst fokussiert; bestätigt entfernt; Prüfmerkmale (0), Abschnittsüberschrift fokussiert'
+  })
+  await step('US-2.24 Maximalwert 0 -> Feldfehler, Fokus und Eingabe bleiben', async () => {
+    await waitExpression(`!!document.querySelector('#check-element-max-value') && !!document.querySelector('[role=combobox]')`, 'Formular nach Entfernen wieder verfügbar')
+    // Typ zuerst waehlen: Ohne Typ meldet die Schnittstelle beide Feldfehler und der Fokus geht korrekt auf das Typfeld (AC3).
+    await fill('[role=combobox]', checkElementTypeName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${checkElementTypeName} (`)}))`, 'Prüfmerkmaltyp für den Fehlerpfad verfügbar')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await fill('#check-element-max-value', '0')
+    await click(`document.querySelector('button[type=submit]')`, 'Ungültigen Maximalwert anlegen')
+    await waitExpression(`document.querySelector('#check-element-max-value-error')?.textContent.trim() === 'Der Maximalwert muss eine ganze Zahl von 1 bis 1.000.000 sein.'`, 'Maximalwertfehler am Feld')
+    const failureState = await evaluate(`({focused:document.activeElement === document.querySelector('#check-element-max-value'), value:document.querySelector('#check-element-max-value').value, describedBy:document.querySelector('#check-element-max-value').getAttribute('aria-describedby'), error:document.querySelector('#check-element-max-value-error').textContent.trim()})`)
+    await require(failureState.focused && failureState.value === '0' && failureState.describedBy.includes('check-element-max-value-error'), `Fokus, Eingabe oder Fehlerverknüpfung nach Maximalwertfehler falsch: ${JSON.stringify(failureState)}`)
+    await require(await evaluate(`document.querySelector('.check-elements h2')?.textContent.trim() === 'Prüfmerkmale (0)'`), 'Ungültiger Maximalwert hat ein Prüfmerkmal angelegt')
+    return 'Exakter Feldfehler; Feld bleibt fokussiert, Wert 0 erhalten und nichts angelegt'
+  })
+  await step('US-2.24 Detailseite bei 320 px ohne Seitenscroll und Rückweg', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await navigateDirect(`${baseUrl}${checkElementDetailPath}`)
+      await waitExpression(`location.pathname === ${JSON.stringify(checkElementDetailPath)} && !!document.querySelector('.check-elements')`, 'Prüfobjektdetail bei 320 px')
+      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
+      await require(widths.scroll <= widths.client && widths.client <= 320, `Prüfobjektdetail: horizontaler Seitenscroll ${JSON.stringify(widths)}`)
+    } finally { await restoreWindowViewport() }
+    await clickText('a', 'Zurück zu den Prüfobjekten')
+    await waitExpression(`location.pathname === ${JSON.stringify(unitsUnderTestPath)} && !!document.querySelector('table')`, 'Prüfobjektliste als Rückweg')
+    return '320 px ohne horizontalen Seitenscroll; Prüfobjektliste erreichbar'
   })
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })

@@ -56,4 +56,13 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.categories.notFound).toBe('Diese Kategorie existiert nicht mehr.');
     expect(de.categories.types.assignmentNotFound).toBe('Diese Zuordnung existiert nicht mehr.');
   });
+
+  it('enthaelt die verbindlichen Texte der Prüfmerkmale', () => {
+    expect(de.unitsUnderTest.detailHeading).toBe('Prüfobjekt ‚{{unit}}‘');
+    expect(de.unitsUnderTest.detailBackToList).toBe('Zurück zu den Prüfobjekten');
+    expect(de.unitsUnderTest.checkElements.empty).toBe('Dieses Prüfobjekt hat noch kein Prüfmerkmal.');
+    expect(de.unitsUnderTest.checkElements.maxValueHint).toBe('Ganze Zahl ab 1, zum Beispiel die Anzahl der Fenster im Raum. Leer lassen, wenn es keinen Höchstwert gibt.');
+    expect(de.unitsUnderTest.checkElements.errors.maxValueRange).toBe('Der Maximalwert muss eine ganze Zahl von 1 bis 1.000.000 sein.');
+    expect(de.unitsUnderTest.checkElements.removeDescription).toBe('Das Prüfmerkmal und sein Maximalwert werden endgültig entfernt. Der Prüfmerkmaltyp bleibt der Kategorie zugeordnet.');
+  });
 });

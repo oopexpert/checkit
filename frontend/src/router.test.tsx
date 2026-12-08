@@ -59,7 +59,7 @@ describe('Produktive Routentabelle', () => {
     expect(usersLayout?.children?.map((route) => route.path)).toEqual(['users', 'users/new', 'users/:username']);
     expect(clientsLayout?.children?.map((route) => route.path)).toEqual(['clients', 'clients/new', 'clients/:client/rename', 'clients/:client/managers']);
     const memberLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'my-clients'));
-    expect(memberLayout?.children?.map((route) => route.path)).toEqual(['my-clients', 'my-clients/:client', 'my-clients/:client/inspectors', 'my-clients/:client/categories', 'my-clients/:client/categories/new', 'my-clients/:client/categories/:category', 'my-clients/:client/check-element-types', 'my-clients/:client/check-element-types/new', 'my-clients/:client/check-element-types/:type/edit', 'my-clients/:client/units-under-test', 'my-clients/:client/units-under-test/new', 'my-clients/:client/units-under-test/:unit/rename', 'my-clients/:client/categories/:category/rename']);
+    expect(memberLayout?.children?.map((route) => route.path)).toEqual(['my-clients', 'my-clients/:client', 'my-clients/:client/inspectors', 'my-clients/:client/categories', 'my-clients/:client/categories/new', 'my-clients/:client/categories/:category', 'my-clients/:client/check-element-types', 'my-clients/:client/check-element-types/new', 'my-clients/:client/check-element-types/:type/edit', 'my-clients/:client/units-under-test', 'my-clients/:client/units-under-test/new', 'my-clients/:client/units-under-test/:unit', 'my-clients/:client/units-under-test/:unit/rename', 'my-clients/:client/categories/:category/rename']);
     expect(routes.filter((route) => ['/password', '/login', '/status', '/forbidden', '*'].includes(route.path ?? '')).map((route) => route.path))
       .toEqual(['/password', '/login', '/status', '/forbidden', '*']);
   });
@@ -154,6 +154,7 @@ describe('Produktive Routentabelle', () => {
       ['/my-clients/Acme/categories/Sanitär', 'Kategorie ‚Sanitär‘', 'Kategorie Sanitär – Acme – CheckIt'],
       ['/my-clients/Acme/units-under-test', 'Prüfobjekte', 'Prüfobjekte von Acme – CheckIt'],
       ['/my-clients/Acme/units-under-test/new', 'Prüfobjekt anlegen', 'Prüfobjekt anlegen – Acme – CheckIt'],
+      ['/my-clients/Acme/units-under-test/WC', 'Prüfobjekt ‚WC‘', 'Prüfobjekt WC – Acme – CheckIt'],
     ]) {
       const { router } = renderProductionRoutes([path], true, false, false, undefined, false, true);
       expect(await screen.findByRole('heading', { name: headingName })).toBeInTheDocument();
@@ -164,10 +165,14 @@ describe('Produktive Routentabelle', () => {
     }
   });
 
-  it('reserviert categories/new für das Anlegen vor der Kategorie-Detailroute', async () => {
+  it('reserviert categories/new und units-under-test/new vor Detailrouten', async () => {
     const { router } = renderProductionRoutes(['/my-clients/Acme/categories/new'], true, false, false, undefined, false, true);
     expect(await screen.findByRole('heading', { name: 'Kategorie anlegen' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/my-clients/Acme/categories/new');
+    router.dispose();
+    const createUnit = renderProductionRoutes(['/my-clients/Acme/units-under-test/new'], true, false, false, undefined, false, true);
+    expect(await screen.findByRole('heading', { name: 'Prüfobjekt anlegen' })).toBeInTheDocument();
+    expect(createUnit.router.state.location.pathname).toBe('/my-clients/Acme/units-under-test/new');
   });
 
   it('Testroute unter der Benutzerverwaltung erbt Anmeldung, Passwortwechsel und Recht', async () => {

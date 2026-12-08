@@ -33,6 +33,12 @@ export const unitUnderTestFieldErrorOverrides: Record<string, string> = {
   NAME_INVALID: 'unitsUnderTest.errors.nameInvalid',
   NAME_RESERVED: 'unitsUnderTest.errors.nameReserved',
 };
+export const checkElementFieldErrorOverrides: Record<string, string> = {
+  CHECK_ELEMENT_TYPE_REQUIRED: 'unitsUnderTest.checkElements.errors.typeRequired',
+  CHECK_ELEMENT_TYPE_UNKNOWN: 'unitsUnderTest.checkElements.errors.typeUnknown',
+  CHECK_ELEMENT_ALREADY_PRESENT: 'unitsUnderTest.checkElements.errors.alreadyPresent',
+  MAX_VALUE_OUT_OF_RANGE: 'unitsUnderTest.checkElements.errors.maxValueRange',
+};
 
 const apiMessageKeys: Record<string, string> = {
   CSRF_INVALID: 'errors.action.CSRF_INVALID',
@@ -48,6 +54,7 @@ const apiMessageKeys: Record<string, string> = {
   CATEGORY_TYPE_ALREADY_EXISTS: 'categories.types.errors.generic',
   CHECK_ELEMENT_TYPE_NOT_FOUND: 'checkElementTypes.notFound',
   UNIT_UNDER_TEST_NOT_FOUND: 'unitsUnderTest.notFound',
+  CHECK_ELEMENT_NOT_FOUND: 'unitsUnderTest.checkElements.notFound',
   VERSION_CONFLICT: 'clients.versionConflict',
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
   ASSIGNMENT_INCOMPLETE: 'assignment.errors.incomplete',

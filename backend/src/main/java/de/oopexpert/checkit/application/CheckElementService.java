@@ -1,0 +1,101 @@
+package de.oopexpert.checkit.application;
+
+import de.oopexpert.checkit.AuthenticationPort;
+import de.oopexpert.checkit.CategoryTypeRepositoryPort;
+import de.oopexpert.checkit.CheckElementRepositoryPort;
+import de.oopexpert.checkit.UnitUnderTestRepositoryPort;
+import de.oopexpert.checkit.domain.CategoryTypeAssignment;
+import de.oopexpert.checkit.domain.CheckElement;
+import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.ClientRef;
+import de.oopexpert.checkit.domain.FieldError;
+import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.UnitUnderTest;
+import de.oopexpert.checkit.domain.UnitUnderTestName;
+import de.oopexpert.checkit.domain.Validation;
+import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.util.List;
+
+@Injectable
+public class CheckElementService {
+    private final CheckElementRepositoryPort elements;
+    private final UnitUnderTestRepositoryPort units;
+    private final CategoryTypeRepositoryPort categoryTypes;
+    private final AuthenticationPort authentication;
+
+    public CheckElementService(CheckElementRepositoryPort elements, UnitUnderTestRepositoryPort units,
+            CategoryTypeRepositoryPort categoryTypes, AuthenticationPort authentication) {
+        this.elements = elements;
+        this.units = units;
+        this.categoryTypes = categoryTypes;
+        this.authentication = authentication;
+    }
+
+    public CheckElementsView list(ClientRef client, String unitPath) {
+        UnitUnderTest unit = findUnit(client, unitPath);
+        List<CheckElementView> items = elements.findAllByUnit(client.id(), unit.id()).stream()
+                .sorted(GermanOrder.comparator(item -> item.typeName().value()))
+                .map(CheckElementService::view)
+                .toList();
+        return new CheckElementsView(unit.name().value(), unit.categoryName(), items);
+    }
+
+    public CheckElementView create(ClientRef client, String unitPath, String rawType, Number rawMaxValue) {
+        Validation validation = new Validation();
+        String typeName = rawType == null ? null : rawType.strip();
+        if (typeName == null || typeName.isEmpty()) validation.add("checkElementType", "CHECK_ELEMENT_TYPE_REQUIRED");
+        MaxValue maxValue = MaxValue.from(rawMaxValue, validation);
+        validation.throwIfInvalid();
+
+        UnitUnderTest unit = findUnit(client, unitPath);
+        CategoryTypeAssignment assignment = categoryTypes.findByTypeNameKey(client.id(), unit.categoryId(),
+                CheckElementTypeName.lookupKey(typeName))
+                .orElseThrow(() -> typeUnknown());
+        elements.findByTypeNameKey(client.id(), unit.id(), assignment.typeName().key()).ifPresent(existing -> {
+            throw new de.oopexpert.checkit.domain.CheckElementAlreadyExistsException();
+        });
+        return view(elements.create(client.id(), unit.id(), assignment, maxValue,
+                authentication.currentUser().username()));
+    }
+
+    public CheckElementView changeMaxValue(ClientRef client, String unitPath, String typePath,
+            Number rawMaxValue, long version) {
+        Validation validation = new Validation();
+        MaxValue maxValue = MaxValue.from(rawMaxValue, validation);
+        validation.throwIfInvalid();
+
+        UnitUnderTest unit = findUnit(client, unitPath);
+        CheckElement current = elements.findByTypeNameKey(client.id(), unit.id(), CheckElementTypeName.lookupKey(typePath))
+                .orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_NOT_FOUND"));
+        if (current.maxValue().equals(maxValue)) return view(current);
+        if (current.version() != version) throw new VersionConflictException();
+        return view(elements.changeMaxValue(client.id(), current, maxValue,
+                authentication.currentUser().username(), version));
+    }
+
+    public void remove(ClientRef client, String unitPath, String typePath) {
+        UnitUnderTest unit = findUnit(client, unitPath);
+        CheckElement current = elements.findByTypeNameKey(client.id(), unit.id(), CheckElementTypeName.lookupKey(typePath))
+                .orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_NOT_FOUND"));
+        elements.delete(client.id(), current.id());
+    }
+
+    private UnitUnderTest findUnit(ClientRef client, String unitPath) {
+        return units.findByNameKey(client.id(), UnitUnderTestName.lookupKey(unitPath))
+                .orElseThrow(() -> new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"));
+    }
+
+    private static ValidationException typeUnknown() {
+        return new ValidationException(List.of(new FieldError("checkElementType", "CHECK_ELEMENT_TYPE_UNKNOWN")));
+    }
+
+    private static CheckElementView view(CheckElement element) {
+        return new CheckElementView(element.typeName().value(), element.unit(), element.maxValue().value(), element.version());
+    }
+
+    public record CheckElementView(String checkElementType, String unit, Integer maxValue, long version) { }
+    public record CheckElementsView(String unitName, String categoryName, List<CheckElementView> items) { }
+}

@@ -28,7 +28,7 @@ public class FakeUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
         for (int i = 0; i < scoped.size(); i++) {
             UnitUnderTest current = scoped.get(i);
             if (current.name().key().equals(UnitUnderTestName.lookupKey(name))) {
-                scoped.set(i, new UnitUnderTest(current.id(), current.name(), current.categoryName(), current.version() + 1));
+                 scoped.set(i, new UnitUnderTest(current.id(), current.name(), current.categoryId(), current.categoryName(), current.version() + 1));
                 return;
             }
         }
@@ -41,7 +41,7 @@ public class FakeUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
         this.actor = actor;
         if (nextFailure != null) { RuntimeException failure = nextFailure; nextFailure = null; throw failure; }
         if (findByNameKey(clientId, name.key()).isPresent()) throw new UnitUnderTestAlreadyExistsException();
-        UnitUnderTest created = new UnitUnderTest(nextId++, name, categoryNames.getOrDefault(categoryId, "Kategorie"), 0);
+        UnitUnderTest created = new UnitUnderTest(nextId++, name, categoryId, categoryNames.getOrDefault(categoryId, "Kategorie"), 0);
         units.computeIfAbsent(clientId, ignored -> new ArrayList<>()).add(created);
         return created;
     }
@@ -56,7 +56,7 @@ public class FakeUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
         if (current.version() != expectedVersion) throw new VersionConflictException();
         if (findByNameKey(clientId, name.key()).filter(other -> other.id() != unitId).isPresent())
             throw new UnitUnderTestAlreadyExistsException();
-        UnitUnderTest updated = new UnitUnderTest(unitId, name, current.categoryName(), current.version() + 1);
+        UnitUnderTest updated = new UnitUnderTest(unitId, name, current.categoryId(), current.categoryName(), current.version() + 1);
         scoped.set(index, updated);
         return updated;
     }

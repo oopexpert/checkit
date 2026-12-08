@@ -56,8 +56,8 @@ export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
       <div className="users-table-scroll" role="region" aria-label={t('unitsUnderTest.tableRegion')} tabIndex={0}><table className="users-table categories-table">
          <thead><tr><th scope="col">{t('unitsUnderTest.name')}</th><th scope="col"><span className="visually-hidden">{t('unitsUnderTest.actions')}</span></th><th scope="col">{t('unitsUnderTest.category')}</th></tr></thead><tbody>
           {values.map(({ name, category }) => { const isMarker = name.toLocaleLowerCase() === marker?.toLocaleLowerCase(); return <tr key={name}>
-            <td ref={isMarker ? markerCell : undefined} tabIndex={isMarker ? -1 : undefined} className="clients-name"
-               aria-label={isMarker ? `${name} ${t(deps.markerKind === 'renamed' ? 'unitsUnderTest.renamed' : 'unitsUnderTest.newlyCreated')}` : undefined}>{name}{isMarker && <span className="users-new"> {t(deps.markerKind === 'renamed' ? 'unitsUnderTest.renamed' : 'unitsUnderTest.newlyCreated')}</span>}</td>
+              <td ref={isMarker ? markerCell : undefined} tabIndex={isMarker ? -1 : undefined} className="clients-name"
+                 aria-label={isMarker ? `${name} ${t(deps.markerKind === 'renamed' ? 'unitsUnderTest.renamed' : 'unitsUnderTest.newlyCreated')}` : undefined}><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test/${encodeURIComponent(name)}`}>{name}</Link>{isMarker && <span className="users-new"> {t(deps.markerKind === 'renamed' ? 'unitsUnderTest.renamed' : 'unitsUnderTest.newlyCreated')}</span>}</td>
              <td><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test/${encodeURIComponent(name)}/rename`}
                aria-label={t('unitsUnderTest.renameAccessName', { name })}>{t('unitsUnderTest.rename')}</Link></td><td>{category}</td></tr>; })}
         </tbody></table></div></>}

@@ -35,7 +35,7 @@ public class CategoryTypeController {
         var client = contexts.forManager(context.pathParam("client"));
         CreateRequest request = json.read(context, CreateRequest.class);
         var created = categoryTypes.assign(client, context.pathParam("category"), request.checkElementType(),
-                numberValue(request.importance()));
+                JsonSupport.numberOrNaN(request.importance()));
         String encodedClient = encode(context.pathParam("client"));
         String encodedCategory = encode(context.pathParam("category"));
         String encodedType = encode(created.name());
@@ -48,13 +48,8 @@ public class CategoryTypeController {
         var client = contexts.forManager(context.pathParam("client"));
         ChangeImportanceRequest request = json.read(context, ChangeImportanceRequest.class);
         var changed = categoryTypes.changeImportance(client, context.pathParam("category"), context.pathParam("type"),
-                numberValue(request.importance()), request.version());
+                JsonSupport.numberOrNaN(request.importance()), request.version());
         context.contentType("application/json; charset=utf-8").result(json.write(changed));
-    }
-
-    static Number numberValue(JsonNode node) {
-        if (node == null || node.isNull()) return null;
-        return node.isNumber() ? node.numberValue() : Double.NaN;
     }
 
     private static String encode(String value) {

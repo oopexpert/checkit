@@ -1,15 +1,19 @@
 import { ApiError } from '../api/client';
 import type { CategorySummary } from '../api/categories';
 import type { CategoryTypeAssignment } from '../api/categoryTypes';
+import type { CheckElement } from '../api/checkElements';
 
 export class FakeCategoryBackend {
   private categories: CategorySummary[];
   private checkElementTypes: { name: string; unit: string | null; version: number }[] = [];
   private unitsUnderTest: { name: string; category: string; version: number }[] = [];
   private categoryTypes: CategoryTypeAssignment[] = [];
+  private checkElements: CheckElement[] = [];
   private failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
-    categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number } = {};
+    categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
+    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number } = {};
   private categoryTypeFailure?: { status: number; code: string; field: string; fieldCode: string };
+  private checkElementFailure?: { status: number; code: string; field: string; fieldCode: string };
   delayMs = 0;
 
   constructor(names: string[] = []) {
@@ -17,14 +21,73 @@ export class FakeCategoryBackend {
   }
 
   setFailures(failures: { list?: number; create?: number; get?: number; rename?: number; updateType?: number; renameUnit?: number;
-    categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number }): void { this.failures = { ...failures }; }
+    categoryTypes?: number; assignCategoryType?: number; updateCategoryType?: number; checkTypes?: number;
+    checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number }): void { this.failures = { ...failures }; }
   setCategoryTypeFailure(failure?: { status: number; code: string; field: string; fieldCode: string }): void { this.categoryTypeFailure = failure ? { ...failure } : undefined; }
+  setCheckElementFailure(failure?: { status: number; code: string; field: string; fieldCode: string }): void { this.checkElementFailure = failure ? { ...failure } : undefined; }
   replace(names: string[]): void { this.categories = names.map((name, version) => ({ name, version })); }
   replaceCheckElementTypes(names: string[], unit: string | null = null): void {
     this.checkElementTypes = names.map((name) => ({ name, unit, version: 0 }));
   }
   replaceUnitsUnderTest(names: string[], category = 'Büro'): void { this.unitsUnderTest = names.map((name) => ({ name, category, version: 0 })); }
   replaceCategoryTypes(items: CategoryTypeAssignment[]): void { this.categoryTypes = items.map((item) => ({ ...item })); }
+  replaceCheckElements(items: CheckElement[]): void { this.checkElements = items.map((item) => ({ ...item })); }
+  async listCheckElements(client: string, unit: string) {
+    await this.wait();
+    if (this.failures.checkElements) throw this.error(this.failures.checkElements, 'UNIT_UNDER_TEST_NOT_FOUND');
+    const found = this.unitsUnderTest.find((entry) => this.key(entry.name) === this.key(unit));
+    if (!found) throw new ApiError(404, 'UNIT_UNDER_TEST_NOT_FOUND');
+    return { client: { name: client }, unitUnderTest: { name: found.name, category: { name: found.category } },
+      checkElements: [...this.checkElements].sort((a, b) => a.checkElementType.localeCompare(b.checkElementType, 'de', { sensitivity: 'base' })) };
+  }
+  async listCategoryTypeAssignments(client: string, category: string) {
+    return this.listCategoryTypes(client, category).then((result) => result.checkElementTypes);
+  }
+  async createCheckElement(_client: string, _unit: string, type: string, maxValue: number | null): Promise<CheckElement> {
+    await this.wait();
+    if (this.checkElementFailure) {
+      const { status, code, field, fieldCode } = this.checkElementFailure;
+      throw new ApiError(status, code, [{ field, code: fieldCode, ...(fieldCode === 'MAX_VALUE_OUT_OF_RANGE' ? { params: { min: 1, max: 1_000_000 } } : {}) }]);
+    }
+    if (this.failures.createCheckElement === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
+    if (this.failures.createCheckElement === 409) {
+      if (!this.checkElements.some((item) => item.checkElementType === type)) {
+        const assigned = this.categoryTypes.find((item) => item.name === type);
+        if (assigned) this.checkElements.push({ checkElementType: type, unit: assigned.unit, maxValue, version: 0 });
+      }
+      throw new ApiError(409, 'CHECK_ELEMENT_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_ALREADY_PRESENT' }]);
+    }
+    if (this.failures.createCheckElement === 422) {
+      throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_UNKNOWN' }]);
+    }
+    const assigned = this.categoryTypes.find((item) => item.name === type);
+    if (!assigned) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_UNKNOWN' }]);
+    if (this.checkElements.some((item) => item.checkElementType === type)) throw new ApiError(409, 'CHECK_ELEMENT_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_ALREADY_PRESENT' }]);
+    if (maxValue !== null && (!Number.isInteger(maxValue) || maxValue < 1 || maxValue > 1_000_000)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 1, max: 1_000_000 } }]);
+    const created = { checkElementType: type, unit: assigned.unit, maxValue, version: 0 };
+    this.checkElements.push(created);
+    return { ...created };
+  }
+  async updateCheckElementMaxValue(_client: string, _unit: string, type: string, maxValue: number | null, version: number): Promise<CheckElement> {
+    await this.wait();
+    if (this.failures.updateCheckElement === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
+    const index = this.checkElements.findIndex((item) => item.checkElementType === type);
+    if (index < 0 || this.failures.updateCheckElement === 404) throw new ApiError(404, 'CHECK_ELEMENT_NOT_FOUND');
+    const current = this.checkElements[index];
+    if (this.failures.updateCheckElement === 409 || current.version !== version) throw new ApiError(409, 'VERSION_CONFLICT');
+    if (maxValue !== null && (!Number.isInteger(maxValue) || maxValue < 1 || maxValue > 1_000_000)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 1, max: 1_000_000 } }]);
+    if (current.maxValue === maxValue) return { ...current };
+    const updated = { ...current, maxValue, version: current.version + 1 };
+    this.checkElements[index] = updated;
+    return { ...updated };
+  }
+  async deleteCheckElement(_client: string, _unit: string, type: string): Promise<void> {
+    await this.wait();
+    if (this.failures.deleteCheckElement === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
+    const index = this.checkElements.findIndex((item) => item.checkElementType === type);
+    if (index < 0 || this.failures.deleteCheckElement === 404) throw new ApiError(404, 'CHECK_ELEMENT_NOT_FOUND');
+    this.checkElements.splice(index, 1);
+  }
   async listCategoryTypes(client: string, category: string) {
     await this.wait();
     if (this.failures.categoryTypes) throw this.error(this.failures.categoryTypes, 'CATEGORY_NOT_FOUND');

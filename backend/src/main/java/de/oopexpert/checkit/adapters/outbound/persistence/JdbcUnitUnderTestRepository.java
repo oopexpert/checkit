@@ -18,7 +18,7 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
     private final DataSourcePort source;
     public JdbcUnitUnderTestRepository(DataSourcePort source) { this.source = source; }
     @Override public List<UnitUnderTest> findAllByClient(long clientId) {
-        String sql = "SELECT u.id, u.name, u.name_key, c.name AS category_name, u.version FROM unit_under_test u "
+        String sql = "SELECT u.id, u.name, u.name_key, u.category_id, c.name AS category_name, u.version FROM unit_under_test u "
                 + "JOIN check_schema s ON s.id=u.check_schema_id JOIN category c ON c.id=u.category_id AND c.check_schema_id=u.check_schema_id WHERE s.client_id=?";
         try (var connection = source.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId); try (var rows = statement.executeQuery()) {
@@ -27,7 +27,7 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
         } catch (SQLException failure) { throw persistenceFailure(failure); }
     }
     @Override public Optional<UnitUnderTest> findByNameKey(long clientId, String nameKey) {
-        String sql = "SELECT u.id,u.name,u.name_key,c.name AS category_name,u.version FROM unit_under_test u "
+        String sql = "SELECT u.id,u.name,u.name_key,u.category_id,c.name AS category_name,u.version FROM unit_under_test u "
                 + "JOIN check_schema s ON s.id=u.check_schema_id JOIN category c ON c.id=u.category_id AND c.check_schema_id=u.check_schema_id WHERE s.client_id=? AND u.name_key=?";
         try (var connection = source.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId); statement.setString(2, nameKey); try (var row = statement.executeQuery()) {
@@ -47,7 +47,7 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
                 try (var lookup = connection.prepareStatement("SELECT c.name FROM unit_under_test u JOIN category c ON c.id=u.category_id AND c.check_schema_id=u.check_schema_id WHERE u.id=?")) {
                     lookup.setLong(1, id); try (var category = lookup.executeQuery()) {
                         if (!category.next()) throw new IllegalStateException("Prüfobjekt-Kategorie fehlt trotz Fremdschlüssel");
-                        return new UnitUnderTest(id, name, category.getString(1), row.getLong("version"));
+                        return new UnitUnderTest(id, name, categoryId, category.getString(1), row.getLong("version"));
                     }
                 }
             }
@@ -76,7 +76,7 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
                         }
                     }
                     return new UnitUnderTest(row.getLong("id"), UnitUnderTestName.rehydrate(row.getString("name"), row.getString("name_key")),
-                            categoryName, row.getLong("version"));
+                            row.getLong("category_id"), categoryName, row.getLong("version"));
                 }
             }
             try (var exists = connection.prepareStatement("SELECT 1 FROM unit_under_test u JOIN check_schema s ON s.id=u.check_schema_id WHERE s.client_id=? AND u.id=?")) {
@@ -91,7 +91,7 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
     }
     private static UnitUnderTest map(java.sql.ResultSet row) throws SQLException {
         return new UnitUnderTest(row.getLong("id"), UnitUnderTestName.rehydrate(row.getString("name"), row.getString("name_key")),
-                row.getString("category_name"), row.getLong("version"));
+                row.getLong("category_id"), row.getString("category_name"), row.getLong("version"));
     }
     private static RuntimeException persistenceFailure(SQLException failure) { return new IllegalStateException("Pruefobjekt-Persistenz fehlgeschlagen", failure); }
 }

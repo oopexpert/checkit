@@ -19,7 +19,7 @@ class CategoryTypeJsonNumberTest {
         for (int value = 1; value <= 10; value++) {
             JsonNode node = mapper.readTree(Integer.toString(value));
             Validation validation = new Validation();
-            assertEquals(value, Importance.from(CategoryTypeController.numberValue(node), validation).value());
+            assertEquals(value, Importance.from(JsonSupport.numberOrNaN(node), validation).value());
             assertTrue(validation.errors().isEmpty());
         }
         assertInvalid("2.5", "IMPORTANCE_OUT_OF_RANGE");
@@ -28,7 +28,7 @@ class CategoryTypeJsonNumberTest {
         assertInvalid("true", "IMPORTANCE_OUT_OF_RANGE");
         assertInvalid("null", "IMPORTANCE_REQUIRED");
         Validation missingValidation = new Validation();
-        assertNull(Importance.from(CategoryTypeController.numberValue(null), missingValidation));
+        assertNull(Importance.from(JsonSupport.numberOrNaN(null), missingValidation));
         assertEquals("IMPORTANCE_REQUIRED", missingValidation.errors().getFirst().code());
 
         Validation hugeValidation = new Validation();
@@ -38,7 +38,7 @@ class CategoryTypeJsonNumberTest {
 
     private void assertInvalid(String json, String expectedCode) throws Exception {
         Validation validation = new Validation();
-        Importance.from(CategoryTypeController.numberValue(mapper.readTree(json)), validation);
+        Importance.from(JsonSupport.numberOrNaN(mapper.readTree(json)), validation);
         assertEquals(expectedCode, validation.errors().getFirst().code(), json);
         if (expectedCode.equals("IMPORTANCE_OUT_OF_RANGE")) {
             assertEquals(java.util.Map.of("min", 1, "max", 10), validation.errors().getFirst().params());

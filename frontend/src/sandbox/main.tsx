@@ -60,6 +60,7 @@ function sandboxPath(entryId: string): string {
   if (entryId === 'check-element-types') return '/my-clients/Demo/check-element-types';
   if (entryId === 'units-under-test') return '/my-clients/Demo/units-under-test';
   if (entryId === 'unit-under-test-create') return '/my-clients/Demo/units-under-test/new';
+  if (entryId === 'unit-under-test-detail') return '/my-clients/Demo/units-under-test/WC';
   return '/my-clients/Demo/categories';
 }
 
