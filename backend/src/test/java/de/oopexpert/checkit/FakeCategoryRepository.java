@@ -17,6 +17,8 @@ import java.util.HashMap;
 public class FakeCategoryRepository extends CategoryRepositoryPort {
     private final Map<Long, List<Category>> categories = new HashMap<>();
     private final Map<String, List<String>> blockers = new HashMap<>();
+    private final Map<String, List<String>> profileBlockers = new HashMap<>();
+    private final Map<String, List<String>> profileNames = new HashMap<>();
     private final List<String> calls = new ArrayList<>();
     private final FakeUnitUnderTestRepository units;
     private final FakeCategoryTypeRepository categoryTypes;
@@ -32,10 +34,14 @@ public class FakeCategoryRepository extends CategoryRepositoryPort {
     public List<String> calls() { return List.copyOf(calls); }
     public void resetCalls() { calls.clear(); }
 
-    public void reset() { categories.clear(); blockers.clear(); calls.clear(); nextId = 1; nextFailure = null; lastActor = null; releaseAfterNextDelete = false; }
+    public void reset() { categories.clear(); blockers.clear(); profileBlockers.clear(); profileNames.clear(); calls.clear(); nextId = 1; nextFailure = null; lastActor = null; releaseAfterNextDelete = false; }
     public void failNextCreate(RuntimeException failure) { nextFailure = failure; }
     public void blockCategory(long clientId, long categoryId, List<String> names) {
         blockers.put(blockKey(clientId, categoryId), List.copyOf(names));
+    }
+    public void blockCategoryByProfiles(long clientId, long categoryId, List<String> names) {
+        profileBlockers.put(blockKey(clientId, categoryId), List.copyOf(names));
+        profileNames.put(blockKey(clientId, categoryId), List.copyOf(names));
     }
     public void releaseBlockersAfterNextDelete() { releaseAfterNextDelete = true; }
     public Category create(long clientId, String name, String actor) { return create(clientId, CategoryName.from(name), actor); }
@@ -73,9 +79,12 @@ public class FakeCategoryRepository extends CategoryRepositoryPort {
         if (found == null) throw new NotFoundException("CATEGORY_NOT_FOUND");
         List<String> referenced = new ArrayList<>(units.namesUsingCategory(clientId, categoryId));
         referenced.addAll(blockers.getOrDefault(blockKey(clientId, categoryId), List.of()));
+        referenced.addAll(profileBlockers.getOrDefault(blockKey(clientId, categoryId), List.of()));
         if (!referenced.isEmpty()) {
             if (releaseAfterNextDelete) {
                 blockers.remove(blockKey(clientId, categoryId));
+                profileBlockers.remove(blockKey(clientId, categoryId));
+                profileNames.remove(blockKey(clientId, categoryId));
                 units.removeForCategory(clientId, categoryId);
                 releaseAfterNextDelete = false;
             }
@@ -90,6 +99,11 @@ public class FakeCategoryRepository extends CategoryRepositoryPort {
         List<String> names = new ArrayList<>(units.namesUsingCategory(clientId, categoryId));
         names.addAll(blockers.getOrDefault(blockKey(clientId, categoryId), List.of()));
         return List.copyOf(names);
+    }
+
+    @Override public List<String> findProfileNamesUsing(long clientId, long categoryId) {
+        calls.add("findProfileNamesUsing");
+        return profileNames.getOrDefault(blockKey(clientId, categoryId), List.of());
     }
 
     private static String blockKey(long clientId, long categoryId) { return clientId + ":" + categoryId; }

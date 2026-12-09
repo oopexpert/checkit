@@ -75,7 +75,10 @@ public class ExceptionMapper {
             String requestId = newRequestId();
             ctx.status(409);
             ctx.contentType(ProblemResponse.CONTENT_TYPE);
-            ctx.result(json.write(new ReferenceProblem(409, conflict.code(), conflict.references(), conflict.total(), requestId)));
+            Object problem = conflict.totals() == null
+                    ? new ReferenceProblem(409, conflict.code(), conflict.references(), conflict.total(), requestId)
+                    : new MultiReferenceProblem(409, conflict.code(), conflict.references(), conflict.total(), conflict.totals(), requestId);
+            ctx.result(json.write(problem));
             ctx.attribute(RESPONSE_WRITTEN_ATTRIBUTE, true);
             return;
         }
@@ -85,7 +88,7 @@ public class ExceptionMapper {
             ctx.contentType(ProblemResponse.CONTENT_TYPE);
             var counts = notEmpty.counts();
             ctx.result(json.write(new ClientNotEmptyProblem(409,
-                    new ClientCounts(counts.categories(), counts.checkElementTypes(), counts.unitsUnderTest()), requestId)));
+                    new ClientCounts(counts.categories(), counts.checkElementTypes(), counts.unitsUnderTest(), counts.profiles()), requestId)));
             ctx.attribute(RESPONSE_WRITTEN_ATTRIBUTE, true);
             return;
         }
@@ -210,6 +213,15 @@ public class ExceptionMapper {
         }
     }
 
+    private record MultiReferenceProblem(String type, int status, String code,
+            java.util.List<ReferenceConflictException.Reference> references, int total,
+            java.util.Map<String, Integer> totals, String requestId) {
+        private MultiReferenceProblem(int status, String code, java.util.List<ReferenceConflictException.Reference> references,
+                int total, java.util.Map<String, Integer> totals, String requestId) {
+            this("about:blank", status, code, references, total, totals, requestId);
+        }
+    }
+
     private record ClientNotEmptyProblem(String type, int status, String code,
             ClientCounts counts, String requestId) {
         private ClientNotEmptyProblem(int status, ClientCounts counts, String requestId) {
@@ -217,5 +229,5 @@ public class ExceptionMapper {
         }
     }
 
-    private record ClientCounts(int categories, int checkElementTypes, int unitsUnderTest) { }
+    private record ClientCounts(int categories, int checkElementTypes, int unitsUnderTest, int profiles) { }
 }

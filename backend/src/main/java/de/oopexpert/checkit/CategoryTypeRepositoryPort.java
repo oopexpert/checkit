@@ -27,4 +27,6 @@ public class CategoryTypeRepositoryPort {
 
     /** Future foreign keys to categorized_check_element_type must also be reflected in this name lookup. */
     public List<String> findUnitNamesUsing(long clientId, long assignmentId) { throw new UnsupportedOperationException(); }
+    /** Future foreign keys to categorized_check_element_type must also be reflected in this lookup. */
+    public List<String> findProfileNamesUsing(long clientId, long assignmentId) { throw new UnsupportedOperationException(); }
 }

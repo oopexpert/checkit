@@ -149,13 +149,15 @@ export const categoryDetailScenarios = [
   scenario('server-error', '503', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.setFailures({ categoryTypes: 503 }); }),
   scenario('remove-dialog', 'Entfernungsdialog', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); }),
   scenario('remove-block-two', 'Blockade mit zwei Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveConflict(['WC', 'Waschbecken']); }),
-  scenario('remove-block-many', 'Blockade mit zwölf Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12); }),
+   scenario('remove-block-many', 'Blockade mit zwölf Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12); }),
+   scenario('remove-profile-only', 'Blockade durch Prüfprofil', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeProfileConflict(['Standard'], false, 2); }),
   scenario('remove-not-found', '404 Zuordnung beim Entfernen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveFailure(404); }),
   scenario('remove-server-error', '503 beim Entfernen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryTypeRemoveFailure(503); }),
   scenario('delete-ok', 'Kategorie löschen (ohne Zuordnungen)', ({ backend }) => backend.replace(['Sanitär'])),
   scenario('delete-with-assignments', 'Kategorie löschen (mit Zuordnungen)', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit', 'Sicherheit'], 'Stück'); backend.replaceCategoryTypes(sampleAssignments); }),
   scenario('delete-block-two', 'Kategorie löschen blockiert mit zwei Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryDeleteConflict(['WC', 'Waschbecken']); }),
-  scenario('delete-block-many', 'Kategorie löschen blockiert mit zwölf Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryDeleteConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12); }),
+   scenario('delete-block-many', 'Kategorie löschen blockiert mit zwölf Prüfobjekten', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryDeleteConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12); }),
+   scenario('delete-profile-mixed', 'Kategorie blockiert durch Prüfobjekt und Prüfprofil', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([sampleAssignments[0]]); backend.setCategoryProfileConflict(['Standard'], true, 2); }),
   scenario('delete-not-found', 'Kategorie löschen (404)', ({ backend }) => { backend.replace(['Sanitär']); backend.setFailures({ deleteCategory: 404 }); }),
   scenario('delete-server-error', 'Kategorie löschen (503)', ({ backend }) => { backend.replace(['Sanitär']); backend.setFailures({ deleteCategory: 503 }); }),
 ];
@@ -224,7 +226,8 @@ export const deleteEntityScenarios = [
 
 export const clientRenameDeleteScenarios = [
   scenario('delete-ok', 'Mandant löschen'),
-  scenario('delete-blocked', 'Blockiert: 2 / 1 / 5'),
+   scenario('delete-blocked', 'Blockiert: 2 / 1 / 5'),
+   scenario('delete-profiles-only', 'Blockiert: nur Prüfprofile'),
   scenario('delete-one-kind', 'Nur eine Art', ({ backend }) => backend.replace(['Sanitär'])),
   scenario('delete-zero-counts', 'Nur Nullzähler'),
   scenario('delete-not-found', '404 beim Löschen'),
@@ -261,11 +264,13 @@ function ClientRenameSandbox({ scenario: current, control }: { scenario: Scenari
     rename: async (_client, name) => ({ name, version: 2 }),
     remove: async () => {
       if (current.id === 'delete-pending') await new Promise((resolve) => window.setTimeout(resolve, 1200));
-      if (current.id === 'delete-blocked') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
+       if (current.id === 'delete-blocked') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
         { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 });
+       if (current.id === 'delete-profiles-only') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
+         { categories: 0, checkElementTypes: 0, unitsUnderTest: 0, profiles: 1 });
       if (current.id === 'delete-one-kind') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
         { categories: 0, checkElementTypes: 1, unitsUnderTest: 0 });
-      if (current.id === 'delete-zero-counts') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
+       if (current.id === 'delete-zero-counts') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
         { categories: 0, checkElementTypes: 0, unitsUnderTest: 0 });
       if (current.id === 'delete-not-found') throw new ApiError(404, 'CLIENT_NOT_FOUND');
       if (current.id === 'delete-server-error') throw new ApiError(503, 'SERVICE_UNAVAILABLE');

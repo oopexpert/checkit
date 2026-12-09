@@ -84,9 +84,12 @@ public class CategoryTypeService {
                 CheckElementTypeName.lookupKey(typePath))
                 .orElseThrow(() -> new NotFoundException("CATEGORY_TYPE_NOT_FOUND"));
 
-        ReferenceConflicts.deleteOrConflict(() -> categoryTypes.delete(client.id(), assignment.id()),
-                () -> categoryTypes.findUnitNamesUsing(client.id(), assignment.id()),
-                "CATEGORY_TYPE_IN_USE", "UNIT_UNDER_TEST");
+        ReferenceConflicts.deleteOrConflictByKind(() -> categoryTypes.delete(client.id(), assignment.id()), () -> {
+            java.util.Map<String, List<String>> names = new java.util.LinkedHashMap<>();
+            names.put("UNIT_UNDER_TEST", categoryTypes.findUnitNamesUsing(client.id(), assignment.id()));
+            names.put("PROFILE", categoryTypes.findProfileNamesUsing(client.id(), assignment.id()));
+            return names;
+        }, "CATEGORY_TYPE_IN_USE");
     }
 
     private Category findCategory(ClientRef client, String categoryPath) {

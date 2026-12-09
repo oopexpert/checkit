@@ -60,11 +60,34 @@ describe('API-Client', () => {
     await expect(getSession()).rejects.toMatchObject({ conflict: undefined });
   });
 
+  it('parst PROFILE und totals defensiv und behält Einzelart ohne totals', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 409, code: 'CATEGORY_IN_USE',
+      references: [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }, { kind: 'PROFILE', name: 'Standard' }], total: 2,
+      totals: { UNIT_UNDER_TEST: 1, PROFILE: 1, INVALID: -1 } }, 409)));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 409, code: 'CATEGORY_IN_USE',
+      references: [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }, { kind: 'PROFILE', name: 'Standard' }], total: 2,
+      totals: { UNIT_UNDER_TEST: 1, PROFILE: 1, INVALID: -1 } }, 409)));
+    const invalidTotals = await getSession().catch((error: unknown) => error);
+    expect(invalidTotals).toMatchObject({ conflict: {
+      references: [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }, { kind: 'PROFILE', name: 'Standard' }], total: 2,
+    } });
+    expect(invalidTotals).toBeInstanceOf(ApiError);
+    expect((invalidTotals as ApiError).conflict).not.toHaveProperty('totals');
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 409, code: 'CATEGORY_TYPE_IN_USE',
+      references: [{ kind: 'PROFILE', name: 'Standard' }], total: 1 }, 409)));
+    await expect(getSession()).rejects.toMatchObject({ conflict: { references: [{ kind: 'PROFILE', name: 'Standard' }], total: 1 } });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 409, code: 'CATEGORY_IN_USE',
+      references: [{ kind: 'PROFILE', name: 'Standard' }], total: 1, totals: { PROFILE: 1, UNIT_UNDER_TEST: 1 } }, 409)));
+    await expect(getSession()).rejects.toMatchObject({ conflict: { totals: { PROFILE: 1, UNIT_UNDER_TEST: 1 } } });
+  });
+
   it('parst Anzahlen in der realen CLIENT_NOT_EMPTY-Problemform und verwirft ungültige Einträge defensiv', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ type: 'about:blank', status: 409, code: 'CLIENT_NOT_EMPTY',
-      counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 }, requestId: 'count-conflict' }, 409)));
+      counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5, profiles: 1 }, requestId: 'count-conflict' }, 409)));
     await expect(getSession()).rejects.toMatchObject({
-      status: 409, code: 'CLIENT_NOT_EMPTY', counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 },
+      status: 409, code: 'CLIENT_NOT_EMPTY', counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5, profiles: 1 },
     });
 
     for (const counts of [null, [], { categories: -1 }, { categories: 1.5 }, { categories: Number.POSITIVE_INFINITY }, { categories: '2' }]) {

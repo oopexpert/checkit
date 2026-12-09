@@ -17,4 +17,6 @@ public class CategoryRepositoryPort {
     public void deleteWithAssignments(long clientId, long categoryId) { throw new UnsupportedOperationException(); }
     /** Returns all referencing unit names; additional foreign keys to category require updating this lookup. */
     public List<String> findUnitNamesUsing(long clientId, long categoryId) { throw new UnsupportedOperationException(); }
+    /** Future foreign keys to category assignments must also be reflected in this lookup. */
+    public List<String> findProfileNamesUsing(long clientId, long categoryId) { throw new UnsupportedOperationException(); }
 }

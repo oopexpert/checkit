@@ -97,8 +97,17 @@ class CategoryTypeRepositoryIT {
                 de.oopexpert.checkit.domain.UnitUnderTestName.from("Referenced Unit"), "delete_actor");
         new JdbcCheckElementRepository(source()).create(first, unit.id(), assignment,
                 de.oopexpert.checkit.domain.MaxValue.rehydrate(null), "delete_actor");
+        var profiles = new JdbcCheckProfileRepository(source());
+        var profile = profiles.create(first, de.oopexpert.checkit.domain.CheckProfileName.from("Profile One"), "delete_actor");
+        var qualityTypes = new JdbcQualityElementTypeRepository(source());
+        qualityTypes.create(first, profile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Clean"), "delete_actor");
+        new JdbcQualityElementRepository(source()).create(first, profile.id(),
+                de.oopexpert.checkit.domain.QualityElementTypeName.from("Clean"), "First Category", "First Type", "delete_actor");
         assertThrows(ReferenceRestrictedException.class, () -> repository.delete(first, assignment.id()));
         assertEquals(List.of("Referenced Unit"), repository.findUnitNamesUsing(first, assignment.id()));
+        assertEquals(List.of("Profile One"), repository.findProfileNamesUsing(first, assignment.id()));
+        assertTrue(repository.findProfileNamesUsing(second, assignment.id()).isEmpty());
+        assertTrue(profiles.findByNameKey(first, "profile one").isPresent());
         // ON DELETE RESTRICT meldet PostgreSQL als restrict_violation (23001), nicht als 23503 (NO ACTION).
         assertEquals("23001", sqlState(() -> deleteCategory(firstCategory.id())));
         assertEquals("23001", sqlState(() -> deleteType(firstType.id())));

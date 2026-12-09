@@ -137,6 +137,25 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
         }
     }
 
+    @Override
+    public List<String> findProfileNamesUsing(long clientId, long assignmentId) {
+        String sql = "SELECT DISTINCT p.name FROM quality_element q "
+                + "JOIN categorized_check_element_type a ON a.id=q.categorized_check_element_type_id "
+                + "JOIN check_profile p ON p.id=q.check_profile_id "
+                + "JOIN check_schema s ON s.id=p.check_schema_id WHERE s.client_id=? AND a.id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, assignmentId);
+            try (var rows = statement.executeQuery()) {
+                List<String> names = new ArrayList<>();
+                while (rows.next()) names.add(rows.getString("name"));
+                return List.copyOf(names);
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
     static RuntimeException removalFailure(SQLException failure) {
         return Transactions.removalFailure(failure);
     }

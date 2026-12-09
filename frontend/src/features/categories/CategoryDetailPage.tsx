@@ -101,7 +101,8 @@ export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
         description={detail.checkElementTypes.length === 0 ? t('categories.delete.description')
           : t('categories.delete.descriptionWithCount', { count: detail.checkElementTypes.length })}
         remove={() => deps.deleteCategory(canonicalClient || client, category)} onDeleted={deps.onDeleted} onGone={deps.onGone}
-        blockedCode="CATEGORY_IN_USE" inUse={{ intro: 'categories.delete.inUse.intro', hint: 'categories.delete.inUse.hint' }} />
+         blockedCode="CATEGORY_IN_USE" inUse={{ intro: 'categories.delete.inUse.intro', hint: 'categories.delete.inUse.hint' }}
+         inUseByKind={{ UNIT_UNDER_TEST: { intro: 'categories.delete.inUse.intro' }, PROFILE: { intro: 'categories.delete.inUse.profiles.intro', hint: 'categories.delete.inUse.profiles.hint' } }} />
     </>}
     <Link className="manager-back-link" to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('categories.detailBackToList')}</Link>
   </section>;

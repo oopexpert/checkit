@@ -221,6 +221,8 @@
         "checkElementTypes_other": "{{count}} Prüfmerkmaltypen",
         "unitsUnderTest_one": "{{count}} Prüfobjekt",
         "unitsUnderTest_other": "{{count}} Prüfobjekte",
+        "profiles_one": "{{count}} Prüfprofil",
+        "profiles_other": "{{count}} Prüfprofile",
         "separator": ", "
       }
     },
@@ -317,7 +319,12 @@
         "notFound": "Diese Zuordnung existiert nicht mehr.",
         "inUse": {
           "intro": "Die Zuordnung kann nicht entfernt werden, weil Prüfmerkmale sie noch verwenden. Betroffene Prüfobjekte ({{count}}):",
-          "hint": "Entfernen Sie zuerst diese Prüfmerkmale."
+          "hint": "Entfernen Sie zuerst diese Prüfmerkmale.",
+          "profiles": {
+            "intro_one": "Die Zuordnung kann nicht entfernt werden, weil Qualitätsmerkmale sie noch verwenden. Betroffenes Prüfprofil ({{count}}):",
+            "intro_other": "Die Zuordnung kann nicht entfernt werden, weil Qualitätsmerkmale sie noch verwenden. Betroffene Prüfprofile ({{count}}):",
+            "hint": "Entfernen Sie zuerst diese Qualitätsmerkmale in den Prüfprofilen."
+          }
         }
       },
       "errors": {
@@ -341,7 +348,12 @@
       "notFound": "Diese Kategorie existiert nicht mehr.",
       "inUse": {
         "intro": "Die Kategorie kann nicht gelöscht werden, weil ihr noch Prüfobjekte zugeordnet sind. Betroffene Prüfobjekte ({{count}}):",
-        "hint": "Löschen Sie zuerst diese Prüfobjekte."
+        "hint": "Löschen Sie zuerst diese Prüfobjekte.",
+        "profiles": {
+          "intro_one": "Die Kategorie kann nicht gelöscht werden, weil Qualitätsmerkmale ihrer Zuordnungen noch verwendet werden. Betroffenes Prüfprofil ({{count}}):",
+          "intro_other": "Die Kategorie kann nicht gelöscht werden, weil Qualitätsmerkmale ihrer Zuordnungen noch verwendet werden. Betroffene Prüfprofile ({{count}}):",
+          "hint": "Entfernen Sie zuerst diese Qualitätsmerkmale in den Prüfprofilen."
+        }
       }
     },
     "rename": "Umbenennen",

@@ -50,7 +50,7 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
   const [editPending, setEditPending] = useState(false);
   const [newlyAssigned, setNewlyAssigned] = useState<string>();
   const [removeTarget, setRemoveTarget] = useState<CategoryTypeAssignment>();
-  const [removeBlock, setRemoveBlock] = useState<{ references: { kind: string; name: string }[]; total: number }>();
+  const [removeBlock, setRemoveBlock] = useState<{ references: { kind: string; name: string }[]; total: number; totals?: Record<string, number> }>();
   const [removeError, setRemoveError] = useState('');
   const [focusRestoreName, setFocusRestoreName] = useState<string>();
   const [optionsState, setOptionsState] = useState<'ready' | 'loading' | 'error'>('ready');
@@ -292,8 +292,16 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
       cancelLabel={t('categories.cancel')} confirmLabel={t('categories.types.remove.confirm')} pending={removePending}
       pendingLabel={t('categories.types.remove.pending')} onCancel={closeRemoveDialog}
       onConfirm={() => void confirmRemove()} returnFocusRef={returnFocus} confirmButtonRef={removeConfirm}
-      error={removeBlock ? <ReferenceConflictNotice intro={t('categories.types.remove.inUse.intro', { count: removeBlock.total })}
-        references={removeBlock.references} total={removeBlock.total} hint={t('categories.types.remove.inUse.hint')} />
+      error={removeBlock ? <ReferenceConflictNotice intro={t(removeBlock.references.length === 0 && removeBlock.total === 0
+        ? 'references.unknown.intro' : removeBlock.references.some(({ kind }) => kind === 'PROFILE')
+          ? 'categories.types.remove.inUse.profiles.intro' : 'categories.types.remove.inUse.intro', { count: removeBlock.total })}
+        references={removeBlock.references} total={removeBlock.total} totals={removeBlock.totals}
+        introsByKind={{
+          UNIT_UNDER_TEST: t('categories.types.remove.inUse.intro', { count: removeBlock.totals?.UNIT_UNDER_TEST ?? removeBlock.total }),
+          PROFILE: t('categories.types.remove.inUse.profiles.intro', { count: removeBlock.totals?.PROFILE ?? removeBlock.total }),
+        }}
+        hint={t(removeBlock.references.length === 0 && removeBlock.total === 0 ? 'references.unknown.hint'
+          : removeBlock.references.some(({ kind }) => kind === 'PROFILE') ? 'categories.types.remove.inUse.profiles.hint' : 'categories.types.remove.inUse.hint')} />
         : removeError === 'categories.types.remove.notFound' ? <div className="confirm-dialog__error" role="alert"><p>{t(removeError)}</p></div>
           : removeError ? <div className="confirm-dialog__error"><ErrorNotice code={removeError} /></div> : undefined} />
   </section>;

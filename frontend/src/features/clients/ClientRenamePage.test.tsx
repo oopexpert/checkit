@@ -213,6 +213,23 @@ describe('ClientRenamePage', () => {
     expect(screen.getByRole('link', { name: 'Zur Mandantenliste' })).toHaveAttribute('href', '/clients');
   });
 
+  it('zeigt Prüfprofile als Anzahl und bleibt bei einer Blockade nur durch Profile ohne Kategorienhinweis offen', async () => {
+    const fetchMock = vi.fn(); detailResponse(fetchMock); csrf(fetchMock);
+    fetchMock.mockResolvedValueOnce(json({ type: 'about:blank', status: 409, code: 'CLIENT_NOT_EMPTY',
+      counts: { categories: 0, checkElementTypes: 0, unitsUnderTest: 0, profiles: 1 }, requestId: 'profile-conflict' }, 409));
+    renderPage(fetchMock);
+    await screen.findByLabelText('Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Der Mandant kann nicht gelöscht werden, weil er noch Inhalte hat: 1 Prüfprofil.');
+    expect(alert).not.toHaveTextContent('Kategorie');
+    expect(alert).toHaveTextContent('Ein Manager des Mandanten muss sie zuerst löschen.');
+    expect(await runAxe(dialog)).toEqual([]);
+    expect(dialog).toHaveAttribute('open');
+  });
+
   it('sendet bei Doppelklick genau eine Anfrage und hält das Feld aktiv', async () => {
     let resolveRename: ((response: Response) => void) | undefined;
     const fetchMock = vi.fn(); detailResponse(fetchMock); csrf(fetchMock);

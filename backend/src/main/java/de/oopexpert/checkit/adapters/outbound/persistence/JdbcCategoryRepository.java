@@ -128,6 +128,25 @@ public class JdbcCategoryRepository extends CategoryRepositoryPort {
         }
     }
 
+    @Override
+    public List<String> findProfileNamesUsing(long clientId, long categoryId) {
+        String sql = "SELECT DISTINCT p.name FROM quality_element q "
+                + "JOIN categorized_check_element_type a ON a.id=q.categorized_check_element_type_id "
+                + "JOIN check_profile p ON p.id=q.check_profile_id "
+                + "JOIN check_schema s ON s.id=p.check_schema_id WHERE s.client_id=? AND a.category_id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, categoryId);
+            try (var rows = statement.executeQuery()) {
+                List<String> names = new ArrayList<>();
+                while (rows.next()) names.add(rows.getString("name"));
+                return List.copyOf(names);
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
     static int lockCategory(java.sql.Connection connection, long clientId, long categoryId) throws SQLException {
         String sql = "SELECT c.id FROM category c JOIN check_schema s ON s.id=c.check_schema_id "
                 + "WHERE s.client_id=? AND c.id=? FOR UPDATE OF c";

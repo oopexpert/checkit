@@ -146,7 +146,17 @@ class ExceptionMapperTest {
         assertEquals("CATEGORY_TYPE_IN_USE", response.path("code").asText());
         assertEquals(12, response.path("total").asInt());
         assertEquals(java.util.Set.of("kind", "name"), fieldNames(response.path("references").get(0)));
+        assertFalse(response.has("totals"));
         assertFalse(body.get().contains("\"id\""));
+        body.set(null);
+        new ExceptionMapper(new JsonSupport()).handle(new ReferenceConflictException("CATEGORY_IN_USE",
+                java.util.List.of(new ReferenceConflictException.Reference("UNIT_UNDER_TEST", "WC"),
+                        new ReferenceConflictException.Reference("PROFILE", "Standard")), 2,
+                java.util.Map.of("UNIT_UNDER_TEST", 1, "PROFILE", 1)), context(status, body));
+        JsonNode multi = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body.get());
+        assertEquals(java.util.Set.of("type", "status", "code", "references", "total", "totals", "requestId"), fieldNames(multi));
+        assertEquals(1, multi.path("totals").path("UNIT_UNDER_TEST").asInt());
+        assertEquals(1, multi.path("totals").path("PROFILE").asInt());
         body.set(null);
         new ExceptionMapper(new JsonSupport()).handle(new AccessDeniedException(), context(status, body));
         assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().readTree(body.get()).has("references"));
@@ -159,7 +169,7 @@ class ExceptionMapperTest {
         Context context = context(status, body);
 
         new ExceptionMapper(new JsonSupport()).handle(new de.oopexpert.checkit.domain.ClientNotEmptyException(
-                new de.oopexpert.checkit.domain.ClientContentCounts(2, 1, 5)), context);
+                new de.oopexpert.checkit.domain.ClientContentCounts(2, 1, 5, 1)), context);
 
         assertEquals(409, status.get());
         JsonNode response = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body.get());
@@ -167,10 +177,11 @@ class ExceptionMapperTest {
         assertEquals("about:blank", response.path("type").asText());
         assertEquals(409, response.path("status").asInt());
         assertEquals("CLIENT_NOT_EMPTY", response.path("code").asText());
-        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest"), fieldNames(response.path("counts")));
+        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest", "profiles"), fieldNames(response.path("counts")));
         assertEquals(2, response.path("counts").path("categories").asInt());
         assertEquals(1, response.path("counts").path("checkElementTypes").asInt());
         assertEquals(5, response.path("counts").path("unitsUnderTest").asInt());
+        assertEquals(1, response.path("counts").path("profiles").asInt());
         assertTrue(response.path("requestId").asText().matches("[0-9a-f]{8}"));
         assertFalse(response.has("references"));
         assertFalse(response.has("total"));

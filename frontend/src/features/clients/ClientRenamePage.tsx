@@ -202,6 +202,7 @@ export function clientCountConflictIntro(counts: ClientContentCounts, t: ClientT
     ['categories', 'clients.delete.counts.categories'],
     ['checkElementTypes', 'clients.delete.counts.checkElementTypes'],
     ['unitsUnderTest', 'clients.delete.counts.unitsUnderTest'],
+    ['profiles', 'clients.delete.counts.profiles'],
   ] as const;
   const list = entries.flatMap(([key, translation]) => {
     const count = counts[key];

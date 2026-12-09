@@ -14,8 +14,8 @@ export class FakeCategoryBackend {
     checkElements?: number; createCheckElement?: number; updateCheckElement?: number; deleteCheckElement?: number; deleteUnit?: number; deleteCategory?: number; deleteCheckElementType?: number } = {};
   private categoryTypeFailure?: { status: number; code: string; field: string; fieldCode: string };
   private categoryTypeRemoveFailure?: number;
-  private categoryTypeRemoveConflict?: { references: { kind: string; name: string }[]; total: number };
-  private categoryDeleteConflict?: { references: { kind: string; name: string }[]; total: number };
+  private categoryTypeRemoveConflict?: { references: { kind: string; name: string }[]; total: number; totals?: Record<string, number> };
+  private categoryDeleteConflict?: { references: { kind: string; name: string }[]; total: number; totals?: Record<string, number> };
   private checkElementTypeDeleteConflict?: { references: { kind: string; name: string }[]; total: number };
   private checkElementFailure?: { status: number; code: string; field: string; fieldCode: string };
   delayMs = 0;
@@ -34,10 +34,20 @@ export class FakeCategoryBackend {
       ? { references: references.map((name) => ({ kind: 'UNIT_UNDER_TEST', name })), total }
       : undefined;
   }
+  setCategoryTypeProfileConflict(names: string[], withUnits = false, profileTotal = names.length): void {
+    const references = [...(withUnits ? [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }] : []), ...names.map((name) => ({ kind: 'PROFILE', name }))];
+    this.categoryTypeRemoveConflict = { references, total: (withUnits ? 1 : 0) + profileTotal,
+      ...(withUnits ? { totals: { UNIT_UNDER_TEST: 1, PROFILE: profileTotal } } : {}) };
+  }
   setCategoryDeleteConflict(references?: string[], total = references?.length ?? 0): void {
     this.categoryDeleteConflict = references
       ? { references: references.map((name) => ({ kind: 'UNIT_UNDER_TEST', name })), total }
       : undefined;
+  }
+  setCategoryProfileConflict(names: string[], withUnits = false, profileTotal = names.length): void {
+    const references = [...(withUnits ? [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }] : []), ...names.map((name) => ({ kind: 'PROFILE', name }))];
+    this.categoryDeleteConflict = { references, total: (withUnits ? 1 : 0) + profileTotal,
+      ...(withUnits ? { totals: { UNIT_UNDER_TEST: 1, PROFILE: profileTotal } } : {}) };
   }
   setCheckElementTypeDeleteConflict(references?: string[], total = references?.length ?? 0): void {
     this.checkElementTypeDeleteConflict = references

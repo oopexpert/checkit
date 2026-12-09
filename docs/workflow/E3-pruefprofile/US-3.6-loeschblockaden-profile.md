@@ -1,6 +1,6 @@
 # US-3.6: Löschblockaden aus E2 um Prüfprofile und Qualitätsmerkmale ergänzen
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E3 Prüfprofile und Qualitätsmerkmale
 - **Priorität:** Must – ohne diese Ergänzung ließen sich Zuordnung, Kategorie oder Mandant löschen, obwohl Prüfprofile sie verwenden (die Datenbank verweigert es, die Oberfläche hätte keine verständliche Antwort).
 - **Abhängigkeiten:** US-3.5 (Qualitätsmerkmale), US-2.25 (Zuordnung entfernen), US-2.27 (Kategorie löschen), US-2.29 (Mandant löschen); keine neue Migration (die `RESTRICT`-Fremdschlüssel entstehen in 3.1 und 3.5); Fachgrundlage: [altsystem-profil-modell.md](altsystem-profil-modell.md) (1.6; F-E3-5)
@@ -36,16 +36,16 @@ Ebenen nach `AGENTS.md`. Größe `mittel`: ein Backend-Auftrag (höchstens 4 Mav
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH | T2 | `CategoryTypeHttpSliceTest`, `CategoryHttpSliceTest`, `ClientHttpSliceTest` (bestehende Rechtematrix unverändert grün; bei Verweigerung existiert eine durch Qualitätsmerkmal blockierte Zuordnung/Kategorie bzw. ein Mandant mit Prüfprofil, `calls()` ohne `delete`/Namensabfrage, Antwort ohne `references`); `RouteInventoryTest` (unverändert) | ✖ offen |
-| S-LOESCHEN-REFERENZ | T1, T2, T3, T1 (Frontend), T4 | `CategoryTypeServiceTest.blockedByQualityElementsNamesProfilesOncePerProfileSortedBeforeLimit`; `CategoryServiceTest.blockedByQualityElementsNamesProfiles`; `ClientDeletionServiceTest.nonEmptyBecauseOfProfilesIsRejectedBeforeAnyLibraryEffect`; `CategoryTypeHttpSliceTest`, `CategoryHttpSliceTest` (409 mit `kind` `PROFILE`, 10 Namen, `total` 12, kein `id`); `ClientHttpSliceTest` (409 mit `profiles`); `ExceptionMapperTest.referenceConflictCarriesProfileKindWithoutIds`; `CategoryTypeRepositoryIT`, `CategoryRepositoryIT`, `ClientRepositoryIT` (erweiterte Methoden); `CategoryTypesSection.test › Blockade nennt Prüfprofile`; `CategoryDetailPage.test › Blockade nennt Prüfprofile`; `DeleteEntityAction.test › zeigt Prüfprofile in der Zählung`; Rauchtest: „US-3.6 Zuordnung entfernen: blockiert durch Prüfprofil“, „US-3.6 Kategorie löschen: blockiert durch Prüfprofil“, „US-3.6 Mandant löschen: blockiert durch Prüfprofil“ | ✖ offen |
-| S-LOESCHEN-DIALOG | T1 (Frontend) | `DeleteEntityAction.test` (bestehend, unverändert grün); `CategoryTypesSection.test › Dialog benennt Gegenstand und Folge, Fokus auf Abbrechen` (bestehend) | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `sandbox/registry.test` (Szenarien Blockade durch Prüfprofile); `ReferenceConflictNotice.test › Namen in API-Reihenfolge, weitere, Hinweis im Alert`; Rauchtest: „US-3.6 Dialog bei 320 px“ | ✖ offen |
-| AC1, AC2 | T1, T2, T1 (Frontend), T4 | wie S-LOESCHEN-REFERENZ (Dienst-, Slice- und Seitentests); `CategoryTypesSection.test › erlaubt Wiederholung nach aufgelöster Blockade durch Prüfprofil`; Rauchtest: „US-3.6 Zuordnung entfernen: blockiert durch Prüfprofil“, „US-3.6 Kategorie löschen: blockiert durch Prüfprofil“ | ✖ offen |
-| AC3 | T1, T2, T1 (Frontend), T4 | `ClientDeletionServiceTest.nonEmptyBecauseOfProfilesIsRejectedBeforeAnyLibraryEffect`; `ClientHttpSliceTest` (exakt `type,status,code,counts,requestId`, `profiles`); `ClientRenamePage.test › zeigt den Anzahlkonflikt mit Prüfprofilen`; `DeleteEntityAction.test › displays count conflict with profiles`; Rauchtest: „US-3.6 Mandant löschen: blockiert durch Prüfprofil“ | ✖ offen |
-| AC4 | T1, T2 | `ReferenceConflictsTest.deleteOrConflictByKind` (Reihenfolge der Arten, je Art 10, `total` als Summe, Wiederholversuch nur wenn alle Listen leer); `CategoryTypeServiceTest.reportsCheckElementsAndProfilesInOneAnswer`; `CategoryServiceTest.reportsUnitsUnderTestAndProfilesInOneAnswer`; `ExceptionMapperTest` (`totals` nur bei mehreren Arten); `CategoryTypeHttpSliceTest` | ✖ offen |
-| AC5 | T1, T2, T1 (Frontend) | Regressionslauf der bestehenden Klassen: `CategoryTypeHttpSliceTest.removesAndReportsNotFoundAndBlockWithNamesAndLimit`, `CategoryHttpSliceTest.blockedDeleteReturnsReferenceConflictAndDoesNotRemoveAssignments`, `ClientHttpSliceTest.administratorDeletesClientAndCanReuseNameWhileUsersRemain`, `CategoryTypesSection.test`, `CategoryDetailPage.test`, `ClientRenamePage.test`; Rauchtest-Schritte US-2.25/2.27/2.29 unverändert grün | ✖ offen |
-| AC6 | T2 | `CategoryTypeHttpSliceTest`, `CategoryHttpSliceTest`, `ClientHttpSliceTest` (siehe S-AUTH: Rechte vor Referenz per `calls()`, Antwort ohne `references`; Administrator nur Anzahlen) | ✖ offen |
-| AC7 | T1, T3 | `JdbcCategoryTypeRepositoryTest` (`23001`/`23503` auf Marker, bestehend, um Profile erweitert); `CategoryTypeRepositoryIT`, `CategoryRepositoryIT`, `ClientRepositoryIT` (erweiterte Methoden: echtes `23001`, Rollback, Namen bzw. Zähler frisch ermittelt) | ✖ offen |
+| S-AUTH | T2 | `CategoryTypeHttpSliceTest.deniedDeleteDoesNotReadReferencesOrMutateAssignment`, `CategoryHttpSliceTest.deleteRequiresAuthorizationAndCsrfBeforeLookingUpOrNamingCategory`, `ClientHttpSliceTest.deleteRequiresAdministratorBeforeAnyEffects` (bei Verweigerung existiert ein durch Qualitätsmerkmal blockiertes Objekt bzw. ein Mandant mit Prüfprofil, `calls()` ohne Lösch-/Namensabfrage, Antwort ohne `references`); `RouteInventoryTest` | ✔ Backend |
+| S-LOESCHEN-REFERENZ | T1, T2, T3, T1 (Frontend), T4 | `CategoryTypeServiceTest.reportsCheckElementsAndProfilesInOneAnswer`; `CategoryServiceTest.reportsUnitsUnderTestAndProfilesInOneAnswer`; `ClientDeletionServiceTest.nonEmptyBecauseOfProfilesIsRejectedBeforeAnyLibraryEffect`; `CategoryTypeHttpSliceTest.blockedRemovalByProfileReturnsProfileReferenceWithoutTotals`, `CategoryTypeHttpSliceTest.reportsUnitsAndProfilesInOneConflictResponse`; `CategoryHttpSliceTest.blockedCategoryDeleteByProfileReturnsProfileReference`; `ClientHttpSliceTest.deleteCsrfAndNonEmptyConflictDoNotChangeClientOrAssignments`; `ExceptionMapperTest.referenceConflictCarriesReferencesAndTotalWithoutIdsAndOtherErrorsDoNot`; die drei Repository-IT-Methoden laut AC; Frontend: `ReferenceConflictNotice.test`, `DeleteEntityAction.test`, `ClientRenamePage.test`; Rauchtest: „US-3.6 Löschblockaden durch Prüfprofile“ | ✔ (Backend, Frontend, T4 im Volllauf) |
+| S-LOESCHEN-DIALOG | T1 (Frontend) | `DeleteEntityAction.test › dialog names object and consequence, focuses cancel, supports Escape and restores trigger focus`; `CategoryTypesSection.test › hält den Dialog bei CATEGORY_TYPE_IN_USE offen und nennt Prüfobjekte` | ✔ |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; `registry.test › renders every registered component scenario without runtime or axe violations`; `ReferenceConflictNotice.test › gruppiert Prüfobjekte und Prüfprofile mit eigenem Zähler je Art`; Rauchtest: „US-3.6 Löschblockaden durch Prüfprofile“ (inkl. Dialog bei 320 px) | ✔ T1/T4-Teillauf |
+| AC1, AC2 | T1, T2, T1 (Frontend), T4 | `CategoryTypeHttpSliceTest.blockedRemovalByProfileReturnsProfileReferenceWithoutTotals`; `CategoryHttpSliceTest.blockedCategoryDeleteByProfileReturnsProfileReference`; `CategoryTypesSection.test › nennt bei einer Profilblockade das Prüfprofil statt Prüfobjekte`; `CategoryDetailPage.test › gruppiert Prüfobjekt und Prüfprofil bei Kategorieblockade nach Referenzart`; Rauchtest: „US-3.6 Löschblockaden durch Prüfprofile“ | ✔ Frontend/T4-Teillauf; Backend ✔ |
+| AC3 | T1, T2, T1 (Frontend), T4 | `ClientHttpSliceTest.deleteCsrfAndNonEmptyConflictDoNotChangeClientOrAssignments`; `ClientRenamePage.test › zeigt Prüfprofile als Anzahl und bleibt bei einer Blockade nur durch Profile ohne Kategorienhinweis offen`; Rauchtest: „US-3.6 Löschblockaden durch Prüfprofile“ | ✔ Frontend/T4-Teillauf; Backend ✔ |
+| AC4 | T1, T2 | `ReferenceConflictsTest.deleteOrConflictByKindReturnsOrderedKindsAndTotalsAndRetriesOnlyWhenAllListsAreEmpty`; `CategoryTypeServiceTest.reportsCheckElementsAndProfilesInOneAnswer`; `CategoryServiceTest.reportsUnitsUnderTestAndProfilesInOneAnswer`; `api/client.test › parst PROFILE und totals defensiv und behält Einzelart ohne totals`; `DeleteEntityAction.test › gruppiert eine Mehrfachblockade mit Referenznamen und Nenner je Art` | ✔ |
+| AC5 | T1, T2, T1 (Frontend) | Backend-Regressionen laut Backend-Lauf; Frontend: `CategoryTypesSection.test`, `CategoryDetailPage.test`, `ClientRenamePage.test`, vollständige Frontend-Suite (587 Tests) | ✔ Frontend; E2-Rauchtest-Schritte (US-2.25, 2.27, 2.29) im Volllauf 164/164 unverändert grün |
+| AC6 | T2 | `CategoryTypeHttpSliceTest.deniedDeleteDoesNotReadReferencesOrMutateAssignment`, `CategoryHttpSliceTest.deleteRequiresAuthorizationAndCsrfBeforeLookingUpOrNamingCategory`, `ClientHttpSliceTest.deleteRequiresAdministratorBeforeAnyEffects` (Rechte vor Referenz per `calls()`, Antwort ohne `references`; Administrator nur Anzahlen) | ✔ |
+| AC7 | T1, T3 | `JdbcCategoryTypeRepositoryTest.mapsForeignKeyRestrictionStatesToMarker`; `CategoryTypeRepositoryIT.foreignSchemaReferencesMapToDomainErrors`; `CategoryRepositoryIT.categoryDeletionRollsBackAssignmentsWhenBlocked`; `ClientRepositoryIT.contentCountsAndDeletionRollBackOnRestrictAndKeepLog` | ✔ |
 
 ## Annahmen und offene Fragen
 
@@ -59,16 +59,16 @@ Ebenen nach `AGENTS.md`. Größe `mittel`: ein Backend-Auftrag (höchstens 4 Mav
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 23:28 | Aus Story-Schnitt E3 und Fachrecherche |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-09 09:37 | Backend-Auftrag begonnen |
+| Done (**Commit**) | 2026-12-09 (Zeit laut `git log`) | Backend-Unit 376/0, ITs der drei Klassen 16/16, Frontend 588, Volllauf 164/164 |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | Backend 09:37 bis ca. 10:03, Frontend ca. 10:03 bis 10:14, Orchestrator-Prüfung und zwei Volllaeufe (ca. 4 und 3 Minuten) bis 10:30 |
+| Zeilen der Story-Datei | 74 |
 | Eigene AC | 7 |
 | Standardkriterien (Kennungen unter „Gilt“) | 5 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
+| Agentenübergaben | 2 (Backend, Frontend) |
+| Im Browser gefundene Mängel | 1 Skriptfehler (Schritt erwartete den Plural „Betroffene Prüfprofile (1):“; die Oberfläche zeigt bewusst die Einzahl „Betroffenes Prüfprofil (1):“; der Entwickler hatte den Text nach seinem grünen Teillauf noch geändert); der rote Schritt ließ den Dialog offen und kippte 13 Folgeschritte (150/164) |

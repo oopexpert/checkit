@@ -8,10 +8,40 @@ import de.oopexpert.checkit.domain.ReferenceConflictException;
 import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class ReferenceConflictsTest {
+    @Test void deleteOrConflictByKindReturnsOrderedKindsAndTotalsAndRetriesOnlyWhenAllListsAreEmpty() {
+        AtomicInteger deletes = new AtomicInteger();
+        var names = new LinkedHashMap<String, List<String>>();
+        names.put("UNIT_UNDER_TEST", List.of("Waschbecken"));
+        names.put("PROFILE", List.of("Intensiv", "Standard"));
+        ReferenceConflictException conflict = assertThrows(ReferenceConflictException.class, () ->
+                ReferenceConflicts.deleteOrConflictByKind(() -> { deletes.incrementAndGet(); throw new ReferenceRestrictedException(); },
+                        () -> names, "CATEGORY_TYPE_IN_USE"));
+        assertEquals(1, deletes.get());
+        assertEquals(List.of("UNIT_UNDER_TEST", "PROFILE", "PROFILE"),
+                conflict.references().stream().map(ReferenceConflictException.Reference::kind).toList());
+        assertEquals(List.of("Waschbecken", "Intensiv", "Standard"),
+                conflict.references().stream().map(ReferenceConflictException.Reference::name).toList());
+        assertEquals(java.util.Map.of("UNIT_UNDER_TEST", 1, "PROFILE", 2), conflict.totals());
+        assertEquals(3, conflict.total());
+    }
+
+    @Test void truncatesEachKindIndependentlyAndKeepsUntruncatedTotals() {
+        var names = new LinkedHashMap<String, List<String>>();
+        names.put("UNIT_UNDER_TEST", java.util.stream.IntStream.range(0, 12).mapToObj(index -> "Unit " + index).toList());
+        names.put("PROFILE", java.util.stream.IntStream.range(0, 12).mapToObj(index -> "Profile " + index).toList());
+        ReferenceConflictException conflict = ReferenceConflicts.ofKinds("IN_USE", names);
+        assertEquals(24, conflict.total());
+        assertEquals(java.util.Map.of("UNIT_UNDER_TEST", 12, "PROFILE", 12), conflict.totals());
+        assertEquals(20, conflict.references().size());
+        assertEquals(10, conflict.references().stream().filter(reference -> reference.kind().equals("UNIT_UNDER_TEST")).count());
+        assertEquals(10, conflict.references().stream().filter(reference -> reference.kind().equals("PROFILE")).count());
+    }
+
     @Test void successfulDeleteDoesNotLoadNames() {
         AtomicInteger lookups = new AtomicInteger();
         ReferenceConflicts.deleteOrConflict(() -> { }, () -> { lookups.incrementAndGet(); return List.of(); }, "IN_USE", "KIND");

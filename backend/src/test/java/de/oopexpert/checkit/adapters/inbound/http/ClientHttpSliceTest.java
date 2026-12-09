@@ -214,6 +214,8 @@ class ClientHttpSliceTest {
     void deleteRequiresAdministratorBeforeAnyEffects() {
         SliceHttpClient administrator = administrator();
         var saved = repository.create("Deletable", ClientName.lookupKey("Deletable"), "security_admin");
+        application.checkProfileRepository().create(saved.id(), "Blocked Profile", "manager");
+        repository.setContent(saved.id(), new ClientContentCounts(0, 0, 0, 1));
         assignments.setManagers(saved.id(), java.util.List.of("anna"));
         assignments.setUsernames(java.util.List.of("anna", "inspector", "foreign-manager", "security_admin"));
 
@@ -243,7 +245,7 @@ class ClientHttpSliceTest {
         SliceHttpClient client = administrator();
         var saved = repository.create("Protected", ClientName.lookupKey("Protected"), "security_admin");
         assignments.setManagers(saved.id(), java.util.List.of("anna"));
-        repository.setContent(saved.id(), new ClientContentCounts(2, 1, 5));
+        repository.setContent(saved.id(), new ClientContentCounts(2, 1, 5, 1));
 
         assertEquals(403, client.deleteWithoutCsrf(ClientController.PATH + "/Protected").statusCode());
         assertEquals(403, client.deleteWithCsrf(ClientController.PATH + "/Protected", "wrong-token").statusCode());
@@ -251,12 +253,14 @@ class ClientHttpSliceTest {
         assertTrue(access.calls().isEmpty());
         assertTrue(assignments.calls().isEmpty());
 
+        repository.setContent(saved.id(), new ClientContentCounts(0, 0, 0, 1));
         HttpResponse<String> conflict = client.delete(ClientController.PATH + "/Protected");
         assertEquals(409, conflict.statusCode(), conflict.body());
         var response = new com.fasterxml.jackson.databind.ObjectMapper().readTree(conflict.body());
         assertEquals(java.util.Set.of("type", "status", "code", "counts", "requestId"), fieldNames(response));
         assertEquals("CLIENT_NOT_EMPTY", response.path("code").asText());
-        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest"), fieldNames(response.path("counts")));
+        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest", "profiles"), fieldNames(response.path("counts")));
+        assertEquals(1, response.path("counts").path("profiles").asInt());
         assertFalse(conflict.body().contains("Protected"));
         assertFalse(conflict.body().contains("references"));
         assertFalse(conflict.body().contains("total"));

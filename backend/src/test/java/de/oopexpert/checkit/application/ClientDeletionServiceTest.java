@@ -42,14 +42,14 @@ class ClientDeletionServiceTest {
     }
 
     @Test
-    void nonEmptyClientIsRejectedBeforeAnyLibraryEffect() {
+    void nonEmptyBecauseOfProfilesIsRejectedBeforeAnyLibraryEffect() {
         Harness harness = new Harness();
-        harness.repository.counts = new ClientContentCounts(2, 1, 5);
+        harness.repository.counts = new ClientContentCounts(0, 0, 0, 1);
 
         ClientNotEmptyException error = assertThrows(ClientNotEmptyException.class,
                 () -> harness.service.delete("Acme"));
 
-        assertEquals(new ClientContentCounts(2, 1, 5), error.counts());
+        assertEquals(new ClientContentCounts(0, 0, 0, 1), error.counts());
         assertEquals(List.of("administrator", "find:acme", "count:7"), harness.calls);
     }
 
@@ -124,12 +124,12 @@ class ClientDeletionServiceTest {
     void raceNotEmptyAfterUnregisterIsReportedWithoutCompensation() {
         Harness harness = new Harness();
         harness.assignments.managers = List.of("anna");
-        harness.failures.put("deleteWithSchema:7", new ClientNotEmptyException(new ClientContentCounts(1, 0, 0)));
+        harness.failures.put("deleteWithSchema:7", new ClientNotEmptyException(new ClientContentCounts(1, 0, 0, 0)));
 
         ClientNotEmptyException error = assertThrows(ClientNotEmptyException.class,
                 () -> harness.service.delete("Acme"));
 
-        assertEquals(new ClientContentCounts(1, 0, 0), error.counts());
+        assertEquals(new ClientContentCounts(1, 0, 0, 0), error.counts());
         assertTrue(harness.repository.clientPresent);
         assertTrue(harness.assignments.calls.contains("releaseReaders:7"));
         assertFalse(harness.assignments.calls.contains("reconcileReaders"));
@@ -178,7 +178,7 @@ class ClientDeletionServiceTest {
 
         private final class Repository extends ClientRepositoryPort {
             private boolean clientPresent = true;
-            private ClientContentCounts counts = new ClientContentCounts(0, 0, 0);
+            private ClientContentCounts counts = new ClientContentCounts(0, 0, 0, 0);
 
             @Override public Optional<Client> findByNameKey(String key) {
                 called("find:" + key);

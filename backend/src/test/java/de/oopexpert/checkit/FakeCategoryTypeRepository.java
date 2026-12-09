@@ -22,6 +22,8 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
     private RuntimeException nextFailure;
     private String actor;
     private final Map<String, List<String>> blockers = new HashMap<>();
+    private final Map<String, List<String>> profileBlockers = new HashMap<>();
+    private final Map<String, List<String>> profileNames = new HashMap<>();
     private boolean releaseAfterNextDelete;
 
     public void reset() {
@@ -31,6 +33,8 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
         nextFailure = null;
         actor = null;
         blockers.clear();
+        profileBlockers.clear();
+        profileNames.clear();
         releaseAfterNextDelete = false;
     }
 
@@ -41,6 +45,11 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
 
     public void blockAssignment(long clientId, long assignmentId, List<String> names) {
         blockers.put(blockKey(clientId, assignmentId), List.copyOf(names));
+    }
+
+    public void blockAssignmentByProfiles(long clientId, long assignmentId, List<String> names) {
+        profileBlockers.put(blockKey(clientId, assignmentId), List.copyOf(names));
+        profileNames.put(blockKey(clientId, assignmentId), List.copyOf(names));
     }
 
     public void releaseBlockersAfterNextDelete() { releaseAfterNextDelete = true; }
@@ -115,9 +124,11 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
         List<CategoryTypeAssignment> scoped = findById(clientId, assignmentId);
         if (scoped == null) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
         String key = blockKey(clientId, assignmentId);
-        if (blockers.containsKey(key)) {
+        if (blockers.containsKey(key) || profileBlockers.containsKey(key)) {
             if (releaseAfterNextDelete) {
                 blockers.remove(key);
+                profileBlockers.remove(key);
+                profileNames.remove(key);
                 releaseAfterNextDelete = false;
             }
             throw new ReferenceRestrictedException();
@@ -130,6 +141,13 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
         calls.add("findUnitNamesUsing");
         failIfRequested();
         return blockers.getOrDefault(blockKey(clientId, assignmentId), List.of());
+    }
+
+    @Override
+    public List<String> findProfileNamesUsing(long clientId, long assignmentId) {
+        calls.add("findProfileNamesUsing");
+        failIfRequested();
+        return profileNames.getOrDefault(blockKey(clientId, assignmentId), List.of());
     }
 
     private List<CategoryTypeAssignment> findAllWithoutRecording(long clientId, long categoryId) {

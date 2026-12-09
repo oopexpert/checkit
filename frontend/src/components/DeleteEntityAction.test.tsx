@@ -131,6 +131,28 @@ describe('DeleteEntityAction', () => {
     expect(alert).not.toHaveTextContent('Betroffene Prüfobjekte (0)');
   });
 
+  it('gruppiert eine Mehrfachblockade mit Referenznamen und Nenner je Art', async () => {
+    dialogMocks();
+    const remove = vi.fn(async () => { throw new ApiError(409, 'CATEGORY_IN_USE', [], undefined,
+      { references: [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }, { kind: 'PROFILE', name: 'Standard' }], total: 2,
+        totals: { UNIT_UNDER_TEST: 1, PROFILE: 1 } }); });
+    renderWithI18n(<DeleteEntityAction name="Sanitär" labels={labels} description="Beschreibung" remove={remove}
+      onDeleted={vi.fn()} onGone={vi.fn()} blockedCode="CATEGORY_IN_USE"
+      inUse={{ intro: 'categories.delete.inUse.intro', hint: 'categories.delete.inUse.hint' }}
+      inUseByKind={{ UNIT_UNDER_TEST: { intro: 'categories.delete.inUse.intro' },
+        PROFILE: { intro: 'categories.delete.inUse.profiles.intro', hint: 'categories.delete.inUse.profiles.hint' } }} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Prüfobjekt ‚Sanitär‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Prüfobjekt löschen' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Betroffene Prüfobjekte (1):');
+    expect(alert).toHaveTextContent('Betroffenes Prüfprofil (1):');
+    expect(within(alert).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['WC', 'Standard']);
+    expect(alert).toHaveTextContent('Entfernen Sie zuerst diese Qualitätsmerkmale in den Prüfprofilen.');
+    expect(await runAxe(dialog)).toEqual([]);
+  });
+
   it('calls onGone immediately when the client no longer exists', async () => {
     dialogMocks();
     const onGone = vi.fn();

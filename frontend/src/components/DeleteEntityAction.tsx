@@ -26,12 +26,13 @@ export interface DeleteEntityActionProps {
   onGone(): void;
   blockedCode?: string;
   inUse?: { intro: string; hint: string };
+  inUseByKind?: Record<string, { intro: string; hint?: string }>;
   countConflict?: { intro(counts: Record<string, number>): string; hint: string };
 }
 
 type DeleteError = { kind: 'notFound' } | { kind: 'blocked'; error: ApiError } | { kind: 'other'; code: string };
 
-export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, countConflict }: DeleteEntityActionProps) {
+export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, inUseByKind, countConflict }: DeleteEntityActionProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const [open, setOpen] = useState(false);
@@ -97,6 +98,13 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
     : error;
   const referenceConflict = resolvedError?.kind === 'blocked' ? resolvedError.error.conflict : undefined;
   const hasUnknownReferenceConflict = referenceConflict?.references.length === 0 && referenceConflict.total === 0;
+  const conflictIntros = referenceConflict && inUseByKind
+    ? Object.fromEntries(Object.entries(inUseByKind).map(([kind, value]) => [kind,
+      translate(value.intro, { count: referenceConflict.totals?.[kind] ?? referenceConflict.total })]))
+    : undefined;
+  const conflictHint = referenceConflict?.references.some(({ kind }) => kind === 'PROFILE')
+    ? inUseByKind?.PROFILE?.hint ?? inUse?.hint
+    : inUse?.hint;
 
   const errorContent = resolvedError?.kind === 'notFound'
       ? <div className="confirm-dialog__error" role="alert"><p>{translate(labels.notFound)}</p></div>
@@ -106,7 +114,9 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
       ? <ReferenceConflictNotice intro={translate(hasUnknownReferenceConflict ? 'references.unknown.intro' : inUse.intro,
           { count: resolvedError.error.conflict.total })}
           references={resolvedError.error.conflict.references} total={resolvedError.error.conflict.total}
-          hint={translate(hasUnknownReferenceConflict ? 'references.unknown.hint' : inUse.hint)} />
+          totals={resolvedError.error.conflict.totals}
+          introsByKind={hasUnknownReferenceConflict ? undefined : conflictIntros}
+          hint={translate(hasUnknownReferenceConflict ? 'references.unknown.hint' : conflictHint ?? inUse.hint)} />
       : resolvedError?.kind === 'blocked'
         ? <div className="confirm-dialog__error"><ErrorNotice code={resolvedError.error.code} /></div>
       : resolvedError?.kind === 'other'

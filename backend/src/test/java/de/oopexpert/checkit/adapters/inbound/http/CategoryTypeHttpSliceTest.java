@@ -92,7 +92,11 @@ class CategoryTypeHttpSliceTest {
                 "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
         String item = base + "/Sauberkeit";
         String referencedName = "Erkennbar zugeordnetes Objekt";
+        var profile = app.checkProfileRepository().create(1, "Geschuetztes Profil", "manager");
+        app.qualityElementTypeRepository().create(1, profile.id(), "sichtbar sauber", "manager");
+        app.qualityElementRepository().selectCell(1, profile.id(), "Sanitär", "Sauberkeit", "sichtbar sauber", "manager");
         app.categoryTypeRepository().blockAssignment(1, 1, List.of(referencedName));
+        app.categoryTypeRepository().blockAssignmentByProfiles(1, 1, List.of("Geschuetztes Profil"));
 
         assertDeniedDeleteDoesNotReadReferences(login("security_admin"), item, 1, 1,
                 403, "FORBIDDEN", referencedName);
@@ -214,8 +218,55 @@ class CategoryTypeHttpSliceTest {
                         .map(reference -> reference.path("name").asText()).toList());
         assertTrue(java.util.stream.StreamSupport.stream(conflict.path("references").spliterator(), false)
                 .allMatch(reference -> reference.path("kind").asText().equals("UNIT_UNDER_TEST")));
+        assertFalse(conflict.has("totals"));
         assertFalse(conflict.toString().contains("\"id\""));
         assertEquals(1, json(manager.get(base).body()).path("checkElementTypes").size());
+    }
+
+    @Test
+    void blockedRemovalByProfileReturnsProfileReferenceWithoutTotals() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        var profile = app.checkProfileRepository().create(1, "Standard 2", "manager");
+        app.qualityElementTypeRepository().create(1, profile.id(), "sichtbar sauber", "manager");
+        app.qualityElementRepository().selectCell(1, profile.id(), "Sanitär", "Sauberkeit", "sichtbar sauber", "manager");
+        app.categoryTypeRepository().blockAssignmentByProfiles(1, 1, List.of(profile.name().value()));
+        app.categoryTypeRepository().resetCalls();
+
+        JsonNode conflict = json(manager.delete(base + "/Sauberkeit").body());
+
+        assertEquals(Set.of("type", "status", "code", "references", "total", "requestId"), fields(conflict));
+        assertEquals("CATEGORY_TYPE_IN_USE", conflict.path("code").asText());
+        assertEquals(1, conflict.path("total").asInt());
+        assertEquals("PROFILE", conflict.path("references").get(0).path("kind").asText());
+        assertEquals("Standard 2", conflict.path("references").get(0).path("name").asText());
+        assertFalse(conflict.toString().contains("\"id\""));
+        assertFalse(conflict.has("totals"));
+        assertEquals(List.of("findByTypeNameKey", "delete", "findUnitNamesUsing", "findProfileNamesUsing"),
+                app.categoryTypeRepository().calls());
+    }
+
+    @Test
+    void reportsUnitsAndProfilesInOneConflictResponse() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        var profile = app.checkProfileRepository().create(1, "Mixed Profile", "manager");
+        app.qualityElementTypeRepository().create(1, profile.id(), "sichtbar sauber", "manager");
+        app.qualityElementRepository().selectCell(1, profile.id(), "Sanitär", "Sauberkeit", "sichtbar sauber", "manager");
+        app.categoryTypeRepository().blockAssignment(1, 1, List.of("WC"));
+        app.categoryTypeRepository().blockAssignmentByProfiles(1, 1, List.of(profile.name().value()));
+        app.categoryTypeRepository().resetCalls();
+
+        JsonNode problem = json(manager.delete(base + "/Sauberkeit").body());
+
+        assertEquals(Set.of("type", "status", "code", "references", "total", "totals", "requestId"), fields(problem));
+        assertEquals(2, problem.path("total").asInt());
+        assertEquals(1, problem.path("totals").path("UNIT_UNDER_TEST").asInt());
+        assertEquals(1, problem.path("totals").path("PROFILE").asInt());
+        assertEquals("UNIT_UNDER_TEST", problem.path("references").get(0).path("kind").asText());
+        assertEquals("PROFILE", problem.path("references").get(1).path("kind").asText());
+        assertEquals("WC", problem.path("references").get(0).path("name").asText());
+        assertEquals("Mixed Profile", problem.path("references").get(1).path("name").asText());
     }
 
     private static HttpResponse<String> request(SliceHttpClient client, String method, String path) {
@@ -246,6 +297,7 @@ class CategoryTypeHttpSliceTest {
         assertFalse(response.body().contains(referencedName), response.body());
         assertFalse(app.categoryTypeRepository().calls().contains("delete"));
         assertFalse(app.categoryTypeRepository().calls().contains("findUnitNamesUsing"));
+        assertFalse(app.categoryTypeRepository().calls().contains("findProfileNamesUsing"));
         var assignmentAfter = app.categoryTypeRepository().findByTypeNameKey(clientId, categoryId, "sauberkeit").orElseThrow();
         assertEquals(assignmentBefore, assignmentAfter);
     }
@@ -261,6 +313,12 @@ class CategoryTypeHttpSliceTest {
     private static JsonNode json(String body) {
         try { return JSON.readTree(body); }
         catch (Exception failure) { throw new AssertionError("Ungültige JSON-Antwort: " + body, failure); }
+    }
+
+    private static Set<String> fields(JsonNode node) {
+        Set<String> fields = new java.util.HashSet<>();
+        node.fieldNames().forEachRemaining(fields::add);
+        return fields;
     }
 
     private static void assertFieldProblem(HttpResponse<String> response, int status, String field, String code) {

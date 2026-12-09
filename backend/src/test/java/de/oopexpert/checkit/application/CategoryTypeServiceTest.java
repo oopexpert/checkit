@@ -156,8 +156,25 @@ class CategoryTypeServiceTest {
         assertEquals(List.of("Aal", "aBC", "Abc", "Ähre", "Apfel", "Ärger", "Beta", "Gamma", "Müller", "Öl"),
                 conflict.references().stream().map(ReferenceConflictException.Reference::name).toList());
         assertTrue(conflict.references().stream().allMatch(reference -> reference.kind().equals("UNIT_UNDER_TEST")));
-        assertEquals(List.of("category:1:sanitär", "assignment:1:10:sauberkeit", "delete", "findUnitNamesUsing"), operations);
+        assertEquals(null, conflict.totals());
+        assertEquals(List.of("category:1:sanitär", "assignment:1:10:sauberkeit", "delete", "findUnitNamesUsing",
+                "findProfileNamesUsing"), operations);
         assertEquals(1, assignments.values.size());
+    }
+
+    @Test
+    void reportsCheckElementsAndProfilesInOneAnswer() {
+        assignments.values.add(assignment(1, "Sauberkeit", "Stück", 5, 0));
+        assignments.blockers = List.of("WC");
+        assignments.profileBlockers = List.of("Standard", "Intensiv");
+        ReferenceConflictException conflict = assertThrows(ReferenceConflictException.class,
+                () -> service.remove(CLIENT, "Sanitär", "Sauberkeit"));
+        assertEquals(java.util.Map.of("UNIT_UNDER_TEST", 1, "PROFILE", 2), conflict.totals());
+        assertEquals(3, conflict.total());
+        assertEquals(List.of("UNIT_UNDER_TEST", "PROFILE", "PROFILE"),
+                conflict.references().stream().map(ReferenceConflictException.Reference::kind).toList());
+        assertEquals(List.of("WC", "Intensiv", "Standard"),
+                conflict.references().stream().map(ReferenceConflictException.Reference::name).toList());
     }
 
     @Test
@@ -166,7 +183,8 @@ class CategoryTypeServiceTest {
         assignments.blockers = List.of("WC");
         assignments.releaseAfterNextDelete = true;
         service.remove(CLIENT, "Sanitär", "Sauberkeit");
-        assertEquals(List.of("category:1:sanitär", "assignment:1:10:sauberkeit", "delete", "findUnitNamesUsing", "delete"),
+        assertEquals(List.of("category:1:sanitär", "assignment:1:10:sauberkeit", "delete", "findUnitNamesUsing",
+                "findProfileNamesUsing", "delete"),
                 operations);
         assertTrue(assignments.values.isEmpty());
     }
@@ -198,6 +216,7 @@ class CategoryTypeServiceTest {
     private final class TestAssignmentRepository extends CategoryTypeRepositoryPort {
         private final List<CategoryTypeAssignment> values = new ArrayList<>();
         private List<String> blockers = List.of();
+        private List<String> profileBlockers = List.of();
         private boolean releaseAfterNextDelete;
         private String actor;
         @Override public List<CategoryTypeAssignment> findAllByCategory(long clientId, long categoryId) {
@@ -227,8 +246,8 @@ class CategoryTypeServiceTest {
         }
         @Override public void delete(long clientId, long assignmentId) {
             operations.add("delete");
-            if (!blockers.isEmpty()) {
-                if (releaseAfterNextDelete) { blockers = List.of(); releaseAfterNextDelete = false; }
+            if (!blockers.isEmpty() || !profileBlockers.isEmpty()) {
+                if (releaseAfterNextDelete) { blockers = List.of(); profileBlockers = List.of(); releaseAfterNextDelete = false; }
                 throw new ReferenceRestrictedException();
             }
             if (!values.removeIf(value -> value.id() == assignmentId)) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
@@ -236,6 +255,10 @@ class CategoryTypeServiceTest {
         @Override public List<String> findUnitNamesUsing(long clientId, long assignmentId) {
             operations.add("findUnitNamesUsing");
             return blockers;
+        }
+        @Override public List<String> findProfileNamesUsing(long clientId, long assignmentId) {
+            operations.add("findProfileNamesUsing");
+            return profileBlockers;
         }
     }
 }

@@ -267,10 +267,19 @@ class CategoryRepositoryIT {
         var assignment = assignments.create(client, category.id(), type, Importance.rehydrate(5), "category_delete_actor");
         var withoutElement = units.create(client, category.id(), UnitUnderTestName.from("Waschbecken"), "category_delete_actor");
 
+        var profiles = new JdbcCheckProfileRepository(source());
+        var profile = profiles.create(client, de.oopexpert.checkit.domain.CheckProfileName.from("Blocked Profile"), "category_delete_actor");
+        var qualityType = new JdbcQualityElementTypeRepository(source()).create(client, profile.id(),
+                de.oopexpert.checkit.domain.QualityElementTypeName.from("Clean"), "category_delete_actor");
+        var qualityElements = new JdbcQualityElementRepository(source());
+        qualityElements.create(client, profile.id(), qualityType.name(), "Sanitär", "Sauberkeit", "category_delete_actor");
+
         assertEquals(0, withConnection(connection -> JdbcCategoryRepository.lockCategory(connection, foreignClient, category.id())));
         assertEquals(0, withConnection(connection -> JdbcCategoryRepository.deleteAssignments(connection, foreignClient, category.id())));
         assertEquals(0, withConnection(connection -> JdbcCategoryRepository.deleteCategory(connection, foreignClient, category.id())));
         assertTrue(repository.findUnitNamesUsing(foreignClient, category.id()).isEmpty());
+        assertEquals(List.of("Blocked Profile"), repository.findProfileNamesUsing(client, category.id()));
+        assertTrue(repository.findProfileNamesUsing(foreignClient, category.id()).isEmpty());
         assertEquals(1, assignments.findAllByCategory(client, category.id()).size());
 
         assertThrows(ReferenceRestrictedException.class, () -> repository.deleteWithAssignments(client, category.id()));
@@ -295,6 +304,7 @@ class CategoryRepositoryIT {
         assertEquals(1, repository.findAllByClient(client).size());
 
         checkElements.delete(client, checkElements.findAllByUnit(client, withElement.id()).getFirst().id());
+        qualityElements.delete(client, profile.id(), "Sanitär", "Sauberkeit", qualityType.name());
         units.deleteWithCheckElements(client, withElement.id());
         units.deleteWithCheckElements(client, withoutElement.id());
         repository.deleteWithAssignments(client, category.id());

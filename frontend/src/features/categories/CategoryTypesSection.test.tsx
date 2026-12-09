@@ -302,6 +302,22 @@ describe('CategoryTypesSection', () => {
     expect(alert.querySelector('li')).toHaveAttribute('style', 'overflow-wrap: anywhere;');
   });
 
+  it('nennt bei einer Profilblockade das Prüfprofil statt Prüfobjekte', async () => {
+    const user = userEvent.setup();
+    const { deps, backend } = makeDeps([assignments[0]]);
+    backend.setCategoryTypeProfileConflict(['Standard']);
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
+    await user.click(screen.getByRole('button', { name: /^Zuordnung entfernen$/ }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Die Zuordnung kann nicht entfernt werden, weil Qualitätsmerkmale sie noch verwenden. Betroffenes Prüfprofil (1):');
+    expect(within(alert).getByRole('listitem')).toHaveTextContent('Standard');
+    expect(alert).toHaveTextContent('Entfernen Sie zuerst diese Qualitätsmerkmale in den Prüfprofilen.');
+    expect(await runAxe(document.body)).toEqual([]);
+  });
+
   it('erlaubt Wiederholung nach aufgelöster Blockade', async () => {
     const user = userEvent.setup();
     const { deps, backend } = makeDeps([assignments[0]]);

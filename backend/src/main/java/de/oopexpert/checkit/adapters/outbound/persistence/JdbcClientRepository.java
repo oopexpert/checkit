@@ -212,15 +212,17 @@ public class JdbcClientRepository extends ClientRepositoryPort {
         String sql = "SELECT "
                 + "(SELECT count(*) FROM category t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS categories, "
                 + "(SELECT count(*) FROM check_element_type t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS check_element_types, "
-                + "(SELECT count(*) FROM unit_under_test t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS units_under_test";
+                + "(SELECT count(*) FROM unit_under_test t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS units_under_test, "
+                + "(SELECT count(*) FROM check_profile t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS profiles";
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId);
             statement.setLong(2, clientId);
             statement.setLong(3, clientId);
+            statement.setLong(4, clientId);
             try (var row = statement.executeQuery()) {
                 row.next();
                 return new ClientContentCounts(row.getInt("categories"), row.getInt("check_element_types"),
-                        row.getInt("units_under_test"));
+                        row.getInt("units_under_test"), row.getInt("profiles"));
             }
         }
     }

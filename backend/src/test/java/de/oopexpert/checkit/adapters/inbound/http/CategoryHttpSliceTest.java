@@ -171,10 +171,47 @@ class CategoryHttpSliceTest {
         assertEquals(1, application.categoryTypeRepository().findAllByCategory(1, category.id()).size());
     }
 
+    @Test void blockedCategoryDeleteByProfileReturnsProfileReference() throws Exception {
+        var type = application.checkElementTypeRepository().create(1, CheckElementTypeName.from("Sauberkeit"), "Stück", "manager");
+        var category = application.categoryRepository().create(1, "Sanitär", "manager");
+        application.categoryTypeRepository().create(1, category.id(), type, Importance.rehydrate(5), "manager");
+        application.unitUnderTestRepository().setCategoryName(category.id(), "Sanitär");
+        application.unitUnderTestRepository().create(1, category.id(), UnitUnderTestName.from("Waschbecken"), "manager");
+        var profile = application.checkProfileRepository().create(1, "Standard", "manager");
+        application.qualityElementTypeRepository().create(1, profile.id(), "sichtbar sauber", "manager");
+        application.qualityElementRepository().selectCell(1, profile.id(), "Sanitär", "Sauberkeit", "sichtbar sauber", "manager");
+        application.categoryRepository().blockCategoryByProfiles(1, category.id(), List.of("Standard"));
+        application.categoryRepository().resetCalls();
+
+        var response = login("manager").delete(base + "/Sanit%C3%A4r");
+        var problem = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body());
+
+        assertEquals(409, response.statusCode());
+        assertEquals(Set.of("type", "status", "code", "references", "total", "totals", "requestId"), fields(problem));
+        assertEquals("CATEGORY_IN_USE", problem.path("code").asText());
+        assertEquals(2, problem.path("total").asInt());
+        assertEquals("UNIT_UNDER_TEST", problem.path("references").get(0).path("kind").asText());
+        assertEquals("Waschbecken", problem.path("references").get(0).path("name").asText());
+        assertEquals("PROFILE", problem.path("references").get(1).path("kind").asText());
+        assertEquals("Standard", problem.path("references").get(1).path("name").asText());
+        assertEquals(1, problem.path("totals").path("UNIT_UNDER_TEST").asInt());
+        assertEquals(1, problem.path("totals").path("PROFILE").asInt());
+        assertEquals("UNIT_UNDER_TEST", problem.path("references").get(0).path("kind").asText());
+        assertEquals("PROFILE", problem.path("references").get(1).path("kind").asText());
+        assertFalse(response.body().contains("\"id\""));
+        assertEquals(List.of("findByNameKey", "deleteWithAssignments", "findUnitNamesUsing", "findProfileNamesUsing"),
+                application.categoryRepository().calls());
+        assertEquals(1, application.categoryTypeRepository().findAllByCategory(1, category.id()).size());
+    }
+
     @Test void deleteRequiresAuthorizationAndCsrfBeforeLookingUpOrNamingCategory() {
         var category = application.categoryRepository().create(1, "Sanitär", "manager");
         application.unitUnderTestRepository().setCategoryName(category.id(), "Sanitär");
         application.unitUnderTestRepository().create(1, category.id(), UnitUnderTestName.from("WC"), "manager");
+        var profile = application.checkProfileRepository().create(1, "Protected Profile", "manager");
+        application.qualityElementTypeRepository().create(1, profile.id(), "visible clean", "manager");
+        application.qualityElementRepository().selectCell(1, profile.id(), "Sanitär", "Sauberkeit", "visible clean", "manager");
+        application.categoryRepository().blockCategoryByProfiles(1, category.id(), List.of("Protected Profile"));
         String path = base + "/Sanit%C3%A4r";
         application.categoryRepository().resetCalls();
         var anonymous = new SliceHttpClient(application.httpPort());
@@ -198,6 +235,7 @@ class CategoryHttpSliceTest {
         assertEquivalent404(manager, path, path.replace("K%C3%BCche%20%26%2B%25%3B%20GmbH", "Missing"), "DELETE");
         assertEquals(List.of(), application.categoryRepository().calls());
         assertFalse(manager.delete(path).body().contains("references"));
+        assertFalse(application.categoryRepository().calls().contains("findProfileNamesUsing"));
         assertEquals(List.of("WC"), application.categoryRepository().findUnitNamesUsing(1, category.id()));
         assertEquals(1, application.categoryRepository().findAllByClient(1).size());
     }
@@ -226,6 +264,11 @@ class CategoryHttpSliceTest {
     private static void assertProblem(HttpResponse<String> response, int status, String code) {
         assertEquals(status, response.statusCode(), response.body());
         assertTrue(response.body().contains("\"code\":\"" + code + "\""), response.body());
+    }
+    private static Set<String> fields(com.fasterxml.jackson.databind.JsonNode node) {
+        Set<String> fields = new java.util.HashSet<>();
+        node.fieldNames().forEachRemaining(fields::add);
+        return fields;
     }
     private record InvalidName(String name, String code) { }
 }

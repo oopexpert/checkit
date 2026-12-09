@@ -5,7 +5,7 @@ export interface ApiFieldError {
 }
 
 export interface ApiReference { kind: string; name: string }
-export interface ApiReferenceConflict { references: ApiReference[]; total: number }
+export interface ApiReferenceConflict { references: ApiReference[]; total: number; totals?: Record<string, number> }
 export type ApiCounts = Record<string, number>;
 
 export class ApiError extends Error {
@@ -29,6 +29,7 @@ interface ProblemBody {
   requestId?: unknown;
   references?: unknown;
   total?: unknown;
+  totals?: unknown;
   counts?: unknown;
 }
 
@@ -49,14 +50,15 @@ function parseFieldErrors(value: unknown): ApiFieldError[] {
   });
 }
 
-function parseReferenceConflict(references: unknown, total: unknown): ApiReferenceConflict | undefined {
+function parseReferenceConflict(references: unknown, total: unknown, totals: unknown): ApiReferenceConflict | undefined {
   if (!Array.isArray(references)) return undefined;
   const parsed = references.flatMap((item): ApiReference[] => {
     if (typeof item !== 'object' || item === null || !('name' in item) || typeof item.name !== 'string') return [];
     return [{ kind: 'kind' in item && typeof item.kind === 'string' ? item.kind : '', name: item.name }];
   });
   const count = typeof total === 'number' && Number.isInteger(total) && total >= 0 ? total : parsed.length;
-  return { references: parsed, total: count };
+  const parsedTotals = parseCounts(totals);
+  return { references: parsed, total: count, ...(parsedTotals ? { totals: parsedTotals } : {}) };
 }
 
 function parseCounts(value: unknown): ApiCounts | undefined {
@@ -74,7 +76,7 @@ async function responseError(response: Response): Promise<ApiError> {
       typeof body.code === 'string' ? body.code : 'INTERNAL_ERROR',
       parseFieldErrors(body.fieldErrors),
       typeof body.requestId === 'string' ? body.requestId : undefined,
-      parseReferenceConflict(body.references, body.total),
+      parseReferenceConflict(body.references, body.total, body.totals),
       parseCounts(body.counts),
     );
   } catch {

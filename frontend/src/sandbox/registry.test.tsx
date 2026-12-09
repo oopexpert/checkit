@@ -207,7 +207,7 @@ describe('Sandbox registry', () => {
   it('covers the category assignment removal dialogs and reference conflict notices with axe', async () => {
     const entry = registry.find(({ id }) => id === 'category-detail');
     expect(entry).toBeDefined();
-    for (const id of ['remove-dialog', 'remove-block-two', 'remove-block-many', 'remove-not-found', 'remove-server-error']) {
+    for (const id of ['remove-dialog', 'remove-block-two', 'remove-block-many', 'remove-profile-only', 'remove-not-found', 'remove-server-error']) {
       const scenario = entry!.scenarios.find((item) => item.id === id);
       expect(scenario).toBeDefined();
       const backend = new FakeCategoryBackend();
@@ -230,7 +230,7 @@ describe('Sandbox registry', () => {
     const entry = registry.find(({ id }) => id === 'category-detail');
     expect(entry).toBeDefined();
     const user = userEvent.setup();
-    for (const id of ['delete-ok', 'delete-with-assignments', 'delete-block-two', 'delete-block-many', 'delete-not-found', 'delete-server-error']) {
+    for (const id of ['delete-ok', 'delete-with-assignments', 'delete-block-two', 'delete-block-many', 'delete-profile-mixed', 'delete-not-found', 'delete-server-error']) {
       const scenario = entry!.scenarios.find((item) => item.id === id);
       expect(scenario).toBeDefined();
       const backend = new FakeCategoryBackend();
@@ -251,6 +251,10 @@ describe('Sandbox registry', () => {
         if (id === 'delete-block-many') {
           expect(within(alert).getAllByRole('listitem')).toHaveLength(10);
           expect(within(alert).getByText('… und 2 weitere')).toBeInTheDocument();
+        }
+        if (id === 'delete-profile-mixed') {
+          expect(alert).toHaveTextContent('Betroffene Prüfprofile (2):');
+          expect(within(alert).getByText('… und 1 weitere')).toBeInTheDocument();
         }
         expect(await runAxe(view.container), `category-detail/${id}`).toEqual([]);
       } else if (id === 'delete-not-found' || id === 'delete-server-error') {
@@ -307,6 +311,11 @@ describe('Sandbox registry', () => {
       expect(within(dialog).getByRole('heading', { name: 'Mandant ‚Klinik Nord‘ löschen?' })).toBeInTheDocument();
       if (scenario.id !== 'delete-ok') await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
       if (scenario.id === 'delete-blocked') await within(dialog).findByText(/2 Kategorien, 1 Prüfmerkmaltyp, 5 Prüfobjekte/);
+      if (scenario.id === 'delete-profiles-only') {
+        const alert = await within(dialog).findByRole('alert');
+        expect(alert).toHaveTextContent('1 Prüfprofil');
+        expect(alert).not.toHaveTextContent('Kategorie');
+      }
       if (scenario.id === 'delete-one-kind') await within(dialog).findByText(/1 Prüfmerkmaltyp/);
       if (scenario.id === 'delete-zero-counts') await within(dialog).findByText(/noch Inhalte hat\./);
       if (scenario.id === 'delete-not-found') await view.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' });

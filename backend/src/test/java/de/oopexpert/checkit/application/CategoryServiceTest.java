@@ -81,14 +81,40 @@ class CategoryServiceTest {
                 operations.add("names:" + clientId + ":" + categoryId);
                 return List.of("Zulu", "Ähre", "Aal", "aBC", "Abc", "Apfel", "Ärger", "Beta", "Gamma", "Müller", "Öl", "Omega");
             }
+            @Override public List<String> findProfileNamesUsing(long clientId, long categoryId) {
+                operations.add("profiles:" + clientId + ":" + categoryId);
+                return List.of();
+            }
         };
         ReferenceConflictException conflict = assertThrows(ReferenceConflictException.class,
                 () -> service(repository).delete(FIRST, "Sanitär"));
         assertEquals("CATEGORY_IN_USE", conflict.code());
         assertEquals(12, conflict.total());
+        assertEquals(null, conflict.totals());
         assertEquals(List.of("Aal", "aBC", "Abc", "Ähre", "Apfel", "Ärger", "Beta", "Gamma", "Müller", "Öl"),
                 conflict.references().stream().map(ReferenceConflictException.Reference::name).toList());
-        assertEquals(List.of("find:1:sanitär", "delete:1:7", "names:1:7"), operations);
+        assertEquals(List.of("find:1:sanitär", "delete:1:7", "names:1:7", "profiles:1:7"), operations);
+    }
+
+    @Test void reportsUnitsUnderTestAndProfilesInOneAnswer() {
+        CategoryRepositoryPort repository = new CategoryRepositoryPort() {
+            @Override public Optional<Category> findByNameKey(long clientId, String nameKey) {
+                return Optional.of(category(7, "Sanitär"));
+            }
+            @Override public void deleteWithAssignments(long clientId, long categoryId) { throw new ReferenceRestrictedException(); }
+            @Override public List<String> findUnitNamesUsing(long clientId, long categoryId) { return List.of("Waschbecken"); }
+            @Override public List<String> findProfileNamesUsing(long clientId, long categoryId) { return List.of("Intensiv", "Standard"); }
+        };
+
+        ReferenceConflictException conflict = assertThrows(ReferenceConflictException.class,
+                () -> service(repository).delete(FIRST, "Sanitär"));
+
+        assertEquals(java.util.Map.of("UNIT_UNDER_TEST", 1, "PROFILE", 2), conflict.totals());
+        assertEquals(3, conflict.total());
+        assertEquals(List.of("UNIT_UNDER_TEST", "PROFILE", "PROFILE"),
+                conflict.references().stream().map(ReferenceConflictException.Reference::kind).toList());
+        assertEquals(List.of("Waschbecken", "Intensiv", "Standard"),
+                conflict.references().stream().map(ReferenceConflictException.Reference::name).toList());
     }
 
     @Test void deletesWithoutNameLookupAndReportsMissingCategoryBeforeDelete() {
@@ -99,6 +125,7 @@ class CategoryServiceTest {
             }
             @Override public void deleteWithAssignments(long clientId, long categoryId) { operations.add("delete:" + clientId + ":" + categoryId); }
             @Override public List<String> findUnitNamesUsing(long clientId, long categoryId) { operations.add("names"); return List.of(); }
+            @Override public List<String> findProfileNamesUsing(long clientId, long categoryId) { operations.add("profiles"); return List.of(); }
         };
         var service = service(repository);
         service.delete(FIRST, "Sanitär");
@@ -124,11 +151,12 @@ class CategoryServiceTest {
                 operations.add("names");
                 return List.of();
             }
+            @Override public List<String> findProfileNamesUsing(long clientId, long categoryId) { operations.add("profiles"); return List.of(); }
         };
         ReferenceConflictException conflict = assertThrows(ReferenceConflictException.class,
                 () -> service(repository).delete(FIRST, "Sanitär"));
         assertEquals(0, conflict.total());
-        assertEquals(List.of("find", "delete", "names", "delete", "names"), operations);
+        assertEquals(List.of("find", "delete", "names", "profiles", "delete", "names", "profiles"), operations);
     }
 
     @Test void retriesDeleteOnceWhenBlockersDisappear() {
@@ -146,9 +174,10 @@ class CategoryServiceTest {
                 operations.add("names");
                 return List.of();
             }
+            @Override public List<String> findProfileNamesUsing(long clientId, long categoryId) { operations.add("profiles"); return List.of(); }
         };
         service(repository).delete(FIRST, "Sanitär");
-        assertEquals(List.of("find", "delete", "names", "delete"), operations);
+        assertEquals(List.of("find", "delete", "names", "profiles", "delete"), operations);
     }
 
     @Test void findsAndRenamesWithinClientAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion() {

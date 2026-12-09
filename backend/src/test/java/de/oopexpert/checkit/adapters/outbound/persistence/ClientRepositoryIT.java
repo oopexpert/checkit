@@ -179,18 +179,35 @@ class ClientRepositoryIT {
         var categories = new JdbcCategoryRepository(source(fixture));
         var types = new JdbcCheckElementTypeRepository(source(fixture));
         var units = new JdbcUnitUnderTestRepository(source(fixture));
+        var profiles = new JdbcCheckProfileRepository(source(fixture));
         var category = categories.create(client.id(), CategoryName.from("Category"), "actor");
         types.create(client.id(), CheckElementTypeName.from("Type"), "unit", "actor");
         units.create(client.id(), category.id(), UnitUnderTestName.from("Unit"), "actor");
-        assertEquals(new ClientContentCounts(1, 1, 1), fixture.repository.countContent(client.id()));
+        profiles.create(client.id(), de.oopexpert.checkit.domain.CheckProfileName.from("Inspection Profile"), "actor");
+        assertEquals(new ClientContentCounts(1, 1, 1, 1), fixture.repository.countContent(client.id()));
+
+        var profileOnlyClient = fixture.repository.create("Profile Only", "profile-only", "actor");
+        profiles.create(profileOnlyClient.id(), de.oopexpert.checkit.domain.CheckProfileName.from("Restrict Profile"), "actor");
+        try (var connection = fixture.pool.getConnection()) {
+            connection.setAutoCommit(false);
+            SQLException restricted = assertThrows(SQLException.class, () -> {
+                try (var statement = connection.prepareStatement("DELETE FROM check_schema WHERE client_id=?")) {
+                    statement.setLong(1, profileOnlyClient.id());
+                    statement.executeUpdate();
+                }
+            });
+            assertEquals("23001", restricted.getSQLState());
+            connection.rollback();
+        }
 
         String table = "it_ref_" + UUID.randomUUID().toString().replace("-", "");
         createClientRestrictTable(fixture, table, client.id());
         try {
             deleteContent(fixture, client.id());
+            deleteProfiles(fixture, client.id());
             ClientNotEmptyException restricted = assertThrows(ClientNotEmptyException.class,
                     () -> fixture.repository.deleteWithSchema(client.id()));
-            assertTrue(restricted.counts().isEmpty(), "RESTRICT-Neuzaehlung kann nach dem ersten DELETE Nullzaehler liefern");
+            assertTrue(restricted.counts().isEmpty(), "RESTRICT-Neuzaehlung nach Entfernen des Profils liefert Nullzaehler");
             assertTrue(clientExists(fixture, client.id()));
             assertTrue(schemaExists(fixture, client.id()));
 
@@ -225,7 +242,7 @@ class ClientRepositoryIT {
                         () -> fixture.repository.deleteWithSchema(client.id())));
                 assertTrue(awaitClientDeleteLockWait(fixture), "DELETE muss nachweislich auf den Client/Schema-Lock warten");
                 insertConnection.commit();
-                assertEquals(new ClientContentCounts(1, 0, 0), deletion.get(5, TimeUnit.SECONDS).counts());
+                assertEquals(new ClientContentCounts(1, 0, 0, 0), deletion.get(5, TimeUnit.SECONDS).counts());
             } finally {
                 if (!insertConnection.getAutoCommit()) insertConnection.rollback();
             }
@@ -277,6 +294,14 @@ class ClientRepositoryIT {
                 statement.setLong(1, clientId);
                 statement.executeUpdate();
             }
+        }
+    }
+
+    private static void deleteProfiles(Fixture fixture, long clientId) throws SQLException {
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
+                "DELETE FROM check_profile p USING check_schema s WHERE p.check_schema_id=s.id AND s.client_id=?")) {
+            statement.setLong(1, clientId);
+            statement.executeUpdate();
         }
     }
 

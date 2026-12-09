@@ -56,8 +56,12 @@ public class CategoryService {
     public void delete(ClientRef client, String categoryPath) {
         Category category = categories.findByNameKey(client.id(), CategoryName.lookupKey(categoryPath))
                 .orElseThrow(() -> new NotFoundException("CATEGORY_NOT_FOUND"));
-        ReferenceConflicts.deleteOrConflict(() -> categories.deleteWithAssignments(client.id(), category.id()),
-                () -> categories.findUnitNamesUsing(client.id(), category.id()), "CATEGORY_IN_USE", "UNIT_UNDER_TEST");
+        ReferenceConflicts.deleteOrConflictByKind(() -> categories.deleteWithAssignments(client.id(), category.id()), () -> {
+            java.util.Map<String, List<String>> names = new java.util.LinkedHashMap<>();
+            names.put("UNIT_UNDER_TEST", categories.findUnitNamesUsing(client.id(), category.id()));
+            names.put("PROFILE", categories.findProfileNamesUsing(client.id(), category.id()));
+            return names;
+        }, "CATEGORY_IN_USE");
     }
 
     private static CategoryView view(Category category) {

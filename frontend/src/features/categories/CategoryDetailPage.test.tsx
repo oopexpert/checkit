@@ -7,6 +7,7 @@ import { AuthProvider } from '../../auth/AuthProvider';
 import { createI18n } from '../../i18n';
 import { I18nextProvider } from 'react-i18next';
 import { renderWithI18n } from '../../test/render';
+import { runAxe } from '../../test/axe';
 import { createTestRouter } from '../../router';
 
 const assignmentList = { client: { name: 'Ähre & Co' }, category: { name: 'Sanitär' }, checkElementTypes: [{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }] };
@@ -204,6 +205,32 @@ describe('CategoryDetailPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Kategorie löschen' }));
     await screen.findByRole('heading', { name: 'Kategorien' });
     expect(deletes).toBe(2);
+  });
+
+  it('gruppiert Prüfobjekt und Prüfprofil bei Kategorieblockade nach Referenzart', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf', user: { username: 'manager', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: true } } }), { status: 200 });
+      if (url === '/api/my/clients/Acme') return new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 });
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return new Response(JSON.stringify({ ...assignmentList, client: { name: 'Acme' } }), { status: 200 });
+      if (url.endsWith('/check-element-types') && !url.includes('/categories/')) return new Response(JSON.stringify({ client: { name: 'Acme' }, checkElementTypes: [] }), { status: 200 });
+      if (url.endsWith('/categories/Sanit%C3%A4r') && init?.method === 'DELETE') return new Response(JSON.stringify({ type: 'about:blank', status: 409, code: 'CATEGORY_IN_USE', requestId: 'ref', references: [{ kind: 'UNIT_UNDER_TEST', name: 'WC' }, { kind: 'PROFILE', name: 'Standard' }], total: 2, totals: { UNIT_UNDER_TEST: 1, PROFILE: 1 } }), { status: 409 });
+      return new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderDetail('/my-clients/Acme/categories/Sanit%C3%A4r');
+    await user.click(await screen.findByRole('button', { name: 'Kategorie ‚Sanitär‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Kategorie löschen' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Betroffene Prüfobjekte (1):');
+    expect(alert).toHaveTextContent('Betroffenes Prüfprofil (1):');
+    expect(within(alert).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['WC', 'Standard']);
+    expect(alert).toHaveTextContent('Entfernen Sie zuerst diese Qualitätsmerkmale in den Prüfprofilen.');
+    expect(await runAxe(dialog)).toEqual([]);
   });
 
   it('404 im Löschdialog hält ihn offen und lädt beim Schließen neu', async () => {
