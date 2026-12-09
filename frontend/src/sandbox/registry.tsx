@@ -20,6 +20,7 @@ import type { ClientDetail } from '../api/clients';
 import { AccountMenu } from '../components/AccountMenu';
 import { Profiles, type ProfilesDeps } from '../features/profiles/ProfilesPage';
 import { ProfileCreate, type ProfileCreateDeps } from '../features/profiles/ProfileCreatePage';
+import { ProfileRename, type ProfileRenameDeps } from '../features/profiles/ProfileRenamePage';
 import { FakeProfileBackend } from './fakeProfileBackend';
 
 export interface SandboxControl { backend: FakeCategoryBackend; profileBackend?: FakeProfileBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
@@ -88,6 +89,16 @@ export const categoryRenameScenarios = [
   scenario('not-found', 'Mandant nicht gefunden'),
   scenario('forbidden', 'Prüfer'),
   scenario('server-error', '503', ({ backend }) => backend.setFailures({ rename: 503 })),
+];
+export const profileRenameScenarios = [
+  scenario('standard', 'Standard', ({ profileBackend }) => profileBackend?.replace(['Standard', 'Küche'])),
+  scenario('case-change', 'Schreibweise ändern', ({ profileBackend }) => profileBackend?.replace(['Standard'])),
+  scenario('duplicate-rename', 'Duplikat', ({ profileBackend }) => profileBackend?.replace(['Standard', 'Küche'])),
+  scenario('version-conflict', 'VERSION_CONFLICT', ({ profileBackend }) => profileBackend?.replace(['Standard'])),
+  scenario('profile-not-found', 'Prüfprofil nicht gefunden'),
+  scenario('not-found', 'Mandant nicht gefunden'),
+  scenario('forbidden', 'Prüfer'),
+  scenario('server-error', '503', ({ profileBackend }) => profileBackend?.setFailures({ rename: 503 })),
 ];
 const sampleAssignments: CategoryTypeAssignment[] = [
   { name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 },
@@ -256,6 +267,21 @@ export const registry: SandboxEntry[] = [
       create: (client, name) => backend.create(client, name), onCreated: (name) => control.go(`/my-clients/${encodeURIComponent(control.client)}/profiles`, { newlyCreated: name }),
       onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <ProfileCreate deps={deps} />;
+  } },
+  { id: 'profile-rename', title: 'Prüfprofil umbenennen', scenarios: profileRenameScenarios, render: (s, control) => {
+    const backend = control.profileBackend ?? fallbackProfileBackend;
+    backend.replace(s.id === 'profile-not-found' ? [] : s.id === 'duplicate-rename' || s.id === 'standard' ? ['Standard', 'Küche'] : ['Standard']);
+    const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'not-found' ? 'not-found' : 'manager';
+    const deps: ProfileRenameDeps = { client: control.client, canonicalClient: control.client, membership, profile: 'Standard',
+      load: (client, name) => backend.get(client, s.id === 'profile-not-found' ? 'Nicht vorhanden' : name),
+      rename: (client, oldName, name, version) => {
+        if (s.id === 'duplicate-rename') return backend.rename(client, oldName, 'Küche', version);
+        if (s.id === 'version-conflict') backend.changeBetweenRenameRequests();
+        return backend.rename(client, oldName, s.id === 'case-change' ? 'STANDARD' : name, version);
+      },
+      onRenamed: (name) => { control.log(`Umbenannt: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/profiles`, { renamed: name }); },
+      onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
+    return <ProfileRename deps={deps} />;
   } },
   { id: 'account-menu', title: 'Kontomenü', scenarios: accountMenuScenarios, render: (s, control) => <AccountMenuSandbox scenario={s} control={control} /> },
   { id: 'delete-entity-action', title: 'Löschaktion', scenarios: deleteEntityScenarios, render: (s, control) => <DeleteEntitySandbox scenario={s} control={control} /> },

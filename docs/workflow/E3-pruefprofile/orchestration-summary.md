@@ -20,7 +20,8 @@ Auftrag des Auftraggebers (2026-12-08): E3 planen und umsetzen. E2 ist abgenomme
 | Story | Status | Commit | Anmerkung |
 |---|---|---|---|
 | US-3.1 | Done | siehe `git log` | Backend 352 Tests, ITs 3/3, Frontend 522, Volllauf 143/143 (neuer Abzug, Flyway 11); Review 0 kritisch, 1 hoch behoben, 2 mittel behoben |
-| US-3.2 bis US-3.10 | Ready | – | Umsetzung folgt in der Reihenfolge des Schnitts (Backend nacheinander, Backend und Frontend wo möglich parallel) |
+| US-3.2 | Done | siehe `git log` | Ein Entwicklerauftrag Backend und Frontend (01:09 bis 01:43, 34 Minuten; Budget 30 überschritten, einfach). Backend-Unit 276/0 (ohne integration, server; Entwickler: 356 inkl. Server-Tests, 2 Serverläufe), `CheckProfileRepositoryIT` 2/2 (Race zweier Umbenennungen erweitert), Frontend 531, Rauchtest-Teillauf 4/4 (`--only "US-3.2"`). Kein Review (Musterwiederholung), kein Volllauf (einmal je Welle) |
+| US-3.3 bis US-3.10 | Ready | – | Umsetzung folgt in der Reihenfolge des Schnitts (Backend nacheinander, Backend und Frontend wo möglich parallel) |
 
 Regeln dieser Etappe: Zeit je Auftrag mit `Get-Date` messen; Rauchtests nur über `scripts/smoke/run-isolated.ps1` (Projekt `checkitsmoke`), Abfrage in kurzen Schritten (höchstens 100 s), Abbruch nach 6 Minuten ohne `Ergebnis:`; Frontend-Aufträge starten, sobald der Backend-Vertrag per Slice-Test steht.
 

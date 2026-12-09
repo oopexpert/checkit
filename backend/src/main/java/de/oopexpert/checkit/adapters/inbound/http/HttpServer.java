@@ -228,6 +228,8 @@ public class HttpServer {
         apiAccess.post(config.routes, CheckProfileController.PATH, checkProfileController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::get,
                 RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::rename,
+                RouteRole.SESSION_REQUIRED);
     }
 
     private static boolean isClientDetailPath(String path) {

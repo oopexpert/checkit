@@ -13,4 +13,7 @@ public class CheckProfileRepositoryPort {
     public List<CheckProfile> findAllByClient(long clientId) { throw new UnsupportedOperationException(); }
     public Optional<CheckProfile> findByNameKey(long clientId, String nameKey) { throw new UnsupportedOperationException(); }
     public CheckProfile create(long clientId, CheckProfileName name, String actor) { throw new UnsupportedOperationException(); }
+    public CheckProfile rename(long clientId, long profileId, CheckProfileName name, String actor, long expectedVersion) {
+        throw new UnsupportedOperationException();
+    }
 }

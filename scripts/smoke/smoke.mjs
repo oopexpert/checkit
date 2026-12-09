@@ -102,6 +102,7 @@ const categoryDeleteRequests = []
 const checkElementTypeDeleteRequests = []
 const clientDeleteRequests = []
 const profileCreateRequests = []
+const profileRenameRequests = []
 let userName
 let loggedIn = false
 let userCreated = false
@@ -224,6 +225,10 @@ async function connectToPage() {
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
         && /^\/api\/clients\/[^/]+\/profiles$/.test(new URL(data.params.request.url).pathname)) {
         profileCreateRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
+        && /^\/api\/clients\/[^/]+\/profiles\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+        profileRenameRequests.push(new URL(data.params.request.url).pathname)
       }
       if (data.method === 'Network.responseReceived') {
         const response = data.params?.response
@@ -636,7 +641,7 @@ try {
   const longClientName = 'L'.repeat(100)
   const managerClientName = `Manager ${clientSuffix}`
   const foreignClientName = `Fremd ${clientSuffix}`
-  const profileHelperClientName = `Prüfprofile ${clientSuffix}`
+  let profileHelperClientName = `Prüfprofile ${clientSuffix}`
   const profileSuffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
   const profileName = `Öl & Wasser ${profileSuffix}`
   secondManagerName = `rauchtest-z-${randomBytes(4).toString('hex')}`
@@ -2855,7 +2860,7 @@ try {
     return 'CATEGORY_TYPE_IN_USE nennt WC; Dialog und Fokus bleiben erhalten'
   })
   async function runProfileSmokeSteps() {
-  // US-3.1 endet als anna auf der Detailseite der Demo-Kategorie Sanitär in Klinik Nord.
+  // US-3.1/3.2 enden als anna auf der Detailseite der Demo-Kategorie Sanitär in Klinik Nord.
   // Profile liegen in einem eigenen, absichtlich nicht bereinigten Hilfsmandanten, da V11
   // Profile das Löschen des Mandanten blockieren und US-3.9 Profile erst löschbar macht.
   await step('US-3.1 Hilfsmandant für Prüfprofile vorbereiten', async () => {
@@ -2912,6 +2917,75 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Standardprofil anlegen')
     await waitExpression(`location.pathname === ${JSON.stringify(listPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.trim().startsWith('Standard'))`, 'Standardprofil in der Liste')
     return 'Standardprofil als verlässlicher Duplikatvergleich angelegt'
+  })
+  await step('US-3.2 Hilfsmandant aus Abzug finden', async () => {
+    const clients = await evaluate(`fetch('/api/my/clients', {cache:'no-store'}).then((response) => response.json())`)
+    const helper = clients.clients?.find((client) => client.name.startsWith('Prüfprofile '))
+    await require(Boolean(helper), 'Der Abzug enthaelt keinen dem Manager zugeordneten Prüfprofil-Hilfsmandanten')
+    profileHelperClientName = helper.name
+    return 'Prüfprofil-Hilfsmandant aus dem Snapshot ermittelt'
+  })
+  await step('US-3.2 Schreibweise ändern -> Marker und Fokus', async () => {
+    const listPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    const oldName = `Standard-${profileSuffix}`
+    const newName = `STANDARD-${profileSuffix}`
+    const renameLabel = `Prüfprofil ‚${oldName}‘ umbenennen`
+    const createPath = `/api/clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    const created = await evaluate(`(async () => {
+      const session = await fetch('/api/auth/session', {cache:'no-store'}).then((response) => response.json())
+      const headers = {'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      return fetch(${JSON.stringify(createPath)}, {method:'POST',headers,body:JSON.stringify({name:${JSON.stringify(oldName)}}),cache:'no-store'}).then((response) => response.status)
+    })()`)
+    await require(created === 201, `Profil fuer Umbenennung konnte nicht angelegt werden: ${created}`)
+    await navigateDirect(`${baseUrl}${listPath}`)
+    await waitExpression(`!![...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(renameLabel)})`, 'Umbenennen-Link des eigenen Prüfprofils')
+    await click(`document.querySelector('a[aria-label='+CSS.escape(${JSON.stringify(renameLabel)})+']')`, 'Eigenes Prüfprofil umbenennen öffnen')
+    await waitExpression(`!!document.querySelector('#profile-name') && document.querySelector('#profile-name').value === ${JSON.stringify(oldName)} && document.activeElement === document.querySelector('h1')`, 'Umbenennenformular vorbelegt und Seitenfokus')
+    await fill('#profile-name', newName)
+    const before = profileRenameRequests.length
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfprofil umbenennen')
+    await waitExpression(`location.pathname === ${JSON.stringify(listPath)} && !![...document.querySelectorAll('tbody td')].find((cell) => cell.textContent.includes(${JSON.stringify(newName)}) && cell.textContent.includes('Umbenannt'))`, 'Umbenannt-Marker an neuer Sortierposition')
+    await waitExpression(`document.activeElement === [...document.querySelectorAll('tbody td')].find((cell) => cell.textContent.includes(${JSON.stringify(newName)}))`, 'Fokus auf umbenanntem Prüfprofileintrag')
+    await require(profileRenameRequests.length === before + 1, `Umbenennen muss genau ein PUT ergeben, erhielt ${profileRenameRequests.length - before}`)
+    await require(!await evaluate(`document.querySelector('[role=alert]')`), 'Sichtbares Ergebnis darf keine zusaetzliche Erfolgsmeldung erhalten')
+    await require(await evaluate(`!![...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(`Prüfprofil ‚${newName}‘ umbenennen`)})`), 'Neue Schreibweise ist nicht in der Liste verfuegbar')
+    return 'Schreibweise geändert, Marker „Umbenannt“, Eintragsfokus und genau ein PUT geprüft'
+  })
+  await step('US-3.2 Abbrechen', async () => {
+    const listPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    const currentName = `STANDARD-${profileSuffix}`
+    await navigateDirect(`${baseUrl}${listPath}/${encodeURIComponent(currentName)}/rename`)
+    await waitExpression(`!!document.querySelector('#profile-name') && document.querySelector('#profile-name').value === ${JSON.stringify(currentName)}`, 'Konkretes Prüfprofil-Umbenennenformular')
+    await fill('#profile-name', `Abbruch ${profileSuffix}`)
+    await clickText('a', 'Abbrechen', 'Prüfprofilumbenennung abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open]').innerText.includes('Eingaben verwerfen?')`, 'Rückfrage für geänderte Prüfprofileingabe')
+    await clickText('dialog[open] button', 'Eingaben verwerfen', 'Änderungen verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(listPath)} && !![...document.querySelectorAll('tbody tr')].find((row) => row.textContent.includes(${JSON.stringify(currentName)}))`, 'Unverändertes Prüfprofil in der Liste')
+    return 'Abbruch-Rückfrage bestätigt; ursprünglicher Profilname bleibt bestehen'
+  })
+  await step('US-3.2 Duplikat', async () => {
+    const listPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    const currentName = `STANDARD-${profileSuffix}`
+    const duplicateName = `Duplikat-${profileSuffix}`
+    const createPath = `/api/clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    const created = await evaluate(`(async () => {
+      const session = await fetch('/api/auth/session', {cache:'no-store'}).then((response) => response.json())
+      const headers = {'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      return fetch(${JSON.stringify(createPath)}, {method:'POST',headers,body:JSON.stringify({name:${JSON.stringify(duplicateName)}}),cache:'no-store'}).then((response) => response.status)
+    })()`)
+    await require(created === 201, `Vergleichsprofil fuer Duplikat konnte nicht angelegt werden: ${created}`)
+    await navigateDirect(`${baseUrl}${listPath}/${encodeURIComponent(currentName)}/rename`)
+    await waitExpression(`!!document.querySelector('#profile-name') && document.querySelector('#profile-name').value === ${JSON.stringify(currentName)}`, 'Konkretes Formular fuer doppelten Profilnamen')
+    await fill('#profile-name', duplicateName)
+    await click(`document.querySelector('button[type=submit]')`, 'Doppelten Prüfprofilnamen absenden')
+    await waitExpression(`document.querySelector('#profile-name-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.' && document.activeElement === document.querySelector('#profile-name')`, 'NAME_TAKEN am Profilnamen und Feldfokus')
+    await require(await evaluate(`document.querySelector('#profile-name').value === ${JSON.stringify(duplicateName)}`), 'Eingabe beim Feldfehler nicht erhalten')
+    await require(await evaluate(`location.pathname === ${JSON.stringify(`${listPath}/${encodeURIComponent(currentName)}/rename`)}`), 'Konflikt darf Adresse nicht ändern')
+    await clickText('a', 'Abbrechen', 'Fehlerformular nach Duplikat verlassen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Verwerfungsrückfrage nach Duplikat')
+    await clickText('dialog[open] button', 'Eingaben verwerfen', 'Fehlgeschlagene Eingabe verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(listPath)} && !!document.querySelector('table')`, 'Prüfprofilliste nach Fehlerpfad')
+    return 'NAME_TAKEN, Eingabe, Feldfokus und unveränderte Adresse geprüft'
   })
   await step('US-3.1 Duplikat standard gegen Standard', async () => {
     const listPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles`

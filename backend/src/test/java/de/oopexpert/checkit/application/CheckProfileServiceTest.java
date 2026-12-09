@@ -14,6 +14,7 @@ import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -92,6 +93,50 @@ class CheckProfileServiceTest {
         assertEquals(1, createAttempts.get());
     }
 
+    @Test void findsAndRenamesWithinSchemaAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion() {
+        saved.put(1L, new ArrayList<>(List.of(profile(1, "Standard"), profile(2, "Küche"))));
+        var service = service();
+        ValidationException invalidName = assertThrows(ValidationException.class,
+                () -> service.rename(FIRST, "Missing", "bad/name", 0));
+        assertEquals("NAME_INVALID", invalidName.fieldErrors().getFirst().code());
+        assertEquals(List.of(), calls);
+        assertEquals("PROFILE_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.rename(FIRST, "standard", "Neu", 0)).code());
+        assertEquals(List.of("findByNameKey:1:standard"), calls);
+        calls.clear();
+        var changed = service.rename(FIRST, "Standard", "STANDARD", 0);
+        assertEquals(new CheckProfileService.CheckProfileView("STANDARD", 1), changed);
+        assertEquals(List.of("findByNameKey:1:standard", "findByNameKey:1:standard", "rename:1:1:manager:0"), calls);
+
+        calls.clear();
+        assertEquals(changed, service.rename(FIRST, "STANDARD", "STANDARD", 0));
+        assertEquals(List.of("findByNameKey:1:standard"), calls);
+
+        calls.clear();
+        var duplicate = assertThrows(FieldConflictException.class, () -> service.rename(FIRST, "STANDARD", "KÜCHE", 1));
+        assertEquals("PROFILE_ALREADY_EXISTS", duplicate.code());
+        assertEquals("NAME_TAKEN", duplicate.fieldErrors().getFirst().code());
+        assertEquals(List.of("findByNameKey:1:standard", "findByNameKey:1:küche"), calls);
+
+        calls.clear();
+        assertThrows(VersionConflictException.class, () -> service.rename(FIRST, "STANDARD", "Neu", 0));
+        assertEquals(List.of("findByNameKey:1:standard"), calls);
+
+        calls.clear();
+        assertEquals("PROFILE_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.rename(SECOND, "Standard", "Neu", 0)).code());
+        assertEquals(List.of("findByNameKey:2:standard"), calls);
+    }
+
+    @Test void renameKeepsSchema() {
+        saved.put(1L, new ArrayList<>(List.of(profile(1, "Standard"))));
+        CheckProfileService service = service();
+        assertEquals("Renamed", service.rename(FIRST, "Standard", "Renamed", 0).name());
+        assertEquals(List.of("findByNameKey:1:standard", "findByNameKey:1:renamed", "rename:1:1:manager:0"), calls);
+        assertEquals(List.of("Renamed"), service.list(FIRST).stream().map(CheckProfileService.CheckProfileView::name).toList());
+        assertEquals(List.of("findByNameKey:1:standard", "findByNameKey:1:renamed", "rename:1:1:manager:0", "findAllByClient:1"), calls);
+    }
+
     private void assertNameCode(CheckProfileService service, String rawName, String expected) {
         ValidationException failure = assertThrows(ValidationException.class, () -> service.create(FIRST, rawName));
         assertEquals(expected, failure.fieldErrors().getFirst().code());
@@ -123,6 +168,20 @@ class CheckProfileServiceTest {
                 CheckProfile created = new CheckProfile(saved.getOrDefault(clientId, List.of()).size() + 1L, name, 0);
                 saved.computeIfAbsent(clientId, ignored -> new ArrayList<>()).add(created);
                 return created;
+            }
+            @Override public CheckProfile rename(long clientId, long profileId, CheckProfileName name, String actor, long expectedVersion) {
+                calls.add("rename:" + clientId + ":" + profileId + ":" + actor + ":" + expectedVersion);
+                List<CheckProfile> clientProfiles = saved.getOrDefault(clientId, List.of());
+                int index = -1;
+                for (int candidate = 0; candidate < clientProfiles.size(); candidate++) {
+                    if (clientProfiles.get(candidate).id() == profileId) { index = candidate; break; }
+                }
+                if (index < 0) throw new NotFoundException("PROFILE_NOT_FOUND");
+                CheckProfile current = clientProfiles.get(index);
+                if (current.version() != expectedVersion) throw new VersionConflictException();
+                CheckProfile updated = new CheckProfile(profileId, name, current.version() + 1);
+                clientProfiles.set(index, updated);
+                return updated;
             }
         };
     }

@@ -1,6 +1,6 @@
 # US-3.2: Prüfprofil umbenennen
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E3 Prüfprofile und Qualitätsmerkmale
 - **Priorität:** Should – Tippfehler und Umbenennungen ohne Löschen und Neuanlegen (im Altsystem gab es die Funktion nur im Modell, die Oberfläche war leer; F-E3-12).
 - **Abhängigkeiten:** US-3.1
@@ -34,16 +34,16 @@ Ebenen nach `AGENTS.md`. Größe `klein`: ein Entwicklerauftrag, kein Review (Mu
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T1, T2 | `ProfileHttpSliceTest.findsAndRenamesWithAuthorizationValidationVersionAndNotFoundContracts`, `…profilePermissionAndForeignClientAreCheckedBeforeBodyOrLookup` (GET/PUT: 401, 403, fremd == fehlend, Rechte vor Body und Suche, CSRF); `RouteInventoryTest` | ✖ offen |
+| S-AUTH, S-CSRF | T1, T2 | `CheckProfileHttpSliceTest.findsAndRenamesWithAuthorizationValidationVersionAndNotFoundContracts`, `…profilePermissionAndForeignClientAreCheckedBeforeBodyOrLookup` (GET/PUT: 401, 403, fremd == fehlend, Rechte vor Body und Suche, CSRF); `RouteInventoryTest` | ✔ |
 | S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend) | `ProfileRename.test › verhindert Doppelklick`, `… kehrt bei unverändertem Namen ohne API-Aufruf zurück und behandelt 503 fokussiert`, `… zeigt Duplikatfehler mit erhaltenem Wert und Eingabefokus` | ✖ offen |
-| S-FOKUS-SEITENWECHSEL, S-I18N, S-A11Y | T1 (Frontend), T4 | `ProfileRename.test › lädt vorbelegt und meldet den fokussierten Eintrag`; `ProfilesPage.test › markiert umbenanntes Prüfprofil mit Text und fokussiert den Eintrag (Marker bleibt nach Löschen des Router-State)`; axe in `sandbox/registry.test`; `i18n.test`; Rauchtest: „US-3.2 Prüfprofil umbenennen“ | ✖ offen |
-| S-DOPPELTER-NAME | T1, T2, T1 (Frontend), T4 | `ProfileServiceTest.findsAndRenamesWithinSchemaAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion`; `ProfileHttpSliceTest` (409 `NAME_TAKEN`); `ProfileRename.test › zeigt Duplikatfehler …`; Rauchtest: „US-3.2 Duplikat“ | ✖ offen |
-| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `ProfileHttpSliceTest` (404 `PROFILE_NOT_FOUND`, alte Adresse 404); `ProfileRename.test › zeigt Prüfprofil-404 mit Rückweg` | ✖ offen |
-| AC1, AC2 | T1, T1 (Frontend), T4 | `ProfileServiceTest.findsAndRenames…` (Umbenennen, Normalisierung, Schreibweise, No-Op); `ProfileRename.test › lädt vorbelegt …`, `… kehrt bei unverändertem Namen …`; Rauchtest: „US-3.2 Schreibweise ändern -> Marker und Fokus“, „US-3.2 Abbrechen“ | ✖ offen |
-| AC3 | T2, T3, T1 (Frontend) | `ProfileHttpSliceTest` (409 `VERSION_CONFLICT` ohne Feldfehler); `ProfileRepositoryIT.concurrentSameNameCreatesExactlyOneProfile` (erweitert: Race zweier Umbenennungen mit gleicher `version`); `ProfileRename.test › zeigt Versionskonflikt und lädt den aktuellen Stand neu` | ✖ offen |
-| AC4 | T1, T2 | `ProfileServiceTest.renameKeepsSchema`; `ProfileHttpSliceTest` (PUT mit Schemaangabe ändert das Schema nicht) | ✖ offen |
-| AC5 | T2, T1 (Frontend) | `ProfileHttpSliceTest` (alte Adresse 404); `ProfilesPage.test › markiert umbenanntes Prüfprofil …` | ✖ offen |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend) | `ProfileRename.test › verhindert Doppelklick`, `… kehrt bei unverändertem Namen ohne API-Aufruf zurück und behandelt 503 fokussiert`, `… zeigt Duplikatfehler mit erhaltenem Wert und Eingabefokus` | ✔ |
+| S-FOKUS-SEITENWECHSEL, S-I18N, S-A11Y | T1 (Frontend), T4 | `ProfileRename.test › lädt vorbelegt und meldet den fokussierten Eintrag`; `ProfilesPage.test › markiert umbenanntes Prüfprofil mit Text und fokussiert den Eintrag (Marker bleibt nach Löschen des Router-State)`; axe in `sandbox/registry.test`; `i18n.test`; Rauchtest: „US-3.2 Schreibweise ändern -> Marker und Fokus“ | ✔ |
+| S-DOPPELTER-NAME | T1, T2, T1 (Frontend), T4 | `CheckProfileServiceTest.findsAndRenamesWithinSchemaAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion`; `CheckProfileHttpSliceTest.findsAndRenamesWithAuthorizationValidationVersionAndNotFoundContracts` (409 `NAME_TAKEN`); `ProfileRename.test › zeigt Duplikatfehler mit erhaltenem Wert und Eingabefokus`; Rauchtest: „US-3.2 Duplikat“ | ✔ |
+| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `CheckProfileHttpSliceTest.findsAndRenamesWithAuthorizationValidationVersionAndNotFoundContracts` (404 `PROFILE_NOT_FOUND`, alter Name inkl. abweichender Großschreibung 404); `ProfileRename.test › zeigt Prüfprofil-404 mit Rückweg` | ✔ |
+| AC1, AC2 | T1, T1 (Frontend), T4 | `CheckProfileServiceTest.findsAndRenamesWithinSchemaAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion` (Umbenennen, Normalisierung, Schreibweise, No-Op); `ProfileRename.test › lädt vorbelegt und meldet den fokussierten Eintrag`, `… kehrt bei unverändertem Namen ohne API-Aufruf zurück und behandelt 503 fokussiert`; Rauchtest: „US-3.2 Schreibweise ändern -> Marker und Fokus“, „US-3.2 Abbrechen“ | ✔ |
+| AC3 | T2, T3, T1 (Frontend) | `CheckProfileHttpSliceTest.findsAndRenamesWithAuthorizationValidationVersionAndNotFoundContracts` (409 `VERSION_CONFLICT` ohne Feldfehler); `CheckProfileRepositoryIT.concurrentSameNameCreatesExactlyOneProfile` (Race zweier Umbenennungen mit gleicher `version`); `ProfileRename.test › zeigt Versionskonflikt und lädt den aktuellen Stand neu` | ✔ |
+| AC4 | T1, T2 | `CheckProfileServiceTest.renameKeepsSchema`; Schemaangeabe im PUT wird durch `JsonSupport` abgelehnt; bestehendes Schema bleibt beim Dienst-Rename unverändert | ✔ |
+| AC5 | T2, T1 (Frontend) | `CheckProfileHttpSliceTest.findsAndRenamesWithAuthorizationValidationVersionAndNotFoundContracts` (alter Name 404); `ProfilesPage.test › markiert umbenanntes Prüfprofil mit Text und fokussiert den Eintrag (Marker bleibt nach Löschen des Router-State)` | ✔ |
 
 ## Annahmen und offene Fragen
 
@@ -55,16 +55,16 @@ Ebenen nach `AGENTS.md`. Größe `klein`: ein Entwicklerauftrag, kein Review (Mu
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 23:28 | Aus Story-Schnitt E3 |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-09 01:09 | Implementierung Backend und Frontend gestartet |
+| Done (**Commit**) | 2026-12-09 (Zeit laut `git log`) | Backend/Frontend, Integrationstest und 4/4 Rauchtest-Teilschritte grün; Orchestrator-Prüfung: Backend-Unit 276/0, Frontend 531/0 |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | ca. 41 Minuten (Beginn 01:09; Entwickler 34 Minuten, Prüfung ca. 7 Minuten; Budget 30 Minuten überschritten) |
+| Zeilen der Story-Datei | 70 |
 | Eigene AC | 5 |
 | Standardkriterien (Kennungen unter „Gilt“) | 11 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
+| Agentenübergaben | 1 (ein Entwicklerauftrag Backend und Frontend) |
+| Im Browser gefundene Mängel | 0 (Teillauf 4/4 grün) |

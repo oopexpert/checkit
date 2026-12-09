@@ -7,8 +7,10 @@ import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
+import java.util.Optional;
 
 @Injectable
 public class CheckProfileService {
@@ -39,6 +41,18 @@ public class CheckProfileService {
         return profiles.findByNameKey(client.id(), CheckProfileName.lookupKey(rawName))
                 .map(profile -> new CheckProfileDetailView(profile.name().value(), profile.version(), client.name()))
                 .orElseThrow(() -> new NotFoundException("PROFILE_NOT_FOUND"));
+    }
+
+    public CheckProfileView rename(ClientRef client, String pathName, String rawName, long expectedVersion) {
+        CheckProfileName name = CheckProfileName.from(rawName);
+        CheckProfile current = profiles.findByNameKey(client.id(), CheckProfileName.lookupKey(pathName))
+                .filter(profile -> profile.name().value().equals(pathName))
+                .orElseThrow(() -> new NotFoundException("PROFILE_NOT_FOUND"));
+        if (current.name().value().equals(name.value())) return view(current);
+        if (current.version() != expectedVersion) throw new VersionConflictException();
+        profiles.findByNameKey(client.id(), name.key()).filter(other -> other.id() != current.id())
+                .ifPresent(other -> { throw new CheckProfileAlreadyExistsException(); });
+        return view(profiles.rename(client.id(), current.id(), name, authentication.currentUser().username(), expectedVersion));
     }
 
     private static CheckProfileView view(CheckProfile profile) {

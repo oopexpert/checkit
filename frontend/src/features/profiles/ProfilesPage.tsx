@@ -16,6 +16,7 @@ export interface ProfilesDeps {
   membership: import('../clients/useManagerClient').ManagerClientState;
   load(client: string): Promise<{ client: { name: string }; profiles: ProfileSummary[] }>;
   initialMarker?: string;
+  markerKind?: 'created' | 'renamed';
   clearMarker(): void;
 }
 
@@ -24,10 +25,12 @@ export function ProfilesPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const initialMarker = typeof location.state === 'object' && location.state !== null && 'newlyCreated' in location.state
-    ? String(location.state.newlyCreated) : undefined;
+    ? String(location.state.newlyCreated) : typeof location.state === 'object' && location.state !== null && 'renamed' in location.state
+      ? String(location.state.renamed) : undefined;
+  const markerKind = typeof location.state === 'object' && location.state !== null && 'renamed' in location.state ? 'renamed' : 'created';
   const clearMarker = useCallback(() => navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null }),
     [location.hash, location.pathname, location.search, navigate]);
-  return <Profiles deps={{ client: routeClient, canonicalClient, membership, load: fetchProfiles, initialMarker, clearMarker }} />;
+  return <Profiles deps={{ client: routeClient, canonicalClient, membership, load: fetchProfiles, initialMarker, markerKind, clearMarker }} />;
 }
 
 export function Profiles({ deps }: { deps: ProfilesDeps }) {
@@ -39,6 +42,7 @@ export function Profiles({ deps }: { deps: ProfilesDeps }) {
   const [notFound, setNotFound] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [marker] = useState(deps.initialMarker);
+  const [markerKind] = useState(deps.markerKind ?? 'created');
   const [headingFocused, setHeadingFocused] = useState(!marker);
   const [fallback, setFallback] = useState(false);
   const markerCell = useRef<HTMLTableCellElement>(null);
@@ -93,11 +97,14 @@ export function Profiles({ deps }: { deps: ProfilesDeps }) {
       {profiles && profiles.length > 0 && <>
         <p className="clients-count" aria-live="polite">{t(profiles.length === 1 ? 'profiles.count_one' : 'profiles.count_other', { count: profiles.length })}</p>
         <div className="users-table-scroll" role="region" aria-label={t('profiles.tableRegion')} tabIndex={0}>
-          <table className="users-table categories-table"><thead><tr><th scope="col">{t('profiles.name')}</th></tr></thead><tbody>
+          <table className="users-table categories-table"><thead><tr><th scope="col">{t('profiles.name')}</th><th scope="col"><span className="visually-hidden">{t('profiles.rename.actions')}</span></th></tr></thead><tbody>
             {profiles.map(({ name }) => {
               const isNew = name === marker;
+              const markerText = markerKind === 'renamed' ? t('profiles.rename.renamed') : t('profiles.newlyCreated');
+              const renamePath = `${listPath}/${encodeURIComponent(name)}/rename`;
               return <tr key={name}><td ref={isNew ? markerCell : undefined} className="clients-name" tabIndex={isNew ? -1 : undefined}
-                aria-label={isNew ? `${name} ${t('profiles.newlyCreated')}` : undefined}>{name}{isNew && <span className="users-new"> {t('profiles.newlyCreated')}</span>}</td></tr>;
+                aria-label={isNew ? `${name} ${markerText}` : undefined}>{name}{isNew && <span className="users-new"> {markerText}</span>}</td>
+                <td><Link to={renamePath} aria-label={t('profiles.rename.accessName', { name })}>{t('profiles.rename.action')}</Link></td></tr>;
             })}
           </tbody></table>
         </div>

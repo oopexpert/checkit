@@ -32,6 +32,7 @@ import { UnitUnderTestRenamePage } from './features/units-under-test/UnitUnderTe
 import { UnitUnderTestDetailPage } from './features/units-under-test/UnitUnderTestDetailPage';
 import { ProfilesPage } from './features/profiles/ProfilesPage';
 import { ProfileCreatePage } from './features/profiles/ProfileCreatePage';
+import { ProfileRenamePage } from './features/profiles/ProfileRenamePage';
 
 function AuthenticatedLayout() {
   return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
@@ -99,6 +100,7 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
         { path: 'my-clients/:client/categories/:category/rename', element: <CategoryRenamePage /> },
         { path: 'my-clients/:client/profiles', element: <ProfilesPage /> },
         { path: 'my-clients/:client/profiles/new', element: <ProfileCreatePage /> },
+        { path: 'my-clients/:client/profiles/:profile/rename', element: <ProfileRenamePage /> },
       ],
     },
   ];

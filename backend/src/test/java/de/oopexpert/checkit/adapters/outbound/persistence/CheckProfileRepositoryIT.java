@@ -11,6 +11,7 @@ import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
@@ -70,6 +71,25 @@ class CheckProfileRepositoryIT {
                 () -> repository.create(client, CheckProfileName.from("STANDARD"), "duplicate_actor"));
         assertThrows(CheckProfileAlreadyExistsException.class,
                 () -> repository.create(client, CheckProfileName.from(" standard "), "duplicate_actor"));
+
+        var profile = repository.findAllByClient(client).getFirst();
+        CountDownLatch renameStart = new CountDownLatch(1);
+        AtomicInteger renamed = new AtomicInteger();
+        AtomicInteger stale = new AtomicInteger();
+        AtomicInteger renameUnexpected = new AtomicInteger();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var oneRename = executor.submit(() -> tryRename(client, profile.id(), "Renamed One", profile.version(), renameStart,
+                    renamed, stale, renameUnexpected));
+            var twoRename = executor.submit(() -> tryRename(client, profile.id(), "Renamed Two", profile.version(), renameStart,
+                    renamed, stale, renameUnexpected));
+            renameStart.countDown();
+            oneRename.get();
+            twoRename.get();
+        }
+        assertEquals(1, renamed.get(), "genau eine Umbenennung mit derselben Version gewinnt");
+        assertEquals(1, stale.get(), "die zweite Umbenennung erkennt die veraltete Version");
+        assertEquals(0, renameUnexpected.get());
+        assertEquals(1, repository.findAllByClient(client).getFirst().version());
     }
 
     @Test
@@ -125,6 +145,22 @@ class CheckProfileRepositoryIT {
             created.incrementAndGet();
         } catch (CheckProfileAlreadyExistsException duplicate) {
             conflicts.incrementAndGet();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            unexpected.incrementAndGet();
+        } catch (RuntimeException failure) {
+            unexpected.incrementAndGet();
+        }
+    }
+
+    private static void tryRename(long clientId, long profileId, String name, long version, CountDownLatch start,
+            AtomicInteger renamed, AtomicInteger stale, AtomicInteger unexpected) {
+        try {
+            start.await();
+            repository.rename(clientId, profileId, CheckProfileName.from(name), "race_actor", version);
+            renamed.incrementAndGet();
+        } catch (VersionConflictException conflict) {
+            stale.incrementAndGet();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             unexpected.incrementAndGet();

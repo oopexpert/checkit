@@ -22,7 +22,7 @@ describe('Sandbox registry', () => {
         const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
           clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
         scenario.setup(control);
-        const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'profile-create' ? '/profiles/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
+        const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'profile-create' ? '/profiles/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'profile-rename' ? '/Standard/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
         const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
        const heading = entry.id === 'account-menu' ? 'Kontomenü'
             : entry.id === 'delete-entity-action'
@@ -36,7 +36,7 @@ describe('Sandbox registry', () => {
               ? 'Dieses Prüfobjekt existiert nicht mehr.'
             : entry.id === 'category-detail' && scenario.id === 'category-not-found'
               ? 'Diese Kategorie existiert nicht mehr.'
-             : entry.id === 'profile-create' ? 'Prüfprofil anlegen' : entry.id === 'profiles' ? 'Prüfprofile'
+              : entry.id === 'profile-create' ? 'Prüfprofil anlegen' : entry.id === 'profile-rename' ? scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil umbenennen' : entry.id === 'profiles' ? 'Prüfprofile'
              : entry.id === 'category-create' ? 'Kategorie anlegen' : entry.id === 'category-rename' ? 'Kategorie umbenennen'
                 : entry.id === 'category-detail' ? 'Kategorie ‚Sanitär‘'
                 : entry.id === 'check-element-types' ? 'Prüfmerkmaltypen' : entry.id === 'check-element-type-create' ? 'Prüfmerkmaltyp anlegen'
@@ -85,6 +85,29 @@ describe('Sandbox registry', () => {
     await view.findByRole('textbox', { name: 'Name' });
     expect(await runAxe(view.container)).toEqual([]);
     view.unmount(); router.dispose();
+  });
+
+  it('covers profile rename scenarios with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'profile-rename');
+    expect(entry).toBeDefined();
+    for (const scenario of entry!.scenarios) {
+      const backend = new FakeCategoryBackend();
+      const profileBackend = new FakeProfileBackend();
+      scenario.setup({ backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined,
+        initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }),
+        openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario, { backend, profileBackend, client: 'Demo', log: () => undefined,
+        go: () => undefined, initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }),
+        openDiscard: () => undefined, cancelDiscard: () => undefined }) }], { initialEntries: ['/my-clients/Demo/profiles/Standard/rename'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { name: scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.'
+        : scenario.id === 'not-found' ? 'Dieser Mandant existiert nicht mehr.' : scenario.id === 'forbidden' ? 'Keine Berechtigung' : 'Prüfprofil umbenennen' });
+      if (scenario.id !== 'profile-not-found' && scenario.id !== 'forbidden' && scenario.id !== 'not-found') {
+        await waitFor(() => expect(view.container.querySelector('[role=status]')?.textContent ?? '').not.toContain('werden geladen'));
+      }
+      expect(await runAxe(view.container), `profile-rename/${scenario.id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
   });
 
   it('moves focus to the newly created list item when the last eligible type is used', async () => {

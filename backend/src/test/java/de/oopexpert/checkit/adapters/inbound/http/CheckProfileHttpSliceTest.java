@@ -34,6 +34,7 @@ class CheckProfileHttpSliceTest {
         app.clientRepository().create("Klinik & Nord", ClientName.lookupKey("Klinik & Nord"), "security_admin");
         base = "/api/clients/Klinik%20%26%20Nord/profiles";
         app.checkProfileRepository().reset();
+        app.checkProfileRepository().resetCalls();
         app.fakeClientAccess().reset();
         app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
         app.clientAssignment().setUsernames(List.of("manager", "inspector", "security_admin"));
@@ -122,6 +123,61 @@ class CheckProfileHttpSliceTest {
         assertEquals(Set.of("name", "version", "client"), fieldNames(detail));
         assertEquals("Klinik & Nord", detail.path("client").path("name").asText());
         assertProblem(manager.get(base + "/Missing"), 404, "PROFILE_NOT_FOUND");
+    }
+
+    @Test void findsAndRenamesWithAuthorizationValidationVersionAndNotFoundContracts() {
+        app.checkProfileRepository().create(1, "Standard", "manager");
+        app.checkProfileRepository().create(1, "Küche", "manager");
+        var manager = login("manager");
+        var get = manager.get(base + "/Standard");
+        assertEquals(200, get.statusCode(), get.body());
+        assertEquals(Set.of("name", "version", "client"), fieldNames(json(get.body())));
+        assertFalse(get.body().contains("\"id\""));
+
+        var renamed = manager.put(base + "/Standard", "{\"name\":\"Standard Neu\",\"version\":0}");
+        assertEquals(200, renamed.statusCode(), renamed.body());
+        JsonNode response = json(renamed.body());
+        assertEquals(Set.of("name", "version"), fieldNames(response));
+        assertEquals("Standard Neu", response.path("name").asText());
+        assertEquals(1, response.path("version").asLong());
+        assertProblem(manager.get(base + "/Standard"), 404, "PROFILE_NOT_FOUND");
+        assertEquals(200, manager.get(base + "/Standard%20Neu").statusCode());
+
+        var unchanged = manager.put(base + "/Standard%20Neu", "{\"name\":\"Standard Neu\",\"version\":0}");
+        assertEquals(200, unchanged.statusCode(), unchanged.body());
+        assertEquals(1, json(unchanged.body()).path("version").asLong());
+        assertFieldProblem(manager.put(base + "/Standard%20Neu", "{\"name\":\"KÜCHE\",\"version\":1}"),
+                409, "PROFILE_ALREADY_EXISTS", "NAME_TAKEN");
+        assertProblem(manager.put(base + "/Standard%20Neu", "{\"name\":\"Neu\",\"version\":0}"), 409, "VERSION_CONFLICT");
+        assertFalse(manager.put(base + "/Standard%20Neu", "{\"name\":\"Neu\",\"version\":0}").body().contains("fieldErrors"));
+        assertProblem(manager.get(base + "/Missing"), 404, "PROFILE_NOT_FOUND");
+        assertProblem(manager.put(base + "/Missing", "{\"name\":\"Neu\",\"version\":0}"), 404, "PROFILE_NOT_FOUND");
+        assertProblem(manager.putWithoutCsrf(base + "/Standard%20Neu", "{\"name\":\"Neu\",\"version\":1}"), 403, "CSRF_INVALID");
+    }
+
+    @Test void profilePermissionAndForeignClientAreCheckedBeforeBodyOrLookup() {
+        app.checkProfileRepository().create(1, "Existing", "manager");
+        app.checkProfileRepository().resetCalls();
+        var anonymous = new SliceHttpClient(app.httpPort());
+        anonymous.session();
+        assertEquals(401, anonymous.get(base + "/Existing").statusCode());
+        assertEquals(401, anonymous.put(base + "/Existing", "not-json").statusCode());
+        var administrator = login("security_admin");
+        assertProblem(administrator.get(base + "/Existing"), 403, "FORBIDDEN");
+        assertProblem(administrator.put(base + "/Existing", "not-json"), 403, "FORBIDDEN");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        var inspector = login("inspector");
+        assertProblem(inspector.get(base + "/Existing"), 403, "FORBIDDEN");
+        assertProblem(inspector.put(base + "/Existing", "not-json"), 403, "FORBIDDEN");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        var foreignManager = login("manager");
+        assertProblem(foreignManager.get(base + "/Existing"), 404, "CLIENT_NOT_FOUND");
+        assertProblem(foreignManager.put(base + "/Existing", "not-json"), 404, "CLIENT_NOT_FOUND");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
     }
 
     private static SliceHttpClient login(String username) {

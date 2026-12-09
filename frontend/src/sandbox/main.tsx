@@ -64,6 +64,7 @@ function sandboxPath(entryId: string): string {
   if (entryId === 'category-create') return '/my-clients/Demo/categories/new';
   if (entryId === 'profiles') return '/my-clients/Demo/profiles';
   if (entryId === 'profile-create') return '/my-clients/Demo/profiles/new';
+  if (entryId === 'profile-rename') return '/my-clients/Demo/profiles/Standard/rename';
   if (entryId === 'category-rename') return '/my-clients/Demo/categories/B%C3%BCro/rename';
   if (entryId === 'check-element-type-create') return '/my-clients/Demo/check-element-types/new';
   if (entryId === 'check-element-type-edit') return '/my-clients/Demo/check-element-types/Fenster/edit';

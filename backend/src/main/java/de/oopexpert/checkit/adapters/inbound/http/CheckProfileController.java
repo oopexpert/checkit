@@ -36,6 +36,13 @@ public class CheckProfileController {
                         "client", Map.of("name", profile.clientName()))));
     }
 
+    public void rename(Context context) {
+        ClientRef client = contexts.forManager(context.pathParam("client"));
+        RenameCheckProfileRequest request = json.read(context, RenameCheckProfileRequest.class);
+        context.contentType("application/json; charset=utf-8")
+                .result(json.write(profiles.rename(client, context.pathParam("profile"), request.name(), request.version())));
+    }
+
     public void create(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         CreateCheckProfileRequest request = json.read(context, CreateCheckProfileRequest.class);
@@ -47,4 +54,5 @@ public class CheckProfileController {
     }
 
     public record CreateCheckProfileRequest(String name) { }
+    public record RenameCheckProfileRequest(String name, long version) { }
 }

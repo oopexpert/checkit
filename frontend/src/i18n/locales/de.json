@@ -380,6 +380,18 @@
     "count_one": "{{count}} Prüfprofil",
     "count_other": "{{count}} Prüfprofile",
     "newlyCreated": "Neu angelegt",
+    "rename": {
+      "action": "Umbenennen",
+      "actions": "Aktionen",
+      "accessName": "Prüfprofil ‚{{name}}‘ umbenennen",
+      "heading": "Prüfprofil umbenennen",
+      "documentTitle": "Prüfprofil umbenennen – {{client}} – CheckIt",
+      "pending": "Prüfprofil wird umbenannt…",
+      "renamed": "Umbenannt",
+      "reload": "Neu laden",
+      "backToList": "Zur Prüfprofilliste",
+      "discardDescription": "Die Änderungen am Prüfprofil gehen verloren."
+    },
     "pending": "Prüfprofil wird angelegt…",
     "back": "Zur Mandantenübersicht",
     "notFound": "Dieses Prüfprofil existiert nicht mehr.",

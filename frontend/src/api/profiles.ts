@@ -1,4 +1,4 @@
-import { getJson, postJson } from './client';
+import { getJson, postJson, putJson } from './client';
 import { clientPath } from './clients';
 
 export interface ProfileSummary {
@@ -17,4 +17,12 @@ export function fetchProfiles(client: string): Promise<ProfileList> {
 
 export function createProfile(client: string, name: string): Promise<ProfileSummary> {
   return postJson(clientPath(client, 'profiles'), { name });
+}
+
+export function fetchProfile(client: string, profile: string): Promise<ProfileSummary> {
+  return getJson(`${clientPath(client, 'profiles')}/${encodeURIComponent(profile)}`);
+}
+
+export function renameProfile(client: string, profile: string, name: string, version: number): Promise<ProfileSummary> {
+  return putJson(`${clientPath(client, 'profiles')}/${encodeURIComponent(profile)}`, { name, version });
 }

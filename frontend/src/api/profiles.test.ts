@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { createProfile, fetchProfiles } from './profiles';
+import { createProfile, fetchProfile, fetchProfiles, renameProfile } from './profiles';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -27,5 +27,20 @@ describe('profiles API', () => {
     } satisfies Partial<ApiError>);
     expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/profiles');
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ name: 'Standard' });
+  });
+
+  it('holt und benennt ein Profil an URL-kodierter Adresse mit der erwarteten Version um', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ name: 'Standard & Küche', version: 3 }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ name: 'STANDARD', version: 4 }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(fetchProfile('Ähre & Co', 'Standard & Küche')).resolves.toEqual({ name: 'Standard & Küche', version: 3 });
+    await expect(renameProfile('Ähre & Co', 'Standard & Küche', 'STANDARD', 3)).resolves.toEqual({ name: 'STANDARD', version: 4 });
+    const path = '/api/clients/%C3%84hre%20%26%20Co/profiles/Standard%20%26%20K%C3%BCche';
+    expect(fetchMock).toHaveBeenNthCalledWith(1, path, expect.objectContaining({ method: 'GET' }));
+    expect(fetchMock.mock.calls[2][0]).toBe(path);
+    expect(fetchMock.mock.calls[2][1]).toEqual(expect.objectContaining({ method: 'PUT', body: JSON.stringify({ name: 'STANDARD', version: 3 }) }));
   });
 });

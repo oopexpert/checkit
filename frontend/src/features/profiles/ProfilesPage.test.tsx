@@ -48,7 +48,7 @@ describe('ProfilesPage', () => {
     const { container, unmount } = renderPage();
     expect(await screen.findByText('3 Prüfprofile')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
-    expect([...container.querySelectorAll('tbody td')].map((cell) => cell.textContent?.trim())).toEqual(['Ähre', 'Apfel', 'Zebra']);
+    expect([...container.querySelectorAll('tbody tr td:first-child')].map((cell) => cell.textContent?.trim())).toEqual(['Ähre', 'Apfel', 'Zebra']);
     expect(container.textContent).not.toMatch(/\b(?:id|version)\b/i);
     expect(await runAxe(container)).toEqual([]);
     unmount();
@@ -65,6 +65,18 @@ describe('ProfilesPage', () => {
     await waitFor(() => expect(cell).toHaveFocus());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(await waitFor(() => router.state.location.state)).toBeNull();
+  });
+
+  it('markiert umbenanntes Prüfprofil mit Text und fokussiert den Eintrag (Marker bleibt nach Löschen des Router-State)', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfiles).mockResolvedValue({ client: { name: 'Ähre & Co' }, profiles: [{ name: 'STANDARD', version: 1 }] });
+    const { router } = renderPage({ renamed: 'STANDARD' });
+    const cell = await screen.findByRole('cell', { name: 'STANDARD Umbenannt' });
+    await waitFor(() => expect(cell).toHaveFocus());
+    expect(await waitFor(() => router.state.location.state)).toBeNull();
+    expect(screen.getByRole('cell', { name: 'STANDARD Umbenannt' })).toBeInTheDocument();
+    expect(screen.queryByText('Neu angelegt')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Prüfprofil ‚STANDARD‘ umbenennen' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/profiles/STANDARD/rename');
   });
 
   it('zeigt Fehler mit Wiederholen und 404-Rückweg; verweigert Prüfern', async () => {

@@ -6,6 +6,7 @@ import de.oopexpert.checkit.domain.CheckProfile;
 import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -64,6 +65,36 @@ public class JdbcCheckProfileRepository extends CheckProfileRepositoryPort {
                 if (!row.next()) throw new NotFoundException("CLIENT_NOT_FOUND");
                 return map(row);
             }
+        } catch (SQLException failure) {
+            if ("23505".equals(failure.getSQLState())) throw new CheckProfileAlreadyExistsException();
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public CheckProfile rename(long clientId, long profileId, CheckProfileName name, String actor, long expectedVersion) {
+        String sql = "UPDATE check_profile p SET name = ?, name_key = ?, updated_by = ?, updated_at = now(), "
+                + "version = p.version + 1 FROM check_schema s WHERE p.check_schema_id = s.id "
+                + "AND s.client_id = ? AND p.id = ? AND p.version = ? RETURNING p.id, p.name, p.name_key, p.version";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name.value());
+            statement.setString(2, name.key());
+            statement.setString(3, actor);
+            statement.setLong(4, clientId);
+            statement.setLong(5, profileId);
+            statement.setLong(6, expectedVersion);
+            try (var row = statement.executeQuery()) {
+                if (row.next()) return map(row);
+            }
+            try (var exists = connection.prepareStatement("SELECT 1 FROM check_profile p "
+                    + "JOIN check_schema s ON s.id = p.check_schema_id WHERE s.client_id = ? AND p.id = ?")) {
+                exists.setLong(1, clientId);
+                exists.setLong(2, profileId);
+                try (var row = exists.executeQuery()) {
+                    if (!row.next()) throw new NotFoundException("PROFILE_NOT_FOUND");
+                }
+            }
+            throw new VersionConflictException();
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new CheckProfileAlreadyExistsException();
             throw persistenceFailure(failure);
