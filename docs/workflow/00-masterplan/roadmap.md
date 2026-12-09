@@ -29,6 +29,13 @@ Ergänzung zu E2 (2026-12-06): Vor den fachlichen E2-Stories laufen kleine, verh
 
 Ergänzung zur Reihenfolge (2026-12-06): Die Zuordnung der Prüfer durch den Manager (Mechanismus aus E2) ist Voraussetzung für E4; sie darf nicht erst mit E6 kommen (Rollenzuschnitt von E6 beim E2-Schnitt neu festlegen).
 
+**Vorgaben für E4 (Auftraggeber, 2026-12-09, nach E3; bei der Detailplanung von E4 zu übernehmen):**
+- Eine **Bewertung** sagt, wie viele Einheiten eines Prüfmerkmals eine Qualität erfüllen, immer als „x von y“ (z. B. 2 Mülleimer bestückt, 1 geleert: „2 von 2“, „1 von 2“). Ohne Eingabe gilt das Qualitätsmerkmal als **nicht bewertet** (das ist die „fehlende Bewertung“ des Glossars), je Prüfobjekt, Prüfmerkmal und Qualitätsmerkmal.
+- Der **Maximalwert** des Prüfmerkmals ist nur ein optionaler **Standard** und wird erst bei der Bewertung wichtig: Der Prüfer übernimmt ihn, überschreibt ihn (der Kunde hat einen Mülleimer weggestellt oder dazugestellt) oder zählt die Gegenstände vor Ort und nimmt die Zahl als Maximalwert (wenn kein Standard hinterlegt ist). Die Änderung gilt nur für diese Prüfung, nicht für das Prüfmerkmal.
+- Der **Begriff „Maximalwert“** trägt dann nicht mehr (Standard statt Maximum; Einheiten wie Stück oder m²); Umbenennung (z. B. „Standardmenge“) bei der Planung von E4 entscheiden, sie betrifft Oberfläche, Glossar und Texte aus E2.
+- **Zu klären bei der Planung von E4:** (1) „0 von 3“ ist ein gültiger Wert und etwas anderes als „nicht bewertet“; der Maximalwert in der Prüfung darf 0 sein (die Stammdaten erlauben ab 1). (2) Gilt die geänderte Menge je Prüfmerkmal einmal pro Prüfung (bestückt und geleert beziehen sich auf dieselbe Menge)? (3) Darf der Prüfer ein fehlendes Prüfmerkmal in der Prüfung ergänzen? (4) Hinweis in der Vorschau, wenn ein Prüfobjekt für zugeordnete Typen kein Prüfmerkmal hat (Datenlücke): später prüfen, erst bei echten Daten.
+- Unterschiede innerhalb einer Klasse von Prüfobjekten werden über eigene **Kategorien** abgebildet („Sanitär (Frauen)“). Folge: Zuordnungen und Haken der Matrix müssen je Kategorie gepflegt werden; eine Funktion zum Übernehmen von Zuordnungen/Haken in eine andere Kategorie gibt es nicht und ist ein Backlog-Punkt (Bedarf zeigt sich an echten Daten; E6 „Schema kopieren“ ist verwandt).
+
 ## E0 Fundament – Umfangsabgrenzung
 
 Ziel: Ein neuer Entwickler (oder der Auftraggeber) startet das gesamte System mit einem Befehl und sieht eine funktionierende Seite mit echtem Backend- und Datenbankstatus.
