@@ -19,9 +19,17 @@ Auftrag des Auftraggebers (2026-12-08): E3 planen und umsetzen. E2 ist abgenomme
 
 | Story | Status | Commit | Anmerkung |
 |---|---|---|---|
-| US-3.1 bis US-3.10 | Ready | – | Umsetzung folgt in der Reihenfolge des Schnitts (Backend nacheinander, Backend und Frontend wo möglich parallel) |
+| US-3.1 | Done | siehe `git log` | Backend 352 Tests, ITs 3/3, Frontend 522, Volllauf 143/143 (neuer Abzug, Flyway 11); Review 0 kritisch, 1 hoch behoben, 2 mittel behoben |
+| US-3.2 bis US-3.10 | Ready | – | Umsetzung folgt in der Reihenfolge des Schnitts (Backend nacheinander, Backend und Frontend wo möglich parallel) |
 
 Regeln dieser Etappe: Zeit je Auftrag mit `Get-Date` messen; Rauchtests nur über `scripts/smoke/run-isolated.ps1` (Projekt `checkitsmoke`), Abfrage in kurzen Schritten (höchstens 100 s), Abbruch nach 6 Minuten ohne `Ergebnis:`; Frontend-Aufträge starten, sobald der Backend-Vertrag per Slice-Test steht.
+
+## Welle 24, Teil 1: US-3.1 (2026-12-08 23:41 bis 2026-12-09 01:10)
+
+- **Neue Arbeitsweise (Auftraggeber, 2026-12-09):** Entwickler fahren keinen Rauchtest-Volllauf mehr, sondern spielen einen Abzug ein (`restore-snapshot.ps1`) und führen nur ihre Schritte mit `--only` aus; der Orchestrator fährt den Volllauf einmal je Welle und erzeugt den Abzug neu (`AGENTS.md`, Absatz „Rauchtest in der Entwicklung“). Erste Anwendung: Teillauf 2 × 7/7 in ca. 10 s statt Volllauf ca. 160 s.
+- **Zwei abgebrochene Frontend-Aufträge:** (1) Abbruch durch den Auftraggeber vor dem Start, (2) Abbruch wegen fehlender Rückmeldung: Der Agent hatte `npm run sandbox` (Dev-Server, endet nie) im Vordergrund gestartet und wartete darauf (Prozess seit 00:41, 0 CPU-Sekunden). Der Orchestrator beendete genau diesen Prozess per PID samt Kindern und setzte den Auftrag fort; der neue Auftrag verbot Dauerprozesse im Vordergrund ausdrücklich. Lehre: Aufträge nennen Dauerprozesse (Sandbox, Dev-Server) als verboten, wenn sie nicht gebraucht werden; die Sandbox-Szenarien prüft `registry.test.tsx`.
+- **Review (Backend, nur lesend):** 0 kritisch, 1 hoch (`list` und `create` ohne Rechtetest, fail-open bei Mutation; `forManager` → `forMember` machte den neuen Slice-Test rot an `expected: <403> but was: <200>`), 2 mittel (zusammengesetzter Schlüssel und FK nicht provoziert; Mandantenfilter im `INSERT … SELECT` und `CLIENT_NOT_FOUND` ungetestet), alle in einem Auftrag behoben; der Orchestrator belegte den INSERT-Filter zusätzlich per Gegenprobe (`OR TRUE`: rot an `expected: <1> but was: <0>`).
+- **Volllauf:** 143/143 (136 + 7 neue Schritte), neuer Abzug mit Flyway-Stand 11. Die Profile der Demo liegen in einem Hilfsmandanten (Zufallssuffix), weil ein Profil ab V11 das Löschen des Mandanten blockiert (US-3.6 bringt den Zähler, US-3.9 das Löschen).
 
 ## Rauchtest-Abzug (Nicht-Story, 2026-12-09, auf Anweisung des Auftraggebers)
 

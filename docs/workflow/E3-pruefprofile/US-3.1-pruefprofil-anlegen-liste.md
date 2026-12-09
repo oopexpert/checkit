@@ -1,6 +1,6 @@
 # US-3.1: Prüfprofil anlegen und auflisten (Schema des Mandanten)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E3 Prüfprofile und Qualitätsmerkmale
 - **Priorität:** Must – ohne Prüfprofil gibt es weder Qualitätsmerkmaltypen noch Qualitätsmerkmale noch eine Vorschau; erste Profil-Pflegeseite, setzt das Muster für 3.2 bis 3.9.
 - **Abhängigkeiten:** US-2.14 (Mandantenkontext), US-2.17 (Muster Schema-Pflege; Prüfschema je Mandant existiert seit US-2.9); neue Migration (Arbeitsstand `V11__check_profile`); Fachgrundlage: [altsystem-profil-modell.md](altsystem-profil-modell.md) (Entscheidungen F-E3-2, F-E3-3)
@@ -42,22 +42,22 @@ Ebenen nach `AGENTS.md`. Größe `groß`: B1 (Persistenz, Migration), B2 (Dienst
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH | T2, T1 (Frontend) | `ProfileHttpSliceTest.requiresManagerHidesForeignClientAndChecksPermissionBeforeBody` (401 anonym, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, fremd == fehlend, Rechte vor Body per Rekorder); `RouteInventoryTest`; `ProfilesPage.test › verweigert Prüfern die Seite bevor Prüfprofile geladen werden` | ✖ offen |
-| S-CSRF | T2 | `ProfileHttpSliceTest.listsAndCreatesWithValidationDuplicateConflictAndCsrfProtection` (POST ohne/mit falschem Nachweis 403, nichts angelegt) | ✖ offen |
-| S-DOPPELKLICK, S-FEHLER-SERVER | T1 (Frontend) | `ProfileCreatePage.test › verhindert Doppelklick und kehrt nach Erfolg mit newlyCreated zurück`, `… zeigt 409-Duplikat am Feld und behandelt 503 als fokussiertes Banner` | ✖ offen |
-| S-FOKUS-SEITENWECHSEL, S-FOKUS-FEHLER | T1 (Frontend), T4 | `ProfilesPage.test › markiert und fokussiert neu angelegte Prüfprofile; fokussiert h1 als Fallback`; `ProfileCreatePage.test › zeigt Feldhilfe, Pflichtfehler mit Fokus`; Rauchtest: „US-3.1 Prüfprofil anlegen“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in den Seitentests und in `sandbox/registry.test` (jedes Szenario); Rauchtest: „US-3.1 Prüfprofile bei 320 px“ | ✖ offen |
+| S-AUTH | T2, T1 (Frontend) | `CheckProfileHttpSliceTest.accessIsCheckedBeforeProfileLookupAndForeignClientIsHidden` (401 anonym, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, fremd == fehlend, Rechte vor Body per Rekorder); `RouteInventoryTest`; `ProfilesPage.test › verweigert Prüfern die Seite bevor Prüfprofile geladen werden` | geprüft |
+| S-CSRF | T2 | `CheckProfileHttpSliceTest.createRequiresValidCsrfToken` (POST ohne Nachweis 403, nichts angelegt) | geprüft |
+| S-DOPPELKLICK, S-FEHLER-SERVER | T1 (Frontend) | `ProfileCreatePage.test › verhindert Doppelklick und kehrt nach Erfolg mit newlyCreated zurück`, `… zeigt 409-Duplikat am Feld und behandelt 503 als fokussiertes Banner` | geprüft |
+| S-FOKUS-SEITENWECHSEL, S-FOKUS-FEHLER | T1 (Frontend), T4 | `ProfilesPage.test › markiert und fokussiert neu angelegte Prüfprofile; fokussiert h1 als Fallback`; `ProfileCreatePage.test › zeigt Feldhilfe, Pflichtfehler mit Fokus`; Rauchtest: „US-3.1 Prüfprofil anlegen“ | geprüft |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in den Seitentests und in `sandbox/registry.test` (jedes Szenario); Rauchtest: „US-3.1 Prüfprofile bei 320 px“ | geprüft |
 | S-SITZUNGSABLAUF | – | zentral (`api/client`) | n. p. (zentral) |
-| S-DOPPELTER-NAME | T1, T2, T3, T1 (Frontend), T4 | `ProfileServiceTest.validatesThenFindsDuplicateThenWritesAndScopesNamesToSchema`; `ProfileHttpSliceTest` (409 `PROFILE_ALREADY_EXISTS`/`NAME_TAKEN`, abweichende Schreibweise); `ProfileRepositoryIT.enforcesSchemaNameAndReferenceConstraints`, `…concurrentSameNameCreatesExactlyOneProfile`; `ProfileCreatePage.test › behält die Eingabe bei Duplikatfehler`; Rauchtest: „US-3.1 Doppelter Name“ | ✖ offen |
-| AC1, AC2 | T2, T1 (Frontend) | `ProfileHttpSliceTest.requiresManagerHidesForeignClientAndChecksPermissionBeforeBody`; `ClientOverviewPage.test › zeigt Prüfprofile nur Managern`; `ProfilesPage.test › zeigt Ladenfehler mit Wiederholen und 404-Rückweg` | ✖ offen |
-| AC3, AC4 | T1, T1 (Frontend), T4 | `ProfileServiceTest.listsProfilesUsingGermanCaseInsensitiveOrderWithoutIds`; `ProfilesPage.test › zeigt Laden, leeren Zustand und Aktion`, `… zeigt Tabelle und Singular-/Pluralzählung ohne IDs`; Rauchtest: „US-3.1 Leerzustand“ | ✖ offen |
-| AC5, AC7, AC10 | T1 (Frontend), T4 | `ProfileCreatePage.test › zeigt Feldhilfe mit Schemahinweis ohne Schemafeld`, `… fragt bei Eingabe vor dem Verwerfen nach`; `ProfilesPage.test › markiert und fokussiert neu angelegte Prüfprofile …`; Rauchtest: „US-3.1 Prüfprofil anlegen“, „US-3.1 Abbrechen“ | ✖ offen |
-| AC6 | T1, T2 | `ProfileServiceTest.createsProfileInSchemaOfClientWithoutSchemaInput`; `ProfileHttpSliceTest` (Antwort ohne `id` und Schema-Kennung; Profil erscheint nicht bei Mandant B) | ✖ offen |
-| AC8 | T1, T2, T1 (Frontend) | `ProfileServiceTest.validatesNameCodes`; `ProfileHttpSliceTest` (422-Form je Code); `ProfileCreatePage.test › zeigt Pflichtfehler mit Fokus`; Rauchtest: „US-3.1 leerer Name“ | ✖ offen |
-| AC9 | T1, T3 | `ProfileServiceTest.validatesThenFindsDuplicateThenWritesAndScopesNamesToSchema` (Name je Schema, nicht je Namensraum anderer Objekte); `ProfileRepositoryIT.enforcesSchemaNameAndReferenceConstraints` (gleicher Name in anderem Mandanten, Mandantenfilter der Lese-SQL) | ✖ offen |
-| AC11 | T1 (Frontend), T4 | `ClientOverviewPage.test › listet Bereiche mit eindeutigen Namen`; Rauchtest: „US-3.1 Bereich Prüfprofile“ | ✖ offen |
-| AC12 | T3 | `ProfileRepositoryIT` (3 Methoden: Constraints einzeln, Wettlauf zwei Threads, Stempel/`version`/Mandantenfilter); `MigrationRulesTest` | ✖ offen |
-| AC13 | T1 (Frontend), T4 | `ProfilesPage.test › bricht lange Namen um`; Rauchtest: „US-3.1 Prüfprofile bei 320 px“ | ✖ offen |
+| S-DOPPELTER-NAME | T1, T2, T3, T1 (Frontend), T4 | `CheckProfileServiceTest.validatesThenFindsDuplicateThenCreatesWithinClientWithActor`; `CheckProfileHttpSliceTest` (409 `PROFILE_ALREADY_EXISTS`/`NAME_TAKEN`, abweichende Schreibweise); `CheckProfileRepositoryIT.concurrentSameNameCreatesExactlyOneProfile`, `…listAndLookupAreClientScopedAndStampedFromTheSchema`; `ProfileCreatePage.test › behält die Eingabe bei Duplikatfehler`; Rauchtest: „US-3.1 Doppelter Name“ | geprüft |
+| AC1, AC2 | T2, T1 (Frontend) | `CheckProfileHttpSliceTest.accessIsCheckedBeforeProfileLookupAndForeignClientIsHidden`; `ClientOverviewPage.test › zeigt Prüfprofile nur Managern`; `ProfilesPage.test › zeigt Ladenfehler mit Wiederholen und 404-Rückweg` | geprüft |
+| AC3, AC4 | T1, T1 (Frontend), T4 | `CheckProfileServiceTest.listsUsingGermanOrderAndReturnsOnlyNameAndVersion`; `ProfilesPage.test › zeigt Laden, leeren Zustand und Aktion`, `… zeigt Tabelle und Singular-/Pluralzählung ohne IDs`; Rauchtest: „US-3.1 Leerzustand“ | geprüft |
+| AC5, AC7, AC10 | T1 (Frontend), T4 | `ProfileCreatePage.test › zeigt Feldhilfe mit Schemahinweis ohne Schemafeld`, `… fragt bei Eingabe vor dem Verwerfen nach`; `ProfilesPage.test › markiert und fokussiert neu angelegte Prüfprofile …`; Rauchtest: „US-3.1 Prüfprofil anlegen“, „US-3.1 Abbrechen“ | geprüft |
+| AC6 | T1, T2 | `CheckProfileServiceTest.validatesThenFindsDuplicateThenCreatesWithinClientWithActor`; `CheckProfileHttpSliceTest` (Antwort ohne `id` und Schema-Kennung; Profil erscheint nicht bei Mandant B) | geprüft |
+| AC8 | T1, T2, T1 (Frontend) | `CheckProfileServiceTest.validatesNameCodesBeforeRepositoryAccess`; `CheckProfileHttpSliceTest.createsValidatesMapsDuplicateAndEncodesLocation` (422-Form je Code); `ProfileCreatePage.test › zeigt Pflichtfehler mit Fokus`; Rauchtest: „US-3.1 leerer Name“ | geprüft |
+| AC9 | T1, T3 | `CheckProfileServiceTest.validatesThenFindsDuplicateThenCreatesWithinClientWithActor` (Name je Schema, nicht je Namensraum anderer Objekte); `CheckProfileRepositoryIT.listAndLookupAreClientScopedAndStampedFromTheSchema` (gleicher Name in anderem Mandanten, Mandantenfilter der Lese-SQL) | geprüft |
+| AC11 | T1 (Frontend), T4 | `ClientOverviewPage.test › listet Bereiche mit eindeutigen Namen`; Rauchtest: „US-3.1 Bereich Prüfprofile“ | geprüft |
+| AC12 | T3 | `CheckProfileRepositoryIT` (`concurrentSameNameCreatesExactlyOneProfile`, `listAndLookupAreClientScopedAndStampedFromTheSchema`: Constraints, zusammengesetzter Schlüssel/FK, Wettlauf, Stempel/`version`/Mandantenfilter); `MigrationRulesTest` | geprüft |
+| AC13 | T1 (Frontend), T4 | `ProfilesPage.test › bricht lange Namen um`; Rauchtest: „US-3.1 Prüfprofile bei 320 px“ | geprüft |
 
 ## Annahmen und offene Fragen
 
@@ -72,16 +72,16 @@ Ebenen nach `AGENTS.md`. Größe `groß`: B1 (Persistenz, Migration), B2 (Dienst
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 23:28 | Aus Story-Schnitt E3 und Fachrecherche (alle Empfehlungen F-E3-1 bis F-E3-13 übernommen) |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-08 23:41 | Auftrag B1 (Persistenz); B2 23:50, Frontend (nach zwei Abbrüchen) 00:35 bis 00:52, Review-Nachbesserung bis 00:59 |
+| Done (**Commit**) | siehe `git log` | Backend 352 Tests, ITs 3/3, Frontend 522 Tests; Volllauf Rauchtest 143/143 mit neuem Abzug (Flyway 11); Review: 0 kritisch, 1 hoch (Rechteprüfung list/create ohne Test), 2 mittel, alle behoben |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | Beginn 23:41, Commit siehe `git log` (rund 1,5 Stunden; zwei abgebrochene Frontend-Aufträge: ein Dauerprozess `npm run sandbox` im Vordergrund blockierte den Auftrag, Abbruch wegen fehlender Rückmeldung) |
+| Zeilen der Story-Datei | ca. 90 |
 | Eigene AC | 13 |
 | Standardkriterien (Kennungen unter „Gilt“) | 10 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
+| Agentenübergaben | 6 Aufträge (B1, B2, Review, Review-Nachbesserung, Frontend in zwei Versuchen) |
+| Im Browser gefundene Mängel | 0 Anwendungsmängel. Gegenproben: Mandantenfilter im `INSERT … SELECT` (Orchestrator) rot an `expected: <1> but was: <0>`; Review-Gegenprobe `forManager` → `forMember` rot an `expected: <403> but was: <200>`. Laufzahlen: B1 Maven 9 (Grenze 5), B2 4, Nachbesserung 5, Frontend npm 5 (Grenze 4), Teilläufe 2, `-Build`-Wiederherstellung 1; Orchestrator: Backend 352 Tests, ITs 3/3, Frontend 522 Tests, Volllauf 143/143 |

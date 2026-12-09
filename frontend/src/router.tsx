@@ -30,6 +30,8 @@ import { UnitsUnderTestPage } from './features/units-under-test/UnitsUnderTestPa
 import { UnitUnderTestCreatePage } from './features/units-under-test/UnitUnderTestCreatePage';
 import { UnitUnderTestRenamePage } from './features/units-under-test/UnitUnderTestRenamePage';
 import { UnitUnderTestDetailPage } from './features/units-under-test/UnitUnderTestDetailPage';
+import { ProfilesPage } from './features/profiles/ProfilesPage';
+import { ProfileCreatePage } from './features/profiles/ProfileCreatePage';
 
 function AuthenticatedLayout() {
   return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
@@ -95,6 +97,8 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
         { path: 'my-clients/:client/units-under-test/:unit', element: <UnitUnderTestDetailPage /> },
         { path: 'my-clients/:client/units-under-test/:unit/rename', element: <UnitUnderTestRenamePage /> },
         { path: 'my-clients/:client/categories/:category/rename', element: <CategoryRenamePage /> },
+        { path: 'my-clients/:client/profiles', element: <ProfilesPage /> },
+        { path: 'my-clients/:client/profiles/new', element: <ProfileCreatePage /> },
       ],
     },
   ];

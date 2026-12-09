@@ -1,0 +1,151 @@
+package de.oopexpert.checkit.adapters.inbound.http;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import de.oopexpert.checkit.domain.ClientName;
+import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.support.SliceHttpClient;
+import de.oopexpert.checkit.support.TestApplication;
+import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("server")
+class CheckProfileHttpSliceTest {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static TestApplication app;
+    private static String base;
+
+    @BeforeAll static void start() { app = TestApplication.slice(); }
+    @AfterAll static void stop() { app.close(); }
+
+    @BeforeEach void reset() {
+        app.clientRepository().reset();
+        app.clientRepository().create("Klinik & Nord", ClientName.lookupKey("Klinik & Nord"), "security_admin");
+        base = "/api/clients/Klinik%20%26%20Nord/profiles";
+        app.checkProfileRepository().reset();
+        app.fakeClientAccess().reset();
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        app.clientAssignment().setUsernames(List.of("manager", "inspector", "security_admin"));
+        app.clientAssignment().setAdministrators(Set.of("security_admin"));
+    }
+
+    @Test void accessIsCheckedBeforeProfileLookupAndForeignClientIsHidden() {
+        app.checkProfileRepository().create(1, "Existing", "manager");
+        app.checkProfileRepository().resetCalls();
+        var anonymous = new SliceHttpClient(app.httpPort());
+        assertEquals(401, anonymous.get(base).statusCode());
+        var administrator = login("security_admin");
+        assertProblem(administrator.get(base), 403, "FORBIDDEN");
+        assertProblem(administrator.post(base, "not-json"), 403, "FORBIDDEN");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        var inspector = login("inspector");
+        assertProblem(inspector.get(base), 403, "FORBIDDEN");
+        assertProblem(inspector.post(base, "not-json"), 403, "FORBIDDEN");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+
+        var passwordChangeRequired = login("password-change-required-admin");
+        assertProblem(passwordChangeRequired.get(base), 403, "PASSWORD_CHANGE_REQUIRED");
+        assertProblem(passwordChangeRequired.post(base, "not-json"), 403, "PASSWORD_CHANGE_REQUIRED");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        var manager = login("manager");
+        assertProblem(manager.get(base), 404, "CLIENT_NOT_FOUND");
+        assertProblem(manager.post(base, "not-json"), 404, "CLIENT_NOT_FOUND");
+        String missingClient = base.replace("Klinik%20%26%20Nord", "Missing");
+        assertProblem(manager.get(missingClient), 404, "CLIENT_NOT_FOUND");
+        assertProblem(manager.post(missingClient, "not-json"), 404, "CLIENT_NOT_FOUND");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        JsonNode existingProfiles = json(login("manager").get(base).body());
+        assertEquals(List.of("Existing"), List.of(existingProfiles.path("profiles").get(0).path("name").asText()));
+    }
+
+    @Test void createRequiresValidCsrfToken() {
+        var manager = login("manager");
+        assertProblem(manager.postWithoutCsrf(base, "{\"name\":\"No CSRF\"}"), 403, "CSRF_INVALID");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+    }
+
+    @Test void createsValidatesMapsDuplicateAndEncodesLocation() {
+        var manager = login("manager");
+        for (var invalid : List.of(new Invalid("", "NAME_REQUIRED"), new Invalid("x".repeat(101), "NAME_TOO_LONG"),
+                new Invalid("bad/name", "NAME_INVALID"), new Invalid("new", "NAME_RESERVED"))) {
+            assertFieldProblem(manager.post(base, "{\"name\":" + quote(invalid.name()) + "}"), 422, "VALIDATION_FAILED", invalid.code());
+        }
+        var created = manager.post(base, "{\"name\":\" Büro & Küche \"}");
+        assertEquals(201, created.statusCode(), created.body());
+        assertEquals("/api/clients/Klinik%20%26%20Nord/profiles/B%C3%BCro%20%26%20K%C3%BCche",
+                created.headers().firstValue("Location").orElseThrow());
+        JsonNode body = json(created.body());
+        assertEquals(Set.of("name", "version"), fieldNames(body));
+        assertEquals("Büro & Küche", body.path("name").asText());
+        assertEquals(0, body.path("version").asLong());
+        assertFalse(created.body().contains("\"id\""));
+
+        var duplicate = manager.post(base, "{\"name\":\"BÜRO & KÜCHE\"}");
+        assertFieldProblem(duplicate, 409, "PROFILE_ALREADY_EXISTS", "NAME_TAKEN");
+        assertEquals("manager", app.checkProfileRepository().lastActor());
+    }
+
+    @Test void listsProfilesInGermanOrderAndGetsProfileWithClientName() {
+        app.checkProfileRepository().create(1, "Zebra", "manager");
+        app.checkProfileRepository().create(1, "Ähre", "manager");
+        app.checkProfileRepository().create(1, "Apfel", "manager");
+        app.checkProfileRepository().create(1, "Büro & Küche", "manager");
+        var manager = login("manager");
+        JsonNode list = json(manager.get(base).body());
+        assertEquals("Klinik & Nord", list.path("client").path("name").asText());
+        assertEquals(List.of("Ähre", "Apfel", "Büro & Küche", "Zebra"), List.of(
+                list.path("profiles").get(0).path("name").asText(), list.path("profiles").get(1).path("name").asText(),
+                list.path("profiles").get(2).path("name").asText(), list.path("profiles").get(3).path("name").asText()));
+        for (JsonNode profile : list.path("profiles")) {
+            assertEquals(Set.of("name", "version"), fieldNames(profile));
+        }
+        assertEquals(200, manager.get(base + "/%C3%84hre").statusCode());
+        assertFalse(manager.get(base + "/%C3%84hre").body().contains("\"id\""));
+        JsonNode detail = json(manager.get(base + "/B%C3%BCro%20%26%20K%C3%BCche").body());
+        assertEquals(Set.of("name", "version", "client"), fieldNames(detail));
+        assertEquals("Klinik & Nord", detail.path("client").path("name").asText());
+        assertProblem(manager.get(base + "/Missing"), 404, "PROFILE_NOT_FOUND");
+    }
+
+    private static SliceHttpClient login(String username) {
+        SliceHttpClient client = new SliceHttpClient(app.httpPort());
+        assertEquals(200, client.login(username).statusCode());
+        return client;
+    }
+    private static void assertProblem(HttpResponse<String> response, int status, String code) {
+        assertEquals(status, response.statusCode(), response.body());
+        assertTrue(response.body().contains("\"code\":\"" + code + "\""), response.body());
+    }
+    private static void assertFieldProblem(HttpResponse<String> response, int status, String code, String fieldCode) {
+        assertProblem(response, status, code);
+        assertTrue(response.body().contains("\"field\":\"name\"")
+                && response.body().contains("\"code\":\"" + fieldCode + "\""), response.body());
+    }
+    private static JsonNode json(String body) {
+        try { return JSON.readTree(body); } catch (Exception failure) { throw new AssertionError(failure); }
+    }
+    private static Set<String> fieldNames(JsonNode node) {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        node.fieldNames().forEachRemaining(names::add);
+        return names;
+    }
+    private static String quote(String value) { return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
+    private record Invalid(String name, String code) { }
+}

@@ -48,12 +48,14 @@ const apiMessageKeys: Record<string, string> = {
   CATEGORY_ALREADY_EXISTS: 'categories.errors.nameTaken',
   CHECK_ELEMENT_TYPE_ALREADY_EXISTS: 'checkElementTypes.errors.nameTaken',
   UNIT_UNDER_TEST_ALREADY_EXISTS: 'unitsUnderTest.errors.nameTaken',
+  PROFILE_ALREADY_EXISTS: 'profiles.errors.nameTaken',
   CLIENT_NOT_FOUND: 'clients.notFound',
   CATEGORY_NOT_FOUND: 'categories.notFound',
   CATEGORY_TYPE_NOT_FOUND: 'categories.types.assignmentNotFound',
   CATEGORY_TYPE_ALREADY_EXISTS: 'categories.types.errors.generic',
   CHECK_ELEMENT_TYPE_NOT_FOUND: 'checkElementTypes.notFound',
   UNIT_UNDER_TEST_NOT_FOUND: 'unitsUnderTest.notFound',
+  PROFILE_NOT_FOUND: 'profiles.notFound',
   CHECK_ELEMENT_NOT_FOUND: 'unitsUnderTest.checkElements.notFound',
   VERSION_CONFLICT: 'clients.versionConflict',
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
@@ -83,6 +85,7 @@ const fieldMessageKeys: Record<string, string> = {
   NAME_INVALID: 'clients.errors.nameInvalid',
   NAME_RESERVED: 'clients.errors.nameReserved',
   NAME_TAKEN: 'clients.errors.nameTaken',
+  PROFILE_NOT_FOUND: 'profiles.notFound',
   UNIT_TOO_LONG: 'checkElementTypes.errors.unitTooLong',
 };
 

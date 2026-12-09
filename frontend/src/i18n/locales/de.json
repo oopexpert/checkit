@@ -361,6 +361,39 @@
       "nameInvalid": "Der Name darf weder / noch \\ noch Steuerzeichen enthalten."
     }
   },
+  "profiles": {
+    "areaTitle": "Prüfprofile",
+    "documentTitle": "Prüfprofile von {{client}} – CheckIt",
+    "createDocumentTitle": "Prüfprofil anlegen – {{client}} – CheckIt",
+    "heading": "Prüfprofile",
+    "createHeading": "Prüfprofil anlegen",
+    "create": "Prüfprofil anlegen",
+    "cancel": "Abbrechen",
+    "name": "Name",
+    "nameHint": "Höchstens 100 Zeichen, ohne „/“ und „\\“. Groß- und Kleinschreibung unterscheidet Prüfprofile nicht.",
+    "schemaHint": "Das Prüfprofil gehört zum Prüfschema von ‚{{client}}‘ und lässt sich später nicht einem anderen Prüfschema zuordnen.",
+    "tableRegion": "Prüfprofiltabelle",
+    "loading": "Prüfprofile werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Noch keine Prüfprofile.",
+    "emptyHint": "Legen Sie das erste Prüfprofil über „Prüfprofil anlegen“ an.",
+    "count_one": "{{count}} Prüfprofil",
+    "count_other": "{{count}} Prüfprofile",
+    "newlyCreated": "Neu angelegt",
+    "pending": "Prüfprofil wird angelegt…",
+    "back": "Zur Mandantenübersicht",
+    "notFound": "Dieses Prüfprofil existiert nicht mehr.",
+    "discardTitle": "Eingaben verwerfen?",
+    "discardDescription": "Die Angaben für das neue Prüfprofil gehen verloren.",
+    "errors": {
+      "nameRequired": "Namen eingeben.",
+      "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",
+      "nameTaken": "Dieser Name ist bereits vergeben.",
+      "nameInvalid": "Der Name darf weder / noch \\ noch Steuerzeichen enthalten.",
+      "nameReserved": "Dieser Name ist reserviert. Bitte wählen Sie einen anderen Namen.",
+      "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angaben und versuchen Sie es erneut."
+    }
+  },
   "checkElementTypes": {
     "areaTitle": "Prüfmerkmaltypen",
     "documentTitle": "Prüfmerkmaltypen von {{client}} – CheckIt",

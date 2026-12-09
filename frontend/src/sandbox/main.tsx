@@ -9,8 +9,9 @@ import '../styles/base.css';
 import './sandbox.css';
 import { registry, type SandboxEntry, type Scenario, type SandboxControl } from './registry';
 import { FakeCategoryBackend } from './fakeCategoryBackend';
+import { FakeProfileBackend } from './fakeProfileBackend';
 
-type SandboxState = { entry: SandboxEntry; current: Scenario; backend: FakeCategoryBackend; marker?: string; delay: number; dirty: boolean; setDirty(value: boolean): void; setMarker(value: string | undefined): void; setLogs(value: (old: string[]) => string[]): void; openDiscard(): void; discardOpen: boolean; closeDiscard(): void; confirmDiscard(): void; setDiscardConfirm(callback: () => void): void };
+type SandboxState = { entry: SandboxEntry; current: Scenario; backend: FakeCategoryBackend; profileBackend: FakeProfileBackend; marker?: string; delay: number; dirty: boolean; setDirty(value: boolean): void; setMarker(value: string | undefined): void; setLogs(value: (old: string[]) => string[]): void; openDiscard(): void; discardOpen: boolean; closeDiscard(): void; confirmDiscard(): void; setDiscardConfirm(callback: () => void): void };
 
 function App() {
   const { t } = useTranslation();
@@ -34,12 +35,19 @@ function App() {
       useLeaveGuard: () => ({ state: 'unblocked', reset: () => undefined, proceed: () => undefined, location: undefined }), openDiscard: () => undefined, cancelDiscard: () => undefined });
     return instance;
   }, [scenarioId, epoch]);
-  routeState.current = { entry, current, backend, marker, delay, dirty, setDirty, setMarker, setLogs,
+  const profileBackend = useMemo(() => {
+    const instance = new FakeProfileBackend();
+    current.setup({ backend, profileBackend: instance, log: () => undefined, go: () => undefined, client: 'Demo', clearMarker: () => undefined,
+      useLeaveGuard: () => ({ state: 'unblocked' }), openDiscard: () => undefined, cancelDiscard: () => undefined });
+    return instance;
+  }, [scenarioId, epoch, backend]);
+  routeState.current = { entry, current, backend, profileBackend, marker, delay, dirty, setDirty, setMarker, setLogs,
     openDiscard: () => setDiscardOpen(true), discardOpen, closeDiscard: () => setDiscardOpen(false), confirmDiscard: () => { setDiscardOpen(false); setDirty(false); }, setDiscardConfirm };
   const router = useMemo(() => createMemoryRouter([{ path: '*', element: <SandboxRoute state={routeState} /> }],
   { initialEntries: [sandboxPath(entry.id)] }), []);
   routerRef.current = router;
   useEffect(() => { backend.delayMs = delay; }, [backend, delay]);
+  useEffect(() => { profileBackend.delayMs = delay; }, [profileBackend, delay]);
   return <div className="sandbox-layout">
        <nav aria-label={t('sandbox.title')}><h1>{t('sandbox.title')}</h1>{registry.map((item) => <button key={item.id} type="button" onClick={() => { setEntryId(item.id); setScenarioId(item.scenarios[0].id); routerRef.current?.navigate(sandboxPath(item.id)); }}>{item.title}</button>)}</nav>
     <main><div className="sandbox-controls"><label>{t('sandbox.scenario')} <select value={scenarioKey} onChange={(e) => setScenarioId(e.target.value)}>{entry.scenarios.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
@@ -54,6 +62,8 @@ function App() {
 
 function sandboxPath(entryId: string): string {
   if (entryId === 'category-create') return '/my-clients/Demo/categories/new';
+  if (entryId === 'profiles') return '/my-clients/Demo/profiles';
+  if (entryId === 'profile-create') return '/my-clients/Demo/profiles/new';
   if (entryId === 'category-rename') return '/my-clients/Demo/categories/B%C3%BCro/rename';
   if (entryId === 'check-element-type-create') return '/my-clients/Demo/check-element-types/new';
   if (entryId === 'check-element-type-edit') return '/my-clients/Demo/check-element-types/Fenster/edit';
@@ -66,12 +76,12 @@ function sandboxPath(entryId: string): string {
 
 function SandboxRoute({ state }: { state: MutableRefObject<SandboxState> }) {
   const navigate = useNavigate();
-  const { current: scenario, backend, marker, delay, setDirty, setMarker, setLogs, openDiscard, discardOpen, closeDiscard, confirmDiscard, setDiscardConfirm } = state.current;
+  const { current: scenario, backend, profileBackend, marker, delay, setDirty, setMarker, setLogs, openDiscard, discardOpen, closeDiscard, confirmDiscard, setDiscardConfirm } = state.current;
   backend.delayMs = delay;
-  const control: SandboxControl = { backend, client: 'Demo', initialMarker: marker, log: (text: string) => setLogs((old) => [text, ...old].slice(0, 30)), clearMarker: () => setMarker(undefined),
+  const control: SandboxControl = { backend, profileBackend, client: 'Demo', initialMarker: marker, log: (text: string) => setLogs((old) => [text, ...old].slice(0, 30)), clearMarker: () => setMarker(undefined),
     go: (path: string, nextState?: unknown) => { navigate(path, { state: nextState }); const name = (nextState as { newlyCreated?: string } | undefined)?.newlyCreated; if (name) setMarker(name); },
-    useLeaveGuard: (isDirty) => ({ state: isDirty && discardOpen ? 'blocked' : 'unblocked', reset: closeDiscard, proceed: () => { confirmDiscard(); navigate(`/my-clients/Demo/categories`); } }),
-     openDiscard: () => { setDiscardConfirm(() => () => { confirmDiscard(); navigate(`/my-clients/Demo/categories`); }); openDiscard(); }, cancelDiscard: closeDiscard };
+      useLeaveGuard: (isDirty) => ({ state: isDirty && discardOpen ? 'blocked' : 'unblocked', reset: closeDiscard, proceed: () => { confirmDiscard(); navigate(state.current.entry.id.startsWith('profile') ? `/my-clients/Demo/profiles` : `/my-clients/Demo/categories`); } }),
+     openDiscard: () => { setDiscardConfirm(() => () => { confirmDiscard(); navigate(state.current.entry.id.startsWith('profile') ? `/my-clients/Demo/profiles` : `/my-clients/Demo/categories`); }); openDiscard(); }, cancelDiscard: closeDiscard };
   return <div onChange={(event) => { if ((event.target as HTMLElement).tagName === 'INPUT') setDirty(true); }}>{state.current.entry.render(scenario, control)}</div>;
 }
 

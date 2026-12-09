@@ -18,8 +18,11 @@ import { DeleteEntityAction } from '../components/DeleteEntityAction';
 import { ClientRename, clientCountConflictIntro, type ClientRenameDeps } from '../features/clients/ClientRenamePage';
 import type { ClientDetail } from '../api/clients';
 import { AccountMenu } from '../components/AccountMenu';
+import { Profiles, type ProfilesDeps } from '../features/profiles/ProfilesPage';
+import { ProfileCreate, type ProfileCreateDeps } from '../features/profiles/ProfileCreatePage';
+import { FakeProfileBackend } from './fakeProfileBackend';
 
-export interface SandboxControl { backend: FakeCategoryBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
+export interface SandboxControl { backend: FakeCategoryBackend; profileBackend?: FakeProfileBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
 export interface SandboxEntry { id: string; title: string; scenarios: Scenario[]; render(scenario: Scenario, control: SandboxControl): ReactNode }
 
@@ -65,6 +68,15 @@ export const categoryScenarios = [
   scenario('forbidden', 'Rolle Prüfer'), scenario('not-found', 'Mandant nicht gefunden'),
   scenario('duplicate', 'Duplikat beim Anlegen', ({ backend }) => backend.replace(['Büro'])),
   scenario('create-error', '503 beim Anlegen', ({ backend }) => backend.setFailures({ create: 503 })),
+];
+export const profileScenarios = [
+  scenario('empty', 'Leer'),
+  scenario('three', '3 Einträge', ({ profileBackend }) => profileBackend?.replace(['Küche', 'Büro', 'Sanitär'])),
+  scenario('many', '200 Einträge', ({ profileBackend }) => profileBackend?.replace(Array.from({ length: 200 }, (_, index) => `Prüfprofil ${String(index + 1).padStart(3, '0')}`))),
+  scenario('duplicate', 'Konflikt NAME_TAKEN', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.setDuplicateOnCreate(true); }),
+  scenario('not-found', '404', ({ profileBackend }) => profileBackend?.setFailures({ list: 404 })),
+  scenario('server-error', '503', ({ profileBackend }) => profileBackend?.setFailures({ list: 503 })),
+  scenario('slow', 'Wartezustand', ({ profileBackend }) => { if (profileBackend) profileBackend.delayMs = 1200; }),
 ];
 
 export const categoryRenameScenarios = [
@@ -232,6 +244,19 @@ function membership(s: Scenario): CategoryCreateDeps['membership'] {
 }
 
 export const registry: SandboxEntry[] = [
+  { id: 'profiles', title: 'Prüfprofile', scenarios: profileScenarios, render: (_s, control) => {
+    const backend = control.profileBackend ?? fallbackProfileBackend;
+    const deps: ProfilesDeps = { client: control.client, canonicalClient: control.client, membership: membership(_s),
+      load: (client) => backend.list(client), initialMarker: control.initialMarker, clearMarker: control.clearMarker };
+    return <Profiles deps={deps} />;
+  } },
+  { id: 'profile-create', title: 'Prüfprofil anlegen', scenarios: profileScenarios, render: (_s, control) => {
+    const backend = control.profileBackend ?? fallbackProfileBackend;
+    const deps: ProfileCreateDeps = { client: control.client, canonicalClient: control.client, membership: membership(_s),
+      create: (client, name) => backend.create(client, name), onCreated: (name) => control.go(`/my-clients/${encodeURIComponent(control.client)}/profiles`, { newlyCreated: name }),
+      onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
+    return <ProfileCreate deps={deps} />;
+  } },
   { id: 'account-menu', title: 'Kontomenü', scenarios: accountMenuScenarios, render: (s, control) => <AccountMenuSandbox scenario={s} control={control} /> },
   { id: 'delete-entity-action', title: 'Löschaktion', scenarios: deleteEntityScenarios, render: (s, control) => <DeleteEntitySandbox scenario={s} control={control} /> },
   { id: 'client-rename-delete', title: 'Mandant löschen', scenarios: clientRenameDeleteScenarios, render: (s, control) => <ClientRenameSandbox scenario={s} control={control} /> },
@@ -348,3 +373,5 @@ export const registry: SandboxEntry[] = [
     return <UnitUnderTestDetail deps={deps} />;
   } },
 ];
+
+const fallbackProfileBackend = new FakeProfileBackend();

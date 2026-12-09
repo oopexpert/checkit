@@ -23,7 +23,10 @@ describe('ClientOverviewPage', () => {
     expect(screen.getByText('Manager')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Prüfer' })).toHaveAttribute('href', '/my-clients/%C3%84hre/inspectors');
     expect(screen.getByRole('link', { name: 'Kategorien' })).toHaveAttribute('href', '/my-clients/%C3%84hre/categories');
+    expect(screen.getByRole('link', { name: 'Prüfmerkmaltypen' })).toHaveAttribute('href', '/my-clients/%C3%84hre/check-element-types');
     expect(screen.getByRole('link', { name: 'Prüfobjekte' })).toHaveAttribute('href', '/my-clients/%C3%84hre/units-under-test');
+    expect(screen.getByRole('link', { name: 'Prüfprofile' })).toHaveAttribute('href', '/my-clients/%C3%84hre/profiles');
+    expect(screen.queryByRole('link', { name: 'Prüfprofile' })).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Meine Mandanten' })).toHaveAttribute('href', '/my-clients');
     expect(await runAxe(document.body)).toEqual([]);
@@ -31,8 +34,9 @@ describe('ClientOverviewPage', () => {
 
   it('filtert Registryeinträge nach Rolle', () => {
     expect(areasForRole(clientAreas, 'MANAGER')).toEqual(clientAreas);
-    expect(areasForRole(clientAreas, 'MANAGER').map(({ titleKey }) => titleKey)).toEqual(['inspectors.areaTitle', 'categories.areaTitle', 'checkElementTypes.areaTitle', 'unitsUnderTest.areaTitle']);
+    expect(areasForRole(clientAreas, 'MANAGER').map(({ titleKey }) => titleKey)).toEqual(['inspectors.areaTitle', 'categories.areaTitle', 'checkElementTypes.areaTitle', 'unitsUnderTest.areaTitle', 'profiles.areaTitle']);
     expect(areasForRole(clientAreas, 'INSPECTOR')).toEqual([]);
+    expect(areasForRole(clientAreas, 'INSPECTOR').some(({ titleKey }) => titleKey === 'profiles.areaTitle')).toBe(false);
   });
 
   it('zeigt den Prüferhinweis und stellt bei 404 den Rückweg bereit', async () => {
@@ -40,6 +44,7 @@ describe('ClientOverviewPage', () => {
       .mockResolvedValue(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CLIENT_NOT_FOUND', requestId: 'req' }), { status: 404 })));
     const view = renderPage();
     expect(await screen.findByText('Für Prüfer gibt es hier noch keine Bereiche.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Prüfprofile' })).not.toBeInTheDocument();
     view.unmount();
     renderWithI18n(<main><MemoryRouter initialEntries={['/my-clients/Acme']}><Routes><Route path="/my-clients/:client" element={<ClientOverviewPage />} /></Routes></MemoryRouter></main>);
     expect(await screen.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' })).toBeInTheDocument();

@@ -1,0 +1,16 @@
+package de.oopexpert.checkit;
+
+import de.oopexpert.checkit.domain.CheckProfile;
+import de.oopexpert.checkit.domain.CheckProfileName;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.util.List;
+import java.util.Optional;
+
+@Injectable(profiles = "port")
+public class CheckProfileRepositoryPort {
+    public CheckProfileRepositoryPort() { }
+
+    public List<CheckProfile> findAllByClient(long clientId) { throw new UnsupportedOperationException(); }
+    public Optional<CheckProfile> findByNameKey(long clientId, String nameKey) { throw new UnsupportedOperationException(); }
+    public CheckProfile create(long clientId, CheckProfileName name, String actor) { throw new UnsupportedOperationException(); }
+}

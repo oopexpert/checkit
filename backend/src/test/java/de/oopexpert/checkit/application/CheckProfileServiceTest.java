@@ -1,0 +1,131 @@
+package de.oopexpert.checkit.application;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import de.oopexpert.checkit.AuthenticationPort;
+import de.oopexpert.checkit.CheckProfileRepositoryPort;
+import de.oopexpert.checkit.domain.AuthenticatedUser;
+import de.oopexpert.checkit.domain.CheckProfile;
+import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
+import de.oopexpert.checkit.domain.CheckProfileName;
+import de.oopexpert.checkit.domain.ClientRef;
+import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.FieldConflictException;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ValidationException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+
+class CheckProfileServiceTest {
+    private static final ClientRef FIRST = new ClientRef(1, "Klinik Nord", ClientRole.MANAGER);
+    private static final ClientRef SECOND = new ClientRef(2, "Büro", ClientRole.MANAGER);
+    private final Map<Long, List<CheckProfile>> saved = new HashMap<>();
+    private final List<String> calls = new ArrayList<>();
+
+    @Test void validatesThenFindsDuplicateThenCreatesWithinClientWithActor() {
+        var service = service();
+        service.create(FIRST, " Standard ");
+        assertEquals(List.of("findByNameKey:1:standard", "create:1:manager"), calls);
+        calls.clear();
+        assertEquals(List.of(), service.list(SECOND));
+        assertEquals(List.of("findAllByClient:2"), calls);
+        calls.clear();
+        var duplicate = assertThrows(FieldConflictException.class, () -> service.create(FIRST, "STANDARD"));
+        assertEquals("PROFILE_ALREADY_EXISTS", duplicate.code());
+        assertEquals("NAME_TAKEN", duplicate.fieldErrors().getFirst().code());
+        assertEquals(List.of("findByNameKey:1:standard"), calls);
+        calls.clear();
+        service.create(SECOND, "Standard");
+        assertEquals(List.of("findByNameKey:2:standard", "create:2:manager"), calls);
+    }
+
+    @Test void validatesNameCodesBeforeRepositoryAccess() {
+        var service = service();
+        assertNameCode(service, "  ", "NAME_REQUIRED");
+        assertNameCode(service, "x".repeat(101), "NAME_TOO_LONG");
+        assertNameCode(service, "Bad/Name", "NAME_INVALID");
+        assertNameCode(service, "new", "NAME_RESERVED");
+        assertEquals(List.of(), calls);
+    }
+
+    @Test void listsUsingGermanOrderAndReturnsOnlyNameAndVersion() {
+        saved.put(1L, new ArrayList<>(List.of(profile(1, "Zebra"), profile(2, "Ähre"),
+                profile(3, "apfel"), profile(4, "Apfel"))));
+        var result = service().list(FIRST);
+        assertEquals(List.of("Ähre", "apfel", "Apfel", "Zebra"), result.stream()
+                .map(CheckProfileService.CheckProfileView::name).toList());
+        assertEquals(List.of(0L, 0L, 0L, 0L), result.stream().map(CheckProfileService.CheckProfileView::version).toList());
+        assertEquals(List.of("name", "version"), java.util.Arrays.stream(
+                result.getFirst().getClass().getRecordComponents()).map(java.lang.reflect.RecordComponent::getName).toList());
+    }
+
+    @Test void getsByTolerantLookupAndReportsMissingProfile() {
+        saved.put(1L, new ArrayList<>(List.of(profile(1, "Büro & Küche"))));
+        var service = service();
+        var found = service.get(FIRST, "BÜRO & KÜCHE");
+        assertEquals("Büro & Küche", found.name());
+        assertEquals("Klinik Nord", found.clientName());
+        assertEquals("PROFILE_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.get(FIRST, "not here")).code());
+        assertEquals(List.of("findByNameKey:1:büro & küche", "findByNameKey:1:not here"), calls);
+    }
+
+    @Test void repositoryUniqueRaceUsesSameConflict() {
+        AtomicInteger createAttempts = new AtomicInteger();
+        CheckProfileRepositoryPort repository = new CheckProfileRepositoryPort() {
+            @Override public Optional<CheckProfile> findByNameKey(long clientId, String key) { return Optional.empty(); }
+            @Override public CheckProfile create(long clientId, CheckProfileName name, String actor) {
+                createAttempts.incrementAndGet();
+                throw new CheckProfileAlreadyExistsException();
+            }
+        };
+        var service = service(repository);
+        var conflict = assertThrows(FieldConflictException.class, () -> service.create(FIRST, "Name"));
+        assertEquals("PROFILE_ALREADY_EXISTS", conflict.code());
+        assertEquals("NAME_TAKEN", conflict.fieldErrors().getFirst().code());
+        assertEquals(1, createAttempts.get());
+    }
+
+    private void assertNameCode(CheckProfileService service, String rawName, String expected) {
+        ValidationException failure = assertThrows(ValidationException.class, () -> service.create(FIRST, rawName));
+        assertEquals(expected, failure.fieldErrors().getFirst().code());
+        assertEquals("name", failure.fieldErrors().getFirst().field());
+    }
+
+    private CheckProfileService service() { return service(repository()); }
+
+    private CheckProfileService service(CheckProfileRepositoryPort repository) {
+        AuthenticationPort authentication = new AuthenticationPort() {
+            @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); }
+        };
+        return new CheckProfileService(repository, authentication);
+    }
+
+    private CheckProfileRepositoryPort repository() {
+        return new CheckProfileRepositoryPort() {
+            @Override public Optional<CheckProfile> findByNameKey(long clientId, String key) {
+                calls.add("findByNameKey:" + clientId + ":" + key);
+                return saved.getOrDefault(clientId, List.of()).stream()
+                        .filter(profile -> profile.name().key().equals(key)).findFirst();
+            }
+            @Override public List<CheckProfile> findAllByClient(long clientId) {
+                calls.add("findAllByClient:" + clientId);
+                return List.copyOf(saved.getOrDefault(clientId, List.of()));
+            }
+            @Override public CheckProfile create(long clientId, CheckProfileName name, String actor) {
+                calls.add("create:" + clientId + ":" + actor);
+                CheckProfile created = new CheckProfile(saved.getOrDefault(clientId, List.of()).size() + 1L, name, 0);
+                saved.computeIfAbsent(clientId, ignored -> new ArrayList<>()).add(created);
+                return created;
+            }
+        };
+    }
+
+    private static CheckProfile profile(long id, String name) { return new CheckProfile(id, CheckProfileName.from(name), 0); }
+}

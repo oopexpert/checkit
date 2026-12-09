@@ -7,6 +7,7 @@ import { createI18n } from '../i18n';
 import { runAxe } from '../test/axe';
 import { registry } from './registry';
 import { FakeCategoryBackend } from './fakeCategoryBackend';
+import { FakeProfileBackend } from './fakeProfileBackend';
 
 afterEach(cleanup);
 Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
@@ -17,10 +18,11 @@ describe('Sandbox registry', () => {
     for (const entry of registry) {
       for (const scenario of entry.scenarios) {
         const backend = new FakeCategoryBackend();
-        const control = { backend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        const profileBackend = new FakeProfileBackend();
+        const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
           clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
         scenario.setup(control);
-        const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
+        const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'profile-create' ? '/profiles/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
         const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
        const heading = entry.id === 'account-menu' ? 'Kontomenü'
             : entry.id === 'delete-entity-action'
@@ -34,7 +36,8 @@ describe('Sandbox registry', () => {
               ? 'Dieses Prüfobjekt existiert nicht mehr.'
             : entry.id === 'category-detail' && scenario.id === 'category-not-found'
               ? 'Diese Kategorie existiert nicht mehr.'
-            : entry.id === 'category-create' ? 'Kategorie anlegen' : entry.id === 'category-rename' ? 'Kategorie umbenennen'
+             : entry.id === 'profile-create' ? 'Prüfprofil anlegen' : entry.id === 'profiles' ? 'Prüfprofile'
+             : entry.id === 'category-create' ? 'Kategorie anlegen' : entry.id === 'category-rename' ? 'Kategorie umbenennen'
                 : entry.id === 'category-detail' ? 'Kategorie ‚Sanitär‘'
                 : entry.id === 'check-element-types' ? 'Prüfmerkmaltypen' : entry.id === 'check-element-type-create' ? 'Prüfmerkmaltyp anlegen'
                 : entry.id === 'check-element-type-edit' ? 'Prüfmerkmaltyp ändern' : entry.id === 'units-under-test' ? 'Prüfobjekte'
@@ -46,6 +49,43 @@ describe('Sandbox registry', () => {
       }
     }
   }, 20000);
+
+  it('covers profile scenarios including the persistent forbidden state with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'profiles');
+    expect(entry).toBeDefined();
+    for (const id of ['empty', 'three', 'many', 'duplicate', 'not-found', 'server-error', 'slow']) {
+      const scenario = entry!.scenarios.find((item) => item.id === id);
+      expect(scenario).toBeDefined();
+      const backend = new FakeCategoryBackend();
+      const profileBackend = new FakeProfileBackend();
+      const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      scenario!.setup(control);
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario!, control) }], { initialEntries: ['/my-clients/Demo/profiles'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { name: id === 'not-found' ? 'Dieser Mandant existiert nicht mehr.' : 'Prüfprofile' });
+      if (id !== 'slow') await waitFor(() => expect(view.container.querySelector('[role=status]')?.textContent ?? '').not.toContain('werden geladen'));
+      expect(await runAxe(view.container), `profiles/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  }, 20000);
+
+  it('covers the profile create form scenario with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'profile-create');
+    const scenario = entry?.scenarios.find(({ id }) => id === 'duplicate');
+    expect(entry).toBeDefined();
+    expect(scenario).toBeDefined();
+    const backend = new FakeCategoryBackend();
+    const profileBackend = new FakeProfileBackend();
+    const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+      clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+    scenario!.setup(control);
+    const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario!, control) }], { initialEntries: ['/my-clients/Demo/profiles/new'] });
+    const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+    await view.findByRole('textbox', { name: 'Name' });
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount(); router.dispose();
+  });
 
   it('moves focus to the newly created list item when the last eligible type is used', async () => {
     const entry = registry.find(({ id }) => id === 'unit-under-test-detail');

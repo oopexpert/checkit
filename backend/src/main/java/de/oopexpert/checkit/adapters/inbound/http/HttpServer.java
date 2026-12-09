@@ -34,6 +34,7 @@ public class HttpServer {
     private final UserController userController;
     private final ClientController clientController;
     private final CategoryController categoryController;
+    private final CheckProfileController checkProfileController;
     private final CheckElementTypeController checkElementTypeController;
     private final UnitUnderTestController unitUnderTestController;
     private final CategoryTypeController categoryTypeController;
@@ -48,7 +49,8 @@ public class HttpServer {
             AuthController authController, PolicyController policyController, SecurityContextWrapper contextWrapper,
             OriginGuard originGuard,
             ApiAccess apiAccess, UserController userController, ClientController clientController,
-            CategoryController categoryController, CheckElementTypeController checkElementTypeController,
+            CategoryController categoryController, CheckProfileController checkProfileController,
+            CheckElementTypeController checkElementTypeController,
             ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
             MyClientsController myClientsController, RecentChangesController recentChangesController,
             UnitUnderTestController unitUnderTestController,
@@ -65,6 +67,7 @@ public class HttpServer {
         this.userController = userController;
         this.clientController = clientController;
         this.categoryController = categoryController;
+        this.checkProfileController = checkProfileController;
         this.checkElementTypeController = checkElementTypeController;
         this.managerAssignmentController = managerAssignmentController;
         this.inspectorAssignmentController = inspectorAssignmentController;
@@ -161,6 +164,7 @@ public class HttpServer {
         apiAccess.get(config.routes, CategoryController.PATH + "/{category}", categoryController::find, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CategoryController.PATH + "/{category}", categoryController::rename, RouteRole.SESSION_REQUIRED);
         apiAccess.delete(config.routes, CategoryController.PATH + "/{category}", categoryController::remove, RouteRole.SESSION_REQUIRED);
+        registerProfileRoutes(config);
         apiAccess.get(config.routes, CheckElementTypeController.PATH, checkElementTypeController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CheckElementTypeController.PATH, checkElementTypeController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckElementTypeController.PATH + "/{type}", checkElementTypeController::find, RouteRole.SESSION_REQUIRED);
@@ -217,6 +221,13 @@ public class HttpServer {
             }
         });
         config.routes.exception(Exception.class, exceptionMapper::handle);
+    }
+
+    private void registerProfileRoutes(JavalinConfig config) {
+        apiAccess.get(config.routes, CheckProfileController.PATH, checkProfileController::list, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, CheckProfileController.PATH, checkProfileController::create, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::get,
+                RouteRole.SESSION_REQUIRED);
     }
 
     private static boolean isClientDetailPath(String path) {

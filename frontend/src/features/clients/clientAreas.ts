@@ -13,6 +13,7 @@ export const clientAreas: readonly ClientArea[] = [
   { key: 'categories', path: 'categories', roles: ['MANAGER'], titleKey: 'categories.areaTitle' },
   { key: 'check-element-types', path: 'check-element-types', roles: ['MANAGER'], titleKey: 'checkElementTypes.areaTitle' },
   { key: 'units-under-test', path: 'units-under-test', roles: ['MANAGER'], titleKey: 'unitsUnderTest.areaTitle' },
+  { key: 'profiles', path: 'profiles', roles: ['MANAGER'], titleKey: 'profiles.areaTitle' },
 ];
 
 export function areasForRole(areas: readonly ClientArea[], role: ClientRole): ClientArea[] {

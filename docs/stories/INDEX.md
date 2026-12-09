@@ -50,7 +50,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-2.33 | Knöpfe und Links: Hover, Unterstreichung, Lesbarkeit (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.33](../workflow/E2-mandanten-schema/US-2.33-knoepfe-und-links.md) |
 | US-2.34 | Kopfzeile: Navigation mit Symbolen, Kontomenü, Anmeldename (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.34](../workflow/E2-mandanten-schema/US-2.34-kopfzeile-navigation-kontomenue.md) |
 | US-2.35 | Layout-Feinschliff: Mandantenliste, Zuordnungsliste, Überschrift (Nachtrag aus der E2-Abnahme) | E2 Mandanten & Schema-Stammdaten | Done | [US-2.35](../workflow/E2-mandanten-schema/US-2.35-layout-feinschliff.md) |
-| US-3.1 | Prüfprofil anlegen und auflisten (Schema des Mandanten) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.1](../workflow/E3-pruefprofile/US-3.1-pruefprofil-anlegen-liste.md) |
+| US-3.1 | Prüfprofil anlegen und auflisten (Schema des Mandanten) | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.1](../workflow/E3-pruefprofile/US-3.1-pruefprofil-anlegen-liste.md) |
 | US-3.2 | Prüfprofil umbenennen | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.2](../workflow/E3-pruefprofile/US-3.2-pruefprofil-umbenennen.md) |
 | US-3.3 | Qualitätsmerkmaltypen eines Prüfprofils anlegen und auflisten (Detailseite des Prüfprofils) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.3](../workflow/E3-pruefprofile/US-3.3-qualitaetsmerkmaltypen-anlegen-liste.md) |
 | US-3.4 | Qualitätsmerkmaltyp umbenennen | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.4](../workflow/E3-pruefprofile/US-3.4-qualitaetsmerkmaltyp-umbenennen.md) |
