@@ -35,6 +35,7 @@ public class HttpServer {
     private final ClientController clientController;
     private final CategoryController categoryController;
     private final CheckProfileController checkProfileController;
+    private final QualityElementTypeController qualityElementTypeController;
     private final CheckElementTypeController checkElementTypeController;
     private final UnitUnderTestController unitUnderTestController;
     private final CategoryTypeController categoryTypeController;
@@ -50,6 +51,7 @@ public class HttpServer {
             OriginGuard originGuard,
             ApiAccess apiAccess, UserController userController, ClientController clientController,
             CategoryController categoryController, CheckProfileController checkProfileController,
+            QualityElementTypeController qualityElementTypeController,
             CheckElementTypeController checkElementTypeController,
             ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
             MyClientsController myClientsController, RecentChangesController recentChangesController,
@@ -68,6 +70,7 @@ public class HttpServer {
         this.clientController = clientController;
         this.categoryController = categoryController;
         this.checkProfileController = checkProfileController;
+        this.qualityElementTypeController = qualityElementTypeController;
         this.checkElementTypeController = checkElementTypeController;
         this.managerAssignmentController = managerAssignmentController;
         this.inspectorAssignmentController = inspectorAssignmentController;
@@ -229,6 +232,10 @@ public class HttpServer {
         apiAccess.get(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::get,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::rename,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, QualityElementTypeController.PATH, qualityElementTypeController::list,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, QualityElementTypeController.PATH, qualityElementTypeController::create,
                 RouteRole.SESSION_REQUIRED);
     }
 

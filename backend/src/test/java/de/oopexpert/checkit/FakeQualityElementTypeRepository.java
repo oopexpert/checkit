@@ -1,0 +1,61 @@
+package de.oopexpert.checkit;
+
+import de.oopexpert.checkit.domain.QualityElementType;
+import de.oopexpert.checkit.domain.QualityElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.QualityElementTypeName;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@Injectable(profiles = "test")
+public class FakeQualityElementTypeRepository extends QualityElementTypeRepositoryPort {
+    private final Map<Long, Map<Long, List<QualityElementType>>> types = new HashMap<>();
+    private final List<String> calls = new ArrayList<>();
+    private long nextId = 1;
+    private String actor;
+
+    public List<String> calls() { return List.copyOf(calls); }
+    public String lastActor() { return actor; }
+    public void resetCalls() { calls.clear(); }
+    public void reset() { types.clear(); calls.clear(); nextId = 1; actor = null; }
+
+    @Override
+    public List<QualityElementType> findAllByProfile(long clientId, long profileId) {
+        calls.add("findAllByProfile");
+        return List.copyOf(types.getOrDefault(clientId, Map.of()).getOrDefault(profileId, List.of()));
+    }
+
+    @Override
+    public Optional<QualityElementType> findByNameKey(long clientId, long profileId, String nameKey) {
+        calls.add("findByNameKey");
+        return lookup(clientId, profileId, nameKey);
+    }
+
+    @Override
+    public QualityElementType create(long clientId, long profileId, QualityElementTypeName name, String actor) {
+        calls.add("create");
+        this.actor = actor;
+        List<QualityElementType> scoped = scoped(clientId, profileId);
+        if (lookup(clientId, profileId, name.key()).isPresent()) throw new QualityElementTypeAlreadyExistsException();
+        QualityElementType created = new QualityElementType(nextId++, profileId, name, 0);
+        scoped.add(created);
+        return created;
+    }
+
+    public QualityElementType create(long clientId, long profileId, String rawName, String actor) {
+        return create(clientId, profileId, QualityElementTypeName.from(rawName), actor);
+    }
+
+    private Optional<QualityElementType> lookup(long clientId, long profileId, String key) {
+        return types.getOrDefault(clientId, Map.of()).getOrDefault(profileId, List.of()).stream()
+                .filter(type -> type.name().key().equals(key)).findFirst();
+    }
+
+    private List<QualityElementType> scoped(long clientId, long profileId) {
+        return types.computeIfAbsent(clientId, ignored -> new HashMap<>())
+                .computeIfAbsent(profileId, ignored -> new ArrayList<>());
+    }
+}

@@ -1,0 +1,20 @@
+package de.oopexpert.checkit;
+
+import de.oopexpert.checkit.domain.QualityElementType;
+import de.oopexpert.checkit.domain.QualityElementTypeName;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.util.List;
+import java.util.Optional;
+
+@Injectable(profiles = "port")
+public class QualityElementTypeRepositoryPort {
+    public QualityElementTypeRepositoryPort() { }
+
+    public List<QualityElementType> findAllByProfile(long clientId, long profileId) { throw new UnsupportedOperationException(); }
+    public Optional<QualityElementType> findByNameKey(long clientId, long profileId, String nameKey) {
+        throw new UnsupportedOperationException();
+    }
+    public QualityElementType create(long clientId, long profileId, QualityElementTypeName name, String actor) {
+        throw new UnsupportedOperationException();
+    }
+}

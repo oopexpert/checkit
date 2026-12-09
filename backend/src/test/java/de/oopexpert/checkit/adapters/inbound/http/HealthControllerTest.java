@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.support.FakeDatabaseProbe;
 import de.oopexpert.checkit.support.Http;
-import de.oopexpert.oopdi.OOPDI;
+import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -18,31 +18,20 @@ import org.junit.jupiter.api.Test;
 @Tag("server")
 class HealthControllerTest {
 
-    private static OOPDI<HttpServer> container;
-    private static HttpServer server;
+    private static TestApplication application;
     private static FakeDatabaseProbe probe;
+    private static int port;
 
     @BeforeAll
     static void startServer() {
-        System.setProperty("CHECKIT_HTTP_HOST", "127.0.0.1");
-        System.setProperty("CHECKIT_HTTP_PORT", "0");
-        container = new OOPDI<>(HttpServer.class, "test");
-        container.startup();
-        container.validate();
-        server = container.getInstance(HttpServer.class);
-        probe = container.getInstance(FakeDatabaseProbe.class);
-        server.start();
+        application = TestApplication.slice();
+        probe = application.databaseProbe();
+        port = application.httpPort();
     }
 
     @AfterAll
     static void stopServer() {
-        try {
-            server.stop();
-            container.shutdown();
-        } finally {
-            System.clearProperty("CHECKIT_HTTP_HOST");
-            System.clearProperty("CHECKIT_HTTP_PORT");
-        }
+        application.close();
     }
 
     @BeforeEach
@@ -58,7 +47,7 @@ class HealthControllerTest {
 
     @Test
     void returns200WithOkBodyAnonymously() {
-        HttpResponse<String> response = Http.get(server.port(), "/api/health");
+        HttpResponse<String> response = Http.get(port, "/api/health");
 
         assertEquals(200, response.statusCode());
         assertEquals("{\"status\":\"ok\",\"components\":{\"backend\":\"ok\",\"database\":\"ok\"}}", response.body());
@@ -71,7 +60,7 @@ class HealthControllerTest {
     void returns503WithUnreachableDatabaseAndSameBodyShape() {
         probe.setUp(false);
 
-        HttpResponse<String> response = Http.get(server.port(), "/api/health");
+        HttpResponse<String> response = Http.get(port, "/api/health");
 
         assertEquals(503, response.statusCode());
         assertEquals("{\"status\":\"error\",\"components\":{\"backend\":\"ok\",\"database\":\"unreachable\"}}",
@@ -82,18 +71,18 @@ class HealthControllerTest {
     @Test
     void reportsOkAgainAfterDatabaseReturns() {
         probe.setUp(false);
-        assertEquals(503, Http.get(server.port(), "/api/health").statusCode());
+        assertEquals(503, Http.get(port, "/api/health").statusCode());
 
         probe.setUp(true);
 
-        assertEquals(200, Http.get(server.port(), "/api/health").statusCode());
+        assertEquals(200, Http.get(port, "/api/health").statusCode());
     }
 
     @Test
     void unexpectedFailureYieldsGenericProblemWithoutDetails() {
         probe.failWith(new IllegalStateException("jdbc:postgresql://geheim passwort=abc"));
 
-        HttpResponse<String> response = Http.get(server.port(), "/api/health");
+        HttpResponse<String> response = Http.get(port, "/api/health");
 
         assertEquals(500, response.statusCode());
         assertEquals("application/problem+json;charset=utf-8", contentType(response));
@@ -105,7 +94,7 @@ class HealthControllerTest {
 
     @Test
     void unknownAddressYieldsNotFoundProblemWithSecurityHeaders() {
-        HttpResponse<String> response = Http.get(server.port(), "/api/gibt-es-nicht");
+        HttpResponse<String> response = Http.get(port, "/api/gibt-es-nicht");
 
         assertEquals(404, response.statusCode());
         assertTrue(response.body().contains("\"code\":\"NOT_FOUND\""));

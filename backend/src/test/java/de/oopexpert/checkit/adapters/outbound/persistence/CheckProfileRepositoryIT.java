@@ -7,10 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
+import de.oopexpert.checkit.QualityElementTypeRepositoryPort;
 import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.QualityElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.QualityElementTypeName;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
@@ -32,6 +35,7 @@ class CheckProfileRepositoryIT {
     private static TestDatabase database;
     private static com.zaxxer.hikari.HikariDataSource pool;
     private static CheckProfileRepositoryPort repository;
+    private static QualityElementTypeRepositoryPort qualityElementTypes;
 
     @BeforeAll
     static void startDatabase() {
@@ -44,6 +48,7 @@ class CheckProfileRepositoryIT {
         pool = new com.zaxxer.hikari.HikariDataSource(config);
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
         repository = new JdbcCheckProfileRepository(source());
+        qualityElementTypes = new JdbcQualityElementTypeRepository(source());
     }
 
     @AfterAll
@@ -134,6 +139,107 @@ class CheckProfileRepositoryIT {
             assertEquals("23001", sqlState(() -> deleteProfile(sharedNameFirst.id())));
         } finally {
             dropTable(referenceTable);
+        }
+    }
+
+    /** PostgreSQL belegt Profil-Unique/Race, den zusammengesetzten Fremdschlüssel und Mandantenfilter der neuen SQL. */
+    @Test
+    void qualityElementTypesEnforceProfileUniquenessAndClientScopedReads() throws Exception {
+        long firstClient = createClient("quality-type-first");
+        long secondClient = createClient("quality-type-second");
+        var firstProfile = repository.create(firstClient, CheckProfileName.from("Profile One"), "profile_actor");
+        var anotherProfile = repository.create(firstClient, CheckProfileName.from("Profile Two"), "profile_actor");
+        var foreignProfile = repository.create(secondClient, CheckProfileName.from("Foreign Profile"), "profile_actor");
+
+        var created = qualityElementTypes.create(firstClient, firstProfile.id(), QualityElementTypeName.from("Krümelfrei"), "type_actor");
+        assertEquals(0, created.version());
+        assertEquals(firstProfile.id(), created.profileId());
+        assertThrows(QualityElementTypeAlreadyExistsException.class,
+                () -> qualityElementTypes.create(firstClient, firstProfile.id(), QualityElementTypeName.from("KRÜMELFREI"), "type_actor"));
+        assertEquals("krümelfrei", qualityElementTypes.create(firstClient, anotherProfile.id(),
+                QualityElementTypeName.from("krümelfrei"), "type_actor").name().value());
+
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger createdByRace = new AtomicInteger();
+        AtomicInteger conflicts = new AtomicInteger();
+        AtomicInteger unexpected = new AtomicInteger();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> tryCreateQualityType(firstClient, firstProfile.id(), "Race Type", start,
+                    createdByRace, conflicts, unexpected));
+            var two = executor.submit(() -> tryCreateQualityType(firstClient, firstProfile.id(), "Race Type", start,
+                    createdByRace, conflicts, unexpected));
+            start.countDown();
+            one.get();
+            two.get();
+        }
+        assertEquals(1, createdByRace.get());
+        assertEquals(1, conflicts.get());
+        assertEquals(0, unexpected.get());
+
+        long firstSchema = schemaId(firstProfile.id());
+        long foreignSchema = schemaId(foreignProfile.id());
+        assertEquals("23505", sqlState(() -> insertQualityElementType(firstProfile.id(), firstSchema,
+                "Duplicate", created.name().key(), "type_actor")));
+        assertEquals("23503", sqlState(() -> insertQualityElementType(firstProfile.id(), foreignSchema,
+                "Wrong Schema", "wrong schema", "type_actor")));
+        assertTypeStamps(firstClient, created.id(), "type_actor");
+        assertTrue(qualityElementTypes.findAllByProfile(secondClient, firstProfile.id()).isEmpty(),
+                "fremder Mandant darf den Qualitätsmerkmaltyp trotz aktueller Profil-ID nicht lesen");
+        assertTrue(qualityElementTypes.findByNameKey(secondClient, firstProfile.id(), created.name().key()).isEmpty(),
+                "fremder Mandant darf den Namen nicht auflösen");
+        assertTrue(qualityElementTypes.findAllByProfile(firstClient, foreignProfile.id()).isEmpty());
+        assertTrue(firstSchema != foreignSchema, "Testdaten müssen verschiedene Schemas haben");
+        NotFoundException foreignProfileCreate = assertThrows(NotFoundException.class, () ->
+                qualityElementTypes.create(secondClient, firstProfile.id(), QualityElementTypeName.from("No Access"), "type_actor"));
+        assertEquals("PROFILE_NOT_FOUND", foreignProfileCreate.code());
+    }
+
+    private static void tryCreateQualityType(long clientId, long profileId, String name, CountDownLatch start,
+            AtomicInteger created, AtomicInteger conflicts, AtomicInteger unexpected) {
+        try {
+            start.await();
+            qualityElementTypes.create(clientId, profileId, QualityElementTypeName.from(name), "race_actor");
+            created.incrementAndGet();
+        } catch (QualityElementTypeAlreadyExistsException duplicate) {
+            conflicts.incrementAndGet();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            unexpected.incrementAndGet();
+        } catch (RuntimeException failure) {
+            unexpected.incrementAndGet();
+        }
+    }
+
+    private static void insertQualityElementType(long profileId, long schemaId, String name, String key, String actor)
+            throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("INSERT INTO quality_element_type "
+                        + "(check_schema_id, check_profile_id, name, name_key, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?)")) {
+            statement.setLong(1, schemaId);
+            statement.setLong(2, profileId);
+            statement.setString(3, name);
+            statement.setString(4, key);
+            statement.setString(5, actor);
+            statement.setString(6, actor);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void assertTypeStamps(long clientId, long typeId, String actor) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT s.client_id, q.created_at, q.updated_at, q.created_by, "
+                        + "q.updated_by, q.version FROM quality_element_type q "
+                        + "JOIN check_schema s ON s.id=q.check_schema_id WHERE q.id=?")) {
+            statement.setLong(1, typeId);
+            try (var row = statement.executeQuery()) {
+                assertTrue(row.next());
+                assertEquals(clientId, row.getLong("client_id"));
+                assertNotNull(row.getTimestamp("created_at"));
+                assertNotNull(row.getTimestamp("updated_at"));
+                assertEquals(actor, row.getString("created_by"));
+                assertEquals(actor, row.getString("updated_by"));
+                assertEquals(0, row.getLong("version"));
+            }
         }
     }
 

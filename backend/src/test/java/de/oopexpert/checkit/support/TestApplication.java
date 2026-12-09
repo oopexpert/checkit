@@ -21,7 +21,7 @@ public class TestApplication implements AutoCloseable {
     private final Map<String, String> previousProperties = new LinkedHashMap<>();
     private final OOPDI<ApplicationRoot> container;
     private ApplicationRoot root;
-
+    private boolean shared;
     public TestApplication(Map<String, String> settings) {
         this(settings, "prod");
     }
@@ -59,7 +59,27 @@ public class TestApplication implements AutoCloseable {
         return application;
     }
 
-    public static TestApplication slice() {
+    private static TestApplication sharedSlice;
+
+    /**
+     * Liefert den JVM-weit einmal gestarteten Container des Profils {@code test} (Fakes, HTTP auf Port 0). Ein Start kostet
+     * ca. 8 s (Klassenpfad-Scan von oopdi je Container, gemessen 2026-12-09); deshalb teilen sich alle Slice-Klassen einen
+     * Container. Jede Abholung setzt alle Fakes mit {@code reset()} zurueck; Klassen duerfen sich nicht auf Zustand einer
+     * anderen verlassen. {@link #close()} beendet den geteilten Container nicht, das erledigt ein Shutdown-Hook.
+     */
+    public static synchronized TestApplication slice() {
+        if (sharedSlice == null) {
+            sharedSlice = startSlice();
+            sharedSlice.shared = true;
+            TestApplication toClose = sharedSlice;
+            Runtime.getRuntime().addShutdownHook(new Thread(toClose::closeNow, "test-application-shutdown"));
+        }
+        TestPasswordHasher.enabled(true);
+        sharedSlice.resetFakes();
+        return sharedSlice;
+    }
+
+    private static TestApplication startSlice() {
         Map<String, String> settings = new LinkedHashMap<>();
         settings.put("CHECKIT_DB_URL", "jdbc:postgresql://127.0.0.1:1/checkit_slice_unused");
         settings.put("CHECKIT_DB_USER", "slice-unused");
@@ -69,6 +89,21 @@ public class TestApplication implements AutoCloseable {
         settings.put("CHECKIT_HTTP_PORT", "0");
         settings.put("CHECKIT_CSRF_SECRET", "Dummy-Slice-CSRF-secret-123456789");
         return started(settings, "test");
+    }
+
+    private void resetFakes() {
+        clientRepository().reset();
+        categoryRepository().reset();
+        categoryTypeRepository().reset();
+        checkElementTypeRepository().reset();
+        checkElementRepository().reset();
+        unitUnderTestRepository().reset();
+        checkProfileRepository().reset();
+        qualityElementTypeRepository().reset();
+        fakeClientAccess().reset();
+        clientAssignment().reset();
+        databaseProbe().setUp(true);
+        databaseProbe().failWith(null);
     }
 
     private static TestApplication started(Map<String, String> settings, String profile) {
@@ -108,6 +143,9 @@ public class TestApplication implements AutoCloseable {
     public de.oopexpert.checkit.FakeCheckProfileRepository checkProfileRepository() {
         return container.getInstance(de.oopexpert.checkit.FakeCheckProfileRepository.class);
     }
+    public de.oopexpert.checkit.FakeQualityElementTypeRepository qualityElementTypeRepository() {
+        return container.getInstance(de.oopexpert.checkit.FakeQualityElementTypeRepository.class);
+    }
     public de.oopexpert.checkit.FakeCheckElementTypeRepository checkElementTypeRepository() { return container.getInstance(de.oopexpert.checkit.FakeCheckElementTypeRepository.class); }
     public de.oopexpert.checkit.FakeUnitUnderTestRepository unitUnderTestRepository() { return container.getInstance(de.oopexpert.checkit.FakeUnitUnderTestRepository.class); }
     public de.oopexpert.checkit.FakeCategoryTypeRepository categoryTypeRepository() { return container.getInstance(de.oopexpert.checkit.FakeCategoryTypeRepository.class); }
@@ -117,6 +155,8 @@ public class TestApplication implements AutoCloseable {
     }
 
     public FakeClientAssignment clientAssignment() { return container.getInstance(FakeClientAssignment.class); }
+
+    public FakeDatabaseProbe databaseProbe() { return container.getInstance(FakeDatabaseProbe.class); }
 
     public de.oopexpert.checkit.adapters.outbound.security.FakeClientAccess fakeClientAccess() {
         return container.getInstance(de.oopexpert.checkit.adapters.outbound.security.FakeClientAccess.class);
@@ -128,6 +168,13 @@ public class TestApplication implements AutoCloseable {
 
     @Override
     public void close() {
+        if (shared) {
+            return;
+        }
+        closeNow();
+    }
+
+    private void closeNow() {
         try {
             if (root != null) {
                 root.stop();
