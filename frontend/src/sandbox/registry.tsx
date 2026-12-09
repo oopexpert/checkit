@@ -21,6 +21,7 @@ import { AccountMenu } from '../components/AccountMenu';
 import { Profiles, type ProfilesDeps } from '../features/profiles/ProfilesPage';
 import { ProfileCreate, type ProfileCreateDeps } from '../features/profiles/ProfileCreatePage';
 import { ProfileRename, type ProfileRenameDeps } from '../features/profiles/ProfileRenamePage';
+import { ProfileDetail, type ProfileDetailDeps } from '../features/profiles/ProfileDetailPage';
 import { FakeProfileBackend } from './fakeProfileBackend';
 
 export interface SandboxControl { backend: FakeCategoryBackend; profileBackend?: FakeProfileBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
@@ -99,6 +100,16 @@ export const profileRenameScenarios = [
   scenario('not-found', 'Mandant nicht gefunden'),
   scenario('forbidden', 'Prüfer'),
   scenario('server-error', '503', ({ profileBackend }) => profileBackend?.setFailures({ rename: 503 })),
+];
+export const profileDetailScenarios = [
+  scenario('empty', 'Leer', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes([]); }),
+  scenario('list', 'Liste', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['Sauberkeit', 'Ähre']); }),
+  scenario('many', '200 Einträge', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(Array.from({ length: 200 }, (_, index) => `Merkmaltyp ${index + 1}`)); }),
+  scenario('duplicate', 'Duplikat', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.setDuplicateQualityType(true); }),
+  scenario('profile-not-found', 'Prüfprofil nicht gefunden', ({ profileBackend }) => { profileBackend?.replace([]); }),
+  scenario('server-error', '503', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.setQualityFailures({ list: 503 }); }),
+  scenario('slow', 'Wartezustand', ({ profileBackend }) => { profileBackend?.replace(['Standard']); if (profileBackend) profileBackend.delayMs = 1200; }),
+  scenario('forbidden', 'Prüfer', ({ profileBackend }) => profileBackend?.replace(['Standard'])),
 ];
 const sampleAssignments: CategoryTypeAssignment[] = [
   { name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 },
@@ -282,6 +293,17 @@ export const registry: SandboxEntry[] = [
       onRenamed: (name) => { control.log(`Umbenannt: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/profiles`, { renamed: name }); },
       onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <ProfileRename deps={deps} />;
+  } },
+  { id: 'profile-detail', title: 'Prüfprofil', scenarios: profileDetailScenarios, render: (s, control) => {
+    const backend = control.profileBackend ?? fallbackProfileBackend;
+    const membership = s.id === 'forbidden' ? 'forbidden' : 'manager';
+    const deps: ProfileDetailDeps = { client: control.client, canonicalClient: control.client, membership, profile: 'Standard',
+      loadProfile: (client, profile) => backend.get(client, profile),
+      load: (client, profile) => backend.listQualityTypes(client, s.id === 'profile-not-found' ? 'missing' : profile),
+      create: (client, profile, name) => backend.createQualityType(client, profile, name),
+      onGone: () => control.go('/profiles'),
+      useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
+    return <ProfileDetail deps={deps} />;
   } },
   { id: 'account-menu', title: 'Kontomenü', scenarios: accountMenuScenarios, render: (s, control) => <AccountMenuSandbox scenario={s} control={control} /> },
   { id: 'delete-entity-action', title: 'Löschaktion', scenarios: deleteEntityScenarios, render: (s, control) => <DeleteEntitySandbox scenario={s} control={control} /> },

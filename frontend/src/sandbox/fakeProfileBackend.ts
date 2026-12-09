@@ -1,5 +1,6 @@
 import { ApiError } from '../api/client';
 import type { ProfileSummary } from '../api/profiles';
+import type { QualityElementTypeSummary } from '../api/qualityElementTypes';
 
 export class FakeProfileBackend {
   private profiles: ProfileSummary[] = [];
@@ -7,6 +8,9 @@ export class FakeProfileBackend {
   private duplicateOnCreate = false;
   private duplicateOnRename = false;
   private staleOnRename = false;
+  private qualityTypes: QualityElementTypeSummary[] = [];
+  private qualityFailure?: { list?: number; create?: number };
+  private duplicateQualityType = false;
   delayMs = 0;
 
   replace(names: string[]): void { this.profiles = names.map((name, version) => ({ name, version })); }
@@ -14,6 +18,9 @@ export class FakeProfileBackend {
   setDuplicateOnCreate(value: boolean): void { this.duplicateOnCreate = value; }
   setDuplicateOnRename(value: boolean): void { this.duplicateOnRename = value; }
   changeBetweenRenameRequests(): void { this.staleOnRename = true; }
+  replaceQualityTypes(names: string[]): void { this.qualityTypes = names.map((name) => ({ name, version: 0 })); }
+  setQualityFailures(failure: { list?: number; create?: number }): void { this.qualityFailure = { ...failure }; }
+  setDuplicateQualityType(value: boolean): void { this.duplicateQualityType = value; }
 
   async list(client: string) {
     await this.wait();
@@ -71,6 +78,30 @@ export class FakeProfileBackend {
     const updated = { name, version: latest.version + (latest.name === name ? 0 : 1) };
     this.profiles[index] = updated;
     return { ...updated };
+  }
+
+  async listQualityTypes(_client: string, profile: string) {
+    await this.wait();
+    if (this.qualityFailure?.list) throw this.error(this.qualityFailure.list, 'PROFILE_NOT_FOUND');
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    return { profile: { name: profile }, qualityElementTypes: [...this.qualityTypes] };
+  }
+
+  async createQualityType(_client: string, profile: string, input: string): Promise<QualityElementTypeSummary> {
+    await this.wait();
+    if (this.qualityFailure?.create) throw this.error(this.qualityFailure.create, 'PROFILE_NOT_FOUND');
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    const name = input.trim().normalize('NFC');
+    const fail = (code: string) => { throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'name', code, ...(code === 'NAME_TOO_LONG' ? { params: { max: 100 } } : {}) }], 'sandbox-request'); };
+    if (!name || [...name].every((character) => /\s/u.test(character) || /\p{Z}/u.test(character))) fail('NAME_REQUIRED');
+    if ([...name].length > 100) fail('NAME_TOO_LONG');
+    if (/[\/\\\p{Cc}]/u.test(name)) fail('NAME_INVALID');
+    if (this.duplicateQualityType || this.qualityTypes.some((item) => this.key(item.name) === this.key(name))) {
+      throw new ApiError(409, 'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
+    }
+    const result = { name, version: 0 };
+    this.qualityTypes = [...this.qualityTypes, result];
+    return result;
   }
 
   private key(value: string): string { return value.trim().normalize('NFC').toLowerCase(); }

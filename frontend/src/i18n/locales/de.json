@@ -365,6 +365,13 @@
     "areaTitle": "Prüfprofile",
     "documentTitle": "Prüfprofile von {{client}} – CheckIt",
     "createDocumentTitle": "Prüfprofil anlegen – {{client}} – CheckIt",
+    "detail": {
+      "heading": "Prüfprofil ‚{{profile}}‘",
+      "documentTitle": "Prüfprofil {{profile}} – {{client}} – CheckIt",
+      "loading": "Prüfprofil wird geladen…",
+      "rename": "Umbenennen",
+      "backToList": "Zurück zu den Prüfprofilen"
+    },
     "heading": "Prüfprofile",
     "createHeading": "Prüfprofil anlegen",
     "create": "Prüfprofil anlegen",
@@ -404,6 +411,27 @@
       "nameInvalid": "Der Name darf weder / noch \\ noch Steuerzeichen enthalten.",
       "nameReserved": "Dieser Name ist reserviert. Bitte wählen Sie einen anderen Namen.",
       "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angaben und versuchen Sie es erneut."
+    }
+  },
+  "qualityElementTypes": {
+    "headingLabel": "Qualitätsmerkmaltypen",
+    "heading": "Qualitätsmerkmaltypen ({{count}})",
+    "loading": "Qualitätsmerkmaltypen werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Dieses Prüfprofil hat noch keinen Qualitätsmerkmaltyp.",
+    "emptyHint": "Eine Richtung, in der Qualität bewertet wird, zum Beispiel ‚krümelfrei‘.",
+    "create": "Qualitätsmerkmaltyp anlegen",
+    "pending": "Qualitätsmerkmaltyp wird angelegt…",
+    "name": "Name",
+    "nameHint": "Höchstens 100 Zeichen, ohne / und \\. Der Name gilt nur in diesem Prüfprofil.",
+    "newlyCreated": "Neu angelegt",
+    "discardDescription": "Der eingegebene Qualitätsmerkmaltyp geht verloren.",
+    "errors": {
+      "nameRequired": "Namen eingeben.",
+      "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",
+      "nameTaken": "Dieser Name ist bereits vergeben.",
+      "nameInvalid": "Der Name darf weder / noch \\ noch Steuerzeichen enthalten.",
+      "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angabe und versuchen Sie es erneut."
     }
   },
   "checkElementTypes": {

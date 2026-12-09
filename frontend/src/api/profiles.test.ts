@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
 import { createProfile, fetchProfile, fetchProfiles, renameProfile } from './profiles';
+import { createQualityElementType, fetchQualityElementTypes } from './qualityElementTypes';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -42,5 +43,21 @@ describe('profiles API', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(1, path, expect.objectContaining({ method: 'GET' }));
     expect(fetchMock.mock.calls[2][0]).toBe(path);
     expect(fetchMock.mock.calls[2][1]).toEqual(expect.objectContaining({ method: 'PUT', body: JSON.stringify({ name: 'STANDARD', version: 3 }) }));
+  });
+
+  it('listet und legt Qualitätsmerkmaltypen am URL-kodierten Profilpfad mit exaktem Vertragsformat an', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ profile: { name: 'Ähre & Co' }, qualityElementTypes: [{ name: 'Krümelfrei', version: 0 }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ name: 'Glänzend', version: 0 }), { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const path = '/api/clients/Mandant%20%26%20Co/profiles/Pr%C3%BCfprofil%20%26%20A/quality-element-types';
+    await expect(fetchQualityElementTypes('Mandant & Co', 'Prüfprofil & A')).resolves.toEqual({
+      profile: { name: 'Ähre & Co' }, qualityElementTypes: [{ name: 'Krümelfrei', version: 0 }],
+    });
+    await expect(createQualityElementType('Mandant & Co', 'Prüfprofil & A', ' Glänzend ')).resolves.toEqual({ name: 'Glänzend', version: 0 });
+    expect(fetchMock).toHaveBeenNthCalledWith(1, path, expect.objectContaining({ method: 'GET' }));
+    expect(fetchMock.mock.calls[2][0]).toBe(path);
+    expect(fetchMock.mock.calls[2][1]).toEqual(expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: ' Glänzend ' }), headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf' }) }));
   });
 });

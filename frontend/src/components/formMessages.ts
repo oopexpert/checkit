@@ -49,6 +49,7 @@ const apiMessageKeys: Record<string, string> = {
   CHECK_ELEMENT_TYPE_ALREADY_EXISTS: 'checkElementTypes.errors.nameTaken',
   UNIT_UNDER_TEST_ALREADY_EXISTS: 'unitsUnderTest.errors.nameTaken',
   PROFILE_ALREADY_EXISTS: 'profiles.errors.nameTaken',
+  QUALITY_ELEMENT_TYPE_ALREADY_EXISTS: 'qualityElementTypes.errors.nameTaken',
   CLIENT_NOT_FOUND: 'clients.notFound',
   CATEGORY_NOT_FOUND: 'categories.notFound',
   CATEGORY_TYPE_NOT_FOUND: 'categories.types.assignmentNotFound',

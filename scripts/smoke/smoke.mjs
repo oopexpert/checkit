@@ -101,8 +101,9 @@ const unitUnderTestDeleteRequests = []
 const categoryDeleteRequests = []
 const checkElementTypeDeleteRequests = []
 const clientDeleteRequests = []
-const profileCreateRequests = []
-const profileRenameRequests = []
+  const profileCreateRequests = []
+  const profileRenameRequests = []
+const qualityElementTypeCreateRequests = []
 let userName
 let loggedIn = false
 let userCreated = false
@@ -229,6 +230,10 @@ async function connectToPage() {
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
         && /^\/api\/clients\/[^/]+\/profiles\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
         profileRenameRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
+        && /\/profiles\/[^/]+\/quality-element-types$/.test(new URL(data.params.request.url).pathname)) {
+        qualityElementTypeCreateRequests.push(new URL(data.params.request.url).pathname)
       }
       if (data.method === 'Network.responseReceived') {
         const response = data.params?.response
@@ -2860,7 +2865,7 @@ try {
     return 'CATEGORY_TYPE_IN_USE nennt WC; Dialog und Fokus bleiben erhalten'
   })
   async function runProfileSmokeSteps() {
-  // US-3.1/3.2 enden als anna auf der Detailseite der Demo-Kategorie Sanitär in Klinik Nord.
+  // US-3.1/3.2/3.3 enden als anna auf der Detailseite der Demo-Kategorie Sanitär in Klinik Nord.
   // Profile liegen in einem eigenen, absichtlich nicht bereinigten Hilfsmandanten, da V11
   // Profile das Löschen des Mandanten blockieren und US-3.9 Profile erst löschbar macht.
   await step('US-3.1 Hilfsmandant für Prüfprofile vorbereiten', async () => {
@@ -3095,6 +3100,73 @@ try {
     return 'Prüfmerkmal, Prüfobjekt und Zuordnung entfernt; Kategorie nennt WC und bleibt offen (ein DELETE)'
   })
   await runProfileSmokeSteps()
+  await step('US-3.3 Profil im Hilfsmandanten vorbereiten', async () => {
+    const clients = await evaluate(`fetch('/api/my/clients', {cache:'no-store'}).then((response) => response.json())`)
+    const helper = clients.clients?.find((client) => client.name.startsWith('Prüfprofile '))
+    await require(Boolean(helper), 'Der Snapshot enthält keinen zugeordneten Prüfprofil-Hilfsmandanten')
+    profileHelperClientName = helper.name
+    const listPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    const profilePath = `/api/clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    const created = await evaluate(`(async () => {
+      const session = await fetch('/api/auth/session', {cache:'no-store'}).then((response) => response.json())
+      const response = await fetch(${JSON.stringify(profilePath)}, {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({name:${JSON.stringify(profileName)}}),cache:'no-store'})
+      const body = await response.json().catch(() => ({}))
+      return {status:response.status,code:body.code}
+    })()`)
+    // Im Volllauf legt runProfileSmokeSteps (US-3.1) das Profil schon an (409), im Teillauf vom Abzug nicht (201): beides gilt als vorhanden.
+    await require(created.status === 201 || (created.status === 409 && created.code === 'PROFILE_ALREADY_EXISTS'), `Prüfprofil für US-3.3 konnte nicht angelegt werden: ${created.status} ${created.code ?? ''}`)
+    await navigateDirect(`${baseUrl}${listPath}`)
+    await waitExpression(`[...document.querySelectorAll('tbody a')].some((link) => link.textContent.trim() === ${JSON.stringify(profileName)})`, 'Konkreter Prüfprofil-Link nach Vorbereitung')
+    return 'Eigenes Prüfprofil im Snapshot-Hilfsmandanten angelegt; manager anna auf der Profilliste'
+  })
+  // US-3.3 endet wie der Folgeschritt: anna ist auf der Detailseite Sanitär in Klinik Nord angemeldet.
+  await step('US-3.3 Detailseite über Namenslink', async () => {
+    const listPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    const detailProfileName = profileName
+    await navigateDirect(`${baseUrl}${listPath}`)
+    const profileLink = `[...document.querySelectorAll('tbody a')].find((link) => link.textContent.trim() === ${JSON.stringify(detailProfileName)})`
+    await waitExpression(`!!${profileLink}`, 'Namenslink zum Prüfprofil')
+    const detailHref = await evaluate(`${profileLink}?.getAttribute('href')`)
+    await click(profileLink, 'Prüfprofildetail über Namenslink öffnen')
+    await waitExpression(`location.pathname === ${JSON.stringify(`${listPath}/${encodeURIComponent(detailProfileName)}`)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(`Prüfprofil ‚${detailProfileName}‘`)} && document.activeElement === document.querySelector('h1') && !![...document.querySelectorAll('a')].find((link) => link.textContent.trim() === 'Umbenennen')`, 'Detailüberschrift, konkrete Umbenennen-Aktion und Fokus')
+    return 'Namenslink, URL-kodierte Adresse, Detail-h1 und h1-Fokus geprüft'
+  })
+  await step('US-3.3 Qualitätsmerkmaltyp anlegen', async () => {
+    const name = `Krümelfrei ${profileSuffix}`
+    await waitExpression(`!!document.querySelector('#quality-element-type-name')`, 'Formular für Qualitätsmerkmaltyp')
+    await fill('#quality-element-type-name', name)
+    const before = qualityElementTypeCreateRequests.length
+    await click(`document.querySelector('button[type=submit]')`, 'Qualitätsmerkmaltyp anlegen')
+    await waitExpression(`!![...document.querySelectorAll('.quality-element-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(name)}) && item.textContent.includes('Neu angelegt')) && document.activeElement === document.querySelector('#quality-element-type-name') && document.querySelector('#quality-element-type-name').value === ''`, 'Neu angelegter Typ, Marker, leeres Formular und Feldfokus')
+    await require(await evaluate(`document.querySelector('#quality-element-types-heading')?.textContent.trim() === 'Qualitätsmerkmaltypen (1)'`), 'Zähler nennt nicht einen Qualitätsmerkmaltyp')
+    await require(qualityElementTypeCreateRequests.length === before + 1, `Anlegen muss genau einen POST ergeben, erhielt ${qualityElementTypeCreateRequests.length - before}`)
+    return 'POST einmal; Ergebnis, Neu-Marker, Zähler und leeres fokussiertes Feld geprüft'
+  })
+  await step('US-3.3 Doppelter Name', async () => {
+    const currentPath = await evaluate('location.pathname')
+    const name = `KRÜMELFREI ${profileSuffix}`
+    await fill('#quality-element-type-name', name)
+    await click(`document.querySelector('button[type=submit]')`, 'Doppelten Qualitätsmerkmaltyp absenden')
+    await waitExpression(`document.querySelector('#quality-element-type-name-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.' && document.activeElement === document.querySelector('#quality-element-type-name')`, 'NAME_TAKEN am Feld und Feldfokus')
+    await require(await evaluate(`document.querySelector('#quality-element-type-name').value === ${JSON.stringify(name)}`), 'Eingabe beim Duplikatfehler nicht erhalten')
+    await require(await evaluate(`location.pathname === ${JSON.stringify(currentPath)}`), 'Duplikatfehler darf Adresse nicht ändern')
+    return '409 NAME_TAKEN am Feld; Eingabe und Fokus erhalten'
+  })
+  await step('US-3.3 leerer Name', async () => {
+    await fill('#quality-element-type-name', '')
+    await click(`document.querySelector('button[type=submit]')`, 'Leeren Qualitätsmerkmaltyp absenden')
+    await waitExpression(`document.querySelector('#quality-element-type-name-error')?.textContent.trim() === 'Namen eingeben.' && document.activeElement === document.querySelector('#quality-element-type-name')`, 'NAME_REQUIRED am Feld und Feldfokus')
+    return 'Pflichtfehler am Feld mit Fokus'
+  })
+  await step('US-3.3 Detailseite bei 320 px', async () => {
+    await fill('#quality-element-type-name', '')
+    await send('Emulation.setDeviceMetricsOverride', {width:320,height:800,deviceScaleFactor:1,mobile:true})
+    await waitExpression(`innerWidth === 320 && document.documentElement.scrollWidth <= 320 && document.querySelector('#quality-element-type-name') && document.querySelector('.quality-element-types__list')`, 'Alle Funktionen bei 320 px ohne Seitenscroll')
+    await restoreWindowViewport()
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    await waitExpression(`!!document.querySelector('h1') && document.querySelector('h1').textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: Detailseite der Demo-Kategorie')
+    return 'Detailformular und Liste bei 320 px ohne Seitenscroll; anna zurück auf Kategorie Sanitär in Klinik Nord'
+  })
   await step('Prüfer ohne Pflegefunktionen', async () => {
     await logout('anna für Benutzeranlage abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für ben')

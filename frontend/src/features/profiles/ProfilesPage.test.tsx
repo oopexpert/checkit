@@ -49,6 +49,7 @@ describe('ProfilesPage', () => {
     expect(await screen.findByText('3 Prüfprofile')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
     expect([...container.querySelectorAll('tbody tr td:first-child')].map((cell) => cell.textContent?.trim())).toEqual(['Ähre', 'Apfel', 'Zebra']);
+    expect(screen.getByRole('link', { name: 'Ähre' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/profiles/%C3%84hre');
     expect(container.textContent).not.toMatch(/\b(?:id|version)\b/i);
     expect(await runAxe(container)).toEqual([]);
     unmount();
@@ -76,6 +77,7 @@ describe('ProfilesPage', () => {
     expect(await waitFor(() => router.state.location.state)).toBeNull();
     expect(screen.getByRole('cell', { name: 'STANDARD Umbenannt' })).toBeInTheDocument();
     expect(screen.queryByText('Neu angelegt')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'STANDARD' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/profiles/STANDARD');
     expect(screen.getByRole('link', { name: 'Prüfprofil ‚STANDARD‘ umbenennen' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/profiles/STANDARD/rename');
   });
 

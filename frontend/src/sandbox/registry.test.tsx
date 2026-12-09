@@ -36,7 +36,8 @@ describe('Sandbox registry', () => {
               ? 'Dieses Prüfobjekt existiert nicht mehr.'
             : entry.id === 'category-detail' && scenario.id === 'category-not-found'
               ? 'Diese Kategorie existiert nicht mehr.'
-              : entry.id === 'profile-create' ? 'Prüfprofil anlegen' : entry.id === 'profile-rename' ? scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil umbenennen' : entry.id === 'profiles' ? 'Prüfprofile'
+             : entry.id === 'profile-create' ? 'Prüfprofil anlegen' : entry.id === 'profile-rename' ? scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil umbenennen'
+             : entry.id === 'profile-detail' ? scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil ‚Standard‘' : entry.id === 'profiles' ? 'Prüfprofile'
              : entry.id === 'category-create' ? 'Kategorie anlegen' : entry.id === 'category-rename' ? 'Kategorie umbenennen'
                 : entry.id === 'category-detail' ? 'Kategorie ‚Sanitär‘'
                 : entry.id === 'check-element-types' ? 'Prüfmerkmaltypen' : entry.id === 'check-element-type-create' ? 'Prüfmerkmaltyp anlegen'
@@ -109,6 +110,27 @@ describe('Sandbox registry', () => {
       view.unmount(); router.dispose();
     }
   });
+
+  it('covers profile detail scenarios with axe and exact quality-type error shape', async () => {
+    const entry = registry.find(({ id }) => id === 'profile-detail');
+    expect(entry).toBeDefined();
+    for (const scenario of entry!.scenarios) {
+      const backend = new FakeCategoryBackend();
+      const profileBackend = new FakeProfileBackend();
+      scenario.setup({ backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined,
+        initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }),
+        openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario, control) }], { initialEntries: ['/my-clients/Demo/profiles/Standard'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { name: scenario.id === 'forbidden' ? 'Keine Berechtigung'
+        : scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil ‚Standard‘' });
+      if (!['slow', 'forbidden', 'profile-not-found'].includes(scenario.id)) await waitFor(() => expect(view.container.querySelector('[role=status]')?.textContent ?? '').not.toContain('werden geladen'));
+      expect(await runAxe(view.container), `profile-detail/${scenario.id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  }, 20000);
 
   it('moves focus to the newly created list item when the last eligible type is used', async () => {
     const entry = registry.find(({ id }) => id === 'unit-under-test-detail');

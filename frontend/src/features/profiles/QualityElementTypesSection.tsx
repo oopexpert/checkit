@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useBlocker } from 'react-router';
+import { ApiError } from '../../api/client';
+import type { QualityElementTypeSummary } from '../../api/qualityElementTypes';
+import { ErrorNotice } from '../../components/ErrorNotice';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { FormField } from '../../components/FormField';
+import { fieldErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
+import { useFocusFirstError } from '../../hooks/useFocusFirstError';
+import { useSubmit } from '../../hooks/useSubmit';
+import type { LeaveGuard } from '../categories/CategoryCreatePage';
+
+export interface QualityElementTypesSectionDeps {
+  client: string;
+  profile: string;
+  types?: QualityElementTypeSummary[];
+  loading: boolean;
+  failed: boolean;
+  retry(): void;
+  load(client: string, profile: string): Promise<{ qualityElementTypes: QualityElementTypeSummary[] }>;
+  create(client: string, profile: string, name: string): Promise<QualityElementTypeSummary>;
+  onChanged(types: QualityElementTypeSummary[]): void;
+  onGone(): void;
+  useLeaveGuard?(dirty: boolean, pending: boolean, allow: RefObject<boolean>): LeaveGuard;
+}
+
+function routerGuard(dirty: boolean, pending: boolean, allow: RefObject<boolean>): LeaveGuard {
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !pending && !allow.current && currentLocation.pathname !== nextLocation.pathname);
+  return blocker.state === 'blocked' ? { state: 'blocked', reset: () => blocker.reset(), proceed: () => blocker.proceed() } : { state: 'unblocked' };
+}
+
+const nameErrors = {
+  NAME_REQUIRED: 'qualityElementTypes.errors.nameRequired',
+  NAME_TOO_LONG: 'qualityElementTypes.errors.nameTooLong',
+  NAME_TAKEN: 'qualityElementTypes.errors.nameTaken',
+  NAME_INVALID: 'qualityElementTypes.errors.nameInvalid',
+};
+
+export function QualityElementTypesSection({ deps }: { deps: QualityElementTypesSectionDeps }) {
+  const { t } = useTranslation();
+  const [name, setName] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [items, setItems] = useState<QualityElementTypeSummary[] | undefined>(deps.types);
+  const sortedItems = items === undefined ? undefined : sortTypes(items);
+  const [newName, setNewName] = useState<string>();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement>(null);
+  const setNameRef = (element: HTMLInputElement | null) => {
+    nameRef.current = element;
+    returnFocusRef.current = element;
+  };
+  const allow = useRef(false);
+  const { pending, submit } = useSubmit(submitRef);
+  const focusFirstError = useFocusFirstError([nameRef], submitRef);
+  const blocker = (deps.useLeaveGuard ?? routerGuard)(Boolean(name), pending, allow);
+
+  useEffect(() => setItems(deps.types), [deps.types]);
+  useEffect(() => {
+    if (!name) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [name]);
+
+  const submitForm = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setNewName(undefined);
+    setFieldError(''); setFormError('');
+    if (!name.trim()) {
+      setFieldError(fieldErrorMessage('NAME_REQUIRED', undefined, t, 'qualityElementTypes.errors.generic', nameErrors));
+      focusFirstError([true]);
+      return;
+    }
+    await submit(async () => {
+      try {
+        const created = await deps.create(deps.client, deps.profile, name.trim());
+        const next = sortTypes([...(items ?? []), created]);
+        setItems(next); deps.onChanged(next);
+        setName(''); setFieldError(''); setFormError(''); setNewName(created.name);
+        requestAnimationFrame(() => nameRef.current?.focus());
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404 && ['PROFILE_NOT_FOUND', 'CLIENT_NOT_FOUND'].includes(error.code)) { deps.onGone(); return; }
+        if (error instanceof ApiError && error.fieldErrors.length) {
+          const mapped = mapApiFieldErrors(error, { name: { fallbackKey: 'qualityElementTypes.errors.generic', overrides: nameErrors } }, t);
+          setFieldError(mapped.errors.name ?? '');
+          if (mapped.hasUnknownField || !mapped.errors.name) setFormError(error.code);
+          focusFirstError([Boolean(mapped.errors.name)]); return;
+        }
+        setFormError(error instanceof ApiError ? error.code : 'INTERNAL_ERROR');
+        focusFirstError([]);
+      }
+    });
+  };
+
+  const heading = sortedItems === undefined ? t('qualityElementTypes.headingLabel') : t('qualityElementTypes.heading', { count: sortedItems.length });
+  const guard = blocker as LeaveGuard;
+  return <section className="quality-element-types" aria-labelledby="quality-element-types-heading">
+    <h2 id="quality-element-types-heading">{heading}</h2>
+    <form className="user-form quality-element-types__form" onSubmit={submitForm} noValidate>
+      <FormField id="quality-element-type-name" label={t('qualityElementTypes.name')} hint={t('qualityElementTypes.nameHint')}
+        hintId="quality-element-type-name-hint" error={fieldError || undefined} errorId="quality-element-type-name-error">
+        <input ref={setNameRef} id="quality-element-type-name" name="name" autoComplete="off" value={name}
+          onChange={(event) => { setName(event.target.value); setFieldError(''); setFormError(''); setNewName(undefined); }}
+          aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? 'quality-element-type-name-hint quality-element-type-name-error' : 'quality-element-type-name-hint'} />
+      </FormField>
+      {formError && <ErrorNotice code={formError} />}
+      <div className="user-form__actions"><button ref={submitRef} className="button" type="submit" disabled={pending}>
+        {pending ? t('qualityElementTypes.pending') : t('qualityElementTypes.create')}
+      </button></div>
+    </form>
+    {deps.loading && <p className="status-loading" role="status" aria-live="polite">{t('qualityElementTypes.loading')}</p>}
+    {deps.failed && <div className="quality-element-types__error"><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={deps.retry}>{t('qualityElementTypes.retry')}</button></div>}
+    {sortedItems?.length === 0 && <div className="quality-element-types__empty" role="status" aria-live="polite">
+      <p>{t('qualityElementTypes.empty')}</p><p>{t('qualityElementTypes.emptyHint')}</p>
+    </div>}
+    {Boolean(sortedItems?.length) && <ul className="assignment-list quality-element-types__list">{sortedItems?.map(({ name: typeName }) => <li key={typeName} className={newName === typeName ? 'quality-element-types__new' : undefined}>
+      <span className="quality-element-types__name">{typeName}{newName === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.newlyCreated')}</span>}</span>
+    </li>)}</ul>}
+    <ConfirmDialog open={guard.state === 'blocked'} title={t('profiles.discardTitle')} description={t('qualityElementTypes.discardDescription')}
+      cancelLabel={t('clients.continueEditing')} confirmLabel={t('clients.discard')} confirmButtonRef={confirmRef} returnFocusRef={returnFocusRef}
+      onCancel={() => guard.reset?.()} onConfirm={() => { allow.current = true; guard.proceed?.(); }} />
+  </section>;
+}
+
+function sortTypes(types: QualityElementTypeSummary[]): QualityElementTypeSummary[] {
+  return [...types].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }));
+}

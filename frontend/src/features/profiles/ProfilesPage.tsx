@@ -102,8 +102,9 @@ export function Profiles({ deps }: { deps: ProfilesDeps }) {
               const isNew = name === marker;
               const markerText = markerKind === 'renamed' ? t('profiles.rename.renamed') : t('profiles.newlyCreated');
               const renamePath = `${listPath}/${encodeURIComponent(name)}/rename`;
+              const detailPath = `${listPath}/${encodeURIComponent(name)}`;
               return <tr key={name}><td ref={isNew ? markerCell : undefined} className="clients-name" tabIndex={isNew ? -1 : undefined}
-                aria-label={isNew ? `${name} ${markerText}` : undefined}>{name}{isNew && <span className="users-new"> {markerText}</span>}</td>
+                aria-label={isNew ? `${name} ${markerText}` : undefined}><Link to={detailPath}>{name}</Link>{isNew && <span className="users-new"> {markerText}</span>}</td>
                 <td><Link to={renamePath} aria-label={t('profiles.rename.accessName', { name })}>{t('profiles.rename.action')}</Link></td></tr>;
             })}
           </tbody></table>

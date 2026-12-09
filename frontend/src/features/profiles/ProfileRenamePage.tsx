@@ -141,10 +141,10 @@ export function ProfileRename({ deps }: { deps: ProfileRenameDeps }) {
   if (membership !== 'manager') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
   const guard = blocker as { state: 'blocked' | 'unblocked'; reset?(): void; proceed?(): void };
   return <section className="page">
-    {(loading || (!detail && !failed)) && <><PageHeading focusOnMount>{t('profiles.rename.heading')}</PageHeading><p role="status" aria-live="polite">{t('profiles.loading')}</p></>}
-    {failed && <><PageHeading focusOnMount>{t('profiles.rename.heading')}</PageHeading><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('profiles.retry')}</button></>}
+    <PageHeading focusOnMount>{t('profiles.rename.heading')}</PageHeading>
+    {(loading || (!detail && !failed)) && <p role="status" aria-live="polite">{t('profiles.loading')}</p>}
+    {failed && <><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('profiles.retry')}</button></>}
     {detail && !notFound && <>
-      <PageHeading focusOnMount>{t('profiles.rename.heading')}</PageHeading>
       {conflict && <div className="clients-version-conflict"><ErrorNotice code="VERSION_CONFLICT" /><button className="button button--secondary" type="button" onClick={() => void reload()}>{t('profiles.rename.reload')}</button></div>}
       <form className="user-form" onSubmit={submitForm} noValidate>
         <FormField id="profile-name" label={t('profiles.name')} hint={t('profiles.nameHint')} hintId="profile-name-hint" error={errors.name} errorId="profile-name-error">
