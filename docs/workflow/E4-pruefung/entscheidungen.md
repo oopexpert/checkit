@@ -16,3 +16,7 @@ Quelle der Fragen: [altsystem-pruefung-modell.md](altsystem-pruefung-modell.md),
 | F-E4-10 | Begriffe „Menge“, „Standardmenge“, „erfüllt“ | offen | |
 | F-E4-11 | Bedienmuster auf dem Handy | offen | |
 | F-E4-12 | Leere Prüfung am Server | offen | |
+
+## Reihenfolge (Auftraggeber, 2026-12-09)
+
+**Die Versionierung (Freigabe des Prüfprofils, siehe `../00-masterplan/roadmap.md`) ist der erste Teil von E4**: zuerst Freigabe und Versionen, danach die Prüfungen darauf (Teil 2). Eine Prüfung braucht eine freigegebene Version; eine Blockade durch Prüfungen wird nicht gebaut. F-E4-10 bis F-E4-12 betreffen die Prüfung selbst und werden vor Teil 2 mit dem Auftraggeber geklärt.
