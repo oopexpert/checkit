@@ -11,4 +11,6 @@ Einschränkung: Der Entwurf stammt vom Orchestrator, nicht vom Architekten; die 
 
 Fragen 1 bis 9 des Entwurfs vom Auftraggeber beantwortet (V-E4-1 bis 9 in entscheidungen.md, Entwurf angepasst: keine Bemerkung, keine Versionsuebersicht in Teil 1, US-4.3 entfaellt).
 
-Offen: Pruefung des Entwurfs durch @architect (kleine Auftraege), Bestaetigung US-4.4, Profil loeschen mit Versionen (Annahme), danach Stories (PO); F-E4-10 bis 12 (vor Teil 2).
+Offen: Pruefung des Entwurfs durch @architect (kleine Auftraege), Profil loeschen mit Versionen (Annahme), danach Stories (PO); F-E4-10 bis 12 (vor Teil 2).
+
+Story-Schnitt Teil 1 nach den Antworten: US-4.1 Erstfreigabe, US-4.2 Aenderungen erkennen/erneut freigeben, US-4.3 Mandant und Profil loeschen mit Versionen, US-4.4 Rauchtest/Demo (Ansicht einer Version entfaellt).

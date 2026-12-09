@@ -27,10 +27,10 @@ Quelle der Fragen: [altsystem-pruefung-modell.md](altsystem-pruefung-modell.md),
 |---|---|
 | V-E4-1 | Der Administrator darf einen Mandanten mit Versionen loeschen (Versionen werden mitgeloescht). Profil loeschen: Annahme des Orchestrators (Versionen mit loeschen, solange keine Pruefung darauf existiert), nicht vom Auftraggeber bestaetigt. |
 | V-E4-2 | Jeder Manager des Mandanten darf freigeben. |
-| V-E4-3 | Anzeige "geaendert" als Ja/Nein, getrennt nach Pruefschema und Pruefprofil (Orchestrator); keine Liste der Unterschiede. |
+| V-E4-3 | Keine Liste der Unterschiede ("nicht umsetzen"). Ja/Nein "geaendert" (getrennt nach Pruefschema und Pruefprofil) bleibt als Annahme des Orchestrators, weil "Freigabe nur bei Aenderung" sie braucht (nicht ausdruecklich bestaetigt). |
 | V-E4-4 | Keine Bemerkung zur Freigabe. |
 | V-E4-5 | POC, keine Daten: keine Datenmigration; Profile beginnen ohne Version. |
 | V-E4-6 | Eine Version wird nur ersetzt (neue Version), nie zurueckgezogen. |
 | V-E4-7 | Kein Zuruecksetzen des Entwurfs auf eine Version. |
-| V-E4-8 | Alte Versionen sind nur relevant, wo eine Pruefung darauf basiert (Teil 2); keine Versionsuebersicht in Teil 1, US-4.4 nur fuer die aktuelle Version (zu bestaetigen). |
+| V-E4-8 | Alte Versionen sind nur relevant, wo eine Pruefung darauf basiert (Teil 2); keine Versionsuebersicht und keine eigene Ansicht einer Version in Teil 1 ("erst einmal keine spezielle Ansicht"). |
 | V-E4-9 | Die Kopie nutzt max_value; die Umbenennung "Standardmenge" (F-E4-10) spaeter fuer Entwurf und Kopie gemeinsam. |
