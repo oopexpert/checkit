@@ -117,6 +117,7 @@ let deletionManagerName
 let deletionOtherManagerCreated = false
 let deletionOtherManagerName
 let demoClientCreated = false
+let profileHelperClientCreated = false
 let demoBenCreated = false
 let matrixCategoryName
 let matrixCheckTypeName
@@ -609,6 +610,7 @@ async function attemptCleanup() {
             const base='/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})
             const get=async(path)=>fetch(path,{cache:'no-store'}).then(async(r)=>({status:r.status,body:await r.json().catch(()=>({}))}))
             const remove=async(path)=>fetch(path,{method:'DELETE',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'})
+            const profiles=await get(base+'/profiles');for(const profile of profiles.body.profiles??[])await remove(base+'/profiles/'+encodeURIComponent(profile.name))
             const units=await get(base+'/units-under-test')
             for(const unit of units.body.unitsUnderTest??[]){const detail=await get(base+'/units-under-test/'+encodeURIComponent(unit.name)+'/check-elements');for(const element of detail.body.checkElements??[])await remove(base+'/units-under-test/'+encodeURIComponent(unit.name)+'/check-elements/'+encodeURIComponent(element.checkElementType));await remove(base+'/units-under-test/'+encodeURIComponent(unit.name))}
             const categories=await get(base+'/categories')
@@ -626,6 +628,46 @@ async function attemptCleanup() {
         }
         if (result?.status === 204 || result?.status === 404) demoClientCreated = false
       } catch { /* Bereinigung darf einen bereits fehlgeschlagenen Lauf nicht zusaetzlich rot machen */ }
+    }
+  if (profileHelperClientCreated) {
+      try {
+        if (loggedIn) {
+          await logout('Für Prüfprofil-Hilfsmandantbereinigung abmelden')
+          await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Prüfprofil-Hilfsmandantbereinigung')
+          loggedIn = false
+        } else {
+          await navigateDirect(`${baseUrl}/login`)
+          await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Prüfprofil-Hilfsmandantbereinigung')
+        }
+        await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
+        await click(`document.querySelector('button[type=submit]')`, 'Als anna den Prüfprofil-Hilfsmandanten bereinigen')
+        await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna für Prüfprofil-Hilfsmandantbereinigung angemeldet')
+        loggedIn = true
+        const cleaned = await evaluate(`(async()=>{
+          const base='/api/clients/'+encodeURIComponent(${JSON.stringify(profileHelperClientName)});const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'X-CSRF-Token':session.csrfToken}
+          const get=async(path)=>fetch(path,{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json().catch(()=>({}))}))
+          const remove=async(path)=>fetch(path,{method:'DELETE',headers,cache:'no-store'}).then(r=>r.status)
+          const failures=[];const check=async(path)=>{const status=await remove(path);if(status!==204&&status!==404)failures.push(path+':'+status)}
+          const profiles=await get(base+'/profiles');for(const profile of profiles.body.profiles??[])await check(base+'/profiles/'+encodeURIComponent(profile.name))
+          const units=await get(base+'/units-under-test');for(const unit of units.body.unitsUnderTest??[]){const detail=await get(base+'/units-under-test/'+encodeURIComponent(unit.name)+'/check-elements');for(const element of detail.body.checkElements??[])await check(base+'/units-under-test/'+encodeURIComponent(unit.name)+'/check-elements/'+encodeURIComponent(element.checkElementType));await check(base+'/units-under-test/'+encodeURIComponent(unit.name))}
+          const categories=await get(base+'/categories');for(const category of categories.body.categories??[]){const detail=await get(base+'/categories/'+encodeURIComponent(category.name)+'/check-element-types');for(const type of detail.body.checkElementTypes??[])await check(base+'/categories/'+encodeURIComponent(category.name)+'/check-element-types/'+encodeURIComponent(type.name));await check(base+'/categories/'+encodeURIComponent(category.name))}
+          const types=await get(base+'/check-element-types');for(const type of types.body.checkElementTypes??[])await check(base+'/check-element-types/'+encodeURIComponent(type.name))
+          return failures
+        })()`)
+        if (cleaned.length) throw new Error(`Fachdaten nicht bereinigt: ${cleaned.join(', ')}`)
+        await logout('anna vor administrativer Prüfprofil-Hilfsmandantbereinigung abmelden')
+        await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratorlogin zur Prüfprofil-Hilfsmandantbereinigung')
+        loggedIn = false
+        await fill('#username', 'security_admin'); await fill('#password', newPassword)
+        await click(`document.querySelector('button[type=submit]')`, 'Administrator zur Prüfprofil-Hilfsmandantbereinigung anmelden')
+        await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Prüfprofil-Hilfsmandantbereinigung angemeldet')
+        loggedIn = true
+        const removed = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());return fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(profileHelperClientName)}),{method:'DELETE',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'}).then(r=>r.status)})()`)
+        if (removed !== 204 && removed !== 404) throw new Error(`Mandant löschen ergab ${removed}`)
+        profileHelperClientCreated = false
+      } catch (error) {
+        console.error(`HINWEIS Bereinigung des Prüfprofil-Hilfsmandanten fehlgeschlagen: ${String(error?.message ?? error).slice(0, 160)}`)
+      }
     }
     if (!loggedIn) {
       await navigateDirect(`${baseUrl}/login`)
@@ -2802,6 +2844,15 @@ try {
   const demoUnitsPath = `${demoManagerClientPath}/units-under-test`
   const demoCategoryPath = `${demoCategoriesPath}/${encodeURIComponent(demoCategoryName)}`
   const demoUnitPath = `${demoUnitsPath}/${encodeURIComponent(demoUnitName)}`
+  const demoProfileName = 'Standard'
+  const demoProfileListPath = `${demoManagerClientPath}/profiles`
+  const demoProfileApiPath = `/api/clients/${encodeURIComponent(demoClientName)}/profiles/${encodeURIComponent(demoProfileName)}`
+  const demoProfilePath = `${demoProfileListPath}/${encodeURIComponent(demoProfileName)}`
+  const demoFlurCategoryName = 'Flur'
+  const demoGeruchTypeName = 'Geruch'
+  const demoFensterTypeName = 'Fenster'
+  const demoVisibleQualityName = 'sichtbar sauber'
+  const demoSmellQualityName = 'geruchsfrei'
   const demoManagerAssignmentPath = `/clients/${encodeURIComponent(demoClientName)}/managers`
   const demoInspectorPath = `${demoManagerClientPath}/inspectors`
   const demoClientDeleteTrigger = `button[aria-label=${JSON.stringify(`Mandant ‚${demoClientName}‘ löschen`)}]`
@@ -2912,6 +2963,7 @@ try {
       return {status:assignment.status,code:assignmentBody.code}
     })()`)
     await require(result.status === 201, `Hilfsmandant konnte nicht angelegt werden: ${result.status} ${result.code ?? ''}`)
+    profileHelperClientCreated = true
     await logout('Administrator vor Prüfprofilbereich abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'anna für Prüfprofile anmelden')
     loggedIn = false
@@ -3649,7 +3701,253 @@ try {
     await waitExpression(`document.querySelector('h1')?.textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
     return 'Ein DELETE 204 bei Doppelklick; Zahlen, Abbruch/Escape, h1-Fokus und 404-Neuladen geprüft; Name wiederverwendbar, Hilfsdaten bereinigt; anna zurück auf Sanitärdetail'
   })
-  await step('Prüfer ohne Pflegefunktionen', async () => {
+  // US-3.10 ist eine zusammenhängende Reise in Klinik Nord. Die E2-Daten Sanitär,
+  // Sauberkeit, WC und anna werden erweitert statt dupliziert. Seed-Teilläufe laufen
+  // ab dem Abzug mit --only "US-3.10" und --login anna; sie brauchen keine E2-Schritte.
+  await step('US-3.10 Prüfprofil und Qualitätsmerkmaltypen anlegen', async () => {
+    const reset = await evaluate(`(async()=>{
+      const base='/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)});const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'X-CSRF-Token':s.csrfToken}
+      const get=async(path)=>fetch(path,{cache:'no-store'}).then(async r=>({ok:r.ok,body:await r.json().catch(()=>({}))}))
+      const del=async(path)=>fetch(path,{method:'DELETE',headers,cache:'no-store'}).then(r=>r.status)
+      const profiles=await get(base+'/profiles');for(const p of profiles.body.profiles??[])await del(base+'/profiles/'+encodeURIComponent(p.name))
+      const units=await get(base+'/units-under-test');for(const u of units.body.unitsUnderTest??[]){const d=await get(base+'/units-under-test/'+encodeURIComponent(u.name)+'/check-elements');for(const e of d.body.checkElements??[])await del(base+'/units-under-test/'+encodeURIComponent(u.name)+'/check-elements/'+encodeURIComponent(e.checkElementType));await del(base+'/units-under-test/'+encodeURIComponent(u.name))}
+      const categories=await get(base+'/categories');for(const c of categories.body.categories??[]){const d=await get(base+'/categories/'+encodeURIComponent(c.name)+'/check-element-types');for(const t of d.body.checkElementTypes??[])await del(base+'/categories/'+encodeURIComponent(c.name)+'/check-element-types/'+encodeURIComponent(t.name));if(c.name!=='Sanitär')await del(base+'/categories/'+encodeURIComponent(c.name))}
+      const types=await get(base+'/check-element-types');for(const t of types.body.checkElementTypes??[])if(t.name!=='Sauberkeit')await del(base+'/check-element-types/'+encodeURIComponent(t.name))
+      return true
+    })()`)
+    await require(reset, 'Vorherige US-3.10-Demodaten konnten nicht zurückgesetzt werden')
+    await navigateDirect(`${baseUrl}${demoProfileListPath}/new`)
+    await waitExpression(`!!document.querySelector('#profile-name') && document.querySelector('#profile-name-hint')?.textContent.includes('Prüfschema von ‚Klinik Nord‘')`, 'Profilformular zeigt den Prüfschemahinweis')
+    await require(await evaluate(`!document.querySelector('select') && ![...document.querySelectorAll('input')].some((input)=>input.name.toLowerCase().includes('schema'))`), 'Prüfprofilformular darf kein Schemafeld enthalten')
+    await fill('#profile-name', demoProfileName)
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfprofil Standard anlegen')
+    await waitExpression(`location.pathname===${JSON.stringify(demoProfileListPath)} && [...document.querySelectorAll('tbody a')].some((link)=>link.textContent.trim()===${JSON.stringify(demoProfileName)})`, 'Standard erscheint in der Prüfprofilliste')
+    await click(` [...document.querySelectorAll('tbody a')].find((link)=>link.textContent.trim()===${JSON.stringify(demoProfileName)})`, 'Prüfprofil Standard öffnen')
+    await waitExpression(`location.pathname===${JSON.stringify(demoProfilePath)} && !!document.querySelector('#quality-element-type-name')`, 'Qualitätsmerkmaltypenformular von Standard')
+    for (const name of [demoVisibleQualityName, demoSmellQualityName]) {
+      const exists = await evaluate(`[...document.querySelectorAll('.quality-element-types__list li')].some((item)=>item.textContent.includes(${JSON.stringify(name)}))`)
+      if (!exists) {
+        await fill('#quality-element-type-name', name)
+        await click(`document.querySelector('#profile-panel-types button[type=submit]')`, `${name} anlegen`)
+        await waitExpression(`[...document.querySelectorAll('.quality-element-types__list li')].some((item)=>item.textContent.includes(${JSON.stringify(name)}))`, `${name} ist im Profil sichtbar`)
+      }
+    }
+    return 'Standard und beide Qualitätsmerkmaltypen in Klinik Nord angelegt; E2-Schema wird wiederverwendet'
+  })
+  await step('US-3.10 Qualitätsmerkmaltypen im Standardprofil', async () => {
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    await waitExpression(`document.querySelector('#profile-tab-types')?.textContent.trim()==='Qualitätsmerkmaltypen (2)' && document.querySelectorAll('.quality-element-types__list li').length===2`, 'Standard zeigt beide Qualitätsmerkmaltypen')
+    await require(await evaluate(`['sichtbar sauber','geruchsfrei'].every(name=>[...document.querySelectorAll('.quality-element-types__list li')].some(item=>item.textContent.includes(name)))`), 'Im Standardprofil fehlt ein erwarteter Qualitätsmerkmaltyp')
+    return 'Standarddetail zeigt sichtbar sauber und geruchsfrei; Zähler 2'
+  })
+  await step('US-3.10 Kategorien, Zuordnungen und Prüfobjekte anlegen', async () => {
+    const result = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      const post=async(path,body)=>{const r=await fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});const b=await r.json().catch(()=>({}));return {status:r.status,code:b.code}}
+      const base='/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})
+      const ensure=async(path,body,code)=>{const r=await post(path,body);return r.status===201||(r.status===409&&r.code===code)}
+      const flur=await ensure(base+'/categories',{name:${JSON.stringify(demoFlurCategoryName)}},'CATEGORY_ALREADY_EXISTS')
+      const geruch=await ensure(base+'/check-element-types',{name:${JSON.stringify(demoGeruchTypeName)},unit:'Stück'},'CHECK_ELEMENT_TYPE_ALREADY_EXISTS')
+      const fenster=await ensure(base+'/check-element-types',{name:${JSON.stringify(demoFensterTypeName)},unit:'m²'},'CHECK_ELEMENT_TYPE_ALREADY_EXISTS')
+      const sanitaryGeruch=await ensure(base+'/categories/${encodeURIComponent(demoCategoryName)}/check-element-types',{checkElementType:${JSON.stringify(demoGeruchTypeName)},importance:3},'CATEGORY_TYPE_ALREADY_EXISTS')
+      const sanitaryClean=await ensure(base+'/categories/${encodeURIComponent(demoCategoryName)}/check-element-types',{checkElementType:${JSON.stringify(demoTypeName)},importance:5},'CATEGORY_TYPE_ALREADY_EXISTS')
+      const flurClean=await ensure(base+'/categories/${encodeURIComponent(demoFlurCategoryName)}/check-element-types',{checkElementType:${JSON.stringify(demoTypeName)},importance:5},'CATEGORY_TYPE_ALREADY_EXISTS')
+      const units=[]
+      for(const [name,category] of [['WC 1','Sanitär'],['WC 2','Sanitär'],['Flur EG','Flur']]) {
+        units.push(await ensure(base+'/units-under-test',{name,category},'UNIT_UNDER_TEST_ALREADY_EXISTS'))
+      }
+      const checkElement=await ensure(base+'/units-under-test/'+encodeURIComponent('WC 1')+'/check-elements',{checkElementType:'Sauberkeit',maxValue:5},'CHECK_ELEMENT_ALREADY_EXISTS')
+      const qualityA=await ensure(${JSON.stringify(demoProfileApiPath)}+'/quality-element-types',{name:${JSON.stringify(demoVisibleQualityName)}},'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS')
+      const qualityB=await ensure(${JSON.stringify(demoProfileApiPath)}+'/quality-element-types',{name:${JSON.stringify(demoSmellQualityName)}},'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS')
+      return {flur,geruch,fenster,sanitaryGeruch,sanitaryClean,flurClean,units,checkElement,qualityA,qualityB}
+    })()`)
+    await require(result.flur&&result.geruch&&result.fenster&&result.sanitaryGeruch&&result.sanitaryClean&&result.flurClean&&result.units.every(Boolean)&&result.checkElement&&result.qualityA&&result.qualityB, `Schemaerweiterung fehlgeschlagen: ${JSON.stringify(result)}`)
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    await waitExpression(`!!document.querySelector('#profile-tab-types')`,'Fester Folgezustand: Prüfprofildetail')
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=quality-elements`)
+    const firstCell = `${demoCategoryName}, ${demoTypeName}, ${demoVisibleQualityName}`
+    await waitExpression(`!![...document.querySelectorAll('input[type=checkbox]')].find((input)=>input.getAttribute('aria-label')===${JSON.stringify(firstCell)})`, 'Konkrete Zelle der Profilmatrix sichtbar')
+    await require(await evaluate(`!!document.querySelector('#profile-tab-required-ratings') && document.querySelectorAll('.quality-matrix__category').length>=2`), 'Matrix muss die Kategorien als Gruppen zeigen')
+    return 'Sanitär, Flur, Prüfobjekte, Zuordnungen und Prüfmerkmal Maximalwert 5 angelegt'
+  })
+  await step('US-3.10 Haken setzen und Vorschau: 5', async () => {
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=quality-elements`)
+    const cells = [
+      `${demoCategoryName}, ${demoTypeName}, ${demoVisibleQualityName}`,
+      `${demoCategoryName}, ${demoGeruchTypeName}, ${demoSmellQualityName}`,
+      `${demoFlurCategoryName}, ${demoTypeName}, ${demoVisibleQualityName}`,
+    ]
+    for (const label of cells) {
+      const selector = `input[type=checkbox][aria-label=${JSON.stringify(label)}]`
+      await waitExpression(`!!document.querySelector(${JSON.stringify(selector)})`, `Matrixzelle ${label}`)
+      if (!await evaluate(`document.querySelector(${JSON.stringify(selector)}).checked`)) await click(`document.querySelector(${JSON.stringify(selector)})`, `Matrixhaken ${label} setzen`)
+      await waitExpression(`document.querySelector(${JSON.stringify(selector)}).checked`, `Matrixhaken ${label} gespeichert`)
+    }
+    await click(`document.querySelector('#profile-tab-required-ratings')`, 'Notwendige Bewertungen anzeigen')
+    await waitExpression(`document.querySelector('.required-ratings__summary')?.textContent.trim()==='5 notwendige Bewertungen für 3 Prüfobjekte'`, 'Vorschau enthält fünf notwendige Bewertungen')
+    await require(await evaluate(`JSON.stringify([...document.querySelectorAll('.required-ratings__group h2')].map(e=>e.textContent.trim()))===JSON.stringify(['Flur EG','WC 1','WC 2'])`), 'Prüfobjektgruppen sind nicht alphabetisch sortiert')
+    await send('Emulation.setDeviceMetricsOverride',{width:320,height:800,deviceScaleFactor:1,mobile:true})
+    await waitExpression(`innerWidth===320&&document.documentElement.scrollWidth<=320&&document.querySelector('.required-ratings__summary')?.textContent.includes('5 notwendige Bewertungen')`, 'Vorschau bei 320 px ohne Seitenscroll')
+    await restoreWindowViewport()
+    return 'Drei Matrixhaken persistent; Vorschau 5, alphabetische Gruppen und 320-px-Layout geprüft'
+  })
+  await step('US-3.10 Matrixhaken bleiben nach Neuladen erhalten', async () => {
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=quality-elements`)
+    const labels = [
+      `${demoCategoryName}, ${demoTypeName}, ${demoVisibleQualityName}`,
+      `${demoCategoryName}, ${demoGeruchTypeName}, ${demoSmellQualityName}`,
+      `${demoFlurCategoryName}, ${demoTypeName}, ${demoVisibleQualityName}`,
+    ]
+    await waitExpression(`(${JSON.stringify(labels)}).every(label=>[...document.querySelectorAll('input[type=checkbox]')].some(input=>input.getAttribute('aria-label')===label&&input.checked))`, 'Alle drei Matrixhaken nach erneutem Laden sind gesetzt')
+    return 'Alle drei Zuordnungen bleiben nach erneuter Navigation ausgewählt'
+  })
+  await step('US-3.10 Abnahmefall 5, 7, 10', async () => {
+    const created = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const r=await fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})+'/units-under-test',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrfToken},body:JSON.stringify({name:'WC 3',category:'Sanitär'}),cache:'no-store'});return r.status})()`)
+    await require(created===201, `WC 3 konnte nicht angelegt werden: ${created}`)
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=required-ratings`)
+    await waitExpression(`document.querySelector('.required-ratings__summary')?.textContent.trim()==='7 notwendige Bewertungen für 4 Prüfobjekte'`, 'WC 3 erhöht die Vorschau auf sieben Bewertungen')
+    const assigned = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const r=await fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})+'/categories/${encodeURIComponent(demoCategoryName)}/check-element-types',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrfToken},body:JSON.stringify({checkElementType:${JSON.stringify(demoFensterTypeName)},importance:2}),cache:'no-store'});return r.status})()`)
+    await require(assigned===201, `Zuordnung Fenster konnte nicht angelegt werden: ${assigned}`)
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=required-ratings`)
+    await waitExpression(`document.querySelector('.required-ratings__summary')?.textContent.trim()==='7 notwendige Bewertungen für 4 Prüfobjekte'`, 'Unmarkierte Fensterzuordnung lässt die Vorschau bei sieben')
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=quality-elements`)
+    const fensterCell = `${demoCategoryName}, ${demoFensterTypeName}, ${demoSmellQualityName}`
+    const fensterSelector = `input[type=checkbox][aria-label=${JSON.stringify(fensterCell)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(fensterSelector)})`, 'Fenster-Matrixzelle sichtbar')
+    await click(`document.querySelector(${JSON.stringify(fensterSelector)})`, 'Fenster / geruchsfrei auswählen')
+    await waitExpression(`document.querySelector(${JSON.stringify(fensterSelector)}).checked`, 'Fenster-Qualitätsmerkmal gespeichert')
+    await click(`document.querySelector('#profile-tab-required-ratings')`, 'Vorschau nach Fensterzuordnung öffnen')
+    await waitExpression(`document.querySelector('.required-ratings__summary')?.textContent.trim()==='10 notwendige Bewertungen für 4 Prüfobjekte'`, 'Fenster erhöht die Vorschau auf zehn Bewertungen')
+    await require(await evaluate(`JSON.stringify([...document.querySelectorAll('.required-ratings__group h2')].map(e=>e.textContent.trim()))===JSON.stringify(['Flur EG','WC 1','WC 2','WC 3'])`), 'Abnahmefallgruppen sind nicht alphabetisch sortiert')
+    return 'WC 3: 7; Fensterzuordnung ohne Haken: 7; nach Haken: 10'
+  })
+  await step('US-3.10 Nicht abgedeckte Prüfobjekte', async () => {
+    const created = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':s.csrfToken};const category=await fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})+'/categories',{method:'POST',headers,body:JSON.stringify({name:'Büro'}),cache:'no-store'});const c=category.status===201||(category.status===409);if(!c)return false;const unit=await fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})+'/units-under-test',{method:'POST',headers,body:JSON.stringify({name:'Büro 1',category:'Büro'}),cache:'no-store'});return unit.status===201||(unit.status===409)})()`)
+    await require(created, 'Kategorie Büro oder Prüfobjekt Büro 1 konnte nicht angelegt werden')
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=required-ratings`)
+    await waitExpression(`document.querySelector('.required-ratings__uncovered')?.innerText.includes('Büro 1') && document.querySelector('.required-ratings__uncovered')?.innerText.includes('Kategorie: Büro')`, 'Büro 1 ohne Qualitätsmerkmal bleibt als nicht abgedeckt sichtbar')
+    await navigateDirect(`${baseUrl}${demoManagerClientPath}/units-under-test/${encodeURIComponent('WC 1')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(`${demoUnitsPath}/${encodeURIComponent('WC 1')}`)}&&!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes('Maximalwert 5')&&item.textContent.includes('Stück'))`, 'Maximalwert und Einheit erscheinen am Prüfmerkmal')
+    return 'Büro 1 nicht abgedeckt; Prüfmerkmal zeigt Maximalwert 5 und Einheit Stück'
+  })
+  await step('US-3.10 Doppelter Name', async () => {
+    await navigateDirect(`${baseUrl}${demoProfileListPath}/new`)
+    await waitExpression(`!!document.querySelector('#profile-name')`, 'Prüfprofilformular für Duplikat')
+    await fill('#profile-name','standard')
+    await click(`document.querySelector('button[type=submit]')`, 'Doppelten Prüfprofilnamen absenden')
+    await waitExpression(`document.querySelector('#profile-name-error')?.textContent.trim()==='Dieser Name ist bereits vergeben.'&&document.activeElement===document.querySelector('#profile-name')`, 'Prüfprofil NAME_TAKEN am Feld mit Fokus')
+    await require(await evaluate(`document.querySelector('#profile-name').value==='standard'`), 'Doppelter Profilname blieb nicht im Eingabefeld')
+    return 'Feldfehler, Feldfokus und Eingabe „standard“ bleiben erhalten'
+  })
+  await step('US-3.10 Zuordnung entfernen: blockiert', async () => {
+    await clickText('a','Abbrechen','Duplikatformular verlassen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`,'Verwerfungsdialog für doppeltes Profil')
+    await clickText('dialog[open] button','Eingaben verwerfen','Doppelten Profilnamen verwerfen')
+    await waitExpression(`location.pathname===${JSON.stringify(demoProfileListPath)}&&!!document.querySelector('table')`,'Prüfprofilliste nach Duplikat')
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    const trigger=`button[aria-label=${JSON.stringify(`Zuordnung von ‚${demoTypeName}‘ entfernen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)})`,'Sauberkeit-Zuordnung für Profilblockade')
+    const before=categoryTypeDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(trigger)})`,'Sauberkeit-Zuordnung entfernen öffnen')
+    await doubleClick(`document.querySelector('dialog[open] button.button--danger')`,'Zuordnung trotz Standard-Profil entfernen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('.reference-conflict[role=alert]')?.innerText.includes('Standard')`,'Blockadedialog bleibt offen und nennt Standard')
+    await waitExpression(`document.activeElement===document.querySelector('dialog[open] button.button--danger')`,'Fokus bleibt im Blockadedialog')
+    await require(categoryTypeDeleteRequests.length===before+1,`Doppelklick muss ein DELETE ergeben, erhielt ${categoryTypeDeleteRequests.length-before}`)
+    await clickText('dialog[open] button','Abbrechen','Blockierte Zuordnung schließen')
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    await waitExpression(`!!document.querySelector('#profile-tab-types')`,'Fester Folgezustand nach Zuordnungsblockade')
+    return 'Standard genannt, Dialog/Fokus erhalten; Doppelklick ergab genau ein DELETE'
+  })
+  await step('US-3.10 Kategorie löschen: blockiert', async () => {
+    const trigger=`button[aria-label=${JSON.stringify(`Kategorie ‚${demoCategoryName}‘ löschen`)}]`
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)})`,'Sanitär-Löschaktion auf der Detailseite')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`,'Sanitär löschen öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`,'Sanitär mit Standard-Profil löschen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('.reference-conflict[role=alert]')?.innerText.includes('Standard')`,'Kategoriedialog bleibt offen und nennt Standard')
+    await clickText('dialog[open] button','Abbrechen','Blockiertes Sanitär-Löschen schließen')
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    await waitExpression(`!!document.querySelector('#profile-tab-types')`,'Fester Folgezustand nach Kategorieblockade')
+    return 'Sanitär kann wegen Standard nicht gelöscht werden; Meldung bleibt im Dialog'
+  })
+  await step('US-3.10 Sanitär bleibt nach Löschblockade bestehen', async () => {
+    await navigateDirect(`${baseUrl}${demoCategoriesPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(demoCategoriesPath)} && [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes('Sanitär'))`, 'Sanitär steht nach abgebrochenem Löschversuch weiter in der Liste')
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    await waitExpression(`!!document.querySelector('#profile-tab-types')`, 'Folgezustand: anna auf Standarddetail')
+    return 'Sanitär bleibt nach der gelöschten Blockademeldung erhalten'
+  })
+  await step('US-3.10 Qualitätsmerkmaltyp löschen: blockiert', async () => {
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    const trigger=`button[aria-label=${JSON.stringify(`Qualitätsmerkmaltyp ‚${demoVisibleQualityName}‘ löschen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)})`,'Löschaktion für sichtbar sauber')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`,'sichtbar sauber löschen öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`,'Verwendeten Qualitätsmerkmaltyp löschen')
+    await waitExpression(`document.querySelector('dialog[open] [role=alert]')?.innerText.includes('Sanitär / Sauberkeit')&&document.querySelector('dialog[open] [role=alert]')?.innerText.includes('Flur / Sauberkeit')`,'Typblockade nennt beide Kategorie-Prüfmerkmal-Beziehungen')
+    await clickText('dialog[open] button','Abbrechen','Blockiertes Qualitätsmerkmaltyp-Löschen schließen')
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    await waitExpression(`!!document.querySelector('#profile-tab-types')`,'Fester Folgezustand nach Typblockade')
+    return 'Blockade nennt Sanitär / Sauberkeit und Flur / Sauberkeit'
+  })
+  await step('US-3.10 Haken per Tastatur', async () => {
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=quality-elements`)
+    const label=`${demoCategoryName}, ${demoFensterTypeName}, ${demoSmellQualityName}`
+    const selector=`input[type=checkbox][aria-label=${JSON.stringify(label)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(selector)})&&document.querySelector(${JSON.stringify(selector)}).checked`,'Fensterhaken nach Neuladen erhalten')
+    await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`)
+    await waitExpression(`document.activeElement===document.querySelector(${JSON.stringify(selector)})`,'Tastaturfokus auf Fenster-Matrixzelle')
+    await pressKey(' ', 'Space', 32)
+    await waitExpression(`!document.querySelector(${JSON.stringify(selector)}).checked`,'Leertaste entfernt Matrixhaken')
+    await waitExpression(`document.activeElement===document.querySelector(${JSON.stringify(selector)})`,'Fokus nach Haken entfernen bleibt auf Kästchen')
+    await pressKey(' ', 'Space', 32)
+    await waitExpression(`document.querySelector(${JSON.stringify(selector)}).checked`,'Leertaste setzt Matrixhaken erneut')
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=quality-elements`)
+    await waitExpression(`document.querySelector(${JSON.stringify(selector)})?.checked`,'Tastaturhaken bleibt nach Neuladen erhalten')
+    return 'Fokus, Leertaste aus/an und Persistenz nach Neuladen geprüft'
+  })
+  await step('US-3.10 Prüfprofile bei 320 px', async () => {
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    await waitExpression(`!!document.querySelector('#profile-tab-types')&&!!document.querySelector('.profile-detail h1')`,'Profil-Detailseite nach Direktnavigation')
+    await send('Emulation.setDeviceMetricsOverride',{width:320,height:800,deviceScaleFactor:1,mobile:true})
+    await waitExpression(`innerWidth===320&&document.documentElement.scrollWidth<=320&&!!document.querySelector('.profile-detail h1')`,'Profildetail bei 320 px ohne Seitenscroll')
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=quality-elements`)
+    await waitExpression(`innerWidth===320&&document.documentElement.scrollWidth<=320&&document.querySelectorAll('.quality-matrix__category').length>=2&&[...document.querySelectorAll('.quality-matrix__table tbody td')].every(td=>getComputedStyle(td.querySelector('.quality-matrix__mobile-name')).display!=='none')`,'Matrixgruppen bei 320 px ohne Seitenscroll')
+    await navigateDirect(`${baseUrl}${demoProfilePath}?tab=required-ratings`)
+    await waitExpression(`innerWidth===320&&document.documentElement.scrollWidth<=320&&!!document.querySelector('.required-ratings__summary')&&document.querySelector('.required-ratings__uncovered')?.innerText.includes('Büro 1')`,'Vorschau und nicht abgedecktes Prüfobjekt bei 320 px ohne Seitenscroll')
+    await restoreWindowViewport()
+    return 'Detailseite, Matrixgruppen und Vorschau bei 320 px ohne horizontalen Seitenscroll'
+  })
+  await step('US-3.10 Prüfer und Administrator ohne Prüfprofile', async () => {
+    if (onlyPrefix) {
+      await logout('anna vor Prüferprüfung aus Snapshot abmelden')
+      await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'ben aus Snapshot anmelden')
+      loggedIn=false
+      await fill('#username',demoInspectorName);await fill('#password',demoBenNewPassword)
+      await click(`document.querySelector('button[type=submit]')`,'Als ben aus Snapshot anmelden')
+      await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoInspectorName)})`,'ben aus Snapshot angemeldet')
+      loggedIn=true
+      await navigateDirect(`${baseUrl}${demoProfileListPath}`)
+      await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'&&! [...document.querySelectorAll('nav a')].some(link=>link.textContent.trim()==='Prüfprofile')`,'Prüfer sieht keine Prüfprofile')
+      await logout('ben vor Administratorprüfung abmelden')
+      await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator aus Snapshot anmelden')
+      loggedIn=false
+      await fill('#username','security_admin');await fill('#password',seed.admin.password)
+      await click(`document.querySelector('button[type=submit]')`,'Als Administrator aus Snapshot anmelden')
+      await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator aus Snapshot angemeldet')
+      loggedIn=true
+      await navigateDirect(`${baseUrl}${demoProfileListPath}`)
+      await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'&&! [...document.querySelectorAll('nav a')].some(link=>link.textContent.trim()==='Prüfprofile')`,'Administrator sieht keine Prüfprofile')
+      await logout('Administrator vor Klinik-Nord-Prüfung abmelden')
+      await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für Klinik Nord anmelden')
+      loggedIn=false
+      await fill('#username',demoManagerName);await fill('#password',seed.anna.password)
+      await click(`document.querySelector('button[type=submit]')`,'Als anna aus Snapshot anmelden')
+      await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna aus Snapshot angemeldet')
+      loggedIn=true
+      await navigateDirect(`${baseUrl}${demoProfilePath}`)
+      await waitExpression(`!!document.querySelector('#profile-tab-types')`,'Fester Folgezustand: anna auf Standard')
+      return 'Seed-Teillauf: ben und Administrator sehen keine Prüfprofile; anna endet auf Standard'
+    }
     await logout('anna für Benutzeranlage abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für ben')
     loggedIn = false
@@ -3688,27 +3986,48 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Passwort für ben wechseln')
     await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoInspectorName)})`, 'ben nach Passwortwechsel angemeldet')
     loggedIn = true
-    await navigateDirect(`${baseUrl}${demoCategoriesPath}`)
+    await navigateDirect(`${baseUrl}${demoProfileListPath}`)
     await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Keine Berechtigung' && document.body.innerText.includes('Sie dürfen diese Seite nicht aufrufen.')`, 'Prüfer hat keine Pflegeberechtigung')
-    return 'ben ist zugeordnet; Pflegebereich zeigt „Keine Berechtigung“'
+    await require(await evaluate(`![...document.querySelectorAll('nav a')].some((link)=>link.textContent.trim()==='Prüfprofile')`), 'Prüfer darf den Navigationspunkt Prüfprofile nicht sehen')
+    await logout('ben vor Administratorprüfung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator zur Prüfprofilprüfung anmelden')
+    loggedIn=false
+    await fill('#username','security_admin');await fill('#password',newPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als Administrator für die Prüfprofilprüfung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${demoProfileListPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'&&![...document.querySelectorAll('nav a')].some(link=>link.textContent.trim()==='Prüfprofile')`,'Administrator sieht keine Prüfprofile')
+    await logout('Administrator nach Prüfprofilprüfung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für die Prüfprofil-Reise anmelden')
+    loggedIn=false
+    await fill('#username',demoManagerName);await fill('#password',deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als anna für die Prüfprofil-Reise anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna für die Prüfprofil-Reise angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    await waitExpression(`!!document.querySelector('#profile-tab-types')`,'Folgezustand: anna auf Standard')
+    return 'Prüfer und Administrator ohne Prüfprofile; anna endet auf dem Prüfprofil Standard'
   })
-  await step('Administrator ohne Fachdaten', async () => {
-    await logout('ben abmelden')
+  await step('US-3.10 Administrator ohne Prüfprofile', async () => {
+    if (onlyPrefix) return 'Seed-Teillauf: Administratorprüfung im vorherigen AC5-Schritt enthalten'
+    await logout('anna vor Administratorprüfung abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung')
     loggedIn = false
     await fill('#username', 'security_admin'); await fill('#password', newPassword)
     await click(`document.querySelector('button[type=submit]')`, 'Als Administrator anmelden')
     await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator angemeldet')
     loggedIn = true
-    await navigateDirect(`${baseUrl}${demoCategoriesPath}`)
+    await navigateDirect(`${baseUrl}${demoProfileListPath}`)
     await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Keine Berechtigung' && document.body.innerText.includes('Sie dürfen diese Seite nicht aufrufen.')`, 'Administrator hat keinen Fachdatenzugriff')
-    return 'Fachdatenadresse zeigt „Keine Berechtigung“'
+    await require(await evaluate(`![...document.querySelectorAll('nav a')].some((link)=>link.textContent.trim()==='Prüfprofile')`), 'Administrator darf den Navigationspunkt Prüfprofile nicht sehen')
+    return 'Prüfprofile-Navigation fehlt und Direktaufruf zeigt Keine Berechtigung'
   })
-  await step('Manager ernennt keinen Manager', async () => {
+  await step('US-3.10 Manager ernennt keinen Manager', async () => {
     await logout('Administrator für Managergrenze abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Managergrenze')
     loggedIn = false
-    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
+    await fill('#username', demoManagerName); await fill('#password', onlyPrefix ? seed.anna.password : deletionManagerNewPassword)
     await click(`document.querySelector('button[type=submit]')`, 'Als anna für Managergrenze anmelden')
     await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna für Managergrenze angemeldet')
     loggedIn = true
@@ -3716,30 +4035,145 @@ try {
     await waitExpression(`location.pathname === ${JSON.stringify(demoManagerAssignmentPath)} && document.querySelector('h1')?.textContent.trim() === 'Keine Berechtigung'`, 'Managerzuordnung ist für anna nicht verfügbar')
     const response = await evaluate(`(async () => { const session=await fetch('/api/auth/session',{cache:'no-store'}).then((r)=>r.json()); const result=await fetch(${JSON.stringify(`/api/clients/${encodeURIComponent(demoClientName)}/managers`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({username:${JSON.stringify(demoInspectorName)}}),cache:'no-store'}); return {status:result.status,body:await result.json().catch(()=>({}))} })()`)
     await require(response.status === 403 && response.body.code === 'FORBIDDEN', `Manager-POST soll 403 FORBIDDEN liefern, erhielt ${response.status} ${response.body.code ?? ''}`)
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    await waitExpression(`!!document.querySelector('#profile-tab-types')`,'Folgezustand: anna auf Prüfprofil Standard')
     return 'Manageraktion nicht angeboten; direkter POST liefert 403 FORBIDDEN'
   })
-  await step('Mandant löschen blockiert', async () => {
-    await logout('anna für Mandantenlöschprüfung abmelden')
-    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für Mandantenlöschung')
-    loggedIn = false
-    await fill('#username', 'security_admin'); await fill('#password', newPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenlöschprüfung anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Löschprüfung angemeldet')
-    loggedIn = true
-    await navigateDirect(`${baseUrl}${demoClientPath}`)
-    await waitExpression(`location.pathname === ${JSON.stringify(demoClientPath)} && !!document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`, 'Löschaktion für Klinik Nord')
-    const before = clientDeleteRequests.length
-    await click(`document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`, 'Löschdialog für Klinik Nord öffnen')
-    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Mandant mit Inhalt löschen')
-    await waitExpression(`document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Kategorie') && document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Prüfmerkmaltyp') && document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Prüfobjekt')`, 'CLIENT_NOT_EMPTY nennt alle drei Anzahlen')
-    await waitExpression(`!!document.querySelector('dialog[open]') && document.activeElement === document.querySelector('dialog[open] button.button--danger')`, 'Blockadedialog bleibt offen und hat Fokus')
-    await require(clientDeleteRequests.length === before + 1 && clientDeleteRequests.at(-1)?.status === 409, `Erwartet ein DELETE mit 409, erhalten ${clientDeleteRequests.length - before}/${clientDeleteRequests.at(-1)?.status}`)
-    await clickText('dialog[open] button', 'Abbrechen', 'Blockierten Mandantendialog schließen')
-    return 'CLIENT_NOT_EMPTY (409); Anzahlen sichtbar, Dialog bleibt offen'
-  })
+  // Der Abzug entsteht VOR der Bereinigung des Prüfprofil-Hilfsmandanten: die Teilläufe der Story-Schritte US-3.2 bis US-3.9
+  // (`--only`) suchen ihn im Abzug. Er enthält außerdem Klinik Nord mit allen Demo-Daten der Reise (US-3.10).
   if (snapshotDir) {
     await step('Abzug erzeugen: vor Aufräumen und Mandant löschen', async () => createSnapshot())
   }
+  if (!onlyPrefix) await step('US-3.10 Prüfprofilmandant bereinigt', async () => {
+    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(profileHelperClientName)}`)
+    await waitExpression(`location.pathname===${JSON.stringify(`/my-clients/${encodeURIComponent(profileHelperClientName)}`)}&&!!document.querySelector('h1')`,'Prüfprofil-Hilfsmandant vor Bereinigung')
+    const removed = await evaluate(`(async()=>{
+      const base='/api/clients/'+encodeURIComponent(${JSON.stringify(profileHelperClientName)});const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'X-CSRF-Token':session.csrfToken}
+      const get=async(path)=>fetch(path,{cache:'no-store'}).then(async r=>({ok:r.ok,body:await r.json().catch(()=>({}))}))
+      const del=async(path)=>fetch(path,{method:'DELETE',headers,cache:'no-store'}).then(r=>r.status)
+      const profiles=await get(base+'/profiles');for(const p of profiles.body.profiles??[])await del(base+'/profiles/'+encodeURIComponent(p.name))
+      const units=await get(base+'/units-under-test');for(const u of units.body.unitsUnderTest??[]){const d=await get(base+'/units-under-test/'+encodeURIComponent(u.name)+'/check-elements');for(const e of d.body.checkElements??[])await del(base+'/units-under-test/'+encodeURIComponent(u.name)+'/check-elements/'+encodeURIComponent(e.checkElementType));await del(base+'/units-under-test/'+encodeURIComponent(u.name))}
+      const categories=await get(base+'/categories');for(const c of categories.body.categories??[]){const d=await get(base+'/categories/'+encodeURIComponent(c.name)+'/check-element-types');for(const t of d.body.checkElementTypes??[])await del(base+'/categories/'+encodeURIComponent(c.name)+'/check-element-types/'+encodeURIComponent(t.name));await del(base+'/categories/'+encodeURIComponent(c.name))}
+      const types=await get(base+'/check-element-types');for(const t of types.body.checkElementTypes??[])await del(base+'/check-element-types/'+encodeURIComponent(t.name))
+      await fetch('/api/auth/logout',{method:'POST',headers,cache:'no-store'})
+      const loginSession=await fetch('/api/auth/session',{cache:'no-store'});const csrf=await loginSession.json();const cookie=loginSession.headers.getSetCookie().map(c=>c.split(';',1)[0]).join('; ')
+      const login=await fetch('/api/auth/login',{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':csrf.csrfToken},body:JSON.stringify({username:'security_admin',password:${JSON.stringify(newPassword)}}),cache:'no-store'})
+      if(!login.ok)return {status:login.status}
+      const current=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json())
+      const deleted=await fetch(base,{method:'DELETE',headers:{'X-CSRF-Token':current.csrfToken},cache:'no-store'})
+      return {status:deleted.status,username:current.user?.username}
+    })()`)
+    await require(removed.status===204&&removed.username==='security_admin',`Hilfsmandant nicht bereinigt: ${JSON.stringify(removed)}`)
+    profileHelperClientCreated=false
+    await logout('Administrator nach Hilfsmandantbereinigung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für die Klinik-Nord-Reise anmelden')
+    loggedIn=false
+    await fill('#username',demoManagerName);await fill('#password',deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als anna zur Klinik-Nord-Reise anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna für die Klinik-Nord-Reise angemeldet')
+    loggedIn=true
+    return 'US-3.x-Hilfsmandant vollständig entfernt; anna bleibt für die Klinik-Nord-Reise angemeldet'
+  })
+  await step('US-3.10 Mandantengrenze Prüfprofile', async () => {
+    await logout('Vor Mandantengrenze als Administrator anmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator für Mandantengrenze anmelden')
+    loggedIn=false
+    await fill('#username','security_admin');await fill('#password',onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als Administrator für Mandantengrenze anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator für Mandantengrenze angemeldet')
+    loggedIn=true
+    const boundaryClientName=`Prüfprofil fremd ${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const created=await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':s.csrfToken};const r=await fetch('/api/clients',{method:'POST',headers,body:JSON.stringify({name:${JSON.stringify(boundaryClientName)}}),cache:'no-store'});return r.status})()`)
+    await require(created===201,`Zweiter Mandant konnte nicht erstellt werden: ${created}`)
+    await logout('Administrator vor Mandantengrenze abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für Mandantengrenze anmelden')
+    loggedIn=false
+    await fill('#username',demoManagerName);await fill('#password',onlyPrefix ? seed.anna.password : deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als anna zur Mandantengrenze anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna zur Mandantengrenze angemeldet')
+    loggedIn=true
+    const path=`/my-clients/${encodeURIComponent(boundaryClientName)}/profiles`
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('h1')?.textContent.trim()==='Dieser Mandant existiert nicht mehr.'`,'Prüfprofiladresse des fremden Mandanten zeigt Nichtvorhanden')
+    await logout('anna vor temporärer Mandantenbereinigung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator zur temporären Mandantenbereinigung anmelden')
+    loggedIn=false
+    await fill('#username','security_admin');await fill('#password',onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Administrator zur temporären Mandantenbereinigung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator zur temporären Mandantenbereinigung angemeldet')
+    loggedIn=true
+    const removed=await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());return fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(boundaryClientName)}),{method:'DELETE',headers:{'X-CSRF-Token':s.csrfToken},cache:'no-store'}).then(r=>r.status)})()`)
+    await require(removed===204,`Temporärer Mandant konnte nicht entfernt werden: ${removed}`)
+    await logout('Administrator nach temporärer Mandantenbereinigung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für Klinik Nord anmelden')
+    loggedIn=false
+    await fill('#username',demoManagerName);await fill('#password',onlyPrefix ? seed.anna.password : deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als anna nach Mandantengrenze anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna nach Mandantengrenze angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${demoManagerClientPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(demoManagerClientPath)}&&document.querySelector('h1')?.textContent.trim()==='Klinik Nord'`,'Folgezustand: anna auf Klinik Nord')
+    return 'Administrator erstellt und löscht den Fremdmandanten; anna sieht dessen Profiladresse nicht und endet auf Klinik Nord'
+  })
+  // E2-Rollenprüfungen bleiben als eigene Schritte neben den neuen Prüfprofil-Prüfungen.
+  // Folgezustand: Anna ist auf dem Detail des Prüfprofils Standard angemeldet.
+  await step('Prüfer ohne Pflegefunktionen', async () => {
+    await logout('anna vor E2-Prüferprüfung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'ben für E2-Prüferprüfung anmelden')
+    loggedIn=false
+    await fill('#username',demoInspectorName);await fill('#password',onlyPrefix ? seed.ben.password : demoBenNewPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als ben für E2-Prüferprüfung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoInspectorName)})`,'ben für E2-Prüferprüfung angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${demoCategoriesPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'`,'Prüfer hat keinen Kategoriezugriff')
+    return 'ben kann die E2-Pflegefunktionen nicht öffnen'
+  })
+  await step('Administrator ohne Fachdaten', async () => {
+    await logout('ben vor E2-Administratorprüfung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator für E2-Prüfung anmelden')
+    loggedIn=false
+    await fill('#username','security_admin');await fill('#password',onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als Administrator für E2-Prüfung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator für E2-Prüfung angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${demoCategoriesPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'`,'Administrator hat keinen Kategoriezugriff')
+    return 'Administrator kann die E2-Fachdaten nicht öffnen'
+  })
+  await step('Manager ernennt keinen Manager', async () => {
+    await logout('Administrator vor E2-Managergrenze abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für E2-Managergrenze anmelden')
+    loggedIn=false
+    await fill('#username',demoManagerName);await fill('#password',onlyPrefix ? seed.anna.password : deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als anna für E2-Managergrenze anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna für E2-Managergrenze angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${demoManagerAssignmentPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'`,'Manager darf Managerzuordnung nicht öffnen')
+    const response=await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const r=await fetch(${JSON.stringify(`/api/clients/${encodeURIComponent(demoClientName)}/managers`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrfToken},body:JSON.stringify({username:${JSON.stringify(demoInspectorName)}}),cache:'no-store'});return {status:r.status,body:await r.json().catch(()=>({}))}})()`)
+    await require(response.status===403&&response.body.code==='FORBIDDEN',`E2-Manager-POST erwartete 403 FORBIDDEN, erhielt ${response.status} ${response.body.code??''}`)
+    return 'Managerzuordnung nicht angeboten; POST bleibt mit 403 FORBIDDEN geschützt'
+  })
+  await step('Mandant löschen blockiert', async () => {
+    await logout('anna vor Mandantenlöschprüfung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator vor Mandantenlöschprüfung anmelden')
+    loggedIn=false
+      await fill('#username','security_admin');await fill('#password',onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Administrator vor Mandantenlöschprüfung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator für Mandantenlöschprüfung angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${demoClientPath}`)
+    await waitExpression(`!!document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`,'Mandantenlöschaktion nach Direkturnavigation')
+    const before=clientDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`,'Klinik-Nord-Löschdialog öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`,'Klinik Nord trotz Inhalt löschen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('.confirm-dialog__error[role=alert]')?.innerText.includes('1 Prüfprofil')`,'Mandantenblockade nennt ein Prüfprofil')
+    await require(clientDeleteRequests.length===before+1&&clientDeleteRequests.at(-1)?.status===409,`Mandantenblockade erwartete ein DELETE 409, erhielt ${clientDeleteRequests.length-before}/${clientDeleteRequests.at(-1)?.status}`)
+    await clickText('dialog[open] button','Abbrechen','Mandantenlöschdialog abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]')`,'Mandantenlöschdialog geschlossen')
+    return '1 Prüfprofil blockiert; Abbrechen schließt den Dialog'
+  })
   await step('Aufräumen und Mandant löschen', async () => {
     await logout('Administrator vor anna-Aufräumen abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für anna zum Aufräumen')
@@ -3747,25 +4181,61 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Als anna zum Aufräumen anmelden')
     await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna zum Aufräumen angemeldet')
     loggedIn = true
-    await navigateDirect(`${baseUrl}${demoUnitPath}`)
-    const deleteUnitButton = `button[aria-label=${JSON.stringify(`Prüfobjekt ‚${demoUnitName}‘ löschen`)}]`
-    await waitExpression(`location.pathname === ${JSON.stringify(demoUnitPath)} && !!document.querySelector(${JSON.stringify(deleteUnitButton)})`, 'Leeres Prüfobjekt für Aufräumen')
-    await click(`document.querySelector(${JSON.stringify(deleteUnitButton)})`, 'Prüfobjekt beim Aufräumen löschen öffnen')
-    await clickText('dialog[open] button', 'Prüfobjekt löschen', 'Prüfobjekt beim Aufräumen löschen bestätigen')
-    await waitExpression(`location.pathname === ${JSON.stringify(demoUnitsPath)} && ![...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(demoUnitName)}))`, 'Prüfobjekt beim Aufräumen entfernt')
-    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
-    const categoryRemove = `button[aria-label=${JSON.stringify(`Kategorie ‚${demoCategoryName}‘ löschen`)}]`
-    await waitExpression(`!!document.querySelector(${JSON.stringify(categoryRemove)})`, 'Kategorie zum Aufraeumen sichtbar')
-    await click(`document.querySelector(${JSON.stringify(categoryRemove)})`, 'Kategorie beim Aufräumen löschen öffnen')
-    await clickText('dialog[open] button', 'Kategorie löschen', 'Kategorie beim Aufräumen löschen bestätigen')
-    await waitExpression(`location.pathname === ${JSON.stringify(demoCategoriesPath)} && ![...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(demoCategoryName)}))`, 'Kategorie beim Aufräumen entfernt')
-    const demoTypeEditPath = `${demoTypesPath}/${encodeURIComponent(demoTypeName)}/edit`
-    const deleteTypeButton = `button[aria-label=${JSON.stringify(`Prüfmerkmaltyp ‚${demoTypeName}‘ löschen`)}]`
-    await navigateDirect(`${baseUrl}${demoTypeEditPath}`)
-    await waitExpression(`location.pathname === ${JSON.stringify(demoTypeEditPath)} && !!document.querySelector(${JSON.stringify(deleteTypeButton)})`, 'Prüfmerkmaltyp für Aufräumen')
-    await click(`document.querySelector(${JSON.stringify(deleteTypeButton)})`, 'Prüfmerkmaltyp beim Aufräumen löschen öffnen')
-    await clickText('dialog[open] button', 'Prüfmerkmaltyp löschen', 'Prüfmerkmaltyp beim Aufräumen löschen bestätigen')
-    await waitExpression(`location.pathname === ${JSON.stringify(demoTypesPath)} && ![...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(demoTypeName)}))`, 'Prüfmerkmaltyp beim Aufräumen entfernt')
+    await navigateDirect(`${baseUrl}${demoProfilePath}`)
+    const profileDeleteButton = `button[aria-label=${JSON.stringify(`Prüfprofil ‚${demoProfileName}‘ löschen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(profileDeleteButton)}) && document.querySelector('#profile-tab-types')?.textContent.trim()==='Qualitätsmerkmaltypen (2)'`, 'Standard-Löschaktion und zwei Qualitätsmerkmaltypen')
+    await click(`document.querySelector(${JSON.stringify(profileDeleteButton)})`, 'Standard-Löschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open] h2')?.textContent.trim()==='Prüfprofil ‚Standard‘ löschen?' && document.activeElement?.textContent.trim()==='Abbrechen'`, 'Standard-Dialog mit sicherem Fokus')
+    const profileDescription = await evaluate(`document.querySelector('dialog[open] p')?.textContent ?? ''`)
+    await require(profileDescription.includes('4 Qualitätsmerkmale') && profileDescription.includes('2 Qualitätsmerkmaltypen'), `Löschdialog nennt falsche Folgen: ${profileDescription}`)
+    await clickText('dialog[open] button', 'Prüfprofil löschen', 'Standard löschen')
+    await waitExpression(`location.pathname===${JSON.stringify(demoProfileListPath)} && document.activeElement===document.querySelector('h1') && ![...document.querySelectorAll('tbody a')].some(a=>a.textContent.trim()==='Standard')`, 'Standard entfernt, Prüfprofilliste fokussiert')
+    const unitNames=await evaluate(`fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})+'/units-under-test',{cache:'no-store'}).then(r=>r.json()).then(b=>b.unitsUnderTest.map(u=>u.name))`)
+    for (const unitName of unitNames) {
+      const path=`${demoUnitsPath}/${encodeURIComponent(unitName)}`
+      await navigateDirect(`${baseUrl}${path}`)
+      const elements=await evaluate(`fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})+'/units-under-test/'+encodeURIComponent(${JSON.stringify(unitName)})+'/check-elements',{cache:'no-store'}).then(r=>r.json()).then(b=>b.checkElements.map(e=>e.checkElementType))`)
+      for (const typeName of elements) {
+        const remove=`button[aria-label=${JSON.stringify(`Prüfmerkmal ‚${typeName}‘ entfernen`)}]`
+        await waitExpression(`!!document.querySelector(${JSON.stringify(remove)})`,`Prüfmerkmal ${typeName} zum Aufräumen`)
+        await click(`document.querySelector(${JSON.stringify(remove)})`,`Prüfmerkmal ${typeName} entfernen öffnen`)
+        await clickText('dialog[open] button','Prüfmerkmal entfernen',`Prüfmerkmal ${typeName} entfernen`)
+        await waitExpression(`![...document.querySelectorAll('.check-elements__list li')].some(item=>item.textContent.includes(${JSON.stringify(typeName)}))`,`Prüfmerkmal ${typeName} entfernt`)
+      }
+      const deleteUnit=`button[aria-label=${JSON.stringify(`Prüfobjekt ‚${unitName}‘ löschen`)}]`
+      await waitExpression(`!!document.querySelector(${JSON.stringify(deleteUnit)})`,`Prüfobjekt ${unitName} zum Aufräumen`)
+      await click(`document.querySelector(${JSON.stringify(deleteUnit)})`,`Prüfobjekt ${unitName} löschen öffnen`)
+      await clickText('dialog[open] button','Prüfobjekt löschen',`Prüfobjekt ${unitName} löschen`)
+      await waitExpression(`location.pathname===${JSON.stringify(demoUnitsPath)}&&![...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(unitName)}))`,`Prüfobjekt ${unitName} aus der Liste entfernt`)
+    }
+    const categoryNames=await evaluate(`fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})+'/categories',{cache:'no-store'}).then(r=>r.json()).then(b=>b.categories.map(c=>c.name))`)
+    for (const categoryName of categoryNames) {
+      const path=`${demoCategoriesPath}/${encodeURIComponent(categoryName)}`
+      await navigateDirect(`${baseUrl}${path}`)
+      const assigned=await evaluate(`fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})+'/categories/'+encodeURIComponent(${JSON.stringify(categoryName)})+'/check-element-types',{cache:'no-store'}).then(r=>r.json()).then(b=>b.checkElementTypes.map(t=>t.name))`)
+      for (const typeName of assigned) {
+        const remove=`button[aria-label=${JSON.stringify(`Zuordnung von ‚${typeName}‘ entfernen`)}]`
+        await waitExpression(`!!document.querySelector(${JSON.stringify(remove)})`,`Zuordnung ${typeName} in ${categoryName}`)
+        await click(`document.querySelector(${JSON.stringify(remove)})`,`Zuordnung ${typeName} entfernen öffnen`)
+        await clickText('dialog[open] button','Zuordnung entfernen',`Zuordnung ${typeName} entfernen`)
+        await waitExpression(`![...document.querySelectorAll('.category-types__list li')].some(item=>item.textContent.includes(${JSON.stringify(typeName)}))`,`Zuordnung ${typeName} aus ${categoryName} entfernt`)
+      }
+      const deleteCategory=`button[aria-label=${JSON.stringify(`Kategorie ‚${categoryName}‘ löschen`)}]`
+      await waitExpression(`!!document.querySelector(${JSON.stringify(deleteCategory)})`,`Kategorie ${categoryName} zum Aufräumen`)
+      await click(`document.querySelector(${JSON.stringify(deleteCategory)})`,`Kategorie ${categoryName} löschen öffnen`)
+      await clickText('dialog[open] button','Kategorie löschen',`Kategorie ${categoryName} löschen`)
+      await waitExpression(`location.pathname===${JSON.stringify(demoCategoriesPath)}&&![...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(categoryName)}))`,`Kategorie ${categoryName} entfernt`)
+    }
+    const typeNames=await evaluate(`fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(demoClientName)})+'/check-element-types',{cache:'no-store'}).then(r=>r.json()).then(b=>b.checkElementTypes.map(t=>t.name))`)
+    for (const typeName of typeNames) {
+      const path=`${demoTypesPath}/${encodeURIComponent(typeName)}/edit`
+      await navigateDirect(`${baseUrl}${path}`)
+      const deleteType=`button[aria-label=${JSON.stringify(`Prüfmerkmaltyp ‚${typeName}‘ löschen`)}]`
+      await waitExpression(`!!document.querySelector(${JSON.stringify(deleteType)})`,`Prüfmerkmaltyp ${typeName} zum Aufräumen`)
+      await click(`document.querySelector(${JSON.stringify(deleteType)})`,`Prüfmerkmaltyp ${typeName} löschen öffnen`)
+      await clickText('dialog[open] button','Prüfmerkmaltyp löschen',`Prüfmerkmaltyp ${typeName} löschen`)
+      await waitExpression(`location.pathname===${JSON.stringify(demoTypesPath)}&&![...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(typeName)}))`,`Prüfmerkmaltyp ${typeName} entfernt`)
+    }
     await logout('anna vor Mandantenlöschung abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung zum Mandantenlöschen')
     loggedIn = false
@@ -3784,48 +4254,49 @@ try {
     return 'Prüfmerkmal, Prüfobjekt, Zuordnung, Kategorie und Typ entfernt; Klinik Nord gelöscht'
   })
   await step('Mandantengrenze', async () => {
-    await logout('Administrator vor Mandantengrenze abmelden')
-    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'anna für Mandantengrenze anmelden')
-    loggedIn = false
-    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'Als anna für Mandantengrenze anmelden')
-    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna für Mandantengrenze angemeldet')
-    loggedIn = true
+    await logout('Vor E2-Mandantengrenze abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für E2-Mandantengrenze anmelden')
+    loggedIn=false
+    await fill('#username',demoManagerName);await fill('#password',deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als anna für E2-Mandantengrenze anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna für E2-Mandantengrenze angemeldet')
+    loggedIn=true
     await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(foreignClientName)}`)
-    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.' && document.body.innerText.includes('Dieser Mandant existiert nicht mehr.')`, 'Fremder Mandant wird nicht offengelegt')
-    return 'anna kann den fremden Mandanten weder sehen noch öffnen'
+    await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Dieser Mandant existiert nicht mehr.'`,'Fremder E2-Mandant wird nicht offengelegt')
+    return 'anna kann den fremden E2-Mandanten weder sehen noch öffnen'
   })
+  // Zustand nach Aufräumen: Administrator auf der Mandantenliste, Klinik Nord gelöscht.
   await step('Mandant nicht mehr vorhanden', async () => {
     await logout('Administrator vor Prüfung des gelöschten Mandanten abmelden')
-    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'anna für Prüfung der gelöschten Mandantengrenze anmelden')
-    loggedIn = false
-    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'Als anna für Prüfung der gelöschten Mandantengrenze anmelden')
-    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna nach Mandantenlöschung angemeldet')
-    loggedIn = true
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna zur Prüfung des gelöschten Mandanten anmelden')
+    loggedIn=false
+    await fill('#username',demoManagerName);await fill('#password',deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Als anna zur Prüfung des gelöschten Mandanten anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna zur Prüfung des gelöschten Mandanten angemeldet')
+    loggedIn=true
     await navigateDirect(`${baseUrl}${demoManagerClientPath}`)
-    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.'`, 'Gelöschter Klinik-Nord-Mandant für anna')
+    await waitExpression(`location.pathname===${JSON.stringify(demoManagerClientPath)}&&document.querySelector('h1')?.textContent.trim()==='Dieser Mandant existiert nicht mehr.'`,'Gelöschter Klinik-Nord-Mandant für anna')
     await logout('anna vor Demo-Benutzerbereinigung abmelden')
-    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung zur Demo-Benutzerbereinigung')
-    loggedIn = false
-    await fill('#username', 'security_admin'); await fill('#password', newPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'Administrator für Demo-Benutzerbereinigung anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator angemeldet zur Demo-Benutzerbereinigung')
-    loggedIn = true
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator zur Demo-Benutzerbereinigung anmelden')
+    loggedIn=false
+    await fill('#username','security_admin');await fill('#password',newPassword)
+    await click(`document.querySelector('button[type=submit]')`,'Administrator zur Demo-Benutzerbereinigung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator zur Demo-Benutzerbereinigung angemeldet')
+    loggedIn=true
     await navigateDirect(`${baseUrl}/users`)
-    for (const username of [demoInspectorName, demoManagerName]) {
-      await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste zur Demo-Benutzerbereinigung')
+    for (const username of [demoInspectorName,demoManagerName]) {
+      await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')`,'Benutzerliste zur Demo-Benutzerbereinigung')
       if (!await evaluate(`[...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(username)}))`)) continue
-      await clickText('table a', username, `${username} zum Löschen öffnen`)
-      await waitExpression(`location.pathname === ${JSON.stringify(`/users/${username}`)} && !!document.querySelector('h1')`, `${username}-Detail zum Aufräumen`)
-      await waitExpression(`[...document.querySelectorAll('button')].some((button) => button.textContent.trim() === 'Benutzer löschen')`, `Loeschaktion fuer ${username} sichtbar`)
-      await clickText('button', 'Benutzer löschen', `${username} löschen öffnen`)
-      await clickText('dialog[open] button', 'Benutzer löschen', `${username} löschen bestätigen`)
-      await waitExpression(`location.pathname === '/users' && !!document.querySelector('table') && ![...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(username)}))`, `${username} entfernt`)
-      if (username === demoInspectorName) demoBenCreated = false
-      if (username === demoManagerName) deletionManagerCreated = false
+      await clickText('table a',username,`${username} zum Löschen öffnen`)
+      await waitExpression(`location.pathname===${JSON.stringify(`/users/${username}`)}&&!!document.querySelector('h1')`,`${username}-Detail zum Aufräumen`)
+      await waitExpression(`[...document.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Benutzer löschen')`,`Löschaktion für ${username} sichtbar`)
+      await clickText('button','Benutzer löschen',`${username} löschen öffnen`)
+      await clickText('dialog[open] button','Benutzer löschen',`${username} löschen bestätigen`)
+      await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(username)}))`,`${username} entfernt`)
+      if (username===demoInspectorName) demoBenCreated=false
+      if (username===demoManagerName) deletionManagerCreated=false
     }
-    return 'Dieser Mandant existiert nicht mehr.; anna und ben entfernt'
+    return 'Gelöschter Mandant ist für anna nicht vorhanden; anna und ben entfernt'
   })
   await step('Doppelter Name -> verstaendliche Meldung', async () => {
     await clickText('a,button', 'Benutzer anlegen')

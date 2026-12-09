@@ -1,6 +1,6 @@
 # Browser-Rauchtest
 
-Der Rauchtest prueft die zentrale Reise in CheckIt in einem echten Headless-Chrome/Edge. Mausaktionen werden als DevTools-Eingabeereignisse gesendet, nicht ueber `element.click()`. Der Lauf prueft Navigation, Authentifizierung, Feldfehler und Fokus, Benutzerverwaltung, Passwort-Reset und den Loeschdialog.
+Der Rauchtest prueft die zentrale Reise in CheckIt in einem echten Headless-Chrome/Edge. Mausaktionen werden als DevTools-Eingabeereignisse gesendet, nicht ueber `element.click()`. Der Lauf prueft Navigation, Authentifizierung, Feldfehler und Fokus, Benutzerverwaltung, Passwort-Reset und Loeschdialog sowie die Demo-Reisen E2 und E3. Der Lauf umfasst 185 Schritte, mit Snapshot-Schritt 186; die Gesamtreise dauert etwa 220 bis 250 Sekunden.
 
 ## Voraussetzungen
 
@@ -229,12 +229,31 @@ Das Skript fängt bekannte Wettläufe zwischen Skript und Seite ab und meldet je
 - **Netzwerkruhe:** Vor jeder Zielmessung wartet `settle` (höchstens 3 s), bis die letzte Netzwerkaktivität 150 ms her ist. Offene Anfragen werden bewusst nicht gezählt (nicht jede meldet ein Ende; die erste Fassung wartete bei jedem Klick die volle Zeit).
 - **Abmelden:** `logout` öffnet das Kontomenü, klickt „Abmelden“ und wiederholt bis zu dreimal, wenn die Anmeldeseite nicht erscheint (das Menü schließt sich, sobald die Seite beim Laden den Fokus verschiebt).
 
-Hintergrundläufe brauchen eine Gesamtfrist (ein Lauf dauert ca. 160 s): Fortschritt in kurzen Abständen aus der Ausgabedatei lesen, nicht blockierend warten. Nach einem Lauf mit manipulierter Kopie (Gegenprobe) das Image `checkit-frontend:local` aus dem echten Stand neu bauen (`docker compose build`), weil der Image-Name projektübergreifend gleich ist.
+Hintergrundläufe brauchen eine Gesamtfrist (ein Lauf dauert ca. 220 bis 250 s): Fortschritt in kurzen Abständen aus der Ausgabedatei lesen, nicht blockierend warten. Nach einem Lauf mit manipulierter Kopie das Image `checkit-frontend:local` aus dem echten Stand neu bauen (`docker compose build`), weil der Image-Name projektübergreifend gleich ist. Bei Gegenproben mit Backend-Manipulation auch `checkit-backend:local` aus dem Original neu bauen. Eine Gegenprobe zählt nur, wenn die erwartete Assertion im benannten Schritt rot wird; die wörtliche Fehlermeldung im Ergebnis lesen. Ein beliebiger Exit-Code 1 oder ein früherer Fehler belegt die Gegenprobe nicht.
 Isolierter Hintergrundlauf: `scripts/smoke/run-isolated.ps1 -Out <Datei> [-Build]` setzt im eigenen Compose-Projekt `checkitsmoke` (Ports 58441/38080/38081) einen frischen Stack auf und startet den Rauchtest im Hintergrund (kehrt sofort zurueck, die eigene Instanz `checkit` bleibt unberuehrt). Den Fortschritt in kurzen Abfragen aus der Ausgabedatei lesen; am Ende `docker compose -p checkitsmoke down -v` (mit gesetzten `CHECKIT_*`-Variablen).
+
+## US-3.10: Demo-Reise E3
+
+Die E3-Demoreise erweitert Klinik Nord aus E2. `anna` meldet sich als Managerin an, erstellt das Profil `Standard` und die Qualitätsmerkmaltypen `sichtbar sauber` und `geruchsfrei`. Das vorhandene Schema wird um die Kategorien Sanitär und Flur, Zuordnungen mit Gewichtungen 5, 3 und 5 sowie WC 1, WC 2 und Flur EG ergänzt. Drei Matrixhaken erzeugen fünf notwendige Bewertungen. Der Abnahmefall zeigt nach WC 3 sieben, nach der unmarkierten Zuordnung Fenster weiterhin sieben und nach dem Haken für Fenster/geruchsfrei zehn notwendige Bewertungen. Büro 1 bleibt als nicht abgedecktes Prüfobjekt sichtbar.
+
+Weitere benannte Schritte prüfen die Blockaden beim Entfernen einer Zuordnung, beim Löschen einer Kategorie und eines Qualitätsmerkmaltyps, die Erhaltung des Hakens und die Bedienung per Tastatur, die 320-px-Ansichten, Rollengrenzen und die Mandantengrenze. Danach wird der Prüfprofil-Hilfsmandant `Prüfprofile <Suffix>` entfernt; die E2-Reise in Klinik Nord läuft weiter. Beim Mandantenlöschen wird ein Prüfprofil gezählt. Der Abzug wird davor erzeugt, damit die eigenständigen US-3.1-bis-3.9-Schritte den Hilfsmandanten verwenden können. Der abschließende Aufräumschritt löscht zuerst `Standard` und danach die übrigen Fachdaten und Klinik Nord.
+
+Die benannten E3-Schritte sind unter anderem „US-3.10 Prüfprofil und Qualitätsmerkmaltypen anlegen“, „US-3.10 Haken setzen und Vorschau: 5“, „US-3.10 Abnahmefall 5, 7, 10“, „US-3.6 Löschblockaden durch Prüfprofile“, „US-3.10 Mandantengrenze Prüfprofile“ sowie „Mandantengrenze“. Der erste Mandantengrenzenschritt prüft den E3-Fremdmandanten an der Prüfprofiladresse; der E2-Schritt prüft weiterhin den fremden E2-Mandanten.
+
+Ein Teillauf der E3-Demoreise ist mit `--only "US-3.10"` ausführbar. Er setzt eine eingespielte E3-Demo voraus und kann mit `--login anna` starten. Storyschritte US-3.1 bis US-3.9 verwenden den im Abzug enthaltenen Hilfsmandanten, bevor der Vollauf ihn bereinigt. Für Erzeugung und Reihenfolge des Abzugs siehe „Entwicklung mit Abzug“.
+
+Gegenproben für E3 werden ausschließlich in einer Kopie außerhalb des Repos ausgeführt. Die Kopie entsteht mit `git archive -o <Temp>\kopie.tar HEAD` und `tar -xf <Temp>\kopie.tar -C <Kopie>`; anschließend das ungecommitete `scripts/smoke/smoke.mjs` aus dem Arbeitsbaum und die für Compose benötigte lokale `.env` in die Kopie übernehmen. Keine Verknüpfung auf `node_modules` verwenden. Der Basisvergleich läuft unverändert mit `scripts\smoke\run-isolated.ps1 -Out <Ausgabedatei> -Build`; ohne Snapshot-Schritt sind 185 Schritte zu erwarten. Mit zusätzlichem `-Snapshot vor-aufraeumen` sind es 186. Beide Varianten müssen Exit 0 liefern.
+
+Danach je eine frische Kopie beziehungsweise eine vollständig zurückgesetzte Kopieversion für jede Mutation verwenden und die Vollläufe nacheinander durchführen:
+
+1. **Blockadedialog schließen:** In der Kopie `frontend/src/features/categories/CategoryTypesSection.tsx` im Fehlerzweig `CATEGORY_TYPE_IN_USE` nach `setRemoveBlock(...)` testweise `setRemoveTarget(undefined);` setzen. Vor dem Image-Build im Kopieordner `frontend` `npm ci` und `npm run typecheck` ausführen. Dann aus der Kopie `scripts\smoke\run-isolated.ps1 -Out <Datei> -Build` starten. Erwartet: Exit 1 am Schritt „US-3.6 Löschblockaden durch Prüfprofile“; die Assertion „Zuordnungsdialog nennt das Prüfprofil“ beziehungsweise die konkrete Dialog-/Blockadeprüfung muss rot sein, weil der Dialog geschlossen wurde.
+2. **Mandantengrenze entfernen:** In der Kopie `backend/src/main/java/de/oopexpert/checkit/application/ClientContextResolver.java` in `forMember` die Mitgliedschaftsprüfung `if (role == null) throw new NotFoundException("CLIENT_NOT_FOUND");` testweise durch `if (role == null) role = ClientRole.MANAGER;` ersetzen. Die Kopie mit `scripts\smoke\run-isolated.ps1 -Out <Datei> -Build` neu bauen und starten. Erwartet: Exit 1 am Schritt „US-3.10 Mandantengrenze Prüfprofile“ (oder an „Mandantengrenze“), weil die konkrete Assertion „Prüfprofiladresse des fremden Mandanten zeigt Nichtvorhanden“ nicht erfüllt wird.
+
+Je Lauf eine eigene Ausgabedatei unter `C:\Users\arnel\AppData\Local\Temp\opencode\` verwenden und den Prozess im Hintergrund starten. In Abständen von höchstens 100 Sekunden Ausgabe lesen; nach sieben Minuten ohne `Ergebnis:` den Prozess anhand der vom Startskript ausgegebenen PID abbrechen. Nur ein abgeschlossener Volllauf mit der Ergebniszeile zählt. Nach jeder Variante `docker compose -p checkitsmoke down -v` mit denselben `CHECKIT_*`-Variablen ausführen. Danach die Kopie entfernen und `docker compose build` im Original-Repo ausführen, damit sowohl `checkit-frontend:local` als auch `checkit-backend:local` wieder aus unverändertem Originalcode stammen; die neuen Image-Zeitstempel dokumentieren.
 
 ## Entwicklung mit Abzug (Datenbank-Dump und Teilausfuehrung)
 
-Zweck: Wer an einem Teilbereich arbeitet (z. B. Frontend einer neuen Seite), spielt einen vom Rauchtest erzeugten Datenbankzustand ein und fuehrt nur die Schritte aus, an denen er arbeitet, statt jedes Mal die ganze Reise (ca. 150 s) zu fahren. Gemessen: Einspielen ca. 22 s, ein Teilschritt ca. 7 s.
+Zweck: Wer an einem Teilbereich arbeitet (z. B. Frontend einer neuen Seite), spielt einen vom Rauchtest erzeugten Datenbankzustand ein und fuehrt nur die Schritte aus, an denen er arbeitet, statt jedes Mal die ganze Reise (185 Schritte ohne bzw. 186 mit Snapshot-Schritt, ca. 220 bis 250 s) zu fahren. Gemessen: Einspielen ca. 22 s, ein Teilschritt ca. 7 s.
 
 **1. Abzug erzeugen (Volllauf, frischer Stack):**
 
@@ -242,7 +261,7 @@ Zweck: Wer an einem Teilbereich arbeitet (z. B. Frontend einer neuen Seite), spi
 scripts\smoke\run-isolated.ps1 -Out <Datei> -Snapshot vor-aufraeumen
 ```
 
-Der Lauf nutzt feste Dummy-Passwoerter aus `seed-accounts.json` (Administrator `security_admin`, Managerin `anna`, Pruefer `ben`) und sichert die Datenbank unmittelbar vor dem Schritt „Aufräumen und Mandant löschen“ nach `scripts/smoke/snapshots/vor-aufraeumen.dump` (+ `.json` mit Commit, Flyway-Stand, Zeit; Ordner nicht eingecheckt). Zustand dort: Mandant Klinik Nord mit anna (Manager), ben (Pruefer), Kategorie Sanitaer, Pruefmerkmaltyp Sauberkeit, Pruefobjekt WC sowie die uebrigen Daten der frueheren Abschnitte, soweit nicht geloescht.
+Der Lauf nutzt feste Dummy-Passwoerter aus `seed-accounts.json` (Administrator `security_admin`, Managerin `anna`, Pruefer `ben`) und sichert die Datenbank vor der E3-Bereinigung des Hilfsmandanten nach `scripts/smoke/snapshots/vor-aufraeumen.dump` (+ `.json` mit Commit, Flyway-Stand, Zeit; Ordner nicht eingecheckt). Zustand dort: Klinik Nord mit anna (Managerin), ben (Pruefer), E2-Schema und den E3-Daten der Prüfprofilreise sowie der Hilfsmandant `Prüfprofile <Suffix>` mit den Prüfprofil-Testdaten. Der Snapshot liegt absichtlich vor der Hilfsmandant-Bereinigung, damit US-3.1 bis US-3.9 aus dem Abzug ausführbar bleiben.
 
 **2. Abzug einspielen (eigenes Projekt `checkitdev`, Ports 58442/38090/38091, die Instanzen `checkit` und `checkitsmoke` bleiben unberuehrt):**
 
@@ -258,7 +277,7 @@ scripts\smoke\restore-snapshot.ps1 [-Name vor-aufraeumen] [-Build]
 node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:38091 --only "US-3.5" --login anna
 ```
 
-- `--only <Praefix>` fuehrt nur Schritte aus, deren Name mit dem Praefix beginnt (die anderen werden ohne Ausgabe uebersprungen), und raeumt nicht auf.
+- `--only <Praefix>` fuehrt nur Schritte aus, deren Name mit dem Praefix beginnt (die anderen werden ohne Ausgabe uebersprungen), und raeumt nicht auf. `--only "US-3.10"` ist eine laufbare Teilausführung für die E3-Reise in Klinik Nord.
 - `--login admin|anna|ben` meldet sich vorher mit dem Seed-Passwort an. Der Browserzustand ist nicht Teil des Abzugs: Jeder Schritt setzt eine Anmeldung voraus, der Entwickler waehlt die passende Rolle. Beispiel: „Mandant löschen blockiert“ beginnt mit Abmelden, `--login anna` genuegt.
 - `--seed` allein setzt nur die festen Passwoerter (die drei Optionen `--snapshot-dir`, `--only` setzen sie von selbst). Weitere Optionen: `--snapshot-dir`, `--snapshot-name`, `--compose-project` (Standard `checkitsmoke`, DB-Container `<Projekt>-db-1`).
 - Neue Schritte sollen mit den Abzugsdaten auskommen oder ihre Daten selbst anlegen (wie US-2.25 bis 2.29). Ein zweiter Lauf gegen denselben Stand kollidiert mit den Daten des ersten (Duplikate): vorher erneut einspielen.
