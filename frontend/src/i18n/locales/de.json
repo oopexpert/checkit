@@ -445,6 +445,21 @@
     "newlyCreated": "Neu angelegt",
     "discardDescription": "Der eingegebene Qualitätsmerkmaltyp geht verloren.",
     "notFound": "Dieser Qualitätsmerkmaltyp existiert nicht mehr.",
+    "delete": {
+      "action": "Löschen",
+      "accessible": "Qualitätsmerkmaltyp ‚{{name}}‘ löschen",
+      "title": "Qualitätsmerkmaltyp ‚{{name}}‘ löschen?",
+      "description": "Der Qualitätsmerkmaltyp wird endgültig entfernt. Das lässt sich nicht rückgängig machen.",
+      "cancel": "Abbrechen",
+      "confirm": "Qualitätsmerkmaltyp löschen",
+      "pending": "Qualitätsmerkmaltyp wird gelöscht…",
+      "notFound": "Dieser Qualitätsmerkmaltyp existiert nicht mehr.",
+      "inUse": {
+        "intro_one": "Der Qualitätsmerkmaltyp kann nicht gelöscht werden, weil Qualitätsmerkmale ihn noch verwenden. Betroffenes Qualitätsmerkmal ({{count}}):",
+        "intro_other": "Der Qualitätsmerkmaltyp kann nicht gelöscht werden, weil Qualitätsmerkmale ihn noch verwenden. Betroffene Qualitätsmerkmale ({{count}}):",
+        "hint": "Entfernen Sie zuerst diese Qualitätsmerkmale im Tab ‚Qualitätsmerkmale‘."
+      }
+    },
     "rename": {
       "action": "Umbenennen",
       "accessName": "Qualitätsmerkmaltyp ‚{{name}}‘ umbenennen",
@@ -683,6 +698,10 @@
   },
   "references": {
     "more": "… und {{count}} weitere",
+    "QUALITY_ELEMENT": {
+      "intro_one": "Der Qualitätsmerkmaltyp kann nicht gelöscht werden, weil Qualitätsmerkmale ihn noch verwenden. Betroffenes Qualitätsmerkmal ({{count}}):",
+      "intro_other": "Der Qualitätsmerkmaltyp kann nicht gelöscht werden, weil Qualitätsmerkmale ihn noch verwenden. Betroffene Qualitätsmerkmale ({{count}}):"
+    },
     "unknown": {
       "intro": "Es bestehen noch Abhängigkeiten, zum Beispiel aus Prüfprofilen.",
       "hint": "Entfernen Sie zuerst die Qualitätsmerkmale in den Prüfprofilen."

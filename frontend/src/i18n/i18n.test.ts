@@ -104,6 +104,13 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checkElementTypes.delete.inUse.hint).toBe('Entfernen Sie zuerst die Zuordnung in diesen Kategorien.');
   });
 
+  it('enthält die verbindlichen Texte zum Löschen eines Qualitätsmerkmaltyps', () => {
+    expect(de.qualityElementTypes.delete.title).toBe('Qualitätsmerkmaltyp ‚{{name}}‘ löschen?');
+    expect(de.qualityElementTypes.delete.description).toBe('Der Qualitätsmerkmaltyp wird endgültig entfernt. Das lässt sich nicht rückgängig machen.');
+    expect(de.references.QUALITY_ELEMENT.intro_other).toContain('Betroffene Qualitätsmerkmale ({{count}}):');
+    expect(de.qualityElementTypes.delete.inUse.hint).toBe('Entfernen Sie zuerst diese Qualitätsmerkmale im Tab ‚Qualitätsmerkmale‘.');
+  });
+
   it('enthaelt die verbindlichen Texte zum Löschen eines Mandanten', () => {
     expect(de.clients.delete.action).toBe('Mandant löschen');
     expect(de.clients.delete.title).toBe('Mandant ‚{{name}}‘ löschen?');

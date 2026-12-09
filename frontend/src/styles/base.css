@@ -293,6 +293,7 @@ body {
 .assignment-list__details { flex-basis: 100%; min-width: 0; }
 .assignment-list li > .button { margin-inline-start: auto; }
 .assignment-list .users-new { margin-inline-start: 0; }
+.delete-entity-action--compact { margin-inline-start: auto; }
 .assignment-list__role { display: block; color: var(--color-text-muted); }
 .assignment-list .form-hint { display: block; margin: var(--space-1) 0 0; }
 .manager-back-link { display: inline-block; margin-block-start: var(--space-6); }

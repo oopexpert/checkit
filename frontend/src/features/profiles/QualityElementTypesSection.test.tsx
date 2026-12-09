@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -11,6 +11,7 @@ function makeDeps(overrides: Partial<QualityElementTypesSectionDeps> = {}): Qual
   return { client: 'Ähre & Co', profile: 'Standard', types: [], loading: false, failed: false,
     load: vi.fn().mockResolvedValue({ qualityElementTypes: [] }), retry: vi.fn(),
     create: vi.fn().mockImplementation(async (_client, _profile, name) => ({ name: name.trim(), version: 0 })),
+    remove: vi.fn().mockResolvedValue(undefined),
     onChanged: vi.fn(), onGone: vi.fn(), useLeaveGuard: () => ({ state: 'unblocked' }), ...overrides };
 }
 
@@ -147,6 +148,64 @@ describe('QualityElementTypesSection', () => {
     expect(clearRenameMarker).toHaveBeenCalledOnce();
   });
 
+  it('löscht nach gezielter Bestätigung, aktualisiert den Zähler und fokussiert die h1', async () => {
+    const user = userEvent.setup();
+    const deps = makeDeps({ types: [{ name: 'krümelfrei', version: 0 }, { name: 'sauber', version: 0 }] });
+    const view = renderSection(deps);
+    const heading = view.container.querySelector('h1')!;
+    await user.click(screen.getByRole('button', { name: 'Qualitätsmerkmaltyp ‚krümelfrei‘ löschen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Qualitätsmerkmaltyp ‚krümelfrei‘ löschen?' });
+    expect(within(dialog).getByText('Der Qualitätsmerkmaltyp wird endgültig entfernt. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus());
+    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Qualitätsmerkmaltyp ‚krümelfrei‘ löschen' })).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Qualitätsmerkmaltyp ‚krümelfrei‘ löschen' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Qualitätsmerkmaltyp löschen' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Qualitätsmerkmaltypen (1)' })).toBeInTheDocument());
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(deps.remove).toHaveBeenCalledOnce();
+    expect(deps.onChanged).toHaveBeenCalledWith([{ name: 'sauber', version: 0 }]);
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('zeigt die Qualitätsmerkmal-Blockade sortiert mit Anzahl und lässt Wiederholung zu', async () => {
+    const user = userEvent.setup();
+    const remove = vi.fn().mockRejectedValueOnce(new ApiError(409, 'QUALITY_ELEMENT_TYPE_IN_USE', [], 'slice', {
+      total: 12, references: ['Sanitär / Sauberkeit', ...Array.from({ length: 9 }, (_, index) => `Sanitär / Merkmal ${index + 1}`)]
+        .map((name) => ({ kind: 'QUALITY_ELEMENT', name })),
+    })).mockResolvedValueOnce(undefined);
+    const deps = makeDeps({ types: [{ name: 'Sauberkeit', version: 0 }], remove });
+    const view = renderSection(deps);
+    const trigger = screen.getByRole('button', { name: 'Qualitätsmerkmaltyp ‚Sauberkeit‘ löschen' });
+    await user.click(trigger);
+    let dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Qualitätsmerkmaltyp löschen' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Der Qualitätsmerkmaltyp kann nicht gelöscht werden, weil Qualitätsmerkmale ihn noch verwenden. Betroffene Qualitätsmerkmale (12):');
+    expect(within(alert).getAllByRole('listitem')).toHaveLength(10);
+    expect(within(alert).getByText('Sanitär / Sauberkeit')).toBeInTheDocument();
+    expect(alert).toHaveTextContent('… und 2 weitere');
+    expect(alert).toHaveTextContent('Entfernen Sie zuerst diese Qualitätsmerkmale im Tab ‚Qualitätsmerkmale‘.');
+    expect(alert).not.toHaveTextContent('id');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Qualitätsmerkmaltyp löschen' })).toHaveFocus());
+    await user.click(within(dialog).getByRole('button', { name: 'Qualitätsmerkmaltyp löschen' }));
+    await waitFor(() => expect(deps.onChanged).toHaveBeenCalledWith([]));
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('hält QUALITY_ELEMENT_TYPE_NOT_FOUND im Dialog und lädt beim Schließen neu', async () => {
+    const user = userEvent.setup(); const onGone = vi.fn();
+    const deps = makeDeps({ types: [{ name: 'Sauberkeit', version: 0 }], onGone,
+      remove: vi.fn().mockRejectedValue(new ApiError(404, 'QUALITY_ELEMENT_TYPE_NOT_FOUND')) });
+    renderSection(deps);
+    await user.click(screen.getByRole('button', { name: 'Qualitätsmerkmaltyp ‚Sauberkeit‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Qualitätsmerkmaltyp löschen' }));
+    expect(await within(dialog).findByText('Dieser Qualitätsmerkmaltyp existiert nicht mehr.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(onGone).toHaveBeenCalledOnce());
+  });
+
   it('fragt beim Verlassen mit nicht gesendeter Eingabe nach', async () => {
     const user = userEvent.setup();
     const deps = makeDeps({ useLeaveGuard: () => ({ state: 'blocked', reset: vi.fn(), proceed: vi.fn() }) });
@@ -158,6 +217,6 @@ describe('QualityElementTypesSection', () => {
 });
 
 function renderSection(deps: QualityElementTypesSectionDeps) {
-  const router = createMemoryRouter([{ path: '*', element: <QualityElementTypesSection deps={deps} /> }], { initialEntries: ['/my-clients/Demo/profiles/Standard'] });
+  const router = createMemoryRouter([{ path: '*', element: <div className="profile-detail"><h1 tabIndex={-1}>Prüfprofil</h1><QualityElementTypesSection deps={deps} /></div> }], { initialEntries: ['/my-clients/Demo/profiles/Standard'] });
   return renderWithI18n(<RouterProvider router={router} />);
 }

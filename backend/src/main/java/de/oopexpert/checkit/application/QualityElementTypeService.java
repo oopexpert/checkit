@@ -77,6 +77,14 @@ public class QualityElementTypeService {
                 authentication.currentUser().username(), expectedVersion));
     }
 
+    public void delete(ClientRef client, String profileName, String typeName) {
+        long profileId = profileId(client, profileName);
+        QualityElementType type = findType(client, profileId, typeName);
+        ReferenceConflicts.deleteOrConflict(() -> types.delete(client.id(), profileId, type.id()),
+                () -> types.findQualityElementLabelsUsing(client.id(), profileId, type.id()),
+                "QUALITY_ELEMENT_TYPE_IN_USE", "QUALITY_ELEMENT");
+    }
+
     private QualityElementType findType(ClientRef client, long profileId, String typeName) {
         return types.findByNameKey(client.id(), profileId, QualityElementTypeName.lookupKey(typeName))
                 .filter(type -> type.name().value().equals(typeName))

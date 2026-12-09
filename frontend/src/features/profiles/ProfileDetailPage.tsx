@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { createQualityElementType, fetchQualityElementTypes } from '../../api/qualityElementTypes';
+import { createQualityElementType, deleteQualityElementType, fetchQualityElementTypes } from '../../api/qualityElementTypes';
 import { createQualityElement, deleteQualityElement, fetchQualityElements, type QualityElementMatrix as MatrixData } from '../../api/qualityElements';
 import { fetchProfile, type ProfileSummary } from '../../api/profiles';
 import { fetchRequiredRatings, type RequiredRatings } from '../../api/requiredRatings';
@@ -42,6 +42,7 @@ export function ProfileDetailPage() {
   const gone = useCallback(() => navigate(listPath, { replace: true }), [listPath, navigate]);
   return <ProfileDetail deps={{ client: canonicalClient || routeClient, canonicalClient, membership, profile,
     load: fetchQualityElementTypes, create: createQualityElementType,
+    remove: deleteQualityElementType,
     loadProfile: fetchProfile, loadMatrix, setElement: createQualityElement, removeElement: deleteQualityElement,
     loadRequiredRatings: fetchRequiredRatings,
     onGone: gone, renamedType, clearRenameMarker }} />;
@@ -168,10 +169,10 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
       </div>
       <section id="profile-panel-types" role="tabpanel" aria-labelledby="profile-tab-types" hidden={selectedTab !== 'quality-element-types'}>
         <QualityElementTypesSection deps={{ ...deps, types, loading: typesLoading, failed: typesFailed, hideHeading: true,
-          retry: reload, onChanged: (next) => {
-            setTypes(next);
-            setMatrix((current) => current ? { ...current, qualityElementTypes: next.map(({ name }) => name).sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' })) } : current);
-          }, onGone: () => setNotFound(true), renamedType: deps.renamedType, clearRenameMarker: deps.clearRenameMarker }} />
+           retry: reload, onChanged: (next) => {
+             setTypes(next);
+             setMatrix((current) => current ? { ...current, qualityElementTypes: next.map(({ name }) => name).sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' })) } : current);
+           }, onGone: reload, renamedType: deps.renamedType, clearRenameMarker: deps.clearRenameMarker }} />
       </section>
       <section id="profile-panel-elements" role="tabpanel" aria-labelledby="profile-tab-elements" hidden={selectedTab !== 'quality-elements'}>
         <QualityElementMatrix deps={{ client: deps.canonicalClient || deps.client, profile: deps.profile, data: matrix, loading: matrixLoading, failed: matrixFailed,

@@ -19,4 +19,8 @@ public class QualityElementTypeRepositoryPort {
     }
     public QualityElementType rename(long clientId, long profileId, long typeId, QualityElementTypeName name,
             String actor, long expectedVersion) { throw new UnsupportedOperationException(); }
+    public void delete(long clientId, long profileId, long typeId) { throw new UnsupportedOperationException(); }
+    public List<String> findQualityElementLabelsUsing(long clientId, long profileId, long typeId) {
+        throw new UnsupportedOperationException();
+    }
 }

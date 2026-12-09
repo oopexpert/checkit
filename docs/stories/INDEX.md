@@ -57,7 +57,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-3.5 | Qualitätsmerkmale setzen und entfernen (Matrix je Kategorie) | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.5](../workflow/E3-pruefprofile/US-3.5-qualitaetsmerkmale-matrix.md) |
 | US-3.6 | Löschblockaden aus E2 um Prüfprofile und Qualitätsmerkmale ergänzen | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.6](../workflow/E3-pruefprofile/US-3.6-loeschblockaden-profile.md) |
 | US-3.7 | Vorschau der notwendigen Bewertungen eines Prüfprofils | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.7](../workflow/E3-pruefprofile/US-3.7-vorschau-notwendige-bewertungen.md) |
-| US-3.8 | Qualitätsmerkmaltyp löschen (blockiert durch Qualitätsmerkmale) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.8](../workflow/E3-pruefprofile/US-3.8-qualitaetsmerkmaltyp-loeschen.md) |
+| US-3.8 | Qualitätsmerkmaltyp löschen (blockiert durch Qualitätsmerkmale) | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.8](../workflow/E3-pruefprofile/US-3.8-qualitaetsmerkmaltyp-loeschen.md) |
 | US-3.9 | Prüfprofil löschen (Kaskade in einer Transaktion mit Bestätigung) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.9](../workflow/E3-pruefprofile/US-3.9-pruefprofil-loeschen.md) |
 | US-3.10 | Rauchtest und Demo-Anleitung für E3 | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.10](../workflow/E3-pruefprofile/US-3.10-rauchtest-demo-e3.md) |
 

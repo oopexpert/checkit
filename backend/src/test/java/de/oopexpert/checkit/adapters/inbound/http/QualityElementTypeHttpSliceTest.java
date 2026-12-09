@@ -61,19 +61,23 @@ class QualityElementTypeHttpSliceTest {
         var administrator = login("security_admin");
         assertProblem(administrator.get(path), 403, "FORBIDDEN");
         assertProblem(administrator.post(path, "not-json"), 403, "FORBIDDEN");
+        assertProblem(administrator.delete(typePath("Prüfprofil A", "Vorhanden")), 403, "FORBIDDEN");
         var forcedChange = login("password-change-required-admin");
         assertProblem(forcedChange.get(path), 403, "PASSWORD_CHANGE_REQUIRED");
         assertProblem(forcedChange.post(path, "not-json"), 403, "PASSWORD_CHANGE_REQUIRED");
+        assertProblem(forcedChange.delete(typePath("Prüfprofil A", "Vorhanden")), 403, "PASSWORD_CHANGE_REQUIRED");
 
         app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
         var inspector = login("inspector");
         assertProblem(inspector.get(path), 403, "FORBIDDEN");
         assertProblem(inspector.post(path, "not-json"), 403, "FORBIDDEN");
+        assertProblem(inspector.delete(typePath("Prüfprofil A", "Vorhanden")), 403, "FORBIDDEN");
 
         app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
         var foreignManager = login("manager");
         assertProblem(foreignManager.get(path), 404, "CLIENT_NOT_FOUND");
         assertProblem(foreignManager.post(path, "not-json"), 404, "CLIENT_NOT_FOUND");
+        assertProblem(foreignManager.delete(typePath("Prüfprofil A", "Vorhanden")), 404, "CLIENT_NOT_FOUND");
         String absentClientPath = path.replace("Klinik%20%26%20Nord", "Missing");
         assertProblem(foreignManager.get(absentClientPath), 404, "CLIENT_NOT_FOUND");
         assertProblem(foreignManager.post(absentClientPath, "not-json"), 404, "CLIENT_NOT_FOUND");
@@ -85,6 +89,7 @@ class QualityElementTypeHttpSliceTest {
         app.checkProfileRepository().resetCalls();
         app.qualityElementTypeRepository().resetCalls();
         assertProblem(manager.postWithoutCsrf(path, "{\"name\":\"Kein Token\"}"), 403, "CSRF_INVALID");
+        assertProblem(manager.deleteWithoutCsrf(typePath("Prüfprofil A", "Vorhanden")), 403, "CSRF_INVALID");
         assertEquals(List.of(), app.checkProfileRepository().calls());
         assertEquals(List.of(), app.qualityElementTypeRepository().calls());
         assertProblem(manager.get(path("Fehlt")), 404, "PROFILE_NOT_FOUND");
@@ -184,6 +189,43 @@ class QualityElementTypeHttpSliceTest {
         assertProblem(foreignManager.get(path), 404, "CLIENT_NOT_FOUND");
         assertProblem(foreignManager.put(path, "not-json"), 404, "CLIENT_NOT_FOUND");
         assertEquals(List.of(), app.qualityElementTypeRepository().calls());
+    }
+
+    @Test
+    void deletesTypeAfterAuthorizationAndReportsQualityElementConflict() {
+        long blocked = app.qualityElementTypeRepository().create(1, 1, "Sauberkeit", "manager").id();
+        app.qualityElementTypeRepository().references(blocked, List.of("Sanitär / Sauberkeit", "Flur / Sauberkeit"));
+        app.qualityElementTypeRepository().create(1, 1, "Frei", "manager");
+        app.qualityElementTypeRepository().create(1, 2, "Anderes Profil", "manager");
+        app.qualityElementTypeRepository().create(2, 3, "Fremder Typ", "manager");
+        var manager = login("manager");
+        String blockedPath = typePath("Prüfprofil A", "Sauberkeit");
+        var conflict = manager.delete(blockedPath);
+        assertProblem(conflict, 409, "QUALITY_ELEMENT_TYPE_IN_USE");
+        JsonNode problem = json(conflict.body());
+        assertEquals(2, problem.path("total").asInt());
+        assertEquals(List.of("Flur / Sauberkeit", "Sanitär / Sauberkeit"),
+                problem.path("references").findValuesAsText("name"));
+        assertEquals("QUALITY_ELEMENT", problem.path("references").get(0).path("kind").asText());
+        assertFalse(problem.toString().contains("\"id\""));
+        assertEquals(204, manager.delete(typePath("Prüfprofil A", "Frei")).statusCode());
+        assertProblem(manager.delete(typePath("Prüfprofil A", "Frei")), 404, "QUALITY_ELEMENT_TYPE_NOT_FOUND");
+        assertEquals(200, manager.get(typePath("Prüfprofil B", "Anderes Profil")).statusCode());
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        app.checkProfileRepository().resetCalls();
+        app.qualityElementTypeRepository().create(1, 1, "Blockiert", "manager");
+        app.checkProfileRepository().resetCalls();
+        app.qualityElementTypeRepository().resetCalls();
+        var inspector = login("inspector");
+        var denied = inspector.delete(typePath("Prüfprofil A", "Blockiert"));
+        assertProblem(denied, 403, "FORBIDDEN");
+        assertFalse(json(denied.body()).has("references"), denied.body());
+        assertEquals(List.of(), app.qualityElementTypeRepository().calls(), "Recht vor delete und Namensabfrage");
+        assertEquals(List.of(), app.checkProfileRepository().calls(), "Recht vor Profilauflösung");
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        assertProblem(login("manager").delete(typePath("Prüfprofil A", "Fremder Typ")), 404, "CLIENT_NOT_FOUND");
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        assertProblem(manager.delete(typePath("Fehlt", "Nicht vorhanden")), 404, "PROFILE_NOT_FOUND");
     }
 
     private static String path(String profile) {

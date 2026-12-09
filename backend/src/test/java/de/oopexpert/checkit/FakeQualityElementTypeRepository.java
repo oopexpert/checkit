@@ -18,11 +18,13 @@ public class FakeQualityElementTypeRepository extends QualityElementTypeReposito
     private final List<String> calls = new ArrayList<>();
     private long nextId = 1;
     private String actor;
+    private final Map<Long, List<String>> references = new HashMap<>();
 
     public List<String> calls() { return List.copyOf(calls); }
     public String lastActor() { return actor; }
     public void resetCalls() { calls.clear(); }
-    public void reset() { types.clear(); calls.clear(); nextId = 1; actor = null; }
+    public void reset() { types.clear(); calls.clear(); references.clear(); nextId = 1; actor = null; }
+    public void references(long typeId, List<String> names) { references.put(typeId, List.copyOf(names)); }
 
     @Override
     public List<QualityElementType> findAllByProfile(long clientId, long profileId) {
@@ -66,6 +68,21 @@ public class FakeQualityElementTypeRepository extends QualityElementTypeReposito
         QualityElementType updated = new QualityElementType(typeId, profileId, name, current.version() + 1);
         scoped.set(index, updated);
         return updated;
+    }
+
+    @Override public void delete(long clientId, long profileId, long typeId) {
+        calls.add("delete");
+        if (!references.getOrDefault(typeId, List.of()).isEmpty()) {
+            throw new de.oopexpert.checkit.domain.ReferenceRestrictedException();
+        }
+        List<QualityElementType> scoped = types.getOrDefault(clientId, Map.of()).getOrDefault(profileId, List.of());
+        boolean removed = scoped.removeIf(type -> type.id() == typeId);
+        if (!removed) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
+    }
+
+    @Override public List<String> findQualityElementLabelsUsing(long clientId, long profileId, long typeId) {
+        calls.add("findQualityElementLabelsUsing");
+        return references.getOrDefault(typeId, List.of());
     }
 
     public QualityElementType create(long clientId, long profileId, String rawName, String actor) {

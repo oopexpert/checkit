@@ -247,6 +247,8 @@ public class HttpServer {
                 qualityElementTypeController::get, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, QualityElementTypeController.PATH + "/{qualityElementType}",
                 qualityElementTypeController::rename, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, QualityElementTypeController.PATH + "/{qualityElementType}",
+                qualityElementTypeController::delete, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, QualityElementController.PATH, qualityElementController::matrix,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, QualityElementController.PATH, qualityElementController::create,

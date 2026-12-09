@@ -11,7 +11,7 @@ export class FakeProfileBackend {
   private duplicateOnRename = false;
   private staleOnRename = false;
   private qualityTypes: QualityElementTypeSummary[] = [];
-  private qualityFailure?: { list?: number; create?: number; get?: number; rename?: number };
+  private qualityFailure?: { list?: number; create?: number; get?: number; rename?: number; delete?: number };
   private duplicateQualityType = false;
   private duplicateQualityRename = false;
   private staleQualityRename = false;
@@ -30,7 +30,7 @@ export class FakeProfileBackend {
   setDuplicateOnRename(value: boolean): void { this.duplicateOnRename = value; }
   changeBetweenRenameRequests(): void { this.staleOnRename = true; }
   replaceQualityTypes(names: string[]): void { this.qualityTypes = names.map((name) => ({ name, version: 0 })); }
-  setQualityFailures(failure: { list?: number; create?: number; get?: number; rename?: number }): void { this.qualityFailure = { ...failure }; }
+  setQualityFailures(failure: { list?: number; create?: number; get?: number; rename?: number; delete?: number }): void { this.qualityFailure = { ...failure }; }
   setDuplicateQualityType(value: boolean): void { this.duplicateQualityType = value; }
   setDuplicateQualityRename(value: boolean): void { this.duplicateQualityRename = value; }
   changeQualityTypeBetweenRenameRequests(): void { this.staleQualityRename = true; }
@@ -151,6 +151,19 @@ export class FakeProfileBackend {
     const updated = { name, version: latest.version + (latest.name === name ? 0 : 1) };
     this.qualityTypes[index] = updated;
     return { ...updated };
+  }
+
+  async deleteQualityType(_client: string, profile: string, type: string): Promise<void> {
+    await this.wait();
+    if (this.qualityFailure?.delete) throw this.error(this.qualityFailure.delete, 'QUALITY_ELEMENT_TYPE_NOT_FOUND');
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    const index = this.qualityTypes.findIndex((item) => this.key(item.name) === this.key(type));
+    if (index < 0) throw new ApiError(404, 'QUALITY_ELEMENT_TYPE_NOT_FOUND');
+    const references = this.matrix.categories.flatMap((category) => category.rows
+      .filter((row) => row.selected.includes(this.qualityTypes[index].name))
+      .map((row) => ({ kind: 'QUALITY_ELEMENT', name: `${category.name} / ${row.checkElementType}` })));
+    if (references.length) throw new ApiError(409, 'QUALITY_ELEMENT_TYPE_IN_USE', [], 'sandbox-request', { total: references.length, references });
+    this.qualityTypes = this.qualityTypes.filter((_, current) => current !== index);
   }
 
   async listQualityElements(_client: string, profile: string): Promise<QualityElementMatrix> {

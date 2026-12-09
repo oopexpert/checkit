@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import type { QualityElementTypeSummary } from '../../api/qualityElementTypes';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { FormField } from '../../components/FormField';
 import { fieldErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError';
@@ -20,6 +21,7 @@ export interface QualityElementTypesSectionDeps {
   retry(): void;
   load(client: string, profile: string): Promise<{ qualityElementTypes: QualityElementTypeSummary[] }>;
   create(client: string, profile: string, name: string): Promise<QualityElementTypeSummary>;
+  remove(client: string, profile: string, type: string): Promise<void>;
   onChanged(types: QualityElementTypeSummary[]): void;
   onGone(): void;
   renamedType?: string;
@@ -130,8 +132,18 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
     </div>}
     {Boolean(sortedItems?.length) && <ul className="assignment-list quality-element-types__list">{sortedItems?.map(({ name: typeName }) => <li key={typeName} className={newName === typeName || deps.renamedType === typeName ? 'quality-element-types__new' : undefined}>
       <span ref={deps.renamedType === typeName ? markerRef : undefined} tabIndex={deps.renamedType === typeName ? -1 : undefined} className="quality-element-types__name" aria-label={deps.renamedType === typeName ? `${typeName} ${t('qualityElementTypes.rename.renamed')}` : undefined}>{typeName}{deps.renamedType === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.rename.renamed')}</span>}{newName === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.newlyCreated')}</span>}</span>
-      <Link to={`${`/my-clients/${encodeURIComponent(deps.client)}/profiles/${encodeURIComponent(deps.profile)}`}/quality-element-types/${encodeURIComponent(typeName)}/rename`} aria-label={t('qualityElementTypes.rename.accessName', { name: typeName })}>{t('qualityElementTypes.rename.action')}</Link>
-    </li>)}</ul>}
+       <Link to={`${`/my-clients/${encodeURIComponent(deps.client)}/profiles/${encodeURIComponent(deps.profile)}`}/quality-element-types/${encodeURIComponent(typeName)}/rename`} aria-label={t('qualityElementTypes.rename.accessName', { name: typeName })}>{t('qualityElementTypes.rename.action')}</Link>
+        <DeleteEntityAction compact name={typeName} labels={{ action: 'qualityElementTypes.delete.action', accessible: 'qualityElementTypes.delete.accessible',
+         title: 'qualityElementTypes.delete.title', cancel: 'qualityElementTypes.delete.cancel', confirm: 'qualityElementTypes.delete.confirm',
+         pending: 'qualityElementTypes.delete.pending', notFound: 'qualityElementTypes.delete.notFound' }}
+         description={t('qualityElementTypes.delete.description')} remove={() => deps.remove(deps.client, deps.profile, typeName)}
+         onDeleted={() => {
+           const next = (items ?? []).filter(({ name: current }) => current !== typeName);
+            setItems(next); deps.onChanged(next);
+          }} onGone={deps.onGone} focusTargetAfterDelete={() => document.querySelector<HTMLElement>('.profile-detail h1')} blockedCode="QUALITY_ELEMENT_TYPE_IN_USE"
+         inUse={{ intro: 'qualityElementTypes.delete.inUse.intro', hint: 'qualityElementTypes.delete.inUse.hint' }}
+         inUseByKind={{ QUALITY_ELEMENT: { intro: 'references.QUALITY_ELEMENT.intro' } }} />
+     </li>)}</ul>}
     <ConfirmDialog open={guard.state === 'blocked'} title={t('profiles.discardTitle')} description={t('qualityElementTypes.discardDescription')}
       cancelLabel={t('clients.continueEditing')} confirmLabel={t('clients.discard')} confirmButtonRef={confirmRef} returnFocusRef={returnFocusRef}
       onCancel={() => guard.reset?.()} onConfirm={() => { allow.current = true; guard.proceed?.(); }} />

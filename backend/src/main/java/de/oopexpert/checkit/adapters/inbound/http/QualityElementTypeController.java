@@ -52,6 +52,12 @@ public class QualityElementTypeController {
         context.contentType("application/json; charset=utf-8").result(json.write(result));
     }
 
+    public void delete(Context context) {
+        ClientRef client = contexts.forManager(context.pathParam("client"));
+        types.delete(client, context.pathParam("profile"), context.pathParam("qualityElementType"));
+        context.status(204);
+    }
+
     public record CreateQualityElementTypeRequest(String name) { }
     public record RenameQualityElementTypeRequest(String name, long version) { }
 }

@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from './client';
+import { deleteJson, getJson, postJson, putJson } from './client';
 import { clientPath } from './clients';
 
 export interface QualityElementTypeSummary { name: string; version: number }
@@ -25,4 +25,8 @@ export function fetchQualityElementType(client: string, profile: string, type: s
 
 export function renameQualityElementType(client: string, profile: string, type: string, name: string, version: number): Promise<QualityElementTypeSummary> {
   return putJson<QualityElementTypeSummary>(`${profilePath(client, profile)}/quality-element-types/${encodeURIComponent(type)}`, { name, version });
+}
+
+export function deleteQualityElementType(client: string, profile: string, type: string): Promise<void> {
+  return deleteJson(`${profilePath(client, profile)}/quality-element-types/${encodeURIComponent(type)}`);
 }

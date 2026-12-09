@@ -3501,6 +3501,62 @@ try {
     await waitExpression(`document.querySelector('h1')?.textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
     return 'Eigene Vorschau erst leer, danach 4 Bewertungen für zwei Prüfobjekte nach Matrixänderung; URL und 320 px geprüft; eigene Daten bleiben im Hilfsmandanten'
   })
+  // US-3.8 folgt auf US-3.7; Ergebniszustand bleibt anna angemeldet auf der Detailseite Sanitär.
+  // Eigene Profile und Matrixdaten bleiben im Hilfsmandanten; die zwei Typen erlauben Blockade und Happy Path.
+  await step('US-3.8 Qualitätsmerkmaltyp löschen', async () => {
+    const helper = await evaluate(`fetch('/api/my/clients',{cache:'no-store'}).then(r=>r.json()).then(b=>b.clients?.find(c=>c.name.startsWith('Prüfprofile ')))`)
+    await require(Boolean(helper), 'Der Snapshot enthält keinen zugeordneten Hilfsmandanten für US-3.8')
+    profileHelperClientName = helper.name
+    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const profile = `Löschtest ${suffix}`
+    const category = `Löschtest ${suffix}`
+    const checkType = `Prüfmerkmal ${suffix}`
+    const blockedType = `Blockiert ${suffix}`
+    const removableType = `Frei ${suffix}`
+    const api = `/api/clients/${encodeURIComponent(profileHelperClientName)}`
+    const result = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json())
+      const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      const post=async(path,body)=>{const response=await fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});const value=await response.json().catch(()=>({}));return {status:response.status,code:value.code}}
+      const profile=await post(${JSON.stringify(`${api}/profiles`)},{name:${JSON.stringify(profile)}})
+      const category=await post(${JSON.stringify(`${api}/categories`)},{name:${JSON.stringify(category)}})
+      const type=await post(${JSON.stringify(`${api}/check-element-types`)},{name:${JSON.stringify(checkType)},unit:'m²'})
+      const assignment=await post(${JSON.stringify(`${api}/categories/${encodeURIComponent(category)}/check-element-types`)},{checkElementType:${JSON.stringify(checkType)},importance:5})
+      const blocked=await post(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-element-types`)},{name:${JSON.stringify(blockedType)}})
+      const removable=await post(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-element-types`)},{name:${JSON.stringify(removableType)}})
+      const matrix=await fetch(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-elements`)},{cache:'no-store'}).then(r=>r.json())
+      const sessionAfter=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json())
+      const cell=await fetch(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-elements`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':sessionAfter.csrfToken},body:JSON.stringify({category:${JSON.stringify(category)},checkElementType:${JSON.stringify(checkType)},qualityElementType:${JSON.stringify(blockedType)}}),cache:'no-store'})
+      const body=await cell.json().catch(()=>({}))
+      return {profile,category,type,assignment,blocked,removable,cell:{status:cell.status,code:body.code},matrix}
+    })()`)
+    await require(result.profile.status === 201, `Prüfprofil für US-3.8 konnte nicht angelegt werden: ${result.profile.status} ${result.profile.code ?? ''}`)
+    await require(result.category.status === 201 && result.type.status === 201 && result.assignment.status === 201 && result.blocked.status === 201 && result.removable.status === 201 && result.cell.status === 201,
+      `Eigene Daten für US-3.8 konnten nicht vollständig angelegt werden: ${JSON.stringify(result)}`)
+    const detailPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profile)}`
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    await waitExpression(`document.querySelectorAll('.quality-element-types__list li').length===2`, 'Beide eigenen Qualitätsmerkmaltypen nach Direktnavigation')
+    const initialTypeCount = await evaluate(`Number(document.querySelector('[role=tab][aria-selected=true]')?.textContent.match(/[0-9]+/)?.[0])`)
+    const blockedAction = `button[aria-label=${JSON.stringify(`Qualitätsmerkmaltyp ‚${blockedType}‘ löschen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(blockedAction)})`, 'Konkrete Blockadeaktion nach Direktnavigation')
+    await click(`document.querySelector(${JSON.stringify(blockedAction)})`, 'US-3.8 Blockadedialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.activeElement===document.querySelector('dialog[open] button:not(.button--danger)')`, 'Sicherer Dialogfokus auf Abbrechen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-3.8 blockiertes Löschen bestätigen')
+    await waitExpression(`document.querySelector('dialog[open] [role=alert]')?.innerText.includes(${JSON.stringify(`${category} / ${checkType}`)}) && document.activeElement===document.querySelector('dialog[open] button.button--danger')`, 'Blockade nennt Kategorie / Prüfmerkmaltyp und fokussiert die Aktion')
+    await require(await evaluate(`!!document.querySelector(${JSON.stringify(blockedAction)})`), 'Blockiertes Löschen hat den Typ aus der Liste entfernt')
+    await send('Emulation.setDeviceMetricsOverride', {width:320,height:800,deviceScaleFactor:1,mobile:true})
+    await require(await evaluate(`innerWidth===320 && document.documentElement.scrollWidth<=320 && !!document.querySelector('dialog[open] [role=alert]')`), 'US-3.8 Blockadedialog bei 320 px vollständig und ohne horizontales Scrollen')
+    await restoreWindowViewport()
+    await clickText('dialog[open] button', 'Abbrechen', 'US-3.8 Blockadedialog schließen')
+    const freeAction = `button[aria-label=${JSON.stringify(`Qualitätsmerkmaltyp ‚${removableType}‘ löschen`)}]`
+    await click(`document.querySelector(${JSON.stringify(freeAction)})`, 'US-3.8 Dialog für unbenutzten Typ öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-3.8 unbenutzten Typ löschen')
+    await waitExpression(`!document.querySelector(${JSON.stringify(freeAction)}) && Number(document.querySelector('[role=tab][aria-selected=true]')?.textContent.match(/[0-9]+/)?.[0])===${initialTypeCount - 1}`, 'Erfolgreiches Löschen aktualisiert den Zähler')
+    await require(await evaluate(`document.activeElement===document.querySelector('.profile-detail h1')`), `Fokus nach erfolgreichem Löschen liegt auf ${await evaluate(`document.activeElement?.tagName+' '+document.activeElement?.className+' '+document.activeElement?.textContent`)}, erwartet wird die h1`)
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
+    return 'Blockade durch gesetztes Qualitätsmerkmal belegt; unbenutzter Typ gelöscht, Zähler und h1-Fokus geprüft; anna endet auf Sanitärdetail; Hilfsdaten bleiben im Hilfsmandanten'
+  })
   await step('Prüfer ohne Pflegefunktionen', async () => {
     await logout('anna für Benutzeranlage abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für ben')

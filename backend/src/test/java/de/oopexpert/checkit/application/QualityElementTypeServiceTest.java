@@ -31,6 +31,7 @@ class QualityElementTypeServiceTest {
     private final Map<Long, List<CheckProfile>> profiles = new HashMap<>();
     private final Map<Long, Map<Long, List<QualityElementType>>> saved = new HashMap<>();
     private final List<String> calls = new ArrayList<>();
+    private final Map<Long, List<String>> references = new HashMap<>();
     private long nextTypeId = 1;
     private String actor;
 
@@ -136,6 +137,26 @@ class QualityElementTypeServiceTest {
         assertEquals(List.of("profile:1:standard", "duplicate:1:10:missing"), calls);
     }
 
+    @Test
+    void blockedDeletionNamesCategoryAndTypeSortedBeforeLimitWithTotal() {
+        seedProfile(1, 10, "Standard");
+        saved.put(1L, new HashMap<>());
+        saved.get(1L).put(10L, new ArrayList<>(List.of(type(100, 10, "Sauberkeit"))));
+        references.put(100L, List.of("Zahn / Sauberkeit", "Ähre / Sauberkeit", "Flur / Sauberkeit",
+                "Küche / Sauberkeit", "Bad / Sauberkeit", "Büro / Sauberkeit", "Garten / Sauberkeit",
+                "Eingang / Sauberkeit", "Dach / Sauberkeit", "Hof / Sauberkeit", "WC / Sauberkeit"));
+        var failure = assertThrows(de.oopexpert.checkit.domain.ReferenceConflictException.class,
+                () -> service().delete(FIRST, "Standard", "Sauberkeit"));
+        assertEquals("QUALITY_ELEMENT_TYPE_IN_USE", failure.code());
+        assertEquals(11, failure.total());
+        assertEquals(List.of("Ähre / Sauberkeit", "Bad / Sauberkeit", "Büro / Sauberkeit", "Dach / Sauberkeit",
+                "Eingang / Sauberkeit", "Flur / Sauberkeit", "Garten / Sauberkeit", "Hof / Sauberkeit",
+                "Küche / Sauberkeit", "WC / Sauberkeit"), failure.references().stream()
+                .map(de.oopexpert.checkit.domain.ReferenceConflictException.Reference::name).toList());
+        assertEquals(List.of("profile:1:standard", "duplicate:1:10:sauberkeit", "delete:1:10:100",
+                "references:1:10:100"), calls);
+    }
+
     private void assertNameCode(QualityElementTypeService service, String raw, String code) {
         ValidationException failure = assertThrows(ValidationException.class, () -> service.create(FIRST, "Standard", raw));
         assertEquals(code, failure.fieldErrors().getFirst().code());
@@ -182,6 +203,16 @@ class QualityElementTypeServiceTest {
                     return updated;
                 }
                 throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
+            }
+            @Override public void delete(long clientId, long profileId, long typeId) {
+                calls.add("delete:" + clientId + ":" + profileId + ":" + typeId);
+                if (!references.getOrDefault(typeId, List.of()).isEmpty()) throw new de.oopexpert.checkit.domain.ReferenceRestrictedException();
+                List<QualityElementType> scoped = saved.getOrDefault(clientId, Map.of()).getOrDefault(profileId, List.of());
+                if (!scoped.removeIf(type -> type.id() == typeId)) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
+            }
+            @Override public List<String> findQualityElementLabelsUsing(long clientId, long profileId, long typeId) {
+                calls.add("references:" + clientId + ":" + profileId + ":" + typeId);
+                return references.getOrDefault(typeId, List.of());
             }
         };
         AuthenticationPort authentication = new AuthenticationPort() {

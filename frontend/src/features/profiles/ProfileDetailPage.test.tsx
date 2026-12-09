@@ -10,7 +10,7 @@ import { ProfileDetailPage } from './ProfileDetailPage';
 
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
 vi.mock('../../api/profiles', () => ({ fetchProfile: vi.fn() }));
-vi.mock('../../api/qualityElementTypes', () => ({ fetchQualityElementTypes: vi.fn(), createQualityElementType: vi.fn(), fetchQualityElementType: vi.fn(), renameQualityElementType: vi.fn() }));
+vi.mock('../../api/qualityElementTypes', () => ({ fetchQualityElementTypes: vi.fn(), createQualityElementType: vi.fn(), deleteQualityElementType: vi.fn(), fetchQualityElementType: vi.fn(), renameQualityElementType: vi.fn() }));
 vi.mock('../../api/qualityElements', () => ({ fetchQualityElements: vi.fn(), createQualityElement: vi.fn(), deleteQualityElement: vi.fn() }));
 vi.mock('../../api/requiredRatings', () => ({ fetchRequiredRatings: vi.fn() }));
 

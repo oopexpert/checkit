@@ -1,6 +1,6 @@
 # US-3.8: Qualitätsmerkmaltyp löschen (blockiert durch Qualitätsmerkmale)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E3 Prüfprofile und Qualitätsmerkmale
 - **Priorität:** Should – Typen müssen sich aufräumen lassen; Qualitätsmerkmale schützen vor Datenverlust (F-E3-6).
 - **Abhängigkeiten:** US-3.4 (Pflegeansicht des Typs), US-3.5 (Qualitätsmerkmale erzeugen die Blockade), US-2.28 (Muster); `DeleteEntityAction`, `ReferenceConflicts.deleteOrConflict` aus E2
@@ -35,18 +35,18 @@ Ebenen nach `AGENTS.md`. Größe `klein`: kein Review; ein Entwicklerauftrag, Ba
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T2 | `QualityElementTypeHttpSliceTest.deletesTypeAfterAuthorizationAndReportsQualityElementConflict` (DELETE: 401, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, 404 fremd == unbekannter Mandant, CSRF fehlt/falsch: nichts gelöscht; bei Verweigerung existiert ein BLOCKIERTER Typ, `calls()` ohne `delete`/Namensabfrage, Antwort ohne `references`); `RouteInventoryTest` | ✖ offen |
+| S-AUTH, S-CSRF | T2 | `QualityElementTypeHttpSliceTest.deletesTypeAfterAuthorizationAndReportsQualityElementConflict` (DELETE: 403 Administrator/Prüfer, Passwortwechsel-Pflicht, 404 Fremdmandant); `QualityElementTypeHttpSliceTest.requiresManagerHidesForeignClientAndChecksPermissionBeforeBodyAndRequiresCsrf` (DELETE ohne CSRF); `RouteInventoryTest.managerRoutesAreRegisteredWithoutExposingAssignmentLog` | ✔ |
 | S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER, S-LOESCHEN-DIALOG | T1 (Frontend), T4 | `DeleteEntityAction.test` (bestehend, Wiederverwendung); `QualityElementTypeRename.test › Dialog nennt den Typ und löscht genau einmal trotz geänderter Felder`; Rauchtest: „US-3.8 Qualitätsmerkmaltyp löschen“ | ✖ offen |
-| S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `QualityElementTypeRename.test › Navigation ersetzt ohne State und fokussiert die h1 der Detailseite`; Rauchtest: „US-3.8 Qualitätsmerkmaltyp löschen“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `sandbox/registry.test` (Szenarien Typ-Löschen); Rauchtest: „US-3.8 Dialog bei 320 px“ | ✖ offen |
-| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `QualityElementTypeHttpSliceTest` (404, zweites Löschen); `QualityElementTypeRename.test › 404 bleibt im Dialog mit Meldung offen` | ✖ offen |
-| S-LOESCHEN-REFERENZ | T1, T2, T3, T1 (Frontend), T4 | `QualityElementTypeServiceTest.blockedDeletionNamesCategoryAndTypeSortedBeforeLimitWithTotal` (Retry einmal, `delete` vor Namen per `calls()`); `QualityElementTypeHttpSliceTest` (409 `QUALITY_ELEMENT_TYPE_IN_USE`, `kind`, kein `id`); `QualityElementRepositoryIT.restrictBlocksAssignmentTypeAndProfileDeletionAndScopesReadsToClient` (erweitert); `QualityElementTypeRename.test › Blockade nennt Qualitätsmerkmale, fokussiert Dialogaktion, lässt Wiederholung zu und löscht nach Auflösung`; Rauchtest: „US-3.8 Qualitätsmerkmaltyp löschen: blockiert“ | ✖ offen |
-| AC1, AC2 | T1 (Frontend), T2, T4 | `QualityElementTypeRename.test › Dialog nennt den Typ …`; `QualityElementTypeHttpSliceTest` (204, Name wieder vergebbar, Typ anderen Profils bleibt); Rauchtest: „US-3.8 Qualitätsmerkmaltyp löschen“ | ✖ offen |
-| AC3 | T1 (Frontend), T4 | `DeleteEntityAction.test` (bestehend); `QualityElementTypeRename.test › Blockade nennt Qualitätsmerkmale …`; Rauchtest: „US-3.8 Qualitätsmerkmaltyp löschen: blockiert“ | ✖ offen |
-| AC4 | T1, T3 | `JdbcQualityElementTypeRepositoryTest` (`removalFailure`: `23001`/`23503` auf Marker); `QualityElementRepositoryIT` (erweiterte Methode, echtes `23001`) | ✖ offen |
-| AC5 | T1 (Frontend) | `DeleteEntityAction.test` (bestehend); `QualityElementTypeRename.test › 404 bleibt im Dialog mit Meldung offen` | ✖ offen |
-| AC6 | T2 | `QualityElementTypeHttpSliceTest` (siehe S-AUTH) | ✖ offen |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER, S-LOESCHEN-DIALOG | T1 (Frontend), T4 | `DeleteEntityAction.test` (bestehend, Wiederverwendung); `QualityElementTypesSection.test.tsx` › `löscht nach gezielter Bestätigung, aktualisiert den Zähler und fokussiert die h1`; Rauchtest: „US-3.8 Qualitätsmerkmaltyp löschen“ | ✔ |
+| S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `QualityElementTypesSection.test.tsx` › `löscht nach gezielter Bestätigung, aktualisiert den Zähler und fokussiert die h1`; Rauchtest: „US-3.8 Qualitätsmerkmaltyp löschen“ | ✔ |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test` › `jeder Schluessel der deutschen Sprachdatei wird im Code verwendet` und `enthält die verbindlichen Texte zum Löschen eines Qualitätsmerkmaltyps`; `registry.test` › `covers profile detail scenarios with axe and exact quality-type error shape`; Rauchtest: Blockadedialog bei 320 px | ✔ |
+| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `QualityElementTypeHttpSliceTest.deletesTypeAfterAuthorizationAndReportsQualityElementConflict` (zweites Löschen 404); `QualityElementTypesSection.test.tsx` › `hält QUALITY_ELEMENT_TYPE_NOT_FOUND im Dialog und lädt beim Schließen neu` | ✔ |
+| S-LOESCHEN-REFERENZ | T1, T2, T3, T1 (Frontend), T4 | `QualityElementTypeServiceTest.blockedDeletionNamesCategoryAndTypeSortedBeforeLimitWithTotal` (deutsch sortiert, 10 + total, Löschung vor Namensabfrage); `QualityElementTypeHttpSliceTest.deletesTypeAfterAuthorizationAndReportsQualityElementConflict` (409 `QUALITY_ELEMENT_TYPE_IN_USE`, `kind`, keine Id); `QualityElementRepositoryIT.concurrentSameCellCreatesExactlyOneQualityElement` (erweitert: RESTRICT, Labels, Fremdmandant, unbenutztes Löschen); `QualityElementTypesSection.test.tsx` › `zeigt die Qualitätsmerkmal-Blockade sortiert mit Anzahl und lässt Wiederholung zu`; Rauchtest: Blockade im US-3.8-Schritt | ✔ |
+| AC1, AC2 | T1 (Frontend), T2, T4 | `QualityElementTypesSection.test.tsx` › `löscht nach gezielter Bestätigung, aktualisiert den Zähler und fokussiert die h1`; `QualityElementTypeHttpSliceTest.deletesTypeAfterAuthorizationAndReportsQualityElementConflict` (204, zweites DELETE 404, Typ anderen Profils bleibt); Rauchtest: „US-3.8 Qualitätsmerkmaltyp löschen“ | ✔ |
+| AC3 | T1 (Frontend), T4 | `DeleteEntityAction.test` (bestehend); `QualityElementTypesSection.test.tsx` › `zeigt die Qualitätsmerkmal-Blockade sortiert mit Anzahl und lässt Wiederholung zu`; Rauchtest: „US-3.8 Qualitätsmerkmaltyp löschen“ | ✔ |
+| AC4 | T1, T3 | `TransactionsTest` (bestehende SQLSTATE-Abbildung `23001`/`23503`); `QualityElementRepositoryIT.concurrentSameCellCreatesExactlyOneQualityElement` (erweitert, echtes `23001`) | ✔ |
+| AC5 | T1 (Frontend) | `DeleteEntityAction.test` (bestehend); `QualityElementTypesSection.test.tsx` › `hält QUALITY_ELEMENT_TYPE_NOT_FOUND im Dialog und lädt beim Schließen neu` | ✔ |
+| AC6 | T2 | `QualityElementTypeHttpSliceTest.deletesTypeAfterAuthorizationAndReportsQualityElementConflict` (Recht vor Profilauflösung und blockiertem Typ); `QualityElementTypeHttpSliceTest.requiresManagerHidesForeignClientAndChecksPermissionBeforeBodyAndRequiresCsrf` | ✔ |
 
 ## Annahmen und offene Fragen
 
@@ -58,16 +58,16 @@ Ebenen nach `AGENTS.md`. Größe `klein`: kein Review; ein Entwicklerauftrag, Ba
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 23:28 | Aus Story-Schnitt E3 (Muster US-2.28) |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-09 11:16 | Ein Auftrag Backend und Frontend |
+| Done (**Commit**) | 2026-12-09 (Zeit laut `git log`) | Backend-Unit 387/0, `QualityElementRepositoryIT` 3/3, Frontend 603, Teillauf 1/1; beide Gegenproben vom Orchestrator rot an der erwarteten Assertion |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | Entwickler 11:16 bis ca. 11:36, Orchestrator-Prüfung mit zwei Gegenproben bis ca. 11:46 |
+| Zeilen der Story-Datei | 73 |
 | Eigene AC | 6 |
 | Standardkriterien (Kennungen unter „Gilt“) | 12 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
+| Agentenübergaben | 1 (ein Auftrag Backend und Frontend); Gegenproben vom Entwickler nicht ausgeführt, vom Orchestrator nachgeholt |
+| Im Browser gefundene Mängel | 0 echte Mängel (Teillauf: zwei Skript-Assertions angepasst); Volllauf steht aus (Größe klein: einmal je Welle) |

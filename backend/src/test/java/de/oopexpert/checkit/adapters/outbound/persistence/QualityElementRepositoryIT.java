@@ -26,6 +26,7 @@ import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -36,7 +37,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** PostgreSQL uniquely proves V13 composite constraints, RESTRICT behavior, and the same-cell uniqueness race. */
+/** PostgreSQL uniquely proves V13 composite constraints, RESTRICT behavior, client-scoped deletion, and the same-cell race. */
 @Tag("integration")
 class QualityElementRepositoryIT {
     private static TestDatabase database;
@@ -196,6 +197,22 @@ class QualityElementRepositoryIT {
                 context.clientId(), assignment.categoryId()));
         assertEquals(1, repository.countByProfile(context.clientId(), context.profileId()));
         assertStamp(context.clientId(), context.profileId(), assignment.id(), qualityType.id());
+
+        var typeRepository = new JdbcQualityElementTypeRepository(source());
+        var labels = typeRepository.findQualityElementLabelsUsing(context.clientId(), context.profileId(), qualityType.id());
+        assertEquals(List.of("Sanitär / Sauberkeit"), labels);
+        assertThrows(ReferenceRestrictedException.class,
+                () -> typeRepository.delete(context.clientId(), context.profileId(), qualityType.id()));
+        assertEquals(1, repository.countByProfile(context.clientId(), context.profileId()), "Blockiertes Löschen lässt die Zelle bestehen");
+        Context foreign = context("delete-foreign", "Foreign profile");
+        assertTrue(typeRepository.findQualityElementLabelsUsing(foreign.clientId(), context.profileId(), qualityType.id()).isEmpty(),
+                "Fremder Mandant erhält keine Namen für die aktuelle Kennung");
+        assertThrows(NotFoundException.class, () -> typeRepository.delete(foreign.clientId(), context.profileId(), qualityType.id()));
+        assertTrue(qualityTypes.findByNameKey(context.clientId(), context.profileId(), qualityType.name().key()).isPresent(),
+                "Eigener Typ bleibt beim fremden Löschversuch bestehen");
+        var unused = qualityType(context, "Unbenutzt");
+        assertDoesNotThrow(() -> typeRepository.delete(context.clientId(), context.profileId(), unused.id()));
+        assertTrue(qualityTypes.findByNameKey(context.clientId(), context.profileId(), unused.name().key()).isEmpty());
     }
 
     private static void tryCreate(Context context, CountDownLatch start, AtomicInteger created, AtomicInteger duplicates,

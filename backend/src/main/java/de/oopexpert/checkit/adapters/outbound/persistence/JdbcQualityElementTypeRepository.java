@@ -102,6 +102,43 @@ public class JdbcQualityElementTypeRepository extends QualityElementTypeReposito
         }
     }
 
+    @Override
+    public void delete(long clientId, long profileId, long typeId) {
+        String sql = "DELETE FROM quality_element_type q USING check_schema s "
+                + "WHERE q.check_schema_id=s.id AND s.client_id=? AND q.check_profile_id=? AND q.id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, profileId);
+            statement.setLong(3, typeId);
+            if (statement.executeUpdate() == 0) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
+        } catch (SQLException failure) {
+            throw Transactions.removalFailure(failure);
+        }
+    }
+
+    @Override
+    public List<String> findQualityElementLabelsUsing(long clientId, long profileId, long typeId) {
+        String sql = "SELECT c.name AS category, t.name AS check_element_type FROM quality_element q "
+                + "JOIN check_schema s ON s.id=q.check_schema_id "
+                + "JOIN check_profile p ON p.id=q.check_profile_id AND p.check_schema_id=s.id "
+                + "JOIN categorized_check_element_type a ON a.id=q.categorized_check_element_type_id AND a.check_schema_id=s.id "
+                + "JOIN category c ON c.id=a.category_id AND c.check_schema_id=s.id "
+                + "JOIN check_element_type t ON t.id=a.check_element_type_id AND t.check_schema_id=s.id "
+                + "WHERE s.client_id=? AND p.id=? AND q.quality_element_type_id=?";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, profileId);
+            statement.setLong(3, typeId);
+            try (var rows = statement.executeQuery()) {
+                List<String> names = new ArrayList<>();
+                while (rows.next()) names.add(rows.getString("category") + " / " + rows.getString("check_element_type"));
+                return List.copyOf(names);
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
     private static boolean existsInProfile(java.sql.Connection connection, long profileId, long typeId) throws SQLException {
         try (var statement = connection.prepareStatement("SELECT 1 FROM quality_element_type q WHERE q.check_profile_id = ? AND q.id = ?")) {
             statement.setLong(1, profileId);

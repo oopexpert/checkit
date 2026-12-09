@@ -28,11 +28,13 @@ export interface DeleteEntityActionProps {
   inUse?: { intro: string; hint: string };
   inUseByKind?: Record<string, { intro: string; hint?: string }>;
   countConflict?: { intro(counts: Record<string, number>): string; hint: string };
+  compact?: boolean;
+  focusTargetAfterDelete?: () => HTMLElement | null;
 }
 
 type DeleteError = { kind: 'notFound' } | { kind: 'blocked'; error: ApiError } | { kind: 'other'; code: string };
 
-export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, inUseByKind, countConflict }: DeleteEntityActionProps) {
+export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, inUseByKind, countConflict, compact = false, focusTargetAfterDelete }: DeleteEntityActionProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const [open, setOpen] = useState(false);
@@ -70,6 +72,7 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
           await remove();
           setOpen(false);
           setError(undefined);
+          if (focusTargetAfterDelete) requestAnimationFrame(() => focusTargetAfterDelete()?.focus());
           onDeleted();
         } catch (caught) {
           if (caught instanceof ApiError && caught.status === 404 && caught.code === 'CLIENT_NOT_FOUND') {
@@ -123,7 +126,7 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
         ? <div className="confirm-dialog__error"><ErrorNotice code={resolvedError.code} /></div>
         : undefined;
 
-  return <div className="danger-zone">
+  return <div className={compact ? 'delete-entity-action delete-entity-action--compact' : 'danger-zone'}>
     <button ref={triggerRef} className="button button--danger" type="button" aria-label={translate(labels.accessible, { name })}
       onClick={(event) => openDialog(event.currentTarget)}>{translate(labels.action)}</button>
     <ConfirmDialog open={open} title={translate(labels.title, { name })} description={description}

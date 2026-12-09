@@ -128,6 +128,9 @@ export const profileDetailScenarios = [
   scenario('required-ratings-server-error', 'Vorschau 503', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.setRequiredRatingsFailure({ status: 503, code: 'SERVICE_UNAVAILABLE' }); }),
   scenario('required-ratings-profile-not-found', 'Vorschau 404', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.setRequiredRatingsFailure({ status: 404, code: 'PROFILE_NOT_FOUND' }); }),
   scenario('required-ratings-forbidden', 'Vorschau Forbidden', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.setRequiredRatingsFailure({ status: 403, code: 'FORBIDDEN' }); }),
+  scenario('delete-type-dialog', 'Qualitätsmerkmaltyp löschen', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); }),
+  scenario('delete-type-blocked', 'Löschen durch Qualitätsmerkmal blockiert', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['Sauberkeit']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'm²', selected: ['Sauberkeit'] }] }]); }),
+  scenario('delete-type-not-found', 'Qualitätsmerkmaltyp beim Löschen nicht gefunden', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.setQualityFailures({ delete: 404 }); }),
 ];
 export const qualityElementTypeRenameScenarios = [
   scenario('standard', 'Standard', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei', 'sauber']); }),
@@ -337,7 +340,8 @@ export const registry: SandboxEntry[] = [
       loadRequiredRatings: (client, profile) => backend.listRequiredRatings(client, s.id === 'required-ratings-profile-not-found' ? 'missing' : profile),
       setElement: (client, profile, category, row, column) => backend.setQualityElement(client, profile, category, row, column),
       removeElement: (client, profile, category, row, column) => backend.removeQualityElement(client, profile, category, row, column),
-      create: (client, profile, name) => backend.createQualityType(client, profile, name),
+       create: (client, profile, name) => backend.createQualityType(client, profile, name),
+       remove: (client, profile, type) => backend.deleteQualityType(client, profile, type),
       onGone: () => control.go('/profiles'),
       useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <ProfileDetail deps={deps} />;
