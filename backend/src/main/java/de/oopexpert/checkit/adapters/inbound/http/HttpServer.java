@@ -37,6 +37,7 @@ public class HttpServer {
     private final CheckProfileController checkProfileController;
     private final QualityElementTypeController qualityElementTypeController;
     private final QualityElementController qualityElementController;
+    private final RequiredRatingsController requiredRatingsController;
     private final CheckElementTypeController checkElementTypeController;
     private final UnitUnderTestController unitUnderTestController;
     private final CategoryTypeController categoryTypeController;
@@ -58,7 +59,8 @@ public class HttpServer {
             ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
             MyClientsController myClientsController, RecentChangesController recentChangesController,
             UnitUnderTestController unitUnderTestController,
-            CategoryTypeController categoryTypeController, CheckElementController checkElementController) {
+            CategoryTypeController categoryTypeController, CheckElementController checkElementController,
+            RequiredRatingsController requiredRatingsController) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
@@ -82,6 +84,7 @@ public class HttpServer {
         this.unitUnderTestController = unitUnderTestController;
         this.categoryTypeController = categoryTypeController;
         this.checkElementController = checkElementController;
+        this.requiredRatingsController = requiredRatingsController;
     }
 
     public void start() {
@@ -250,6 +253,7 @@ public class HttpServer {
                 RouteRole.SESSION_REQUIRED);
         apiAccess.delete(config.routes, QualityElementController.PATH + "/{category}/{checkElementType}/{qualityElementType}",
                 qualityElementController::delete, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, RequiredRatingsController.PATH, requiredRatingsController::get, RouteRole.SESSION_REQUIRED);
     }
 
     private static boolean isClientDetailPath(String path) {

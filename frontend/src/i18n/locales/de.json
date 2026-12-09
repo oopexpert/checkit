@@ -387,7 +387,8 @@
       "typesTabLabel": "Qualitätsmerkmaltypen",
       "typesTab": "Qualitätsmerkmaltypen ({{count}})",
       "elementsTabLabel": "Qualitätsmerkmale",
-      "elementsTab": "Qualitätsmerkmale ({{count}})"
+      "elementsTab": "Qualitätsmerkmale ({{count}})",
+      "requiredRatingsTab": "Notwendige Bewertungen"
     },
     "heading": "Prüfprofile",
     "createHeading": "Prüfprofil anlegen",
@@ -490,6 +491,27 @@
     },
     "errors": {
       "generic": "Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut."
+    }
+  },
+  "requiredRatings": {
+    "loading": "Notwendige Bewertungen werden geladen…",
+    "retry": "Erneut versuchen",
+    "summary_one": "{{count}} notwendige Bewertung für {{unitCount}}",
+    "summary_other": "{{count}} notwendige Bewertungen für {{unitCount}}",
+    "object_one": "{{count}} Prüfobjekt",
+    "object_other": "{{count}} Prüfobjekte",
+    "category": "Kategorie: {{category}}",
+    "checkElementTypeWithUnit": "{{name}} ({{unit}})",
+    "maxValue": "Maximalwert {{value}}",
+    "withoutMaxValue": "ohne Maximalwert",
+    "noUnits": "Das Prüfschema hat noch keine Prüfobjekte.",
+    "empty": "Dieses Prüfprofil verlangt noch keine Bewertungen.",
+    "chooseElements": "Qualitätsmerkmale auswählen",
+    "uncovered": {
+      "heading_one": "Nicht abgedeckte Prüfobjekte ({{count}})",
+      "heading_other": "Nicht abgedeckte Prüfobjekte ({{count}})",
+      "explanation": "Für diese Prüfobjekte verlangt das Prüfprofil keine Bewertung.",
+      "allCovered": "Alle Prüfobjekte sind abgedeckt."
     }
   },
   "checkElementTypes": {

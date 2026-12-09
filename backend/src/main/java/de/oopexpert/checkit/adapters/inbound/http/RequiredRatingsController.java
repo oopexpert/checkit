@@ -1,0 +1,27 @@
+package de.oopexpert.checkit.adapters.inbound.http;
+
+import de.oopexpert.checkit.application.ClientContextResolver;
+import de.oopexpert.checkit.application.RequiredRatingsService;
+import de.oopexpert.oopdi.annotation.Injectable;
+import io.javalin.http.Context;
+
+@Injectable
+public class RequiredRatingsController {
+    public static final String PATH = CheckProfileController.PATH + "/{profile}/required-ratings";
+
+    private final ClientContextResolver contexts;
+    private final RequiredRatingsService ratings;
+    private final JsonSupport json;
+
+    public RequiredRatingsController(ClientContextResolver contexts, RequiredRatingsService ratings, JsonSupport json) {
+        this.contexts = contexts;
+        this.ratings = ratings;
+        this.json = json;
+    }
+
+    public void get(Context context) {
+        var client = contexts.forManager(context.pathParam("client"));
+        var result = ratings.calculate(client, context.pathParam("profile"));
+        context.contentType("application/json; charset=utf-8").result(json.write(result));
+    }
+}

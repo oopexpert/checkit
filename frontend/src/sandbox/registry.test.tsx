@@ -23,7 +23,7 @@ describe('Sandbox registry', () => {
           clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
         scenario.setup(control);
         const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'profile-create' ? '/profiles/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'profile-rename' ? '/Standard/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
-        const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
          const heading = entry.id === 'account-menu' ? 'Kontomenü'
             : entry.id === 'delete-entity-action'
             ? 'Komponenten'
@@ -123,12 +123,18 @@ describe('Sandbox registry', () => {
         openDiscard: () => undefined, cancelDiscard: () => undefined });
       const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
         clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
-      const initialPath = scenario.id === 'matrix' || scenario.id.startsWith('matrix-') ? '/my-clients/Demo/profiles/Standard?tab=quality-elements' : '/my-clients/Demo/profiles/Standard';
+       const initialPath = scenario.id === 'matrix' || scenario.id.startsWith('matrix-') ? '/my-clients/Demo/profiles/Standard?tab=quality-elements'
+            : scenario.id.startsWith('required-ratings-') ? '/my-clients/Demo/profiles/Standard?tab=required-ratings' : '/my-clients/Demo/profiles/Standard';
       const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario, control) }], { initialEntries: [initialPath] });
-      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
-      await view.findByRole('heading', { name: scenario.id === 'forbidden' ? 'Keine Berechtigung'
-        : scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil ‚Standard‘' });
-      if (!['slow', 'matrix-slow', 'forbidden', 'profile-not-found'].includes(scenario.id)) await waitFor(() => expect(view.container.querySelector('[role=status]')?.textContent ?? '').not.toContain('werden geladen'));
+       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+       if (scenario.id === 'required-ratings-loading') {
+         await view.findByRole('heading', { name: 'Prüfprofil ‚Standard‘' });
+         await view.findByRole('tab', { name: 'Notwendige Bewertungen' });
+         expect(await view.findByText('Notwendige Bewertungen werden geladen…')).toBeInTheDocument();
+       }
+       await view.findByRole('heading', { name: scenario.id === 'forbidden' || scenario.id === 'required-ratings-forbidden' ? 'Keine Berechtigung'
+         : scenario.id === 'profile-not-found' || scenario.id === 'required-ratings-profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil ‚Standard‘' });
+       if (!['slow', 'matrix-slow', 'forbidden', 'profile-not-found', 'required-ratings-loading', 'required-ratings-forbidden', 'required-ratings-profile-not-found'].includes(scenario.id)) await waitFor(() => expect(view.container.querySelector('[role=status]')?.textContent ?? '').not.toContain('werden geladen'));
       expect(await runAxe(view.container), `profile-detail/${scenario.id}`).toEqual([]);
       view.unmount(); router.dispose();
     }

@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { createQualityElementType, fetchQualityElementTypes } from '../../api/qualityElementTypes';
 import { createQualityElement, deleteQualityElement, fetchQualityElements, type QualityElementMatrix as MatrixData } from '../../api/qualityElements';
 import { fetchProfile, type ProfileSummary } from '../../api/profiles';
+import { fetchRequiredRatings, type RequiredRatings } from '../../api/requiredRatings';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
@@ -13,6 +14,7 @@ import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useManagerClient } from '../clients/useManagerClient';
 import { QualityElementTypesSection, type QualityElementTypesSectionDeps } from './QualityElementTypesSection';
 import { QualityElementMatrix } from './QualityElementMatrix';
+import { isRequiredRatingsForbidden, isRequiredRatingsGone, RequiredRatingsPanel } from './RequiredRatingsPanel';
 
 type Membership = import('../clients/useManagerClient').ManagerClientState;
 export interface ProfileDetailDeps extends Omit<QualityElementTypesSectionDeps, 'types' | 'loading' | 'failed' | 'retry' | 'onChanged' | 'onGone'> {
@@ -20,6 +22,7 @@ export interface ProfileDetailDeps extends Omit<QualityElementTypesSectionDeps, 
   membership: Membership;
   loadProfile(client: string, profile: string): Promise<ProfileSummary>;
   loadMatrix(client: string, profile: string): Promise<MatrixData>;
+  loadRequiredRatings(client: string, profile: string): Promise<RequiredRatings>;
   setElement(client: string, profile: string, category: string, checkElementType: string, qualityElementType: string): Promise<unknown>;
   removeElement(client: string, profile: string, category: string, checkElementType: string, qualityElementType: string): Promise<void>;
   onGone(): void;
@@ -40,6 +43,7 @@ export function ProfileDetailPage() {
   return <ProfileDetail deps={{ client: canonicalClient || routeClient, canonicalClient, membership, profile,
     load: fetchQualityElementTypes, create: createQualityElementType,
     loadProfile: fetchProfile, loadMatrix, setElement: createQualityElement, removeElement: deleteQualityElement,
+    loadRequiredRatings: fetchRequiredRatings,
     onGone: gone, renamedType, clearRenameMarker }} />;
 }
 
@@ -50,6 +54,10 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
   const [detail, setDetail] = useState<ProfileSummary>();
   const [types, setTypes] = useState<QualityElementTypesSectionDeps['types']>();
   const [matrix, setMatrix] = useState<MatrixData>();
+  const [requiredRatings, setRequiredRatings] = useState<RequiredRatings>();
+  const [requiredRatingsLoading, setRequiredRatingsLoading] = useState(false);
+  const [requiredRatingsFailed, setRequiredRatingsFailed] = useState(false);
+  const [requiredRatingsRetryKey, setRequiredRatingsRetryKey] = useState(0);
   const [typesLoading, setTypesLoading] = useState(true);
   const [typesFailed, setTypesFailed] = useState(false);
   const [matrixLoading, setMatrixLoading] = useState(true);
@@ -62,9 +70,11 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
   const loadProfileRef = useRef(deps.loadProfile);
   const loadTypesRef = useRef(deps.load);
   const loadMatrixRef = useRef(deps.loadMatrix);
+  const loadRequiredRatingsRef = useRef(deps.loadRequiredRatings);
   loadProfileRef.current = deps.loadProfile;
   loadTypesRef.current = deps.load;
   loadMatrixRef.current = deps.loadMatrix;
+  loadRequiredRatingsRef.current = deps.loadRequiredRatings;
   const profileName = detail?.name ?? deps.profile;
   const listPath = `/my-clients/${encodeURIComponent(deps.canonicalClient)}/profiles`;
   useDocumentTitle('profiles.detail.documentTitle', { profile: profileName, client: deps.canonicalClient });
@@ -106,22 +116,38 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
 
   const reload = () => setReloadKey((key) => key + 1);
   const selectedCount = matrix?.categories.reduce((count, category) => count + category.rows.reduce((sum, row) => sum + row.selected.length, 0), 0);
-  const selectedTab = new URLSearchParams(location.search).get('tab') === 'quality-elements' ? 'quality-elements' : 'quality-element-types';
-  const selectTab = (tab: 'quality-element-types' | 'quality-elements') => navigate({ pathname: location.pathname, search: tab === 'quality-elements' ? '?tab=quality-elements' : '' });
+  const selectedTab = parseTab(location.search);
+  const selectTab = (tab: ProfileTab) => navigate({ pathname: location.pathname, search: tab === 'quality-element-types' ? '' : `?tab=${tab}` });
   const onTabKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const tab = event.key === 'Home' || event.key === 'ArrowLeft' && selectedTab === 'quality-elements'
-      || event.key === 'ArrowRight' && selectedTab === 'quality-element-types' ? 'quality-element-types' : 'quality-elements';
+    const currentIndex = profileTabs.indexOf(selectedTab);
+    const tab = event.key === 'Home' ? profileTabs[0] : event.key === 'End' ? profileTabs[profileTabs.length - 1]
+      : profileTabs[(currentIndex + (event.key === 'ArrowRight' ? 1 : profileTabs.length - 1)) % profileTabs.length];
     selectTab(tab);
-    requestAnimationFrame(() => document.getElementById(tab === 'quality-elements' ? 'profile-tab-elements' : 'profile-tab-types')?.focus());
+    requestAnimationFrame(() => document.getElementById(tabIds[tab])?.focus());
   };
   useEffect(() => {
     const tab = new URLSearchParams(location.search).get('tab');
-    if (location.search && tab !== 'quality-elements' && tab !== 'quality-element-types') {
+    if (location.search && !profileTabs.includes(tab as ProfileTab)) {
       navigate({ pathname: location.pathname, search: '' }, { replace: true });
     }
   }, [location.pathname, location.search, navigate]);
+  useEffect(() => {
+    if (selectedTab !== 'required-ratings' || !detail) return;
+    let active = true;
+    setRequiredRatings(undefined); setRequiredRatingsLoading(true); setRequiredRatingsFailed(false);
+    void loadRequiredRatingsRef.current(deps.canonicalClient || deps.client, deps.profile).then((result) => {
+      if (active) setRequiredRatings(result);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setClientNotFound(true);
+      else if (isRequiredRatingsGone(error)) setNotFound(true);
+      else if (isRequiredRatingsForbidden(error)) setForbidden(true);
+      else setRequiredRatingsFailed(true);
+    }).finally(() => { if (active) setRequiredRatingsLoading(false); });
+    return () => { active = false; };
+  }, [deps.canonicalClient, deps.client, deps.profile, detail, selectedTab, requiredRatingsRetryKey]);
   if (deps.membership === 'forbidden' || forbidden) return <ForbiddenPage />;
   if (deps.membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (notFound) return <section className="page"><PageHeading focusOnMount>{t('profiles.notFound')}</PageHeading><Link to={listPath}>{t('profiles.detail.backToList')}</Link></section>;
@@ -137,6 +163,8 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
           onClick={() => selectTab('quality-element-types')}>{typesLoading || typesFailed || types === undefined ? t('profiles.detail.typesTabLabel') : t('profiles.detail.typesTab', { count: types.length })}</button>
         <button id="profile-tab-elements" role="tab" type="button" aria-selected={selectedTab === 'quality-elements'} aria-controls="profile-panel-elements" tabIndex={selectedTab === 'quality-elements' ? 0 : -1}
           onClick={() => selectTab('quality-elements')}>{selectedCount === undefined ? t('profiles.detail.elementsTabLabel') : t('profiles.detail.elementsTab', { count: selectedCount })}</button>
+        <button id="profile-tab-required-ratings" role="tab" type="button" aria-selected={selectedTab === 'required-ratings'} aria-controls="profile-panel-required-ratings" tabIndex={selectedTab === 'required-ratings' ? 0 : -1}
+          onClick={() => selectTab('required-ratings')}>{t('profiles.detail.requiredRatingsTab')}</button>
       </div>
       <section id="profile-panel-types" role="tabpanel" aria-labelledby="profile-tab-types" hidden={selectedTab !== 'quality-element-types'}>
         <QualityElementTypesSection deps={{ ...deps, types, loading: typesLoading, failed: typesFailed, hideHeading: true,
@@ -158,6 +186,14 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
             requestAnimationFrame(() => document.getElementById('profile-tab-types')?.focus());
           } }} />
       </section>
+      <section id="profile-panel-required-ratings" role="tabpanel" aria-labelledby="profile-tab-required-ratings" hidden={selectedTab !== 'required-ratings'}>
+        <RequiredRatingsPanel deps={{ data: requiredRatings, loading: requiredRatingsLoading, failed: requiredRatingsFailed,
+          hasQualityElements: matrixLoading || matrixFailed || Boolean(matrix?.categories.some((category) => category.rows.some((row) => row.selected.length > 0))),
+          retry: () => setRequiredRatingsRetryKey((key) => key + 1), onChooseElements: () => {
+            selectTab('quality-elements');
+            requestAnimationFrame(() => document.getElementById('profile-tab-elements')?.focus());
+          } }} />
+      </section>
     </>}
     {!detail && !failed && <p className="status-loading" role="status">{t('profiles.detail.loading')}</p>}
     <Link className="manager-back-link" to={listPath}>{t('profiles.detail.backToList')}</Link>
@@ -176,6 +212,19 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
       throw error;
     } finally { setMatrixLoading(false); }
   }
+}
+
+type ProfileTab = 'quality-element-types' | 'quality-elements' | 'required-ratings';
+const profileTabs: ProfileTab[] = ['quality-element-types', 'quality-elements', 'required-ratings'];
+const tabIds: Record<ProfileTab, string> = {
+  'quality-element-types': 'profile-tab-types',
+  'quality-elements': 'profile-tab-elements',
+  'required-ratings': 'profile-tab-required-ratings',
+};
+
+function parseTab(search: string): ProfileTab {
+  const tab = new URLSearchParams(search).get('tab');
+  return profileTabs.includes(tab as ProfileTab) ? tab as ProfileTab : 'quality-element-types';
 }
 
 function sortTypes(items: NonNullable<QualityElementTypesSectionDeps['types']>) {

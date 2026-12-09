@@ -2,6 +2,7 @@ import { ApiError } from '../api/client';
 import type { ProfileSummary } from '../api/profiles';
 import type { QualityElementTypeSummary } from '../api/qualityElementTypes';
 import type { QualityElementMatrix } from '../api/qualityElements';
+import type { RequiredRatings } from '../api/requiredRatings';
 
 export class FakeProfileBackend {
   private profiles: ProfileSummary[] = [];
@@ -16,8 +17,11 @@ export class FakeProfileBackend {
   private staleQualityRename = false;
   private matrix: QualityElementMatrix = { profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] };
   private matrixFailure?: number;
+  private requiredRatings: RequiredRatings = { profile: { name: 'Standard' }, total: 0, groups: [], uncoveredUnitsUnderTest: [] };
+  private requiredRatingsFailure?: { status: number; code: string };
   private elementFailure?: { status: number; code: string; field?: string; fieldCode?: string };
   elementDelayMs = 0;
+  requiredRatingsDelayMs = 0;
   delayMs = 0;
 
   replace(names: string[]): void { this.profiles = names.map((name, version) => ({ name, version })); }
@@ -34,6 +38,8 @@ export class FakeProfileBackend {
     this.matrix = { profile: { name: 'Standard' }, qualityElementTypes: this.qualityTypes.map(({ name }) => name), categories: structuredClone(categories) };
   }
   setMatrixFailure(status?: number): void { this.matrixFailure = status; }
+  replaceRequiredRatings(data: RequiredRatings): void { this.requiredRatings = structuredClone(data); }
+  setRequiredRatingsFailure(failure?: { status: number; code: string }): void { this.requiredRatingsFailure = failure; }
   setElementFailure(failure?: { status: number; code: string; field?: string; fieldCode?: string }): void { this.elementFailure = failure; }
 
   async list(client: string) {
@@ -152,6 +158,13 @@ export class FakeProfileBackend {
     if (this.matrixFailure) throw this.error(this.matrixFailure, 'PROFILE_NOT_FOUND');
     if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
     return structuredClone({ ...this.matrix, profile: { name: profile }, qualityElementTypes: this.qualityTypes.map(({ name }) => name) });
+  }
+
+  async listRequiredRatings(_client: string, profile: string): Promise<RequiredRatings> {
+    if (this.requiredRatingsDelayMs) await new Promise((resolve) => setTimeout(resolve, this.requiredRatingsDelayMs));
+    if (this.requiredRatingsFailure) throw new ApiError(this.requiredRatingsFailure.status, this.requiredRatingsFailure.code);
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    return structuredClone({ ...this.requiredRatings, profile: { name: profile } });
   }
 
   async setQualityElement(_client: string, profile: string, category: string, checkElementType: string, qualityElementType: string): Promise<void> {

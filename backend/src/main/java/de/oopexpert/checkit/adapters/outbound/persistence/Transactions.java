@@ -36,6 +36,37 @@ final class Transactions {
         }
     }
 
+    static <T> T runReadOnly(DataSourcePort source, Work<T> work) throws SQLException {
+        try (Connection connection = source.dataSource().getConnection()) {
+            Throwable failure = null;
+            try {
+                connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+                connection.setReadOnly(true);
+                connection.setAutoCommit(false);
+                T result = work.run(connection);
+                connection.commit();
+                return result;
+            } catch (SQLException | RuntimeException thrown) {
+                failure = thrown;
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackFailure) {
+                    thrown.addSuppressed(rollbackFailure);
+                }
+                throw thrown;
+            } finally {
+                try {
+                    connection.setAutoCommit(true);
+                    connection.setReadOnly(false);
+                    connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+                } catch (SQLException resetFailure) {
+                    if (failure != null) failure.addSuppressed(resetFailure);
+                    else throw resetFailure;
+                }
+            }
+        }
+    }
+
     static RuntimeException removalFailure(SQLException failure) {
         if ("23001".equals(failure.getSQLState()) || "23503".equals(failure.getSQLState())) {
             return new ReferenceRestrictedException();

@@ -3445,6 +3445,62 @@ try {
     await waitExpression(`!!document.querySelector('h1') && document.querySelector('h1').textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Sanitärdetail')
     return 'Zuordnung und Kategorie durch Profil blockiert; Mandant zählt Prüfprofile; anna endet auf Sanitärdetail; Hilfsdaten bleiben im Hilfsmandanten'
   })
+  // US-3.7 folgt auf US-3.6, anna ist auf der Detailseite Sanitär in Klinik Nord angemeldet.
+  // Endzustand: anna ist wieder auf der Detailseite Sanitär; Profil, Kategorie, Typen, Zuordnung und Prüfobjekt
+  // mit Zufallssuffix bleiben ausschließlich im Hilfsmandanten (sie blockieren dessen Löschung bewusst).
+  await step('US-3.7 Notwendige Bewertungen vorbereiten', async () => {
+    const helper = await evaluate(`fetch('/api/my/clients',{cache:'no-store'}).then(r=>r.json()).then(b=>b.clients?.find(c=>c.name.startsWith('Prüfprofile ')))`)
+    await require(Boolean(helper), 'Der Snapshot enthält keinen zugeordneten Hilfsmandanten für US-3.7')
+    profileHelperClientName = helper.name
+    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const profile = `Vorschau ${suffix}`
+    const category = `Vorschau ${suffix}`
+    const checkType = `Sauberkeit ${suffix}`
+    const firstQualityType = `sichtbar sauber ${suffix}`
+    const secondQualityType = `geruchsfrei ${suffix}`
+    const unit = `WC ${suffix}`
+    const secondUnit = `Waschbecken ${suffix}`
+    const api = `/api/clients/${encodeURIComponent(profileHelperClientName)}`
+    const result = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json())
+      const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      const post=async(path,body)=>{const response=await fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});const value=await response.json().catch(()=>({}));return {status:response.status,code:value.code}}
+      const profile=await post(${JSON.stringify(`${api}/profiles`)},{name:${JSON.stringify(profile)}})
+      const category=await post(${JSON.stringify(`${api}/categories`)},{name:${JSON.stringify(category)}})
+      const type=await post(${JSON.stringify(`${api}/check-element-types`)},{name:${JSON.stringify(checkType)},unit:'m²'})
+      const assignment=await post(${JSON.stringify(`${api}/categories/${encodeURIComponent(category)}/check-element-types`)},{checkElementType:${JSON.stringify(checkType)},importance:5})
+      const first=await post(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-element-types`)},{name:${JSON.stringify(firstQualityType)}})
+      const second=await post(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-element-types`)},{name:${JSON.stringify(secondQualityType)}})
+      const unit=await post(${JSON.stringify(`${api}/units-under-test`)},{name:${JSON.stringify(unit)},category:${JSON.stringify(category)}})
+      const secondUnit=await post(${JSON.stringify(`${api}/units-under-test`)},{name:${JSON.stringify(secondUnit)},category:${JSON.stringify(category)}})
+      return {profile,category,type,assignment,first,second,unit,secondUnit}
+    })()`)
+    await require(result.profile.status === 201, `Prüfprofil für US-3.7 konnte nicht angelegt werden: ${result.profile.status} ${result.profile.code ?? ''}`)
+    await require(result.category.status === 201 && result.type.status === 201 && result.assignment.status === 201 && result.first.status === 201 && result.second.status === 201 && result.unit.status === 201 && result.secondUnit.status === 201,
+      `Eigene Daten für US-3.7 konnten nicht vollständig angelegt werden: ${JSON.stringify(result)}`)
+    const detailPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profile)}`
+    await navigateDirect(`${baseUrl}${detailPath}?tab=required-ratings`)
+    await waitExpression(`!!document.querySelector('[role=tab][aria-selected=true]') && document.querySelector('[role=tab][aria-selected=true]').textContent.trim()==='Notwendige Bewertungen' && document.querySelector('.required-ratings')?.innerText.includes('Dieses Prüfprofil verlangt noch keine Bewertungen.')`, 'Konkreter Leerzustand des eigenen Prüfprofils')
+    await require(await evaluate(`new URLSearchParams(location.search).get('tab')==='required-ratings'`), 'Notwendige Bewertungen stehen nicht in der Adresse')
+    await require(await evaluate(`document.querySelector('.required-ratings__uncovered')?.innerText.includes(${JSON.stringify(unit)}) && document.querySelector('.required-ratings__uncovered')?.innerText.includes(${JSON.stringify(secondUnit)})`), 'Beide Prüfobjekte ohne Qualitätsmerkmal werden nicht als abgedeckt angezeigt')
+    await navigateDirect(`${baseUrl}${detailPath}?tab=quality-elements`)
+    const firstLabel = `${category}, ${checkType}, ${firstQualityType}`
+    const secondLabel = `${category}, ${checkType}, ${secondQualityType}`
+    await waitExpression(`!![...document.querySelectorAll('input[type=checkbox]')].find(e=>e.getAttribute('aria-label')===${JSON.stringify(firstLabel)}) && !![...document.querySelectorAll('input[type=checkbox]')].find(e=>e.getAttribute('aria-label')===${JSON.stringify(secondLabel)})`, 'Konkrete Zellen der eigenen Matrix nach Direktnavigation')
+    await click(`document.querySelector('input[type=checkbox][aria-label='+CSS.escape(${JSON.stringify(firstLabel)})+']')`, 'US-3.7 erste Zelle in der Matrix setzen')
+    await waitExpression(`document.querySelector('input[type=checkbox][aria-label='+CSS.escape(${JSON.stringify(firstLabel)})+']')?.checked`, 'Erste Matrixzelle gesetzt')
+    await click(`document.querySelector('input[type=checkbox][aria-label='+CSS.escape(${JSON.stringify(secondLabel)})+']')`, 'US-3.7 zweite Zelle in der Matrix setzen')
+    await waitExpression(`document.querySelector('input[type=checkbox][aria-label='+CSS.escape(${JSON.stringify(secondLabel)})+']')?.checked`, 'Zweite Matrixzelle gesetzt')
+    await click('document.querySelector("#profile-tab-required-ratings")', 'US-3.7 Tab Notwendige Bewertungen öffnen')
+    await waitExpression(`new URLSearchParams(location.search).get('tab')==='required-ratings' && document.querySelector('.required-ratings__summary')?.textContent.trim()==='4 notwendige Bewertungen für 2 Prüfobjekte' && document.querySelector('.required-ratings__covered')?.textContent.trim()==='Alle Prüfobjekte sind abgedeckt.'`, 'Tabwechsel lädt alle vier Bewertungen für beide Prüfobjekte und bestätigt Abdeckung')
+    await require(await evaluate(`!document.documentElement.scrollWidth || document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Vorschau erzeugt horizontales Seitenscrollen')
+    await send('Emulation.setDeviceMetricsOverride', {width:320,height:800,deviceScaleFactor:1,mobile:true})
+    await waitExpression(`innerWidth===320 && document.documentElement.scrollWidth<=320 && document.querySelector('.required-ratings__summary')?.textContent.includes('4 notwendige Bewertungen') && document.querySelectorAll('.required-ratings__group').length===2 && document.querySelector('.required-ratings__group li')?.textContent.includes(${JSON.stringify(secondQualityType)})`, 'Vorschau bei 320 px vollständig und ohne horizontales Scrollen')
+    await restoreWindowViewport()
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
+    return 'Eigene Vorschau erst leer, danach 4 Bewertungen für zwei Prüfobjekte nach Matrixänderung; URL und 320 px geprüft; eigene Daten bleiben im Hilfsmandanten'
+  })
   await step('Prüfer ohne Pflegefunktionen', async () => {
     await logout('anna für Benutzeranlage abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für ben')

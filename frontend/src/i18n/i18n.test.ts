@@ -121,4 +121,14 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.qualityElements.conflicts.alreadyExists).toBe('Dieses Qualitätsmerkmal war bereits gesetzt. Die Matrix wurde aktualisiert.');
     expect(de.profiles.detail.elementsTab).toBe('Qualitätsmerkmale ({{count}})');
   });
+
+  it('enthält die verbindlichen Texte zur Vorschau notwendiger Bewertungen', () => {
+    expect(de.profiles.detail.requiredRatingsTab).toBe('Notwendige Bewertungen');
+    expect(de.requiredRatings.summary_one).toBe('{{count}} notwendige Bewertung für {{unitCount}}');
+    expect(de.requiredRatings.summary_other).toBe('{{count}} notwendige Bewertungen für {{unitCount}}');
+    expect(de.requiredRatings.object_one).toBe('{{count}} Prüfobjekt');
+    expect(de.requiredRatings.object_other).toBe('{{count}} Prüfobjekte');
+    expect(de.requiredRatings.uncovered.explanation).toBe('Für diese Prüfobjekte verlangt das Prüfprofil keine Bewertung.');
+    expect(de.requiredRatings.uncovered.allCovered).toBe('Alle Prüfobjekte sind abgedeckt.');
+  });
 });

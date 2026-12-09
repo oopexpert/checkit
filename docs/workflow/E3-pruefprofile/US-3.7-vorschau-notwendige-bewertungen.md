@@ -1,6 +1,6 @@
 # US-3.7: Vorschau der notwendigen Bewertungen eines Prüfprofils
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E3 Prüfprofile und Qualitätsmerkmale
 - **Priorität:** Must – die Vorschau macht die Wirkung des Prüfprofils sichtbar und ist die Demo der Etappe („Vorschau listet die daraus folgenden notwendigen Bewertungen“); das Altsystem hatte sie nur für die Android-App, in keiner Oberfläche.
 - **Abhängigkeiten:** US-3.5 (Qualitätsmerkmale), US-2.21 (Prüfobjekte), US-2.23 (Zuordnungen), US-2.24 (Prüfmerkmale mit Maximalwert); Fachgrundlage: [altsystem-profil-modell.md](altsystem-profil-modell.md) (3.1 bis 3.3, Altlast L6; F-E3-8, F-E3-13)
@@ -39,19 +39,19 @@ Ebenen nach `AGENTS.md`. Größe `groß`: Backend (reine Funktion, Dienst, HTTP;
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH | T1, T2, T1 (Frontend) | `RequiredRatingsServiceTest.checksPermissionBeforeProfileLookup` (Rekorder-Fake); `RequiredRatingsHttpSliceTest.requiresManagerHidesForeignClientAndReadsOnly` (401, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, fremd == fehlend, 404 `PROFILE_NOT_FOUND`); `RouteInventoryTest`; `ProfileDetailPage.test › Prüfer und Administrator sehen Forbidden` | ✖ offen |
-| S-FEHLER-SERVER | T1 (Frontend) | `RequiredRatingsPanel.test › zeigt bei 503 eine sichere Meldung mit Erneut versuchen` | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `RequiredRatingsPanel.test` und `sandbox/registry.test` (Laden, Fehler, leer, Liste, nicht abgedeckt); Rauchtest: „US-3.7 Notwendige Bewertungen bei 320 px“ | ✖ offen |
+| S-AUTH | T2, T1 (Frontend) | ✔ `RequiredRatingsHttpSliceTest.requiresManagerHidesForeignClientAndReadsOnly` (401, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, fremd == fehlend, Rechte vor Profilsuche); ✔ `RouteInventoryTest`; ✔ `ProfileDetailPage.test › verweigert Prüfern und Administratoren den Direktaufruf nach dem Mitgliedschaftscheck` | Backend und Frontendtests ✔ |
+| S-FEHLER-SERVER | T1 (Frontend) | ✔ `RequiredRatingsPanel.test › zeigt Laden, wiederholbare sichere Meldung bei 503 und vollständig lange sowie 200 Gruppen` | ✔ Frontendtest |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | ✔ `i18n.test`; ✔ axe in `RequiredRatingsPanel.test` und `sandbox/registry.test` (Laden, Fehler, leer, Liste, nicht abgedeckt); ✔ Rauchtest: „US-3.7 Notwendige Bewertungen vorbereiten“ (320 px) | T1 ✔, T4-Teillauf ✔ |
 | S-SITZUNGSABLAUF | – | zentral (`api/client`) | n. p. (zentral) |
-| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `RequiredRatingsHttpSliceTest` (404 `PROFILE_NOT_FOUND`); `ProfileDetailPage.test › Prüfprofil nicht mehr vorhanden im Tab` | ✖ offen |
-| AC1 | T1 (Frontend), T4 | `RequiredRatingsPanel.test › Zusammenfassung mit Bezugswörtern, Singular, ohne Überschrift-Wiederholung`; `ProfileDetailPage.test › drei Tabs, Tab ohne Zähler`; Rauchtest: „US-3.7 Tab Notwendige Bewertungen“ | ✖ offen |
-| AC2, AC3 | T1, T2, T4 | `RequiredRatingsCalculatorTest.recomputesExampleFiveSevenSevenTen`, `…ignoresCheckElementsImportanceAndOtherProfilesAndClients`; `RequiredRatingsServiceTest` (Abnahmefall über Fake-Ports); `RequiredRatingsHttpSliceTest` (Antwortform ohne IDs); Rauchtest: „US-3.7 Abnahmefall 5, 7, 10“ | ✖ offen |
-| AC4 | T1, T1 (Frontend), T4 | `RequiredRatingsCalculatorTest.sortsByUnitThenTypeThenQualityElementType`, `…addsUnitAndMaxValueOnlyWhenPresent`; `RequiredRatingsPanel.test › gruppiert nach Prüfobjekt, zeigt Einheit und Maximalwert oder „ohne Maximalwert“`; Rauchtest: „US-3.7 Notwendige Bewertungen: Gruppen“ | ✖ offen |
-| AC5 | T1 | `RequiredRatingsCalculatorTest.keepsAllRowsForCollidingIdProducts`, `…yieldsTwoRowsForTwoQualityElementsOfOneAssignment` | ✖ offen |
-| AC6, AC7 | T1, T1 (Frontend), T4 | `RequiredRatingsCalculatorTest.listsUncoveredUnitsAlphabeticallyAndNeverAlsoCovered`; `RequiredRatingsPanel.test › Abschnitt Nicht abgedeckte Prüfobjekte mit Erklärung, „Alle abgedeckt“, „keine Prüfobjekte“`, `› Leerzustand mit Aktion zum Tab Qualitätsmerkmale`; Rauchtest: „US-3.7 Leerzustand (Prüfprofil ohne Qualitätsmerkmale)“ | ✖ offen |
-| AC8 | T1, T1 (Frontend), T4 | `RequiredRatingsServiceTest.computesOnEveryCallFromCurrentState` (Fake ändert sich zwischen zwei Aufrufen; kein Schreibaufruf, `calls()` ohne Persistieren); `ProfileDetailPage.test › Tabwechsel lädt den aktuellen Stand nach Änderung in der Matrix`; Rauchtest: „US-3.7 Abnahmefall 5, 7, 10“ (Änderung per Oberfläche, dann Tabwechsel) | ✖ offen |
-| AC9 | T2 | `RequiredRatingsHttpSliceTest.requiresManagerHidesForeignClientAndReadsOnly` (siehe S-AUTH; Profil eines anderen Mandanten unter eigener Adresse: 404) | ✖ offen |
-| AC10 | T1 (Frontend), T4 | `RequiredRatingsPanel.test › Laden, Fehler, 0/1/200 Prüfobjekte, lange Namen, keine Kürzung`; Rauchtest: „US-3.7 Notwendige Bewertungen bei 320 px“ | ✖ offen |
+| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | ✔ `RequiredRatingsHttpSliceTest.requiresManagerHidesForeignClientAndReadsOnly` (404 `PROFILE_NOT_FOUND`); ✔ `ProfileDetailPage.test › leitet einen nicht mehr vorhandenen Profilaufruf im dritten Tab zur vorgesehenen Meldung` | Backend und Frontendtests ✔ |
+| AC1 | T1 (Frontend), T4 | ✔ `RequiredRatingsPanel.test › zeigt Bezugswörter, gruppiert, mit Einheit, Maximalwert und zugänglichem Fehlwert ohne wiederholte Panelüberschrift`; ✔ `ProfileDetailPage.test › bietet drei benannte Tabs ohne Zähler für notwendige Bewertungen, stellt URL wieder her und wechselt per Tastatur`; ✔ Rauchtest: „US-3.7 Notwendige Bewertungen vorbereiten“ | T1 ✔, T4-Teillauf ✔ |
+| AC2, AC3 | T1, T2, T3, T4 | ✔ `RequiredRatingsCalculatorTest.recomputesExampleFiveSevenSevenTen`; ✔ `RequiredRatingSourceIT.sourceIsClientAndProfileScopedAndReadsAssignmentsQualitiesAndMaxValues` (andere Mandanten/Profile, Prüfobjekt ohne Prüfmerkmal, Kategorie ohne Zuordnung, Zuordnung ohne QM, mehrere QMs); ✔ `RequiredRatingsHttpSliceTest.requiresManagerHidesForeignClientAndReadsOnly` (Antwortform ohne IDs); Rauchtest: „US-3.7 Abnahmefall 5, 7, 10“ | Backend ✔, Rauchtestteil ✔ (4 für 2 Objekte, nicht kompletter Abnahmefall) |
+| AC4 | T1, T1 (Frontend), T4 | ✔ `RequiredRatingsServiceTest.sortsByUnitThenTypeThenQualityElementType`; ✔ `RequiredRatingsCalculatorTest.addsUnitAndMaxValueOnlyWhenPresent`; ✔ `RequiredRatingsPanel.test › zeigt Bezugswörter, gruppiert, mit Einheit, Maximalwert und zugänglichem Fehlwert ohne wiederholte Panelüberschrift`; Rauchtest: „US-3.7 Notwendige Bewertungen: Gruppen“ | T1 ✔, Rauchtestteil ✔ |
+| AC5 | T1 | ✔ `RequiredRatingsCalculatorTest.keepsAllRowsForCollidingIdProducts`, ✔ `RequiredRatingsCalculatorTest.yieldsTwoRowsForTwoQualityElementsOfOneAssignment` | ✔ Backend |
+| AC6, AC7 | T1, T2, T3, T1 (Frontend), T4 | ✔ `RequiredRatingsCalculatorTest.listsUncoveredUnitsAlphabeticallyAndNeverAlsoCovered`; ✔ `RequiredRatingSourceIT.sourceIsClientAndProfileScopedAndReadsAssignmentsQualitiesAndMaxValues` (Kategorie/Zuordnung ohne Treffer); ✔ `RequiredRatingsHttpSliceTest.requiresManagerHidesForeignClientAndReadsOnly` (Leerzustand); ✔ `RequiredRatingsPanel.test › zeigt nicht abgedeckte Prüfobjekte mit Erklärung, Alle abgedeckt und keine Prüfobjekte`; ✔ `RequiredRatingsPanel.test › bietet beim Profil ohne Qualitätsmerkmale den Wechsel zu Qualitätsmerkmalen`; Rauchtest: „US-3.7 Leerzustand (Prüfprofil ohne Qualitätsmerkmale)“ | T1 ✔, Rauchtestteil ✔ |
+| AC8 | T1, T1 (Frontend), T4 | ✔ `RequiredRatingsServiceTest.computesOnEveryCallFromCurrentStateWithoutWriteCalls` (Fake ändert sich zwischen zwei Aufrufen; nur `load` in `calls()`); ✔ `ProfileDetailPage.test › lädt die Vorschau bei jedem Wechsel erneut und zeigt so Änderungen aus der Matrix`; Rauchtest: „US-3.7 Abnahmefall 5, 7, 10“ (Änderung per Oberfläche, dann Tabwechsel) | T1 ✔, Rauchtestteil ✔ |
+| AC9 | T2 | ✔ `RequiredRatingsHttpSliceTest.requiresManagerHidesForeignClientAndReadsOnly` (siehe S-AUTH; Profil eines anderen Mandanten unter eigener Adresse: 404) | ✔ Backend |
+| AC10 | T1 (Frontend), T4 | ✔ `RequiredRatingsPanel.test › zeigt Laden, wiederholbare sichere Meldung bei 503 und vollständig lange sowie 200 Gruppen`; ✔ Rauchtest: „US-3.7 Notwendige Bewertungen vorbereiten“ (320 px, zwei Gruppen) | T1 ✔, T4-Teillauf ✔ (200 Prüfobjekte nicht im Browserlauf) |
 
 ## Annahmen und offene Fragen
 
@@ -66,16 +66,16 @@ Ebenen nach `AGENTS.md`. Größe `groß`: Backend (reine Funktion, Dienst, HTTP;
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 23:28 | Aus Story-Schnitt E3 und Fachrecherche |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-09 10:30 | Backend-Auftrag gestartet |
+| Done (**Commit**) | 2026-12-09 (Zeit laut `git log`) | Backend-Unit 389/0 (zweimal, inkl. 4 Start-Tests), 1 IT-Methode grün, Frontend 599, Volllauf 165/165 |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | Backend 10:30 bis ca. 10:57, Frontend ca. 10:58 bis 11:08, Orchestrator-Prüfung und Volllauf bis 11:17 |
+| Zeilen der Story-Datei | 81 |
 | Eigene AC | 10 |
 | Standardkriterien (Kennungen unter „Gilt“) | 6 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
+| Agentenübergaben | 2 (Backend, Frontend) |
+| Im Browser gefundene Mängel | 0 (Teillauf und Volllauf grün) |

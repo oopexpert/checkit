@@ -12,10 +12,12 @@ vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
 vi.mock('../../api/profiles', () => ({ fetchProfile: vi.fn() }));
 vi.mock('../../api/qualityElementTypes', () => ({ fetchQualityElementTypes: vi.fn(), createQualityElementType: vi.fn(), fetchQualityElementType: vi.fn(), renameQualityElementType: vi.fn() }));
 vi.mock('../../api/qualityElements', () => ({ fetchQualityElements: vi.fn(), createQualityElement: vi.fn(), deleteQualityElement: vi.fn() }));
+vi.mock('../../api/requiredRatings', () => ({ fetchRequiredRatings: vi.fn() }));
 
 import { fetchProfile } from '../../api/profiles';
 import { createQualityElementType, fetchQualityElementTypes } from '../../api/qualityElementTypes';
 import { fetchQualityElements } from '../../api/qualityElements';
+import { fetchRequiredRatings } from '../../api/requiredRatings';
 
 function renderPage(path = '/my-clients/%C3%84hre%20%26%20Co/profiles/Standard') {
   const router = createMemoryRouter([
@@ -34,7 +36,7 @@ describe('ProfileDetailPage', () => {
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
     vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard & Küche', version: 1 });
     vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard & Küche' }, qualityElementTypes: [] });
-    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard & Küche' }, qualityElementTypes: [], categories: [{ name: 'Sanitär', rows: [] }] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard & Küche' }, qualityElementTypes: [], categories: [{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'm²', selected: [] }] }] });
     const { container } = renderPage('/my-clients/%C3%84hre%20%26%20Co/profiles/Standard%20%26%20K%C3%BCche');
     const heading = await screen.findByRole('heading', { name: 'Prüfprofil ‚Standard & Küche‘' });
     await waitFor(() => expect(heading).toHaveFocus());
@@ -74,7 +76,7 @@ describe('ProfileDetailPage', () => {
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
     vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
     vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
-    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: '', selected: ['sichtbar sauber'] }] }] });
     const user = userEvent.setup();
     const { router } = renderPage();
     await user.click(await screen.findByRole('link', { name: 'Umbenennen' }));
@@ -127,5 +129,54 @@ describe('ProfileDetailPage', () => {
     await user.click(screen.getByRole('button', { name: 'Qualitätsmerkmaltyp anlegen' }));
     expect(await screen.findByRole('tab', { name: 'Qualitätsmerkmaltypen (1)' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Qualitätsmerkmale (0)' })).toBeInTheDocument();
+  });
+
+  it('bietet drei benannte Tabs ohne Zähler für notwendige Bewertungen, stellt URL wieder her und wechselt per Tastatur', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [{ name: 'sichtbar sauber', version: 0 }] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: ['sichtbar sauber'], categories: [{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'm²', selected: ['sichtbar sauber'] }] }] });
+    vi.mocked(fetchRequiredRatings).mockResolvedValue({ profile: { name: 'Standard' }, total: 1, groups: [{ unitUnderTest: 'WC 1', category: 'Sanitär', ratings: [{ checkElementType: 'Sauberkeit', unit: 'm²', qualityElementType: 'sichtbar sauber', maxValue: null }] }], uncoveredUnitsUnderTest: [] });
+    const user = userEvent.setup();
+    const { router } = renderPage('/my-clients/%C3%84hre%20%26%20Co/profiles/Standard?tab=required-ratings');
+    const ratingTab = await screen.findByRole('tab', { name: 'Notwendige Bewertungen' });
+    expect(ratingTab).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('tabpanel', { name: 'Notwendige Bewertungen' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Qualitätsmerkmaltypen (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Qualitätsmerkmale (1)' })).toBeInTheDocument();
+    expect(screen.getByText('1 notwendige Bewertung für 1 Prüfobjekt')).toBeInTheDocument();
+    ratingTab.focus();
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=quality-elements'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Qualitätsmerkmale (1)' })).toHaveFocus());
+    expect(fetchRequiredRatings).toHaveBeenCalledOnce();
+  });
+
+  it('lädt die Vorschau bei jedem Wechsel erneut und zeigt so Änderungen aus der Matrix', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: '', selected: ['sichtbar sauber'] }] }] });
+    vi.mocked(fetchRequiredRatings).mockResolvedValueOnce({ profile: { name: 'Standard' }, total: 0, groups: [], uncoveredUnitsUnderTest: [{ name: 'WC', category: 'Sanitär' }] })
+      .mockResolvedValueOnce({ profile: { name: 'Standard' }, total: 1, groups: [{ unitUnderTest: 'WC', category: 'Sanitär', ratings: [{ checkElementType: 'Sauberkeit', unit: null, qualityElementType: 'sichtbar sauber', maxValue: null }] }], uncoveredUnitsUnderTest: [] });
+    const user = userEvent.setup();
+    renderPage();
+    const previewTab = await screen.findByRole('tab', { name: 'Notwendige Bewertungen' });
+    await user.click(previewTab);
+    expect(await screen.findByText('Für diese Prüfobjekte verlangt das Prüfprofil keine Bewertung.')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Qualitätsmerkmaltypen (0)' }));
+    await user.click(screen.getByRole('tab', { name: 'Notwendige Bewertungen' }));
+    await waitFor(() => expect(document.querySelector('.required-ratings__summary')).toHaveTextContent('1 notwendige Bewertung für 1 Prüfobjekt'));
+    expect(fetchRequiredRatings).toHaveBeenCalledTimes(2);
+  });
+
+  it('leitet einen nicht mehr vorhandenen Profilaufruf im dritten Tab zur vorgesehenen Meldung', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
+    vi.mocked(fetchRequiredRatings).mockRejectedValue(new ApiError(404, 'PROFILE_NOT_FOUND'));
+    renderPage('/my-clients/%C3%84hre%20%26%20Co/profiles/Standard?tab=required-ratings');
+    expect(await screen.findByRole('heading', { name: 'Dieses Prüfprofil existiert nicht mehr.' })).toBeInTheDocument();
   });
 });
