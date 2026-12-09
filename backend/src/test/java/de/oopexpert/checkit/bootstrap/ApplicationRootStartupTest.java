@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 /** AC7: Start ohne Datenbank bricht kontrolliert ab (kein HTTP-Port, keine Zugangsdaten in Meldung und Log). Ohne Docker lauffaehig. */
 @Tag("server")
+@Tag("startup")
 class ApplicationRootStartupTest {
 
     private static final String PASSWORD = "geheimes-testpasswort-4711";

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
  * die Statusbewertung folgt dem ausgetauschten Fake. Die oopdi-Regeln selbst belegt {@code ArchitectureTest}.
  */
 @Tag("server")
+@Tag("startup")
 class ApplicationWiringTest {
 
     @Test

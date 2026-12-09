@@ -166,7 +166,8 @@
                         <include>**/*IT.java</include>
                     </includes>
                     <!-- Teure Tests tragen ein Tag: "integration" = Docker noetig (*IT), "server" = startet Anwendung oder Server ohne Docker (Slice, Wiring, Startup).
-                         Schnell: -DexcludedGroups=integration,server | ohne Docker komplett: -DexcludedGroups=integration | nur Server-Tests: -Dgroups=server -->
+                         "startup" (zusaetzlich zu "server") = ApplicationRootStartupTest und ApplicationWiringTest (je ca. 20 s): nur zum Etappenende oder bei nachgewiesener Aenderung an Verdrahtung/Start (AGENTS.md).
+                         Schnell: -DexcludedGroups=integration,server | ohne Docker, ohne Start/Verdrahtung: -DexcludedGroups=integration,startup | ohne Docker komplett: -DexcludedGroups=integration | nur Start/Verdrahtung: -Dgroups=startup -->
                 </configuration>
             </plugin>
             <plugin>
