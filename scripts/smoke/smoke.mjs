@@ -104,6 +104,7 @@ const clientDeleteRequests = []
   const profileCreateRequests = []
   const profileRenameRequests = []
 const qualityElementTypeCreateRequests = []
+const qualityElementTypeRenameRequests = []
 let userName
 let loggedIn = false
 let userCreated = false
@@ -234,6 +235,10 @@ async function connectToPage() {
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
         && /\/profiles\/[^/]+\/quality-element-types$/.test(new URL(data.params.request.url).pathname)) {
         qualityElementTypeCreateRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
+        && /\/profiles\/[^/]+\/quality-element-types\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+        qualityElementTypeRenameRequests.push(new URL(data.params.request.url).pathname)
       }
       if (data.method === 'Network.responseReceived') {
         const response = data.params?.response
@@ -3166,6 +3171,74 @@ try {
     await navigateDirect(`${baseUrl}${demoCategoryPath}`)
     await waitExpression(`!!document.querySelector('h1') && document.querySelector('h1').textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: Detailseite der Demo-Kategorie')
     return 'Detailformular und Liste bei 320 px ohne Seitenscroll; anna zurück auf Kategorie Sanitär in Klinik Nord'
+  })
+  // US-3.4 folgt auf US-3.3: anna ist auf der Detailseite Sanitär in Klinik Nord angemeldet.
+  await step('US-3.4 Typ im Hilfsmandanten vorbereiten', async () => {
+    const helper = await evaluate(`fetch('/api/my/clients', {cache:'no-store'}).then((response) => response.json()).then((body) => body.clients?.find((client) => client.name.startsWith('Prüfprofile ')))`)
+    await require(Boolean(helper), 'Der Snapshot enthält keinen Hilfsmandanten für US-3.4')
+    profileHelperClientName = helper.name
+    const profilePath = `/api/clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    const profileReady = await evaluate(`(async () => { const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json()); const response=await fetch(${JSON.stringify(profilePath)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({name:${JSON.stringify(profileName)}}),cache:'no-store'}); const body=await response.json().catch(()=>({})); return {status:response.status,code:body.code} })()`)
+    // US-3.1/3.3 können im Volllauf das Profil bereits angelegt haben.
+    await require(profileReady.status === 201 || (profileReady.status === 409 && profileReady.code === 'PROFILE_ALREADY_EXISTS'), `Profil für US-3.4 nicht verfügbar: ${profileReady.status} ${profileReady.code ?? ''}`)
+    const typeName = `Krümelfrei ${profileSuffix}`
+    const typesPath = `/api/clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}/quality-element-types`
+    const typeReady = await evaluate(`(async () => { const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json()); const response=await fetch(${JSON.stringify(typesPath)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({name:${JSON.stringify(typeName)}}),cache:'no-store'}); const body=await response.json().catch(()=>({})); return {status:response.status,code:body.code} })()`)
+    await require(typeReady.status === 201 || (typeReady.status === 409 && typeReady.code === 'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS'), `Qualitätsmerkmaltyp für US-3.4 nicht verfügbar: ${typeReady.status} ${typeReady.code ?? ''}`)
+    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}`)
+    const renameLabel = `Qualitätsmerkmaltyp ‚${typeName}‘ umbenennen`
+    await waitExpression(`!![...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(renameLabel)})`, 'Konkrete Umbenennen-Aktion des Qualitätsmerkmaltyps')
+    return 'Hilfsmandant-Profil und eigener Typ vorhanden; anna auf dessen Detailseite'
+  })
+  await step('US-3.4 Schreibweise ändern -> Marker und Fokus', async () => {
+    const detailPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}`
+    const oldName = `Krümelfrei ${profileSuffix}`
+    const newName = `KRÜMELFREI ${profileSuffix}`
+    const renameLabel = `Qualitätsmerkmaltyp ‚${oldName}‘ umbenennen`
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    await waitExpression(`!![...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(renameLabel)})`, 'Typaktion nach direkter Navigation')
+    await click(`document.querySelector('a[aria-label='+CSS.escape(${JSON.stringify(renameLabel)})+']')`, 'Qualitätsmerkmaltyp umbenennen öffnen')
+    await waitExpression(`!!document.querySelector('#quality-element-type-rename-name') && document.querySelector('#quality-element-type-rename-name').value === ${JSON.stringify(oldName)} && document.querySelectorAll('h1').length === 1`, 'Vorausgefülltes Typformular mit einzelner h1')
+    await fill('#quality-element-type-rename-name', newName)
+    const before = qualityElementTypeRenameRequests.length
+    await click(`document.querySelector('button[type=submit]')`, 'Qualitätsmerkmaltyp umbenennen speichern')
+    await waitExpression(`location.pathname === ${JSON.stringify(detailPath)} && !![...document.querySelectorAll('.quality-element-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(newName)}) && item.textContent.includes('Umbenannt'))`, 'Umbenannt-Marker an Typ in Detailseite')
+    await waitExpression(`document.activeElement === [...document.querySelectorAll('.quality-element-types__name')].find((item) => item.textContent.includes(${JSON.stringify(newName)}))`, 'Fokus auf dem umbenannten Typ')
+    await require(qualityElementTypeRenameRequests.length === before + 1, `Umbenennen muss genau ein PUT ergeben, erhielt ${qualityElementTypeRenameRequests.length - before}`)
+    return 'Schreibweise geändert, Textmarker, Elementfokus und genau ein PUT geprüft'
+  })
+  await step('US-3.4 Abbrechen', async () => {
+    const detailPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}`
+    const currentName = `KRÜMELFREI ${profileSuffix}`
+    await navigateDirect(`${baseUrl}${detailPath}/quality-element-types/${encodeURIComponent(currentName)}/rename`)
+    await waitExpression(`!!document.querySelector('#quality-element-type-rename-name') && document.querySelector('#quality-element-type-rename-name').value === ${JSON.stringify(currentName)}`, 'Konkretes Typ-Umbenennenformular')
+    await fill('#quality-element-type-rename-name', `Abbruch ${profileSuffix}`)
+    await clickText('a', 'Abbrechen', 'Qualitätsmerkmaltypumbenennung abbrechen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open]').innerText.includes('Eingaben verwerfen?')`, 'Verwerfungsrückfrage für geänderten Typnamen')
+    await clickText('dialog[open] button', 'Eingaben verwerfen', 'Typänderung verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(detailPath)} && !![...document.querySelectorAll('.quality-element-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(currentName)}))`, 'Unveränderter Typ auf Detailseite')
+    return 'Abbruch bestätigt; vorhandener Name bleibt erhalten'
+  })
+  await step('US-3.4 Duplikat', async () => {
+    const detailPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}`
+    const currentName = `KRÜMELFREI ${profileSuffix}`
+    const duplicateName = `Doppelt ${profileSuffix}`
+    const typesPath = `/api/clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}/quality-element-types`
+    const created = await evaluate(`(async () => { const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json()); const response=await fetch(${JSON.stringify(typesPath)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({name:${JSON.stringify(duplicateName)}}),cache:'no-store'}); const body=await response.json().catch(()=>({})); return {status:response.status,code:body.code} })()`)
+    await require(created.status === 201 || (created.status === 409 && created.code === 'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS'), `Duplikatvergleich für US-3.4 nicht verfügbar: ${created.status} ${created.code ?? ''}`)
+    await navigateDirect(`${baseUrl}${detailPath}/quality-element-types/${encodeURIComponent(currentName)}/rename`)
+    await waitExpression(`!!document.querySelector('#quality-element-type-rename-name') && document.querySelector('#quality-element-type-rename-name').value === ${JSON.stringify(currentName)}`, 'Konkretes Umbenennenformular für Duplikat')
+    await fill('#quality-element-type-rename-name', duplicateName)
+    await click(`document.querySelector('button[type=submit]')`, 'Doppelten Qualitätsmerkmaltyp absenden')
+    await waitExpression(`document.querySelector('#quality-element-type-rename-error')?.textContent.trim() === 'Dieser Name ist bereits vergeben.' && document.activeElement === document.querySelector('#quality-element-type-rename-name')`, 'NAME_TAKEN am Feld und Eingabefokus')
+    await require(await evaluate(`document.querySelector('#quality-element-type-rename-name').value === ${JSON.stringify(duplicateName)}`), 'Name beim Duplikatfehler nicht erhalten')
+    await clickText('a', 'Abbrechen', 'Fehlerformular schließen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'Verwerfungsrückfrage nach Duplikat')
+    await clickText('dialog[open] button', 'Eingaben verwerfen', 'Fehlgeschlagene Eingabe verwerfen')
+    await waitExpression(`location.pathname === ${JSON.stringify(detailPath)} && !!document.querySelector('.quality-element-types__list')`, 'Rückweg zur Profildetailseite')
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    await waitExpression(`!!document.querySelector('h1') && document.querySelector('h1').textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
+    return '409 NAME_TAKEN, Eingabe und Fokus geprüft; anna endet auf Kategorie Sanitär in Klinik Nord'
   })
   await step('Prüfer ohne Pflegefunktionen', async () => {
     await logout('anna für Benutzeranlage abmelden')

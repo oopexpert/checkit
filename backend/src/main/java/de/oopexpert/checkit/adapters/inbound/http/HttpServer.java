@@ -237,6 +237,10 @@ public class HttpServer {
                 RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, QualityElementTypeController.PATH, qualityElementTypeController::create,
                 RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, QualityElementTypeController.PATH + "/{qualityElementType}",
+                qualityElementTypeController::get, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, QualityElementTypeController.PATH + "/{qualityElementType}",
+                qualityElementTypeController::rename, RouteRole.SESSION_REQUIRED);
     }
 
     private static boolean isClientDetailPath(String path) {

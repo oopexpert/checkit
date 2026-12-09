@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { createQualityElementType, fetchQualityElementTypes } from '../../api/qualityElementTypes';
 import { fetchProfile, type ProfileSummary } from '../../api/profiles';
@@ -18,17 +18,22 @@ export interface ProfileDetailDeps extends Omit<QualityElementTypesSectionDeps, 
   membership: Membership;
   loadProfile(client: string, profile: string): Promise<ProfileSummary>;
   onGone(): void;
+  renamedType?: string;
+  clearRenameMarker?(): void;
 }
 
 export function ProfileDetailPage() {
   const { routeClient, canonicalClient, membership } = useManagerClient();
   const { profile = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [renamedType] = useState(() => typeof location.state === 'object' && location.state !== null && 'renamedType' in location.state ? String(location.state.renamedType) : undefined);
+  const clearRenameMarker = useCallback(() => navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null }), [location.hash, location.pathname, location.search, navigate]);
   const listPath = `/my-clients/${encodeURIComponent(canonicalClient)}/profiles`;
   const gone = useCallback(() => navigate(listPath, { replace: true }), [listPath, navigate]);
   return <ProfileDetail deps={{ client: canonicalClient || routeClient, canonicalClient, membership, profile,
     load: fetchQualityElementTypes, create: createQualityElementType,
-    loadProfile: fetchProfile, onGone: gone }} />;
+    loadProfile: fetchProfile, onGone: gone, renamedType, clearRenameMarker }} />;
 }
 
 export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
@@ -88,7 +93,8 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
     <PageHeading focusOnMount focusKey={profileName}>{t('profiles.detail.heading', { profile: profileName })}</PageHeading>
     {detail && <div className="clients-actions"><Link className="button button--secondary users-create-link" to={`${listPath}/${encodeURIComponent(profileName)}/rename`}>{t('profiles.detail.rename')}</Link></div>}
     {detail && <QualityElementTypesSection deps={{ ...deps, types, loading: typesLoading, failed: typesFailed,
-      retry: reload, onChanged: (next) => setTypes(next), onGone: () => setNotFound(true) }} />}
+      retry: reload, onChanged: (next) => setTypes(next), onGone: () => setNotFound(true),
+      renamedType: deps.renamedType, clearRenameMarker: deps.clearRenameMarker }} />}
     {!detail && !failed && <p className="status-loading" role="status">{t('profiles.detail.loading')}</p>}
     <Link className="manager-back-link" to={listPath}>{t('profiles.detail.backToList')}</Link>
   </section>;

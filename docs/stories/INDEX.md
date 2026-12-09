@@ -53,7 +53,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-3.1 | Prüfprofil anlegen und auflisten (Schema des Mandanten) | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.1](../workflow/E3-pruefprofile/US-3.1-pruefprofil-anlegen-liste.md) |
 | US-3.2 | Prüfprofil umbenennen | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.2](../workflow/E3-pruefprofile/US-3.2-pruefprofil-umbenennen.md) |
 | US-3.3 | Qualitätsmerkmaltypen eines Prüfprofils anlegen und auflisten (Detailseite des Prüfprofils) | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.3](../workflow/E3-pruefprofile/US-3.3-qualitaetsmerkmaltypen-anlegen-liste.md) |
-| US-3.4 | Qualitätsmerkmaltyp umbenennen | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.4](../workflow/E3-pruefprofile/US-3.4-qualitaetsmerkmaltyp-umbenennen.md) |
+| US-3.4 | Qualitätsmerkmaltyp umbenennen | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.4](../workflow/E3-pruefprofile/US-3.4-qualitaetsmerkmaltyp-umbenennen.md) |
 | US-3.5 | Qualitätsmerkmale setzen und entfernen (Matrix je Kategorie) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.5](../workflow/E3-pruefprofile/US-3.5-qualitaetsmerkmale-matrix.md) |
 | US-3.6 | Löschblockaden aus E2 um Prüfprofile und Qualitätsmerkmale ergänzen | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.6](../workflow/E3-pruefprofile/US-3.6-loeschblockaden-profile.md) |
 | US-3.7 | Vorschau der notwendigen Bewertungen eines Prüfprofils | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.7](../workflow/E3-pruefprofile/US-3.7-vorschau-notwendige-bewertungen.md) |

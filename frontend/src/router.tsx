@@ -34,6 +34,7 @@ import { ProfilesPage } from './features/profiles/ProfilesPage';
 import { ProfileCreatePage } from './features/profiles/ProfileCreatePage';
 import { ProfileRenamePage } from './features/profiles/ProfileRenamePage';
 import { ProfileDetailPage } from './features/profiles/ProfileDetailPage';
+import { QualityElementTypeRenamePage } from './features/profiles/QualityElementTypeRenamePage';
 
 function AuthenticatedLayout() {
   return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
@@ -102,6 +103,7 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
         { path: 'my-clients/:client/profiles', element: <ProfilesPage /> },
         { path: 'my-clients/:client/profiles/new', element: <ProfileCreatePage /> },
         { path: 'my-clients/:client/profiles/:profile/rename', element: <ProfileRenamePage /> },
+        { path: 'my-clients/:client/profiles/:profile/quality-element-types/:qualityElementType/rename', element: <QualityElementTypeRenamePage /> },
         { path: 'my-clients/:client/profiles/:profile', element: <ProfileDetailPage /> },
       ],
     },

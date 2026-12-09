@@ -1,6 +1,6 @@
 # US-3.4: Qualitätsmerkmaltyp umbenennen
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E3 Prüfprofile und Qualitätsmerkmale
 - **Priorität:** Should – Korrektur von Namen ohne Löschen und Neuanlegen (im Altsystem nicht möglich; F-E3-12).
 - **Abhängigkeiten:** US-3.3
@@ -34,16 +34,16 @@ Ebenen nach `AGENTS.md`. Größe `klein`: ein Entwicklerauftrag, kein Review (Mu
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T1, T2 | `QualityElementTypeHttpSliceTest.findsAndRenamesTypeWithAuthorizationValidationVersionAndNotFoundContracts`, `…typePermissionAndForeignClientAreCheckedBeforeBodyOrLookup` (GET/PUT: 401, 403, fremd == fehlend, Rechte vor Body und Suche, CSRF); `RouteInventoryTest` | ✖ offen |
+| S-AUTH, S-CSRF | T1, T2 | `QualityElementTypeHttpSliceTest.findsAndRenamesTypeWithAuthorizationValidationVersionAndNotFoundContracts`, `typePermissionAndForeignClientAreCheckedBeforeBodyOrLookup` (GET/PUT: 401, 403, fremd == fehlend, Rechte vor Body und Suche, CSRF); `RouteInventoryTest.managerRoutesAreRegisteredWithoutExposingAssignmentLog` | ✔ |
 | S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend) | `QualityElementTypeRename.test › verhindert Doppelklick`, `… kehrt bei unverändertem Namen ohne API-Aufruf zurück und behandelt 503 fokussiert`, `… zeigt Duplikatfehler mit erhaltenem Wert und Eingabefokus` | ✖ offen |
-| S-FOKUS-SEITENWECHSEL, S-I18N, S-A11Y | T1 (Frontend), T4 | `QualityElementTypeRename.test › lädt vorbelegt und meldet den fokussierten Eintrag`; `QualityElementTypesSection.test › markiert umbenannten Typ mit Text und fokussiert den Eintrag (Marker bleibt nach Löschen des Router-State)`; axe in `sandbox/registry.test`; `i18n.test`; Rauchtest: „US-3.4 Qualitätsmerkmaltyp umbenennen“ | ✖ offen |
-| S-DOPPELTER-NAME | T1, T2, T1 (Frontend), T4 | `QualityElementTypeServiceTest.renamesWithinProfileAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion`; `QualityElementTypeHttpSliceTest` (409 `NAME_TAKEN`); `QualityElementTypeRename.test › zeigt Duplikatfehler …`; Rauchtest: „US-3.4 Duplikat“ | ✖ offen |
-| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `QualityElementTypeHttpSliceTest` (404 `QUALITY_ELEMENT_TYPE_NOT_FOUND`, `PROFILE_NOT_FOUND`, alte Adresse 404); `QualityElementTypeRename.test › zeigt Typ-404 mit Rückweg` | ✖ offen |
-| AC1, AC2 | T1, T1 (Frontend), T4 | `QualityElementTypeServiceTest.renames…`; `QualityElementTypeRename.test › lädt vorbelegt, …`, `… kehrt bei unverändertem Namen …`; Rauchtest: „US-3.4 Schreibweise ändern -> Marker und Fokus“, „US-3.4 Abbrechen“ | ✖ offen |
-| AC3 | T2, T3, T1 (Frontend) | `QualityElementTypeHttpSliceTest` (409 `VERSION_CONFLICT` ohne Feldfehler); `ProfileRepositoryIT.qualityElementTypesEnforceProfileUniquenessAndClientScopedReads` (erweitert: Race gleiche `version`); `QualityElementTypeRename.test › zeigt Versionskonflikt und lädt den aktuellen Stand neu` | ✖ offen |
-| AC4 | T1, T2 | `QualityElementTypeServiceTest.typeStaysInItsProfile`; `QualityElementTypeHttpSliceTest` (Typ aus Profil A unter Adresse von Profil B und fremdem Mandanten: 404) | ✖ offen |
-| AC5 | T2, T1 (Frontend) | `QualityElementTypeHttpSliceTest` (alte Adresse 404); `QualityElementTypesSection.test › markiert umbenannten Typ …` | ✖ offen |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend) | `QualityElementTypeRename.test.tsx › verhindert Doppelklick`, `kehrt bei unverändertem Namen ohne API-Aufruf zurück und meldet 503 mit Fokus`, `zeigt Duplikatfehler mit erhaltenem Wert und Eingabefokus` | ✔ |
+| S-FOKUS-SEITENWECHSEL, S-I18N, S-A11Y | T1 (Frontend), T4 | `QualityElementTypeRename.test.tsx › lädt vorbelegt, hat eine stabile h1 und meldet das Ergebnis zurück`; `QualityElementTypesSection.test.tsx › markiert den umbenannten Typ mit Text und fokussiert den Eintrag`; `registry.test.tsx › covers quality-element-type rename scenarios with axe and a single h1`; `i18n.test.ts`; Rauchtest: „US-3.4 Schreibweise ändern -> Marker und Fokus“ | ✔ |
+| S-DOPPELTER-NAME | T1, T2, T1 (Frontend), T4 | `QualityElementTypeServiceTest.renamesWithinProfileAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion`; `QualityElementTypeHttpSliceTest.findsAndRenamesTypeWithAuthorizationValidationVersionAndNotFoundContracts` (409 `NAME_TAKEN`); `QualityElementTypeRename.test.tsx › zeigt Duplikatfehler mit erhaltenem Wert und Eingabefokus`; Rauchtest: „US-3.4 Duplikat“ | ✔ |
+| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `QualityElementTypeHttpSliceTest.findsAndRenamesTypeWithAuthorizationValidationVersionAndNotFoundContracts` (404 `QUALITY_ELEMENT_TYPE_NOT_FOUND`, `PROFILE_NOT_FOUND`, alte Adresse 404); `QualityElementTypeRename.test.tsx › zeigt Typ-404 mit Rückweg und einen Ladefehler mit stabiler Überschrift` | ✔ |
+| AC1, AC2 | T1, T1 (Frontend), T4 | `QualityElementTypeServiceTest.renamesWithinProfileAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion`; `QualityElementTypeRename.test.tsx › lädt vorbelegt, hat eine stabile h1 und meldet das Ergebnis zurück`, `kehrt bei unverändertem Namen ohne API-Aufruf zurück und meldet 503 mit Fokus`; Rauchtest: „US-3.4 Schreibweise ändern -> Marker und Fokus“, „US-3.4 Abbrechen“ | ✔ |
+| AC3 | T2, T3, T1 (Frontend) | `QualityElementTypeHttpSliceTest.findsAndRenamesTypeWithAuthorizationValidationVersionAndNotFoundContracts` (409 `VERSION_CONFLICT` ohne Feldfehler); `CheckProfileRepositoryIT.qualityElementTypesEnforceProfileUniquenessAndClientScopedReads` (erweitert: Race gleiche `version` und Mandantenfilter im UPDATE); `QualityElementTypeRename.test.tsx › zeigt Versionskonflikt und lädt den aktuellen Stand neu` | ✔ |
+| AC4 | T1, T2 | `QualityElementTypeServiceTest.renamesWithinProfileAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion`; `QualityElementTypeHttpSliceTest.findsAndRenamesTypeWithAuthorizationValidationVersionAndNotFoundContracts` (Typ aus Profil A unter Adresse von Profil B und fremdem Mandanten: 404) | ✔ |
+| AC5 | T2, T1 (Frontend) | `QualityElementTypeHttpSliceTest.findsAndRenamesTypeWithAuthorizationValidationVersionAndNotFoundContracts` (alte Adresse 404); `QualityElementTypesSection.test.tsx › markiert den umbenannten Typ mit Text und fokussiert den Eintrag` | ✔ |
 
 ## Annahmen und offene Fragen
 
@@ -55,16 +55,16 @@ Ebenen nach `AGENTS.md`. Größe `klein`: ein Entwicklerauftrag, kein Review (Mu
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 23:28 | Aus Story-Schnitt E3 |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-09 03:34 | Ein Auftrag Backend und Frontend |
+| Done (**Commit**) | 2026-12-09 (Zeit laut `git log`) | Backend-Unit 363/0, `CheckProfileRepositoryIT` 3/3, Frontend 559, Teillauf 4/4; Gegenprobe UPDATE-Mandantenfilter durch den Orchestrator rot an `CheckProfileRepositoryIT:205` |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | ca. 30 Minuten Entwickler (03:34 bis ca. 03:58), ca. 5 Minuten Prüfung und Gegenprobe durch den Orchestrator |
+| Zeilen der Story-Datei | 70 |
 | Eigene AC | 5 |
 | Standardkriterien (Kennungen unter „Gilt“) | 11 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
+| Agentenübergaben | 1 (ein Auftrag Backend und Frontend); Gegenprobe vom Entwickler nicht ausgeführt, vom Orchestrator nachgeholt |
+| Im Browser gefundene Mängel | 0 (Teillauf 4/4 grün) |

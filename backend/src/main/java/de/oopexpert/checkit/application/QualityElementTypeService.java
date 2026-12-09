@@ -9,6 +9,7 @@ import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.QualityElementType;
 import de.oopexpert.checkit.domain.QualityElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.QualityElementTypeName;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 
@@ -51,6 +52,35 @@ public class QualityElementTypeService {
 
     public long resolveProfileId(ClientRef client, String profileName) {
         return profileId(client, profileName);
+    }
+
+    public QualityElementTypeView get(ClientRef client, String profileName, String typeName) {
+        long profileId = profileId(client, profileName);
+        return view(findType(client, profileId, typeName));
+    }
+
+    public QualityElementTypeView rename(ClientRef client, String profileName, String typePath,
+            String rawName, long expectedVersion) {
+        long profileId = profileId(client, profileName);
+        return rename(client, profileId, typePath, rawName, expectedVersion);
+    }
+
+    public QualityElementTypeView rename(ClientRef client, long profileId, String typePath,
+            String rawName, long expectedVersion) {
+        QualityElementType current = findType(client, profileId, typePath);
+        QualityElementTypeName name = QualityElementTypeName.from(rawName);
+        if (current.name().value().equals(name.value())) return view(current);
+        if (current.version() != expectedVersion) throw new VersionConflictException();
+        types.findByNameKey(client.id(), profileId, name.key()).filter(other -> other.id() != current.id())
+                .ifPresent(other -> { throw new QualityElementTypeAlreadyExistsException(); });
+        return view(types.rename(client.id(), profileId, current.id(), name,
+                authentication.currentUser().username(), expectedVersion));
+    }
+
+    private QualityElementType findType(ClientRef client, long profileId, String typeName) {
+        return types.findByNameKey(client.id(), profileId, QualityElementTypeName.lookupKey(typeName))
+                .filter(type -> type.name().value().equals(typeName))
+                .orElseThrow(() -> new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND"));
     }
 
     public QualityElementTypeView create(ClientRef client, long profileId, String rawName) {

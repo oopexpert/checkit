@@ -426,6 +426,20 @@
     "nameHint": "Höchstens 100 Zeichen, ohne / und \\. Der Name gilt nur in diesem Prüfprofil.",
     "newlyCreated": "Neu angelegt",
     "discardDescription": "Der eingegebene Qualitätsmerkmaltyp geht verloren.",
+    "notFound": "Dieser Qualitätsmerkmaltyp existiert nicht mehr.",
+    "rename": {
+      "action": "Umbenennen",
+      "accessName": "Qualitätsmerkmaltyp ‚{{name}}‘ umbenennen",
+      "heading": "Qualitätsmerkmaltyp umbenennen",
+      "documentTitle": "Qualitätsmerkmaltyp umbenennen – {{profile}} – {{client}} – CheckIt",
+      "pending": "Qualitätsmerkmaltyp wird umbenannt…",
+      "renamed": "Umbenannt",
+      "loading": "Qualitätsmerkmaltyp wird geladen…",
+      "reload": "Neu laden",
+      "backToProfile": "Zurück zum Prüfprofil",
+      "backToClients": "Zurück zu meinen Mandanten",
+      "discardDescription": "Die Änderungen am Qualitätsmerkmaltyp gehen verloren."
+    },
     "errors": {
       "nameRequired": "Namen eingeben.",
       "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",

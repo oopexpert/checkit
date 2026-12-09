@@ -37,5 +37,21 @@ public class QualityElementTypeController {
                 .result(json.write(types.create(client, profileId, request.name())));
     }
 
+    public void get(Context context) {
+        ClientRef client = contexts.forManager(context.pathParam("client"));
+        var result = types.get(client, context.pathParam("profile"), context.pathParam("qualityElementType"));
+        context.contentType("application/json; charset=utf-8").result(json.write(result));
+    }
+
+    public void rename(Context context) {
+        ClientRef client = contexts.forManager(context.pathParam("client"));
+        long profileId = types.resolveProfileId(client, context.pathParam("profile"));
+        RenameQualityElementTypeRequest request = json.read(context, RenameQualityElementTypeRequest.class);
+        var result = types.rename(client, profileId, context.pathParam("qualityElementType"),
+                request.name(), request.version());
+        context.contentType("application/json; charset=utf-8").result(json.write(result));
+    }
+
     public record CreateQualityElementTypeRequest(String name) { }
+    public record RenameQualityElementTypeRequest(String name, long version) { }
 }

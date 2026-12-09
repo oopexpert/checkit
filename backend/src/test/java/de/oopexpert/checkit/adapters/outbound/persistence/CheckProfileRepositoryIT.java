@@ -154,6 +154,10 @@ class CheckProfileRepositoryIT {
         var created = qualityElementTypes.create(firstClient, firstProfile.id(), QualityElementTypeName.from("Krümelfrei"), "type_actor");
         assertEquals(0, created.version());
         assertEquals(firstProfile.id(), created.profileId());
+        var caseChanged = qualityElementTypes.rename(firstClient, firstProfile.id(), created.id(),
+                QualityElementTypeName.from("krümelfrei"), "rename_actor", created.version());
+        assertEquals("krümelfrei", caseChanged.name().value());
+        assertEquals(1, caseChanged.version());
         assertThrows(QualityElementTypeAlreadyExistsException.class,
                 () -> qualityElementTypes.create(firstClient, firstProfile.id(), QualityElementTypeName.from("KRÜMELFREI"), "type_actor"));
         assertEquals("krümelfrei", qualityElementTypes.create(firstClient, anotherProfile.id(),
@@ -176,13 +180,41 @@ class CheckProfileRepositoryIT {
         assertEquals(1, conflicts.get());
         assertEquals(0, unexpected.get());
 
+        var raceTarget = qualityElementTypes.create(firstClient, firstProfile.id(), QualityElementTypeName.from("Rename Source"), "type_actor");
+        var raceVersion = raceTarget.version();
+        CountDownLatch renameStart = new CountDownLatch(1);
+        AtomicInteger renamed = new AtomicInteger();
+        AtomicInteger stale = new AtomicInteger();
+        AtomicInteger renameUnexpected = new AtomicInteger();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> tryRenameQualityType(firstClient, firstProfile.id(), raceTarget.id(), "Rename One", raceVersion,
+                    renameStart, renamed, stale, renameUnexpected));
+            var two = executor.submit(() -> tryRenameQualityType(firstClient, firstProfile.id(), raceTarget.id(), "Rename Two", raceVersion,
+                    renameStart, renamed, stale, renameUnexpected));
+            renameStart.countDown();
+            one.get(); two.get();
+        }
+        assertEquals(1, renamed.get(), "genau eine Typ-Umbenennung mit gleicher Version gewinnt");
+        assertEquals(1, stale.get(), "zweite Typ-Umbenennung wird als Versionskonflikt abgebildet");
+        assertEquals(0, renameUnexpected.get(), "Versionsrennen darf keinen unerwarteten Fehler/500 erzeugen");
+
+        var beforeForeignUpdate = qualityElementTypes.findByNameKey(firstClient, firstProfile.id(),
+                QualityElementTypeName.from("Rename One").key()).orElseGet(() -> qualityElementTypes.findByNameKey(firstClient,
+                        firstProfile.id(), QualityElementTypeName.from("Rename Two").key()).orElseThrow());
+        String oldForeignName = beforeForeignUpdate.name().value();
+        NotFoundException foreignUpdate = assertThrows(NotFoundException.class,
+                () -> renameQualityTypeForClient(secondClient, firstProfile.id(), beforeForeignUpdate, "Unauthorized Rename"));
+        assertEquals("QUALITY_ELEMENT_TYPE_NOT_FOUND", foreignUpdate.code());
+        assertEquals(oldForeignName, qualityElementTypes.findByNameKey(firstClient, firstProfile.id(),
+                beforeForeignUpdate.name().key()).orElseThrow().name().value());
+
         long firstSchema = schemaId(firstProfile.id());
         long foreignSchema = schemaId(foreignProfile.id());
         assertEquals("23505", sqlState(() -> insertQualityElementType(firstProfile.id(), firstSchema,
                 "Duplicate", created.name().key(), "type_actor")));
         assertEquals("23503", sqlState(() -> insertQualityElementType(firstProfile.id(), foreignSchema,
                 "Wrong Schema", "wrong schema", "type_actor")));
-        assertTypeStamps(firstClient, created.id(), "type_actor");
+        assertTypeStamps(firstClient, created.id(), "type_actor", "rename_actor", 1);
         assertTrue(qualityElementTypes.findAllByProfile(secondClient, firstProfile.id()).isEmpty(),
                 "fremder Mandant darf den Qualitätsmerkmaltyp trotz aktueller Profil-ID nicht lesen");
         assertTrue(qualityElementTypes.findByNameKey(secondClient, firstProfile.id(), created.name().key()).isEmpty(),
@@ -210,6 +242,27 @@ class CheckProfileRepositoryIT {
         }
     }
 
+    private static void tryRenameQualityType(long clientId, long profileId, long typeId, String name, long version,
+            CountDownLatch start, AtomicInteger renamed, AtomicInteger stale, AtomicInteger unexpected) {
+        try {
+            start.await();
+            qualityElementTypes.rename(clientId, profileId, typeId, QualityElementTypeName.from(name), "race_actor", version);
+            renamed.incrementAndGet();
+        } catch (VersionConflictException conflict) {
+            stale.incrementAndGet();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            unexpected.incrementAndGet();
+        } catch (RuntimeException failure) {
+            unexpected.incrementAndGet();
+        }
+    }
+
+    private static void renameQualityTypeForClient(long clientId, long profileId, de.oopexpert.checkit.domain.QualityElementType type,
+            String name) {
+        qualityElementTypes.rename(clientId, profileId, type.id(), QualityElementTypeName.from(name), "other_actor", type.version());
+    }
+
     private static void insertQualityElementType(long profileId, long schemaId, String name, String key, String actor)
             throws SQLException {
         try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
@@ -225,7 +278,7 @@ class CheckProfileRepositoryIT {
         }
     }
 
-    private static void assertTypeStamps(long clientId, long typeId, String actor) throws SQLException {
+    private static void assertTypeStamps(long clientId, long typeId, String createdBy, String updatedBy, long version) throws SQLException {
         try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
                 var statement = connection.prepareStatement("SELECT s.client_id, q.created_at, q.updated_at, q.created_by, "
                         + "q.updated_by, q.version FROM quality_element_type q "
@@ -236,9 +289,9 @@ class CheckProfileRepositoryIT {
                 assertEquals(clientId, row.getLong("client_id"));
                 assertNotNull(row.getTimestamp("created_at"));
                 assertNotNull(row.getTimestamp("updated_at"));
-                assertEquals(actor, row.getString("created_by"));
-                assertEquals(actor, row.getString("updated_by"));
-                assertEquals(0, row.getLong("version"));
+                assertEquals(createdBy, row.getString("created_by"));
+                assertEquals(updatedBy, row.getString("updated_by"));
+                assertEquals(version, row.getLong("version"));
             }
         }
     }

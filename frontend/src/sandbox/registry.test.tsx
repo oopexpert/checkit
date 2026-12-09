@@ -24,20 +24,21 @@ describe('Sandbox registry', () => {
         scenario.setup(control);
         const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'profile-create' ? '/profiles/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'profile-rename' ? '/Standard/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
         const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
-       const heading = entry.id === 'account-menu' ? 'Kontomenü'
+         const heading = entry.id === 'account-menu' ? 'Kontomenü'
             : entry.id === 'delete-entity-action'
             ? 'Komponenten'
             : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
-           : scenario.id === 'forbidden'
+            : entry.id !== 'quality-element-type-rename' && scenario.id === 'forbidden'
           ? 'Keine Berechtigung'
-          : scenario.id === 'not-found'
+           : entry.id !== 'quality-element-type-rename' && scenario.id === 'not-found'
             ? 'Dieser Mandant existiert nicht mehr.'
             : entry.id === 'unit-under-test-detail' && scenario.id === 'unit-not-found'
               ? 'Dieses Prüfobjekt existiert nicht mehr.'
             : entry.id === 'category-detail' && scenario.id === 'category-not-found'
               ? 'Diese Kategorie existiert nicht mehr.'
              : entry.id === 'profile-create' ? 'Prüfprofil anlegen' : entry.id === 'profile-rename' ? scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil umbenennen'
-             : entry.id === 'profile-detail' ? scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil ‚Standard‘' : entry.id === 'profiles' ? 'Prüfprofile'
+              : entry.id === 'quality-element-type-rename' ? 'Qualitätsmerkmaltyp umbenennen'
+              : entry.id === 'profile-detail' ? scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil ‚Standard‘' : entry.id === 'profiles' ? 'Prüfprofile'
              : entry.id === 'category-create' ? 'Kategorie anlegen' : entry.id === 'category-rename' ? 'Kategorie umbenennen'
                 : entry.id === 'category-detail' ? 'Kategorie ‚Sanitär‘'
                 : entry.id === 'check-element-types' ? 'Prüfmerkmaltypen' : entry.id === 'check-element-type-create' ? 'Prüfmerkmaltyp anlegen'
@@ -131,6 +132,27 @@ describe('Sandbox registry', () => {
       view.unmount(); router.dispose();
     }
   }, 20000);
+
+  it('covers quality-element-type rename scenarios with axe and a single h1', async () => {
+    const entry = registry.find(({ id }) => id === 'quality-element-type-rename');
+    expect(entry).toBeDefined();
+    for (const scenario of entry!.scenarios) {
+      const backend = new FakeCategoryBackend(); const profileBackend = new FakeProfileBackend();
+      const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      scenario.setup(control);
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario, control) }], { initialEntries: ['/my-clients/Demo/profiles/Standard/quality-element-types/krümelfrei/rename'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { name: 'Qualitätsmerkmaltyp umbenennen' });
+      if (scenario.id === 'forbidden') await view.findByText('Sie dürfen diese Seite nicht aufrufen.');
+      if (scenario.id === 'not-found') await view.findByText('Dieser Mandant existiert nicht mehr.');
+      if (scenario.id === 'profile-not-found') await view.findByText('Dieses Prüfprofil existiert nicht mehr.');
+      if (scenario.id === 'type-not-found') await view.findByText('Dieser Qualitätsmerkmaltyp existiert nicht mehr.');
+      expect(view.container.querySelectorAll('h1')).toHaveLength(1);
+      expect(await runAxe(view.container), `quality-element-type-rename/${scenario.id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  });
 
   it('moves focus to the newly created list item when the last eligible type is used', async () => {
     const entry = registry.find(({ id }) => id === 'unit-under-test-detail');

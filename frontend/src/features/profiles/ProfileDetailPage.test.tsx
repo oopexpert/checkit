@@ -10,7 +10,7 @@ import { ProfileDetailPage } from './ProfileDetailPage';
 
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
 vi.mock('../../api/profiles', () => ({ fetchProfile: vi.fn() }));
-vi.mock('../../api/qualityElementTypes', () => ({ fetchQualityElementTypes: vi.fn(), createQualityElementType: vi.fn() }));
+vi.mock('../../api/qualityElementTypes', () => ({ fetchQualityElementTypes: vi.fn(), createQualityElementType: vi.fn(), fetchQualityElementType: vi.fn(), renameQualityElementType: vi.fn() }));
 
 import { fetchProfile } from '../../api/profiles';
 import { createQualityElementType, fetchQualityElementTypes } from '../../api/qualityElementTypes';
@@ -70,5 +70,18 @@ describe('ProfileDetailPage', () => {
     await user.click(await screen.findByRole('link', { name: 'Umbenennen' }));
     expect(await screen.findByRole('heading', { name: 'Prüfprofil umbenennen' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/my-clients/%C3%84hre%20%26%20Co/profiles/Standard/rename');
+  });
+
+  it('bewahrt den Router-State-Marker nach dessen Löschung und fokussiert den umbenannten Typ', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [{ name: 'Krümelfrei', version: 1 }] });
+    const router = createMemoryRouter([{ path: '/my-clients/:client/profiles/:profile', element: <ProfileDetailPage /> }],
+      { initialEntries: [{ pathname: '/my-clients/Acme/profiles/Standard', state: { renamedType: 'Krümelfrei' } }] });
+    renderWithI18n(<RouterProvider router={router} />);
+    const marker = await screen.findByText('Umbenannt');
+    await waitFor(() => expect(marker.closest('.quality-element-types__name')).toHaveFocus());
+    await waitFor(() => expect(router.state.location.state).toBeNull());
+    expect(await screen.findByText('Umbenannt')).toBeInTheDocument();
   });
 });

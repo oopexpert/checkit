@@ -137,10 +137,62 @@ class QualityElementTypeHttpSliceTest {
         assertFalse(foreignList.toString().contains("krümelfrei"));
     }
 
+    @Test
+    void findsAndRenamesTypeWithAuthorizationValidationVersionAndNotFoundContracts() {
+        app.qualityElementTypeRepository().create(1, 1, "krümelfrei", "manager");
+        app.qualityElementTypeRepository().create(1, 1, "sauber", "manager");
+        app.qualityElementTypeRepository().create(1, 2, "anders", "manager");
+        app.qualityElementTypeRepository().create(2, 3, "fremd", "manager");
+        var manager = login("manager");
+        String path = typePath("Prüfprofil A", "krümelfrei");
+        var found = manager.get(path);
+        assertEquals(200, found.statusCode());
+        assertEquals(Set.of("name", "version"), fieldNames(json(found.body())));
+        assertEquals("krümelfrei", json(found.body()).path("name").asText());
+
+        var renamed = manager.put(path, "{\"name\":\"Krümelfrei\",\"version\":0}");
+        assertEquals(200, renamed.statusCode(), renamed.body());
+        assertEquals("Krümelfrei", json(renamed.body()).path("name").asText());
+        assertEquals(1, json(renamed.body()).path("version").asLong());
+        assertProblem(manager.get(typePath("Prüfprofil A", "krümelfrei")), 404, "QUALITY_ELEMENT_TYPE_NOT_FOUND");
+
+        assertFieldProblem(manager.put(typePath("Prüfprofil A", "Krümelfrei"), "{\"name\":\"sauber\",\"version\":1}"),
+                409, "QUALITY_ELEMENT_TYPE_ALREADY_EXISTS", "NAME_TAKEN");
+        var stale = manager.put(typePath("Prüfprofil A", "Krümelfrei"), "{\"name\":\"Neu\",\"version\":0}");
+        assertProblem(stale, 409, "VERSION_CONFLICT");
+        assertFalse(json(stale.body()).has("fieldErrors"));
+        assertProblem(manager.get(typePath("Prüfprofil B", "Krümelfrei")), 404, "QUALITY_ELEMENT_TYPE_NOT_FOUND");
+        assertProblem(manager.get(typePath("Prüfprofil A", "fremd").replace("Klinik%20%26%20Nord", "Anderer%20Mandant")), 404, "CLIENT_NOT_FOUND");
+        assertProblem(manager.get(typePath("Prüfprofil A", "missing")), 404, "QUALITY_ELEMENT_TYPE_NOT_FOUND");
+        assertProblem(manager.get(path("Fehlt")), 404, "PROFILE_NOT_FOUND");
+    }
+
+    @Test
+    void typePermissionAndForeignClientAreCheckedBeforeBodyOrLookup() {
+        app.qualityElementTypeRepository().create(1, 1, "krümelfrei", "manager");
+        app.qualityElementTypeRepository().resetCalls();
+        String path = typePath("Prüfprofil A", "krümelfrei");
+        var anonymous = new SliceHttpClient(app.httpPort()); anonymous.session();
+        assertEquals(401, anonymous.get(path).statusCode());
+        assertEquals(401, anonymous.put(path, "not-json").statusCode());
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        var inspector = login("inspector");
+        assertProblem(inspector.get(path), 403, "FORBIDDEN");
+        assertProblem(inspector.put(path, "not-json"), 403, "FORBIDDEN");
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        var foreignManager = login("manager");
+        assertProblem(foreignManager.get(path), 404, "CLIENT_NOT_FOUND");
+        assertProblem(foreignManager.put(path, "not-json"), 404, "CLIENT_NOT_FOUND");
+        assertEquals(List.of(), app.qualityElementTypeRepository().calls());
+    }
+
     private static String path(String profile) {
         String encoded = java.net.URLEncoder.encode(profile, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
         return base + "/" + encoded + "/quality-element-types";
     }
+
+    private static String typePath(String profile, String type) { return path(profile) + "/" +
+            java.net.URLEncoder.encode(type, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20"); }
 
     private static List<String> names(JsonNode values) {
         java.util.ArrayList<String> names = new java.util.ArrayList<>();

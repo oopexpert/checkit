@@ -23,6 +23,7 @@ import { ProfileCreate, type ProfileCreateDeps } from '../features/profiles/Prof
 import { ProfileRename, type ProfileRenameDeps } from '../features/profiles/ProfileRenamePage';
 import { ProfileDetail, type ProfileDetailDeps } from '../features/profiles/ProfileDetailPage';
 import { FakeProfileBackend } from './fakeProfileBackend';
+import { QualityElementTypeRename, type QualityElementTypeRenameDeps } from '../features/profiles/QualityElementTypeRenamePage';
 
 export interface SandboxControl { backend: FakeCategoryBackend; profileBackend?: FakeProfileBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
@@ -110,6 +111,16 @@ export const profileDetailScenarios = [
   scenario('server-error', '503', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.setQualityFailures({ list: 503 }); }),
   scenario('slow', 'Wartezustand', ({ profileBackend }) => { profileBackend?.replace(['Standard']); if (profileBackend) profileBackend.delayMs = 1200; }),
   scenario('forbidden', 'Prüfer', ({ profileBackend }) => profileBackend?.replace(['Standard'])),
+];
+export const qualityElementTypeRenameScenarios = [
+  scenario('standard', 'Standard', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei', 'sauber']); }),
+  scenario('case-change', 'Schreibweise ändern', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); }),
+  scenario('duplicate-rename', 'Duplikat', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei', 'sauber']); }),
+  scenario('version-conflict', 'VERSION_CONFLICT', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); }),
+  scenario('type-not-found', 'Qualitätsmerkmaltyp nicht gefunden', ({ profileBackend }) => { profileBackend?.replace(['Standard']); }),
+  scenario('profile-not-found', 'Prüfprofil nicht gefunden', ({ profileBackend }) => profileBackend?.replace([])),
+  scenario('not-found', 'Mandant nicht gefunden'), scenario('forbidden', 'Prüfer'),
+  scenario('server-error', '503', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.setQualityFailures({ rename: 503 }); }),
 ];
 const sampleAssignments: CategoryTypeAssignment[] = [
   { name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 },
@@ -304,6 +315,21 @@ export const registry: SandboxEntry[] = [
       onGone: () => control.go('/profiles'),
       useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <ProfileDetail deps={deps} />;
+  } },
+  { id: 'quality-element-type-rename', title: 'Qualitätsmerkmaltyp umbenennen', scenarios: qualityElementTypeRenameScenarios, render: (s, control) => {
+    const backend = control.profileBackend ?? fallbackProfileBackend;
+    const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'not-found' ? 'not-found' : 'manager';
+    const deps: QualityElementTypeRenameDeps = { client: control.client, canonicalClient: control.client, membership,
+      profile: 'Standard', qualityElementType: 'krümelfrei',
+      load: (client, profile, type) => backend.getQualityType(client, s.id === 'profile-not-found' ? 'missing' : profile,
+        s.id === 'type-not-found' ? 'missing' : type),
+      rename: (client, profile, type, name, version) => {
+        if (s.id === 'duplicate-rename') return backend.renameQualityType(client, profile, type, 'sauber', version);
+        if (s.id === 'version-conflict') backend.changeQualityTypeBetweenRenameRequests();
+        return backend.renameQualityType(client, profile, type, s.id === 'case-change' ? 'Krümelfrei' : name, version);
+      }, onRenamed: (name) => { control.log(`Umbenannt: ${name}`); control.go(`/my-clients/${encodeURIComponent(control.client)}/profiles/Standard`, { renamedType: name }); },
+      onCancel: () => { control.log('Abbrechen'); control.openDiscard(); }, useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
+    return <QualityElementTypeRename deps={deps} />;
   } },
   { id: 'account-menu', title: 'Kontomenü', scenarios: accountMenuScenarios, render: (s, control) => <AccountMenuSandbox scenario={s} control={control} /> },
   { id: 'delete-entity-action', title: 'Löschaktion', scenarios: deleteEntityScenarios, render: (s, control) => <DeleteEntitySandbox scenario={s} control={control} /> },

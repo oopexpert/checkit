@@ -9,8 +9,10 @@ export class FakeProfileBackend {
   private duplicateOnRename = false;
   private staleOnRename = false;
   private qualityTypes: QualityElementTypeSummary[] = [];
-  private qualityFailure?: { list?: number; create?: number };
+  private qualityFailure?: { list?: number; create?: number; get?: number; rename?: number };
   private duplicateQualityType = false;
+  private duplicateQualityRename = false;
+  private staleQualityRename = false;
   delayMs = 0;
 
   replace(names: string[]): void { this.profiles = names.map((name, version) => ({ name, version })); }
@@ -19,8 +21,10 @@ export class FakeProfileBackend {
   setDuplicateOnRename(value: boolean): void { this.duplicateOnRename = value; }
   changeBetweenRenameRequests(): void { this.staleOnRename = true; }
   replaceQualityTypes(names: string[]): void { this.qualityTypes = names.map((name) => ({ name, version: 0 })); }
-  setQualityFailures(failure: { list?: number; create?: number }): void { this.qualityFailure = { ...failure }; }
+  setQualityFailures(failure: { list?: number; create?: number; get?: number; rename?: number }): void { this.qualityFailure = { ...failure }; }
   setDuplicateQualityType(value: boolean): void { this.duplicateQualityType = value; }
+  setDuplicateQualityRename(value: boolean): void { this.duplicateQualityRename = value; }
+  changeQualityTypeBetweenRenameRequests(): void { this.staleQualityRename = true; }
 
   async list(client: string) {
     await this.wait();
@@ -102,6 +106,35 @@ export class FakeProfileBackend {
     const result = { name, version: 0 };
     this.qualityTypes = [...this.qualityTypes, result];
     return result;
+  }
+
+  async getQualityType(_client: string, profile: string, type: string): Promise<QualityElementTypeSummary> {
+    await this.wait();
+    if (this.qualityFailure?.get) throw this.error(this.qualityFailure.get, 'QUALITY_ELEMENT_TYPE_NOT_FOUND');
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    const found = this.qualityTypes.find((item) => this.key(item.name) === this.key(type));
+    if (!found) throw new ApiError(404, 'QUALITY_ELEMENT_TYPE_NOT_FOUND');
+    return { ...found };
+  }
+
+  async renameQualityType(_client: string, profile: string, type: string, input: string, version: number): Promise<QualityElementTypeSummary> {
+    await this.wait();
+    if (this.qualityFailure?.rename) throw this.error(this.qualityFailure.rename, 'QUALITY_ELEMENT_TYPE_NOT_FOUND');
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    const index = this.qualityTypes.findIndex((item) => this.key(item.name) === this.key(type));
+    if (index < 0) throw new ApiError(404, 'QUALITY_ELEMENT_TYPE_NOT_FOUND');
+    const current = this.qualityTypes[index];
+    if (this.staleQualityRename) { this.staleQualityRename = false; this.qualityTypes[index] = { ...current, version: current.version + 1 }; }
+    const latest = this.qualityTypes[index];
+    if (latest.version !== version) throw new ApiError(409, 'VERSION_CONFLICT');
+    const name = input.trim().normalize('NFC');
+    const key = this.key;
+    if (this.duplicateQualityRename || this.qualityTypes.some((item) => item !== latest && key(item.name) === key(name))) {
+      throw new ApiError(409, 'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
+    }
+    const updated = { name, version: latest.version + (latest.name === name ? 0 : 1) };
+    this.qualityTypes[index] = updated;
+    return { ...updated };
   }
 
   private key(value: string): string { return value.trim().normalize('NFC').toLowerCase(); }

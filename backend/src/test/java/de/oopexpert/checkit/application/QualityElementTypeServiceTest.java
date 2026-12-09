@@ -17,6 +17,7 @@ import de.oopexpert.checkit.domain.QualityElementType;
 import de.oopexpert.checkit.domain.QualityElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.QualityElementTypeName;
 import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -103,6 +104,38 @@ class QualityElementTypeServiceTest {
         assertEquals(List.of("profile:1:standard", "list:1:10"), calls);
     }
 
+    @Test
+    void renamesWithinProfileAllowsCaseChangeNoOpAndRejectsOtherNameOrStaleVersion() {
+        seedProfile(1, 10, "Standard"); seedProfile(1, 11, "Andere");
+        saved.put(1L, new HashMap<>());
+        saved.get(1L).put(10L, new ArrayList<>(List.of(type(100, 10, "krümelfrei"), type(101, 10, "sauber"))));
+        saved.get(1L).put(11L, new ArrayList<>(List.of(type(102, 11, "belegt"))));
+        var service = service();
+        var unchanged = service.rename(FIRST, "Standard", "krümelfrei", "krümelfrei", 0);
+        assertEquals(0, unchanged.version());
+        assertEquals(List.of("profile:1:standard", "duplicate:1:10:krümelfrei"), calls);
+        assertThrows(VersionConflictException.class, () -> service.rename(FIRST, "Standard", "krümelfrei", "Neu", 99));
+        calls.clear();
+        var renamed = service.rename(FIRST, "Standard", "krümelfrei", "Krümelfrei", 0);
+        assertEquals("Krümelfrei", renamed.name());
+        assertEquals(1, renamed.version());
+        assertEquals("manager", actor);
+        calls.clear();
+        var duplicate = assertThrows(FieldConflictException.class, () -> service.rename(FIRST, "Standard", "Krümelfrei", "SAUBER", 1));
+        assertEquals("QUALITY_ELEMENT_TYPE_ALREADY_EXISTS", duplicate.code());
+        assertEquals("NAME_TAKEN", duplicate.fieldErrors().getFirst().code());
+        calls.clear();
+        assertEquals("belegt", service.rename(FIRST, "Standard", "Krümelfrei", "belegt", 1).name());
+        calls.clear();
+        var missingProfile = assertThrows(NotFoundException.class, () -> service.rename(FIRST, "Missing", "krümelfrei", "Neu", 0));
+        assertEquals("PROFILE_NOT_FOUND", missingProfile.code());
+        assertEquals(List.of("profile:1:missing"), calls);
+        calls.clear();
+        var missingType = assertThrows(NotFoundException.class, () -> service.rename(FIRST, "Standard", "missing", "Neu", 0));
+        assertEquals("QUALITY_ELEMENT_TYPE_NOT_FOUND", missingType.code());
+        assertEquals(List.of("profile:1:standard", "duplicate:1:10:missing"), calls);
+    }
+
     private void assertNameCode(QualityElementTypeService service, String raw, String code) {
         ValidationException failure = assertThrows(ValidationException.class, () -> service.create(FIRST, "Standard", raw));
         assertEquals(code, failure.fieldErrors().getFirst().code());
@@ -134,6 +167,21 @@ class QualityElementTypeServiceTest {
                 saved.computeIfAbsent(clientId, ignored -> new HashMap<>())
                         .computeIfAbsent(profileId, ignored -> new ArrayList<>()).add(created);
                 return created;
+            }
+            @Override public QualityElementType rename(long clientId, long profileId, long typeId, QualityElementTypeName name,
+                    String author, long expectedVersion) {
+                calls.add("rename:" + clientId + ":" + profileId + ":" + author + ":" + expectedVersion);
+                actor = author;
+                List<QualityElementType> scoped = saved.getOrDefault(clientId, Map.of()).getOrDefault(profileId, List.of());
+                for (int index = 0; index < scoped.size(); index++) {
+                    QualityElementType current = scoped.get(index);
+                    if (current.id() != typeId) continue;
+                    if (current.version() != expectedVersion) throw new VersionConflictException();
+                    QualityElementType updated = new QualityElementType(typeId, profileId, name, current.version() + 1);
+                    scoped.set(index, updated);
+                    return updated;
+                }
+                throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
             }
         };
         AuthenticationPort authentication = new AuthenticationPort() {

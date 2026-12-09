@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBlocker } from 'react-router';
+import { Link, useBlocker } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { QualityElementTypeSummary } from '../../api/qualityElementTypes';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -22,6 +22,8 @@ export interface QualityElementTypesSectionDeps {
   create(client: string, profile: string, name: string): Promise<QualityElementTypeSummary>;
   onChanged(types: QualityElementTypeSummary[]): void;
   onGone(): void;
+  renamedType?: string;
+  clearRenameMarker?(): void;
   useLeaveGuard?(dirty: boolean, pending: boolean, allow: RefObject<boolean>): LeaveGuard;
 }
 
@@ -54,11 +56,19 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
     returnFocusRef.current = element;
   };
   const allow = useRef(false);
+  const markerRef = useRef<HTMLSpanElement>(null);
+  const markerHandled = useRef(false);
   const { pending, submit } = useSubmit(submitRef);
   const focusFirstError = useFocusFirstError([nameRef], submitRef);
   const blocker = (deps.useLeaveGuard ?? routerGuard)(Boolean(name), pending, allow);
 
   useEffect(() => setItems(deps.types), [deps.types]);
+  useEffect(() => {
+    if (markerHandled.current || !deps.renamedType || !deps.types?.some(({ name }) => name === deps.renamedType)) return;
+    markerHandled.current = true;
+    requestAnimationFrame(() => markerRef.current?.focus());
+    deps.clearRenameMarker?.();
+  }, [deps.renamedType, deps.types, deps.clearRenameMarker]);
   useEffect(() => {
     if (!name) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -117,8 +127,9 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
     {sortedItems?.length === 0 && <div className="quality-element-types__empty" role="status" aria-live="polite">
       <p>{t('qualityElementTypes.empty')}</p><p>{t('qualityElementTypes.emptyHint')}</p>
     </div>}
-    {Boolean(sortedItems?.length) && <ul className="assignment-list quality-element-types__list">{sortedItems?.map(({ name: typeName }) => <li key={typeName} className={newName === typeName ? 'quality-element-types__new' : undefined}>
-      <span className="quality-element-types__name">{typeName}{newName === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.newlyCreated')}</span>}</span>
+    {Boolean(sortedItems?.length) && <ul className="assignment-list quality-element-types__list">{sortedItems?.map(({ name: typeName }) => <li key={typeName} className={newName === typeName || deps.renamedType === typeName ? 'quality-element-types__new' : undefined}>
+      <span ref={deps.renamedType === typeName ? markerRef : undefined} tabIndex={deps.renamedType === typeName ? -1 : undefined} className="quality-element-types__name" aria-label={deps.renamedType === typeName ? `${typeName} ${t('qualityElementTypes.rename.renamed')}` : undefined}>{typeName}{deps.renamedType === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.rename.renamed')}</span>}{newName === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.newlyCreated')}</span>}</span>
+      <Link to={`${`/my-clients/${encodeURIComponent(deps.client)}/profiles/${encodeURIComponent(deps.profile)}`}/quality-element-types/${encodeURIComponent(typeName)}/rename`} aria-label={t('qualityElementTypes.rename.accessName', { name: typeName })}>{t('qualityElementTypes.rename.action')}</Link>
     </li>)}</ul>}
     <ConfirmDialog open={guard.state === 'blocked'} title={t('profiles.discardTitle')} description={t('qualityElementTypes.discardDescription')}
       cancelLabel={t('clients.continueEditing')} confirmLabel={t('clients.discard')} confirmButtonRef={confirmRef} returnFocusRef={returnFocusRef}

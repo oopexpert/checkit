@@ -3,6 +3,8 @@ package de.oopexpert.checkit;
 import de.oopexpert.checkit.domain.QualityElementType;
 import de.oopexpert.checkit.domain.QualityElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.QualityElementTypeName;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,6 +45,27 @@ public class FakeQualityElementTypeRepository extends QualityElementTypeReposito
         QualityElementType created = new QualityElementType(nextId++, profileId, name, 0);
         scoped.add(created);
         return created;
+    }
+
+    @Override
+    public QualityElementType rename(long clientId, long profileId, long typeId, QualityElementTypeName name,
+            String actor, long expectedVersion) {
+        calls.add("rename");
+        this.actor = actor;
+        List<QualityElementType> scoped = types.getOrDefault(clientId, Map.of()).getOrDefault(profileId, List.of());
+        int index = -1;
+        for (int candidate = 0; candidate < scoped.size(); candidate++) {
+            if (scoped.get(candidate).id() == typeId) { index = candidate; break; }
+        }
+        if (index < 0) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
+        QualityElementType current = scoped.get(index);
+        if (current.version() != expectedVersion) throw new VersionConflictException();
+        if (lookup(clientId, profileId, name.key()).filter(other -> other.id() != typeId).isPresent()) {
+            throw new QualityElementTypeAlreadyExistsException();
+        }
+        QualityElementType updated = new QualityElementType(typeId, profileId, name, current.version() + 1);
+        scoped.set(index, updated);
+        return updated;
     }
 
     public QualityElementType create(long clientId, long profileId, String rawName, String actor) {

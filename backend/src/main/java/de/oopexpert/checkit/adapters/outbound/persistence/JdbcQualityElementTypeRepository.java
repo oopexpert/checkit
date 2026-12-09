@@ -6,6 +6,7 @@ import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.QualityElementType;
 import de.oopexpert.checkit.domain.QualityElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.QualityElementTypeName;
+import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -71,6 +72,50 @@ public class JdbcQualityElementTypeRepository extends QualityElementTypeReposito
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new QualityElementTypeAlreadyExistsException();
             throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public QualityElementType rename(long clientId, long profileId, long typeId, QualityElementTypeName name,
+            String actor, long expectedVersion) {
+        String sql = "UPDATE quality_element_type q SET name = ?, name_key = ?, updated_by = ?, updated_at = now(), "
+                + "version = q.version + 1 FROM check_schema s WHERE s.id = q.check_schema_id AND s.client_id = ? "
+                + "AND q.check_profile_id = ? AND q.id = ? AND q.version = ? "
+                + "RETURNING q.id, q.check_profile_id, q.name, q.name_key, q.version";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name.value());
+            statement.setString(2, name.key());
+            statement.setString(3, actor);
+            statement.setLong(4, clientId);
+            statement.setLong(5, profileId);
+            statement.setLong(6, typeId);
+            statement.setLong(7, expectedVersion);
+            try (var row = statement.executeQuery()) {
+                if (row.next()) return map(row);
+            }
+            if (!existsForClient(connection, clientId, typeId)) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
+            if (!existsInProfile(connection, profileId, typeId)) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
+            throw new VersionConflictException();
+        } catch (SQLException failure) {
+            if ("23505".equals(failure.getSQLState())) throw new QualityElementTypeAlreadyExistsException();
+            throw persistenceFailure(failure);
+        }
+    }
+
+    private static boolean existsInProfile(java.sql.Connection connection, long profileId, long typeId) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT 1 FROM quality_element_type q WHERE q.check_profile_id = ? AND q.id = ?")) {
+            statement.setLong(1, profileId);
+            statement.setLong(2, typeId);
+            try (var row = statement.executeQuery()) { return row.next(); }
+        }
+    }
+
+    private static boolean existsForClient(java.sql.Connection connection, long clientId, long typeId) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT 1 FROM quality_element_type q "
+                + "JOIN check_schema s ON s.id = q.check_schema_id WHERE s.client_id = ? AND q.id = ?")) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, typeId);
+            try (var row = statement.executeQuery()) { return row.next(); }
         }
     }
 

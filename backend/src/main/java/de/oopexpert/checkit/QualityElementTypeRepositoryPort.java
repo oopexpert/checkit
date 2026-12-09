@@ -17,4 +17,6 @@ public class QualityElementTypeRepositoryPort {
     public QualityElementType create(long clientId, long profileId, QualityElementTypeName name, String actor) {
         throw new UnsupportedOperationException();
     }
+    public QualityElementType rename(long clientId, long profileId, long typeId, QualityElementTypeName name,
+            String actor, long expectedVersion) { throw new UnsupportedOperationException(); }
 }
