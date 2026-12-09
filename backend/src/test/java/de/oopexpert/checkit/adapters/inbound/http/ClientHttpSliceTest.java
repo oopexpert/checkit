@@ -37,7 +37,12 @@ class ClientHttpSliceTest {
     static void stopSlice() { application.close(); }
 
     @BeforeEach
-    void resetState() { repository.reset(); assignments.reset(); access.reset(); }
+    void resetState() {
+        repository.reset(); assignments.reset(); access.reset();
+        application.checkProfileRepository().reset();
+        application.qualityElementTypeRepository().reset();
+        application.qualityElementRepository().reset();
+    }
 
     @Test
     void anonymousRequestsAreUnauthorized() {
@@ -267,6 +272,18 @@ class ClientHttpSliceTest {
         assertTrue(repository.findAll().stream().anyMatch(value -> value.id() == saved.id()));
         assertTrue(access.calls().isEmpty());
         assertTrue(assignments.calls().isEmpty());
+    }
+
+    @Test
+    void deletionIsPossibleAfterLastProfileIsRemoved() {
+        SliceHttpClient administrator = administrator();
+        var saved = repository.create("Last Profile", ClientName.lookupKey("Last Profile"), "security_admin");
+        var profile = application.checkProfileRepository().create(saved.id(), "Only Profile", "manager");
+        repository.setContent(saved.id(), new ClientContentCounts(0, 0, 0, 1));
+        assertEquals(409, administrator.delete(ClientController.PATH + "/Last%20Profile").statusCode());
+
+        application.checkProfileRepository().deleteWithQualityData(saved.id(), profile.id());
+        assertEquals(204, administrator.delete(ClientController.PATH + "/Last%20Profile").statusCode());
     }
 
     private static java.util.Set<String> fieldNames(com.fasterxml.jackson.databind.JsonNode node) {

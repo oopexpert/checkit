@@ -239,6 +239,8 @@ public class HttpServer {
                 RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::rename,
                 RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::delete,
+                RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, QualityElementTypeController.PATH, qualityElementTypeController::list,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, QualityElementTypeController.PATH, qualityElementTypeController::create,

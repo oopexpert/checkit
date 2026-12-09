@@ -31,6 +31,12 @@ public class FakeClientRepository extends ClientRepositoryPort {
     public void setContent(long clientId, de.oopexpert.checkit.domain.ClientContentCounts counts) {
         content.put(clientId, counts);
     }
+    public void adjustProfileCount(long clientId, int difference) {
+        var counts = content.getOrDefault(clientId, new de.oopexpert.checkit.domain.ClientContentCounts(0, 0, 0));
+        int profiles = Math.max(0, counts.profiles() + difference);
+        content.put(clientId, new de.oopexpert.checkit.domain.ClientContentCounts(
+                counts.categories(), counts.checkElementTypes(), counts.unitsUnderTest(), profiles));
+    }
     private void called(String call) {
         calls.add(call);
         RuntimeException failure = failures.remove(call);

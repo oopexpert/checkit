@@ -43,6 +43,19 @@ class TransactionsTest {
     }
 
     @Test
+    void rollsBackErrorsAndAlwaysClosesAndResetsAutoCommit() throws Exception {
+        AssertionError failure = new AssertionError("work error");
+        List<String> calls = new ArrayList<>();
+        Connection connection = connection(calls, null, null, null);
+
+        AssertionError thrown = assertThrows(AssertionError.class,
+                () -> Transactions.run(source(connection), ignored -> { throw failure; }));
+
+        assertSame(failure, thrown);
+        assertEquals(List.of("setAutoCommit:false", "rollback", "setAutoCommit:true", "close"), calls);
+    }
+
+    @Test
     void addsRollbackFailureAsSuppressedAndPreservesOriginal() throws Exception {
         SQLException original = new SQLException("work");
         SQLException rollback = new SQLException("rollback");

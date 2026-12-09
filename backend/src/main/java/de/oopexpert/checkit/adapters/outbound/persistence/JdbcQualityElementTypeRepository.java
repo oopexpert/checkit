@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.postgresql.util.PSQLException;
 
 @Injectable(profiles = "prod")
 public class JdbcQualityElementTypeRepository extends QualityElementTypeRepositoryPort {
@@ -71,6 +72,9 @@ public class JdbcQualityElementTypeRepository extends QualityElementTypeReposito
             }
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new QualityElementTypeAlreadyExistsException();
+            if ("23503".equals(failure.getSQLState()) && hasConstraint(failure, "fk_quality_element_type_profile_schema")) {
+                throw new NotFoundException("PROFILE_NOT_FOUND");
+            }
             throw persistenceFailure(failure);
         }
     }
@@ -163,5 +167,10 @@ public class JdbcQualityElementTypeRepository extends QualityElementTypeReposito
 
     private static RuntimeException persistenceFailure(SQLException failure) {
         return new IllegalStateException("Quality element type persistence failed", failure);
+    }
+
+    private static boolean hasConstraint(SQLException failure, String expected) {
+        return failure instanceof PSQLException postgres && postgres.getServerErrorMessage() != null
+                && expected.equals(postgres.getServerErrorMessage().getConstraint());
     }
 }

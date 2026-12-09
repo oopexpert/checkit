@@ -140,6 +140,31 @@ describe('Sandbox registry', () => {
     }
   }, 20000);
 
+  it('covers profile deletion count, empty, not-found and server-error dialogs with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'profile-detail')!;
+    const user = userEvent.setup();
+    for (const id of ['delete-profile-counts', 'delete-profile-singular', 'delete-profile-empty', 'delete-profile-not-found', 'delete-profile-server-error']) {
+      const scenario = entry.scenarios.find((item) => item.id === id)!;
+      const backend = new FakeCategoryBackend(); const profileBackend = new FakeProfileBackend();
+      const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      scenario.setup(control);
+      const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: ['/my-clients/Demo/profiles/Standard'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      const trigger = await view.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' });
+      await user.click(trigger);
+      const dialog = view.getByRole('dialog');
+      if (id === 'delete-profile-counts') expect(dialog).toHaveTextContent('seine 2 Qualitätsmerkmale und seine 2 Qualitätsmerkmaltypen');
+      if (id === 'delete-profile-singular') expect(dialog).toHaveTextContent('sein 1 Qualitätsmerkmal und sein 1 Qualitätsmerkmaltyp');
+      if (id === 'delete-profile-empty') expect(dialog).toHaveTextContent('Das Prüfprofil wird endgültig entfernt.');
+      await user.click(within(dialog).getByRole('button', { name: 'Prüfprofil löschen' }));
+      if (id === 'delete-profile-not-found') expect(await within(dialog).findByText('Dieses Prüfprofil existiert nicht mehr.')).toBeInTheDocument();
+      if (id === 'delete-profile-server-error') expect(await within(dialog).findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut.');
+      expect(await runAxe(view.container), `profile-detail/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  }, 20000);
+
   it('übt Setzen und Entfernen der Matrix mit Fake-Backend durch', async () => {
     const entry = registry.find(({ id }) => id === 'profile-detail')!;
     const scenario = entry.scenarios.find(({ id }) => id === 'matrix')!;

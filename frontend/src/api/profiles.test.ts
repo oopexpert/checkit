@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { createProfile, fetchProfile, fetchProfiles, renameProfile } from './profiles';
+import { createProfile, deleteProfile, fetchProfile, fetchProfiles, renameProfile } from './profiles';
 import { createQualityElementType, fetchQualityElementTypes } from './qualityElementTypes';
 import { createQualityElement, deleteQualityElement, fetchQualityElements } from './qualityElements';
 
@@ -44,6 +44,18 @@ describe('profiles API', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(1, path, expect.objectContaining({ method: 'GET' }));
     expect(fetchMock.mock.calls[2][0]).toBe(path);
     expect(fetchMock.mock.calls[2][1]).toEqual(expect.objectContaining({ method: 'PUT', body: JSON.stringify({ name: 'STANDARD', version: 3 }) }));
+  });
+
+  it('löscht ein Profil mit CSRF, ohne Body oder Version, am URL-kodierten Pfad', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(deleteProfile('Ähre & Co', 'Prüfprofil & Küche')).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenNthCalledWith(2,
+      '/api/clients/%C3%84hre%20%26%20Co/profiles/Pr%C3%BCfprofil%20%26%20K%C3%BCche',
+      expect.objectContaining({ method: 'DELETE', headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf' }), body: undefined }));
   });
 
   it('listet und legt Qualitätsmerkmaltypen am URL-kodierten Profilpfad mit exaktem Vertragsformat an', async () => {

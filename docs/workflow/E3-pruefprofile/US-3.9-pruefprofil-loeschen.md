@@ -1,6 +1,6 @@
 # US-3.9: Prüfprofil löschen (Fachkaskade auf Qualitätsmerkmale und Qualitätsmerkmaltypen)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E3 Prüfprofile und Qualitätsmerkmale
 - **Priorität:** Should – Fehlanlagen und nicht mehr benötigte Prüfprofile müssen verschwinden können; das Altsystem löschte kaskadierend (F-E3-4).
 - **Abhängigkeiten:** US-3.5 (Qualitätsmerkmale und Typen existieren), US-3.3; Muster US-2.26 (`Transactions`, `DeleteEntityAction`) und US-2.27 (Löschen in der Detailansicht); Fachgrundlage: [altsystem-profil-modell.md](altsystem-profil-modell.md) (1.6, Altlast L8)
@@ -33,23 +33,23 @@ Als Manager eines Mandanten möchte ich ein nicht mehr benötigtes Prüfprofil s
 
 ## Prüfung
 
-Ebenen nach `AGENTS.md`. Größe `mittel`: Backend in einem Auftrag (höchstens 4 Maven-Läufe), danach Frontend mit Rauchtest-Abschnitt. **T3:** zwei neue Methoden in der vorhandenen `ProfileRepositoryIT` (Begründung: Transaktion über drei Tabellen und Zeilensperre sind zwei verschiedene Integrationsrisiken; keine neue Klasse, kein `*ApiIT`): `profileDeletionIsAtomicAndClientScoped` (echtes `23001` in einer späteren Anweisung über eine Hilfstabelle, danach alles unverändert; jede der drei Anweisungen einzeln mit fremdem Mandanten und aktueller Kennung; Daten anderer Prüfprofile bleiben), `profileDeletionWaitsForConcurrentQualityElementInsert` (offene Transaktion mit Insert hält die Zeile, Löschthread blockiert bis Commit, danach alles weg). Gegenproben höchstens zwei, jede an der erwarteten Assertion rot (Meldung lesen): (a) Zeilensperre (`FOR UPDATE`) entfernen → Wettlaufmethode rot, (b) `setAutoCommit(false)` in `Transactions.run` entfernen (nicht nur `rollback()`) → `profileDeletionIsAtomicAndClientScoped` rot an der Assertion „Typen und Qualitätsmerkmale bleiben nach dem Fehlschlag erhalten“.
+Ebenen nach `AGENTS.md`. Größe `mittel`: Backend in einem Auftrag (höchstens 4 Maven-Läufe), danach Frontend mit Rauchtest-Abschnitt. **T3:** zwei neue Methoden in der vorhandenen `CheckProfileRepositoryIT` (Begründung: Transaktion über drei Tabellen und Zeilensperre sind zwei verschiedene Integrationsrisiken; keine neue Klasse, kein `*ApiIT`): `profileDeletionIsAtomicAndClientScoped` (echtes `23001` in einer späteren Anweisung über eine Hilfstabelle, danach alles unverändert; jede der drei Anweisungen einzeln mit fremdem Mandanten und aktueller Kennung; Daten anderer Prüfprofile bleiben), `profileDeletionWaitsForConcurrentQualityElementInsert` (offene Transaktion mit Insert hält die Zeile, Löschthread blockiert bis Commit, danach alles weg). Gegenproben höchstens zwei, jede an der erwarteten Assertion rot (Meldung lesen): (a) Zeilensperre (`FOR UPDATE`) entfernen → Wettlaufmethode rot, (b) `setAutoCommit(false)` in `Transactions.run` entfernen (nicht nur `rollback()`) → `profileDeletionIsAtomicAndClientScoped` rot an der Assertion „Typen und Qualitätsmerkmale bleiben nach dem Fehlschlag erhalten“.
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T2 | `ProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf` (DELETE: 401, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, 404 fremd == unbekannter Mandant, CSRF fehlt/falsch: nichts gelöscht; bei Verweigerung existiert ein löschbares Prüfprofil mit Typen und Qualitätsmerkmalen, `calls()` ohne Löschaufruf); `RouteInventoryTest` | ✖ offen |
+| S-AUTH, S-CSRF | T2 | `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf` (DELETE: 401, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, 404 fremd == unbekannter Mandant, CSRF fehlt/falsch: nichts gelöscht; bei Verweigerung existiert ein löschbares Prüfprofil mit Typen und Qualitätsmerkmalen, `calls()` ohne Löschaufruf); `RouteInventoryTest.managerRoutesAreRegisteredWithoutExposingAssignmentLog` | ✔ Backend |
 | S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `ProfileDetailPage.test › löscht trotz Tabwechsel genau einmal`, `› 503 hält den Dialog offen und fokussiert die Hauptaktion`; `DeleteEntityAction.test` (bestehend); Rauchtest: „US-3.9 Prüfprofil löschen“ (genau ein `DELETE` bei Doppelklick) | ✖ offen |
-| S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `ProfileDetailPage.test › Löschen navigiert ersetzend zur Liste ohne State und fokussiert die h1`; Rauchtest: „US-3.9 Prüfprofil löschen“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `sandbox/registry.test` (Szenarien Prüfprofil-Löschen: Dialog, 404, 503, Wartezustand); Rauchtest: „US-3.9 Dialog bei 320 px“ | ✖ offen |
-| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `ProfileHttpSliceTest` (404 `PROFILE_NOT_FOUND`, zweites Löschen); `ProfileDetailPage.test › 404 im Dialog bleibt offen und lädt beim Schließen neu` | ✖ offen |
-| S-LOESCHEN-DIALOG | T1 (Frontend), T4 | `DeleteEntityAction.test › dialog names object and consequence, focuses cancel, supports Escape and restores trigger focus` (bestehend); `ProfileDetailPage.test › Dialog nennt Anzahlen`; Rauchtest: „US-3.9 Prüfprofil löschen: Abbrechen/Escape“ | ✖ offen |
-| AC1, AC2 | T1 (Frontend), T2, T4 | `ProfileDetailPage.test › zeigt die Anzahlen im Löschdialog, Einzahl und ohne Teile`, `› Löschen navigiert ersetzend zur Liste ohne State`; `ProfileHttpSliceTest` (204, Name wieder vergebbar, neues Profil ohne Typen); Rauchtest: „US-3.9 Prüfprofil löschen“ | ✖ offen |
-| AC3, AC4 | T1, T3 | `TransactionsTest` (bestehend); `ProfileServiceTest.deletionCallsCascadeExactlyOnceAndNotFoundDoesNotDelete`; `ProfileRepositoryIT.profileDeletionIsAtomicAndClientScoped` (Rollback, jede Anweisung einzeln mit fremdem Mandanten und aktueller Kennung, andere Profile und Schema-Daten bleiben) | ✖ offen |
-| AC5 | T3 | `ProfileRepositoryIT.profileDeletionWaitsForConcurrentQualityElementInsert` | ✖ offen |
-| AC6 | T2 | `ProfileHttpSliceTest` (siehe S-AUTH) | ✖ offen |
-| AC7 | T1 (Frontend) | `DeleteEntityAction.test › 404 stays open, can be retried, and calls onGone when closed` (bestehend); `ProfileDetailPage.test › 404 im Dialog bleibt offen und lädt beim Schließen neu` | ✖ offen |
-| AC8 | T2, T4 | `ClientHttpSliceTest.deletionIsPossibleAfterLastProfileIsRemoved` (Fake: `profiles` 1 → 409, nach Profillöschen 204); Rauchtest: „US-3.10 Aufräumen und Mandant löschen“ | ✖ offen |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `ProfileDetailPage.test › löscht trotz Tabwechsel genau einmal`, `› 503 hält den Dialog offen und fokussiert die Hauptaktion`; `DeleteEntityAction.test` (bestehend); Rauchtest: „US-3.9 Prüfprofil löschen“ (genau ein `DELETE` bei Doppelklick) | ✔ Frontend; ✔ T4 Doppelklick; 503 nur T1 |
+| S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `ProfileDetailPage.test › Löschen navigiert ersetzend zur Liste ohne State und fokussiert die h1`; Rauchtest: „US-3.9 Prüfprofil löschen“ | ✔ Frontend; ✔ T4 |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers profile deletion count, empty, not-found and server-error dialogs with axe`; Rauchtest: „US-3.9 Dialog bei 320 px“ | ✔ Frontend; ✔ T4 Dialog/320 px |
+| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf` (404 `PROFILE_NOT_FOUND`, zweites Löschen); `ProfileDetailPage.test › 404 im Dialog bleibt offen und lädt beim Schließen neu` | ✔ Backend; ✔ Frontend; ✔ T4 |
+| S-LOESCHEN-DIALOG | T1 (Frontend), T4 | `DeleteEntityAction.test › dialog names object and consequence, focuses cancel, supports Escape and restores trigger focus` (bestehend); `ProfileDetailPage.test › zeigt die Anzahlen im Löschdialog, Einzahl und ohne Teile`; Rauchtest: „US-3.9 Prüfprofil löschen: Abbrechen/Escape“ | ✔ Frontend; ✔ T4 |
+| AC1, AC2 | T1 (Frontend), T2, T4 | `ProfileDetailPage.test › zeigt die Anzahlen im Löschdialog, Einzahl und ohne Teile`, `› löscht trotz Tabwechsel genau einmal`; `profiles.test.ts › löscht ein Profil mit CSRF, ohne Body oder Version, am URL-kodierten Pfad`; `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf` (204, wiederholtes Löschen 404, Sonderzeichen/Umlautpfad, erneuter Name ohne alte Typen); Rauchtest: „US-3.9 Prüfprofil löschen“ | ✔ Frontend; ✔ T4 |
+| AC3, AC4 | T1, T3 | `TransactionsTest` (bestehend); `CheckProfileServiceTest.deletionCallsCascadeExactlyOnceAndNotFoundDoesNotDelete`; `CheckProfileRepositoryIT.profileDeletionIsAtomicAndClientScoped` (Rollback, jede Anweisung einzeln mit fremdem Mandanten und aktueller Kennung, andere Profile und Schema-Daten bleiben) | ✔ Backend |
+| AC5 | T3 | `CheckProfileRepositoryIT.profileDeletionWaitsForConcurrentQualityElementInsert` | ✔ Backend |
+| AC6 | T2 | `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf` | ✔ Backend |
+| AC7 | T1 (Frontend) | `DeleteEntityAction.test › 404 stays open, can be retried, and calls onGone when closed` (bestehend); `ProfileDetailPage.test › 404 im Dialog bleibt offen und lädt beim Schließen neu` | ✔ Frontend |
+| AC8 | T2, T4 | `ClientHttpSliceTest.deletionIsPossibleAfterLastProfileIsRemoved` (Fake: `profiles` 1 → 409, nach Profillöschen 204); Rauchtest: „US-3.10 Aufräumen und Mandant löschen“ | ✔ T2 (Fake-Zähler); Produktionsadapter: `CheckProfileRepositoryIT.profileDeletionIsAtomicAndClientScoped` prüft `countContent.profiles` 2 → 1; T4: nach US-3.10 verschoben (Aufräumen/Mandant löschen gehört dorthin; im Volllauf läuft der bestehende Schritt 167/167 grün) |
 
 ## Annahmen und offene Fragen
 
@@ -62,16 +62,25 @@ Ebenen nach `AGENTS.md`. Größe `mittel`: Backend in einem Auftrag (höchstens 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 23:28 | Aus Story-Schnitt E3 (Muster US-2.26 und US-2.27) |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-09 11:43 | Backend-Auftrag gestartet |
+| Done (**Commit**) | 2026-12-09 (Zeit laut `git log`) | Backend-Unit 392/0, `CheckProfileRepositoryIT` 5/5 (zusammen mit den Klassen auf `Transactions`: 23/23), Frontend 610, Volllauf 167/167 |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | Backend 11:43 bis ca. 12:00, Review und Nachbesserung bis ca. 12:15 (Frontend parallel bis ca. 12:20), Orchestrator-Prüfung und Volllauf bis 12:31 |
+| Zeilen der Story-Datei | 77 |
 | Eigene AC | 8 |
 | Standardkriterien (Kennungen unter „Gilt“) | 11 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
+| Agentenübergaben | 4 Aufträge (Backend, Review, Nachbesserung, Frontend) |
+| Im Browser gefundene Mängel | 1 Skriptfehler (Reihenfolge beim Prüfen des wiederverwendeten Namens); Volllauf 167/167 grün |
+
+## Backlog aus dem Review (niedrig, nicht umgesetzt)
+
+- Deadlock/Serialisierungsfehler (40P01/40001) nicht eigens behandelt (kein Zyklus erkennbar; Auslösereihenfolge der RI-Trigger implizit).
+- `hasConstraint` dupliziert die Constraint-Extraktion aus `JdbcQualityElementRepository`.
+- `deleteChildren` löscht auch das Profil (Benennung); Controller-Benennung `delete` vs. `remove`, `.result("")` bei 204 ungewöhnlich.
+- `CheckProfileService.delete` sucht ohne exakten Namensabgleich (`rename` verlangt ihn); bei einer destruktiven Aktion wäre die strengere Variante naheliegend.
+- Doku: Design nennt die `setAutoCommit`-Gegenprobe redundant, die Story verlangt sie; angleichen.
+- Die Slice-Assertions zur Kaskade (Typen/Qualitätsmerkmale nach DELETE) beweisen nur die Fake-Simulation, die IT deckt das echt ab.

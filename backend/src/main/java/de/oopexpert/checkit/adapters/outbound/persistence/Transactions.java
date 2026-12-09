@@ -17,7 +17,7 @@ final class Transactions {
                 T result = work.run(connection);
                 connection.commit();
                 return result;
-            } catch (SQLException | RuntimeException thrown) {
+            } catch (SQLException | RuntimeException | Error thrown) {
                 failure = thrown;
                 try {
                     connection.rollback();

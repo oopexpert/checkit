@@ -101,6 +101,58 @@ public class JdbcCheckProfileRepository extends CheckProfileRepositoryPort {
         }
     }
 
+    @Override
+    public void deleteWithQualityData(long clientId, long profileId) {
+        try {
+            Transactions.run(dataSource, connection -> {
+                lockProfile(connection, clientId, profileId);
+                deleteQualityElements(connection, clientId, profileId);
+                deleteQualityElementTypes(connection, clientId, profileId);
+                deleteProfile(connection, clientId, profileId);
+                return null;
+            });
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    static void lockProfile(java.sql.Connection connection, long clientId, long profileId) throws SQLException {
+        String sql = "SELECT p.id FROM check_profile p JOIN check_schema s ON s.id=p.check_schema_id "
+                + "WHERE s.client_id=? AND p.id=? FOR UPDATE OF p";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, profileId);
+            try (var row = statement.executeQuery()) {
+                if (!row.next()) throw new NotFoundException("PROFILE_NOT_FOUND");
+            }
+        }
+    }
+
+    static int deleteQualityElements(java.sql.Connection connection, long clientId, long profileId) throws SQLException {
+        return deleteChildren(connection, "DELETE FROM quality_element q USING check_schema s "
+                + "WHERE q.check_schema_id=s.id AND s.client_id=? AND q.check_profile_id=?", clientId, profileId);
+    }
+
+    static int deleteQualityElementTypes(java.sql.Connection connection, long clientId, long profileId) throws SQLException {
+        return deleteChildren(connection, "DELETE FROM quality_element_type q USING check_schema s "
+                + "WHERE q.check_schema_id=s.id AND s.client_id=? AND q.check_profile_id=?", clientId, profileId);
+    }
+
+    static void deleteProfile(java.sql.Connection connection, long clientId, long profileId) throws SQLException {
+        int deleted = deleteChildren(connection, "DELETE FROM check_profile p USING check_schema s "
+                + "WHERE p.check_schema_id=s.id AND s.client_id=? AND p.id=?", clientId, profileId);
+        if (deleted == 0) throw new NotFoundException("PROFILE_NOT_FOUND");
+    }
+
+    private static int deleteChildren(java.sql.Connection connection, String sql, long clientId, long profileId)
+            throws SQLException {
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, profileId);
+            return statement.executeUpdate();
+        }
+    }
+
     private static CheckProfile map(java.sql.ResultSet row) throws SQLException {
         return new CheckProfile(row.getLong("id"),
                 CheckProfileName.rehydrate(row.getString("name"), row.getString("name_key")), row.getLong("version"));

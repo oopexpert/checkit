@@ -180,6 +180,59 @@ class CheckProfileHttpSliceTest {
         assertEquals(List.of(), app.checkProfileRepository().calls());
     }
 
+    @Test void deleteRequiresManagerBeforeAnyEffectsAndCsrf() {
+        var profile = app.checkProfileRepository().create(1, "Büro & Küche", "manager");
+        app.qualityElementTypeRepository().create(1, profile.id(), "sichtbar sauber", "manager");
+        app.qualityElementRepository().matrix(1, profile.id(), new de.oopexpert.checkit.domain.QualityElementMatrix(
+                "Büro & Küche", List.of("sichtbar sauber"), List.of(new de.oopexpert.checkit.domain.QualityElementMatrix.Category(
+                        "Sanitär", List.of(new de.oopexpert.checkit.domain.QualityElementMatrix.Row(
+                                "Sauberkeit", "m²", List.of("sichtbar sauber")))))));
+        app.qualityElementRepository().selectCell(1, profile.id(), "Sanitär", "Sauberkeit", "sichtbar sauber", "manager");
+        String path = base + "/B%C3%BCro%20%26%20K%C3%BCche";
+        app.checkProfileRepository().resetCalls();
+
+        var anonymous = new SliceHttpClient(app.httpPort());
+        anonymous.session();
+        assertProblem(anonymous.delete(path), 401, "NOT_AUTHENTICATED");
+        assertProblem(login("security_admin").delete(path), 403, "FORBIDDEN");
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        assertProblem(login("inspector").delete(path), 403, "FORBIDDEN");
+        assertProblem(login("password-change-required-admin").delete(path), 403, "PASSWORD_CHANGE_REQUIRED");
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        assertProblem(login("manager").delete(path), 404, "CLIENT_NOT_FOUND");
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        var manager = login("manager");
+        assertProblem(manager.deleteWithoutCsrf(path), 403, "CSRF_INVALID");
+        assertProblem(manager.deleteWithCsrf(path, "wrong-token"), 403, "CSRF_INVALID");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+        assertEquals(1, app.qualityElementTypeRepository().findAllByProfile(1, profile.id()).size());
+        assertEquals(1, app.qualityElementRepository().countByProfile(1, profile.id()));
+
+        var deleted = manager.delete(path);
+        assertEquals(204, deleted.statusCode(), deleted.body());
+        assertTrue(deleted.body().isEmpty());
+        assertTrue(app.qualityElementTypeRepository().findAllByProfile(1, profile.id()).isEmpty());
+        assertEquals(0, app.qualityElementRepository().countByProfile(1, profile.id()));
+        var repeatedDelete = manager.delete(path);
+        assertEquals(404, repeatedDelete.statusCode(), repeatedDelete.body());
+        assertEquals("PROFILE_NOT_FOUND", json(repeatedDelete.body()).path("code").asText());
+        assertProblem(manager.delete(base + "/Missing"), 404, "PROFILE_NOT_FOUND");
+        assertProblem(manager.delete(base + "/bad%2Fname"), 404, "PROFILE_NOT_FOUND");
+        assertTrue(app.checkProfileRepository().calls().contains("deleteWithQualityData"));
+
+        var recreated = manager.post(base, "{\"name\":\"Büro & Küche\"}");
+        assertEquals(201, recreated.statusCode(), recreated.body());
+        var emptyTypes = json(manager.get(path + "/quality-element-types").body());
+        assertEquals(0, emptyTypes.path("qualityElementTypes").size());
+    }
+
+    @Test void deleteAlsoAcceptsEncodedUnicodeProfileNames() {
+        app.checkProfileRepository().create(1, "Ähre", "manager");
+        var response = login("manager").delete(base + "/%C3%84hre");
+        assertEquals(204, response.statusCode(), response.body());
+        assertTrue(response.body().isEmpty());
+    }
+
     private static SliceHttpClient login(String username) {
         SliceHttpClient client = new SliceHttpClient(app.httpPort());
         assertEquals(200, client.login(username).statusCode());

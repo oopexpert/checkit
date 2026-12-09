@@ -137,6 +137,32 @@ class CheckProfileServiceTest {
         assertEquals(List.of("findByNameKey:1:standard", "findByNameKey:1:renamed", "rename:1:1:manager:0", "findAllByClient:1"), calls);
     }
 
+    @Test void deletionCallsCascadeExactlyOnceAndNotFoundDoesNotDelete() {
+        saved.put(1L, new ArrayList<>(List.of(profile(1, "Standard"))));
+        CheckProfileRepositoryPort repository = recordingDeletionRepository();
+        var service = service(repository);
+
+        service.delete(FIRST, "Standard");
+        assertEquals(List.of("findByNameKey:1:standard", "deleteWithQualityData:1:1"), calls);
+
+        calls.clear();
+        assertEquals("PROFILE_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.delete(SECOND, "Standard")).code());
+        assertEquals(List.of("findByNameKey:2:standard"), calls);
+    }
+
+    private CheckProfileRepositoryPort recordingDeletionRepository() {
+        CheckProfileRepositoryPort delegate = repository();
+        return new CheckProfileRepositoryPort() {
+            @Override public Optional<CheckProfile> findByNameKey(long clientId, String key) {
+                return delegate.findByNameKey(clientId, key);
+            }
+            @Override public void deleteWithQualityData(long clientId, long profileId) {
+                calls.add("deleteWithQualityData:" + clientId + ":" + profileId);
+            }
+        };
+    }
+
     private void assertNameCode(CheckProfileService service, String rawName, String expected) {
         ValidationException failure = assertThrows(ValidationException.class, () -> service.create(FIRST, rawName));
         assertEquals(expected, failure.fieldErrors().getFirst().code());

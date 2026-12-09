@@ -101,6 +101,7 @@ const unitUnderTestDeleteRequests = []
 const categoryDeleteRequests = []
 const checkElementTypeDeleteRequests = []
 const clientDeleteRequests = []
+const profileDeleteRequests = []
   const profileCreateRequests = []
   const profileRenameRequests = []
 const qualityElementTypeCreateRequests = []
@@ -229,6 +230,10 @@ async function connectToPage() {
         && /^\/api\/clients\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
         clientDeleteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
       }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+        && /^\/api\/clients\/[^/]+\/profiles\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+        profileDeleteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
+      }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
         && /^\/api\/clients\/[^/]+\/profiles$/.test(new URL(data.params.request.url).pathname)) {
         profileCreateRequests.push(new URL(data.params.request.url).pathname)
@@ -257,6 +262,8 @@ async function connectToPage() {
         const response = data.params?.response
         const clientDelete = clientDeleteRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (clientDelete && response) clientDelete.status = response.status
+        const profileDelete = profileDeleteRequests.findLast((request) => request.requestId === data.params?.requestId)
+        if (profileDelete && response) profileDelete.status = response.status
         if (response && (response.status >= 400 || response.url.includes('/api/'))) {
           let path = '[request]'
           try { path = new URL(response.url).pathname } catch { /* URL-Inhalt nicht protokollieren */ }
@@ -3556,6 +3563,91 @@ try {
     await navigateDirect(`${baseUrl}${demoCategoryPath}`)
     await waitExpression(`document.querySelector('h1')?.textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
     return 'Blockade durch gesetztes Qualitätsmerkmal belegt; unbenutzter Typ gelöscht, Zähler und h1-Fokus geprüft; anna endet auf Sanitärdetail; Hilfsdaten bleiben im Hilfsmandanten'
+  })
+  // US-3.9 endet wie der Folgeschritt: anna ist auf der Detailseite Sanitär in Klinik Nord angemeldet.
+  // Alle US-3.9-Profile und die eigens angelegte Kategorie/Prüfmerkmaltyp-Zuordnung werden entfernt.
+  await step('US-3.9 Prüfprofil löschen', async () => {
+    const helper = await evaluate(`fetch('/api/my/clients',{cache:'no-store'}).then(r=>r.json()).then(b=>b.clients?.find(c=>c.name.startsWith('Prüfprofile ')))`)
+    await require(Boolean(helper), 'Der Snapshot enthält keinen zugeordneten Hilfsmandanten für US-3.9')
+    profileHelperClientName = helper.name
+    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const profileName = `Kaskade ${suffix}`
+    const categoryName = `Löschprofil ${suffix}`
+    const checkTypeName = `Oberfläche ${suffix}`
+    const qualityTypeName = `Sauber ${suffix}`
+    const api = `/api/clients/${encodeURIComponent(profileHelperClientName)}`
+    const profilePath = `${api}/profiles/${encodeURIComponent(profileName)}`
+    const detailPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}`
+    const created = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json())
+      const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      const post=async(path,body)=>{const r=await fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});const b=await r.json().catch(()=>({}));return {status:r.status,code:b.code}}
+      const profile=await post(${JSON.stringify(`${api}/profiles`)},{name:${JSON.stringify(profileName)}})
+      const category=await post(${JSON.stringify(`${api}/categories`)},{name:${JSON.stringify(categoryName)}})
+      const type=await post(${JSON.stringify(`${api}/check-element-types`)},{name:${JSON.stringify(checkTypeName)},unit:'Stück'})
+      const assignment=await post(${JSON.stringify(`${api}/categories/${encodeURIComponent(categoryName)}/check-element-types`)},{checkElementType:${JSON.stringify(checkTypeName)},importance:5})
+      const qualityType=await post(${JSON.stringify(`${profilePath}/quality-element-types`)},{name:${JSON.stringify(qualityTypeName)}})
+      const cell=await post(${JSON.stringify(`${profilePath}/quality-elements`)},{category:${JSON.stringify(categoryName)},checkElementType:${JSON.stringify(checkTypeName)},qualityElementType:${JSON.stringify(qualityTypeName)}})
+      return {profile,category,type,assignment,qualityType,cell}
+    })()`)
+    await require(created.profile.status === 201 && created.category.status === 201 && created.type.status === 201
+      && created.assignment.status === 201 && created.qualityType.status === 201 && created.cell.status === 201,
+      `Eigene Löschdaten konnten nicht vollständig angelegt werden: ${JSON.stringify(created)}`)
+
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    const trigger = `button[aria-label=${JSON.stringify(`Prüfprofil ‚${profileName}‘ löschen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)}) && document.querySelector('#profile-tab-types')?.textContent.trim()==='Qualitätsmerkmaltypen (1)' && document.querySelector('#profile-tab-elements')?.textContent.trim()==='Qualitätsmerkmale (1)'`, 'Konkrete Detailaktion und geladene Anzahlen nach Direktnavigation')
+    await send('Emulation.setDeviceMetricsOverride', {width:320,height:800,deviceScaleFactor:1,mobile:true})
+    try {
+      await click(`document.querySelector(${JSON.stringify(trigger)})`, 'US-3.9 Löschdialog bei 320 px öffnen')
+      await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open] h2')?.textContent.trim()===${JSON.stringify(`Prüfprofil ‚${profileName}‘ löschen?`)} && document.activeElement?.textContent.trim()==='Abbrechen'`, 'Dialog benennt das eigene Profil und startet sicher bei Abbrechen')
+      await require(await evaluate(`document.querySelector('dialog[open] p')?.textContent.includes('sein 1 Qualitätsmerkmal') && document.querySelector('dialog[open] p')?.textContent.includes('sein 1 Qualitätsmerkmaltyp')`), 'Dialog benennt die geladenen Anzahlen nicht singular')
+      await require(await evaluate(`innerWidth===320 && document.documentElement.scrollWidth<=320 && [...document.querySelectorAll('dialog[open] button')].filter(b=>!b.disabled).length===2`), 'Dialog oder Aktionen bei 320 px nicht erreichbar')
+      const beforeCancel = profileDeleteRequests.length
+      await pressEscape()
+      await waitExpression(`!document.querySelector('dialog[open]') && document.activeElement===document.querySelector(${JSON.stringify(trigger)})`, 'Escape schließt und gibt Fokus an Auslöser zurück')
+      await require(profileDeleteRequests.length === beforeCancel, 'Abbrechen oder Escape hat DELETE gesendet')
+    } finally { await restoreWindowViewport() }
+
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'US-3.9 Bestätigungsdialog erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.activeElement?.textContent.trim()==='Abbrechen'`, 'Dialog sicher erneut geöffnet')
+    const beforeDelete = profileDeleteRequests.length
+    await doubleClick(`document.querySelector('dialog[open] button.button--danger')`, 'US-3.9 Prüfprofil löschen (Doppelklick)')
+    const listPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles`
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)} && !!document.querySelector('table') && !document.querySelector('dialog[open]')`, 'Prüfprofilliste nach ersetzendem Löschen')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Profillöschung auf Listen-h1')
+    await waitExpression(`![...document.querySelectorAll('tbody a')].some(a=>a.textContent.trim()===${JSON.stringify(profileName)})`, 'Gelöschtes Profil fehlt in aktualisierter Liste')
+    await require(profileDeleteRequests.length === beforeDelete + 1 && profileDeleteRequests.at(-1)?.status === 204,
+      `Erwartet genau ein Profil-DELETE mit 204, erhielt ${profileDeleteRequests.length - beforeDelete} / ${profileDeleteRequests.at(-1)?.status}`)
+    await require(await evaluate(`!document.querySelector('[role=alert]') && !document.body.innerText.includes('gelöscht')`), 'Erfolgsmeldung nach Listenwechsel')
+
+    const recreated = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken};const response=await fetch(${JSON.stringify(`${api}/profiles`)},{method:'POST',headers,body:JSON.stringify({name:${JSON.stringify(profileName)}}),cache:'no-store'});const body=await response.json().catch(()=>({}));const types=await fetch(${JSON.stringify(`${profilePath}/quality-element-types`)},{cache:'no-store'});const typeBody=await types.json().catch(()=>({}));return {status:response.status,code:body.code,typeCount:typeBody.qualityElementTypes?.length}})()`)
+    await require(recreated.status === 201 && recreated.typeCount === 0,
+      `Gleichnamiges neues Profil nicht ohne Qualitätsmerkmaltypen angelegt: ${JSON.stringify(recreated)}`)
+    await navigateDirect(`${baseUrl}${listPath}`)
+    await waitExpression(`!![...document.querySelectorAll('tbody a')].find(a=>a.textContent.trim()===${JSON.stringify(profileName)})`, 'Neuer Profilname erscheint wieder in der Profilliste')
+    const recreatedCleanup = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());return fetch(${JSON.stringify(profilePath)},{method:'DELETE',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'}).then(r=>r.status)})()`)
+    await require(recreatedCleanup === 204, `Gleichnamiges Profil zur Bereinigung konnte nicht gelöscht werden: ${recreatedCleanup}`)
+    const cleanup = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'X-CSRF-Token':session.csrfToken};const category=await fetch(${JSON.stringify(`${api}/categories/${encodeURIComponent(categoryName)}`)},{method:'DELETE',headers,cache:'no-store'});const type=await fetch(${JSON.stringify(`${api}/check-element-types/${encodeURIComponent(checkTypeName)}`)},{method:'DELETE',headers,cache:'no-store'});return {category:category.status,type:type.status}})()`)
+    await require(cleanup.category === 204 && cleanup.type === 204, `Eigene Hilfsdaten nicht vollständig bereinigt: ${JSON.stringify(cleanup)}`)
+
+    const staleProfile = `Nichtmehr ${suffix}`
+    const stalePath = `${api}/profiles/${encodeURIComponent(staleProfile)}`
+    const staleCreated = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const response=await fetch(${JSON.stringify(`${api}/profiles`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({name:${JSON.stringify(staleProfile)}}),cache:'no-store'});return response.status})()`)
+    await require(staleCreated === 201, `Profil für 404-Gegenprobe konnte nicht angelegt werden: ${staleCreated}`)
+    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(staleProfile)}`)
+    const staleTrigger = `button[aria-label=${JSON.stringify(`Prüfprofil ‚${staleProfile}‘ löschen`)}]`
+    await waitExpression(`!!document.querySelector(${JSON.stringify(staleTrigger)})`, 'Konkrete Profilaktion für zwischenzeitliches Löschen')
+    const removedElsewhere = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());return fetch(${JSON.stringify(stalePath)},{method:'DELETE',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'}).then(r=>r.status)})()`)
+    await require(removedElsewhere === 204, `Profil für 404-Fall wurde nicht vorab gelöscht: ${removedElsewhere}`)
+    await click(`document.querySelector(${JSON.stringify(staleTrigger)})`, 'US-3.9 zwischenzeitlich gelöschtes Profil öffnen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-3.9 404 im Löschdialog auslösen')
+    await waitExpression(`!!document.querySelector('dialog[open] [role=alert]') && document.querySelector('dialog[open] [role=alert]').textContent.trim()==='Dieses Prüfprofil existiert nicht mehr.' && !!document.querySelector('dialog[open]')`, '404 hält den Dialog mit verständlicher Meldung offen')
+    await clickText('dialog[open] button', 'Abbrechen', 'US-3.9 404-Dialog schließen')
+    await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Dieses Prüfprofil existiert nicht mehr.' && !![...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Zurück zu den Prüfprofilen')`, 'Schließen des 404-Dialogs lädt den Zustand mit Listenrückweg')
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
+    return 'Ein DELETE 204 bei Doppelklick; Zahlen, Abbruch/Escape, h1-Fokus und 404-Neuladen geprüft; Name wiederverwendbar, Hilfsdaten bereinigt; anna zurück auf Sanitärdetail'
   })
   await step('Prüfer ohne Pflegefunktionen', async () => {
     await logout('anna für Benutzeranlage abmelden')

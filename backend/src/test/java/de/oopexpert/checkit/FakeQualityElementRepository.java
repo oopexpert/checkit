@@ -44,6 +44,11 @@ public class FakeQualityElementRepository extends QualityElementRepositoryPort {
                 new QualityElement(category, checkElementType, qualityElementType, OffsetDateTime.now(), actor));
     }
 
+    public void deleteByProfile(long clientId, long profileId) {
+        cells.keySet().removeIf(cell -> cell.clientId() == clientId && cell.profileId() == profileId);
+        matrices.remove(new MatrixContext(clientId, profileId));
+    }
+
     @Override public QualityElementMatrix readMatrix(long clientId, long profileId) {
         calls.add("readMatrix");
         QualityElementMatrix matrix = matrices.get(new MatrixContext(clientId, profileId));

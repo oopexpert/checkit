@@ -16,13 +16,34 @@ import java.util.Optional;
 public class FakeCheckProfileRepository extends CheckProfileRepositoryPort {
     private final Map<Long, List<CheckProfile>> profiles = new HashMap<>();
     private final List<String> calls = new ArrayList<>();
+    private final FakeQualityElementTypeRepository qualityTypes;
+    private final FakeQualityElementRepository qualityElements;
+    private final FakeClientRepository clients;
     private long nextId = 1;
     private String lastActor;
+
+    public FakeCheckProfileRepository(FakeQualityElementTypeRepository qualityTypes,
+            FakeQualityElementRepository qualityElements, FakeClientRepository clients) {
+        this.qualityTypes = qualityTypes;
+        this.qualityElements = qualityElements;
+        this.clients = clients;
+    }
 
     public List<String> calls() { return List.copyOf(calls); }
     public String lastActor() { return lastActor; }
     public void resetCalls() { calls.clear(); }
     public void reset() { profiles.clear(); calls.clear(); nextId = 1; lastActor = null; }
+
+    @Override public void deleteWithQualityData(long clientId, long profileId) {
+        calls.add("deleteWithQualityData");
+        List<CheckProfile> clientProfiles = profiles.get(clientId);
+        if (clientProfiles == null) throw new NotFoundException("PROFILE_NOT_FOUND");
+        boolean removed = clientProfiles.removeIf(profile -> profile.id() == profileId);
+        if (!removed) throw new NotFoundException("PROFILE_NOT_FOUND");
+        clients.adjustProfileCount(clientId, -1);
+        qualityElements.deleteByProfile(clientId, profileId);
+        qualityTypes.deleteByProfile(clientId, profileId);
+    }
 
     @Override
     public List<CheckProfile> findAllByClient(long clientId) {
@@ -43,6 +64,7 @@ public class FakeCheckProfileRepository extends CheckProfileRepositoryPort {
         if (lookup(clientId, name.key()).isPresent()) throw new CheckProfileAlreadyExistsException();
         CheckProfile created = new CheckProfile(nextId++, name, 0);
         profiles.computeIfAbsent(clientId, ignored -> new ArrayList<>()).add(created);
+        clients.adjustProfileCount(clientId, 1);
         return created;
     }
 

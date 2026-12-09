@@ -43,6 +43,7 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
   const triggerRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const active = useRef(false);
+  const deleted = useRef(false);
   const { pending, submit } = useSubmit(confirmRef);
   useLayoutEffect(() => {
     if (!pending && error) requestAnimationFrame(() => confirmRef.current?.focus());
@@ -50,6 +51,7 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
 
   const openDialog = (trigger: HTMLButtonElement) => {
     triggerRef.current = trigger;
+    deleted.current = false;
     setError(undefined);
     setGone(false);
     setOpen(true);
@@ -64,12 +66,13 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
   };
 
   const confirmDelete = async () => {
-    if (active.current) return;
+    if (active.current || deleted.current) return;
     active.current = true;
     try {
       await submit(async () => {
         try {
           await remove();
+          deleted.current = true;
           setOpen(false);
           setError(undefined);
           if (focusTargetAfterDelete) requestAnimationFrame(() => focusTargetAfterDelete()?.focus());

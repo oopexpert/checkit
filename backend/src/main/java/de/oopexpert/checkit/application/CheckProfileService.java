@@ -55,6 +55,12 @@ public class CheckProfileService {
         return view(profiles.rename(client.id(), current.id(), name, authentication.currentUser().username(), expectedVersion));
     }
 
+    public void delete(ClientRef client, String profileName) {
+        CheckProfile profile = profiles.findByNameKey(client.id(), CheckProfileName.lookupKey(profileName))
+                .orElseThrow(() -> new NotFoundException("PROFILE_NOT_FOUND"));
+        profiles.deleteWithQualityData(client.id(), profile.id());
+    }
+
     private static CheckProfileView view(CheckProfile profile) {
         return new CheckProfileView(profile.name().value(), profile.version());
     }

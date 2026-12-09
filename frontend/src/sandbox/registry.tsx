@@ -131,6 +131,11 @@ export const profileDetailScenarios = [
   scenario('delete-type-dialog', 'Qualitätsmerkmaltyp löschen', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); }),
   scenario('delete-type-blocked', 'Löschen durch Qualitätsmerkmal blockiert', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['Sauberkeit']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'm²', selected: ['Sauberkeit'] }] }]); }),
   scenario('delete-type-not-found', 'Qualitätsmerkmaltyp beim Löschen nicht gefunden', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.setQualityFailures({ delete: 404 }); }),
+  scenario('delete-profile-counts', 'Prüfprofil löschen mit Anzahlen', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['Sauberkeit', 'Geruch']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Oberfläche', unit: '', selected: ['Sauberkeit', 'Geruch'] }] }]); }),
+  scenario('delete-profile-singular', 'Prüfprofil löschen mit Einzahl', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['Sauberkeit']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Oberfläche', unit: '', selected: ['Sauberkeit'] }] }]); }),
+  scenario('delete-profile-empty', 'Prüfprofil löschen ohne Daten', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes([]); profileBackend?.replaceMatrix([]); }),
+  scenario('delete-profile-not-found', 'Prüfprofil beim Löschen nicht gefunden', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes([]); profileBackend?.setFailures({ delete: 404 }); }),
+  scenario('delete-profile-server-error', '503 beim Prüfprofil löschen', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes([]); profileBackend?.setFailures({ delete: 503 }); }),
 ];
 export const qualityElementTypeRenameScenarios = [
   scenario('standard', 'Standard', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei', 'sauber']); }),
@@ -342,7 +347,8 @@ export const registry: SandboxEntry[] = [
       removeElement: (client, profile, category, row, column) => backend.removeQualityElement(client, profile, category, row, column),
        create: (client, profile, name) => backend.createQualityType(client, profile, name),
        remove: (client, profile, type) => backend.deleteQualityType(client, profile, type),
-      onGone: () => control.go('/profiles'),
+       deleteProfile: (client, profile) => backend.delete(client, profile), onDeleted: () => control.go('/profiles'), onDeleteGone: () => control.log('Prüfprofil erneut laden'),
+       onGone: () => control.go('/profiles'),
       useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };
     return <ProfileDetail deps={deps} />;
   } },

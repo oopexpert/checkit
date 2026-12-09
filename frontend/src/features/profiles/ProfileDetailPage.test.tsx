@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,15 +6,17 @@ import { ApiError, resetApiClientForTests } from '../../api/client';
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
-import { ProfileDetailPage } from './ProfileDetailPage';
+import { PageHeading } from '../../components/PageHeading';
+import { ProfileDetail, ProfileDetailPage, type ProfileDetailDeps } from './ProfileDetailPage';
+import { Profiles } from './ProfilesPage';
 
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
-vi.mock('../../api/profiles', () => ({ fetchProfile: vi.fn() }));
+vi.mock('../../api/profiles', () => ({ fetchProfile: vi.fn(), deleteProfile: vi.fn() }));
 vi.mock('../../api/qualityElementTypes', () => ({ fetchQualityElementTypes: vi.fn(), createQualityElementType: vi.fn(), deleteQualityElementType: vi.fn(), fetchQualityElementType: vi.fn(), renameQualityElementType: vi.fn() }));
 vi.mock('../../api/qualityElements', () => ({ fetchQualityElements: vi.fn(), createQualityElement: vi.fn(), deleteQualityElement: vi.fn() }));
 vi.mock('../../api/requiredRatings', () => ({ fetchRequiredRatings: vi.fn() }));
 
-import { fetchProfile } from '../../api/profiles';
+import { deleteProfile, fetchProfile } from '../../api/profiles';
 import { createQualityElementType, fetchQualityElementTypes } from '../../api/qualityElementTypes';
 import { fetchQualityElements } from '../../api/qualityElements';
 import { fetchRequiredRatings } from '../../api/requiredRatings';
@@ -23,13 +25,18 @@ function renderPage(path = '/my-clients/%C3%84hre%20%26%20Co/profiles/Standard')
   const router = createMemoryRouter([
     { path: '/my-clients/:client/profiles/:profile', element: <ProfileDetailPage /> },
     { path: '/my-clients/:client/profiles/:profile/rename', element: <h1>Prüfprofil umbenennen</h1> },
-    { path: '/my-clients/:client/profiles', element: <h1>Prüfprofile</h1> },
+    { path: '/my-clients/:client/profiles', element: <PageHeading focusOnMount>Prüfprofile</PageHeading> },
     { path: '/my-clients', element: <h1>Meine Mandanten</h1> },
   ], { initialEntries: [path] });
   return { router, ...renderWithI18n(<RouterProvider router={router} />) };
 }
 
 afterEach(() => { vi.resetAllMocks(); resetApiClientForTests(); });
+
+function dialogMocks() {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+}
 
 describe('ProfileDetailPage', () => {
   it('lädt mit Router-State, zeigt h1, Umbenennen-Link, Rückweg und fokussiert die h1', async () => {
@@ -78,7 +85,11 @@ describe('ProfileDetailPage', () => {
     vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
     vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: '', selected: ['sichtbar sauber'] }] }] });
     const user = userEvent.setup();
-    const { router } = renderPage();
+    const router = createMemoryRouter([
+      { path: '/my-clients/:client/profiles/:profile', element: <ProfileDetailPage /> },
+      { path: '/my-clients/:client/profiles/:profile/rename', element: <h1>Prüfprofil umbenennen</h1> },
+    ], { initialEntries: ['/my-clients/%C3%84hre%20%26%20Co/profiles/Standard'] });
+    renderWithI18n(<RouterProvider router={router} />);
     await user.click(await screen.findByRole('link', { name: 'Umbenennen' }));
     expect(await screen.findByRole('heading', { name: 'Prüfprofil umbenennen' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/my-clients/%C3%84hre%20%26%20Co/profiles/Standard/rename');
@@ -178,5 +189,133 @@ describe('ProfileDetailPage', () => {
     vi.mocked(fetchRequiredRatings).mockRejectedValue(new ApiError(404, 'PROFILE_NOT_FOUND'));
     renderPage('/my-clients/%C3%84hre%20%26%20Co/profiles/Standard?tab=required-ratings');
     expect(await screen.findByRole('heading', { name: 'Dieses Prüfprofil existiert nicht mehr.' })).toBeInTheDocument();
+  });
+
+  it('zeigt die Anzahlen im Löschdialog, Einzahl und ohne Teile', async () => {
+    dialogMocks();
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [
+      { name: 'Sauberkeit', version: 0 }, { name: 'Geruch', version: 0 }, { name: 'Sichtbarkeit', version: 0 },
+    ] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [
+      { name: 'Sanitär', rows: [{ checkElementType: 'Oberfläche', unit: '', selected: ['Sauberkeit'] }] },
+    ] });
+    const user = userEvent.setup();
+    const { container, unmount } = renderPage();
+    const trigger = await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' });
+    expect(trigger.closest('.danger-zone')).toBeInTheDocument();
+    expect(trigger.closest('.profile-detail__tabs')).toBeNull();
+    await user.click(trigger);
+    let dialog = screen.getByRole('dialog', { name: 'Prüfprofil ‚Standard‘ löschen?' });
+    expect(dialog).toHaveTextContent('Das Prüfprofil, sein 1 Qualitätsmerkmal und seine 3 Qualitätsmerkmaltypen werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus());
+    expect(await runAxe(container)).toEqual([]);
+    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    unmount();
+
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
+    const emptyPage = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
+    dialog = screen.getByRole('dialog', { name: 'Prüfprofil ‚Standard‘ löschen?' });
+    expect(dialog).toHaveTextContent('Das Prüfprofil wird endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.');
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    emptyPage.unmount();
+  });
+
+  it('öffnet den Dialog während ausstehender Zähler mit dem sicheren Fallback, ohne die Aktion zu deaktivieren', async () => {
+    dialogMocks();
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    let finishTypes!: (value: { profile: { name: string }; qualityElementTypes: { name: string; version: number }[] }) => void;
+    vi.mocked(fetchQualityElementTypes).mockReturnValue(new Promise((resolve) => { finishTypes = resolve; }));
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
+    const user = userEvent.setup();
+    renderPage();
+    const trigger = await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' });
+    expect(trigger).toBeEnabled();
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Das Prüfprofil und seine Qualitätsmerkmale sowie Qualitätsmerkmaltypen werden endgültig entfernt.');
+    finishTypes({ profile: { name: 'Standard' }, qualityElementTypes: [] });
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+  });
+
+  it('löscht trotz Tabwechsel genau einmal', async () => {
+    dialogMocks();
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [{ name: 'Sauberkeit', version: 0 }] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: ['Sauberkeit'], categories: [] });
+    const listedProfiles = [{ name: 'Standard', version: 0 }, { name: 'Küche', version: 1 }];
+    vi.mocked(deleteProfile).mockImplementation(async () => {
+      const index = listedProfiles.findIndex(({ name }) => name === 'Standard');
+      if (index >= 0) listedProfiles.splice(index, 1);
+    });
+    const user = userEvent.setup();
+    const router = createMemoryRouter([
+      { path: '/my-clients/:client/profiles/:profile', element: <ProfileDetailPage /> },
+      { path: '/my-clients/:client/profiles', element: <Profiles deps={{ client: 'Ähre & Co', canonicalClient: 'Ähre & Co', membership: 'manager',
+        load: vi.fn().mockImplementation(async () => ({ client: { name: 'Ähre & Co' }, profiles: [...listedProfiles] })), clearMarker: vi.fn() }} /> },
+    ], { initialEntries: ['/my-clients/%C3%84hre%20%26%20Co/profiles/Standard'] });
+    renderWithI18n(<RouterProvider router={router} />);
+    const trigger = await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' });
+    await user.click(screen.getByRole('tab', { name: 'Qualitätsmerkmale (0)' }));
+    await user.click(trigger);
+    await user.dblClick(screen.getByRole('button', { name: 'Prüfprofil löschen' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/my-clients/%C3%84hre%20%26%20Co/profiles'));
+    expect(deleteProfile).toHaveBeenCalledOnce();
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(router.state.location.state).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Prüfprofile' })).toHaveFocus();
+    expect(await screen.findByText('1 Prüfprofil')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Küche' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Standard' })).not.toBeInTheDocument();
+  });
+
+  it('404 im Dialog bleibt offen und lädt beim Schließen neu', async () => {
+    dialogMocks();
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
+    vi.mocked(deleteProfile).mockRejectedValue(new ApiError(404, 'PROFILE_NOT_FOUND'));
+    const reload = vi.fn();
+    const user = userEvent.setup();
+    const deps: ProfileDetailDeps = { client: 'Ähre & Co', canonicalClient: 'Ähre & Co', membership: 'manager', profile: 'Standard',
+      load: fetchQualityElementTypes as ProfileDetailDeps['load'], create: createQualityElementType as ProfileDetailDeps['create'],
+      remove: async () => undefined, loadProfile: fetchProfile as ProfileDetailDeps['loadProfile'],
+      loadMatrix: fetchQualityElements as ProfileDetailDeps['loadMatrix'], loadRequiredRatings: fetchRequiredRatings as ProfileDetailDeps['loadRequiredRatings'],
+      deleteProfile: deleteProfile as ProfileDetailDeps['deleteProfile'], onDeleted: vi.fn(), onDeleteGone: reload,
+      setElement: async () => undefined, removeElement: async () => undefined, onGone: vi.fn() };
+    const router = createMemoryRouter([{ path: '*', element: <ProfileDetail deps={deps} /> }], { initialEntries: ['/my-clients/Ähre%20%26%20Co/profiles/Standard'] });
+    renderWithI18n(<RouterProvider router={router} />);
+    await user.click(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Prüfprofil löschen' }));
+    expect(await within(dialog).findByText('Dieses Prüfprofil existiert nicht mehr.')).toBeInTheDocument();
+    expect(dialog).toHaveAttribute('open');
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+  });
+
+  it('503 hält den Dialog offen und fokussiert die Hauptaktion', async () => {
+    dialogMocks();
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
+    vi.mocked(deleteProfile).mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE'));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Prüfprofil löschen' }));
+    const action = within(dialog).getByRole('button', { name: 'Prüfprofil löschen' });
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut.');
+    await waitFor(() => expect(action).toHaveFocus());
+    expect(dialog).toHaveAttribute('open');
   });
 });

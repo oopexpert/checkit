@@ -43,6 +43,12 @@ public class CheckProfileController {
                 .result(json.write(profiles.rename(client, context.pathParam("profile"), request.name(), request.version())));
     }
 
+    public void delete(Context context) {
+        ClientRef client = contexts.forManager(context.pathParam("client"));
+        profiles.delete(client, context.pathParam("profile"));
+        context.status(204).result("");
+    }
+
     public void create(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         CreateCheckProfileRequest request = json.read(context, CreateCheckProfileRequest.class);

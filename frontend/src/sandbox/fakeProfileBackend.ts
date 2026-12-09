@@ -6,7 +6,7 @@ import type { RequiredRatings } from '../api/requiredRatings';
 
 export class FakeProfileBackend {
   private profiles: ProfileSummary[] = [];
-  private failure?: { list?: number; create?: number; get?: number; rename?: number };
+  private failure?: { list?: number; create?: number; get?: number; rename?: number; delete?: number };
   private duplicateOnCreate = false;
   private duplicateOnRename = false;
   private staleOnRename = false;
@@ -25,7 +25,7 @@ export class FakeProfileBackend {
   delayMs = 0;
 
   replace(names: string[]): void { this.profiles = names.map((name, version) => ({ name, version })); }
-  setFailures(failure: { list?: number; create?: number; get?: number; rename?: number }): void { this.failure = { ...failure }; }
+  setFailures(failure: { list?: number; create?: number; get?: number; rename?: number; delete?: number }): void { this.failure = { ...failure }; }
   setDuplicateOnCreate(value: boolean): void { this.duplicateOnCreate = value; }
   setDuplicateOnRename(value: boolean): void { this.duplicateOnRename = value; }
   changeBetweenRenameRequests(): void { this.staleOnRename = true; }
@@ -98,6 +98,17 @@ export class FakeProfileBackend {
     const updated = { name, version: latest.version + (latest.name === name ? 0 : 1) };
     this.profiles[index] = updated;
     return { ...updated };
+  }
+
+  async delete(_client: string, profile: string): Promise<void> {
+    await this.wait();
+    if (this.failure?.delete === 404) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    if (this.failure?.delete) throw this.error(this.failure.delete);
+    const index = this.profiles.findIndex((item) => this.key(item.name) === this.key(profile));
+    if (index < 0) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    this.profiles = this.profiles.filter((_, current) => current !== index);
+    this.qualityTypes = [];
+    this.matrix = { profile: { name: profile }, qualityElementTypes: [], categories: [] };
   }
 
   async listQualityTypes(_client: string, profile: string) {

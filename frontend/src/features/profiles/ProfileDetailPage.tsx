@@ -4,9 +4,10 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { createQualityElementType, deleteQualityElementType, fetchQualityElementTypes } from '../../api/qualityElementTypes';
 import { createQualityElement, deleteQualityElement, fetchQualityElements, type QualityElementMatrix as MatrixData } from '../../api/qualityElements';
-import { fetchProfile, type ProfileSummary } from '../../api/profiles';
+import { deleteProfile, fetchProfile, type ProfileSummary } from '../../api/profiles';
 import { fetchRequiredRatings, type RequiredRatings } from '../../api/requiredRatings';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -23,6 +24,9 @@ export interface ProfileDetailDeps extends Omit<QualityElementTypesSectionDeps, 
   loadProfile(client: string, profile: string): Promise<ProfileSummary>;
   loadMatrix(client: string, profile: string): Promise<MatrixData>;
   loadRequiredRatings(client: string, profile: string): Promise<RequiredRatings>;
+  deleteProfile(client: string, profile: string): Promise<void>;
+  onDeleted(): void;
+  onDeleteGone(): void;
   setElement(client: string, profile: string, category: string, checkElementType: string, qualityElementType: string): Promise<unknown>;
   removeElement(client: string, profile: string, category: string, checkElementType: string, qualityElementType: string): Promise<void>;
   onGone(): void;
@@ -44,7 +48,9 @@ export function ProfileDetailPage() {
     load: fetchQualityElementTypes, create: createQualityElementType,
     remove: deleteQualityElementType,
     loadProfile: fetchProfile, loadMatrix, setElement: createQualityElement, removeElement: deleteQualityElement,
-    loadRequiredRatings: fetchRequiredRatings,
+    loadRequiredRatings: fetchRequiredRatings, deleteProfile,
+    onDeleted: () => navigate(listPath, { replace: true }),
+    onDeleteGone: () => window.location.reload(),
     onGone: gone, renamedType, clearRenameMarker }} />;
 }
 
@@ -117,6 +123,8 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
 
   const reload = () => setReloadKey((key) => key + 1);
   const selectedCount = matrix?.categories.reduce((count, category) => count + category.rows.reduce((sum, row) => sum + row.selected.length, 0), 0);
+  const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
+  const deletionDescription = deletionConsequences(types?.length, selectedCount, translate);
   const selectedTab = parseTab(location.search);
   const selectTab = (tab: ProfileTab) => navigate({ pathname: location.pathname, search: tab === 'quality-element-types' ? '' : `?tab=${tab}` });
   const onTabKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -196,6 +204,12 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
           } }} />
       </section>
     </>}
+    {detail && <DeleteEntityAction name={profileName}
+      labels={{ action: 'profiles.delete.action', accessible: 'profiles.delete.accessible', title: 'profiles.delete.title',
+        cancel: 'profiles.delete.cancel', confirm: 'profiles.delete.confirm', pending: 'profiles.delete.pending', notFound: 'profiles.delete.notFound' }}
+      description={deletionDescription}
+      remove={() => deps.deleteProfile(deps.canonicalClient || deps.client, deps.profile)}
+      onDeleted={deps.onDeleted} onGone={deps.onDeleteGone} />}
     {!detail && !failed && <p className="status-loading" role="status">{t('profiles.detail.loading')}</p>}
     <Link className="manager-back-link" to={listPath}>{t('profiles.detail.backToList')}</Link>
   </section>;
@@ -230,4 +244,16 @@ function parseTab(search: string): ProfileTab {
 
 function sortTypes(items: NonNullable<QualityElementTypesSectionDeps['types']>) {
   return [...items].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }));
+}
+
+function deletionConsequences(typeCount: number | undefined, elementCount: number | undefined,
+  t: (key: string, options?: Record<string, string | number>) => string): string {
+  if (typeCount === undefined || elementCount === undefined) return t('profiles.delete.descriptionUnknown');
+  if (typeCount === 0 && elementCount === 0) return t('profiles.delete.descriptionEmpty');
+  if (typeCount === 0) return t(elementCount === 1 ? 'profiles.delete.descriptionElementsOnly_one' : 'profiles.delete.descriptionElementsOnly_other', { count: elementCount });
+  if (elementCount === 0) return t(typeCount === 1 ? 'profiles.delete.descriptionTypesOnly_one' : 'profiles.delete.descriptionTypesOnly_other', { count: typeCount });
+  return t('profiles.delete.descriptionWithCount', {
+    elements: t(elementCount === 1 ? 'profiles.delete.elements_one' : 'profiles.delete.elements_other', { count: elementCount }),
+    types: t(typeCount === 1 ? 'profiles.delete.types_one' : 'profiles.delete.types_other', { count: typeCount }),
+  });
 }

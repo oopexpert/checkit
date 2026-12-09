@@ -25,6 +25,10 @@ public class FakeQualityElementTypeRepository extends QualityElementTypeReposito
     public void resetCalls() { calls.clear(); }
     public void reset() { types.clear(); calls.clear(); references.clear(); nextId = 1; actor = null; }
     public void references(long typeId, List<String> names) { references.put(typeId, List.copyOf(names)); }
+    public void deleteByProfile(long clientId, long profileId) {
+        Map<Long, List<QualityElementType>> clientTypes = types.get(clientId);
+        if (clientTypes != null) clientTypes.remove(profileId);
+    }
 
     @Override
     public List<QualityElementType> findAllByProfile(long clientId, long profileId) {

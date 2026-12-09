@@ -8,6 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.QualityElementTypeRepositoryPort;
+import de.oopexpert.checkit.QualityElementRepositoryPort;
+import de.oopexpert.checkit.domain.CategoryName;
+import de.oopexpert.checkit.domain.CheckElementTypeName;
+import de.oopexpert.checkit.domain.Importance;
 import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.ClientName;
@@ -23,19 +27,21 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** PostgreSQL belegt den UNIQUE-Race (23505) und Mandantenfilter der Profil-SQL; ein Fake kann beides nicht belegen. */
+/** PostgreSQL belegt Profil-Unique-Race, atomare Kaskade samt Mandantenfilter und FK-Sperre gegen parallele Inserts. */
 @Tag("integration")
 class CheckProfileRepositoryIT {
     private static TestDatabase database;
     private static com.zaxxer.hikari.HikariDataSource pool;
     private static CheckProfileRepositoryPort repository;
     private static QualityElementTypeRepositoryPort qualityElementTypes;
+    private static QualityElementRepositoryPort qualityElements;
 
     @BeforeAll
     static void startDatabase() {
@@ -44,11 +50,13 @@ class CheckProfileRepositoryIT {
         config.setJdbcUrl(database.jdbcUrl());
         config.setUsername(database.user());
         config.setPassword(database.password());
-        config.setMaximumPoolSize(6);
+        config.setMaximumPoolSize(8);
+        config.addDataSourceProperty("ApplicationName", "checkit-profile-delete-it");
         pool = new com.zaxxer.hikari.HikariDataSource(config);
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
         repository = new JdbcCheckProfileRepository(source());
         qualityElementTypes = new JdbcQualityElementTypeRepository(source());
+        qualityElements = new JdbcQualityElementRepository(source());
     }
 
     @AfterAll
@@ -225,6 +233,244 @@ class CheckProfileRepositoryIT {
                 qualityElementTypes.create(secondClient, firstProfile.id(), QualityElementTypeName.from("No Access"), "type_actor"));
         assertEquals("PROFILE_NOT_FOUND", foreignProfileCreate.code());
     }
+
+    @Test
+    void profileDeletionIsAtomicAndClientScoped() throws Exception {
+        ProfileFixture fixture = profileFixture("profile-delete-atomic", true);
+        String referenceTable = "it_profile_ref_" + UUID.randomUUID().toString().replace("-", "");
+        createTypeReferenceTable(referenceTable);
+        try {
+            insertTypeReference(referenceTable, fixture.typeId());
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> repository.deleteWithQualityData(fixture.clientId(), fixture.profileId()));
+            assertEquals("23001", ((SQLException) failure.getCause()).getSQLState());
+            assertTrue(profileExists(fixture.profileId()), "Profil bleibt nach Fehler der späteren Typ-Löschung erhalten");
+            assertEquals(1, countQualityTypes(fixture.profileId()), "Typen bleiben nach dem Fehlschlag erhalten");
+            assertEquals(1, countQualityElements(fixture.profileId()), "Qualitätsmerkmale bleiben nach dem Fehlschlag erhalten");
+        } finally {
+            dropTable(referenceTable);
+        }
+
+        assertThrows(NotFoundException.class, () -> lockProfileIndividually(fixture.foreignClientId(), fixture.profileId()));
+        assertEquals(0, deleteElementsIndividually(fixture.foreignClientId(), fixture.profileId()));
+        assertEquals(0, deleteTypesIndividually(fixture.foreignClientId(), fixture.profileId()));
+        assertThrows(NotFoundException.class, () -> deleteProfileIndividually(fixture.foreignClientId(), fixture.profileId()));
+        assertEquals(1, countQualityTypes(fixture.profileId()), "fremder Mandant kann Typ nicht löschen");
+        assertEquals(1, countQualityElements(fixture.profileId()), "fremder Mandant kann Qualitätsmerkmal nicht löschen");
+
+        var clients = new JdbcClientRepository(source());
+        assertEquals(2, clients.countContent(fixture.clientId()).profiles());
+        repository.deleteWithQualityData(fixture.clientId(), fixture.profileId());
+        assertEquals(1, clients.countContent(fixture.clientId()).profiles());
+        assertEquals(0, countQualityTypes(fixture.profileId()));
+        assertEquals(0, countQualityElements(fixture.profileId()));
+        assertTrue(profileExists(fixture.otherProfileId()), "anderes Profil bleibt erhalten");
+        assertEquals(1, countQualityTypes(fixture.otherProfileId()));
+        assertEquals(1, countQualityElements(fixture.otherProfileId()));
+        assertEquals(1, countCategories(fixture.clientId()), "Schema-Kategorien bleiben erhalten");
+        assertEquals(1, countAssignments(fixture.clientId()), "Zuordnungen bleiben erhalten");
+        assertEquals(1, countCheckElementTypes(fixture.clientId()), "Prüfmerkmaltypen bleiben erhalten");
+        assertEquals(1, countUnits(fixture.clientId()), "Prüfobjekte bleiben erhalten");
+    }
+
+    @Test
+    void profileDeletionWaitsForConcurrentQualityElementInsert() throws Exception {
+        ProfileFixture fixture = profileFixture("profile-delete-race", false);
+        CountDownLatch inserted = new CountDownLatch(1);
+        CountDownLatch commitInsert = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var insert = executor.submit(() -> insertQualityElementAndHold(fixture, inserted, commitInsert));
+            assertTrue(inserted.await(5, TimeUnit.SECONDS), "Insert hat seine FK-geschützte Zeile noch nicht angelegt");
+
+            var deletionStarted = new CountDownLatch(1);
+            var delete = executor.submit(() -> {
+                deletionStarted.countDown();
+                repository.deleteWithQualityData(fixture.clientId(), fixture.profileId());
+            });
+            assertTrue(deletionStarted.await(5, TimeUnit.SECONDS));
+            awaitDeleteLockWait();
+            assertTrue(!delete.isDone(), "Löschung muss bis zum Ende der Insert-Transaktion warten");
+            commitInsert.countDown();
+            insert.get(5, TimeUnit.SECONDS);
+            delete.get(5, TimeUnit.SECONDS);
+        } finally {
+            commitInsert.countDown();
+        }
+        assertEquals(0, countQualityTypes(fixture.profileId()));
+        assertEquals(0, countQualityElements(fixture.profileId()));
+        assertTrue(!profileExists(fixture.profileId()), "nach dem Wettlauf darf kein Teilzustand zurückbleiben");
+
+        var profile = repository.create(fixture.clientId(), CheckProfileName.from("Concurrent Type Profile"), "profile_actor");
+        CountDownLatch deletionReady = new CountDownLatch(1);
+        CountDownLatch createStarted = new CountDownLatch(1);
+        try (var executor = Executors.newSingleThreadExecutor(); var connection = pool.getConnection()) {
+            connection.setAutoCommit(false);
+            JdbcCheckProfileRepository.lockProfile(connection, fixture.clientId(), profile.id());
+            JdbcCheckProfileRepository.deleteQualityElements(connection, fixture.clientId(), profile.id());
+            JdbcCheckProfileRepository.deleteQualityElementTypes(connection, fixture.clientId(), profile.id());
+            JdbcCheckProfileRepository.deleteProfile(connection, fixture.clientId(), profile.id());
+            deletionReady.countDown();
+
+            var create = executor.submit(() -> {
+                createStarted.countDown();
+                try {
+                    qualityElementTypes.create(fixture.clientId(), profile.id(),
+                            QualityElementTypeName.from("Concurrent Type"), "race_actor");
+                    return null;
+                } catch (NotFoundException failure) {
+                    return failure;
+                }
+            });
+            assertTrue(deletionReady.await(5, TimeUnit.SECONDS));
+            assertTrue(createStarted.await(5, TimeUnit.SECONDS));
+            awaitQualityTypeInsertLockWait();
+            assertTrue(!create.isDone(), "Typ-Insert muss bis zum Commit der Profil-Löschung auf den Fremdschlüssel warten");
+            connection.commit();
+            NotFoundException failure = create.get(5, TimeUnit.SECONDS);
+            assertNotNull(failure);
+            assertEquals("PROFILE_NOT_FOUND", failure.code());
+        }
+        assertEquals(0, countQualityTypes(profile.id()), "nach der Profil-Löschung darf kein verwaister Typ existieren");
+    }
+
+    private static ProfileFixture profileFixture(String prefix, boolean withQualityElement) {
+        String unique = prefix + "-" + UUID.randomUUID();
+        long client = createClient(unique);
+        long foreignClient = createClient(unique + "-foreign");
+        var profile = repository.create(client, CheckProfileName.from("Delete Profile"), "profile_actor");
+        var otherProfile = repository.create(client, CheckProfileName.from("Other Profile"), "profile_actor");
+        var category = new JdbcCategoryRepository(source()).create(client, CategoryName.from("Sanitär"), "profile_actor");
+        var checkType = new JdbcCheckElementTypeRepository(source()).create(client, CheckElementTypeName.from("Sauberkeit"), "m²", "profile_actor");
+        var assignment = new JdbcCategoryTypeRepository(source()).create(client, category.id(), checkType,
+                Importance.rehydrate(3), "profile_actor");
+        new JdbcUnitUnderTestRepository(source()).create(client, category.id(),
+                de.oopexpert.checkit.domain.UnitUnderTestName.from("WC"), "profile_actor");
+        var type = qualityElementTypes.create(client, profile.id(), QualityElementTypeName.from("Sichtbar sauber"), "profile_actor");
+        if (withQualityElement) {
+            qualityElements.create(client, profile.id(), QualityElementTypeName.from("Sichtbar sauber"),
+                    "Sanitär", "Sauberkeit", "profile_actor");
+        }
+        qualityElementTypes.create(client, otherProfile.id(), QualityElementTypeName.from("Other Type"), "profile_actor");
+        qualityElements.create(client, otherProfile.id(), QualityElementTypeName.from("Other Type"),
+                "Sanitär", "Sauberkeit", "profile_actor");
+        return new ProfileFixture(client, foreignClient, profile.id(), otherProfile.id(), type.id(), assignment.id());
+    }
+
+    private static int deleteElementsIndividually(long clientId, long profileId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            return JdbcCheckProfileRepository.deleteQualityElements(connection, clientId, profileId);
+        }
+    }
+
+    private static void lockProfileIndividually(long clientId, long profileId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            JdbcCheckProfileRepository.lockProfile(connection, clientId, profileId);
+        }
+    }
+
+    private static int deleteTypesIndividually(long clientId, long profileId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            return JdbcCheckProfileRepository.deleteQualityElementTypes(connection, clientId, profileId);
+        }
+    }
+
+    private static void deleteProfileIndividually(long clientId, long profileId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            JdbcCheckProfileRepository.deleteProfile(connection, clientId, profileId);
+        }
+    }
+
+    private static void insertQualityElementAndHold(ProfileFixture fixture, CountDownLatch inserted, CountDownLatch release) {
+        try (var connection = pool.getConnection()) {
+            connection.setAutoCommit(false);
+            try (var statement = connection.prepareStatement("INSERT INTO quality_element(check_schema_id,check_profile_id,"
+                    + "quality_element_type_id,categorized_check_element_type_id,created_by) VALUES(?,?,?,?,?)")) {
+                statement.setLong(1, schemaId(fixture.profileId()));
+                statement.setLong(2, fixture.profileId());
+                statement.setLong(3, fixture.typeId());
+                statement.setLong(4, fixture.assignmentId());
+                statement.setString(5, "race_actor");
+                statement.executeUpdate();
+            }
+            inserted.countDown();
+            if (!release.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Insert-Transaktion wurde nicht freigegeben");
+            connection.commit();
+        } catch (Exception failure) {
+            throw new IllegalStateException("Paralleler Qualitätsmerkmal-Insert fehlgeschlagen", failure);
+        } finally {
+            release.countDown();
+        }
+    }
+
+    private static void awaitDeleteLockWait() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' "
+                            + "AND query LIKE 'SELECT p.id FROM check_profile p JOIN check_schema s%'")) {
+                try (var row = statement.executeQuery()) {
+                    row.next();
+                    if (row.getInt(1) > 0) return;
+                }
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("Löschtransaktion erreichte innerhalb des Zeitlimits keine Profil-Zeilensperre");
+    }
+
+    private static void awaitQualityTypeInsertLockWait() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' "
+                            + "AND query LIKE 'INSERT INTO quality_element_type%'")) {
+                try (var row = statement.executeQuery()) {
+                    row.next();
+                    if (row.getInt(1) > 0) return;
+                }
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("Typ-Insert erreichte innerhalb des Zeitlimits keinen Profil-Fremdschlüssel-Lock");
+    }
+
+    private static void createTypeReferenceTable(String table) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE " + table + " (type_id bigint NOT NULL REFERENCES quality_element_type(id) ON DELETE RESTRICT)");
+        }
+    }
+
+    private static void insertTypeReference(String table, long typeId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement("INSERT INTO " + table + " (type_id) VALUES (?)")) {
+            statement.setLong(1, typeId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static int countQualityTypes(long profileId) throws SQLException { return count("quality_element_type", "check_profile_id", profileId); }
+    private static int countQualityElements(long profileId) throws SQLException { return count("quality_element", "check_profile_id", profileId); }
+    private static int count(String table, String column, long value) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT count(*) FROM " + table + " WHERE " + column + "=?")) {
+            statement.setLong(1, value);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+    private static boolean profileExists(long id) throws SQLException { return count("check_profile", "id", id) > 0; }
+    private static int countCategories(long clientId) throws SQLException { return countByClient("category", clientId); }
+    private static int countCheckElementTypes(long clientId) throws SQLException { return countByClient("check_element_type", clientId); }
+    private static int countAssignments(long clientId) throws SQLException { return countByClient("categorized_check_element_type", clientId); }
+    private static int countUnits(long clientId) throws SQLException { return countByClient("unit_under_test", clientId); }
+    private static int countByClient(String table, long clientId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT count(*) FROM " + table + " t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?")) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+
+    private record ProfileFixture(long clientId, long foreignClientId, long profileId, long otherProfileId,
+            long typeId, long assignmentId) { }
 
     private static void tryCreateQualityType(long clientId, long profileId, String name, CountDownLatch start,
             AtomicInteger created, AtomicInteger conflicts, AtomicInteger unexpected) {
