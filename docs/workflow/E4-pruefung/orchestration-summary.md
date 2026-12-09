@@ -9,4 +9,6 @@
 
 Einschränkung: Der Entwurf stammt vom Orchestrator, nicht vom Architekten; die Prüfung durch `@architect` steht aus (kleine Einzelaufträge, siehe Abschnitt 10 des Entwurfs).
 
-Offen: Fragen 1 bis 9 im Entwurf (Abschnitt 9), F-E4-10 bis 12 (vor Teil 2).
+Fragen 1 bis 9 des Entwurfs vom Auftraggeber beantwortet (V-E4-1 bis 9 in entscheidungen.md, Entwurf angepasst: keine Bemerkung, keine Versionsuebersicht in Teil 1, US-4.3 entfaellt).
+
+Offen: Pruefung des Entwurfs durch @architect (kleine Auftraege), Bestaetigung US-4.4, Profil loeschen mit Versionen (Annahme), danach Stories (PO); F-E4-10 bis 12 (vor Teil 2).

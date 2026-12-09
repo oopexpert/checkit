@@ -1,6 +1,22 @@
 # E4 Teil 1: Entwurf Versionierung durch Freigabe des Prüfprofils
 
-Stand: 2026-12-09. Verfasser: Orchestrator (zwei Architekten-Aufträge sind ohne Ergebnis abgebrochen, siehe `orchestration-summary.md` E4). **Entwurf zur Prüfung durch den Architekten und zur Klärung der Fragen in Abschnitt 8; noch keine Entscheidung des Auftraggebers.** Grundlage: Vorgaben in `../00-masterplan/roadmap.md` (Absatz „Versionierung durch Freigabe des Prüfprofils“), [entscheidungen.md](entscheidungen.md) (F-E4-9, Reihenfolge), Migrationen V4 bis V14 und `../E3-pruefprofile/design.md` (am Code und an den Migrationsdateien gelesen, nicht am Laufzeitverhalten geprüft).
+Stand: 2026-12-09. Verfasser: Orchestrator (zwei Architekten-Aufträge sind ohne Ergebnis abgebrochen, siehe `orchestration-summary.md` E4). **Entwurf zur Prüfung durch den Architekten; die Fragen aus Abschnitt 9 sind am 2026-12-09 beantwortet, die Entscheidungen stehen in „Entscheidungen des Auftraggebers“ direkt unter diesem Absatz und gehen im Zweifel dem übrigen Text vor.** Grundlage: Vorgaben in `../00-masterplan/roadmap.md` (Absatz „Versionierung durch Freigabe des Prüfprofils“), [entscheidungen.md](entscheidungen.md) (F-E4-9, Reihenfolge), Migrationen V4 bis V14 und `../E3-pruefprofile/design.md` (am Code und an den Migrationsdateien gelesen, nicht am Laufzeitverhalten geprüft).
+
+## Entscheidungen des Auftraggebers (2026-12-09, Antworten auf die Fragen 1 bis 9)
+
+| Nr. | Antwort des Auftraggebers | Festlegung für den Entwurf |
+|---|---|---|
+| 1 | „Mandant ja, als Admin.“ | Der **Administrator darf einen Mandanten löschen, auch wenn Versionen bestehen**; die Versionen werden mit dem Mandanten gelöscht (neuer Schritt in `deleteWithSchema`; Versionen allein machen den Mandanten nicht „nicht leer“). Zum Profil gab es keine Antwort: **Annahme des Orchestrators:** Ein Prüfprofil darf gelöscht werden; seine Versionen werden mitgelöscht, solange keine Prüfung darauf existiert (in Teil 1 gibt es keine; die Regel mit Prüfungen wird vor Teil 2 geklärt). |
+| 2 | ja | Jeder Manager des Mandanten darf freigeben. |
+| 3 | „weiss nicht, was du meinst“ | **Entscheidung des Orchestrators:** Ja/Nein „geändert“, getrennt nach Prüfschema und Prüfprofil. Eine Liste der Unterschiede (was genau wurde geändert) wird nicht gebaut. |
+| 4 | nein | **Keine Bemerkung** zur Freigabe (Spalte `note`, Dialogfeld und API-Feld entfallen). |
+| 5 | „wir sind noch im POC, keine aktive Anwendung, es existieren noch keine Daten“ | Keine Datenmigration und keine Rücksicht auf vorhandene Daten; Profile beginnen ohne Version. |
+| 6 | ja, nur ersetzen | Keine Sperre oder Rücknahme einer Version; Korrektur durch neue Version. |
+| 7 | nein, nicht umsetzen | Kein Zurücksetzen des Entwurfs auf eine Version (auch nicht als Backlog-Story geplant). |
+| 8 | „Naja. Wenn eine Prüfung auf einem alten Profil basiert, ja.“ | **Alte Versionen sind nur relevant, wo eine Prüfung darauf basiert** (Teil 2). In Teil 1 **entfällt die Versionsübersicht** (US-4.3); die Oberfläche zeigt nur die aktuelle Version. US-4.4 bleibt, aber nur für die **aktuelle** Version (Beleg, dass die Version vollständig ist und sich nach Entwurfsänderung nicht ändert); das Ansehen älterer Versionen kommt mit Teil 2 aus der Prüfung heraus. **Zu bestätigen**, ob US-4.4 in Teil 1 bleiben soll. |
+| 9 | „weiss nicht, was du meinst“ | **Entscheidung des Orchestrators:** Die Kopie nutzt `max_value` wie der Entwurf; die Umbenennung „Maximalwert“ zu „Standardmenge“ (F-E4-10) erfolgt später für Entwurf und Kopie gemeinsam per Migration. Die Frage blockiert nicht mehr. |
+
+Folgen: Fragenliste in Abschnitt 9 ist erledigt (nur noch zur Nachvollziehbarkeit); Abschnitt 7: US-4.3 entfällt, US-4.5 wird „Mandant (und Profil) löschen mit Versionen“.
 
 ## 0. Ausgangslage und Begriffe
 
@@ -51,7 +67,6 @@ CREATE TABLE profile_release (
   id ..., check_schema_id bigint NOT NULL, schema_release_id bigint NOT NULL,
   origin_profile_id bigint NOT NULL,           -- Entwurfsprofil, OHNE FK (Version überlebt das Löschen des Profils, siehe Abschnitt 5 und Frage 1)
   release_number integer NOT NULL, name varchar(100) NOT NULL, content_digest char(64) NOT NULL,
-  note varchar(200) NULL,                      -- nur wenn Frage 4 bejaht wird
   released_at timestamptz NOT NULL DEFAULT now(), released_by varchar(30) NOT NULL,
   CONSTRAINT uq_profile_release_number UNIQUE (origin_profile_id, release_number),
   CONSTRAINT fk_profile_release_schema FOREIGN KEY (schema_release_id, check_schema_id) REFERENCES schema_release (id, check_schema_id) ON DELETE RESTRICT);
@@ -107,8 +122,8 @@ Wurzel `/api/clients/{client}/profiles/{profile}`:
 | Route | Methode | Antwort |
 |---|---|---|
 | `/release` | GET 200 | `{currentRelease: {releaseNumber, releasedAt, releasedBy}\|null, schemaChanged, profileChanged, changeToken}` (`changeToken` nur wenn es etwas freizugeben gibt) |
-| `/releases` | POST 201 | Body `{changeToken, note?}` -> `{releaseNumber, releasedAt, releasedBy}`; 409 `NOTHING_TO_RELEASE`, `DRAFT_CHANGED`, `RELEASE_CONFLICT`; 422 `CHANGE_TOKEN_REQUIRED` (Feldfehler `changeToken`); `Location` auf die Version |
-| `/releases` | GET 200 | Liste `[ {releaseNumber, releasedAt, releasedBy, note?, counts:{unitsUnderTest, qualityElementTypes, qualityElements}} ]` absteigend |
+| `/releases` | POST 201 | Body `{changeToken}` -> `{releaseNumber, releasedAt, releasedBy}`; 409 `NOTHING_TO_RELEASE`, `DRAFT_CHANGED`, `RELEASE_CONFLICT`; 422 `CHANGE_TOKEN_REQUIRED` (Feldfehler `changeToken`); `Location` auf die Version |
+| `/releases` | GET 200 | Liste `[ {releaseNumber, releasedAt, releasedBy, counts:{unitsUnderTest, qualityElementTypes, qualityElements}} ]` absteigend (**entfällt in Teil 1**, siehe Entscheidung 8; kommt mit Teil 2) |
 | `/releases/{releaseNumber}` | GET 200 | Kopfdaten der Version (404 `RELEASE_NOT_FOUND`) |
 | `/releases/{releaseNumber}/required-ratings` | GET 200 | gleiche Form wie die Vorschau des Entwurfs (E7 aus E3), berechnet aus den eingefrorenen Tabellen |
 
@@ -127,8 +142,8 @@ Die Profilliste (`GET /profiles`) bekommt je Profil `currentReleaseNumber` (`nul
 Detailseite des Prüfprofils (`/my-clients/:client/profiles/:profile`), neuer Abschnitt **„Freigabe“** oberhalb der Qualitätsmerkmaltypen (`h2`):
 
 - Status in Worten (nicht nur Farbe): „Noch nicht freigegeben“ / „Aktuell freigegeben: Version 3 (am 09.12.2026, von anna)“ / zusätzlich „Seit Version 3 geändert: Prüfschema, Prüfprofil“ bzw. „Keine Änderungen seit Version 3“.
-- Aktion **„Prüfprofil freigeben“** (Schaltfläche nur, wenn es etwas freizugeben gibt; sonst Hinweistext statt deaktivierter Schaltfläche, wegen Fokusverlust deaktivierter Elemente im Browser) öffnet einen Dialog mit Rückfrage: „Der aktuelle Stand des Prüfschemas und dieses Prüfprofils wird als Version n festgehalten. Neue Prüfungen entstehen auf dieser Version, bestehende Prüfungen bleiben auf ihrer Version.“ Optional ein Feld „Bemerkung“ (Frage 4). Bestätigen/Abbrechen nach den UI-Standards (Fokus, Esc, kein Verlust ohne Bestätigung); Ergebnis per `Announcer`.
-- Link **„Versionen“** (`.../profiles/:profile/releases`): Liste mit Nummer, Datum, Freigeber, Umfangszahlen; je Version „Notwendige Bewertungen ansehen“ (nur lesen, gleiche Komponente wie die Vorschau, Quelle eingefroren).
+- Aktion **„Prüfprofil freigeben“** (Schaltfläche nur, wenn es etwas freizugeben gibt; sonst Hinweistext statt deaktivierter Schaltfläche, wegen Fokusverlust deaktivierter Elemente im Browser) öffnet einen Dialog mit Rückfrage: „Der aktuelle Stand des Prüfschemas und dieses Prüfprofils wird als Version n festgehalten. Neue Prüfungen entstehen auf dieser Version, bestehende Prüfungen bleiben auf ihrer Version.“ Ein Feld „Bemerkung“ gibt es nicht (Entscheidung 4). Bestätigen/Abbrechen nach den UI-Standards (Fokus, Esc, kein Verlust ohne Bestätigung); Ergebnis per `Announcer`.
+- Link **„Notwendige Bewertungen der Version ansehen“** (US-4.4, nur die **aktuelle** Version, nur lesen, gleiche Komponente wie die Vorschau, Quelle eingefroren). Eine Versionsübersicht gibt es in Teil 1 nicht (Entscheidung 8).
 - Profilliste: Spalte/Hinweis „Version n“ bzw. „nicht freigegeben“.
 - i18n-Schlüssel (Ideen, je Bereich ein Top-Level-Block `releases.*`): `releases.status.notReleased`, `releases.status.current`, `releases.status.changed.schema/profile`, `releases.status.unchanged`, `releases.action.release`, `releases.dialog.*`, `releases.list.*`, `releases.errors.DRAFT_CHANGED/RELEASE_CONFLICT/NOTHING_TO_RELEASE`. Fehlercodes im Frontend exakt wie im Backend (E1-Lehre).
 
@@ -140,9 +155,9 @@ Nummerierung `US-4.n` (Teil 2, Prüfung, danach). Tests je Story nach Ebene; **T
 |---|---|---|---|---|---|---|---|
 | US-4.1 | **Prüfprofil erstmals freigeben:** V15/V16, `Release`-Kopie des Entwurfs, Nummer 1, `POST /releases`, `GET /release`, Abschnitt „Freigabe“ mit Dialog, Profilliste mit „Version n“ | gross (B1 Persistenz/Domäne, B2 Dienst/HTTP, F Frontend) | – (Frage 9 und 5 vorher entschieden) | `ContentDigest`/Wertobjekte, Dienst mit Rekorder („Recht vor Suche“, Digest vor Insert) | Rechtematrix, Fehlerform, Antwort ohne Ids, Routenzeilen | **neue Klasse `ProfileReleaseRepositoryIT`, 3 Methoden:** (1) Kopie = Entwurf und Unveränderlichkeit (Entwurf ändern, Version gleich); (2) Mandantenfilter in Lesen und Schreiben mit fremdem Mandanten und aktueller Id; (3) zwei gleichzeitige Freigaben, genau eine gewinnt (neue SQL-Art: schreibende `REPEATABLE READ`-Transaktion) | Abschnitt „Freigabe“: Happy Path, Fehlerpfad `DRAFT_CHANGED` |
 | US-4.2 | **Änderungen erkennen, erneut freigeben:** `schemaChanged`/`profileChanged`, `NOTHING_TO_RELEASE`, `changeToken`, Version 2, Wiederverwendung des Schema-Stands bei zweitem Profil | mittel (B+F) | 4.1 | Empfindlichkeit je Feld, Reihenfolge-Unabhängigkeit | Fehlercodes 409 | **1 Methode** in derselben Klasse: Schema-Stand wird bei gleichem Digest wiederverwendet (Zeilenzahl `schema_release` bleibt 1) | Abschnitt: ändern, „Änderungen seit Version 1“, Version 2 |
-| US-4.3 | **Versionsübersicht** je Profil | klein (B+F, ein Auftrag) | 4.1 | Dienst | Slice GET Liste | – | im Abschnitt von 4.2 |
-| US-4.4 | **Version ansehen:** notwendige Bewertungen aus dem eingefrorenen Stand, `RequiredRatings.compute` unverändert, neue Quelle | mittel bis gross (B1, B2, F) | 4.1 | Berechnung auf Fake-Quelle | Slice (Form der Antwort) | **1 Methode** `ReleaseRequiredRatingSourceIT` bzw. in 4.1-Klasse: Quelle aus eingefrorenen Tabellen liefert dieselbe Liste wie die Entwurfsquelle zum Freigabezeitpunkt und bleibt nach Entwurfsänderung gleich | Abschnitt: Entwurf ändern, Vorschau Entwurf 7, Version zeigt weiter 5 |
-| US-4.5 | **Profil und Mandant löschen mit Versionen** (nach Frage 1) | mittel | 4.1, Entscheidung | Dienst, Mapper | Slice | **je betroffener Anweisung ein Beleg** (Kaskade, E2-Lehre 2): Methoden in `ProfileReleaseRepositoryIT`/`CheckProfileRepositoryIT`/`ClientRepositoryIT` erweitern, keine neue Klasse | Erweiterung „Aufräumen und Mandant löschen“ |
+| US-4.3 | ~~Versionsübersicht je Profil~~ **entfällt in Teil 1** (Entscheidung 8; kommt mit Teil 2 aus der Prüfung heraus) | – | – | – | – | – | – |
+| US-4.4 | **Aktuelle Version ansehen** (zu bestätigen): notwendige Bewertungen aus dem eingefrorenen Stand, `RequiredRatings.compute` unverändert, neue Quelle | mittel bis gross (B1, B2, F) | 4.1 | Berechnung auf Fake-Quelle | Slice (Form der Antwort) | **1 Methode** `ReleaseRequiredRatingSourceIT` bzw. in 4.1-Klasse: Quelle aus eingefrorenen Tabellen liefert dieselbe Liste wie die Entwurfsquelle zum Freigabezeitpunkt und bleibt nach Entwurfsänderung gleich | Abschnitt: Entwurf ändern, Vorschau Entwurf 7, Version zeigt weiter 5 |
+| US-4.5 | **Mandant (Administrator) und Profil löschen mit Versionen** (Entscheidung 1; Mandant: Versionen werden mitgelöscht, Versionen allein blockieren nicht) | mittel | 4.1 | Dienst, Mapper | Slice | **je betroffener Anweisung ein Beleg** (Kaskade, E2-Lehre 2): Methoden in `ProfileReleaseRepositoryIT`/`CheckProfileRepositoryIT`/`ClientRepositoryIT` erweitern, keine neue Klasse | Erweiterung „Aufräumen und Mandant löschen“ |
 | US-4.6 | **Rauchtest und Demo-Anleitung für Teil 1** | gross (nicht klein, mindestens vier Gesamtläufe) | 4.1 bis 4.5 | – | – | – | Gesamtlauf, README |
 
 Reihenfolge und Parallelität: 4.1 B1, 4.1 B2, danach 4.1 F und 4.2 B (kein gemeinsamer Frontend-Pfad, aber beide ändern `ProfileReleaseService`; also nacheinander, nicht parallel), 4.3, 4.4, 4.5, 4.6. **Review** (unabhängig, nur lesend, eine Runde) für **US-4.1** (neue SQL-Art: schreibende Snapshot-Transaktion, Unveränderlichkeit, Mandantenfilter) und **US-4.4** schlank; 4.2, 4.3, 4.5, 4.6 nein. **Konfliktstellen** (nie parallel ändern): Migrationsliste und `MigrationRulesTest`, `HttpServer`/`registerProfileRoutes`, `RouteInventoryTest`, `ExceptionMapper`, `router.tsx`, `de.json`, `sandbox/registry.tsx`, `smoke.mjs`, `docs/stories/INDEX.md`.
