@@ -26,6 +26,7 @@ import de.oopexpert.checkit.domain.VersionConflictException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -55,10 +56,11 @@ class CheckElementServiceTest {
 
     @Test
     void validatesTypeAndMaximumTogetherBeforeAnyLookup() {
-        ValidationException error = assertThrows(ValidationException.class, () -> service.create(CLIENT, "WC", " ", 2.5));
+        ValidationException error = assertThrows(ValidationException.class,
+                () -> service.create(CLIENT, "WC", " ", new BigDecimal("0.0000001")));
         assertEquals(List.of("checkElementType:CHECK_ELEMENT_TYPE_REQUIRED", "maxValue:MAX_VALUE_OUT_OF_RANGE"),
                 error.fieldErrors().stream().map(field -> field.field() + ":" + field.code()).toList());
-        assertEquals(java.util.Map.of("min", 1, "max", 1_000_000), error.fieldErrors().get(1).params());
+        assertEquals(java.util.Map.of("min", 0, "max", 1_000_000, "maxDecimals", 6), error.fieldErrors().get(1).params());
         assertTrue(operations.isEmpty());
 
         ValidationException missingMax = assertThrows(ValidationException.class,
@@ -85,7 +87,7 @@ class CheckElementServiceTest {
                 () -> service.create(CLIENT, "WC", "Sauberkeit", 12));
         assertEquals("CHECK_ELEMENT_ALREADY_EXISTS", duplicate.code());
         assertEquals("CHECK_ELEMENT_ALREADY_PRESENT", duplicate.fieldErrors().getFirst().code());
-        assertEquals(8, elements.values.getFirst().maxValue().value());
+        assertEquals(new BigDecimal("8"), elements.values.getFirst().maxValue().value());
         assertEquals(List.of("unit:1:wc", "assignment:1:10:sauberkeit", "element:1:3:sauberkeit"), operations);
     }
 
@@ -104,15 +106,15 @@ class CheckElementServiceTest {
 
     @Test
     void changesAndClearsValueButNoOpDoesNotCheckVersionOrWrite() {
-        elements.values.add(element(1, "Sauberkeit", "Stück", 5, 7));
-        CheckElementService.CheckElementView unchanged = service.changeMaxValue(CLIENT, "WC", "Sauberkeit", 5, 0);
+        elements.values.add(element(1, "Sauberkeit", "Stück", new BigDecimal("5.00"), 7));
+        CheckElementService.CheckElementView unchanged = service.changeMaxValue(CLIENT, "WC", "Sauberkeit", new BigDecimal("5.0"), 0);
         assertEquals(7, unchanged.version());
         assertEquals(List.of("unit:1:wc", "element:1:3:sauberkeit"), operations);
 
         operations.clear();
         assertThrows(VersionConflictException.class,
                 () -> service.changeMaxValue(CLIENT, "WC", "Sauberkeit", 6, 6));
-        assertEquals(5, elements.values.getFirst().maxValue().value());
+        assertEquals(new BigDecimal("5"), elements.values.getFirst().maxValue().value());
         CheckElementService.CheckElementView cleared = service.changeMaxValue(CLIENT, "WC", "Sauberkeit", null, 7);
         assertNull(cleared.maxValue());
         assertEquals(8, cleared.version());
@@ -135,7 +137,7 @@ class CheckElementServiceTest {
         return new CategoryTypeAssignment(id, CheckElementTypeName.from(name), unit, Importance.rehydrate(1), 0);
     }
 
-    private static CheckElement element(long id, String name, String unit, Integer max, long version) {
+    private static CheckElement element(long id, String name, String unit, Number max, long version) {
         return new CheckElement(id, CheckElementTypeName.from(name), unit, MaxValue.rehydrate(max), version);
     }
 

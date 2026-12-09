@@ -235,6 +235,36 @@ describe('Sandbox registry', () => {
     view.unmount();
   });
 
+  it('maps the exact maxValue range field error from the fake backend to the focused form field', async () => {
+    const entry = registry.find(({ id }) => id === 'unit-under-test-detail')!;
+    const scenario = entry.scenarios.find(({ id }) => id === 'decimal-range-error')!;
+    const backend = new FakeCategoryBackend();
+    const control = { backend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+      clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+    scenario.setup(control);
+    const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: ['/my-clients/Demo/units-under-test/WC'] });
+    const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+    const user = userEvent.setup();
+    const type = await view.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
+    await waitFor(() => expect(type).not.toBeDisabled());
+    await user.click(type);
+    await user.type(type, 'Sauberkeit');
+    await waitFor(() => expect(view.container.querySelector('[role=option]')?.textContent).toBe('Sauberkeit (Stück)'));
+    await user.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(type).toHaveValue('Sauberkeit (Stück)'));
+    const field = view.getByLabelText('Maximalwert (optional)');
+    await user.type(field, '12,5'); await user.click(view.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
+    expect(await view.findByText('Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.')).toBeInTheDocument();
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveValue('12,5');
+    expect(await runAxe(view.container)).toEqual([]);
+    await expect(backend.createCheckElement('Demo', 'WC', 'Sauberkeit', 0)).rejects.toMatchObject({
+      status: 422, code: 'VALIDATION_FAILED',
+      fieldErrors: [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } }],
+    });
+    view.unmount(); router.dispose();
+  });
+
   it('covers the category assignment removal dialogs and reference conflict notices with axe', async () => {
     const entry = registry.find(({ id }) => id === 'category-detail');
     expect(entry).toBeDefined();

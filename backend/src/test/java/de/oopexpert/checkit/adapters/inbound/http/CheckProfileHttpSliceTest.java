@@ -129,6 +129,8 @@ class CheckProfileHttpSliceTest {
         app.checkProfileRepository().create(1, "Standard", "manager");
         app.checkProfileRepository().create(1, "Küche", "manager");
         var manager = login("manager");
+        assertProblem(manager.put(base + "/Standard", "{\"name\":\"Standard Neu\",\"version\":NaN}"),
+                422, "VALIDATION_FAILED");
         var get = manager.get(base + "/Standard");
         assertEquals(200, get.statusCode(), get.body());
         assertEquals(Set.of("name", "version", "client"), fieldNames(json(get.body())));

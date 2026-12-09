@@ -32,6 +32,7 @@ class FlywayMigrationsIT {
     private static final String V11 = "11:check profile:true";
     private static final String V12 = "12:quality element type:true";
     private static final String V13 = "13:quality element:true";
+    private static final String V14 = "14:check element max value decimal:true";
 
     @Test
     void firstStartAppliesV1AndSecondStartAppliesNothing() throws SQLException {
@@ -39,12 +40,12 @@ class FlywayMigrationsIT {
         assertEquals(List.of(), publicTables(database));
 
         try (TestApplication first = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13), history(database));
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14), history(database));
             assertEquals(List.of("schema.origin=checkit"), metadata(database));
         }
 
         try (TestApplication second = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13), history(database), "Migrationen werden nicht erneut angewandt");
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14), history(database), "Migrationen werden nicht erneut angewandt");
             assertEquals(List.of("schema.origin=checkit"), metadata(database), "keine doppelte Zeile");
         }
         assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "authority_ref", "client", "check_schema",

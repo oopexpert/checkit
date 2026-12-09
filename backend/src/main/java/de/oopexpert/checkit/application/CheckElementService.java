@@ -96,6 +96,6 @@ public class CheckElementService {
         return new CheckElementView(element.typeName().value(), element.unit(), element.maxValue().value(), element.version());
     }
 
-    public record CheckElementView(String checkElementType, String unit, Integer maxValue, long version) { }
+    public record CheckElementView(String checkElementType, String unit, java.math.BigDecimal maxValue, long version) { }
     public record CheckElementsView(String unitName, String categoryName, List<CheckElementView> items) { }
 }

@@ -36,13 +36,15 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** PostgreSQL uniquely verifies FK errors, atomicity, client scoping, delete cascades, transaction rollback and row-lock races. */
+/** PostgreSQL verifies the integer-to-numeric migration, range constraint, exact decimal round trip, FK errors, atomicity, client scoping, and row-lock races. */
 @Tag("integration")
 class CheckElementRepositoryIT {
     private static TestDatabase database;
     private static com.zaxxer.hikari.HikariDataSource pool;
     private static CheckElementRepositoryPort repository;
     private static JdbcUnitUnderTestRepository units;
+    private static Fixture legacyValueFixture;
+    private static long legacyValueId;
 
     @BeforeAll
     static void startDatabase() {
@@ -53,6 +55,11 @@ class CheckElementRepositoryIT {
         config.setPassword(database.password());
         config.setMaximumPoolSize(6);
         pool = new com.zaxxer.hikari.HikariDataSource(config);
+        Flyway.configure().dataSource(pool).locations("classpath:db/migration").target("13").load().migrate();
+        legacyValueFixture = fixture("legacy-decimal-migration");
+        var legacyElement = new JdbcCheckElementRepository(source()).create(legacyValueFixture.client(),
+                legacyValueFixture.unit().id(), legacyValueFixture.assignment(), MaxValue.rehydrate(12), "legacy");
+        legacyValueId = legacyElement.id();
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
         repository = new JdbcCheckElementRepository(source());
         units = new JdbcUnitUnderTestRepository(source());
@@ -64,7 +71,12 @@ class CheckElementRepositoryIT {
     }
 
     @Test
-    void constraintsMapToDomainErrors() {
+    void constraintsMapToDomainErrors() throws SQLException {
+        var migrated = repository.findByTypeNameKey(legacyValueFixture.client(), legacyValueFixture.unit().id(),
+                legacyValueFixture.type().name().key()).orElseThrow();
+        assertEquals(new java.math.BigDecimal("12"), migrated.maxValue().value());
+        assertEquals(0, migrated.version());
+        assertEquals(new java.math.BigDecimal("12"), rowDecimal(legacyValueId));
         Fixture fixture = fixture("constraints");
         var created = repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), MaxValue.rehydrate(null), "creator");
         assertNull(created.maxValue().value());
@@ -75,8 +87,24 @@ class CheckElementRepositoryIT {
             ValidationException failure = assertThrows(ValidationException.class,
                     () -> repository.changeMaxValue(fixture.client(), created, MaxValue.rehydrate(invalid), "invalid", created.version()));
             assertEquals("VALIDATION_FAILED", failure.code());
-            assertEquals(new FieldError("maxValue", "MAX_VALUE_OUT_OF_RANGE", Map.of("min", 1, "max", 1_000_000)),
+            assertEquals(new FieldError("maxValue", "MAX_VALUE_OUT_OF_RANGE", Map.of("min", 0, "max", 1_000_000, "maxDecimals", 6)),
                     failure.fieldErrors().getFirst());
+        }
+        var fractional = repository.changeMaxValue(fixture.client(), created, MaxValue.rehydrate(new java.math.BigDecimal("12.125")),
+                "fractional", created.version());
+        assertEquals(new java.math.BigDecimal("12.125"), fractional.maxValue().value());
+        assertEquals(new java.math.BigDecimal("12.125"), rowDecimal(fractional.id()));
+        assertEquals(new java.math.BigDecimal("12.125"), repository.findByTypeNameKey(fixture.client(), fixture.unit().id(),
+                fixture.type().name().key()).orElseThrow().maxValue().value());
+        var minimum = repository.changeMaxValue(fixture.client(), fractional, MaxValue.rehydrate(new java.math.BigDecimal("0.000001")),
+                "minimum", fractional.version());
+        assertEquals(new java.math.BigDecimal("0.000001"), minimum.maxValue().value());
+        assertEquals(new java.math.BigDecimal("0.000001"), rowDecimal(minimum.id()));
+        var maximum = repository.changeMaxValue(fixture.client(), minimum, MaxValue.rehydrate(1_000_000), "maximum", minimum.version());
+        assertEquals(new java.math.BigDecimal("1000000"), maximum.maxValue().value());
+        assertEquals(new java.math.BigDecimal("1000000"), rowDecimal(maximum.id()));
+        for (String invalidSql : List.of("0", "-1", "1000000.000001")) {
+            assertEquals("23514", sqlState(() -> executeSql("UPDATE check_element SET max_value=" + invalidSql + " WHERE id=" + created.id())));
         }
     }
 
@@ -327,6 +355,17 @@ class CheckElementRepositoryIT {
                 return new RowState(row.getInt("max_value"), row.getLong("version"), row.getString("updated_by"));
             }
         }
+    }
+
+    private static java.math.BigDecimal rowDecimal(long elementId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement("SELECT max_value FROM check_element WHERE id=?")) {
+            statement.setLong(1, elementId);
+            try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getBigDecimal(1); }
+        }
+    }
+
+    private static void executeSql(String sql) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.createStatement()) { statement.executeUpdate(sql); }
     }
 
     private static void tryChange(long clientId, de.oopexpert.checkit.domain.CheckElement element, int value, String actor,

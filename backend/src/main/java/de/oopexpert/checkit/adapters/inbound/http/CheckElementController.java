@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import de.oopexpert.checkit.application.CheckElementService;
 import de.oopexpert.checkit.application.ClientContextResolver;
 import de.oopexpert.checkit.domain.FieldError;
@@ -39,7 +40,7 @@ public class CheckElementController {
         var client = contexts.forManager(context.pathParam("client"));
         CreateRequest request = json.read(context, CreateRequest.class);
         var created = checkElements.create(client, context.pathParam("unit"), request.checkElementType(),
-                JsonSupport.numberOrNaN(request.maxValue()));
+                request.maxValue() == null ? null : request.maxValue().value());
         String location = PATH.replace("{client}", encode(context.pathParam("client")))
                 .replace("{unit}", encode(context.pathParam("unit"))) + "/" + encode(created.checkElementType());
         context.status(201).header("Location", location)
@@ -53,7 +54,7 @@ public class CheckElementController {
             throw new ValidationException(List.of(new FieldError("maxValue", "MAX_VALUE_REQUIRED")));
         }
         var changed = checkElements.changeMaxValue(client, context.pathParam("unit"), context.pathParam("type"),
-                JsonSupport.numberOrNaN(request.maxValue()), request.version());
+                request.maxValue().value(), request.version());
         context.contentType("application/json; charset=utf-8").result(json.write(changed));
     }
 
@@ -67,6 +68,41 @@ public class CheckElementController {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    public record CreateRequest(String checkElementType, JsonNode maxValue) { }
-    public record ChangeMaxValueRequest(JsonNode maxValue, long version) { }
+    public static class CreateRequest implements BoundedJsonRequest {
+        private String checkElementType;
+        private MaxValueInput maxValue;
+        private boolean invalidMaxValueSeen;
+
+        public CreateRequest() { }
+        @JsonProperty("checkElementType") public String checkElementType() { return checkElementType; }
+        @JsonProperty("maxValue") public MaxValueInput maxValue() {
+            return invalidMaxValueSeen ? new MaxValueInput(Double.NaN) : maxValue;
+        }
+        @JsonProperty("checkElementType") public void setCheckElementType(String checkElementType) { this.checkElementType = checkElementType; }
+        @JsonSetter("maxValue") public void setMaxValue(MaxValueInput maxValue) {
+            invalidMaxValueSeen |= isInvalid(maxValue);
+            this.maxValue = maxValue;
+        }
+    }
+
+    public static class ChangeMaxValueRequest implements BoundedJsonRequest {
+        private MaxValueInput maxValue;
+        private long version;
+        private boolean invalidMaxValueSeen;
+
+        public ChangeMaxValueRequest() { }
+        @JsonProperty("maxValue") public MaxValueInput maxValue() {
+            return invalidMaxValueSeen ? new MaxValueInput(Double.NaN) : maxValue;
+        }
+        @JsonProperty("version") public long version() { return version; }
+        @JsonSetter("maxValue") public void setMaxValue(MaxValueInput maxValue) {
+            invalidMaxValueSeen |= isInvalid(maxValue);
+            this.maxValue = maxValue;
+        }
+        @JsonProperty("version") public void setVersion(long version) { this.version = version; }
+    }
+
+    private static boolean isInvalid(MaxValueInput input) {
+        return input != null && input.value() instanceof Double number && Double.isNaN(number);
+    }
 }

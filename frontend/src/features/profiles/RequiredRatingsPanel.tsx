@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import type { RequiredRatings } from '../../api/requiredRatings';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { formatQuantity } from '../../lib/quantity';
 
 export interface RequiredRatingsPanelDeps {
   data?: RequiredRatings;
@@ -38,7 +39,7 @@ export function RequiredRatingsPanel({ deps }: { deps: RequiredRatingsPanelDeps 
         <span>{rating.qualityElementType}</span>
         <span className="required-ratings__max-value">{rating.maxValue === null
           ? <><span aria-hidden="true">–</span><span className="visually-hidden">{t('requiredRatings.withoutMaxValue')}</span></>
-          : translate('requiredRatings.maxValue', { value: rating.maxValue })}</span>
+          : translate('requiredRatings.maxValue', { value: formatQuantity(rating.maxValue) })}</span>
       </li>)}</ul>
     </section>)}
     {data.groups.length === 0 && data.uncoveredUnitsUnderTest.length === 0 && <p role="status">{t('requiredRatings.noUnits')}</p>}

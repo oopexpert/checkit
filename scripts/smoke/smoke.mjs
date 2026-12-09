@@ -100,6 +100,7 @@ const categoryTypeDeleteRequests = []
 const unitUnderTestDeleteRequests = []
 const categoryDeleteRequests = []
 const checkElementTypeDeleteRequests = []
+const checkElementCreateRequests = []
 const clientDeleteRequests = []
 const profileDeleteRequests = []
   const profileCreateRequests = []
@@ -254,6 +255,10 @@ async function connectToPage() {
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
         && /\/profiles\/[^/]+\/quality-elements$/.test(new URL(data.params.request.url).pathname)) {
         qualityElementCreateRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
+        && /\/units-under-test\/[^/]+\/check-elements$/.test(new URL(data.params.request.url).pathname)) {
+        checkElementCreateRequests.push({ path: new URL(data.params.request.url).pathname, postData: data.params.request.postData ?? '' })
       }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
         && /\/profiles\/[^/]+\/quality-elements\/[^/]+\/[^/]+\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
@@ -1925,7 +1930,7 @@ try {
     await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
     await fill('#check-element-max-value', '0')
     await click(`document.querySelector('button[type=submit]')`, 'Ungültigen Maximalwert anlegen')
-    await waitExpression(`document.querySelector('#check-element-max-value-error')?.textContent.trim() === 'Der Maximalwert muss eine ganze Zahl von 1 bis 1.000.000 sein.'`, 'Maximalwertfehler am Feld')
+    await waitExpression(`document.querySelector('#check-element-max-value-error')?.textContent.trim() === 'Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.'`, 'Maximalwertfehler am Feld')
     const failureState = await evaluate(`({focused:document.activeElement === document.querySelector('#check-element-max-value'), value:document.querySelector('#check-element-max-value').value, describedBy:document.querySelector('#check-element-max-value').getAttribute('aria-describedby'), error:document.querySelector('#check-element-max-value-error').textContent.trim()})`)
     await require(failureState.focused && failureState.value === '0' && failureState.describedBy.includes('check-element-max-value-error'), `Fokus, Eingabe oder Fehlerverknüpfung nach Maximalwertfehler falsch: ${JSON.stringify(failureState)}`)
     await require(await evaluate(`document.querySelector('.check-elements h2')?.textContent.trim() === 'Prüfmerkmale (0)'`), 'Ungültiger Maximalwert hat ein Prüfmerkmal angelegt')
@@ -4039,11 +4044,69 @@ try {
     await waitExpression(`!!document.querySelector('#profile-tab-types')`,'Folgezustand: anna auf Prüfprofil Standard')
     return 'Manageraktion nicht angeboten; direkter POST liefert 403 FORBIDDEN'
   })
-  // Der Abzug entsteht VOR der Bereinigung des Prüfprofil-Hilfsmandanten: die Teilläufe der Story-Schritte US-3.2 bis US-3.9
-  // (`--only`) suchen ihn im Abzug. Er enthält außerdem Klinik Nord mit allen Demo-Daten der Reise (US-3.10).
+  // Abzug vor US-3.11-Testdaten: Er bleibt ein reproduzierbarer Stand für die E3-Storyschritte.
   if (snapshotDir) {
     await step('Abzug erzeugen: vor Aufräumen und Mandant löschen', async () => createSnapshot())
   }
+  // Das US-3.11-Teilszenario endet als anna auf dem eigenen Prüfobjekt im Hilfsmandanten.
+  const decimalCategoryName = `Dezimalkategorie ${clientSuffix}`
+  const decimalTypeName = `Dezimaltyp ${clientSuffix}`
+  const decimalSecondTypeName = `Dezimaltyp B ${clientSuffix}`
+  const decimalUnitName = `Dezimalraum ${clientSuffix}`
+  await step('US-3.11 Dezimal-Maximalwert', async () => {
+    const helpers = await evaluate(`fetch('/api/my/clients',{cache:'no-store'}).then(response=>response.json())`)
+    const helper = helpers.clients?.find(client=>client.name.startsWith('Prüfprofile '))
+    await require(Boolean(helper), 'Der Abzug enthält keinen dem Manager zugeordneten Prüfprofil-Hilfsmandanten')
+    profileHelperClientName = helper.name
+    const targetUnitPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/units-under-test/${encodeURIComponent(decimalUnitName)}`
+    const setup = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken};const base='/api/clients/'+encodeURIComponent(${JSON.stringify(profileHelperClientName)})
+      const post=async(path,body)=>{const response=await fetch(base+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});return {status:response.status,body:await response.json().catch(()=>({}))}}
+      const category=await post('/categories',{name:${JSON.stringify(decimalCategoryName)}});if(category.status!==201)return {where:'category',...category}
+      const first=await post('/check-element-types',{name:${JSON.stringify(decimalTypeName)},unit:'m²'});if(first.status!==201)return {where:'first type',...first}
+      const second=await post('/check-element-types',{name:${JSON.stringify(decimalSecondTypeName)},unit:'Stück'});if(second.status!==201)return {where:'second type',...second}
+      for(const type of [${JSON.stringify(decimalTypeName)},${JSON.stringify(decimalSecondTypeName)}]){const assigned=await post('/categories/'+encodeURIComponent(${JSON.stringify(decimalCategoryName)})+'/check-element-types',{checkElementType:type,importance:5});if(assigned.status!==201)return {where:'assignment',...assigned}}
+      const unit=await post('/units-under-test',{name:${JSON.stringify(decimalUnitName)},category:${JSON.stringify(decimalCategoryName)}});if(unit.status!==201)return {where:'unit',...unit}
+      return {ok:true}
+    })()`)
+    await require(setup.ok, `Eigene Dezimal-Testdaten konnten nicht angelegt werden: ${JSON.stringify(setup)}`)
+    await navigateDirect(`${baseUrl}${targetUnitPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(targetUnitPath)}&&!!document.querySelector('.check-elements h2')&&!!document.querySelector('[role=combobox]')`, 'Konkretes Prüfmerkmalformular für Dezimalwert')
+    const selectType = async (name, description) => {
+      await fill('[role=combobox]', name)
+      await waitExpression(`[...document.querySelectorAll('[role=option]')].some(option=>option.textContent.trim().startsWith(${JSON.stringify(`${name} (`)}))`, `${description}: Auswahloption`)
+      await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    }
+    await selectType(decimalTypeName, 'Dezimaltyp auswählen')
+    const beforeCreate = checkElementCreateRequests.length
+    await fill('#check-element-max-value', '12,5')
+    await click(`document.querySelector('button[type=submit]')`, 'Dezimalwert anlegen')
+    await waitExpression(`[...document.querySelectorAll('.check-elements__list li')].some(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Maximalwert 12,5'))`, 'Anzeige des angelegten Dezimalwerts')
+    await require(checkElementCreateRequests.length===beforeCreate+1, `Anlegen muss genau eine Anfrage erzeugen, erhalten ${checkElementCreateRequests.length-beforeCreate}`)
+    const request = checkElementCreateRequests.at(-1)
+    await require(request?.postData && JSON.parse(request.postData).maxValue===12.5, `Anfrage enthält nicht den JSON-Dezimalwert 12.5: ${request?.postData}`)
+
+    await navigateDirect(`${baseUrl}${targetUnitPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(targetUnitPath)}&&!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Maximalwert 12,5'))`, 'Neugeladener Dezimalwert')
+    await selectType(decimalSecondTypeName, 'Zweiter Dezimaltyp auswählen')
+    const beforeInvalid = checkElementCreateRequests.length
+    await fill('#check-element-max-value', '12.5')
+    await click(`document.querySelector('button[type=submit]')`, 'Punkt als Dezimaltrennzeichen ablehnen')
+    await waitExpression(`document.querySelector('#check-element-max-value-error')?.textContent.trim()==='Geben Sie den Maximalwert als Zahl mit Komma an, zum Beispiel 12,5.'&&document.activeElement===document.querySelector('#check-element-max-value')`, 'Formatfehler und Fokus am Maximalwertfeld')
+    await require(await evaluate(`document.querySelector('#check-element-max-value').value==='12.5'`), 'Ungültige Eingabe blieb nicht erhalten')
+    await require(checkElementCreateRequests.length===beforeInvalid, 'Formatfehler hat eine Anfrage gesendet')
+
+    const trigger = `button[aria-label=${JSON.stringify(`Maximalwert von ‚${decimalTypeName}‘ ändern`)}]`
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Dezimalwert ändern')
+    await waitExpression(`!!document.querySelector('#check-element-edit-max-value')&&document.querySelector('#check-element-edit-max-value').value==='12,5'`, 'Vorbelegtes Komma im Ändern-Formular')
+    await fill('#check-element-edit-max-value', '7,125')
+    await clickText('.check-elements__edit button', 'Maximalwert speichern')
+    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Maximalwert 7,125'))`, 'Geänderter Dezimalwert 7,125')
+    await require(await evaluate(`document.querySelector('.check-elements h2')?.textContent.trim()==='Prüfmerkmale (1)'`), 'Anzahl der Prüfmerkmale nach Fehlerpfad stimmt nicht')
+    // Zustand am Abschnittsende: anna ist auf dem eigenen Prüfobjekt im Prüfprofil-Hilfsmandanten angemeldet.
+    return '12,5 als JSON-Zahl gespeichert und nach Neuladen angezeigt; Punkt ohne Request abgelehnt; Änderung auf 7,125 angezeigt'
+  })
+  // Der Abzug enthält den Hilfsmandanten vor der Bereinigung und ohne US-3.11-Testdaten.
   if (!onlyPrefix) await step('US-3.10 Prüfprofilmandant bereinigt', async () => {
     await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(profileHelperClientName)}`)
     await waitExpression(`location.pathname===${JSON.stringify(`/my-clients/${encodeURIComponent(profileHelperClientName)}`)}&&!!document.querySelector('h1')`,'Prüfprofil-Hilfsmandant vor Bereinigung')

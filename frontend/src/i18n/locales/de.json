@@ -682,7 +682,7 @@
       "noMatchingTypes": "Kein passender Prüfmerkmaltyp gefunden",
       "typesUnavailable": "Prüfmerkmaltypen konnten nicht geladen werden.",
       "maxValue": "Maximalwert (optional)",
-      "maxValueHint": "Ganze Zahl ab 1, zum Beispiel die Anzahl der Fenster im Raum. Leer lassen, wenn es keinen Höchstwert gibt.",
+      "maxValueHint": "Zahl größer als 0, zum Beispiel die Anzahl der Fenster im Raum oder die Fläche. Dezimalstellen mit Komma, höchstens 6. Leer lassen, wenn es keinen Höchstwert gibt.",
       "create": "Prüfmerkmal anlegen",
       "createPending": "Prüfmerkmal wird angelegt…",
       "empty": "Dieses Prüfobjekt hat noch kein Prüfmerkmal.",
@@ -705,7 +705,8 @@
         "typeRequired": "Wählen Sie einen Prüfmerkmaltyp.",
         "typeUnknown": "Dieser Prüfmerkmaltyp gehört nicht mehr zur Kategorie ‚{{category}}‘.",
         "alreadyPresent": "‚{{unit}}‘ hat das Prüfmerkmal ‚{{type}}‘ bereits.",
-        "maxValueRange": "Der Maximalwert muss eine ganze Zahl von 1 bis 1.000.000 sein.",
+          "maxValueFormat": "Geben Sie den Maximalwert als Zahl mit Komma an, zum Beispiel 12,5.",
+          "maxValueRange": "Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.",
         "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angaben und versuchen Sie es erneut."
       }
     }

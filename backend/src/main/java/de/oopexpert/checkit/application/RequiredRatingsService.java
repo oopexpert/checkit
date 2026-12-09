@@ -55,5 +55,5 @@ public class RequiredRatingsService {
     public record Group(String unitUnderTest, String category, List<Rating> ratings) {
         public Group { ratings = List.copyOf(ratings); }
     }
-    public record Rating(String checkElementType, String unit, String qualityElementType, Integer maxValue) { }
+    public record Rating(String checkElementType, String unit, String qualityElementType, java.math.BigDecimal maxValue) { }
 }

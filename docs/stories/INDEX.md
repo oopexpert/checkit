@@ -60,7 +60,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-3.8 | Qualitätsmerkmaltyp löschen (blockiert durch Qualitätsmerkmale) | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.8](../workflow/E3-pruefprofile/US-3.8-qualitaetsmerkmaltyp-loeschen.md) |
 | US-3.9 | Prüfprofil löschen (Kaskade in einer Transaktion mit Bestätigung) | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.9](../workflow/E3-pruefprofile/US-3.9-pruefprofil-loeschen.md) |
 | US-3.10 | Rauchtest und Demo-Anleitung für E3 | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.10](../workflow/E3-pruefprofile/US-3.10-rauchtest-demo-e3.md) |
-| US-3.11 | Maximalwert als Dezimalzahl (Vorarbeit vor E4, Nachtrag) | E3 Prüfprofile & Qualitätsmerkmale | Ready | [US-3.11](../workflow/E3-pruefprofile/US-3.11-maximalwert-dezimal.md) |
+| US-3.11 | Maximalwert als Dezimalzahl (Vorarbeit vor E4, Nachtrag) | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.11](../workflow/E3-pruefprofile/US-3.11-maximalwert-dezimal.md) |
 
 E2 ist in 30 Stories geschnitten (Übersicht, Wellen: [story-schnitt.md](../workflow/E2-mandanten-schema/story-schnitt.md)). E3 ist in 10 Stories geschnitten, dazu der Nachtrag US-3.11 (Schnitt, Wellen: [story-schnitt.md](../workflow/E3-pruefprofile/story-schnitt.md)); E4–E7 werden erst kurz vor ihrem Beginn zerlegt (siehe `docs/workflow/00-masterplan/roadmap.md`).
 

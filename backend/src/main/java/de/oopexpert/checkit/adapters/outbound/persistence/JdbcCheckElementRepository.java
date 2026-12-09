@@ -148,22 +148,21 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
     }
 
     private static CheckElement map(java.sql.ResultSet row) throws SQLException {
-        int value = row.getInt("max_value");
-        MaxValue maxValue = MaxValue.rehydrate(row.wasNull() ? null : value);
+        MaxValue maxValue = MaxValue.rehydrate(row.getBigDecimal("max_value"));
         return new CheckElement(row.getLong("id"), CheckElementTypeName.rehydrate(row.getString("name"), row.getString("name_key")),
                 row.getString("unit"), maxValue, row.getLong("version"));
     }
 
     private static void setMaxValue(java.sql.PreparedStatement statement, int index, MaxValue maxValue) throws SQLException {
-        if (maxValue.value() == null) statement.setNull(index, Types.INTEGER);
-        else statement.setInt(index, maxValue.value());
+        if (maxValue.value() == null) statement.setNull(index, Types.NUMERIC);
+        else statement.setBigDecimal(index, maxValue.value());
     }
 
     private static RuntimeException mapConstraintFailure(SQLException failure) {
         if ("23505".equals(failure.getSQLState())) return new CheckElementAlreadyExistsException();
         if ("23514".equals(failure.getSQLState())) {
             return new ValidationException(List.of(new FieldError("maxValue", "MAX_VALUE_OUT_OF_RANGE",
-                    Map.of("min", MaxValue.MIN, "max", MaxValue.MAX))));
+                    Map.of("min", MaxValue.MIN, "max", MaxValue.MAX, "maxDecimals", MaxValue.MAX_DECIMALS))));
         }
         if ("23503".equals(failure.getSQLState())) {
             String constraint = failure instanceof PSQLException postgres && postgres.getServerErrorMessage() != null

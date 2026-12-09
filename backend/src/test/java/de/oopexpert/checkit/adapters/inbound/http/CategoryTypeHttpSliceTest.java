@@ -136,7 +136,7 @@ class CategoryTypeHttpSliceTest {
         assertEquals(422, missingBoth.path("status").asInt());
         assertField(missingBoth, 0, "checkElementType", "CHECK_ELEMENT_TYPE_REQUIRED", null, null);
         assertField(missingBoth, 1, "importance", "IMPORTANCE_REQUIRED", null, null);
-        for (String value : List.of("2.5", "1e1", "\"5\"", "true", "0", "11", "-1",
+        for (String value : List.of("2.5", "1e1", "1E+1", "\"5\"", "true", "0", "11", "-1",
                 "999999999999999999999999999999999")) {
             JsonNode problem = json(manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":" + value + "}").body());
             assertEquals(422, problem.path("status").asInt(), problem.toString());

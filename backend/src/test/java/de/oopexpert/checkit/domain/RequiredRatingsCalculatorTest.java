@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
 class RequiredRatingsCalculatorTest {
@@ -67,8 +68,8 @@ class RequiredRatingsCalculatorTest {
         var source = new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC", "Sanitär")),
                 List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "m²")),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Sauber")),
-                List.of(new RequiredRatingSource.CheckElement("WC", "Sauberkeit", 8)));
-        assertEquals(8, RequiredRatings.compute(source).ratings().getFirst().maxValue());
+                List.of(new RequiredRatingSource.CheckElement("WC", "Sauberkeit", new BigDecimal("8.125"))));
+        assertEquals(new BigDecimal("8.125"), RequiredRatings.compute(source).ratings().getFirst().maxValue());
         source = new RequiredRatingSource(source.units(), source.assignments(), source.qualityElements(),
                 List.of(new RequiredRatingSource.CheckElement("WC", "Sauberkeit", null)));
         assertNull(RequiredRatings.compute(source).ratings().getFirst().maxValue());

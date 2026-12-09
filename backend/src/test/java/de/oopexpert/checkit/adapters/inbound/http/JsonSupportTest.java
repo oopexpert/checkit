@@ -1,27 +1,50 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.Validation;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
 class JsonSupportTest {
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final JsonSupport json = new JsonSupport();
 
     @Test
-    void convertsOnlyJsonNumbersAndNullToNumbersAndOtherValuesToNaN() throws Exception {
-        assertNull(JsonSupport.numberOrNaN(null));
-        assertNull(JsonSupport.numberOrNaN(mapper.readTree("null")));
-        assertEquals(2.5, JsonSupport.numberOrNaN(mapper.readTree("2.5")).doubleValue());
-        assertEquals(10, JsonSupport.numberOrNaN(mapper.readTree("1e1")).intValue());
-        for (String invalid : java.util.List.of("\"5\"", "true", "{}", "[]")) {
-            Number value = JsonSupport.numberOrNaN(mapper.readTree(invalid));
-            assertInstanceOf(Double.class, value);
-            assertTrue(Double.isNaN(value.doubleValue()), invalid);
+    void serializesBigDecimalAsPlainJsonNumber() {
+        assertEquals("10", json.write(new BigDecimal("1E+1")));
+        assertEquals("0.0000001", json.write(new BigDecimal("1E-7")));
+    }
+
+    @Test
+    void readsNullAndMissingMaxValueAndRetainsInvalidValuesForDomainValidation() {
+        CheckElementController.CreateRequest nullValue = read("{\"checkElementType\":\"A\",\"maxValue\":null}");
+        assertNull(nullValue.maxValue().value());
+        CheckElementController.CreateRequest omitted = read("{\"checkElementType\":\"A\"}");
+        assertNull(omitted.maxValue());
+
+        for (String invalid : new String[] {"\"5\"", "true", "{}", "[]", "1e1", "1E+99999999999",
+                "1e-99999999999", "1E+400", "0.0000001", "9".repeat(2_000), "-0"}) {
+            CheckElementController.CreateRequest request = read("{\"checkElementType\":\"A\",\"maxValue\":" + invalid + "}");
+            Validation validation = new Validation();
+            assertNull(MaxValue.from(request.maxValue().value(), validation), invalid);
+            assertEquals("MAX_VALUE_OUT_OF_RANGE", validation.errors().getFirst().code(), invalid);
         }
+    }
+
+    @Test
+    private CheckElementController.CreateRequest read(String body) {
+        return json.read(context(body), CheckElementController.CreateRequest.class);
+    }
+
+    private static io.javalin.http.Context context(String body) {
+        return (io.javalin.http.Context) java.lang.reflect.Proxy.newProxyInstance(
+                io.javalin.http.Context.class.getClassLoader(), new Class<?>[] {io.javalin.http.Context.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "header" -> "application/json";
+                    case "bodyInputStream" -> new java.io.ByteArrayInputStream(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    default -> null;
+                });
     }
 }

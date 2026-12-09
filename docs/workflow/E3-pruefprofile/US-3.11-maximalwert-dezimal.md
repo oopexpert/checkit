@@ -1,6 +1,6 @@
 # US-3.11: Maximalwert als Dezimalzahl (Vorarbeit vor E4, Nachtrag zu E3)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E3 Prüfprofile und Qualitätsmerkmale (Nachtrag; Vorarbeit vor E4, Auftraggeber 2026-12-09)
 - **Priorität:** Must – Mengen und Bewertungen sind Dezimalzahlen (Flächen in m², Vorgabe in `roadmap.md`, „Vorgaben für E4“); die Stammdaten sollen später nicht noch einmal umgebaut werden.
 - **Abhängigkeiten:** US-2.24 (Prüfmerkmale), US-3.7 (Vorschau); Migration `V14`
@@ -41,15 +41,18 @@ Als Manager möchte ich den Maximalwert eines Prüfmerkmals als Dezimalzahl ange
 
 ## Prüfung
 
-Ebenen nach `AGENTS.md`. Größe `mittel`: ein Backend-Auftrag, Review (Migration), Frontend mit Rauchtest-Abschnitt. **T3:** keine neue Klasse, keine neue Methode: die vorhandenen IT-Methoden werden um den Dezimalfall erweitert (`CheckElementRepositoryIT` für die Spalte, Constraint und Mandantenfilter unverändert; `RequiredRatingSourceIT` mit einer Zusicherung, weil ein zweiter Adapter dieselbe Spalte liest), `FlywayMigrationsIT` und `MigrationRulesTest` für `V14`. Die `startup`-Tests laufen einmal (Grund: Migration beim Start). Gegenproben (höchstens zwei, Schutzmechanismus): (a) die Nachkommastellen-Grenze der Validierung entfernen, (b) den Exponent-Zweig der Zahlenform entfernen; je Einzeltestlauf, rot an der erwarteten Assertion.
+Ebenen nach `AGENTS.md`. Größe `mittel`: ein Backend-Auftrag, Review (Migration), Frontend mit Rauchtest-Abschnitt. **T3:** keine neue Klasse, keine neue Methode: die vorhandenen IT-Methoden werden um den Dezimalfall erweitert (`CheckElementRepositoryIT` für die Spalte, Constraint und Mandantenfilter unverändert; `RequiredRatingSourceIT` mit einer Zusicherung, weil ein zweiter Adapter dieselbe Spalte liest), `FlywayMigrationsIT` und `MigrationRulesTest` für `V14`. Die `startup`-Tests laufen nicht: der Diff ändert weder Verdrahtung noch Bootstrap noch `pom.xml`; Migration allein ist kein Anlass. `CheckElementRepositoryIT` hat in `HEAD` bereits vier `@Test`-Methoden; diese Struktur bleibt erhalten. Doppelte `maxValue`-Schlüssel lehnt der Maximalwert-Parser strikt ab (auch wenn beide Werte gültig sind), sodass kein Vorkommen still überschrieben wird. Gegenproben (höchstens zwei, Schutzmechanismus): (a) die Nachkommastellen-Grenze der Validierung entfernen, (b) den Exponent-Zweig der Zahlenform entfernen; je Einzeltestlauf, rot an der erwarteten Assertion.
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| AC1, AC2 | T1 (Frontend), T4 | `CheckElementsSection.test` (Anlegen/Ändern mit Komma, Punkt und Text abgelehnt, ganze Zahl unverändert); Rauchtest: „US-3.11 Dezimal-Maximalwert“ | ✖ offen |
-| AC3, AC4, AC7 | T1, T2 | `MaxValueTest`, `CheckElementServiceTest`, `CheckElementHttpSliceTest` (Zahlenform, Grenzen, Exponent, Extremwerte, gleicher Wert andere Schreibweise) | ✖ offen |
-| AC5 | T3 | `CheckElementRepositoryIT` (erweiterte Methode: Rundlauf, Constraint), `FlywayMigrationsIT`, `MigrationRulesTest` | ✖ offen |
-| AC6 | T1, T1 (Frontend) | `RequiredRatingsCalculatorTest`, `RequiredRatingsHttpSliceTest`, `RequiredRatingSourceIT` (eine Zusicherung), `RequiredRatingsPanel.test` | ✖ offen |
-| AC8, S-I18N, S-A11Y, S-FOKUS-FEHLER | T1 (Frontend) | `i18n.test`; axe in `sandbox/registry.test`; `CheckElementsSection.test` (Fokus auf das Feld) | ✖ offen |
+| AC1, AC2 | T1 (Frontend) | `CheckElementsSection › legt Dezimalwerte mit Komma an und lehnt Punkt sowie Text ohne Anfrage ab`, `› ändert Dezimalwert mit Komma, lehnt Punkt ab und zeigt die Eingabe formatiert vor`, `› erhält ganze Maximalwerte beim Anlegen ohne Dezimalnullen` | ✔ |
+| AC1, AC2 | T4 | Rauchtest: „US-3.11 Dezimal-Maximalwert“ | ✔ (1/1) |
+| AC3, AC4, AC7 | T1, T2 | `MaxValueTest.acceptsDecimalsNormalizesScaleAndKeepsOptionalValue`, `MaxValueTest.rejectsValuesOutsideRangeOrWithTooManyDecimalPlaces`, `CheckElementServiceTest.validatesTypeAndMaximumTogetherBeforeAnyLookup`, `CheckElementHttpSliceTest.validatesFormalErrorsAndStrictJsonNumberForms`, `CheckElementHttpSliceTest.rejectsExponentNotationWhenCreating`, `CheckElementHttpSliceTest.rejectsExponentNotationWhenChanging` (POST/PUT, Zahlenform, Grenzen, Exponent, Extremwerte, escaped key, Duplikate) | ✔ |
+| AC5 | T3 | `CheckElementRepositoryIT.constraintsMapToDomainErrors` (Migration/Rundlauf/Constraint), `FlywayMigrationsIT.firstStartAppliesV1AndSecondStartAppliesNothing`, `MigrationRulesTest.migrationNumbersAreUnique` | ✔ (ITs 28/28 mit den weiteren Klassen auf der Spalte) |
+| AC6 | T1 (Frontend) | `RequiredRatingsPanel › zeigt Bezugswörter, gruppiert, mit Einheit, Maximalwert und zugänglichem Fehlwert ohne wiederholte Panelüberschrift` (12,5); `requiredRatings.test.ts › accepts decimal maxValue in the response without converting its numeric contract` | ✔ |
+| AC6 | T1, T2, T3 | `RequiredRatingsCalculatorTest`, `RequiredRatingsHttpSliceTest.requiresManagerHidesForeignClientAndReadsOnly`, `RequiredRatingSourceIT.sourceIsClientAndProfileScopedAndReadsAssignmentsQualitiesAndMaxValues` (eine Zusicherung) | ✔ |
+| AC8, S-I18N, S-A11Y, S-FOKUS-FEHLER | T1 (Frontend) | `i18n: keine hartkodierten Benutzertexte › enthaelt die verbindlichen Texte der Prüfmerkmale`; `sandbox/registry.test.tsx › renders every registered component scenario without runtime or axe violations`, `› maps the exact maxValue range field error from the fake backend to the focused form field`; `CheckElementsSection › zeigt Server-422 MAX_VALUE_OUT_OF_RANGE am Feld mit Fokus und erhält den Wert` | ✔ |
+| AC1, AC2, AC3 | T1 (Frontend) | `quantity.test.ts` (Parser, Formatierung, JSON-Exponentfreiheit); `checkElements.test.ts › sends decimal max values as JSON numbers in decimal notation for create and update` | ✔ |
 
 ## Annahmen und offene Fragen
 
@@ -61,16 +64,23 @@ Ebenen nach `AGENTS.md`. Größe `mittel`: ein Backend-Auftrag, Review (Migratio
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-09 16:28 | Nachtrag aus der Diskussion zur Bewertung (Dezimalwerte), Vorarbeit vor E4 |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-09 16:34 | Backend-Implementierung begonnen |
+| Done (**Commit**) | 2026-12-09 (Zeit laut `git log`) | Backend-Unit 395/0, ITs 28/28, Frontend 637, Volllauf 187/187; Gegenproben (3) rot an der erwarteten Assertion |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | Beginn 16:34; Backend (ein Auftrag, vom Auftraggeber wegen der unnötigen Startup-Tests abgebrochen, Rest vom Orchestrator geprüft) bis 17:12, Review und Nachbesserung 17:15 bis ca. 17:48 (Frontend parallel), Orchestrator-Prüfung und Volllauf bis 18:00 |
+| Zeilen der Story-Datei | 79 |
 | Eigene AC | 8 |
 | Standardkriterien (Kennungen unter „Gilt“) | 4 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
+| Agentenübergaben | 4 Aufträge (Backend, Review, Nachbesserung, Frontend; Backend einmal abgebrochen) |
+| Im Browser gefundene Mängel | 0 (Teillauf 1/1, Volllauf 187/187 beim ersten Lauf) |
+
+## Backlog aus dem Review (niedrig, nicht umgesetzt)
+
+- Parameter `min: 0` bedeutet „größer als 0“ (exklusiv); die Parameter-Map steht in `MaxValue.from` und in `mapConstraintFailure` doppelt; `23514` wird ohne Constraint-Namen abgebildet (heute korrekt, es gibt nur einen CHECK auf der Tabelle).
+- Der `Double`/`Float`-Pfad in `MaxValue.decimalValue` wird von der Produktion nie erreicht; `rehydrate` macht aus unlesbaren Werten still `null`.
+- `ALTER COLUMN TYPE numeric` schreibt die Tabelle neu (ACCESS EXCLUSIVE) und validiert den Constraint erneut; bei Greenfield-Datenmenge unkritisch.
+- Die Altdaten der Migrations-IT werden über den neuen Adapter eingefügt (implizite Konvertierung in die `integer`-Spalte); nur eine Altzeile, keine Randwerte.

@@ -1,7 +1,9 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.json.JsonReadFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -22,15 +24,25 @@ import java.nio.charset.StandardCharsets;
 public class JsonSupport {
 
     static final long MAX_REQUEST_SIZE_BYTES = 32 * 1024;
-
     private final ObjectMapper mapper;
+    private final ObjectMapper maxValueRequestMapper;
 
     public JsonSupport() {
-        this.mapper = new ObjectMapper()
+        this.mapper = configuredMapper(new ObjectMapper());
+        this.maxValueRequestMapper = configuredMapper(new ObjectMapper(JsonFactory.builder()
+                .streamReadConstraints(com.fasterxml.jackson.core.StreamReadConstraints.builder()
+                        .maxNumberLength((int) MAX_REQUEST_SIZE_BYTES).build())
+                .enable(JsonReadFeature.ALLOW_NON_NUMERIC_NUMBERS)
+                .build()));
+    }
+
+    private static ObjectMapper configuredMapper(ObjectMapper objectMapper) {
+        return objectMapper
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                 .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .enable(SerializationFeature.WRITE_BIGDECIMAL_AS_PLAIN);
     }
 
     public String write(Object value) {
@@ -57,7 +69,8 @@ public class JsonSupport {
             throw payloadProblem();
         }
         try {
-            T value = mapper.readValue(body, type);
+            ObjectMapper requestMapper = BoundedJsonRequest.class.isAssignableFrom(type) ? maxValueRequestMapper : mapper;
+            T value = requestMapper.readValue(body, type);
             if (value == null) throw payloadProblem();
             return value;
         } catch (JsonProcessingException invalidJson) {
@@ -136,4 +149,5 @@ public class JsonSupport {
     public JsonMapper javalinMapper() {
         return new JavalinJackson(mapper, false);
     }
+
 }

@@ -4,6 +4,7 @@ import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.RequiredRatingSourcePort;
 import de.oopexpert.checkit.domain.RequiredRatingSource;
 import de.oopexpert.oopdi.annotation.Injectable;
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -89,10 +90,9 @@ public class JdbcRequiredRatingSource extends RequiredRatingSourcePort {
             try (var rows = statement.executeQuery()) {
                 List<RequiredRatingSource.CheckElement> result = new ArrayList<>();
                 while (rows.next()) {
-                    int maxValue = rows.getInt("max_value");
-                    Integer maxValueOrNull = rows.wasNull() ? null : maxValue;
+                    BigDecimal maxValue = rows.getBigDecimal("max_value");
                     result.add(new RequiredRatingSource.CheckElement(rows.getString("unit_under_test"),
-                            rows.getString("check_element_type"), maxValueOrNull));
+                            rows.getString("check_element_type"), maxValue));
                 }
                 return List.copyOf(result);
             }

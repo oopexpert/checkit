@@ -12,4 +12,10 @@ describe('required ratings API', () => {
     await expect(fetchRequiredRatings('Ähre & Co', 'Standard & Küche')).resolves.toEqual(body);
     expect(fetchMock).toHaveBeenCalledWith('/api/clients/%C3%84hre%20%26%20Co/profiles/Standard%20%26%20K%C3%BCche/required-ratings', expect.objectContaining({ method: 'GET' }));
   });
+
+  it('accepts decimal maxValue in the response without converting its numeric contract', async () => {
+    const body = { profile: { name: 'Standard' }, total: 1, groups: [{ unitUnderTest: 'WC 1', category: 'Sanitär', ratings: [{ checkElementType: 'Sauberkeit', unit: 'm²', qualityElementType: 'sichtbar sauber', maxValue: 12.125 }] }], uncoveredUnitsUnderTest: [] };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })));
+    await expect(fetchRequiredRatings('Demo', 'Standard')).resolves.toEqual(body);
+  });
 });

@@ -115,17 +115,54 @@ class CheckElementHttpSliceTest {
     @Test
     void validatesFormalErrorsAndStrictJsonNumberForms() {
         SliceHttpClient manager = login("manager");
-        JsonNode missingTypeAndInvalidMax = json(manager.post(base, "{\"maxValue\":2.5}").body());
+        JsonNode missingTypeAndInvalidMax = json(manager.post(base, "{\"maxValue\":0.0000001}").body());
         assertEquals(422, missingTypeAndInvalidMax.path("status").asInt());
         assertField(missingTypeAndInvalidMax, 0, "checkElementType", "CHECK_ELEMENT_TYPE_REQUIRED", null, null);
-        assertField(missingTypeAndInvalidMax, 1, "maxValue", "MAX_VALUE_OUT_OF_RANGE", 1, 1_000_000);
+        assertMaxField(missingTypeAndInvalidMax, 1);
 
-        assertFieldProblem(manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":2.5}"),
-                "maxValue", "MAX_VALUE_OUT_OF_RANGE", 1, 1_000_000);
-        for (String value : List.of("2.5", "1e1", "\"5\"", "true", "0", "1000001", "-3")) {
+        List<String> invalidValues = List.of("0", "1e1", "10e0", "1E+1", "1.0E1", "\"5\"", "true",
+                "{\"value\":5}", "[]", "NaN", "Infinity", "1E+400", "1E+99999999999",
+                "1e-99999999999", "0.0000001", "1000000.000001", "-3", "-0", "00012", "9".repeat(2_000));
+        for (String value : invalidValues) {
             HttpResponse<String> response = manager.post(base,
                     "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":" + value + "}");
-            assertFieldProblem(response, "maxValue", "MAX_VALUE_OUT_OF_RANGE", 1, 1_000_000);
+            if (value.equals("00012")) assertProblem(response, 422, "VALIDATION_FAILED");
+            else assertMaxFieldProblem(response);
+        }
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":1}").statusCode());
+        for (String value : invalidValues) {
+            HttpResponse<String> response = manager.put(base + "/Sauberkeit",
+                    "{\"maxValue\":" + value + ",\"version\":0}");
+            if (value.equals("00012")) assertProblem(response, 422, "VALIDATION_FAILED");
+            else assertMaxFieldProblem(response);
+        }
+        assertEquals(204, manager.delete(base + "/Sauberkeit").statusCode());
+        assertMaxFieldProblem(manager.post(base,
+                "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":5,\"maxValue\":1e1}"));
+        assertMaxFieldProblem(manager.post(base,
+                "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":1e1,\"maxValue\":5}"));
+        assertMaxFieldProblem(manager.post(base,
+                "{\"checkElementType\":\"Sauberkeit\",\"\\u006daxValue\":1e1}"));
+        assertMaxFieldProblem(manager.put(base + "/Sauberkeit", "{\"\\u006daxValue\":1e1,\"version\":0}"));
+        assertMaxFieldProblem(manager.put(base + "/Sauberkeit",
+                "{\"maxValue\":5,\"maxValue\":1e1,\"version\":0}"));
+        assertMaxFieldProblem(manager.put(base + "/Sauberkeit",
+                "{\"maxValue\":1e1,\"maxValue\":5,\"version\":0}"));
+        for (String value : List.of("12", "12.5", "12.50")) {
+            HttpResponse<String> valid = manager.post(base,
+                    "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":" + value + "}");
+            assertEquals(201, valid.statusCode(), valid.body());
+            String expected = value.equals("12.50") ? "12.5" : value;
+            assertTrue(valid.body().contains("\"maxValue\":" + expected + ","), valid.body());
+            assertEquals(204, manager.delete(base + "/Sauberkeit").statusCode());
+        }
+        for (String value : List.of("12", "12.5", "12.50")) {
+            assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":1}").statusCode());
+            HttpResponse<String> changed = manager.put(base + "/Sauberkeit", "{\"maxValue\":" + value + ",\"version\":0}");
+            assertEquals(200, changed.statusCode(), changed.body());
+            String expected = value.equals("12.50") ? "12.5" : value;
+            assertTrue(changed.body().contains("\"maxValue\":" + expected + ","), changed.body());
+            assertEquals(204, manager.delete(base + "/Sauberkeit").statusCode());
         }
         HttpResponse<String> noMax = manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":null}");
         assertEquals(201, noMax.statusCode(), noMax.body());
@@ -137,10 +174,24 @@ class CheckElementHttpSliceTest {
     }
 
     @Test
+    void rejectsExponentNotationWhenCreating() {
+        SliceHttpClient manager = login("manager");
+        assertMaxFieldProblem(manager.post(base,
+                "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":1e1}"));
+    }
+
+    @Test
+    void rejectsExponentNotationWhenChanging() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":1}").statusCode());
+        assertMaxFieldProblem(manager.put(base + "/Sauberkeit", "{\"maxValue\":1e1,\"version\":0}"));
+    }
+
+    @Test
     void createsListsChangesClearsAndRemovesWithoutExposingIds() {
         SliceHttpClient manager = login("manager");
         HttpResponse<String> created = manager.post(base,
-                "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":5}");
+                "{\"checkElementType\":\"Sauberkeit\",\"maxValue\":12.50}");
         assertEquals(201, created.statusCode(), created.body());
         assertTrue(created.headers().firstValue("Location").orElseThrow().endsWith("/check-elements/Sauberkeit"));
         assertTrue(created.body().contains("\"checkElementType\":\"Sauberkeit\"")
@@ -152,18 +203,31 @@ class CheckElementHttpSliceTest {
         assertEquals("WC", unit.path("name").asText());
         assertEquals("Sanitär", unit.path("category").path("name").asText());
         assertFalse(list.body().contains("\"id\""));
+        assertEquals(12.5, json(list.body()).path("checkElements").get(0).path("maxValue").asDouble());
 
         String item = base + "/Sauberkeit";
-        HttpResponse<String> changed = manager.put(item, "{\"maxValue\":6,\"version\":0}");
-        assertEquals(200, changed.statusCode(), changed.body());
-        assertTrue(changed.body().contains("\"maxValue\":6") && changed.body().contains("\"version\":1"));
-        HttpResponse<String> noOp = manager.put(item, "{\"maxValue\":6,\"version\":0}");
+        HttpResponse<String> noOp = manager.put(item, "{\"maxValue\":12.500,\"version\":0}");
         assertEquals(200, noOp.statusCode(), noOp.body());
-        assertTrue(noOp.body().contains("\"version\":1"));
-        assertFieldProblem(manager.put(item, "{\"version\":1}"), "maxValue", "MAX_VALUE_REQUIRED", null, null);
-        HttpResponse<String> cleared = manager.put(item, "{\"maxValue\":null,\"version\":1}");
+        assertTrue(noOp.body().contains("\"maxValue\":12.5,") && noOp.body().contains("\"version\":0"));
+        HttpResponse<String> changedToWhole = manager.put(item, "{\"maxValue\":12,\"version\":0}");
+        assertEquals(200, changedToWhole.statusCode(), changedToWhole.body());
+        assertTrue(changedToWhole.body().contains("\"maxValue\":12,") && changedToWhole.body().contains("\"version\":1"));
+        HttpResponse<String> changedToFraction = manager.put(item, "{\"maxValue\":12.5,\"version\":1}");
+        assertEquals(200, changedToFraction.statusCode(), changedToFraction.body());
+        assertTrue(changedToFraction.body().contains("\"maxValue\":12.5,") && changedToFraction.body().contains("\"version\":2"));
+        HttpResponse<String> sameFraction = manager.put(item, "{\"maxValue\":12.50,\"version\":2}");
+        assertEquals(200, sameFraction.statusCode(), sameFraction.body());
+        assertTrue(sameFraction.body().contains("\"maxValue\":12.5,") && sameFraction.body().contains("\"version\":2"));
+        HttpResponse<String> changed = manager.put(item, "{\"maxValue\":12.75,\"version\":2}");
+        assertEquals(200, changed.statusCode(), changed.body());
+        assertTrue(changed.body().contains("\"maxValue\":12.75,") && changed.body().contains("\"version\":3"), changed.body());
+        HttpResponse<String> unchanged = manager.put(item, "{\"maxValue\":12.750,\"version\":3}");
+        assertEquals(200, unchanged.statusCode(), unchanged.body());
+        assertTrue(unchanged.body().contains("\"version\":3"));
+        assertFieldProblem(manager.put(item, "{\"version\":3}"), "maxValue", "MAX_VALUE_REQUIRED", null, null);
+        HttpResponse<String> cleared = manager.put(item, "{\"maxValue\":null,\"version\":3}");
         assertEquals(200, cleared.statusCode(), cleared.body());
-        assertTrue(cleared.body().contains("\"maxValue\":null") && cleared.body().contains("\"version\":2"));
+        assertTrue(cleared.body().contains("\"maxValue\":null") && cleared.body().contains("\"version\":4"));
         app.checkElementRepository().changeBetweenRequests(1, 1, "Sauberkeit");
         assertProblem(manager.put(item, "{\"maxValue\":7,\"version\":2}"), 409, "VERSION_CONFLICT");
 
@@ -227,6 +291,23 @@ class CheckElementHttpSliceTest {
     private static JsonNode json(String body) {
         try { return JSON.readTree(body); }
         catch (Exception failure) { throw new AssertionError("Ungültige JSON-Antwort: " + body, failure); }
+    }
+
+    private static void assertMaxFieldProblem(HttpResponse<String> response) {
+        assertProblem(response, 422, "VALIDATION_FAILED");
+        assertMaxField(json(response.body()), 0);
+    }
+
+    private static void assertMaxField(JsonNode problem, int index) {
+        JsonNode error = problem.path("fieldErrors").get(index);
+        assertTrue(error != null, "Feldfehler fehlt: " + problem);
+        assertEquals("maxValue", error.path("field").asText());
+        assertEquals("MAX_VALUE_OUT_OF_RANGE", error.path("code").asText());
+        assertTrue(error.path("params").has("min") && error.path("params").has("max")
+                && error.path("params").has("maxDecimals"), error.toString());
+        assertEquals(0, error.path("params").path("min").asInt());
+        assertEquals(1_000_000, error.path("params").path("max").asInt());
+        assertEquals(6, error.path("params").path("maxDecimals").asInt());
     }
 
     private static void assertFieldProblem(HttpResponse<String> response, String field, String code, Integer min, Integer max) {

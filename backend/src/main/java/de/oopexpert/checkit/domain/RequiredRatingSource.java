@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.domain;
 
 import java.util.List;
+import java.math.BigDecimal;
 
 /** Immutable, identifier-free input snapshot for calculating required ratings. */
 public record RequiredRatingSource(List<Unit> units, List<Assignment> assignments,
@@ -15,5 +16,5 @@ public record RequiredRatingSource(List<Unit> units, List<Assignment> assignment
     public record Unit(String name, String category) { }
     public record Assignment(String category, String checkElementType, String unit) { }
     public record QualityElement(String category, String checkElementType, String qualityElementType) { }
-    public record CheckElement(String unitUnderTest, String checkElementType, Integer maxValue) { }
+    public record CheckElement(String unitUnderTest, String checkElementType, BigDecimal maxValue) { }
 }

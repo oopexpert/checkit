@@ -64,8 +64,9 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.unitsUnderTest.detailHeading).toBe('Prüfobjekt ‚{{unit}}‘');
     expect(de.unitsUnderTest.detailBackToList).toBe('Zurück zu den Prüfobjekten');
     expect(de.unitsUnderTest.checkElements.empty).toBe('Dieses Prüfobjekt hat noch kein Prüfmerkmal.');
-    expect(de.unitsUnderTest.checkElements.maxValueHint).toBe('Ganze Zahl ab 1, zum Beispiel die Anzahl der Fenster im Raum. Leer lassen, wenn es keinen Höchstwert gibt.');
-    expect(de.unitsUnderTest.checkElements.errors.maxValueRange).toBe('Der Maximalwert muss eine ganze Zahl von 1 bis 1.000.000 sein.');
+    expect(de.unitsUnderTest.checkElements.maxValueHint).toBe('Zahl größer als 0, zum Beispiel die Anzahl der Fenster im Raum oder die Fläche. Dezimalstellen mit Komma, höchstens 6. Leer lassen, wenn es keinen Höchstwert gibt.');
+    expect(de.unitsUnderTest.checkElements.errors.maxValueFormat).toBe('Geben Sie den Maximalwert als Zahl mit Komma an, zum Beispiel 12,5.');
+    expect(de.unitsUnderTest.checkElements.errors.maxValueRange).toBe('Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.');
     expect(de.unitsUnderTest.checkElements.removeDescription).toBe('Das Prüfmerkmal und sein Maximalwert werden endgültig entfernt. Der Prüfmerkmaltyp bleibt der Kategorie zugeordnet.');
   });
 

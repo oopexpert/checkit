@@ -3,27 +3,44 @@ package de.oopexpert.checkit.domain;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class MaxValueTest {
     @Test
-    void acceptsOptionalWholeNumbersWithinInclusiveBounds() {
+    void acceptsDecimalsNormalizesScaleAndKeepsOptionalValue() {
         assertEquals(new MaxValue(null), MaxValue.from(null, new Validation()));
-        assertEquals(new MaxValue(1), MaxValue.from(1, new Validation()));
-        assertEquals(new MaxValue(1_000_000), MaxValue.from(1_000_000L, new Validation()));
+        assertEquals(new BigDecimal("1"), MaxValue.from(1, new Validation()).value());
+        assertEquals(new BigDecimal("1000000"), MaxValue.from(1_000_000L, new Validation()).value());
+        assertNull(MaxValue.from(Long.MAX_VALUE, new Validation()));
+        assertEquals(new BigDecimal("12.5"), MaxValue.from(new BigDecimal("12.50"), new Validation()).value());
+        assertEquals(new BigDecimal("12"), MaxValue.from(new BigDecimal("12.0"), new Validation()).value());
+        assertEquals(new BigDecimal("10"), MaxValue.from(new BigDecimal("1E+1"), new Validation()).value());
+        for (String valid : new String[] {"0.000001", "12.125", "1000000.000000"}) {
+            Validation validation = new Validation();
+            assertEquals(expectedNormalized(valid), MaxValue.from(new BigDecimal(valid), validation).value());
+            assertEquals(0, validation.errors().size(), valid);
+        }
     }
 
     @Test
-    void rejectsValuesThatAreNotWholeNumbersWithinBounds() {
-        for (Number invalid : new Number[] {0, 1_000_001, -3, 2.5d, Double.NaN, BigInteger.valueOf(Integer.MAX_VALUE).add(BigInteger.ONE)}) {
+    void rejectsValuesOutsideRangeOrWithTooManyDecimalPlaces() {
+        for (Number invalid : new Number[] {0, 1_000_001, -3, Double.NaN, new BigDecimal("0"),
+                new BigDecimal("1.0000001"), new BigDecimal("1000000.000001"), Long.MAX_VALUE,
+                new BigInteger("9".repeat(100))}) {
             Validation validation = new Validation();
             assertNull(MaxValue.from(invalid, validation), String.valueOf(invalid));
             FieldError error = validation.errors().getFirst();
             assertEquals("maxValue", error.field());
             assertEquals("MAX_VALUE_OUT_OF_RANGE", error.code());
-            assertEquals(Map.of("min", 1, "max", 1_000_000), error.params());
+            assertEquals(Map.of("min", 0, "max", 1_000_000, "maxDecimals", 6), error.params());
         }
+    }
+
+    private static BigDecimal expectedNormalized(String value) {
+        BigDecimal normalized = new BigDecimal(value).stripTrailingZeros();
+        return normalized.scale() < 0 ? normalized.setScale(0) : normalized;
     }
 }

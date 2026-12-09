@@ -77,7 +77,7 @@ export class FakeCategoryBackend {
     await this.wait();
     if (this.checkElementFailure) {
       const { status, code, field, fieldCode } = this.checkElementFailure;
-      throw new ApiError(status, code, [{ field, code: fieldCode, ...(fieldCode === 'MAX_VALUE_OUT_OF_RANGE' ? { params: { min: 1, max: 1_000_000 } } : {}) }]);
+      throw new ApiError(status, code, [{ field, code: fieldCode, ...(fieldCode === 'MAX_VALUE_OUT_OF_RANGE' ? { params: { min: 0, max: 1_000_000, maxDecimals: 6 } } : {}) }]);
     }
     if (this.failures.createCheckElement === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
     if (this.failures.createCheckElement === 409) {
@@ -93,7 +93,7 @@ export class FakeCategoryBackend {
     const assigned = this.categoryTypes.find((item) => item.name === type);
     if (!assigned) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_UNKNOWN' }]);
     if (this.checkElements.some((item) => item.checkElementType === type)) throw new ApiError(409, 'CHECK_ELEMENT_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_ALREADY_PRESENT' }]);
-    if (maxValue !== null && (!Number.isInteger(maxValue) || maxValue < 1 || maxValue > 1_000_000)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 1, max: 1_000_000 } }]);
+    if (maxValue !== null && (!Number.isFinite(maxValue) || maxValue <= 0 || maxValue > 1_000_000 || decimalPlaces(maxValue) > 6)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } }]);
     const created = { checkElementType: type, unit: assigned.unit, maxValue, version: 0 };
     this.checkElements.push(created);
     return { ...created };
@@ -105,7 +105,7 @@ export class FakeCategoryBackend {
     if (index < 0 || this.failures.updateCheckElement === 404) throw new ApiError(404, 'CHECK_ELEMENT_NOT_FOUND');
     const current = this.checkElements[index];
     if (this.failures.updateCheckElement === 409 || current.version !== version) throw new ApiError(409, 'VERSION_CONFLICT');
-    if (maxValue !== null && (!Number.isInteger(maxValue) || maxValue < 1 || maxValue > 1_000_000)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 1, max: 1_000_000 } }]);
+    if (maxValue !== null && (!Number.isFinite(maxValue) || maxValue <= 0 || maxValue > 1_000_000 || decimalPlaces(maxValue) > 6)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } }]);
     if (current.maxValue === maxValue) return { ...current };
     const updated = { ...current, maxValue, version: current.version + 1 };
     this.checkElements[index] = updated;
@@ -358,4 +358,11 @@ export class FakeCategoryBackend {
   }
 
   private wait(): Promise<void> { return new Promise((resolve) => setTimeout(resolve, this.delayMs)); }
+}
+
+function decimalPlaces(value: number): number {
+  const text = String(value);
+  const exponent = Number(text.split('e')[1] ?? 0);
+  const fractionLength = text.split('.')[1]?.split('e')[0].length ?? 0;
+  return Math.max(0, fractionLength - exponent);
 }

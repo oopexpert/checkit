@@ -91,7 +91,7 @@ class RequiredRatingSourceIT {
                 "Nur Zweitprofil", "Sauberkeit", "required_it");
         qualities.create(foreignClientId, foreignProfile.id(), QualityElementTypeName.from("fremd"), "Fremd", "Fremdtyp", "required_it");
         new JdbcCheckElementRepository(source).create(clientId, wcWithCheck.id(), cleanAssignment,
-                MaxValue.rehydrate(7), "required_it");
+                MaxValue.rehydrate(new java.math.BigDecimal("7.125")), "required_it");
         new JdbcCheckElementRepository(source).create(foreignClientId, foreignUnit.id(), foreignAssignment,
                 MaxValue.rehydrate(9), "required_it");
 
@@ -106,7 +106,9 @@ class RequiredRatingSourceIT {
         assertTrue(loaded.checkElements().stream().noneMatch(item -> item.unitUnderTest().equals("Fremder Mandant")));
         var result = de.oopexpert.checkit.domain.RequiredRatings.compute(loaded);
         assertEquals(4, result.ratings().size(), "object without check element still gets required ratings");
-        assertEquals(7, result.ratings().stream().filter(item -> item.unitUnderTest().equals("WC mit Prüfmerkmal"))
+        assertEquals(new java.math.BigDecimal("7.125"), loaded.checkElements().stream()
+                .filter(item -> item.unitUnderTest().equals("WC mit Prüfmerkmal")).findFirst().orElseThrow().maxValue());
+        assertEquals(new java.math.BigDecimal("7.125"), result.ratings().stream().filter(item -> item.unitUnderTest().equals("WC mit Prüfmerkmal"))
                 .findFirst().orElseThrow().maxValue());
         assertNull(result.ratings().stream().filter(item -> item.unitUnderTest().equals("WC ohne Prüfmerkmal"))
                 .findFirst().orElseThrow().maxValue());

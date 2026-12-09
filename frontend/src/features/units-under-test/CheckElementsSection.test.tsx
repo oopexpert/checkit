@@ -65,7 +65,7 @@ describe('CheckElementsSection', () => {
     await waitFor(() => expect(screen.getByText('Neu angelegt')).toBeInTheDocument());
     await waitFor(() => expect(combo).toHaveFocus());
     expect(screen.getByRole('heading', { name: 'Prüfmerkmale (1)' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Maximalwert (optional)')).toHaveValue(null);
+    expect(screen.getByLabelText('Maximalwert (optional)')).toHaveValue('');
     expect(deps.create).toHaveBeenCalledTimes(1);
     expect(deps.create).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 12);
     expect(await runAxe(document.body)).toEqual([]);
@@ -97,9 +97,9 @@ describe('CheckElementsSection', () => {
     await user.type(screen.getByLabelText('Maximalwert (optional)'), '0');
     await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
     expect(screen.getByText('Wählen Sie einen Prüfmerkmaltyp.')).toBeInTheDocument();
-    expect(screen.getByText('Der Maximalwert muss eine ganze Zahl von 1 bis 1.000.000 sein.')).toBeInTheDocument();
+    expect(screen.getByText('Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.')).toBeInTheDocument();
     await waitFor(() => expect(combo).toHaveFocus());
-    expect(screen.getByLabelText('Maximalwert (optional)')).toHaveValue(0);
+    expect(screen.getByLabelText('Maximalwert (optional)')).toHaveValue('0');
 
     deps.create = vi.fn().mockRejectedValueOnce(new ApiError(409, 'CHECK_ELEMENT_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_ALREADY_PRESENT' }]))
       .mockRejectedValueOnce(new ApiError(422, 'VALIDATION_FAILED', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_UNKNOWN' }]));
@@ -112,6 +112,72 @@ describe('CheckElementsSection', () => {
     expect(await screen.findByText('Dieser Prüfmerkmaltyp gehört nicht mehr zur Kategorie ‚Sanitär‘.')).toBeInTheDocument();
     expect(deps.load).toHaveBeenCalledTimes(2);
     expect(deps.loadTypes).toHaveBeenCalledTimes(3);
+  });
+
+  it('legt Dezimalwerte mit Komma an und lehnt Punkt sowie Text ohne Anfrage ab', async () => {
+    const user = userEvent.setup(); const deps = makeDeps(); const view = renderSection(deps);
+    const type = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
+    await user.type(type, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
+    const input = screen.getByLabelText('Maximalwert (optional)');
+    await user.type(input, '12,5'); await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
+    expect(await screen.findByText('Sauberkeit (Stück) – Maximalwert 12,5')).toBeInTheDocument();
+    expect(deps.create).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 12.5);
+    expect(deps.create).toHaveBeenCalledTimes(1);
+    view.unmount();
+
+    for (const invalid of ['12.5', 'abc']) {
+      const failedDeps = makeDeps();
+      const view = renderSection(failedDeps);
+      const combo = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
+      await user.type(combo, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
+      const field = screen.getByLabelText('Maximalwert (optional)');
+      await user.type(field, invalid); await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
+      expect(await screen.findByText('Geben Sie den Maximalwert als Zahl mit Komma an, zum Beispiel 12,5.')).toBeInTheDocument();
+      expect(field).toHaveFocus(); expect(field).toHaveValue(invalid); expect(failedDeps.create).not.toHaveBeenCalled();
+      view.unmount();
+    }
+  });
+
+  it('zeigt Server-422 MAX_VALUE_OUT_OF_RANGE am Feld mit Fokus und erhält den Wert', async () => {
+    const user = userEvent.setup(); const deps = makeDeps({ create: vi.fn().mockRejectedValue(new ApiError(422, 'VALIDATION_FAILED', [
+      { field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } },
+    ])) });
+    renderSection(deps);
+    const type = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
+    await user.type(type, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
+    const input = screen.getByLabelText('Maximalwert (optional)');
+    await user.type(input, '12,5'); await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
+    expect(await screen.findByText('Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.')).toBeInTheDocument();
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(input).toHaveValue('12,5');
+  });
+
+  it('erhält ganze Maximalwerte beim Anlegen ohne Dezimalnullen', async () => {
+    const user = userEvent.setup(); const deps = makeDeps(); renderSection(deps);
+    const type = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
+    await user.type(type, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
+    await user.type(screen.getByLabelText('Maximalwert (optional)'), '12');
+    await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
+    expect(await screen.findByText('Sauberkeit (Stück) – Maximalwert 12')).toBeInTheDocument();
+    expect(screen.queryByText('Sauberkeit (Stück) – Maximalwert 12,0')).not.toBeInTheDocument();
+    expect(deps.create).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 12);
+  });
+
+  it('ändert Dezimalwert mit Komma, lehnt Punkt ab und zeigt die Eingabe formatiert vor', async () => {
+    const user = userEvent.setup(); const deps = makeDeps({ detail: { client: { name: 'Acme' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [{ ...first, maxValue: 12.5 }] } });
+    const view = renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' }));
+    const input = document.getElementById('check-element-edit-max-value') as HTMLInputElement;
+    expect(input).toHaveValue('12,5');
+    await user.clear(input); await user.type(input, '7,125'); await user.click(screen.getByRole('button', { name: 'Maximalwert speichern' }));
+    await waitFor(() => expect(screen.getByText('Sauberkeit (Stück) – Maximalwert 7,125')).toBeInTheDocument());
+    expect(deps.updateMaxValue).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 7.125, 0);
+    await user.click(screen.getByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' }));
+    const edit = document.getElementById('check-element-edit-max-value') as HTMLInputElement;
+    await user.clear(edit); await user.type(edit, '7.125'); await user.click(screen.getByRole('button', { name: 'Maximalwert speichern' }));
+    expect(await screen.findByText('Geben Sie den Maximalwert als Zahl mit Komma an, zum Beispiel 12,5.')).toBeInTheDocument();
+    expect(edit).toHaveFocus(); expect(edit).toHaveValue('7.125'); expect(deps.updateMaxValue).toHaveBeenCalledTimes(1);
+    view.unmount();
   });
 
   it('ändert, leert, bricht ab und fokussiert zurück', async () => {
@@ -133,6 +199,7 @@ describe('CheckElementsSection', () => {
 
     await user.click(screen.getByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' }));
     const field = document.getElementById('check-element-edit-max-value');
+    await waitFor(() => expect(field).toHaveFocus());
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' })).toHaveFocus());
     expect(field).not.toBeInTheDocument();

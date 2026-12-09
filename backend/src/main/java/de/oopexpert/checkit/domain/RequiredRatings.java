@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.domain;
 
 import java.text.Collator;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -21,10 +22,11 @@ public record RequiredRatings(List<RequiredRating> ratings, List<UncoveredUnit> 
             qualityByAssignment.computeIfAbsent(new AssignmentKey(qualityElement.category(), qualityElement.checkElementType()),
                     ignored -> new ArrayList<>()).add(qualityElement);
         }
-        Map<CheckKey, Integer> maxValues = new HashMap<>();
+        Map<CheckKey, BigDecimal> maxValues = new HashMap<>();
         for (var checkElement : source.checkElements()) {
             if (checkElement.maxValue() != null) {
-                maxValues.put(new CheckKey(checkElement.unitUnderTest(), checkElement.checkElementType()), checkElement.maxValue());
+                maxValues.put(new CheckKey(checkElement.unitUnderTest(), checkElement.checkElementType()),
+                        MaxValue.rehydrate(checkElement.maxValue()).value());
             }
         }
 
@@ -59,7 +61,7 @@ public record RequiredRatings(List<RequiredRating> ratings, List<UncoveredUnit> 
     }
 
     public record RequiredRating(String unitUnderTest, String category, String checkElementType, String unit,
-            String qualityElementType, Integer maxValue) { }
+            String qualityElementType, BigDecimal maxValue) { }
     public record UncoveredUnit(String name, String category) { }
     private record AssignmentKey(String category, String checkElementType) { }
     private record CheckKey(String unitUnderTest, String checkElementType) { }

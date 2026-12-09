@@ -8,7 +8,7 @@ import type { RequiredRatings } from '../../api/requiredRatings';
 
 const preview: RequiredRatings = { profile: { name: 'Standard' }, total: 2, groups: [
   { unitUnderTest: 'WC 1', category: 'Sanitär', ratings: [
-    { checkElementType: 'Sauberkeit', unit: 'm²', qualityElementType: 'sichtbar sauber', maxValue: 12 },
+    { checkElementType: 'Sauberkeit', unit: 'm²', qualityElementType: 'sichtbar sauber', maxValue: 12.5 },
     { checkElementType: 'Geruch', unit: null, qualityElementType: 'geruchsfrei', maxValue: null },
   ] },
 ], uncoveredUnitsUnderTest: [{ name: 'Ähre', category: 'Leer' }] };
@@ -27,7 +27,7 @@ describe('RequiredRatingsPanel', () => {
     expect(screen.queryByRole('heading', { name: 'Notwendige Bewertungen' })).not.toBeInTheDocument();
     expect(screen.getByText('Kategorie: Sanitär')).toBeInTheDocument();
     expect(screen.getByText('Sauberkeit (m²)')).toBeInTheDocument();
-    expect(screen.getByText('Maximalwert 12')).toBeInTheDocument();
+    expect(screen.getByText('Maximalwert 12,5')).toBeInTheDocument();
     expect(screen.getByText('Geruch')).toBeInTheDocument();
     expect(screen.getByText('ohne Maximalwert')).toBeInTheDocument();
     expect(await runAxe(container)).toEqual([]);

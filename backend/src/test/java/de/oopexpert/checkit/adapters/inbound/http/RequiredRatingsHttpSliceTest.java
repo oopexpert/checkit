@@ -15,6 +15,7 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +53,8 @@ class RequiredRatingsHttpSliceTest {
         app.requiredRatingSource().setSnapshot(new RequiredRatingSource(List.of(
                 new RequiredRatingSource.Unit("WC 1", "Sanitär"), new RequiredRatingSource.Unit("Ähre", "Leer")),
                 List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "m²")),
-                List.of(new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Sichtbar sauber")), List.of()));
+                List.of(new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Sichtbar sauber")),
+                 List.of(new RequiredRatingSource.CheckElement("WC 1", "Sauberkeit", new BigDecimal("12.500")))));
         var anonymous = new SliceHttpClient(app.httpPort());
         anonymous.session();
         assertEquals(401, anonymous.get(path).statusCode());
@@ -80,7 +82,8 @@ class RequiredRatingsHttpSliceTest {
         assertEquals(List.of(), app.requiredRatingSource().calls());
         app.checkProfileRepository().resetCalls();
         app.requiredRatingSource().resetCalls();
-        JsonNode response = json(manager.get(path).body());
+        String responseBody = manager.get(path).body();
+        JsonNode response = json(responseBody);
         assertEquals(Set.of("profile", "total", "groups", "uncoveredUnitsUnderTest"), fields(response));
         assertEquals(Set.of("name"), fields(response.path("profile")));
         assertEquals("Prüfprofil", response.path("profile").path("name").asText());
@@ -89,7 +92,8 @@ class RequiredRatingsHttpSliceTest {
         assertEquals("WC 1", response.path("groups").get(0).path("unitUnderTest").asText());
         assertEquals(Set.of("checkElementType", "unit", "qualityElementType", "maxValue"),
                 fields(response.path("groups").get(0).path("ratings").get(0)));
-        assertTrue(response.path("groups").get(0).path("ratings").get(0).path("maxValue").isNull());
+        assertEquals(12.5, response.path("groups").get(0).path("ratings").get(0).path("maxValue").asDouble());
+        assertTrue(responseBody.contains("\"maxValue\":12.5}"), responseBody);
         assertEquals(Set.of("name", "category"), fields(response.path("uncoveredUnitsUnderTest").get(0)));
         assertEquals("Ähre", response.path("uncoveredUnitsUnderTest").get(0).path("name").asText());
         assertFalse(response.toString().contains("\"id\""));
