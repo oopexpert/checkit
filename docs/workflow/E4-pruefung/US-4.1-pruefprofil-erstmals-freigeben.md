@@ -100,7 +100,7 @@ Ebenen nach `AGENTS.md`; die Testnamen sind Vorschläge, der Entwickler passt si
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-09 22:14 | Aus Story-Schnitt E4 Teil 1 (Entscheidungen des Auftraggebers 2026-12-09, `versionierung-entwurf.md`) |
-| In Progress (**Beginn**) | | |
+| In Progress (**Beginn**) | 2026-12-09 22:22 | Design: [design-US-4.1.md](design-US-4.1.md); Orchestrator-Entscheidung: Meldung bei RELEASE_CONFLICT neutral (Konflikt kann auch durch Loeschen/Umbenennen entstehen) |
 | Done (**Commit**) | | |
 
 ## Messung
