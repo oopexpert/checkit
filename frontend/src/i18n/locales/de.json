@@ -370,7 +370,12 @@
       "documentTitle": "Prüfprofil {{profile}} – {{client}} – CheckIt",
       "loading": "Prüfprofil wird geladen…",
       "rename": "Umbenennen",
-      "backToList": "Zurück zu den Prüfprofilen"
+      "backToList": "Zurück zu den Prüfprofilen",
+      "tabsLabel": "Prüfprofilbereiche",
+      "typesTabLabel": "Qualitätsmerkmaltypen",
+      "typesTab": "Qualitätsmerkmaltypen ({{count}})",
+      "elementsTabLabel": "Qualitätsmerkmale",
+      "elementsTab": "Qualitätsmerkmale ({{count}})"
     },
     "heading": "Prüfprofile",
     "createHeading": "Prüfprofil anlegen",
@@ -446,6 +451,33 @@
       "nameTaken": "Dieser Name ist bereits vergeben.",
       "nameInvalid": "Der Name darf weder / noch \\ noch Steuerzeichen enthalten.",
       "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angabe und versuchen Sie es erneut."
+    }
+  },
+  "qualityElements": {
+    "region": "Qualitätsmerkmale nach Kategorie",
+    "loading": "Qualitätsmerkmale werden geladen…",
+    "retry": "Erneut versuchen",
+    "tableScroll": "Matrix für Kategorie ‚{{category}}‘",
+    "caption": "Prüfmerkmaltypen und Qualitätsmerkmale für {{category}}",
+    "checkElementType": "Prüfmerkmaltyp",
+    "cellName": "{{category}}, {{row}}, {{column}}",
+    "saving": "Wird gespeichert…",
+    "set": "Gesetzt",
+    "removed": "Nicht gesetzt",
+    "notChanged": "Der gespeicherte Zustand blieb unverändert.",
+    "categoryLink": "Kategorie ‚{{category}}‘ öffnen",
+    "empty": {
+      "noRows": "Dieser Kategorie ist noch kein Prüfmerkmaltyp zugeordnet.",
+      "noTypes": "Legen Sie zuerst Qualitätsmerkmaltypen an.",
+      "noCategories": "Das Prüfschema hat noch keine Kategorien."
+    },
+    "conflicts": {
+      "alreadyExists": "Dieses Qualitätsmerkmal war bereits gesetzt. Die Matrix wurde aktualisiert.",
+      "notFound": "Dieses Qualitätsmerkmal existiert nicht mehr. Die Matrix wurde aktualisiert.",
+      "changed": "Die Matrix hat sich geändert und wurde aktualisiert."
+    },
+    "errors": {
+      "generic": "Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut."
     }
   },
   "checkElementTypes": {
@@ -616,7 +648,11 @@
     }
   },
   "references": {
-    "more": "… und {{count}} weitere"
+    "more": "… und {{count}} weitere",
+    "unknown": {
+      "intro": "Es bestehen noch Abhängigkeiten, zum Beispiel aus Prüfprofilen.",
+      "hint": "Entfernen Sie zuerst die Qualitätsmerkmale in den Prüfprofilen."
+    }
   },
   "inspectors": {
     "areaTitle": "Prüfer",

@@ -115,4 +115,10 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.clients.delete.counts.checkElementTypes_other).toBe('{{count}} Prüfmerkmaltypen');
     expect(de.clients.delete.counts.unitsUnderTest_other).toBe('{{count}} Prüfobjekte');
   });
+
+  it('enthält die Texte der Qualitätsmerkmalmatrix und ihrer Rückmeldungen', () => {
+    expect(de.qualityElements.empty.noRows).toBe('Dieser Kategorie ist noch kein Prüfmerkmaltyp zugeordnet.');
+    expect(de.qualityElements.conflicts.alreadyExists).toBe('Dieses Qualitätsmerkmal war bereits gesetzt. Die Matrix wurde aktualisiert.');
+    expect(de.profiles.detail.elementsTab).toBe('Qualitätsmerkmale ({{count}})');
+  });
 });

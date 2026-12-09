@@ -123,15 +123,37 @@ describe('Sandbox registry', () => {
         openDiscard: () => undefined, cancelDiscard: () => undefined });
       const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
         clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
-      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario, control) }], { initialEntries: ['/my-clients/Demo/profiles/Standard'] });
+      const initialPath = scenario.id === 'matrix' || scenario.id.startsWith('matrix-') ? '/my-clients/Demo/profiles/Standard?tab=quality-elements' : '/my-clients/Demo/profiles/Standard';
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario, control) }], { initialEntries: [initialPath] });
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
       await view.findByRole('heading', { name: scenario.id === 'forbidden' ? 'Keine Berechtigung'
         : scenario.id === 'profile-not-found' ? 'Dieses Prüfprofil existiert nicht mehr.' : 'Prüfprofil ‚Standard‘' });
-      if (!['slow', 'forbidden', 'profile-not-found'].includes(scenario.id)) await waitFor(() => expect(view.container.querySelector('[role=status]')?.textContent ?? '').not.toContain('werden geladen'));
+      if (!['slow', 'matrix-slow', 'forbidden', 'profile-not-found'].includes(scenario.id)) await waitFor(() => expect(view.container.querySelector('[role=status]')?.textContent ?? '').not.toContain('werden geladen'));
       expect(await runAxe(view.container), `profile-detail/${scenario.id}`).toEqual([]);
       view.unmount(); router.dispose();
     }
   }, 20000);
+
+  it('übt Setzen und Entfernen der Matrix mit Fake-Backend durch', async () => {
+    const entry = registry.find(({ id }) => id === 'profile-detail')!;
+    const scenario = entry.scenarios.find(({ id }) => id === 'matrix')!;
+    const backend = new FakeCategoryBackend(); const profileBackend = new FakeProfileBackend();
+    scenario.setup({ backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+      clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
+    profileBackend.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'Stück', selected: [] }] }]);
+    const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+      clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+    const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: ['/my-clients/Demo/profiles/Standard?tab=quality-elements'] });
+    const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+    const box = await view.findByRole('checkbox', { name: 'Sanitär, Sauberkeit, krümelfrei' });
+    const user = userEvent.setup();
+    await user.click(box);
+    await waitFor(() => expect(box).toBeChecked());
+    await user.click(box);
+    await waitFor(() => expect(box).not.toBeChecked());
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount(); router.dispose();
+  });
 
   it('covers quality-element-type rename scenarios with axe and a single h1', async () => {
     const entry = registry.find(({ id }) => id === 'quality-element-type-rename');

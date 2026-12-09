@@ -1,6 +1,7 @@
 import { ApiError } from '../api/client';
 import type { ProfileSummary } from '../api/profiles';
 import type { QualityElementTypeSummary } from '../api/qualityElementTypes';
+import type { QualityElementMatrix } from '../api/qualityElements';
 
 export class FakeProfileBackend {
   private profiles: ProfileSummary[] = [];
@@ -13,6 +14,10 @@ export class FakeProfileBackend {
   private duplicateQualityType = false;
   private duplicateQualityRename = false;
   private staleQualityRename = false;
+  private matrix: QualityElementMatrix = { profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] };
+  private matrixFailure?: number;
+  private elementFailure?: { status: number; code: string; field?: string; fieldCode?: string };
+  elementDelayMs = 0;
   delayMs = 0;
 
   replace(names: string[]): void { this.profiles = names.map((name, version) => ({ name, version })); }
@@ -25,6 +30,11 @@ export class FakeProfileBackend {
   setDuplicateQualityType(value: boolean): void { this.duplicateQualityType = value; }
   setDuplicateQualityRename(value: boolean): void { this.duplicateQualityRename = value; }
   changeQualityTypeBetweenRenameRequests(): void { this.staleQualityRename = true; }
+  replaceMatrix(categories: QualityElementMatrix['categories']): void {
+    this.matrix = { profile: { name: 'Standard' }, qualityElementTypes: this.qualityTypes.map(({ name }) => name), categories: structuredClone(categories) };
+  }
+  setMatrixFailure(status?: number): void { this.matrixFailure = status; }
+  setElementFailure(failure?: { status: number; code: string; field?: string; fieldCode?: string }): void { this.elementFailure = failure; }
 
   async list(client: string) {
     await this.wait();
@@ -135,6 +145,49 @@ export class FakeProfileBackend {
     const updated = { name, version: latest.version + (latest.name === name ? 0 : 1) };
     this.qualityTypes[index] = updated;
     return { ...updated };
+  }
+
+  async listQualityElements(_client: string, profile: string): Promise<QualityElementMatrix> {
+    await this.wait();
+    if (this.matrixFailure) throw this.error(this.matrixFailure, 'PROFILE_NOT_FOUND');
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    return structuredClone({ ...this.matrix, profile: { name: profile }, qualityElementTypes: this.qualityTypes.map(({ name }) => name) });
+  }
+
+  async setQualityElement(_client: string, profile: string, category: string, checkElementType: string, qualityElementType: string): Promise<void> {
+    await this.waitElement();
+    this.throwElementFailure();
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    if (!this.qualityTypes.some((item) => item.name === qualityElementType)) throw this.validation('qualityElementType', 'QUALITY_ELEMENT_TYPE_UNKNOWN');
+    const categoryEntry = this.matrix.categories.find((item) => item.name === category);
+    const row = categoryEntry?.rows.find((item) => item.checkElementType === checkElementType);
+    if (!row) throw this.validation('checkElementType', 'CATEGORY_TYPE_UNKNOWN');
+    if (row.selected.includes(qualityElementType)) throw new ApiError(409, 'QUALITY_ELEMENT_ALREADY_EXISTS');
+    row.selected = [...row.selected, qualityElementType];
+  }
+
+  async removeQualityElement(_client: string, profile: string, category: string, checkElementType: string, qualityElementType: string): Promise<void> {
+    await this.waitElement();
+    this.throwElementFailure();
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    const row = this.matrix.categories.find((item) => item.name === category)?.rows.find((item) => item.checkElementType === checkElementType);
+    if (!row || !row.selected.includes(qualityElementType)) throw new ApiError(404, 'QUALITY_ELEMENT_NOT_FOUND');
+    row.selected = row.selected.filter((name) => name !== qualityElementType);
+  }
+
+  private throwElementFailure(): void {
+    const failure = this.elementFailure;
+    if (!failure) return;
+    if (failure.status === 422) throw this.validation(failure.field ?? 'checkElementType', failure.fieldCode ?? 'CATEGORY_TYPE_UNKNOWN');
+    throw new ApiError(failure.status, failure.code);
+  }
+
+  private validation(field: string, code: string): ApiError {
+    return new ApiError(422, 'VALIDATION_FAILED', [{ field, code }], 'sandbox-request');
+  }
+
+  private async waitElement(): Promise<void> {
+    if (this.elementDelayMs) await new Promise((resolve) => setTimeout(resolve, this.elementDelayMs));
   }
 
   private key(value: string): string { return value.trim().normalize('NFC').toLowerCase(); }

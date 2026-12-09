@@ -36,6 +36,7 @@ public class HttpServer {
     private final CategoryController categoryController;
     private final CheckProfileController checkProfileController;
     private final QualityElementTypeController qualityElementTypeController;
+    private final QualityElementController qualityElementController;
     private final CheckElementTypeController checkElementTypeController;
     private final UnitUnderTestController unitUnderTestController;
     private final CategoryTypeController categoryTypeController;
@@ -52,6 +53,7 @@ public class HttpServer {
             ApiAccess apiAccess, UserController userController, ClientController clientController,
             CategoryController categoryController, CheckProfileController checkProfileController,
             QualityElementTypeController qualityElementTypeController,
+            QualityElementController qualityElementController,
             CheckElementTypeController checkElementTypeController,
             ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
             MyClientsController myClientsController, RecentChangesController recentChangesController,
@@ -71,6 +73,7 @@ public class HttpServer {
         this.categoryController = categoryController;
         this.checkProfileController = checkProfileController;
         this.qualityElementTypeController = qualityElementTypeController;
+        this.qualityElementController = qualityElementController;
         this.checkElementTypeController = checkElementTypeController;
         this.managerAssignmentController = managerAssignmentController;
         this.inspectorAssignmentController = inspectorAssignmentController;
@@ -241,6 +244,12 @@ public class HttpServer {
                 qualityElementTypeController::get, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, QualityElementTypeController.PATH + "/{qualityElementType}",
                 qualityElementTypeController::rename, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, QualityElementController.PATH, qualityElementController::matrix,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, QualityElementController.PATH, qualityElementController::create,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, QualityElementController.PATH + "/{category}/{checkElementType}/{qualityElementType}",
+                qualityElementController::delete, RouteRole.SESSION_REQUIRED);
     }
 
     private static boolean isClientDetailPath(String path) {

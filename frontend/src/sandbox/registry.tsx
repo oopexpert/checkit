@@ -111,6 +111,15 @@ export const profileDetailScenarios = [
   scenario('server-error', '503', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.setQualityFailures({ list: 503 }); }),
   scenario('slow', 'Wartezustand', ({ profileBackend }) => { profileBackend?.replace(['Standard']); if (profileBackend) profileBackend.delayMs = 1200; }),
   scenario('forbidden', 'Prüfer', ({ profileBackend }) => profileBackend?.replace(['Standard'])),
+  scenario('matrix', 'Matrix', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei', 'sichtbar sauber']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'Stück', selected: [] }, { checkElementType: 'Geruch', unit: '', selected: ['krümelfrei'] }] }, { name: 'Flur', rows: [] }]); }),
+  scenario('matrix-no-categories', 'Keine Kategorien', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.replaceMatrix([]); }),
+  scenario('matrix-no-rows', 'Keine Prüfmerkmaltypen zugeordnet', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [] }]); }),
+  scenario('matrix-no-quality-types', 'Keine Qualitätsmerkmaltypen', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes([]); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'Stück', selected: [] }] }]); }),
+  scenario('matrix-conflict-409', '409 Konflikt', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'Stück', selected: [] }] }]); profileBackend?.setElementFailure({ status: 409, code: 'QUALITY_ELEMENT_ALREADY_EXISTS' }); }),
+  scenario('matrix-conflict-404', '404 nicht mehr vorhanden', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'Stück', selected: ['krümelfrei'] }] }]); profileBackend?.setElementFailure({ status: 404, code: 'QUALITY_ELEMENT_NOT_FOUND' }); }),
+  scenario('matrix-conflict-422', '422 Matrix geändert', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'Stück', selected: [] }] }]); profileBackend?.setElementFailure({ status: 422, code: 'VALIDATION_FAILED', field: 'checkElementType', fieldCode: 'CATEGORY_TYPE_UNKNOWN' }); }),
+  scenario('matrix-server-error', '503 beim Speichern', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'Stück', selected: [] }] }]); profileBackend?.setElementFailure({ status: 503, code: 'SERVICE_UNAVAILABLE' }); }),
+  scenario('matrix-slow', 'Matrix Wartezustand', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'Stück', selected: [] }] }]); if (profileBackend) profileBackend.elementDelayMs = 1200; }),
 ];
 export const qualityElementTypeRenameScenarios = [
   scenario('standard', 'Standard', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei', 'sauber']); }),
@@ -311,6 +320,9 @@ export const registry: SandboxEntry[] = [
     const deps: ProfileDetailDeps = { client: control.client, canonicalClient: control.client, membership, profile: 'Standard',
       loadProfile: (client, profile) => backend.get(client, profile),
       load: (client, profile) => backend.listQualityTypes(client, s.id === 'profile-not-found' ? 'missing' : profile),
+      loadMatrix: (client, profile) => backend.listQualityElements(client, s.id === 'profile-not-found' ? 'missing' : profile),
+      setElement: (client, profile, category, row, column) => backend.setQualityElement(client, profile, category, row, column),
+      removeElement: (client, profile, category, row, column) => backend.removeQualityElement(client, profile, category, row, column),
       create: (client, profile, name) => backend.createQualityType(client, profile, name),
       onGone: () => control.go('/profiles'),
       useLeaveGuard: (dirty) => control.useLeaveGuard(dirty) };

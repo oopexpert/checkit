@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
 import { createProfile, fetchProfile, fetchProfiles, renameProfile } from './profiles';
 import { createQualityElementType, fetchQualityElementTypes } from './qualityElementTypes';
+import { createQualityElement, deleteQualityElement, fetchQualityElements } from './qualityElements';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -59,5 +60,23 @@ describe('profiles API', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(1, path, expect.objectContaining({ method: 'GET' }));
     expect(fetchMock.mock.calls[2][0]).toBe(path);
     expect(fetchMock.mock.calls[2][1]).toEqual(expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: ' Glänzend ' }), headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf' }) }));
+  });
+
+  it('lädt, setzt und entfernt Qualitätsmerkmale anhand der Namen', async () => {
+    const matrix = { profile: { name: 'Standard' }, qualityElementTypes: ['Krümelfrei'], categories: [{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'Stück', selected: [] }] }] };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(matrix), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ category: 'Sanitär', checkElementType: 'Sauberkeit', qualityElementType: 'Krümelfrei' }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchQualityElements('Ähre & Co', 'Standard & Küche')).resolves.toEqual(matrix);
+    await createQualityElement('Ähre & Co', 'Standard & Küche', 'Sanitär', 'Sauberkeit', 'Krümelfrei');
+    await deleteQualityElement('Ähre & Co', 'Standard & Küche', 'Sanitär', 'Sauberkeit', 'Krümelfrei');
+    const path = '/api/clients/%C3%84hre%20%26%20Co/profiles/Standard%20%26%20K%C3%BCche/quality-elements';
+    expect(fetchMock).toHaveBeenNthCalledWith(1, path, expect.objectContaining({ method: 'GET' }));
+    expect(fetchMock.mock.calls[2][1]).toEqual(expect.objectContaining({ method: 'POST', body: JSON.stringify({ category: 'Sanitär', checkElementType: 'Sauberkeit', qualityElementType: 'Krümelfrei' }) }));
+    expect(fetchMock.mock.calls[3][0]).toBe(`${path}/Sanit%C3%A4r/Sauberkeit/Kr%C3%BCmelfrei`);
+    expect(fetchMock.mock.calls[3][1]).toEqual(expect.objectContaining({ method: 'DELETE', headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf' }) }));
   });
 });

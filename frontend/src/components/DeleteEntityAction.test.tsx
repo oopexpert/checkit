@@ -114,6 +114,23 @@ describe('DeleteEntityAction', () => {
     expect(await runAxe(dialog)).toEqual([]);
   });
 
+  it('409 mit leeren Referenzen und total 0 zeigt den allgemeinen Rückfalltext statt „Betroffene Prüfobjekte (0)“', async () => {
+    dialogMocks();
+    const remove = vi.fn(async () => { throw new ApiError(409, 'CATEGORY_IN_USE', [], undefined,
+      { total: 0, references: [] }); });
+    renderWithI18n(<DeleteEntityAction name="WC" labels={labels} description="Beschreibung" remove={remove}
+      onDeleted={vi.fn()} onGone={vi.fn()} blockedCode="CATEGORY_IN_USE"
+      inUse={{ intro: 'categories.delete.inUse.intro', hint: 'categories.delete.inUse.hint' }} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Prüfobjekt löschen' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Es bestehen noch Abhängigkeiten, zum Beispiel aus Prüfprofilen.');
+    expect(alert).toHaveTextContent('Entfernen Sie zuerst die Qualitätsmerkmale in den Prüfprofilen.');
+    expect(alert).not.toHaveTextContent('Betroffene Prüfobjekte (0)');
+  });
+
   it('calls onGone immediately when the client no longer exists', async () => {
     dialogMocks();
     const onGone = vi.fn();

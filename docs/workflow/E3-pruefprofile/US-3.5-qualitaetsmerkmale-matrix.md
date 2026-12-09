@@ -1,6 +1,6 @@
 # US-3.5: Qualitätsmerkmale setzen und entfernen (Matrix je Kategorie)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E3 Prüfprofile und Qualitätsmerkmale
 - **Priorität:** Must – das Qualitätsmerkmal („Teppichboden in Sanitär ist krümelfrei zu bewerten“) ist der Kern des Prüfprofils; ohne es gibt es keine notwendigen Bewertungen (3.7).
 - **Abhängigkeiten:** US-3.3 (Qualitätsmerkmaltypen, Detailseite), US-2.23 (Zuordnungen Kategorie × Prüfmerkmaltyp); neue Migration (Arbeitsstand `V13__quality_element`); Fachgrundlage: [altsystem-profil-modell.md](altsystem-profil-modell.md) (1.1, 1.3, 3.4, Altlast L1, L5, L7, L10; F-E3-7, F-E3-10, F-E3-11)
@@ -42,27 +42,28 @@ Ebenen nach `AGENTS.md`. Größe `groß`: B1 (Persistenz, Migration, Matrix-Lese
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T2, T1 (Frontend) | `QualityElementHttpSliceTest.requiresManagerHidesForeignClientAndChecksPermissionBeforeBodyOrLookup` (GET/POST/DELETE: 401, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, fremd == fehlend, Rechte vor Body und Suche per Rekorder, CSRF; bei Verweigerung existiert ein vorhandenes Qualitätsmerkmal und `calls()` zeigt keinen Schreibaufruf); `RouteInventoryTest`; `QualityElementMatrix.test › Prüfer und Administrator sehen Forbidden` | ✖ offen |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `QualityElementMatrix.test › Doppelklick sendet höchstens eine Anfrage je Zelle`, `› Banner bei 503, Zustand unverändert`, `› Fokus bleibt nach Antwort und nach Fehler auf dem Kästchen (simulierter Fokusverlust)`; Rauchtest: „US-3.5 Qualitätsmerkmal setzen: Fokus“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `QualityElementMatrix.test` und `sandbox/registry.test` (Zustände: Matrix, Wartezustand, Konflikt, leer); Rauchtest: „US-3.5 Matrix bei 320 px“ | ✖ offen |
+| S-AUTH, S-CSRF | T2, T1 (Frontend) | `QualityElementHttpSliceTest.requiresManagerHidesForeignClientAndChecksPermissionBeforeBodyOrLookup` (GET/POST/DELETE: 401, 403 Administrator/nur Prüfer, Passwortwechsel-Pflicht, fremd == fehlend, Rechte vor Body und Suche per Rekorder, CSRF; bei Verweigerung existiert ein vorhandenes Qualitätsmerkmal und `calls()` zeigt keinen Schreib-/Löschaufruf, Zelle unverändert); `RouteInventoryTest.managerRoutesAreRegisteredWithoutExposingAssignmentLog`; `QualityElementMatrix.test › Prüfer und Administrator sehen Forbidden` | ✔ T2 |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `QualityElementMatrix.test.tsx › verhindert einen zweiten Aufruf derselben Zelle und stellt Checkbox nicht disabled`, `› meldet 503 nahe der Matrix und lässt Zustand sowie Fokus unverändert`, `› speichert Setzen und Entfernen genau einmal, hält Fokus, aktualisiert Zähler und kündigt Zustand an`; Rauchtest: „US-3.5 Qualitätsmerkmal setzen: Fokus“ | ✔ T1, ✔ T4 Teillauf |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `QualityElementMatrix.test.tsx` (Matrix, Leerzustände, 800 Zellen) und `sandbox/registry.test.tsx` (Matrix-Szenarien); Rauchtest: „US-3.5 Matrix bei 320 px“ | ✔ T1, ✔ T4 Teillauf |
 | S-SITZUNGSABLAUF | – | zentral (`api/client`) | n. p. (zentral) |
-| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `QualityElementHttpSliceTest` (404 `PROFILE_NOT_FOUND`, `QUALITY_ELEMENT_NOT_FOUND`, zweites Löschen); `ProfileDetailPage.test › Prüfprofil nicht mehr vorhanden im Tab`; `QualityElementMatrix.test › 404 lädt die Matrix neu` | ✖ offen |
-| AC1 | T1 (Frontend), T4 | `ProfileDetailPage.test › zeigt Tabs mit Zählern, Panel ohne Wiederholung, Tab-Wahl bleibt beim Neuladen`, `› Tastaturmuster der Tabs`; `QualityElementTypesSection.test` (unverändert grün); Rauchtest: „US-3.5 Tabs“ | ✖ offen |
-| AC2, AC3 | T1, T1 (Frontend), T4 | `QualityElementServiceTest.buildsMatrixPerCategoryGermanSortedWithoutIds`; `QualityElementMatrix.test › Zeilen, Spalten, zugängliche Namen`, `› Leerzustände ohne Zuordnung, ohne Typen, ohne Kategorien`; Rauchtest: „US-3.5 Matrix“ | ✖ offen |
-| AC4, AC5 | T1, T2, T1 (Frontend), T4 | `QualityElementServiceTest.setsAndRemovesSingleCell`; `QualityElementHttpSliceTest.setsAndRemovesCellsWithContracts` (201/204, Antwort ohne `id`); `QualityElementMatrix.test › Wartezustand mit Text, Marker, Assistenztext, Zähler, keine Erfolgsmeldung`, `› Abwählen ohne Dialog`; Rauchtest: „US-3.5 Qualitätsmerkmal setzen“, „US-3.5 Qualitätsmerkmal entfernen“, „US-3.5 persistiert nach Neuladen“ | ✖ offen |
-| AC6 | T1, T2 | `QualityElementServiceTest.hasNoOwnFieldsAndReloadsStoredState`; `QualityElementHttpSliceTest` (Antwortform: Namen und Stempel, keine IDs) | ✖ offen |
-| AC7, AC8 | T1, T2, T1 (Frontend) | `QualityElementServiceTest.rejectsDuplicateInsteadOfIdempotentReturn`; `QualityElementHttpSliceTest` (409 `QUALITY_ELEMENT_ALREADY_EXISTS`, 404 `QUALITY_ELEMENT_NOT_FOUND`); `QualityElementMatrix.test › Konflikt lädt neu mit Hinweis und Fokus auf dem Kästchen` | ✖ offen |
-| AC9 | T1, T2, T3 | `QualityElementServiceTest.enforcesSchemaAndProfileContextBeforeWriting` (Rekorder-Fake: Rechte vor Suche, Kontextprüfung vor Schreiben); `QualityElementHttpSliceTest` (422 für fremde Zuordnung und fremden Typ, nichts angelegt, Antwort ohne Existenzhinweis); `QualityElementRepositoryIT.compositeKeysEnforceSchemaAndProfileContext` | ✖ offen |
-| AC10 | T1 (Frontend) | `QualityElementMatrix.test › 422 UNKNOWN lädt die Matrix neu mit Hinweis` | ✖ offen |
-| AC11, AC13 | T1 (Frontend), T4 | `QualityElementMatrix.test › Gruppen-Darstellung mit sichtbaren Labels und gleichen Inhalten`, `› Fokus nach Neuladen`, `› 0/1/viele Zellen, lange Namen`; Rauchtest: „US-3.5 Matrix bei 320 px“, „US-3.5 Tastatur Leertaste“ | ✖ offen |
-| AC12 | T3 | `QualityElementRepositoryIT` (3 Methoden: `compositeKeysEnforceSchemaAndProfileContext`, `concurrentSameCellCreatesExactlyOneQualityElement`, `restrictBlocksAssignmentTypeAndProfileDeletionAndScopesReadsToClient`; Methode 3 ruft die ECHTEN E2-Adapter `JdbcCategoryTypeRepository.delete` und `JdbcCategoryRepository.deleteWithAssignments` bei vorhandenem Qualitätsmerkmal auf und erwartet `ReferenceRestrictedException` (echtes `23001`) mit unveränderten Zeilen, siehe `design.md` E9); `MigrationRulesTest`; `FlywayMigrationsIT` | ✖ offen |
-| Rückfall bis US-3.6 | T1 (Frontend) | `DeleteEntityAction.test › 409 mit leeren Referenzen und total 0 zeigt den allgemeinen Rückfalltext statt „Betroffene Prüfobjekte (0)“` (Schlüssel `references.unknown.intro`/`.hint`: „Es bestehen noch Abhängigkeiten, zum Beispiel aus Prüfprofilen.“ / „Entfernen Sie zuerst die Qualitätsmerkmale in den Prüfprofilen.“) | ✖ offen |
+| S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `QualityElementHttpSliceTest.returnsMatrixAndSetDeleteErrorContracts` (404 `PROFILE_NOT_FOUND`, `QUALITY_ELEMENT_NOT_FOUND`, zweites Löschen); `ProfileDetailPage.test › Prüfprofil nicht mehr vorhanden im Tab`; `QualityElementMatrix.test › 404 lädt die Matrix neu` | ✔ T2 |
+| AC1 | T1 (Frontend), T4 | `ProfileDetailPage.test.tsx › lädt mit Router-State, zeigt h1, Umbenennen-Link, Rückweg und fokussiert die h1`, `› stellt den Matrix-Tab aus der Adresse wieder her und wechselt mit Pfeiltasten`; `QualityElementTypesSection.test` (unverändert grün); Rauchtest: „US-3.5 Tabs“ | ✔ T1, ✔ T4 Teillauf |
+| AC2, AC3 | T1, T1 (Frontend), T4 | `QualityElementServiceTest.buildsMatrixGermanSortedWithoutIdsAndCountsSelectedCells`; `QualityElementMatrix.test.tsx › sortiert Zeilen und Spalten, benennt die Checkbox vollständig und besteht axe`, `› zeigt alle drei Leerzustände mit erklärter Folgeaktion und Link`, `› zeigt den Leerzustand ohne Kategorien`; Rauchtest: „US-3.5 Matrix“ | ✔ T1 (B2 und Frontend) |
+| AC4, AC5 | T1, T2, T1 (Frontend), T4 | `QualityElementServiceTest.setsAndRemovesSingleCellUsingAuthenticatedAuthor`; `QualityElementHttpSliceTest.returnsMatrixAndSetDeleteErrorContracts` (201/204, Antwort ohne `id`); `QualityElementMatrix.test.tsx › speichert Setzen und Entfernen genau einmal, hält Fokus, aktualisiert Zähler und kündigt Zustand an`, `› verhindert einen zweiten Aufruf derselben Zelle und stellt Checkbox nicht disabled`; Rauchtest: „US-3.5 Qualitätsmerkmal setzen“, „US-3.5 Qualitätsmerkmal entfernen“, „US-3.5 persistiert nach Neuladen“ | ✔ T1/T2 (B2 und Frontend), ✔ T4 Teillauf |
+| AC6 | T1, T2 | `QualityElementMatrixTest.matrixAndNestedCollectionsAreImmutableSnapshots`; `QualityElementServiceTest.buildsMatrixGermanSortedWithoutIdsAndCountsSelectedCells`; `QualityElementHttpSliceTest.returnsMatrixAndSetDeleteErrorContracts` (Antwortform: Namen und Stempel, keine IDs) | ✔ T1/T2 (B2) |
+| AC7, AC8 | T1, T2, T1 (Frontend) | `QualityElementHttpSliceTest.returnsMatrixAndSetDeleteErrorContracts` (409 `QUALITY_ELEMENT_ALREADY_EXISTS`, 404 `QUALITY_ELEMENT_NOT_FOUND`); `QualityElementMatrix.test.tsx › 409 aktualisiert Matrix und Hinweis und erhält Fokus`, `› 404 aktualisiert Matrix und Hinweis und erhält Fokus` | ✔ T2 (B2); Frontend grün; ✔ AC7 T4 Teillauf |
+| AC9 | T1, T2, T3 | `QualityElementHttpSliceTest.returnsMatrixAndSetDeleteErrorContracts` (422 für unbekannte Zuordnung und Typ); `QualityElementRepositoryIT.compositeKeysEnforceSchemaAndProfileContext`, `QualityElementRepositoryIT.contextResolutionAndReadsAndDeletesAreClientScoped` | ✔ T1/T2; T3 nicht ausgeführt (Docker nicht verfügbar) |
+| AC10 | T1 (Frontend) | `QualityElementMatrix.test.tsx › 422 aktualisiert Matrix und Hinweis und erhält Fokus` | ✔ T1 |
+| AC11, AC13 | T1 (Frontend), T4 | `QualityElementMatrix.test.tsx › enthält lange Texte und viele Checkboxen ohne inhaltsseitige Kürzung`, `› verhindert einen zweiten Aufruf derselben Zelle und stellt Checkbox nicht disabled`; Rauchtest: „US-3.5 Matrix bei 320 px“, „US-3.5 Qualitätsmerkmal persistiert nach Neuladen“ | ✔ T1; ✔ AC11/320 px T4 Teillauf |
+| AC12 | T3 | `QualityElementRepositoryIT.compositeKeysEnforceSchemaAndProfileContext`, `QualityElementRepositoryIT.contextResolutionAndReadsAndDeletesAreClientScoped`, `QualityElementRepositoryIT.concurrentSameCellCreatesExactlyOneQualityElement`; Methode 3 prüft direkt `23001` für Zuordnung/Typ/Profil und ruft die ECHTEN E2-Adapter `JdbcCategoryTypeRepository.delete` und `JdbcCategoryRepository.deleteWithAssignments` bei vorhandenem Qualitätsmerkmal auf, erwartet `ReferenceRestrictedException` mit unveränderten Zeilen (design.md E9); `MigrationRulesTest.migrationNumbersAreUnique`; `FlywayMigrationsIT.firstStartAppliesV1AndSecondStartAppliesNothing` | ✔ T3 (3 IT-Methoden grün, Gegenprobe DELETE-SQL rot an der Erfolgsfall-Assertion) |
+| Rückfall bis US-3.6 | T1 (Frontend) | `DeleteEntityAction.test › 409 mit leeren Referenzen und total 0 zeigt den allgemeinen Rückfalltext statt „Betroffene Prüfobjekte (0)“` (Schlüssel `references.unknown.intro`/`.hint`: „Es bestehen noch Abhängigkeiten, zum Beispiel aus Prüfprofilen.“ / „Entfernen Sie zuerst die Qualitätsmerkmale in den Prüfprofilen.“) | ✔ T1 |
 
 ## Annahmen und offene Fragen
 
 - Entscheidung Auftraggeber (F-E3-7, F-E3-11): Matrix statt Drei-Schritt-Assistent; doppelt setzen ist ein Konflikt, kein stilles Gelingen.
 - Entscheidung Architekt (`design.md` E9, am Code belegt): Zwischen US-3.5 und US-3.6 gibt es keinen 500: Zuordnung entfernen und Kategorie löschen liefern bei vorhandenem Qualitätsmerkmal 409 mit leerer Liste (`references: []`, `total: 0`, fail-closed, nichts gelöscht), Mandant löschen 409 `CLIENT_NOT_EMPTY` mit Zählern 0. Deshalb keine Minimal-Blockade in dieser Story, nur der IT-Beleg (Methode 3) und der zentrale Rückfalltext in `DeleteEntityAction`.
 - Die Adressen stehen in `design.md` E4 (Wurzel `/api/clients/{client}/profiles`, Matrix `GET .../quality-elements`, setzen `POST`, entfernen `DELETE .../quality-elements/{category}/{checkElementType}/{qualityElementType}`); Arbeitsstände der Story weichen zugunsten des Designs.
+- Abweichung vom Design (Backlog): POST bei fehlenden/leeren/ungültigen Feldern liefert 422 `VALIDATION_FAILED` mit Feld `name` (`NAME_REQUIRED`/`NAME_TOO_LONG`) für den Typnamen und `CATEGORY_TYPE_UNKNOWN` für fehlende Kategorie/Prüfmerkmaltyp, nicht die Feldcodes `CATEGORY_REQUIRED`/... aus `design.md`; einziger Client ist das Frontend, das nur Namen aus der Matrix sendet.
 - UX-Entscheidung (PO): Sofort-Speichern je Zelle mit Wartezustand und ohne Dialog beim Entfernen, weil das Qualitätsmerkmal keine eigenen Daten trägt und umkehrbar ist. Ab E4 blockieren Bewertungen das Entfernen (eigene Story dann; hier nicht vorweggenommen).
 - Die Tab-Wahl bleibt über die Adresse erhalten (Annahme zur Beobachtbarkeit „Neuladen“); weicht der Architekt ab, ist das ein dokumentierter Konflikt mit dieser Story.
 - Frage `@architect`: Zellidentität in der Schnittstelle ohne technische IDs (Namen von Kategorie, Prüfmerkmaltyp und Qualitätsmerkmaltyp in Pfad oder Körper); Fehlercodes `CATEGORY_TYPE_UNKNOWN` und `QUALITY_ELEMENT_TYPE_UNKNOWN` sind Arbeitsstand, abweichende Namen aus `design.md` gelten.
@@ -74,16 +75,27 @@ Ebenen nach `AGENTS.md`. Größe `groß`: B1 (Persistenz, Migration, Matrix-Lese
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-08 23:28 | Aus Story-Schnitt E3 und Fachrecherche |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-09 04:02:19+01:00 | Backend B1 gestartet |
+| Done (**Commit**) | 2026-12-09 (Zeit laut `git log`) | Backend-Unit 373/0 (inkl. 4 Start-Tests), 3 IT-Methoden grün, Frontend 580, Volllauf 163/163 |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | Beginn 04:02; Wandzeit unbrauchbar (PC-Neustart durch Windows-Update zwischen 04:3x und 08:30). Agentenzeiten: B1 04:02 bis ca. 04:30 (nicht exakt gemessen), B2 (zwei Aufträge, einer durch den Neustart unterbrochen) 08:3x bis 08:45, Review 08:47, Nachbesserung und Frontend parallel 08:50 bis 09:20, Orchestrator-Prüfung und zwei Volllaeufe (je ca. 3 Minuten) bis 09:36 |
+| Zeilen der Story-Datei | 90 |
 | Eigene AC | 13 |
 | Standardkriterien (Kennungen unter „Gilt“) | 9 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
+| Agentenübergaben | 7 Aufträge (B1, B2 zweimal, Review, Nachbesserung, Frontend, Restarbeit Rückfalltext) |
+| Im Browser gefundene Mängel | 1 Skriptfehler (US-3.3-Schritt band an die Abschnittsüberschrift, die mit den Tabs entfiel; Zähler jetzt im Tab); Teillauf 6/6 grün |
+
+## Backlog aus dem Review (mittel/niedrig, nicht umgesetzt)
+
+- Wettlauf-Test der IT belegt nicht mehr als der sequentielle Doppelversuch (keine Barriere vor dem INSERT).
+- Profil-RESTRICT-Constraintname in der IT nicht einzeln zugeordnet.
+- `ix_quality_element_check_profile_id` redundant zum Präfix von `uq_quality_element_cell`.
+- `countByProfile`/`findAllByProfile` ohne Produktionsaufrufer (US-3.6 braucht sie); doppelte Dienst-Überladungen `create`/`delete` mit Profilname.
+- `readMatrixRows`: Kontrollfluss (zwei `continue`) verbesserbar.
+- URL-Kodierung der DELETE-Segmente nur mit Umlauten belegt (`+`, `%`, `?`, `#`, Punkte offen).
+- Reflection-Prüfung „keine IDs“ im Dienst-Test schwach.
+- Der Rauchtest-Volllauf lief mit Images vor der Restarbeit „Rückfalltext“ (`DeleteEntityAction`, rein Frontend, nur bei leerer Referenzliste); die Schritte der E2-Löschblockaden nutzen nicht-leere Listen.

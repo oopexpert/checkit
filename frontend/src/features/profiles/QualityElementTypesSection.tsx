@@ -25,6 +25,7 @@ export interface QualityElementTypesSectionDeps {
   renamedType?: string;
   clearRenameMarker?(): void;
   useLeaveGuard?(dirty: boolean, pending: boolean, allow: RefObject<boolean>): LeaveGuard;
+  hideHeading?: boolean;
 }
 
 function routerGuard(dirty: boolean, pending: boolean, allow: RefObject<boolean>): LeaveGuard {
@@ -108,8 +109,8 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
 
   const heading = sortedItems === undefined ? t('qualityElementTypes.headingLabel') : t('qualityElementTypes.heading', { count: sortedItems.length });
   const guard = blocker as LeaveGuard;
-  return <section className="quality-element-types" aria-labelledby="quality-element-types-heading">
-    <h2 id="quality-element-types-heading">{heading}</h2>
+  return <section className="quality-element-types">
+    {!deps.hideHeading && <h2>{heading}</h2>}
     <form className="user-form quality-element-types__form" onSubmit={submitForm} noValidate>
       <FormField id="quality-element-type-name" label={t('qualityElementTypes.name')} hint={t('qualityElementTypes.nameHint')}
         hintId="quality-element-type-name-hint" error={fieldError || undefined} errorId="quality-element-type-name-error">

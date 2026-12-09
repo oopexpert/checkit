@@ -105,6 +105,8 @@ const clientDeleteRequests = []
   const profileRenameRequests = []
 const qualityElementTypeCreateRequests = []
 const qualityElementTypeRenameRequests = []
+const qualityElementCreateRequests = []
+const qualityElementDeleteRequests = []
 let userName
 let loggedIn = false
 let userCreated = false
@@ -115,6 +117,9 @@ let deletionOtherManagerCreated = false
 let deletionOtherManagerName
 let demoClientCreated = false
 let demoBenCreated = false
+let matrixCategoryName
+let matrixCheckTypeName
+let matrixQualityTypeName
 let secondManagerName
 let pageTargetId
 
@@ -239,6 +244,14 @@ async function connectToPage() {
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
         && /\/profiles\/[^/]+\/quality-element-types\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
         qualityElementTypeRenameRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
+        && /\/profiles\/[^/]+\/quality-elements$/.test(new URL(data.params.request.url).pathname)) {
+        qualityElementCreateRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+        && /\/profiles\/[^/]+\/quality-elements\/[^/]+\/[^/]+\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+        qualityElementDeleteRequests.push(new URL(data.params.request.url).pathname)
       }
       if (data.method === 'Network.responseReceived') {
         const response = data.params?.response
@@ -3143,7 +3156,8 @@ try {
     const before = qualityElementTypeCreateRequests.length
     await click(`document.querySelector('button[type=submit]')`, 'Qualitätsmerkmaltyp anlegen')
     await waitExpression(`!![...document.querySelectorAll('.quality-element-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(name)}) && item.textContent.includes('Neu angelegt')) && document.activeElement === document.querySelector('#quality-element-type-name') && document.querySelector('#quality-element-type-name').value === ''`, 'Neu angelegter Typ, Marker, leeres Formular und Feldfokus')
-    await require(await evaluate(`document.querySelector('#quality-element-types-heading')?.textContent.trim() === 'Qualitätsmerkmaltypen (1)'`), 'Zähler nennt nicht einen Qualitätsmerkmaltyp')
+    // Seit US-3.5 steht der Zähler im Tab (kein eigener Abschnittstitel mehr, AC1).
+    await require(await evaluate(`document.querySelector('#profile-tab-types')?.textContent.trim() === 'Qualitätsmerkmaltypen (1)'`), 'Zähler nennt nicht einen Qualitätsmerkmaltyp')
     await require(qualityElementTypeCreateRequests.length === before + 1, `Anlegen muss genau einen POST ergeben, erhielt ${qualityElementTypeCreateRequests.length - before}`)
     return 'POST einmal; Ergebnis, Neu-Marker, Zähler und leeres fokussiertes Feld geprüft'
   })
@@ -3239,6 +3253,99 @@ try {
     await navigateDirect(`${baseUrl}${demoCategoryPath}`)
     await waitExpression(`!!document.querySelector('h1') && document.querySelector('h1').textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
     return '409 NAME_TAKEN, Eingabe und Fokus geprüft; anna endet auf Kategorie Sanitär in Klinik Nord'
+  })
+  // US-3.5 folgt auf US-3.4 und endet wie dessen Folgeschritt: anna ist auf der Detailseite Sanitär in Klinik Nord angemeldet.
+  await step('US-3.5 Matrix im Hilfsmandanten vorbereiten', async () => {
+    const helper = await evaluate(`fetch('/api/my/clients',{cache:'no-store'}).then(r=>r.json()).then(b=>b.clients?.find(c=>c.name.startsWith('Prüfprofile ')))`)
+    await require(Boolean(helper), 'Der Snapshot enthält keinen Hilfsmandanten für US-3.5')
+    profileHelperClientName = helper.name
+    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const category = `Matrix ${suffix}`
+    const checkType = `Sauberkeit ${suffix}`
+    const qualityType = `Krümelfrei ${suffix}`
+    matrixCategoryName = category
+    matrixCheckTypeName = checkType
+    matrixQualityTypeName = qualityType
+    const base = `/api/clients/${encodeURIComponent(profileHelperClientName)}`
+    const profileListPath = `${base}/profiles`
+    const profilePath = `${base}/profiles/${encodeURIComponent(profileName)}`
+    const result = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json())
+      const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      const send=async(path,body)=>{const response=await fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});const value=await response.json().catch(()=>({}));return {status:response.status,code:value.code}}
+      const profile=await send(${JSON.stringify(profileListPath)},{name:${JSON.stringify(profileName)}})
+      const category=await send(${JSON.stringify(`${base}/categories`)},{name:${JSON.stringify(category)}})
+      const type=await send(${JSON.stringify(`${base}/check-element-types`)},{name:${JSON.stringify(checkType)},unit:'Stück'})
+      const assignment=await send(${JSON.stringify(`${base}/categories/${encodeURIComponent(category)}/check-element-types`)},{checkElementType:${JSON.stringify(checkType)},importance:5})
+      const quality=await send(${JSON.stringify(`${profilePath}/quality-element-types`)},{name:${JSON.stringify(qualityType)}})
+      return {profile,category,type,assignment,quality}
+    })()`)
+    await require(result.profile.status === 201 || (result.profile.status === 409 && result.profile.code === 'PROFILE_ALREADY_EXISTS'), `Prüfprofil für US-3.5 konnte nicht angelegt werden: ${result.profile.status} ${result.profile.code ?? ''}`)
+    await require(result.category.status === 201, `Kategorie für Matrix konnte nicht angelegt werden: ${result.category.status} ${result.category.code ?? ''}`)
+    await require(result.type.status === 201, `Prüfmerkmaltyp für Matrix konnte nicht angelegt werden: ${result.type.status} ${result.type.code ?? ''}`)
+    await require(result.assignment.status === 201, `Zuordnung für Matrix konnte nicht angelegt werden: ${result.assignment.status} ${result.assignment.code ?? ''}`)
+    await require(result.quality.status === 201 || (result.quality.status === 409 && result.quality.code === 'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS'), `Qualitätsmerkmaltyp für Matrix ist nicht verfügbar: ${result.quality.status} ${result.quality.code ?? ''}`)
+    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}?tab=quality-elements`)
+    await waitExpression(`!![...document.querySelectorAll('input[type=checkbox]')].find(e=>e.getAttribute('aria-label')===${JSON.stringify(`${category}, ${checkType}, ${qualityType}`)})`, 'Konkretes Matrix-Kontrollkästchen nach direkter Navigation')
+    return 'Eigene Kategorie, Prüfmerkmaltyp, Zuordnung und Qualitätsmerkmaltyp vorhanden; anna auf Matrix-Tab'
+  })
+  await step('US-3.5 Tabs und Zähler', async () => {
+    await require(await evaluate(`new URLSearchParams(location.search).get('tab')==='quality-elements'`), 'Matrix-Tab steht nicht in der Adresse')
+    await require(await evaluate(`document.querySelector('[role=tab][aria-selected=true]')?.textContent.trim().startsWith('Qualitätsmerkmale (')`), 'Matrix-Tab ist nicht ausgewählt oder trägt keinen Zähler')
+    await require(await evaluate(`!!document.querySelector('[role=tabpanel][aria-labelledby="profile-tab-elements"]') && ![...document.querySelectorAll('[role=tabpanel][aria-labelledby="profile-tab-elements"] h1,[role=tabpanel][aria-labelledby="profile-tab-elements"] h2')].some(h=>h.textContent.trim()==='Qualitätsmerkmale')`), 'Matrix-Panel ist nicht benannt oder wiederholt den Tabnamen')
+    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}?tab=quality-elements`)
+    await waitExpression(`!![...document.querySelectorAll('input[type=checkbox]')].find(e=>e.getAttribute('aria-label')?.startsWith('Matrix '))`, 'Matrix-Tab nach erneutem Laden konkret sichtbar')
+    return 'URL stellt den Tab wieder her; Panel ist über aria-labelledby benannt'
+  })
+  await step('US-3.5 Qualitätsmerkmal setzen: Fokus und POST', async () => {
+    const label = `${matrixCategoryName}, ${matrixCheckTypeName}, ${matrixQualityTypeName}`
+    const expression = `document.querySelector('input[type=checkbox][aria-label='+CSS.escape(${JSON.stringify(label)})+']')`
+    const before = qualityElementCreateRequests.length
+    const countBefore = await evaluate(`fetch(${JSON.stringify(`/api/clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}/quality-elements`)},{cache:'no-store'}).then(r=>r.json()).then(m=>m.categories.reduce((n,c)=>n+c.rows.reduce((sum,row)=>sum+row.selected.length,0),0))`)
+    await click(expression, 'Qualitätsmerkmal setzen')
+    await waitExpression(`${expression}?.checked && document.activeElement===${expression} && [...document.querySelectorAll('[role=tab]')].find(t=>t.textContent.startsWith('Qualitätsmerkmale'))?.textContent.trim().endsWith(${JSON.stringify(`(${countBefore + 1})`)})`, 'Gesetzte Zelle, Fokus und aktualisierter Zähler')
+    await require(qualityElementCreateRequests.length === before + 1, `Setzen muss genau einen POST ergeben, erhielt ${qualityElementCreateRequests.length - before}`)
+    return 'Ein POST; fokussierte Checkbox gesetzt und Zähler aktualisiert'
+  })
+  await step('US-3.5 Qualitätsmerkmal persistiert nach Neuladen', async () => {
+    const detailPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}?tab=quality-elements`
+    const label = `${matrixCategoryName}, ${matrixCheckTypeName}, ${matrixQualityTypeName}`
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    const expression = `document.querySelector('input[type=checkbox][aria-label='+CSS.escape(${JSON.stringify(label)})+']')`
+    await waitExpression(`${expression}?.checked`, 'Gesetzte Zelle nach Neuladen')
+    await evaluate(`${expression}.focus()`)
+    await pressKey(' ', 'Space', 32)
+    await waitExpression(`!${expression}?.checked && document.activeElement===${expression}`, 'Leertaste entfernt Zelle und Fokus bleibt')
+    return 'Neuladen zeigt Persistenz; Leertaste entfernt die Zelle mit Fokus'
+  })
+  await step('US-3.5 Konflikt 409 aktualisiert Matrix', async () => {
+    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const qualityType = `Konflikt ${suffix}`
+    const category = matrixCategoryName
+    const row = matrixCheckTypeName
+    const base = `/api/clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}`
+    const detailPath = `/my-clients/${encodeURIComponent(profileHelperClientName)}/profiles/${encodeURIComponent(profileName)}?tab=quality-elements`
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    const sessionToken = await evaluate(`fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json()).then(s=>s.csrfToken)`)
+    const typePath = `${base}/quality-element-types`
+    const typeCreated = await evaluate(`(async()=>{const response=await fetch(${JSON.stringify(typePath)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':${JSON.stringify(sessionToken)}},body:JSON.stringify({name:${JSON.stringify(qualityType)}}),cache:'no-store'});const body=await response.json().catch(()=>({}));return {status:response.status,code:body.code}})()`)
+    await require(typeCreated.status === 201, `Konflikt-Typ konnte nicht angelegt werden: ${typeCreated.status} ${typeCreated.code ?? ''}`)
+    const label = `${category}, ${row}, ${qualityType}`
+    const expression = `document.querySelector('input[type=checkbox][aria-label='+CSS.escape(${JSON.stringify(label)})+']')`
+    await waitExpression(`!!${expression} && !${expression}.checked`, 'Konfliktzelle mit veraltetem UI-Zustand')
+    const created = await evaluate(`(async()=>{const response=await fetch(${JSON.stringify(`${base}/quality-elements`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':${JSON.stringify(sessionToken)}},body:JSON.stringify({category:${JSON.stringify(category)},checkElementType:${JSON.stringify(row)},qualityElementType:${JSON.stringify(qualityType)}}),cache:'no-store'});const body=await response.json().catch(()=>({}));return {status:response.status,code:body.code}})()`)
+    await require(created.status === 201, `Zelle für Konflikt konnte nicht zwischenzeitlich gesetzt werden: ${created.status} ${created.code ?? ''}`)
+    await click(expression, 'Zelle mit zwischenzeitlich gesetztem Eintrag aktivieren')
+    await waitExpression(`document.querySelector('[role=alert]')?.textContent.trim()==='Dieses Qualitätsmerkmal war bereits gesetzt. Die Matrix wurde aktualisiert.' && ${expression}?.checked && document.activeElement===${expression}`, '409-Hinweis, Matrix-Neuladen und Fokus')
+    return '409 vorab über API erzeugt; UI meldet Konflikt, lädt gesetzt neu und behält Fokus'
+  })
+  await step('US-3.5 Matrix bei 320 px', async () => {
+    await send('Emulation.setDeviceMetricsOverride', {width:320,height:800,deviceScaleFactor:1,mobile:true})
+    await waitExpression(`innerWidth===320 && document.documentElement.scrollWidth<=320 && document.querySelectorAll('.quality-matrix__table input[type=checkbox]').length>0 && [...document.querySelectorAll('.quality-matrix__table tbody td')].every(td=>getComputedStyle(td.querySelector('.quality-matrix__mobile-name')).display!=='none')`, 'Matrix-Zeilen als Gruppen bei 320 px ohne Seitenscroll')
+    await restoreWindowViewport()
+    await navigateDirect(`${baseUrl}${demoCategoryPath}`)
+    await waitExpression(`document.querySelector('h1')?.textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
+    return 'Sichtbare Zelllabels und Funktionen bei 320 px ohne Seitenscroll; anna zurück auf Kategorie Sanitär'
   })
   await step('Prüfer ohne Pflegefunktionen', async () => {
     await logout('anna für Benutzeranlage abmelden')
