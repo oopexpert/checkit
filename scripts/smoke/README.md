@@ -130,7 +130,7 @@ Der Abschnitt gehört zum vorhandenen US-2.15-Lauf und wird vom abschließenden 
 
 ## US-2.17: Kategorien anlegen und auflisten
 
-Die Komponenten-Sandbox (`cd frontend; npm run sandbox`) beschleunigt Entwicklung und Szenarioabsicherung, ersetzt aber nicht den abschliessenden Browser-Gesamtlauf gegen einen frischen Stack.
+Die Komponenten-Szenarien (`frontend/src/sandbox/registry.tsx`, geprueft in `npm test` per jsdom und axe) beschleunigen Entwicklung und Szenarioabsicherung, ersetzen aber nicht den abschliessenden Browser-Gesamtlauf gegen einen frischen Stack.
 
 Im bestehenden Managerabschnitt öffnet der zugeordnete Manager von der Mandantenübersicht „Kategorien“. Der Zusatz prüft h1-Fokus und Titel, den Leerzustand mit fester Aktion, Anlegen einer eindeutigen Kategorie mit Umlaut und `&` samt Textmarkierung/Fokus und Zählung, Duplikat mit abweichender Groß-/Kleinschreibung samt Feldfehler und Eingabeerhalt, leeren Namen samt Pflichtfehler/Fokus, den Verwerfungsdialog mit sicherem Fokus und Escape sowie die Liste bei 320 px. Ein separater Prüferlogin ist nicht billig: dieser Lauf hat nur einen zugeordneten Manager und ein zweites Konto würde Manager- und Prüferrechte gleichzeitig erhalten; Administrator hat den Bereich „Meine Mandanten“ bereits nicht. Der Rollen-Guard wird durch Frontend- und Backend-Vertragstests geprüft.
 

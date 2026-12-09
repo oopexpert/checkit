@@ -571,16 +571,7 @@
     "title": "Komponenten",
     "accountMenu": {
       "title": "Kontomenü"
-    },
-    "scenarios": "Szenarien",
-    "scenario": "Szenario",
-    "delay": "Verzögerung (ms)",
-    "reload": "Neu laden",
-    "log": "Protokoll",
-    "discardTitle": "Eingaben verwerfen?",
-    "discardDescription": "Die Angaben für die neue Kategorie gehen verloren.",
-    "continueEditing": "Weiter bearbeiten",
-    "discard": "Verwerfen"
+    }
   },
   "references": {
     "more": "… und {{count}} weitere"

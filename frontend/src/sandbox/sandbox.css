@@ -1,9 +1,0 @@
-.sandbox-layout { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); min-height: 100vh; }
-.sandbox-layout nav { padding: var(--space-4); background: var(--color-surface); }
-.sandbox-layout nav button { display: block; width: 100%; margin-block: var(--space-2); }
-.sandbox-layout main { min-width: 0; padding: var(--space-4); }
-.sandbox-controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-block-end: var(--space-5); }
-.sandbox-controls label { display: grid; gap: var(--space-1); }
-.sandbox-layout [aria-label="Protokoll"] { border-top: 1px solid var(--color-border); margin-top: var(--space-5); }
-.sandbox-layout [aria-label="Protokoll"] ul { max-height: 10rem; overflow: auto; }
-@media (max-width: 44rem) { .sandbox-layout { grid-template-columns: 1fr; } }
