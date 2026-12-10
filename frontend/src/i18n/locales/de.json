@@ -256,6 +256,25 @@
     "noInspectorAreas": "Für Prüfer gibt es hier noch keine Bereiche.",
     "areas": "Mandantenbereiche"
   },
+  "checks": {
+    "areaTitle": "Prüfungen",
+    "documentTitle": "Prüfungen von {{client}} – CheckIt",
+    "heading": "Prüfungen",
+    "newAction": "Neue Prüfung",
+    "empty": "Noch keine Prüfungen.",
+    "back": "Zur Mandantenübersicht",
+    "new": {
+      "documentTitle": "Neue Prüfung – {{client}} – CheckIt",
+      "heading": "Neue Prüfung",
+      "loading": "Prüfprofile werden geladen…",
+      "retry": "Erneut versuchen",
+      "empty": "Es ist noch kein Prüfprofil freigegeben. Ein Manager muss ein Prüfprofil erst freigeben.",
+      "toProfiles": "Zu den Prüfprofilen",
+      "listLabel": "Freigegebene Prüfprofile",
+      "released": "Version {{number}}, freigegeben am {{date}}",
+      "back": "Zu den Prüfungen"
+    }
+  },
   "categories": {
     "areaTitle": "Kategorien",
     "documentTitle": "Kategorien von {{client}} – CheckIt",

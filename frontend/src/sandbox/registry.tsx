@@ -23,9 +23,12 @@ import { ProfileCreate, type ProfileCreateDeps } from '../features/profiles/Prof
 import { ProfileRename, type ProfileRenameDeps } from '../features/profiles/ProfileRenamePage';
 import { ProfileDetail, type ProfileDetailDeps } from '../features/profiles/ProfileDetailPage';
 import { FakeProfileBackend } from './fakeProfileBackend';
+import { FakeCheckBackend } from './fakeCheckBackend';
+import { Checks, type ChecksDeps } from '../features/checks/ChecksPage';
+import { NewCheck, type NewCheckDeps } from '../features/checks/NewCheckPage';
 import { QualityElementTypeRename, type QualityElementTypeRenameDeps } from '../features/profiles/QualityElementTypeRenamePage';
 
-export interface SandboxControl { backend: FakeCategoryBackend; profileBackend?: FakeProfileBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
+export interface SandboxControl { backend: FakeCategoryBackend; profileBackend?: FakeProfileBackend; checkBackend?: FakeCheckBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
 export interface SandboxEntry { id: string; title: string; scenarios: Scenario[]; render(scenario: Scenario, control: SandboxControl): ReactNode }
 
@@ -74,6 +77,27 @@ export const profileScenarios = [
   scenario('server-error', '503', ({ profileBackend }) => profileBackend?.setFailures({ list: 503 })),
   scenario('slow', 'Wartezustand', ({ profileBackend }) => { if (profileBackend) profileBackend.delayMs = 1200; }),
 ];
+
+const releasedAt = '2026-12-10T12:00:00Z';
+export const checksScenarios = [scenario('member', 'Mitglied, keine Prüfungen'), scenario('forbidden', 'Keine Berechtigung'), scenario('not-found', 'Mandant nicht gefunden')];
+export const newCheckScenarios = [
+  scenario('two', 'Zwei freigegebene Prüfprofile', ({ checkBackend }) => checkBackend?.replace([
+    { name: 'Standard', releaseNumber: 3, releasedAt }, { name: 'Küche', releaseNumber: 1, releasedAt }])),
+  scenario('one', 'Ein freigegebenes Prüfprofil', ({ checkBackend }) => checkBackend?.replace([{ name: 'Standard', releaseNumber: 1, releasedAt }])),
+  scenario('many', '30 freigegebene Prüfprofile', ({ checkBackend }) => checkBackend?.replace(Array.from({ length: 30 }, (_, index) => (
+    { name: `Prüfprofil ${index + 1}`, releaseNumber: index + 1, releasedAt })))),
+  scenario('long', 'Name mit 100 Zeichen', ({ checkBackend }) => checkBackend?.replace([{ name: 'x'.repeat(100), releaseNumber: 12, releasedAt }])),
+  scenario('empty-inspector', 'Kein Prüfprofil freigegeben (Prüfer)'),
+  scenario('empty-manager', 'Kein Prüfprofil freigegeben (Manager)'),
+  scenario('load-error', 'Ladefehler (503)', ({ checkBackend }) => checkBackend?.failWith(503)),
+  scenario('slow', 'Wartezustand', ({ checkBackend }) => { if (checkBackend) checkBackend.delayMs = 1200; }),
+  scenario('forbidden', 'Keine Berechtigung'),
+  scenario('not-found', 'Mandant nicht gefunden'),
+];
+
+function checkMembership(s: Scenario): ChecksDeps['membership'] {
+  return s.id === 'forbidden' ? 'forbidden' : s.id === 'not-found' ? 'not-found' : 'member';
+}
 
 export const categoryRenameScenarios = [
   scenario('standard', 'Standard', ({ backend }) => backend.replace(['Büro', 'Küche'])),
@@ -528,6 +552,17 @@ export const registry: SandboxEntry[] = [
       onDeleted: () => control.go('/units-under-test'), onGone: () => control.log('Prüfobjekt erneut laden') };
     return <UnitUnderTestDetail deps={deps} />;
   } },
+  { id: 'checks', title: 'Prüfungen', scenarios: checksScenarios, render: (s, control) => {
+    const deps: ChecksDeps = { client: control.client, canonicalClient: control.client, membership: checkMembership(s) };
+    return <Checks deps={deps} />;
+  } },
+  { id: 'new-check', title: 'Neue Prüfung', scenarios: newCheckScenarios, render: (s, control) => {
+    const backend = control.checkBackend ?? fallbackCheckBackend;
+    const deps: NewCheckDeps = { client: control.client, canonicalClient: control.client, membership: checkMembership(s),
+      role: s.id === 'empty-manager' ? 'MANAGER' : 'INSPECTOR', load: (client) => backend.listCheckable(client) };
+    return <NewCheck deps={deps} />;
+  } },
 ];
 
 const fallbackProfileBackend = new FakeProfileBackend();
+const fallbackCheckBackend = new FakeCheckBackend();

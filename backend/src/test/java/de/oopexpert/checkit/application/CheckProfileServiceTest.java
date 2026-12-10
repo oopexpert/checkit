@@ -7,17 +7,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
+import de.oopexpert.checkit.ClientAccessPort;
+import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.ProfileReleaseRepositoryPort;
+import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
 import de.oopexpert.checkit.domain.CheckProfile;
 import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
+import de.oopexpert.checkit.domain.Client;
+import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
+import de.oopexpert.checkit.domain.ProfileRelease;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.VersionConflictException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -67,6 +75,52 @@ class CheckProfileServiceTest {
         assertEquals(List.of(0L, 0L, 0L, 0L), result.stream().map(CheckProfileService.ProfileListView::version).toList());
         assertEquals(List.of("name", "version", "currentReleaseNumber"), java.util.Arrays.stream(
                 result.getFirst().getClass().getRecordComponents()).map(java.lang.reflect.RecordComponent::getName).toList());
+    }
+
+    @Test void listForMembersChecksPermissionBeforeLookup() {
+        List<String> recorder = new ArrayList<>();
+        CheckProfileRepositoryPort recordingProfiles = new CheckProfileRepositoryPort() {
+            @Override public List<CheckProfile> findAllByClient(long clientId) { recorder.add("findAllByClient"); return List.of(); }
+        };
+        ProfileReleaseRepositoryPort recordingReleases = new ProfileReleaseRepositoryPort() {
+            @Override public Map<Long, ProfileRelease> findCurrentReleases(long clientId) { recorder.add("findCurrentReleases"); return Map.of(); }
+        };
+        var administrator = service(recordingProfiles, recordingReleases,
+                contexts(new AuthenticatedUser("admin", false, false, true), Map.of(1L, ClientRole.MANAGER), recorder));
+        assertThrows(AccessDeniedException.class, () -> administrator.listCheckable("Klinik Nord"));
+        assertEquals(List.of(), recorder);
+
+        var passwordChange = service(recordingProfiles, recordingReleases,
+                contexts(new AuthenticatedUser("anna", true, false, false), Map.of(1L, ClientRole.INSPECTOR), recorder));
+        assertThrows(PasswordChangeRequiredException.class, () -> passwordChange.listCheckable("Klinik Nord"));
+        assertEquals(List.of(), recorder);
+
+        var foreign = service(recordingProfiles, recordingReleases,
+                contexts(new AuthenticatedUser("anna", false, false, false), Map.of(2L, ClientRole.INSPECTOR), recorder));
+        assertEquals("CLIENT_NOT_FOUND", assertThrows(NotFoundException.class, () -> foreign.listCheckable("Klinik Nord")).code());
+        assertEquals(List.of("rights", "client"), recorder, "weder Profile noch Versionen werden vor dem Recht gelesen");
+    }
+
+    @Test void inspectorGetsOnlyReleasedProfilesWithoutDraftData() {
+        saved.put(1L, new ArrayList<>(List.of(profile(1, "Zebra"), profile(2, "Küche"), profile(3, "Entwurf neu"))));
+        saved.put(2L, new ArrayList<>(List.of(profile(9, "Fremd"))));
+        Instant released = Instant.parse("2026-12-10T12:00:00Z");
+        ProfileReleaseRepositoryPort releases = new ProfileReleaseRepositoryPort() {
+            @Override public Map<Long, ProfileRelease> findCurrentReleases(long clientId) {
+                return clientId == 1 ? Map.of(1L, new ProfileRelease(3, released, "manager"),
+                        2L, new ProfileRelease(1, released, "manager")) : Map.of(9L, new ProfileRelease(1, released, "manager"));
+            }
+        };
+        for (ClientRole role : ClientRole.values()) {
+            var service = service(repository(), releases, contexts(new AuthenticatedUser("anna", false, false, false),
+                    Map.of(1L, role), new ArrayList<>()));
+            var result = service.listCheckable("Klinik Nord");
+            assertEquals(List.of(new CheckProfileService.CheckableProfileView("Küche", 1, released),
+                    new CheckProfileService.CheckableProfileView("Zebra", 3, released)), result, role.name());
+        }
+        assertEquals(List.of("name", "releaseNumber", "releasedAt"), java.util.Arrays.stream(
+                CheckProfileService.CheckableProfileView.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName).toList());
     }
 
     @Test void getsByTolerantLookupAndReportsMissingProfile() {
@@ -198,12 +252,36 @@ class CheckProfileServiceTest {
     private CheckProfileService service() { return service(repository()); }
 
     private CheckProfileService service(CheckProfileRepositoryPort repository) {
-        AuthenticationPort authentication = new AuthenticationPort() {
+        return service(repository, new ProfileReleaseRepositoryPort() {
+            @Override public Map<Long, Integer> findCurrentNumbers(long clientId) { return Map.of(); }
+        }, contexts(new AuthenticatedUser("manager", false, false, false), Map.of(1L, ClientRole.MANAGER), new ArrayList<>()));
+    }
+
+    private CheckProfileService service(CheckProfileRepositoryPort repository, ProfileReleaseRepositoryPort releases,
+            ClientContextResolver contexts) {
+        return new CheckProfileService(repository, authentication(), releases, contexts);
+    }
+
+    private static AuthenticationPort authentication() {
+        return new AuthenticationPort() {
             @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); }
         };
-        return new CheckProfileService(repository, authentication, new ProfileReleaseRepositoryPort() {
-            @Override public Map<Long, Integer> findCurrentNumbers(long clientId) { return Map.of(); }
-        });
+    }
+
+    private static ClientContextResolver contexts(AuthenticatedUser user, Map<Long, ClientRole> roles, List<String> recorder) {
+        AuthenticationPort authentication = new AuthenticationPort() {
+            @Override public AuthenticatedUser currentUser() { return user; }
+        };
+        ClientRepositoryPort clients = new ClientRepositoryPort() {
+            @Override public Optional<Client> findByNameKey(String key) {
+                recorder.add("client");
+                return Optional.of(new Client(1, ClientName.rehydrate("Klinik Nord", "klinik nord"), 0));
+            }
+        };
+        ClientAccessPort access = new ClientAccessPort() {
+            @Override public Map<Long, ClientRole> myClientRoles() { recorder.add("rights"); return roles; }
+        };
+        return new ClientContextResolver(authentication, clients, access);
     }
 
     private CheckProfileRepositoryPort repository() {

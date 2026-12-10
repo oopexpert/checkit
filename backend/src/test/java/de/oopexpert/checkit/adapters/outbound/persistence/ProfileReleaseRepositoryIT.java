@@ -120,6 +120,9 @@ class ProfileReleaseRepositoryIT {
                 () -> repository.findCurrent(otherClient, fixture.profileId()));
         assertEquals("PROFILE_NOT_FOUND", foreignCurrent.code(), "fremder Mandant erhält keine Version");
         assertTrue(repository.findCurrentNumbers(otherClient).isEmpty(), "fremder Mandant liest keine Versionsnummern");
+        assertTrue(repository.findCurrentReleases(otherClient).isEmpty(), "fremder Mandant liest keine Versionen");
+        assertEquals(1, repository.findCurrentReleases(fixture.clientId()).get(fixture.profileId()).releaseNumber(),
+                "eigener Mandant liest Nummer und Datum der aktuellen Version");
         long schemaRelease = schemaReleaseId(fixture.schemaId());
         long profileRelease = profileReleaseId(fixture.profileId());
         try (var connection = pool.getConnection()) {

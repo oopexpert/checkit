@@ -111,6 +111,16 @@ public class FakeProfileReleaseRepository extends ProfileReleaseRepositoryPort {
         return Map.copyOf(result);
     }
 
+    @Override
+    public Map<Long, ProfileRelease> findCurrentReleases(long clientId) {
+        calls.add("findCurrentReleases:" + clientId);
+        Map<Long, ProfileRelease> result = new HashMap<>();
+        current.forEach((key, entry) -> {
+            if (key.clientId() == clientId) result.put(key.profileId(), entry.release());
+        });
+        return Map.copyOf(result);
+    }
+
     private record ReleaseKey(long clientId, long profileId) { }
     private record ReleaseEntry(long schemaReleaseId, ProfileRelease release, Draft draft) { }
     private record Draft(String schemaDigest, String profileDigest, String name) { }

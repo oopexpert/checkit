@@ -8,6 +8,7 @@ import { runAxe } from '../test/axe';
 import { registry } from './registry';
 import { FakeCategoryBackend } from './fakeCategoryBackend';
 import { FakeProfileBackend } from './fakeProfileBackend';
+import { FakeCheckBackend } from './fakeCheckBackend';
 
 afterEach(cleanup);
 Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
@@ -44,12 +45,39 @@ describe('Sandbox registry', () => {
                 : entry.id === 'check-element-types' ? 'Prüfmerkmaltypen' : entry.id === 'check-element-type-create' ? 'Prüfmerkmaltyp anlegen'
                 : entry.id === 'check-element-type-edit' ? 'Prüfmerkmaltyp ändern' : entry.id === 'units-under-test' ? 'Prüfobjekte'
                  : entry.id === 'unit-under-test-create' ? 'Prüfobjekt anlegen' : entry.id === 'unit-under-test-detail' ? 'Prüfobjekt ‚WC‘' : entry.id === 'unit-under-test-rename'
-                    ? 'Prüfobjekt umbenennen' : 'Kategorien';
+                     ? 'Prüfobjekt umbenennen' : entry.id === 'checks' ? 'Prüfungen' : entry.id === 'new-check' ? 'Neue Prüfung' : 'Kategorien';
         await waitFor(() => expect(view.container.querySelector('h1')?.textContent).toBe(heading));
         expect(await runAxe(view.container), `${entry.id}/${scenario.id}`).toEqual([]);
         view.unmount();
       }
     }
+  }, 20000);
+
+  it('covers new-check page states with axe (cards, empty, loading, error)', async () => {
+    const entry = registry.find(({ id }) => id === 'new-check');
+    expect(entry).toBeDefined();
+    const expectations: Record<string, { cards?: number; text?: string }> = {
+      two: { cards: 2 }, one: { cards: 1 }, many: { cards: 30 }, long: { cards: 1 },
+      'empty-inspector': { text: 'Es ist noch kein Prüfprofil freigegeben.' }, 'empty-manager': { text: 'Zu den Prüfprofilen' },
+      'load-error': { text: 'Erneut versuchen' }, slow: { text: 'Prüfprofile werden geladen…' },
+    };
+    for (const [id, expected] of Object.entries(expectations)) {
+      const scenario = entry!.scenarios.find((item) => item.id === id);
+      expect(scenario, id).toBeDefined();
+      const control = { backend: new FakeCategoryBackend(), profileBackend: new FakeProfileBackend(), checkBackend: new FakeCheckBackend(), client: 'Demo',
+        log: () => undefined, go: () => undefined, initialMarker: undefined, clearMarker: () => undefined,
+        useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      scenario!.setup(control);
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario!, control) }], { initialEntries: ['/my-clients/Demo/checks/new'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { level: 1, name: 'Neue Prüfung' });
+      if (expected.cards !== undefined) await waitFor(() => expect(view.container.querySelectorAll('li.check-profile-card')).toHaveLength(expected.cards!));
+      else await waitFor(() => expect(view.container.textContent).toContain(expected.text!));
+      expect(await runAxe(view.container), `new-check/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+    const checks = registry.find(({ id }) => id === 'checks');
+    expect(checks!.scenarios.map(({ id }) => id)).toEqual(['member', 'forbidden', 'not-found']);
   }, 20000);
 
   it('covers profile scenarios including the persistent forbidden state with axe', async () => {

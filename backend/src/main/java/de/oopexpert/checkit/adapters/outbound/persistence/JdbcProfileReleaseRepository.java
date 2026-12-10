@@ -89,6 +89,25 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
         }
     }
 
+    @Override
+    public Map<Long, ProfileRelease> findCurrentReleases(long clientId) {
+        String sql = "SELECT DISTINCT ON (r.origin_profile_id) r.origin_profile_id,r.release_number,r.released_at,r.released_by "
+                + "FROM profile_release r JOIN check_schema s ON s.id=r.check_schema_id JOIN check_profile p ON p.id=r.origin_profile_id "
+                + "AND p.check_schema_id=s.id AND r.check_schema_id=p.check_schema_id "
+                + "WHERE s.client_id=? "
+                + "ORDER BY r.origin_profile_id,r.release_number DESC";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var rows = statement.executeQuery()) {
+                Map<Long, ProfileRelease> result = new HashMap<>();
+                while (rows.next()) result.put(rows.getLong("origin_profile_id"), mapRelease(rows));
+                return Map.copyOf(result);
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
     private static ProfileReleaseStatus status(Connection connection, long clientId, long profileId) throws SQLException {
         ProfileMetadata metadata = readProfileMetadata(connection, clientId, profileId);
         String schemaDigest = ContentDigest.of(readSchemaContent(connection, clientId, metadata.schemaId()));

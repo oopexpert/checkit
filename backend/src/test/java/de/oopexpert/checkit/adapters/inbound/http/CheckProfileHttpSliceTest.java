@@ -77,6 +77,68 @@ class CheckProfileHttpSliceTest {
         assertEquals(List.of("Existing"), List.of(existingProfiles.path("profiles").get(0).path("name").asText()));
     }
 
+    @Test void membersReadReleasedProfilesAndOutsidersAreRefused() {
+        var released = app.checkProfileRepository().create(1, "Standard", "manager");
+        app.profileReleaseRepository().setCurrent(1, released.id(),
+                new de.oopexpert.checkit.domain.ProfileRelease(3, java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+        app.checkProfileRepository().resetCalls();
+        String checkable = base.replace("/profiles", "/checkable-profiles");
+        assertEquals(401, new SliceHttpClient(app.httpPort()).get(checkable).statusCode());
+        assertProblem(login("security_admin").get(checkable), 403, "FORBIDDEN");
+        assertProblem(login("password-change-required-admin").get(checkable), 403, "PASSWORD_CHANGE_REQUIRED");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.INSPECTOR));
+        assertProblem(login("inspector").get(checkable), 404, "CLIENT_NOT_FOUND");
+        assertProblem(login("inspector").get(checkable.replace("Klinik%20%26%20Nord", "Missing")), 404, "CLIENT_NOT_FOUND");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+
+        for (ClientRole role : List.of(ClientRole.INSPECTOR, ClientRole.MANAGER)) {
+            app.fakeClientAccess().setClientRoles(Map.of(1L, role));
+            var response = login(role == ClientRole.MANAGER ? "manager" : "inspector").get(checkable);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals("Standard", json(response.body()).path("profiles").get(0).path("name").asText(), role.name());
+        }
+    }
+
+    @Test void inspectorListContainsOnlyReleasedProfileFields() {
+        var standard = app.checkProfileRepository().create(1, "Standard", "manager");
+        var kitchen = app.checkProfileRepository().create(1, "Küche", "manager");
+        app.checkProfileRepository().create(1, "Entwurf neu", "manager");
+        var released = java.time.Instant.parse("2026-12-10T12:00:00Z");
+        app.profileReleaseRepository().setCurrent(1, standard.id(), new de.oopexpert.checkit.domain.ProfileRelease(3, released, "manager"));
+        app.profileReleaseRepository().setCurrent(1, kitchen.id(), new de.oopexpert.checkit.domain.ProfileRelease(1, released, "manager"));
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+
+        var response = login("inspector").get(base.replace("/profiles", "/checkable-profiles"));
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode body = json(response.body());
+        assertEquals(Set.of("profiles"), fieldNames(body));
+        assertEquals(2, body.path("profiles").size(), "nur freigegebene Profile");
+        assertEquals("Küche", body.path("profiles").get(0).path("name").asText());
+        assertEquals("Standard", body.path("profiles").get(1).path("name").asText());
+        for (JsonNode profile : body.path("profiles")) {
+            assertEquals(Set.of("name", "releaseNumber", "releasedAt"), fieldNames(profile));
+        }
+        assertEquals(1, body.path("profiles").get(0).path("releaseNumber").asInt());
+        assertEquals(3, body.path("profiles").get(1).path("releaseNumber").asInt());
+        assertEquals("2026-12-10T12:00:00Z", body.path("profiles").get(1).path("releasedAt").asText());
+        assertFalse(response.body().contains("\"id\"") || response.body().contains("Entwurf"), response.body());
+    }
+
+    @Test void inspectorStillRefusedOnDetailPreviewAndRelease() {
+        app.checkProfileRepository().create(1, "Standard", "manager");
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        app.checkProfileRepository().resetCalls();
+        var inspector = login("inspector");
+        assertProblem(inspector.get(base), 403, "FORBIDDEN");
+        assertProblem(inspector.get(base + "/Standard"), 403, "FORBIDDEN");
+        assertProblem(inspector.get(base + "/Standard/required-ratings"), 403, "FORBIDDEN");
+        assertProblem(inspector.get(base + "/Standard/release"), 403, "FORBIDDEN");
+        assertProblem(inspector.post(base + "/Standard/releases", "{\"changeToken\":\"x\"}"), 403, "FORBIDDEN");
+        assertEquals(List.of(), app.checkProfileRepository().calls());
+    }
+
     @Test void createRequiresValidCsrfToken() {
         var manager = login("manager");
         assertProblem(manager.postWithoutCsrf(base, "{\"name\":\"No CSRF\"}"), 403, "CSRF_INVALID");

@@ -29,4 +29,7 @@ public class ProfileReleaseRepositoryPort {
     public Optional<ProfileRelease> findCurrent(long clientId, long profileId) { throw new UnsupportedOperationException(); }
 
     public Map<Long, Integer> findCurrentNumbers(long clientId) { throw new UnsupportedOperationException(); }
+
+    /** Current release (number, date) per profile id of the client; profiles never released are absent. */
+    public Map<Long, ProfileRelease> findCurrentReleases(long clientId) { throw new UnsupportedOperationException(); }
 }

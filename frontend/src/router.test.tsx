@@ -29,6 +29,7 @@ function renderProductionRoutes(initialEntries: string[], authenticated = false,
     if (url === '/api/clients/Acme/check-element-types') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, checkElementTypes: [] }), { status: 200 }));
     if (url === '/api/clients/Acme/units-under-test') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, unitsUnderTest: [] }), { status: 200 }));
     if (url === '/api/clients/Acme/profiles') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, profiles: [] }), { status: 200 }));
+    if (url === '/api/clients/Acme/checkable-profiles') return Promise.resolve(new Response(JSON.stringify({ profiles: [] }), { status: 200 }));
     if (url === '/api/clients/Acme/profiles/Standard') return Promise.resolve(new Response(JSON.stringify({ name: 'Standard', version: 0 }), { status: 200 }));
     if (url === '/api/clients/Acme/profiles/Standard/quality-element-types') return Promise.resolve(new Response(JSON.stringify({ profile: { name: 'Standard' }, qualityElementTypes: [] }), { status: 200 }));
     if (url === '/api/clients/Acme/categories') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, categories: [] }), { status: 200 }));
@@ -62,7 +63,7 @@ describe('Produktive Routentabelle', () => {
     expect(usersLayout?.children?.map((route) => route.path)).toEqual(['users', 'users/new', 'users/:username']);
     expect(clientsLayout?.children?.map((route) => route.path)).toEqual(['clients', 'clients/new', 'clients/:client/rename', 'clients/:client/managers']);
     const memberLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'my-clients'));
-    expect(memberLayout?.children?.map((route) => route.path)).toEqual(['my-clients', 'my-clients/:client', 'my-clients/:client/inspectors', 'my-clients/:client/categories', 'my-clients/:client/categories/new', 'my-clients/:client/categories/:category', 'my-clients/:client/check-element-types', 'my-clients/:client/check-element-types/new', 'my-clients/:client/check-element-types/:type/edit', 'my-clients/:client/units-under-test', 'my-clients/:client/units-under-test/new', 'my-clients/:client/units-under-test/:unit', 'my-clients/:client/units-under-test/:unit/rename', 'my-clients/:client/categories/:category/rename', 'my-clients/:client/profiles', 'my-clients/:client/profiles/new', 'my-clients/:client/profiles/:profile/rename', 'my-clients/:client/profiles/:profile/quality-element-types/:qualityElementType/rename', 'my-clients/:client/profiles/:profile']);
+    expect(memberLayout?.children?.map((route) => route.path)).toEqual(['my-clients', 'my-clients/:client', 'my-clients/:client/inspectors', 'my-clients/:client/categories', 'my-clients/:client/categories/new', 'my-clients/:client/categories/:category', 'my-clients/:client/check-element-types', 'my-clients/:client/check-element-types/new', 'my-clients/:client/check-element-types/:type/edit', 'my-clients/:client/units-under-test', 'my-clients/:client/units-under-test/new', 'my-clients/:client/units-under-test/:unit', 'my-clients/:client/units-under-test/:unit/rename', 'my-clients/:client/categories/:category/rename', 'my-clients/:client/profiles', 'my-clients/:client/profiles/new', 'my-clients/:client/profiles/:profile/rename', 'my-clients/:client/profiles/:profile/quality-element-types/:qualityElementType/rename', 'my-clients/:client/profiles/:profile', 'my-clients/:client/checks', 'my-clients/:client/checks/new']);
     expect(routes.filter((route) => ['/password', '/login', '/status', '/forbidden', '*'].includes(route.path ?? '')).map((route) => route.path))
       .toEqual(['/password', '/login', '/status', '/forbidden', '*']);
   });
@@ -114,6 +115,29 @@ describe('Produktive Routentabelle', () => {
     expect(router.state.location.pathname).toBe('/my-clients/Acme/profiles/Standard');
     expect(screen.queryByRole('link', { name: 'Prüfprofile' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Prüfprofil anlegen' })).not.toBeInTheDocument();
+  });
+
+  it('verweigert Administratoren ohne Mandantenrecht den Direktaufruf von Prüfungen und Neue Prüfung', async () => {
+    for (const path of ['/my-clients/Acme/checks', '/my-clients/Acme/checks/new']) {
+      const { router, unmount } = renderProductionRoutes([path], true, false, true, undefined, true, false);
+      expect(await screen.findByRole('heading', { name: 'Keine Berechtigung' })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(path);
+      expect(screen.queryByRole('link', { name: 'Neue Prüfung' })).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('lässt Mitglieder Prüfungen und Neue Prüfung erreichen', async () => {
+    for (const [path, headingName, title] of [
+      ['/my-clients/Acme/checks', 'Prüfungen', 'Prüfungen von Acme – CheckIt'],
+      ['/my-clients/Acme/checks/new', 'Neue Prüfung', 'Neue Prüfung – Acme – CheckIt'],
+    ]) {
+      const { router, unmount } = renderProductionRoutes([path], true, false, false, undefined, false, true);
+      expect(await screen.findByRole('heading', { name: headingName })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(path);
+      await waitFor(() => expect(document.title).toBe(title));
+      unmount();
+    }
   });
 
   it('Administrator sieht Mandanten, nicht Meine Mandanten', async () => {

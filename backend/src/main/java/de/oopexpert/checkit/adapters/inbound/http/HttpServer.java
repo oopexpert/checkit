@@ -35,6 +35,7 @@ public class HttpServer {
     private final ClientController clientController;
     private final CategoryController categoryController;
     private final CheckProfileController checkProfileController;
+    private final CheckableProfilesController checkableProfilesController;
     private final ProfileReleaseController profileReleaseController;
     private final QualityElementTypeController qualityElementTypeController;
     private final QualityElementController qualityElementController;
@@ -62,7 +63,7 @@ public class HttpServer {
             MyClientsController myClientsController, RecentChangesController recentChangesController,
             UnitUnderTestController unitUnderTestController,
             CategoryTypeController categoryTypeController, CheckElementController checkElementController,
-            RequiredRatingsController requiredRatingsController) {
+            RequiredRatingsController requiredRatingsController, CheckableProfilesController checkableProfilesController) {
         this.settings = settings;
         this.healthController = healthController;
         this.exceptionMapper = exceptionMapper;
@@ -88,6 +89,7 @@ public class HttpServer {
         this.categoryTypeController = categoryTypeController;
         this.checkElementController = checkElementController;
         this.requiredRatingsController = requiredRatingsController;
+        this.checkableProfilesController = checkableProfilesController;
     }
 
     public void start() {
@@ -236,6 +238,8 @@ public class HttpServer {
     }
 
     private void registerProfileRoutes(JavalinConfig config) {
+        apiAccess.get(config.routes, CheckableProfilesController.PATH, checkableProfilesController::list,
+                RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckProfileController.PATH, checkProfileController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CheckProfileController.PATH, checkProfileController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::get,

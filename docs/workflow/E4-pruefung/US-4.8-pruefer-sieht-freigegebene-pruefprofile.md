@@ -1,6 +1,6 @@
 # US-4.8: Prüfer sieht die freigegebenen Prüfprofile (Bereich „Prüfungen“, Seite „Neue Prüfung“)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Must – ohne Lesezugriff des Prüfers auf die freigegebenen Prüfprofile kann er keine Prüfung beginnen; schafft zugleich den Bereich „Prüfungen“.
 - **Abhängigkeiten:** US-4.1, US-4.2 (Versionen); [story-schnitt-teil2.md](story-schnitt-teil2.md) (Rechte, Codes, Annahme 1); F-E4-3, V-E4-10
@@ -33,14 +33,14 @@ Als Prüfer eines Mandanten möchte ich sehen, welche Prüfprofile freigegeben s
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH | T1, T2, T1 (Frontend) | `CheckProfileServiceTest.listForMembersChecksPermissionBeforeLookup` (Rekorder-Fake); `CheckProfileHttpSliceTest.membersReadReleasedProfilesAndOutsidersAreRefused` (Routenzeile in `RouteInventoryTest`; Administrator 403, Fremder 404); Frontend-Guard `AppFrame.test › zeigt „Prüfungen“ nur Mitgliedern` | ✖ offen |
-| S-FEHLER-SERVER, S-FOKUS-SEITENWECHSEL, S-SITZUNGSABLAUF | T1 (Frontend), T4 | `NewCheckPage.test › zeigt bei 503 Meldung mit Erneut-versuchen`, `› Fokus auf h1`; Rauchtest „US-4.8 Neue Prüfung öffnen“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend) | `i18n.test`; axe in `registry.test.tsx › covers new-check page states` (Karten, leer, Laden, Fehler) | ✖ offen |
-| AC1 | T1 (Frontend), T4 | `AppFrame.test › Navigationspunkt Prüfungen`; `ChecksPage.test › Leerzustand`; Rauchtest „US-4.8 Navigation Prüfer/Manager/Administrator“ | ✖ offen |
-| AC2, AC3 | T1 (Frontend), T4 | `NewCheckPage.test › Karten sortiert, nur freigegebene`, `› kein Profil freigegeben (Prüfer, Manager mit Link)`; Rauchtest „US-4.8 Karten“ | ✖ offen |
-| AC4 | T1, T2 | `CheckProfileServiceTest.inspectorGetsOnlyReleasedProfilesWithoutDraftData`; `CheckProfileHttpSliceTest.inspectorListContainsOnlyReleasedProfileFields` (exakte Schlüssel); Manager-Liste unverändert (bestehender Test) | ✖ offen |
-| AC5 | T2 | `CheckProfileHttpSliceTest.inspectorStillRefusedOnDetailPreviewAndRelease` (403) | ✖ offen |
-| AC6 | T1 (Frontend), T4 | `NewCheckPage.test › Laden, Fehler, viele Karten`; Rauchtest „US-4.8 320 px“ | ✖ offen |
+| S-AUTH | T1, T2, T1 (Frontend) | `CheckProfileServiceTest.listForMembersChecksPermissionBeforeLookup` (Rekorder-Fake); `CheckProfileHttpSliceTest.membersReadReleasedProfilesAndOutsidersAreRefused` (Routenzeile in `RouteInventoryTest`; Administrator 403, Fremder 404); Frontend-Guard `AppFrame.test › zeigt „Prüfungen“ nur Mitgliedern` | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| S-FEHLER-SERVER, S-FOKUS-SEITENWECHSEL, S-SITZUNGSABLAUF | T1 (Frontend), T4 | `NewCheckPage.test › zeigt bei 503 Meldung mit Erneut-versuchen`, `› Fokus auf h1`; Rauchtest „US-4.8 Neue Prüfung öffnen“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| S-I18N, S-A11Y | T1 (Frontend) | `i18n.test`; axe in `registry.test.tsx › covers new-check page states` (Karten, leer, Laden, Fehler) | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC1 | T1 (Frontend), T4 | `AppFrame.test › Navigationspunkt Prüfungen`; `ChecksPage.test › Leerzustand`; Rauchtest „US-4.8 Navigation Prüfer/Manager/Administrator“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC2, AC3 | T1 (Frontend), T4 | `NewCheckPage.test › Karten sortiert, nur freigegebene`, `› kein Profil freigegeben (Prüfer, Manager mit Link)`; Rauchtest „US-4.8 Karten“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC4 | T1, T2 | `CheckProfileServiceTest.inspectorGetsOnlyReleasedProfilesWithoutDraftData`; `CheckProfileHttpSliceTest.inspectorListContainsOnlyReleasedProfileFields` (exakte Schlüssel); Manager-Liste unverändert (bestehender Test) | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC5 | T2 | `CheckProfileHttpSliceTest.inspectorStillRefusedOnDetailPreviewAndRelease` (403) | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC6 | T1 (Frontend), T4 | `NewCheckPage.test › Laden, Fehler, viele Karten`; Rauchtest „US-4.8 320 px“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
 
 ## Annahmen und offene Fragen
 
@@ -60,7 +60,7 @@ Als Prüfer eines Mandanten möchte ich sehen, welche Prüfprofile freigegeben s
 |---|---|
 | Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
 | Zeilen der Story-Datei | |
-| Eigene AC | |
+| Eigene AC | 6 |
 | Standardkriterien (Kennungen unter „Gilt“) | |
 | Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
 | Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |

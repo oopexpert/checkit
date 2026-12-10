@@ -196,6 +196,11 @@ body {
 .client-overview-role { margin-block: 0 var(--space-4); color: var(--color-text-muted); }
 .client-areas { display: grid; justify-items: start; gap: var(--space-3); margin-block: var(--space-4); }
 .category-context { margin: 0 0 var(--space-2); color: var(--color-text-muted); }
+.check-profile-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.check-profile-card { min-width: 0; padding: var(--space-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-1); background: var(--color-surface); }
+.check-profile-card__name { margin: 0 0 var(--space-2); font-size: var(--font-size-body); font-weight: var(--font-weight-action); overflow-wrap: anywhere; }
+.check-profile-card__release { margin: 0; color: var(--color-text-muted); }
+.check-profile-card__actions { margin-block-start: var(--space-3); }
 .categories-results { min-height: calc(var(--row-height) * 2); }
 .categories-table { min-width: 0; }
 .category-types { display: grid; gap: var(--space-4); }

@@ -8,6 +8,7 @@ import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ProfileRelease;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
@@ -19,12 +20,27 @@ public class CheckProfileService {
     private final CheckProfileRepositoryPort profiles;
     private final AuthenticationPort authentication;
     private final ProfileReleaseRepositoryPort releases;
+    private final ClientContextResolver contexts;
 
     public CheckProfileService(CheckProfileRepositoryPort profiles, AuthenticationPort authentication,
-            ProfileReleaseRepositoryPort releases) {
+            ProfileReleaseRepositoryPort releases, ClientContextResolver contexts) {
         this.profiles = profiles;
         this.authentication = authentication;
         this.releases = releases;
+        this.contexts = contexts;
+    }
+
+    /** Released profiles (name, current release number and date) for members of the client: manager and inspector. */
+    public List<CheckableProfileView> listCheckable(String clientName) {
+        ClientRef client = contexts.forMember(clientName);
+        List<CheckProfile> found = profiles.findAllByClient(client.id());
+        Map<Long, ProfileRelease> current = releases.findCurrentReleases(client.id());
+        return found.stream()
+                .filter(profile -> current.containsKey(profile.id()))
+                .sorted(GermanOrder.comparator(profile -> profile.name().value()))
+                .map(profile -> new CheckableProfileView(profile.name().value(),
+                        current.get(profile.id()).releaseNumber(), current.get(profile.id()).releasedAt()))
+                .toList();
     }
 
     public List<ProfileListView> list(ClientRef client) {
@@ -74,5 +90,6 @@ public class CheckProfileService {
 
     public record CheckProfileView(String name, long version) { }
     public record ProfileListView(String name, long version, Integer currentReleaseNumber) { }
+    public record CheckableProfileView(String name, int releaseNumber, java.time.Instant releasedAt) { }
     public record CheckProfileDetailView(String name, long version, String clientName) { }
 }
