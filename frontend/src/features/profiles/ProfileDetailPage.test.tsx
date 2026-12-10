@@ -235,64 +235,87 @@ describe('ProfileDetailPage', () => {
     emptyPage.unmount();
   });
 
-  it('nennt die Versionen im Löschdialog, mit Einzahl und ohne sie unveränderten Text', async () => {
+  it('zeigt für ein freigegebenes Profil den Hinweis statt des Löschens und ohne Versionen im Text', async () => {
     dialogMocks();
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
     vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
-    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [
-      { name: 'Sauberkeit', version: 0 }, { name: 'Geruch', version: 0 }, { name: 'Sichtbarkeit', version: 0 },
-    ] });
-    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [
-      { name: 'Sanitär', rows: [{ checkElementType: 'Oberfläche', unit: '', selected: ['Sauberkeit', 'Geruch', 'Sichtbarkeit'] }] },
-    ] });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [{ name: 'Sauberkeit', version: 0 }] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
     const releases = await import('../../api/profileReleases');
     vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: {
       releaseNumber: 2, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna',
     }, schemaChanged: false, profileChanged: false, changeToken: null });
-    const user = userEvent.setup();
-    const page = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
-    let dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('Das Prüfprofil, seine 3 Qualitätsmerkmale, seine 3 Qualitätsmerkmaltypen und seine 2 Versionen werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.');
-    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
-    page.unmount();
-
-    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [
-      { name: 'Sauberkeit', version: 0 },
-    ] });
-    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [
-      { name: 'Sanitär', rows: [{ checkElementType: 'Oberfläche', unit: '', selected: ['Sauberkeit'] }] },
-    ] });
-    vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: {
-      releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna',
-    }, schemaChanged: false, profileChanged: false, changeToken: null });
-    renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
-    dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('Das Prüfprofil, sein 1 Qualitätsmerkmal, sein 1 Qualitätsmerkmaltyp und seine Version werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.');
-    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    const { container } = renderPage();
+    expect(await screen.findByText('Ein freigegebenes Prüfprofil kann nicht gelöscht werden. Es wird zusammen mit dem Mandanten vom Administrator entfernt.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Prüfprofil ‚Standard‘ löschen/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Prüfprofil löschen' })).not.toBeInTheDocument();
+    expect(deleteProfile).not.toHaveBeenCalled();
+    expect(await runAxe(container)).toEqual([]);
   });
 
-  it('aktualisiert die Version 2 im Status und die Zahl im Löschdialog nach erneuter Freigabe', async () => {
-    dialogMocks();
+  it('bietet das Löschen erst an, wenn der Freigabestand bekannt ist', async () => {
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
     vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
     vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
     vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
     const releases = await import('../../api/profileReleases');
-    vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: {
-      releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna',
-    }, schemaChanged: true, profileChanged: false, changeToken: 'second-token' });
-    vi.mocked(releases.releaseProfile).mockResolvedValue({ releaseNumber: 2, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    let finishRelease!: (value: Awaited<ReturnType<typeof releases.fetchCurrentProfileRelease>>) => void;
+    vi.mocked(releases.fetchCurrentProfileRelease).mockReturnValue(new Promise((resolve) => { finishRelease = resolve; }));
+    renderPage();
+    await screen.findByRole('heading', { level: 2, name: 'Freigabe' });
+    await screen.findByRole('tab', { name: 'Qualitätsmerkmaltypen (0)' });
+    expect(screen.queryByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/kann nicht gelöscht werden/)).not.toBeInTheDocument();
+    finishRelease({ currentRelease: null, schemaChanged: true, profileChanged: true, changeToken: 'token' });
+    expect(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' })).toBeInTheDocument();
+  });
+
+  it('ersetzt nach der Freigabe auf der Seite das Löschen durch den Hinweis, ohne Neuladen', async () => {
+    dialogMocks();
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
     const user = userEvent.setup();
     renderPage();
+    expect(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' })).toBeInTheDocument();
+    expect(screen.queryByText(/kann nicht gelöscht werden/)).not.toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Prüfprofil freigeben' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Prüfprofil freigeben' }));
-    expect(await screen.findByText('Aktuell freigegeben: Version 2 (am 10.12.2026, von anna)')).toBeInTheDocument();
-    expect(await screen.findByText('Keine Änderungen seit Version 2')).toBeInTheDocument();
+    expect(await screen.findByText('Aktuell freigegeben: Version 1 (am 10.12.2026, von anna)')).toBeInTheDocument();
+    expect(await screen.findByText(/Ein freigegebenes Prüfprofil kann nicht gelöscht werden/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' })).not.toBeInTheDocument();
+    expect(fetchProfile).toHaveBeenCalledOnce();
+  });
+
+  it('PROFILE_RELEASED im Dialog bleibt offen, fokussiert die Hauptaktion und lädt beim Schließen neu', async () => {
+    dialogMocks();
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
+    vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
+    vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
+    vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
+    vi.mocked(deleteProfile).mockRejectedValue(new ApiError(409, 'PROFILE_RELEASED'));
+    const reload = vi.fn();
+    const user = userEvent.setup();
+    const deps: ProfileDetailDeps = { client: 'Ähre & Co', canonicalClient: 'Ähre & Co', membership: 'manager', profile: 'Standard',
+      load: fetchQualityElementTypes as ProfileDetailDeps['load'], create: createQualityElementType as ProfileDetailDeps['create'],
+      remove: async () => undefined, loadProfile: fetchProfile as ProfileDetailDeps['loadProfile'],
+      loadMatrix: fetchQualityElements as ProfileDetailDeps['loadMatrix'], loadRequiredRatings: fetchRequiredRatings as ProfileDetailDeps['loadRequiredRatings'],
+      deleteProfile: deleteProfile as ProfileDetailDeps['deleteProfile'], onDeleted: vi.fn(), onDeleteGone: reload,
+      loadRelease: async () => ({ currentRelease: null, schemaChanged: true, profileChanged: true, changeToken: 'token' }), releaseProfile: async () => ({ releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' }),
+      setElement: async () => undefined, removeElement: async () => undefined, onGone: vi.fn() };
+    const router = createMemoryRouter([{ path: '*', element: <ProfileDetail deps={deps} /> }], { initialEntries: ['/my-clients/Ähre%20%26%20Co/profiles/Standard'] });
+    renderWithI18n(<RouterProvider router={router} />);
     await user.click(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Das Prüfprofil und seine 2 Versionen werden endgültig entfernt.');
-    expect(releases.fetchCurrentProfileRelease).toHaveBeenCalledOnce();
+    const dialog = screen.getByRole('dialog');
+    const action = within(dialog).getByRole('button', { name: 'Prüfprofil löschen' });
+    await user.click(action);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Das Prüfprofil wurde inzwischen freigegeben und kann nicht gelöscht werden.');
+    await waitFor(() => expect(action).toHaveFocus());
+    expect(dialog).toHaveAttribute('open');
+    expect(reload).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
   });
 
   it('öffnet den Dialog während ausstehender Zähler mit dem sicheren Fallback, ohne die Aktion zu deaktivieren', async () => {

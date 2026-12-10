@@ -25,6 +25,7 @@ export class FakeProfileBackend {
   private releaseFailure?: { status: number; code: string };
   private releaseChanges = new Map<string, { schemaChanged: boolean; profileChanged: boolean; changeToken: string }>();
   private draftChangedOnce = false;
+  private releaseDuringNextDelete = false;
   releaseRequests = 0;
   elementDelayMs = 0;
   requiredRatingsDelayMs = 0;
@@ -55,6 +56,8 @@ export class FakeProfileBackend {
     this.releaseChanges.set(this.key(profile), { schemaChanged, profileChanged, changeToken: `token-${this.key(profile)}-${schemaChanged}-${profileChanged}` });
   }
   changeDraftBeforeNextRelease(): void { this.draftChangedOnce = true; }
+  /** Simuliert: Das Profil wird (in einem anderen Fenster) freigegeben, bevor das Loeschen den Server erreicht. */
+  releaseDuringNextDeleteRequest(): void { this.releaseDuringNextDelete = true; }
   setCurrentRelease(profile: string, value: ProfileRelease): void {
     const key = this.key(profile);
     this.releases.set(key, value);
@@ -162,6 +165,11 @@ export class FakeProfileBackend {
     if (this.failure?.delete) throw this.error(this.failure.delete);
     const index = this.profiles.findIndex((item) => this.key(item.name) === this.key(profile));
     if (index < 0) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    if (this.releaseDuringNextDelete) {
+      this.releaseDuringNextDelete = false;
+      this.releases.set(this.key(profile), { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    }
+    if (this.releases.has(this.key(profile))) throw new ApiError(409, 'PROFILE_RELEASED');
     this.profiles = this.profiles.filter((_, current) => current !== index);
     this.qualityTypes = [];
     this.matrix = { profile: { name: profile }, qualityElementTypes: [], categories: [] };

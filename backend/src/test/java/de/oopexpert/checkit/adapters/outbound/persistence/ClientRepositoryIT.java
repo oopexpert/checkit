@@ -259,6 +259,10 @@ class ClientRepositoryIT {
                 de.oopexpert.checkit.domain.CheckProfileName.from("Released"), "actor");
         var releaseRepository = new JdbcProfileReleaseRepository(source(fixture));
         releaseRepository.freeze(client.id(), profile.id(), "actor");
+        var otherClient = fixture.repository.create("Other Release Client", "other-release-client", "actor");
+        var otherProfile = new JdbcCheckProfileRepository(source(fixture)).create(otherClient.id(),
+                de.oopexpert.checkit.domain.CheckProfileName.from("Other Released"), "actor");
+        releaseRepository.freeze(otherClient.id(), otherProfile.id(), "actor");
         long releaseId = queryLong(fixture, "SELECT id FROM profile_release WHERE origin_profile_id=?", profile.id());
         try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
                 "DELETE FROM check_profile WHERE id=?")) {
@@ -280,8 +284,8 @@ class ClientRepositoryIT {
                     () -> fixture.repository.deleteWithSchema(client.id()));
             assertTrue(blocked.counts().isEmpty(), "Versionen sind kein Inhalt und kein Blockadegrund");
             assertTrue(clientExists(fixture, client.id()));
-            assertEquals(1, count(fixture.database, "profile_release"));
-            assertEquals(1, count(fixture.database, "schema_release"));
+            assertEquals(2, count(fixture.database, "profile_release"));
+            assertEquals(2, count(fixture.database, "schema_release"));
         } finally {
             try (var connection = fixture.pool.getConnection(); var statement = connection.createStatement()) {
                 statement.execute("DROP TABLE IF EXISTS " + table);
@@ -290,9 +294,9 @@ class ClientRepositoryIT {
 
         fixture.repository.deleteWithSchema(client.id());
         assertFalse(clientExists(fixture, client.id()));
-        assertEquals(0, count(fixture.database, "profile_release"));
-        assertEquals(0, count(fixture.database, "release_quality_element_type"));
-        assertEquals(0, count(fixture.database, "schema_release"));
+        assertEquals(1, count(fixture.database, "profile_release"), "Versionen des anderen Mandanten bleiben");
+        assertEquals(1, count(fixture.database, "schema_release"), "Schema-Stand des anderen Mandanten bleibt");
+        assertTrue(clientExists(fixture, otherClient.id()));
         assertTrue(releaseId > 0);
         fixture.close();
     }

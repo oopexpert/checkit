@@ -40,10 +40,8 @@ public class FakeProfileReleaseRepository extends ProfileReleaseRepositoryPort {
     public void setDraft(long clientId, long profileId, String schemaDigest, String profileDigest, String name) {
         drafts.put(new ReleaseKey(clientId, profileId), new Draft(schemaDigest, profileDigest, name));
     }
-    public void deleteProfile(long clientId, long profileId) {
-        calls.add("deleteProfile:" + clientId + ":" + profileId);
-        current.remove(new ReleaseKey(clientId, profileId));
-        removeUnusedSchemaReleases(clientId);
+    public boolean hasRelease(long clientId, long profileId) {
+        return current.containsKey(new ReleaseKey(clientId, profileId));
     }
     public void deleteClient(long clientId) {
         calls.add("deleteClient:" + clientId);
@@ -116,19 +114,4 @@ public class FakeProfileReleaseRepository extends ProfileReleaseRepositoryPort {
     private record ReleaseKey(long clientId, long profileId) { }
     private record ReleaseEntry(long schemaReleaseId, ProfileRelease release, Draft draft) { }
     private record Draft(String schemaDigest, String profileDigest, String name) { }
-
-    private void removeUnusedSchemaReleases(long clientId) {
-        java.util.Set<Long> referenced = current.entrySet().stream()
-                .filter(entry -> entry.getKey().clientId() == clientId)
-                .map(entry -> entry.getValue().schemaReleaseId())
-                .collect(java.util.stream.Collectors.toSet());
-        schemaReleases.computeIfPresent(clientId, (ignored, ids) -> {
-            ids.retainAll(referenced);
-            schemaReleaseIds.computeIfPresent(clientId, (client, mappings) -> {
-                mappings.values().retainAll(referenced);
-                return mappings;
-            });
-            return ids;
-        });
-    }
 }

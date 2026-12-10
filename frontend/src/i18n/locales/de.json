@@ -425,21 +425,17 @@
       "accessible": "Prüfprofil ‚{{name}}‘ löschen",
       "title": "Prüfprofil ‚{{name}}‘ löschen?",
       "descriptionWithCount": "Das Prüfprofil, {{elements}} und {{types}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-      "descriptionWithCountAndVersions": "Das Prüfprofil, {{elements}}, {{types}} und {{versions}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+
       "descriptionElementsOnly_one": "Das Prüfprofil und sein 1 Qualitätsmerkmal werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
       "descriptionElementsOnly_other": "Das Prüfprofil und seine {{count}} Qualitätsmerkmale werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-      "descriptionElementsOnlyWithVersions_one": "Das Prüfprofil, sein 1 Qualitätsmerkmal und {{versions}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-      "descriptionElementsOnlyWithVersions_other": "Das Prüfprofil, seine {{count}} Qualitätsmerkmale und {{versions}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+
       "descriptionTypesOnly_one": "Das Prüfprofil und sein 1 Qualitätsmerkmaltyp werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
       "descriptionTypesOnly_other": "Das Prüfprofil und seine {{count}} Qualitätsmerkmaltypen werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-      "descriptionTypesOnlyWithVersions_one": "Das Prüfprofil, sein 1 Qualitätsmerkmaltyp und {{versions}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-      "descriptionTypesOnlyWithVersions_other": "Das Prüfprofil, seine {{count}} Qualitätsmerkmaltypen und {{versions}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+
       "descriptionEmpty": "Das Prüfprofil wird endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-      "descriptionVersionsOnly": "Das Prüfprofil und {{versions}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+
       "descriptionUnknown": "Das Prüfprofil und seine Qualitätsmerkmale sowie Qualitätsmerkmaltypen werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-      "descriptionUnknownWithVersions": "Das Prüfprofil, seine Qualitätsmerkmale sowie Qualitätsmerkmaltypen und {{versions}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-      "version_one": "seine Version",
-      "version_other": "seine {{count}} Versionen",
+
       "elements_one": "sein 1 Qualitätsmerkmal",
       "elements_other": "seine {{count}} Qualitätsmerkmale",
       "types_one": "sein 1 Qualitätsmerkmaltyp",
@@ -447,7 +443,9 @@
       "cancel": "Abbrechen",
       "confirm": "Prüfprofil löschen",
       "pending": "Prüfprofil wird gelöscht…",
-      "notFound": "Dieses Prüfprofil existiert nicht mehr."
+      "notFound": "Dieses Prüfprofil existiert nicht mehr.",
+      "released": "Das Prüfprofil wurde inzwischen freigegeben und kann nicht gelöscht werden.",
+      "releasedHint": "Ein freigegebenes Prüfprofil kann nicht gelöscht werden. Es wird zusammen mit dem Mandanten vom Administrator entfernt."
     },
     "pending": "Prüfprofil wird angelegt…",
     "back": "Zur Mandantenübersicht",

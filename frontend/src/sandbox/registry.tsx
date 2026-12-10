@@ -172,17 +172,17 @@ export const profileDetailScenarios = [
   scenario('delete-type-blocked', 'Löschen durch Qualitätsmerkmal blockiert', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['Sauberkeit']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'm²', selected: ['Sauberkeit'] }] }]); }),
   scenario('delete-type-not-found', 'Qualitätsmerkmaltyp beim Löschen nicht gefunden', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.setQualityFailures({ delete: 404 }); }),
   scenario('delete-profile-counts', 'Prüfprofil löschen mit Anzahlen', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['Sauberkeit', 'Geruch']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Oberfläche', unit: '', selected: ['Sauberkeit', 'Geruch'] }] }]); }),
-  scenario('delete-profile-with-versions', 'Prüfprofil löschen mit Versionen', ({ profileBackend }) => {
+  scenario('delete-profile-released', 'Freigegebenes Prüfprofil: Hinweis statt Löschen', ({ profileBackend }) => {
     profileBackend?.replace(['Standard']);
     profileBackend?.replaceQualityTypes(['Sauberkeit', 'Geruch']);
     profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Oberfläche', unit: '', selected: ['Sauberkeit', 'Geruch'] }] }]);
     profileBackend?.setCurrentRelease('Standard', { releaseNumber: 2, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
   }),
-  scenario('delete-profile-one-version', 'Prüfprofil löschen mit einer Version', ({ profileBackend }) => {
+  scenario('delete-profile-released-meanwhile', 'Löschen abgelehnt: inzwischen freigegeben', ({ profileBackend }) => {
     profileBackend?.replace(['Standard']);
     profileBackend?.replaceQualityTypes(['Sauberkeit']);
     profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Oberfläche', unit: '', selected: ['Sauberkeit'] }] }]);
-    profileBackend?.setCurrentRelease('Standard', { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    profileBackend?.releaseDuringNextDeleteRequest();
   }),
   scenario('delete-profile-singular', 'Prüfprofil löschen mit Einzahl', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['Sauberkeit']); profileBackend?.replaceMatrix([{ name: 'Sanitär', rows: [{ checkElementType: 'Oberfläche', unit: '', selected: ['Sauberkeit'] }] }]); }),
   scenario('delete-profile-empty', 'Prüfprofil löschen ohne Daten', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes([]); profileBackend?.replaceMatrix([]); }),

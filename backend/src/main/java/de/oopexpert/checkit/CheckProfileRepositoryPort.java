@@ -16,6 +16,8 @@ public class CheckProfileRepositoryPort {
     public CheckProfile rename(long clientId, long profileId, CheckProfileName name, String actor, long expectedVersion) {
         throw new UnsupportedOperationException();
     }
-    /** Deletes profile and quality data atomically; unexpected 23001/23503 causes rollback and HTTP 500 (E4 maps it to PROFILE_IN_USE). */
+    /** Deletes profile and quality data atomically under the profile lock; unexpected 23001/23503 causes rollback and HTTP 500.
+     * @throws de.oopexpert.checkit.domain.NotFoundException when the profile does not belong to the client;
+     * @throws de.oopexpert.checkit.domain.ProfileReleasedException when the profile was ever released (nothing is changed). */
     public void deleteWithQualityData(long clientId, long profileId) { throw new UnsupportedOperationException(); }
 }

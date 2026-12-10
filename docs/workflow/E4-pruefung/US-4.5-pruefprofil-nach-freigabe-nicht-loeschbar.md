@@ -1,6 +1,6 @@
 # US-4.5: Prüfprofil nach der Freigabe nicht mehr löschbar
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Vorarbeit für Teil 2
 - **Priorität:** Must – Entscheidung V-E4-10: ein freigegebenes Prüfprofil ist Grundlage von Prüfungen und verschwindet nur mit dem Mandanten (Administrator).
 - **Abhängigkeiten:** US-4.1 bis US-4.3 (Freigabe, Löschen mit Versionen); [entscheidungen.md](entscheidungen.md) V-E4-10
@@ -32,12 +32,12 @@ Als Manager möchte ich, dass ein freigegebenes Prüfprofil nicht versehentlich 
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T2 | bestehende Zeile `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf` | ✖ offen |
-| AC1 | T1 (Frontend), T4 | `ProfileDetailPage.test › freigegebenes Profil zeigt Hinweis statt Löschen, auch nach Freigabe auf der Seite`; Rauchtest „US-4.5 Löschen nach Freigabe nicht möglich“ | ✖ offen |
-| AC2 | T1, T2 | bestehende US-3.9-Tests bleiben grün | ✖ offen |
-| AC3 | T1, T2, T1 (Frontend) | `CheckProfileServiceTest.deletionOfReleasedProfileIsRefusedBeforeAnyWrite`; `CheckProfileHttpSliceTest.deleteOfReleasedProfileReturns409`; `ProfileDetailPage.test › PROFILE_RELEASED im Dialog` | ✖ offen |
-| AC4 | T3 | `CheckProfileRepositoryIT.profileDeletionWaitsForConcurrentRelease` (angepasst: Löschen nach Freigabe abgelehnt, nie Version ohne Profil); die Methode `profileDeletionRemovesVersionsAndUnusedSchemaReleases` entfällt, ihr Mandantenfilter-Beleg für den Mandanten-Löschweg gehört nach `ClientRepositoryIT` (US-4.6) | ✖ offen |
-| AC5 | T3 | `ClientRepositoryIT.clientDeletionRemovesRemainingReleasesAndRollsBack` bleibt grün | ✖ offen |
+| S-AUTH, S-CSRF | T2 | bestehende Zeile `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf` | ✔ grün (Rauchtest-Beleg folgt in US-4.6) |
+| AC1 | T1 (Frontend), T4 | `ProfileDetailPage.test › freigegebenes Profil zeigt Hinweis statt Löschen, auch nach Freigabe auf der Seite`; Rauchtest „US-4.5 Löschen nach Freigabe nicht möglich“ | ✔ grün (Rauchtest-Beleg folgt in US-4.6) |
+| AC2 | T1, T2 | bestehende US-3.9-Tests bleiben grün | ✔ grün (Rauchtest-Beleg folgt in US-4.6) |
+| AC3 | T1, T2, T1 (Frontend) | `CheckProfileServiceTest.deletionOfReleasedProfileIsRefusedBeforeAnyWrite`; `CheckProfileHttpSliceTest.deleteOfReleasedProfileReturns409`; `ProfileDetailPage.test › PROFILE_RELEASED im Dialog` | ✔ grün (Rauchtest-Beleg folgt in US-4.6) |
+| AC4 | T3 | `CheckProfileRepositoryIT.profileDeletionWaitsForConcurrentRelease` (angepasst: Löschen nach Freigabe abgelehnt, nie Version ohne Profil); die Methode `profileDeletionRemovesVersionsAndUnusedSchemaReleases` entfällt, ihr Mandantenfilter-Beleg für den Mandanten-Löschweg gehört nach `ClientRepositoryIT` (US-4.6) | ✔ grün (Rauchtest-Beleg folgt in US-4.6) |
+| AC5 | T3 | `ClientRepositoryIT.clientDeletionRemovesRemainingReleasesAndRollsBack` bleibt grün | ✔ grün (Rauchtest-Beleg folgt in US-4.6) |
 
 ## Annahmen und offene Fragen
 
@@ -49,19 +49,19 @@ Als Manager möchte ich, dass ein freigegebenes Prüfprofil nicht versehentlich 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-10 | Aus V-E4-10 |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | |
+| In Progress (**Beginn**) | 2026-12-10 10:45 | Backend und Frontend in einem Auftrag |
+| Done (**Commit**) | 2026-12-10 10:57 | Rauchtest-Abschnitte (US-4.3/US-4.4 loeschen noch freigegebene Profile als Manager) werden in US-4.6 umgebaut; bis dahin sind sie im Gesamtlauf rot (nur Teillaeufe) |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | 11 Minuten Entwicklung (10:45 bis 10:57), Commit 2026-12-10 10:57 |
 | Zeilen der Story-Datei | |
-| Eigene AC | |
+| Eigene AC | 5 |
 | Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (auch 0) | |
+| Agentenübergaben | 1 |
+| Im Browser gefundene Mängel | nicht geprüft (Rauchtest in US-4.6) |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (auch 0) | 0 berichtet |
 | Zeit je Phase | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle) | |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle) | Unit 9, Server-Läufe 2 (27 und Suite 432), IT 13 und 6, Frontend 663; Gegenprobe 1 (rot an `releaseAndDeletionExcludeEachOther:348`); Rauchtest 0 |

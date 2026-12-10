@@ -157,72 +157,11 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
         }
     }
 
-    static int deleteQualityElements(Connection connection, long clientId, long profileId) throws SQLException {
-        return executeDelete(connection, "DELETE FROM release_quality_element q USING profile_release r, check_schema s "
-                + "WHERE q.profile_release_id=r.id AND r.check_schema_id=s.id AND s.client_id=? "
-                + "AND r.origin_profile_id=?", clientId, profileId);
-    }
-
-    static int deleteQualityElementTypes(Connection connection, long clientId, long profileId) throws SQLException {
-        return executeDelete(connection, "DELETE FROM release_quality_element_type q USING profile_release r, check_schema s "
-                + "WHERE q.profile_release_id=r.id AND r.check_schema_id=s.id AND s.client_id=? "
-                + "AND r.origin_profile_id=?", clientId, profileId);
-    }
-
-    static int deleteQualityCopies(Connection connection, long clientId, long profileId) throws SQLException {
-        int deleted = deleteQualityElements(connection, clientId, profileId);
-        deleted += deleteQualityElementTypes(connection, clientId, profileId);
-        return deleted;
-    }
-
-    static int deleteProfileReleases(Connection connection, long clientId, long profileId) throws SQLException {
-        return executeDelete(connection, "DELETE FROM profile_release r USING check_schema s "
-                + "WHERE r.check_schema_id=s.id AND s.client_id=? AND r.origin_profile_id=?", clientId, profileId);
-    }
-
-    static int deleteUnusedCheckElements(Connection connection, long clientId) throws SQLException {
-        return deleteUnusedSchemaCopy(connection, "release_check_element", clientId);
-    }
-
-    static int deleteUnusedUnits(Connection connection, long clientId) throws SQLException {
-        return deleteUnusedSchemaCopy(connection, "release_unit_under_test", clientId);
-    }
-
-    static int deleteUnusedAssignments(Connection connection, long clientId) throws SQLException {
-        return deleteUnusedSchemaCopy(connection, "release_categorized_check_element_type", clientId);
-    }
-
-    static int deleteUnusedCategories(Connection connection, long clientId) throws SQLException {
-        return deleteUnusedSchemaCopy(connection, "release_category", clientId);
-    }
-
-    static int deleteUnusedCheckElementTypes(Connection connection, long clientId) throws SQLException {
-        return deleteUnusedSchemaCopy(connection, "release_check_element_type", clientId);
-    }
-
     static int deleteUnusedSchemaReleases(Connection connection, long clientId) throws SQLException {
         String sql = "DELETE FROM schema_release r USING check_schema s WHERE r.check_schema_id=s.id AND s.client_id=? "
                 + "AND NOT EXISTS (SELECT 1 FROM profile_release p WHERE p.schema_release_id=r.id)";
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId);
-            return statement.executeUpdate();
-        }
-    }
-
-    private static int deleteUnusedSchemaCopy(Connection connection, String table, long clientId) throws SQLException {
-        String sql = "DELETE FROM " + table + " c USING schema_release r, check_schema s "
-                + "WHERE c.schema_release_id=r.id AND r.check_schema_id=s.id AND s.client_id=? "
-                + "AND NOT EXISTS (SELECT 1 FROM profile_release p WHERE p.schema_release_id=r.id)";
-        try (var statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, clientId);
-            return statement.executeUpdate();
-        }
-    }
-
-    private static int executeDelete(Connection connection, String sql, long clientId, long profileId) throws SQLException {
-        try (var statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, clientId);
-            statement.setLong(2, profileId);
             return statement.executeUpdate();
         }
     }

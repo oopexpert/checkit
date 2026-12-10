@@ -21,6 +21,8 @@ import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
 import de.oopexpert.checkit.domain.ReferenceConflictException;
 import de.oopexpert.checkit.domain.ClientNotEmptyException;
 import de.oopexpert.checkit.domain.NothingToReleaseException;
+import de.oopexpert.checkit.domain.ProfileReleasedException;
+
 import de.oopexpert.checkit.domain.DraftChangedException;
 import de.oopexpert.checkit.domain.ReleaseConflictException;
 import java.lang.reflect.InvocationTargetException;
@@ -77,6 +79,7 @@ public class ExceptionMapper {
         if (cause instanceof NothingToReleaseException) { respond(ctx, 409, "NOTHING_TO_RELEASE"); return; }
         if (cause instanceof DraftChangedException) { respond(ctx, 409, "DRAFT_CHANGED"); return; }
         if (cause instanceof ReleaseConflictException) { respond(ctx, 409, "RELEASE_CONFLICT"); return; }
+        if (cause instanceof ProfileReleasedException) { respond(ctx, 409, "PROFILE_RELEASED"); return; }
         if (cause instanceof ReferenceConflictException conflict) {
             String requestId = newRequestId();
             ctx.status(409);

@@ -28,13 +28,15 @@ export interface DeleteEntityActionProps {
   inUse?: { intro: string; hint: string };
   inUseByKind?: Record<string, { intro: string; hint?: string }>;
   countConflict?: { intro(counts: Record<string, number>): string; hint: string };
+  /** 409-Fehlercodes, die als veralteter Stand gelten: Meldung (i18n-Schluessel) im Dialog, beim Schliessen Neuladen. */
+  staleByCode?: Record<string, string>;
   compact?: boolean;
   focusTargetAfterDelete?: () => HTMLElement | null;
 }
 
-type DeleteError = { kind: 'notFound' } | { kind: 'blocked'; error: ApiError } | { kind: 'other'; code: string };
+type DeleteError = { kind: 'notFound' } | { kind: 'stale'; messageKey: string } | { kind: 'blocked'; error: ApiError } | { kind: 'other'; code: string };
 
-export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, inUseByKind, countConflict, compact = false, focusTargetAfterDelete }: DeleteEntityActionProps) {
+export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, inUseByKind, countConflict, staleByCode, compact = false, focusTargetAfterDelete }: DeleteEntityActionProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const [open, setOpen] = useState(false);
@@ -87,6 +89,11 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
             setError({ kind: 'notFound' });
             return;
           }
+          if (caught instanceof ApiError && caught.status === 409 && staleByCode && Object.hasOwn(staleByCode, caught.code)) {
+            setGone(true);
+            setError({ kind: 'stale', messageKey: staleByCode[caught.code] });
+            return;
+          }
           if (caught instanceof ApiError && caught.status === 409 && caught.code === blockedCode && (caught.conflict || caught.counts)) {
             setError({ kind: 'blocked', error: caught });
             return;
@@ -114,7 +121,9 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
 
   const errorContent = resolvedError?.kind === 'notFound'
       ? <div className="confirm-dialog__error" role="alert"><p>{translate(labels.notFound)}</p></div>
-      : resolvedError?.kind === 'blocked' && countConflict && resolvedError.error.counts
+      : resolvedError?.kind === 'stale'
+        ? <div className="confirm-dialog__error" role="alert"><p>{translate(resolvedError.messageKey)}</p></div>
+        : resolvedError?.kind === 'blocked' && countConflict && resolvedError.error.counts
         ? <CountConflictNotice intro={countConflict.intro(resolvedError.error.counts)} hint={translate(countConflict.hint)} />
       : resolvedError?.kind === 'blocked' && inUse && resolvedError.error.conflict
       ? <ReferenceConflictNotice intro={translate(hasUnknownReferenceConflict ? 'references.unknown.intro' : inUse.intro,

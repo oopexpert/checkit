@@ -159,10 +159,10 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.profiles.notReleased).toBe('Nicht freigegeben');
   });
 
-  it('enthält die verbindlichen Versionstexte beim Löschen eines Prüfprofils', () => {
+  it('enthält die verbindlichen Texte beim Löschen eines Prüfprofils und nach der Freigabe', () => {
     expect(de.profiles.delete.descriptionWithCount).toBe('Das Prüfprofil, {{elements}} und {{types}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.');
-    expect(de.profiles.delete.descriptionWithCountAndVersions).toBe('Das Prüfprofil, {{elements}}, {{types}} und {{versions}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.');
-    expect(de.profiles.delete.version_one).toBe('seine Version');
-    expect(de.profiles.delete.version_other).toBe('seine {{count}} Versionen');
+    expect(de.profiles.delete.releasedHint).toBe('Ein freigegebenes Prüfprofil kann nicht gelöscht werden. Es wird zusammen mit dem Mandanten vom Administrator entfernt.');
+    expect(de.profiles.delete.released).toBe('Das Prüfprofil wurde inzwischen freigegeben und kann nicht gelöscht werden.');
+    expect(Object.keys(de.profiles.delete).filter((key) => /version/i.test(key))).toEqual([]);
   });
 });

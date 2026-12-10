@@ -4,6 +4,7 @@ import de.oopexpert.checkit.domain.CheckProfile;
 import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ProfileReleasedException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
@@ -40,10 +41,11 @@ public class FakeCheckProfileRepository extends CheckProfileRepositoryPort {
     @Override public void deleteWithQualityData(long clientId, long profileId) {
         calls.add("deleteWithQualityData");
         List<CheckProfile> clientProfiles = profiles.get(clientId);
-        if (clientProfiles == null) throw new NotFoundException("PROFILE_NOT_FOUND");
-        boolean removed = clientProfiles.removeIf(profile -> profile.id() == profileId);
-        if (!removed) throw new NotFoundException("PROFILE_NOT_FOUND");
-        releases.deleteProfile(clientId, profileId);
+        if (clientProfiles == null || clientProfiles.stream().noneMatch(profile -> profile.id() == profileId)) {
+            throw new NotFoundException("PROFILE_NOT_FOUND");
+        }
+        if (releases.hasRelease(clientId, profileId)) throw new ProfileReleasedException();
+        clientProfiles.removeIf(profile -> profile.id() == profileId);
         clients.adjustProfileCount(clientId, -1);
         qualityElements.deleteByProfile(clientId, profileId);
         qualityTypes.deleteByProfile(clientId, profileId);

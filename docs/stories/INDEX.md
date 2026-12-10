@@ -65,7 +65,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-4.2 | Änderungen erkennen und erneut freigeben (Version 2 und folgende) | E4 Prüfung durchführen, Teil 1 Versionierung | Done | [US-4.2](../workflow/E4-pruefung/US-4.2-aenderungen-erkennen-erneut-freigeben.md) |
 | US-4.3 | Mandant (Administrator) und Prüfprofil löschen, auch mit Versionen | E4 Prüfung durchführen, Teil 1 Versionierung | Done | [US-4.3](../workflow/E4-pruefung/US-4.3-mandant-und-profil-loeschen-mit-versionen.md) |
 | US-4.4 | Rauchtest und Demo-Anleitung für E4 Teil 1 (Versionierung) | E4 Prüfung durchführen, Teil 1 Versionierung | Done | [US-4.4](../workflow/E4-pruefung/US-4.4-rauchtest-demo-versionierung.md) |
-| US-4.5 | Prüfprofil nach der Freigabe nicht mehr löschbar (V-E4-10) | E4 Prüfung durchführen, Vorarbeit Teil 2 | Ready | [US-4.5](../workflow/E4-pruefung/US-4.5-pruefprofil-nach-freigabe-nicht-loeschbar.md) |
+| US-4.5 | Prüfprofil nach der Freigabe nicht mehr löschbar (V-E4-10) | E4 Prüfung durchführen, Vorarbeit Teil 2 | Done | [US-4.5](../workflow/E4-pruefung/US-4.5-pruefprofil-nach-freigabe-nicht-loeschbar.md) |
 | US-4.6 | Mandant löschen löscht alles (Administrator, V-E4-11) | E4 Prüfung durchführen, Vorarbeit Teil 2 | Ready | [US-4.6](../workflow/E4-pruefung/US-4.6-mandant-loeschen-alles.md) |
 | US-4.7 | „Standardmenge“ statt „Maximalwert“ (F-E4-10) | E4 Prüfung durchführen, Vorarbeit Teil 2 | Ready | [US-4.7](../workflow/E4-pruefung/US-4.7-standardmenge-statt-maximalwert.md) |
 

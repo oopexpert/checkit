@@ -6,6 +6,7 @@ import de.oopexpert.checkit.domain.CheckProfile;
 import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ProfileReleasedException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
@@ -106,15 +107,9 @@ public class JdbcCheckProfileRepository extends CheckProfileRepositoryPort {
         try {
             Transactions.run(dataSource, connection -> {
                 lockProfile(connection, clientId, profileId);
-                JdbcProfileReleaseRepository.deleteQualityElements(connection, clientId, profileId);
-                JdbcProfileReleaseRepository.deleteQualityElementTypes(connection, clientId, profileId);
-                JdbcProfileReleaseRepository.deleteProfileReleases(connection, clientId, profileId);
-                JdbcProfileReleaseRepository.deleteUnusedCheckElements(connection, clientId);
-                JdbcProfileReleaseRepository.deleteUnusedUnits(connection, clientId);
-                JdbcProfileReleaseRepository.deleteUnusedAssignments(connection, clientId);
-                JdbcProfileReleaseRepository.deleteUnusedCategories(connection, clientId);
-                JdbcProfileReleaseRepository.deleteUnusedCheckElementTypes(connection, clientId);
-                JdbcProfileReleaseRepository.deleteUnusedSchemaReleases(connection, clientId);
+                if (JdbcProfileReleaseRepository.hasRelease(connection, clientId, profileId)) {
+                    throw new ProfileReleasedException();
+                }
                 deleteQualityElements(connection, clientId, profileId);
                 deleteQualityElementTypes(connection, clientId, profileId);
                 deleteProfile(connection, clientId, profileId);

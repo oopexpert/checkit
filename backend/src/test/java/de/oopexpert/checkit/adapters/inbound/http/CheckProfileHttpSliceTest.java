@@ -251,19 +251,20 @@ class CheckProfileHttpSliceTest {
         assertTrue(response.body().isEmpty());
     }
 
-    @Test void deleteRemovesVersionsAndNewProfileStartsAtVersionOne() {
+    @Test void deleteOfReleasedProfileReturns409() {
         var profile = app.checkProfileRepository().create(1, "Standard", "manager");
+        app.qualityElementTypeRepository().create(1, profile.id(), "sichtbar sauber", "manager");
         app.profileReleaseRepository().setCurrent(1, profile.id(),
                 new de.oopexpert.checkit.domain.ProfileRelease(2,
                         java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
         var manager = login("manager");
 
-        assertEquals(204, manager.delete(base + "/Standard").statusCode());
-        assertTrue(app.profileReleaseRepository().findCurrentNumbers(1).isEmpty());
-        assertEquals(201, manager.post(base, "{\"name\":\"Standard\"}").statusCode());
-        var newProfile = app.checkProfileRepository().findByNameKey(1, "standard").orElseThrow();
-        assertEquals(1, app.profileReleaseRepository().freeze(1, newProfile.id(), "manager").releaseNumber(),
-                "neues Profil beginnt wieder mit Version 1");
+        assertProblem(manager.delete(base + "/Standard"), 409, "PROFILE_RELEASED");
+
+        assertTrue(app.checkProfileRepository().findByNameKey(1, "standard").isPresent(), "Pruefprofil bleibt");
+        assertEquals(1, app.qualityElementTypeRepository().findAllByProfile(1, profile.id()).size(), "Typen bleiben");
+        assertEquals(2, app.profileReleaseRepository().findCurrentNumbers(1).get(profile.id()), "Version bleibt");
+        assertEquals(200, manager.get(base + "/Standard").statusCode());
     }
 
     private static SliceHttpClient login(String username) {
