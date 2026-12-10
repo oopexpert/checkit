@@ -19,6 +19,7 @@ class MigrationRulesTest {
 
     private static final Path MIGRATIONS = Path.of("src", "main", "resources", "db", "migration");
     private static final Pattern FILE_NAME = Pattern.compile("V\\d+__[a-z0-9_]+\\.sql");
+    private static final Pattern CONSTRAINT_NAME = Pattern.compile("CONSTRAINT\\s+([a-z0-9_]+)", Pattern.CASE_INSENSITIVE);
     private static final List<String> FORBIDDEN_PREFIXES = List.of("sec_", "security_", "flyway_");
 
     @Test
@@ -47,7 +48,44 @@ class MigrationRulesTest {
         assertEquals(List.of("V1__app_metadata.sql", "V2__authority_ref.sql", "V4__client.sql",
                 "V5__assignment_log.sql", "V6__category.sql", "V7__check_element_type.sql", "V8__unit_under_test.sql",
                 "V9__categorized_check_element_type.sql", "V10__check_element.sql", "V11__check_profile.sql",
-                "V12__quality_element_type.sql", "V13__quality_element.sql", "V14__check_element_max_value_decimal.sql"), migrationFileNames());
+                "V12__quality_element_type.sql", "V13__quality_element.sql", "V14__check_element_max_value_decimal.sql",
+                "V15__schema_release.sql", "V16__profile_release.sql"), migrationFileNames());
+    }
+
+    @Test
+    void releaseMigrationsOnlyCreateTablesAndIndexesWithNamedConstraints() throws IOException {
+        for (String name : List.of("V15__schema_release.sql", "V16__profile_release.sql")) {
+            String sql = Files.readString(MIGRATIONS.resolve(name)).toLowerCase(Locale.ROOT);
+            assertFalse(sql.contains("alter table"), name);
+            assertFalse(sql.contains("update "), name);
+            assertTrue(Pattern.compile("(?m)^create table [a-z0-9_]+ \\(").matcher(sql).find(), name);
+            assertTrue(Pattern.compile("(?m)^create index ix_[a-z0-9_]+ on [a-z0-9_]+ \\(").matcher(sql).find(), name);
+            var constraints = CONSTRAINT_NAME.matcher(sql);
+            int constraintCount = 0;
+            while (constraints.find()) {
+                constraintCount++;
+                assertTrue(constraints.group(1).matches("(?:uq|fk|ck)_[a-z0-9_]+"),
+                        name + " Constraint: " + constraints.group(1));
+            }
+            assertTrue(constraintCount > 0, name + " enthaelt keine benannten Constraints");
+            assertIndexesEveryForeignKeyColumn(sql, name);
+        }
+    }
+
+    private static void assertIndexesEveryForeignKeyColumn(String sql, String name) {
+        var tables = Pattern.compile("(?s)create table ([a-z0-9_]+) \\((.*?)\\n\\);").matcher(sql);
+        while (tables.find()) {
+            String table = tables.group(1);
+            var foreignKeys = Pattern.compile("foreign key \\(([^)]+)\\)").matcher(tables.group(2));
+            while (foreignKeys.find()) {
+                for (String column : foreignKeys.group(1).split(",")) {
+                    String index = "(?s)create index ix_[a-z0-9_]+ on " + table + " \\(\\s*"
+                            + Pattern.quote(column.trim()) + "(?:\\s*,|\\s*\\))";
+                    assertTrue(Pattern.compile(index).matcher(sql).find(),
+                            name + " FK-Spalte ohne Index: " + table + "." + column.trim());
+                }
+            }
+        }
     }
 
     private static List<String> migrationFileNames() throws IOException {

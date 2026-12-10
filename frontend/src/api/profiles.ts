@@ -4,6 +4,7 @@ import { clientPath } from './clients';
 export interface ProfileSummary {
   name: string;
   version: number;
+  currentReleaseNumber?: number | null;
 }
 
 export interface ProfileList {

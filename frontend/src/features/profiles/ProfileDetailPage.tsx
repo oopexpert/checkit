@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { createQualityElementType, deleteQualityElementType, fetchQualityElementTypes } from '../../api/qualityElementTypes';
 import { createQualityElement, deleteQualityElement, fetchQualityElements, type QualityElementMatrix as MatrixData } from '../../api/qualityElements';
 import { deleteProfile, fetchProfile, type ProfileSummary } from '../../api/profiles';
+import { fetchCurrentProfileRelease, releaseProfile } from '../../api/profileReleases';
 import { fetchRequiredRatings, type RequiredRatings } from '../../api/requiredRatings';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
@@ -15,6 +16,7 @@ import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useManagerClient } from '../clients/useManagerClient';
 import { QualityElementTypesSection, type QualityElementTypesSectionDeps } from './QualityElementTypesSection';
 import { QualityElementMatrix } from './QualityElementMatrix';
+import { ProfileReleaseSection, type ProfileReleaseSectionDeps } from './ProfileReleaseSection';
 import { isRequiredRatingsForbidden, isRequiredRatingsGone, RequiredRatingsPanel } from './RequiredRatingsPanel';
 
 type Membership = import('../clients/useManagerClient').ManagerClientState;
@@ -25,6 +27,8 @@ export interface ProfileDetailDeps extends Omit<QualityElementTypesSectionDeps, 
   loadMatrix(client: string, profile: string): Promise<MatrixData>;
   loadRequiredRatings(client: string, profile: string): Promise<RequiredRatings>;
   deleteProfile(client: string, profile: string): Promise<void>;
+  loadRelease?(client: string, profile: string): ReturnType<ProfileReleaseSectionDeps['load']>;
+  releaseProfile?(client: string, profile: string): ReturnType<ProfileReleaseSectionDeps['release']>;
   onDeleted(): void;
   onDeleteGone(): void;
   setElement(client: string, profile: string, category: string, checkElementType: string, qualityElementType: string): Promise<unknown>;
@@ -49,6 +53,7 @@ export function ProfileDetailPage() {
     remove: deleteQualityElementType,
     loadProfile: fetchProfile, loadMatrix, setElement: createQualityElement, removeElement: deleteQualityElement,
     loadRequiredRatings: fetchRequiredRatings, deleteProfile,
+    loadRelease: fetchCurrentProfileRelease, releaseProfile,
     onDeleted: () => navigate(listPath, { replace: true }),
     onDeleteGone: () => window.location.reload(),
     onGone: gone, renamedType, clearRenameMarker }} />;
@@ -167,6 +172,9 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
     <PageHeading focusOnMount focusKey={profileName}>{t('profiles.detail.heading', { profile: profileName })}</PageHeading>
     {detail && <div className="clients-actions"><Link className="button button--secondary users-create-link" to={`${listPath}/${encodeURIComponent(profileName)}/rename`}>{t('profiles.detail.rename')}</Link></div>}
     {detail && <>
+      <ProfileReleaseSection deps={{ client: deps.canonicalClient || deps.client, profile: deps.profile,
+        load: deps.loadRelease ?? fetchCurrentProfileRelease, release: deps.releaseProfile ?? releaseProfile,
+        onGone: () => setNotFound(true), onClientGone: () => setClientNotFound(true) }} />
       <div role="tablist" aria-label={t('profiles.detail.tabsLabel')} className="profile-detail__tabs" onKeyDownCapture={onTabKeyDown}>
         <button id="profile-tab-types" role="tab" type="button" aria-selected={selectedTab === 'quality-element-types'} aria-controls="profile-panel-types" tabIndex={selectedTab === 'quality-element-types' ? 0 : -1}
           onClick={() => selectTab('quality-element-types')}>{typesLoading || typesFailed || types === undefined ? t('profiles.detail.typesTabLabel') : t('profiles.detail.typesTab', { count: types.length })}</button>

@@ -20,6 +20,8 @@ import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
 import de.oopexpert.checkit.domain.ReferenceConflictException;
 import de.oopexpert.checkit.domain.ClientNotEmptyException;
+import de.oopexpert.checkit.domain.NothingToReleaseException;
+import de.oopexpert.checkit.domain.ReleaseConflictException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.util.UUID;
@@ -71,6 +73,8 @@ public class ExceptionMapper {
             return;
         }
         if (cause instanceof VersionConflictException) { respond(ctx, 409, "VERSION_CONFLICT"); return; }
+        if (cause instanceof NothingToReleaseException) { respond(ctx, 409, "NOTHING_TO_RELEASE"); return; }
+        if (cause instanceof ReleaseConflictException) { respond(ctx, 409, "RELEASE_CONFLICT"); return; }
         if (cause instanceof ReferenceConflictException conflict) {
             String requestId = newRequestId();
             ctx.status(409);

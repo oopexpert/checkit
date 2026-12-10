@@ -1,6 +1,6 @@
 # US-4.1: Prüfprofil erstmals freigeben (eingefrorene Version 1 von Prüfschema und Prüfprofil)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 1 Versionierung
 - **Priorität:** Must – ohne freigegebene Version kann es in Teil 2 keine Prüfung geben; die Freigabe ist die Grundentscheidung der Versionierung (Roadmap, F-E4-9).
 - **Abhängigkeiten:** keine neue Story; baut auf E2 (Prüfschema) und E3 (Prüfprofil, Qualitätsmerkmale, Vorschau). Fachgrundlage: [versionierung-entwurf.md](versionierung-entwurf.md) (Abschnitt „Entscheidungen des Auftraggebers“ geht dem übrigen Text vor; Abschnitte 1 bis 4 und 6), [entscheidungen.md](entscheidungen.md) (V-E4-1 bis V-E4-9)
@@ -61,24 +61,24 @@ Ebenen nach `AGENTS.md`; die Testnamen sind Vorschläge, der Entwickler passt si
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T2 | `ProfileReleaseHttpSliceTest.releaseRoutesRequireManagerBeforeAnyEffectsAndCsrf` (GET und POST: 401, 403 Administrator und nur Prüfer, Passwortwechsel-Pflicht, 404 fremd gleich unbekannter Mandant, CSRF fehlt oder falsch: keine Version; bei Verweigerung existiert ein freigebbares Prüfprofil, `calls()` ohne Freigabeaufruf); `RouteInventoryTest.managerRoutesAreRegisteredWithoutExposingAssignmentLog` (Routenzeilen `GET …/release`, `POST …/releases`); `ProfileReleaseServiceTest.checksPermissionBeforeProfileLookup` (Rekorder-Fake: Recht vor Suche) | ✖ offen |
+| S-AUTH, S-CSRF | T2 | `ProfileReleaseHttpSliceTest.releaseRoutesRequireManagerBeforeAnyEffectsAndCsrf` (GET und POST: 401, 403 Administrator und nur Prüfer, Passwortwechsel-Pflicht, 404 fremd gleich unbekannter Mandant, CSRF fehlt oder falsch: keine Version; bei Verweigerung existiert ein freigebbares Prüfprofil, `calls()` ohne Freigabeaufruf); `RouteInventoryTest.managerRoutesAreRegisteredWithoutExposingAssignmentLog` (Routenzeilen `GET …/release`, `POST …/releases`); `ProfileReleaseServiceTest.checksPermissionBeforeProfileLookup` (Rekorder-Fake: Recht vor Suche) | ✔ grün |
 | S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `ProfileReleaseSection.test › sendet bei Doppelklick genau eine Freigabe-Anfrage`, `› 503 hält den Dialog offen und fokussiert die Hauptaktion`; Rauchtest „US-4.1 Prüfprofil erstmals freigeben“ (genau ein `POST` bei Doppelklick) | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers release section states and dialog with axe` (nicht freigegeben, freigegeben, Dialog, Konflikt, nicht vorhanden, Serverfehler); Rauchtest „US-4.1 Abschnitt Freigabe und Dialog bei 320 px“ | ✖ offen |
-| S-NICHT-MEHR-VORHANDEN, AC11 | T1, T2, T1 (Frontend) | `ProfileReleaseServiceTest.unknownProfileIsReportedBeforeAnyWrite`; `ProfileReleaseHttpSliceTest` (404 `PROFILE_NOT_FOUND` bei GET und POST, nach Löschen des Prüfprofils); `ProfileReleaseSection.test › 404 im Dialog bleibt offen und lädt beim Schließen neu` | ✖ offen |
-| AC1 | T1 (Frontend), T4 | `ProfileReleaseSection.test › zeigt Status in Worten und die Aktion, ohne Wiederholung der Überschrift`; Rauchtest „US-4.1 Prüfprofil erstmals freigeben“ | ✖ offen |
-| AC2 | T1 (Frontend), T4 | `ProfileReleaseSection.test › Dialog benennt Gegenstand und Version, hat kein Eingabefeld, fokussiert Abbrechen, Escape, Fokusrückgabe, keine Anfrage bei Abbruch`; Rauchtest „US-4.1 Freigabe-Dialog: Abbrechen und Escape“ | ✖ offen |
-| AC3 | T1 (Frontend), T2, T4 | `ProfileReleaseSection.test › zeigt nach der Freigabe Version, Datum und Anmeldename, entfernt die Aktion, fokussiert die Überschrift, keine Erfolgsmeldung, Statusbereich`; `ProfileReleaseHttpSliceTest.firstReleaseReturnsNumberOneAndStatusShowsIt` (201, Nummer 1, Anmeldename als `releasedBy`); Rauchtest „US-4.1 Prüfprofil erstmals freigeben“ (Fokus auf `h2`) | ✖ offen |
-| AC4 | T1 (Frontend), T2, T4 | `ProfileListPage.test › zeigt je Prüfprofil Version oder Nicht freigegeben`; `CheckProfileHttpSliceTest.listShowsCurrentReleaseNumberOrNull`; Rauchtest „US-4.1 Prüfprofil-Liste zeigt Version 1“, „US-4.1 Abschnitt Freigabe und Dialog bei 320 px“ | ✖ offen |
-| AC5 | T1, T2 | `ProfileReleaseServiceTest.releaseFollowsProfileNotName`; `ProfileReleaseHttpSliceTest.renameDoesNotChangeCurrentRelease` | ✖ offen |
-| AC6 | T1, T3 | `ProfileContentTest`/`SchemaContentTest.coverAllDraftFields` und `ContentDigestTest.sameContentGivesSameStableDigest` (Wertobjekt bildet jede Art vollständig ab, Digest stabil, 64 Hexzeichen); `ProfileReleaseRepositoryIT.releaseCopiesDraftCompletelyAndStaysImmutable` (Kopie gleich Entwurf über alle Arten, danach Entwurf ändern und löschen: Version gleich; `CheckProfileRepositoryIT`/E2-Blockaden unverändert grün) | ✖ offen |
-| AC7 | T1, T3 | `ProfileReleaseServiceTest.failureOfFreezeCreatesNothing` (Fake-Port wirft: keine Version); `ProfileReleaseRepositoryIT.releaseCopiesDraftCompletelyAndStaysImmutable` (Rollback über absichtlich verletzte Bedingung in einer späteren Kopieranweisung: keine Zeile bleibt; Beleg der Snapshot-Konsistenz bei gleichzeitiger Änderung, Aufbau entscheidet `@architect`) | ✖ offen |
-| AC8 | T1, T2, T3 | `ProfileReleaseServiceTest.conflictFromStoreIsReportedAsReleaseConflict`; `ProfileReleaseHttpSliceTest.releaseConflictReturns409WithoutRetry`; `ProfileReleaseRepositoryIT.concurrentFirstReleasesLetExactlyOneWin` (zwei Verbindungen: genau eine Version 1, die andere `23505` oder `40001` als Konflikt; neue SQL-Art); Frontend `ProfileReleaseSection.test › RELEASE_CONFLICT hält den Dialog offen und lädt beim Schließen neu`; Rauchtest „US-4.1 Freigabe-Konflikt in zweitem Fenster“ | ✖ offen |
-| AC9 | T1, T2, T1 (Frontend) | `ProfileReleaseServiceTest.secondReleaseOfReleasedProfileIsRefusedWithoutEffect`; `ProfileReleaseHttpSliceTest` (409 `NOTHING_TO_RELEASE`); `ProfileReleaseSection.test › NOTHING_TO_RELEASE verhält sich wie der Konflikt` | ✖ offen |
-| AC10 | T1, T2, T3, T1 (Frontend) | `ProfileReleaseHttpSliceTest.releaseRoutesRequireManagerBeforeAnyEffectsAndCsrf` (siehe S-AUTH); `ProfileReleaseRepositoryIT.releaseReadsAndWritesAreClientScoped` (jede Anweisung einzeln mit fremdem Mandanten und aktueller Kennung wirkungslos); `ProfileDetailPage.test › Prüfer sieht den Abschnitt Freigabe nicht` (Guard bestehend) | ✖ offen |
-| AC12 | T2, T1 (Frontend) | `ProfileReleaseHttpSliceTest.responsesContainOnlyBusinessValues` (exakte Schlüssel, keine Ids, Sonderzeichen-/Umlautpfad); `profileReleases.test.ts › nutzt die exakten Backend-Codes und die reale Fehlerform` | ✖ offen |
-| AC13 | T1 (Frontend), T2 | `ProfileReleaseSection.test › 503 hält den Dialog offen und fokussiert die Hauptaktion`; `ExceptionMapperTest` (bestehend); `ProfileReleaseServiceTest.failureOfFreezeCreatesNothing` | ✖ offen |
-| AC14 | T1, T3 | `MigrationRulesTest` (vollständige Dateiliste V15/V16, nur neue Tabellen, kein `UPDATE`/`ALTER` auf V6 bis V14); `FlywayMigrationsIT` (bestehend, einmal gezielt; keine neue Methode) | ✖ offen |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `ProfileReleaseSection.test › sendet bei Doppelklick genau eine Freigabe-Anfrage`, `› 503 hält den Dialog offen und fokussiert die Hauptaktion`; Rauchtest „US-4.1 Prüfprofil erstmals freigeben“ (genau ein `POST` bei Doppelklick) | ✔ grün |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers release section states and dialog with axe` (nicht freigegeben, freigegeben, Dialog, Konflikt, nicht vorhanden, Serverfehler); Rauchtest „US-4.1 Abschnitt Freigabe und Dialog bei 320 px“ | ✔ grün |
+| S-NICHT-MEHR-VORHANDEN, AC11 | T1, T2, T1 (Frontend) | `ProfileReleaseServiceTest.unknownProfileIsReportedBeforeAnyWrite`; `ProfileReleaseHttpSliceTest` (404 `PROFILE_NOT_FOUND` bei GET und POST, nach Löschen des Prüfprofils); `ProfileReleaseSection.test › 404 im Dialog bleibt offen und lädt beim Schließen neu` | ✔ grün |
+| AC1 | T1 (Frontend), T4 | `ProfileReleaseSection.test › zeigt Status in Worten und die Aktion, ohne Wiederholung der Überschrift`; Rauchtest „US-4.1 Prüfprofil erstmals freigeben“ | ✔ grün |
+| AC2 | T1 (Frontend), T4 | `ProfileReleaseSection.test › Dialog benennt Gegenstand und Version, hat kein Eingabefeld, fokussiert Abbrechen, Escape, Fokusrückgabe, keine Anfrage bei Abbruch`; Rauchtest „US-4.1 Freigabe-Dialog: Abbrechen und Escape“ | ✔ grün |
+| AC3 | T1 (Frontend), T2, T4 | `ProfileReleaseSection.test › zeigt nach der Freigabe Version, Datum und Anmeldename, entfernt die Aktion, fokussiert die Überschrift, keine Erfolgsmeldung, Statusbereich`; `ProfileReleaseHttpSliceTest.firstReleaseReturnsNumberOneAndStatusShowsIt` (201, Nummer 1, Anmeldename als `releasedBy`); Rauchtest „US-4.1 Prüfprofil erstmals freigeben“ (Fokus auf `h2`) | ✔ grün |
+| AC4 | T1 (Frontend), T2, T4 | `ProfileListPage.test › zeigt je Prüfprofil Version oder Nicht freigegeben`; `CheckProfileHttpSliceTest.listShowsCurrentReleaseNumberOrNull`; Rauchtest „US-4.1 Prüfprofil-Liste zeigt Version 1“, „US-4.1 Abschnitt Freigabe und Dialog bei 320 px“ | ✔ grün |
+| AC5 | T1, T2 | `ProfileReleaseServiceTest.releaseFollowsProfileNotName`; `ProfileReleaseHttpSliceTest.renameDoesNotChangeCurrentRelease` | ✔ grün |
+| AC6 | T1, T3 | `ProfileContentTest`/`SchemaContentTest.coverAllDraftFields` und `ContentDigestTest.sameContentGivesSameStableDigest` (Wertobjekt bildet jede Art vollständig ab, Digest stabil, 64 Hexzeichen); `ProfileReleaseRepositoryIT.releaseCopiesDraftCompletelyAndStaysImmutable` (Kopie gleich Entwurf über alle Arten, danach Entwurf ändern und löschen: Version gleich; `CheckProfileRepositoryIT`/E2-Blockaden unverändert grün) | ✔ grün |
+| AC7 | T1, T3 | `ProfileReleaseServiceTest.failureOfFreezeCreatesNothing` (Fake-Port wirft: keine Version); `ProfileReleaseRepositoryIT.releaseCopiesDraftCompletelyAndStaysImmutable` (Rollback über absichtlich verletzte Bedingung in einer späteren Kopieranweisung: keine Zeile bleibt; Beleg der Snapshot-Konsistenz bei gleichzeitiger Änderung, Aufbau entscheidet `@architect`) | ✔ grün |
+| AC8 | T1, T2, T3 | `ProfileReleaseServiceTest.conflictFromStoreIsReportedAsReleaseConflict`; `ProfileReleaseHttpSliceTest.releaseConflictReturns409WithoutRetry`; `ProfileReleaseRepositoryIT.concurrentFirstReleasesLetExactlyOneWin` (zwei Verbindungen: genau eine Version 1, die andere `23505` oder `40001` als Konflikt; neue SQL-Art); Frontend `ProfileReleaseSection.test › RELEASE_CONFLICT hält den Dialog offen und lädt beim Schließen neu`; Rauchtest „US-4.1 Freigabe-Konflikt in zweitem Fenster“ | ✔ grün |
+| AC9 | T1, T2, T1 (Frontend) | `ProfileReleaseServiceTest.secondReleaseOfReleasedProfileIsRefusedWithoutEffect`; `ProfileReleaseHttpSliceTest` (409 `NOTHING_TO_RELEASE`); `ProfileReleaseSection.test › NOTHING_TO_RELEASE verhält sich wie der Konflikt` | ✔ grün |
+| AC10 | T1, T2, T3, T1 (Frontend) | `ProfileReleaseHttpSliceTest.releaseRoutesRequireManagerBeforeAnyEffectsAndCsrf` (siehe S-AUTH); `ProfileReleaseRepositoryIT.releaseReadsAndWritesAreClientScoped` (jede Anweisung einzeln mit fremdem Mandanten und aktueller Kennung wirkungslos); `ProfileDetailPage.test › Prüfer sieht den Abschnitt Freigabe nicht` (Guard bestehend) | ✔ grün |
+| AC12 | T2, T1 (Frontend) | `ProfileReleaseHttpSliceTest.responsesContainOnlyBusinessValues` (exakte Schlüssel, keine Ids, Sonderzeichen-/Umlautpfad); `profileReleases.test.ts › nutzt die exakten Backend-Codes und die reale Fehlerform` | ✔ grün |
+| AC13 | T1 (Frontend), T2 | `ProfileReleaseSection.test › 503 hält den Dialog offen und fokussiert die Hauptaktion`; `ExceptionMapperTest` (bestehend); `ProfileReleaseServiceTest.failureOfFreezeCreatesNothing` | ✔ grün |
+| AC14 | T1, T3 | `MigrationRulesTest` (vollständige Dateiliste V15/V16, nur neue Tabellen, kein `UPDATE`/`ALTER` auf V6 bis V14); `FlywayMigrationsIT` (bestehend, einmal gezielt; keine neue Methode) | ✔ grün |
 
 ## Annahmen und offene Fragen
 
@@ -101,16 +101,23 @@ Ebenen nach `AGENTS.md`; die Testnamen sind Vorschläge, der Entwickler passt si
 |---|---|---|
 | Ready | 2026-12-09 22:14 | Aus Story-Schnitt E4 Teil 1 (Entscheidungen des Auftraggebers 2026-12-09, `versionierung-entwurf.md`) |
 | In Progress (**Beginn**) | 2026-12-09 22:22 | Design: [design-US-4.1.md](design-US-4.1.md); Orchestrator-Entscheidung: Meldung bei RELEASE_CONFLICT neutral (Konflikt kann auch durch Loeschen/Umbenennen entstehen) |
-| Done (**Commit**) | | |
+| Done (**Commit**) | 2026-12-10 07:14 | Backend-Review: kein kritisch/hoch; 2 Handgriffe umgesetzt (RETURNING, Digest-Test), Rest im Backlog unten; Volllauf Rauchtest 187/187 |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | nicht aussagekraeftig: Beginn 2026-12-09 22:22, Pause durch Nutzungslimit (ca. 3 h), Commit 2026-12-10 07:14 |
 | Zeilen der Story-Datei | |
-| Eigene AC | |
+| Eigene AC | 14 |
 | Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| Laufzahlen (Maven, npm, Rauchtest, Gegenproben, Server-Testläufe) | |
+| Agentenübergaben | 10 (B1, B2 mit Fortsetzung, B3, Review, Nachbesserung, Frontend, Rauchtest, Diagnose; Design ein Auftrag) |
+| Im Browser gefundene Mängel | 1 echter (Fokus nach Freigabe auf body statt h2, behoben); 2 Skriptfehler (Klick auf umbrochenen Namenslink; Einsortierung nach Aufraeumen) |
+| Laufzahlen (Maven, npm, Rauchtest, Gegenproben, Server-Testläufe) | Backend Unit 317, IT 3/3, Frontend 652; Server-Laeufe 3 (B3, Ueberschreitung der Vorgabe 2 begruendet: erster Lauf rot); Startup 4/4 einmal; Gegenproben 3 (B2: 2, Nachbesserung: 1), alle an erwarteter Assertion rot; Rauchtest Volllauf 187/187 (zweiter, nach 181/187) |
+
+## Backlog aus dem Review (mittel/niedrig, nicht umgesetzt)
+
+- Kopieranweisungen pruefen die Zeilenzahl nicht gegen die Wertobjekte (inner JOINs koennten Zeilen still ueberspringen): count != size -> Rollback.
+- ProfileReleaseService loest orManager ein zweites Mal auf (Controller macht es schon); Test checksPermissionBeforeProfileLookup belegt eine redundante Absicherung.
+- Redundante EXISTS (... check_profile ...)-Klauseln, doppelte Konfliktabbildung in Lesemethoden, dritte Kopie von Transactions.run*.
+- Rueckstellen der Isolation im inally von unSnapshot ungetestet (Pool setzt vermutlich zurueck); Sperre vor allen Lesezugriffen ohne eigene Gegenprobe (nur durch IT Methode 3 belegt).

@@ -140,6 +140,38 @@ describe('Sandbox registry', () => {
     }
   }, 20000);
 
+  it('covers release states and dialogs in the profile detail sandbox with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'profile-detail')!;
+    const user = userEvent.setup();
+    for (const id of ['release-not-released', 'release-released', 'release-dialog', 'release-conflict', 'release-not-found', 'release-server-error']) {
+      const scenario = entry.scenarios.find((item) => item.id === id)!;
+      const backend = new FakeCategoryBackend(); const profileBackend = new FakeProfileBackend();
+      scenario.setup({ backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined,
+        initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }),
+        openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: ['/my-clients/Demo/profiles/Standard'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { name: 'Freigabe' });
+      if (id === 'release-released') await view.findByText('Aktuell freigegeben: Version 1 (am 10.12.2026, von anna)');
+      if (id !== 'release-released') {
+        const trigger = await view.findByRole('button', { name: 'Prüfprofil freigeben' });
+        if (id !== 'release-not-released') {
+          await user.click(trigger);
+          const dialog = view.getByRole('dialog');
+          if (id === 'release-dialog') expect(dialog).toHaveAttribute('open');
+          else {
+            await user.click(within(dialog).getByRole('button', { name: 'Prüfprofil freigeben' }));
+            await within(dialog).findByRole('alert');
+          }
+        }
+      }
+      expect(await runAxe(view.container), `profile-detail/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  }, 20000);
+
   it('covers profile deletion count, empty, not-found and server-error dialogs with axe', async () => {
     const entry = registry.find(({ id }) => id === 'profile-detail')!;
     const user = userEvent.setup();

@@ -159,6 +159,8 @@ Verbindlich für UI-Texte (Deutsch) und Code-Bezeichner (Englisch). Nicht abweic
 | Fehlende Bewertung | `MissingRating` | Aus Prüfschema × Prüfprofil berechnete, noch nicht erfasste Bewertung (E4: notwendige minus erfasste Bewertungen) |
 | Notwendige Bewertung | `RequiredRating` | Aus Prüfschema × Prüfprofil berechnete Bewertung (Prüfobjekt, Prüfmerkmaltyp, Qualitätsmerkmaltyp), die eine Prüfung verlangt; nur Vorschau (E3), nie gespeichert |
 | Nicht abgedecktes Prüfobjekt | `UncoveredUnit` | Prüfobjekt, für das ein Prüfprofil keine notwendige Bewertung ergibt |
+| Version | `ProfileRelease` (Schema-Stand: `SchemaRelease`) | Unveraenderliche, eingefrorene Kopie von Pruefschema-Stand und Pruefprofil, entsteht durch "Pruefprofil freigeben"; Fachnummer `releaseNumber` je Pruefprofil ab 1. Nicht zu verwechseln mit `version` (Zaehler der optimistischen Sperre) |
+| Entwurf | – | Arbeitsstand der Pflegeseiten (E2/E3), immer vorhanden; aendert sich weiter, ohne vorhandene Versionen zu beruehren |
 | Schema abgleichen (einseitig) | `synchronizeOneWay` | Änderungen eines Quellschemas auf ein Zielschema übertragen |
 | Schema kopieren | `copy` | Neues Prüfschema als Kopie eines bestehenden |
 | Benutzer | `User` | Anmeldekonto (Identity & Access, oopsecurity) |

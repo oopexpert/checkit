@@ -43,13 +43,17 @@ describe('ProfilesPage', () => {
   it('sortiert deutsch, zählt Singular/Plural und zeigt keine IDs', async () => {
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
     vi.mocked(fetchProfiles).mockResolvedValue({ client: { name: 'Ähre & Co' }, profiles: [
-      { name: 'Zebra', version: 1 }, { name: 'Ähre', version: 2 }, { name: 'Apfel', version: 3 },
+      { name: 'Zebra', version: 1, currentReleaseNumber: null }, { name: 'Ähre', version: 2, currentReleaseNumber: 1 }, { name: 'Apfel', version: 3, currentReleaseNumber: 3 },
     ] });
     const { container, unmount } = renderPage();
     expect(await screen.findByText('3 Prüfprofile')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
     expect([...container.querySelectorAll('tbody tr td:first-child')].map((cell) => cell.textContent?.trim())).toEqual(['Ähre', 'Apfel', 'Zebra']);
     expect(screen.getByRole('link', { name: 'Ähre' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/profiles/%C3%84hre');
+    expect(screen.getByRole('cell', { name: 'Version 1' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Version 3' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Nicht freigegeben' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Freigabestand' })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\b(?:id|version)\b/i);
     expect(await runAxe(container)).toEqual([]);
     unmount();

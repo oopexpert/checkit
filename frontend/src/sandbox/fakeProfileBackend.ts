@@ -3,6 +3,7 @@ import type { ProfileSummary } from '../api/profiles';
 import type { QualityElementTypeSummary } from '../api/qualityElementTypes';
 import type { QualityElementMatrix } from '../api/qualityElements';
 import type { RequiredRatings } from '../api/requiredRatings';
+import type { ProfileRelease } from '../api/profileReleases';
 
 export class FakeProfileBackend {
   private profiles: ProfileSummary[] = [];
@@ -20,11 +21,17 @@ export class FakeProfileBackend {
   private requiredRatings: RequiredRatings = { profile: { name: 'Standard' }, total: 0, groups: [], uncoveredUnitsUnderTest: [] };
   private requiredRatingsFailure?: { status: number; code: string };
   private elementFailure?: { status: number; code: string; field?: string; fieldCode?: string };
+  private releases = new Map<string, ProfileRelease>();
+  private releaseFailure?: { status: number; code: string };
+  releaseRequests = 0;
   elementDelayMs = 0;
   requiredRatingsDelayMs = 0;
   delayMs = 0;
 
-  replace(names: string[]): void { this.profiles = names.map((name, version) => ({ name, version })); }
+  replace(names: string[]): void {
+    this.profiles = names.map((name, version) => ({ name, version,
+      currentReleaseNumber: this.releases.get(this.key(name))?.releaseNumber ?? null }));
+  }
   setFailures(failure: { list?: number; create?: number; get?: number; rename?: number; delete?: number }): void { this.failure = { ...failure }; }
   setDuplicateOnCreate(value: boolean): void { this.duplicateOnCreate = value; }
   setDuplicateOnRename(value: boolean): void { this.duplicateOnRename = value; }
@@ -41,6 +48,31 @@ export class FakeProfileBackend {
   replaceRequiredRatings(data: RequiredRatings): void { this.requiredRatings = structuredClone(data); }
   setRequiredRatingsFailure(failure?: { status: number; code: string }): void { this.requiredRatingsFailure = failure; }
   setElementFailure(failure?: { status: number; code: string; field?: string; fieldCode?: string }): void { this.elementFailure = failure; }
+  setReleaseFailure(failure?: { status: number; code: string }): void { this.releaseFailure = failure; }
+  setCurrentRelease(profile: string, value: ProfileRelease): void {
+    const key = this.key(profile);
+    this.releases.set(key, value);
+    this.profiles = this.profiles.map((item) => this.key(item.name) === key
+      ? { ...item, currentReleaseNumber: value.releaseNumber } : item);
+  }
+
+  async currentRelease(_client: string, profile: string): Promise<{ currentRelease: ProfileRelease | null }> {
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    const value = this.releases.get(this.key(profile));
+    return { currentRelease: value ? { ...value } : null };
+  }
+
+  async releaseProfile(_client: string, profile: string): Promise<ProfileRelease> {
+    this.releaseRequests++;
+    if (this.releaseFailure) throw new ApiError(this.releaseFailure.status, this.releaseFailure.code);
+    if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
+    if (this.releases.has(this.key(profile))) throw new ApiError(409, 'NOTHING_TO_RELEASE');
+    const created = { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' };
+    this.releases.set(this.key(profile), created);
+    this.profiles = this.profiles.map((item) => this.key(item.name) === this.key(profile)
+      ? { ...item, currentReleaseNumber: created.releaseNumber } : item);
+    return { ...created };
+  }
 
   async list(client: string) {
     await this.wait();
@@ -61,7 +93,7 @@ export class FakeProfileBackend {
     if (this.duplicateOnCreate || this.profiles.some((item) => key(item.name) === key(name))) {
       throw new ApiError(409, 'PROFILE_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
     }
-    const result = { name, version: 0 };
+    const result = { name, version: 0, currentReleaseNumber: null };
     this.profiles = [...this.profiles, result];
     return result;
   }
@@ -71,7 +103,7 @@ export class FakeProfileBackend {
     if (this.failure?.get) throw this.error(this.failure.get, 'PROFILE_NOT_FOUND');
     const found = this.profiles.find((item) => this.key(item.name) === this.key(profile));
     if (!found) throw new ApiError(404, 'PROFILE_NOT_FOUND');
-    return { ...found };
+    return { name: found.name, version: found.version };
   }
 
   async rename(_client: string, profile: string, input: string, version: number): Promise<ProfileSummary> {
@@ -95,9 +127,14 @@ export class FakeProfileBackend {
     if (this.duplicateOnRename || this.profiles.some((item) => item !== latest && this.key(item.name) === this.key(name))) {
       throw new ApiError(409, 'PROFILE_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN' }], 'sandbox-request');
     }
-    const updated = { name, version: latest.version + (latest.name === name ? 0 : 1) };
+    const updated = { name, version: latest.version + (latest.name === name ? 0 : 1), currentReleaseNumber: latest.currentReleaseNumber ?? null };
+    const release = this.releases.get(this.key(profile));
+    if (release) {
+      this.releases.delete(this.key(profile));
+      this.releases.set(this.key(name), release);
+    }
     this.profiles[index] = updated;
-    return { ...updated };
+    return { name: updated.name, version: updated.version };
   }
 
   async delete(_client: string, profile: string): Promise<void> {

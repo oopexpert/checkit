@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
+import de.oopexpert.checkit.ProfileReleaseRepositoryPort;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
 import de.oopexpert.checkit.domain.CheckProfile;
 import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
@@ -60,9 +61,9 @@ class CheckProfileServiceTest {
                 profile(3, "apfel"), profile(4, "Apfel"))));
         var result = service().list(FIRST);
         assertEquals(List.of("Ähre", "apfel", "Apfel", "Zebra"), result.stream()
-                .map(CheckProfileService.CheckProfileView::name).toList());
-        assertEquals(List.of(0L, 0L, 0L, 0L), result.stream().map(CheckProfileService.CheckProfileView::version).toList());
-        assertEquals(List.of("name", "version"), java.util.Arrays.stream(
+                .map(CheckProfileService.ProfileListView::name).toList());
+        assertEquals(List.of(0L, 0L, 0L, 0L), result.stream().map(CheckProfileService.ProfileListView::version).toList());
+        assertEquals(List.of("name", "version", "currentReleaseNumber"), java.util.Arrays.stream(
                 result.getFirst().getClass().getRecordComponents()).map(java.lang.reflect.RecordComponent::getName).toList());
     }
 
@@ -133,8 +134,9 @@ class CheckProfileServiceTest {
         CheckProfileService service = service();
         assertEquals("Renamed", service.rename(FIRST, "Standard", "Renamed", 0).name());
         assertEquals(List.of("findByNameKey:1:standard", "findByNameKey:1:renamed", "rename:1:1:manager:0"), calls);
-        assertEquals(List.of("Renamed"), service.list(FIRST).stream().map(CheckProfileService.CheckProfileView::name).toList());
-        assertEquals(List.of("findByNameKey:1:standard", "findByNameKey:1:renamed", "rename:1:1:manager:0", "findAllByClient:1"), calls);
+        assertEquals(List.of("Renamed"), service.list(FIRST).stream().map(CheckProfileService.ProfileListView::name).toList());
+        assertEquals(List.of("findByNameKey:1:standard", "findByNameKey:1:renamed", "rename:1:1:manager:0",
+                "findAllByClient:1"), calls);
     }
 
     @Test void deletionCallsCascadeExactlyOnceAndNotFoundDoesNotDelete() {
@@ -175,7 +177,9 @@ class CheckProfileServiceTest {
         AuthenticationPort authentication = new AuthenticationPort() {
             @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); }
         };
-        return new CheckProfileService(repository, authentication);
+        return new CheckProfileService(repository, authentication, new ProfileReleaseRepositoryPort() {
+            @Override public Map<Long, Integer> findCurrentNumbers(long clientId) { return Map.of(); }
+        });
     }
 
     private CheckProfileRepositoryPort repository() {

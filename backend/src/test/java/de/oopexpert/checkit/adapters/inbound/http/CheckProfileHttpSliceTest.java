@@ -35,6 +35,7 @@ class CheckProfileHttpSliceTest {
         base = "/api/clients/Klinik%20%26%20Nord/profiles";
         app.checkProfileRepository().reset();
         app.checkProfileRepository().resetCalls();
+        app.profileReleaseRepository().reset();
         app.fakeClientAccess().reset();
         app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
         app.clientAssignment().setUsernames(List.of("manager", "inspector", "security_admin"));
@@ -115,7 +116,8 @@ class CheckProfileHttpSliceTest {
                 list.path("profiles").get(0).path("name").asText(), list.path("profiles").get(1).path("name").asText(),
                 list.path("profiles").get(2).path("name").asText(), list.path("profiles").get(3).path("name").asText()));
         for (JsonNode profile : list.path("profiles")) {
-            assertEquals(Set.of("name", "version"), fieldNames(profile));
+            assertEquals(Set.of("name", "version", "currentReleaseNumber"), fieldNames(profile));
+            assertTrue(profile.path("currentReleaseNumber").isNull());
         }
         assertEquals(200, manager.get(base + "/%C3%84hre").statusCode());
         assertFalse(manager.get(base + "/%C3%84hre").body().contains("\"id\""));
@@ -123,6 +125,20 @@ class CheckProfileHttpSliceTest {
         assertEquals(Set.of("name", "version", "client"), fieldNames(detail));
         assertEquals("Klinik & Nord", detail.path("client").path("name").asText());
         assertProblem(manager.get(base + "/Missing"), 404, "PROFILE_NOT_FOUND");
+    }
+
+    @Test void listShowsCurrentReleaseNumberOrNull() {
+        var standard = app.checkProfileRepository().create(1, "Standard", "manager");
+        app.checkProfileRepository().create(1, "Entwurf", "manager");
+        app.profileReleaseRepository().setCurrent(1, standard.id(),
+                new de.oopexpert.checkit.domain.ProfileRelease(3, java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+
+        JsonNode list = json(login("manager").get(base).body());
+        JsonNode released = list.path("profiles").get(1);
+        JsonNode draft = list.path("profiles").get(0);
+        assertEquals("Standard", released.path("name").asText());
+        assertEquals(3, released.path("currentReleaseNumber").asInt());
+        assertTrue(draft.path("currentReleaseNumber").isNull());
     }
 
     @Test void findsAndRenamesWithAuthorizationValidationVersionAndNotFoundContracts() {

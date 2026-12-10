@@ -97,14 +97,15 @@ export function Profiles({ deps }: { deps: ProfilesDeps }) {
       {profiles && profiles.length > 0 && <>
         <p className="clients-count" aria-live="polite">{t(profiles.length === 1 ? 'profiles.count_one' : 'profiles.count_other', { count: profiles.length })}</p>
         <div className="users-table-scroll" role="region" aria-label={t('profiles.tableRegion')} tabIndex={0}>
-          <table className="users-table categories-table"><thead><tr><th scope="col">{t('profiles.name')}</th><th scope="col"><span className="visually-hidden">{t('profiles.rename.actions')}</span></th></tr></thead><tbody>
-            {profiles.map(({ name }) => {
+          <table className="users-table categories-table"><thead><tr><th scope="col">{t('profiles.name')}</th><th scope="col">{t('profiles.releaseListHeading')}</th><th scope="col"><span className="visually-hidden">{t('profiles.rename.actions')}</span></th></tr></thead><tbody>
+            {profiles.map(({ name, currentReleaseNumber }) => {
               const isNew = name === marker;
               const markerText = markerKind === 'renamed' ? t('profiles.rename.renamed') : t('profiles.newlyCreated');
               const renamePath = `${listPath}/${encodeURIComponent(name)}/rename`;
               const detailPath = `${listPath}/${encodeURIComponent(name)}`;
               return <tr key={name}><td ref={isNew ? markerCell : undefined} className="clients-name" tabIndex={isNew ? -1 : undefined}
                 aria-label={isNew ? `${name} ${markerText}` : undefined}><Link to={detailPath}>{name}</Link>{isNew && <span className="users-new"> {markerText}</span>}</td>
+                <td>{currentReleaseNumber == null ? t('profiles.notReleased') : t('profiles.releaseVersion', { number: currentReleaseNumber })}</td>
                 <td><Link to={renamePath} aria-label={t('profiles.rename.accessName', { name })}>{t('profiles.rename.action')}</Link></td></tr>;
             })}
           </tbody></table>

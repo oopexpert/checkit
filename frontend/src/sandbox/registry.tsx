@@ -108,6 +108,21 @@ export const profileDetailScenarios = [
   scenario('many', '200 Einträge', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(Array.from({ length: 200 }, (_, index) => `Merkmaltyp ${index + 1}`)); }),
   scenario('duplicate', 'Duplikat', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.setDuplicateQualityType(true); }),
   scenario('profile-not-found', 'Prüfprofil nicht gefunden', ({ profileBackend }) => { profileBackend?.replace([]); }),
+  scenario('release-not-released', 'Nicht freigegeben', ({ profileBackend }) => profileBackend?.replace(['Standard'])),
+  scenario('release-released', 'Freigegeben', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']);
+    profileBackend?.setCurrentRelease('Standard', { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+  }),
+  scenario('release-dialog', 'Freigabedialog', ({ profileBackend }) => profileBackend?.replace(['Standard'])),
+  scenario('release-conflict', 'Freigabekonflikt', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']); profileBackend?.setReleaseFailure({ status: 409, code: 'RELEASE_CONFLICT' });
+  }),
+  scenario('release-not-found', 'Prüfprofil beim Freigeben nicht gefunden', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']); profileBackend?.setReleaseFailure({ status: 404, code: 'PROFILE_NOT_FOUND' });
+  }),
+  scenario('release-server-error', '503 beim Freigeben', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']); profileBackend?.setReleaseFailure({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+  }),
   scenario('server-error', '503', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.setQualityFailures({ list: 503 }); }),
   scenario('slow', 'Wartezustand', ({ profileBackend }) => { profileBackend?.replace(['Standard']); if (profileBackend) profileBackend.delayMs = 1200; }),
   scenario('forbidden', 'Prüfer', ({ profileBackend }) => profileBackend?.replace(['Standard'])),
@@ -344,7 +359,9 @@ export const registry: SandboxEntry[] = [
     const backend = control.profileBackend ?? fallbackProfileBackend;
     const membership = s.id === 'forbidden' ? 'forbidden' : 'manager';
     const deps: ProfileDetailDeps = { client: control.client, canonicalClient: control.client, membership, profile: 'Standard',
-      loadProfile: (client, profile) => backend.get(client, profile),
+       loadProfile: (client, profile) => backend.get(client, profile),
+       loadRelease: (client, profile) => backend.currentRelease(client, profile),
+       releaseProfile: (client, profile) => backend.releaseProfile(client, profile),
       load: (client, profile) => backend.listQualityTypes(client, s.id === 'profile-not-found' ? 'missing' : profile),
       loadMatrix: (client, profile) => backend.listQualityElements(client, s.id === 'profile-not-found' ? 'missing' : profile),
       loadRequiredRatings: (client, profile) => backend.listRequiredRatings(client, s.id === 'required-ratings-profile-not-found' ? 'missing' : profile),

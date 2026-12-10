@@ -105,6 +105,7 @@ const clientDeleteRequests = []
 const profileDeleteRequests = []
   const profileCreateRequests = []
   const profileRenameRequests = []
+const profileReleaseRequests = []
 const qualityElementTypeCreateRequests = []
 const qualityElementTypeRenameRequests = []
 const qualityElementCreateRequests = []
@@ -243,6 +244,10 @@ async function connectToPage() {
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
         && /^\/api\/clients\/[^/]+\/profiles\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
         profileRenameRequests.push(new URL(data.params.request.url).pathname)
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
+        && /^\/api\/clients\/[^/]+\/profiles\/[^/]+\/releases$/.test(new URL(data.params.request.url).pathname)) {
+        profileReleaseRequests.push(new URL(data.params.request.url).pathname)
       }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
         && /\/profiles\/[^/]+\/quality-element-types$/.test(new URL(data.params.request.url).pathname)) {
@@ -3209,7 +3214,7 @@ try {
     const profileLink = `[...document.querySelectorAll('tbody a')].find((link) => link.textContent.trim() === ${JSON.stringify(detailProfileName)})`
     await waitExpression(`!!${profileLink}`, 'Namenslink zum Prüfprofil')
     const detailHref = await evaluate(`${profileLink}?.getAttribute('href')`)
-    await click(profileLink, 'Prüfprofildetail über Namenslink öffnen')
+    await clickFirstLine(profileLink, 'Prüfprofildetail über Namenslink öffnen')
     await waitExpression(`location.pathname === ${JSON.stringify(`${listPath}/${encodeURIComponent(detailProfileName)}`)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(`Prüfprofil ‚${detailProfileName}‘`)} && document.activeElement === document.querySelector('h1') && !![...document.querySelectorAll('a')].find((link) => link.textContent.trim() === 'Umbenennen')`, 'Detailüberschrift, konkrete Umbenennen-Aktion und Fokus')
     return 'Namenslink, URL-kodierte Adresse, Detail-h1 und h1-Fokus geprüft'
   })
@@ -4237,6 +4242,7 @@ try {
     await waitExpression(`!document.querySelector('dialog[open]')`,'Mandantenlöschdialog geschlossen')
     return '1 Prüfprofil blockiert; Abbrechen schließt den Dialog'
   })
+  await runProfileReleaseStep()
   await step('Aufräumen und Mandant löschen', async () => {
     await logout('Administrator vor anna-Aufräumen abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für anna zum Aufräumen')
@@ -4432,6 +4438,167 @@ try {
     loggedIn = true
     return actualAddress
   })
+  // Vor dem Demo-Aufräumen ausführen, solange die Seed-Managerin anna noch vorhanden ist.
+  // Der eigene Mandant bleibt als Versionstest bestehen; Zuordnung wird nach den Assertions entfernt.
+  async function runProfileReleaseStep() {
+  await step('US-4.1 Prüfprofil erstmals freigeben', async () => {
+    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const clientName = `Freigabe ${suffix}`
+    const profileName = `Versionstest ${suffix}`
+    const conflictProfileName = `Konflikttest ${suffix}`
+    const clientPath = `/my-clients/${encodeURIComponent(clientName)}`
+    const listPath = `${clientPath}/profiles`
+    const detailPath = (name) => `${listPath}/${encodeURIComponent(name)}`
+
+    await logout('anna vor US-4.1-Mandant abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administrator für US-4.1 anmelden')
+    loggedIn = false
+    await fill('#username', 'security_admin')
+    await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Administrator für US-4.1 anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für US-4.1 angemeldet')
+    loggedIn = true
+    const setup = await evaluate(`(async () => {
+      const session = await fetch('/api/auth/session', {cache:'no-store'}).then((response) => response.json())
+      const headers = {'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      const client = await fetch('/api/clients', {method:'POST',headers,body:JSON.stringify({name:${JSON.stringify(clientName)}}),cache:'no-store'})
+      if (client.status !== 201) return {where:'client',status:client.status}
+      const assignment = await fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(clientName)})+'/managers', {method:'POST',headers,body:JSON.stringify({username:'anna'}),cache:'no-store'})
+      return {where:'manager assignment',status:assignment.status}
+    })()`)
+    await require(setup.status === 201, `Eigener US-4.1-Mandant konnte nicht vorbereitet werden: ${setup.where} ${setup.status}`)
+
+    await logout('Administrator vor US-4.1 abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'anna für US-4.1 anmelden')
+    loggedIn = false
+    await fill('#username', 'anna')
+    await fill('#password', onlyPrefix ? seed.anna.password : deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Als anna für US-4.1 anmelden')
+    await waitExpression(`location.pathname !== '/login' && document.querySelector('.app-account')?.innerText.includes('anna')`, 'anna für US-4.1 angemeldet')
+    loggedIn = true
+
+    await navigateDirect(`${baseUrl}${listPath}/new`)
+    await waitExpression(`location.pathname === ${JSON.stringify(`${listPath}/new`)} && !!document.querySelector('#profile-name')`, 'Eigenes Prüfprofilformular für US-4.1')
+    await fill('#profile-name', profileName)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.1-Prüfprofil anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(listPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(profileName)}))`, 'Eigenes Prüfprofil in der Liste')
+    await navigateDirect(`${baseUrl}${detailPath(profileName)}`)
+    const heading = `document.querySelector('.profile-release h2')`
+    const trigger = ` [...document.querySelectorAll('.profile-release button')].find((button) => button.textContent.trim() === 'Prüfprofil freigeben')`
+    await waitExpression(`location.pathname === ${JSON.stringify(detailPath(profileName))} && ${heading}?.textContent.trim() === 'Freigabe' && !!${trigger}`, 'Freigabeabschnitt und konkrete Aktion')
+    await waitExpression(`document.querySelector('.profile-release [role=status]')?.textContent.trim() === 'Noch nicht freigegeben'`, 'Status vor der Freigabe')
+    await require(await evaluate(`${trigger}.disabled === false`), 'Freigabeaktion ist vor der Freigabe deaktiviert')
+
+    const beforeCancel = profileReleaseRequests.length
+    await click(trigger, 'US-4.1-Freigabedialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open] h2')?.textContent.trim() === ${JSON.stringify(`Prüfprofil „${profileName}“ freigeben?`)} && document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Freigabedialog mit sicherem Anfangsfokus')
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]') && document.activeElement === ${trigger}`, 'Escape schließt Dialog und stellt Fokus auf Auslöser wieder her')
+    await require(profileReleaseRequests.length === beforeCancel, 'Abbruch mit Escape darf keine Freigabe-Anfrage senden')
+    const beforeRelease = profileReleaseRequests.length
+    await click(trigger, 'US-4.1-Freigabedialog erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Freigabedialog erneut mit sicherem Fokus')
+    await send('Network.emulateNetworkConditions', {offline:false,latency:700,downloadThroughput:500000,uploadThroughput:500000,connectionType:'wifi'})
+    try {
+      await doubleClick(` [...document.querySelectorAll('dialog[open] button')].find((button) => button.textContent.trim() === 'Prüfprofil freigeben')`, 'US-4.1-Freigabe bestätigen (Doppelklick)')
+    } finally {
+      await send('Network.emulateNetworkConditions', {offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1,connectionType:'wifi'}).catch(() => undefined)
+    }
+    await waitExpression(`!document.querySelector('dialog[open]') && document.querySelector('.profile-release [role=status]')?.textContent.includes('Aktuell freigegeben: Version 1')`, 'Freigabe zeigt Version 1 und Dialog ist geschlossen')
+    await until(() => evaluate(`document.activeElement === ${heading}`), 'Fokus nach Freigabe auf Überschrift').catch(async () => {
+      throw new Error(`Fokus nach Freigabe nicht auf Überschrift: ${await focusDescription()}`)
+    })
+    await require(profileReleaseRequests.length === beforeRelease + 1, `Doppelklick muss genau einen Freigabe-POST ergeben, erhielt ${profileReleaseRequests.length - beforeRelease}`)
+    await require(await evaluate(`!document.querySelector('.profile-release > button')`), 'Freigabeaktion wird nach Freigabe weiterhin angeboten')
+    const status = await evaluate(`document.querySelector('.profile-release [role=status]')?.textContent.trim()`)
+    await require(status && /Aktuell freigegeben: Version 1 \(am \d{2}\.\d{2}\.\d{4}, von anna\)/.test(status), `Unerwarteter Freigabestatus: ${status}`)
+
+    await navigateDirect(`${baseUrl}${listPath}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(listPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(profileName)}) && row.textContent.includes('Version 1'))`, 'Prüfprofilliste zeigt Version 1')
+
+    await send('Emulation.setDeviceMetricsOverride', {width:320,height:900,deviceScaleFactor:1,mobile:false})
+    try {
+      await navigateDirect(`${baseUrl}${detailPath(profileName)}`)
+      await waitExpression(`location.pathname === ${JSON.stringify(detailPath(profileName))} && ${heading}?.textContent.trim() === 'Freigabe' && document.documentElement.clientWidth <= 320`, 'Freigabeabschnitt bei 320 px')
+      const detailWidths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(detailWidths.scroll <= detailWidths.client, `Freigabeabschnitt hat bei 320 px horizontalen Seitenscroll: ${JSON.stringify(detailWidths)}`)
+      await navigateDirect(`${baseUrl}${listPath}`)
+      await waitExpression(`location.pathname === ${JSON.stringify(listPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(profileName)}) && row.textContent.includes('Version 1'))`, 'Prüfprofilliste mit Version bei 320 px')
+      const listWidths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(listWidths.scroll <= listWidths.client, `Prüfprofilliste hat bei 320 px horizontalen Seitenscroll: ${JSON.stringify(listWidths)}`)
+    } finally {
+      await restoreWindowViewport()
+    }
+
+    await navigateDirect(`${baseUrl}${listPath}/new`)
+    await waitExpression(`location.pathname === ${JSON.stringify(`${listPath}/new`)} && !!document.querySelector('#profile-name')`, 'Zweites Prüfprofil für Konfliktpfad')
+    await fill('#profile-name', conflictProfileName)
+    await click(`document.querySelector('button[type=submit]')`, 'Konflikt-Prüfprofil anlegen')
+    await waitExpression(`location.pathname === ${JSON.stringify(listPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(conflictProfileName)}))`, 'Konflikt-Prüfprofil in der Liste')
+    await navigateDirect(`${baseUrl}${detailPath(conflictProfileName)}`)
+    const conflictTrigger = ` [...document.querySelectorAll('.profile-release button')].find((button) => button.textContent.trim() === 'Prüfprofil freigeben')`
+    await waitExpression(`location.pathname === ${JSON.stringify(detailPath(conflictProfileName))} && !!${conflictTrigger} && document.querySelector('.profile-release [role=status]')?.textContent.trim() === 'Noch nicht freigegeben'`, 'Konfliktprofil ist noch nicht freigegeben')
+    await click(conflictTrigger, 'Konfliktdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Konfliktdialog mit sicherem Fokus')
+    await evaluate(`(() => {
+      window.__smokeReleaseResponses = []
+      window.__smokeOriginalFetch = window.fetch
+      window.fetch = async (...args) => {
+        const response = await window.__smokeOriginalFetch(...args)
+        const request = args[0] instanceof Request ? args[0] : null
+        const url = new URL(request?.url ?? args[0], location.href)
+        const method = (args[1]?.method ?? request?.method ?? 'GET').toUpperCase()
+        if (method === 'POST' && /\\/profiles\\/[^/]+\\/releases$/.test(url.pathname)) {
+          const body = await response.clone().json().catch(() => ({}))
+          window.__smokeReleaseResponses.push({status:response.status,code:body.code})
+        }
+        return response
+      }
+    })()`)
+    const competitor = await evaluate(`(async () => {
+      const session = await fetch('/api/auth/session', {cache:'no-store'}).then((response) => response.json())
+      const path = '/api/clients/' + encodeURIComponent(${JSON.stringify(clientName)}) + '/profiles/' + encodeURIComponent(${JSON.stringify(conflictProfileName)}) + '/releases'
+      const response = await fetch(path, {method:'POST',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'})
+      return {status:response.status,body:await response.json().catch(() => ({}))}
+    })()`)
+    await require(competitor.status === 201 && competitor.body.releaseNumber === 1, `Konkurrierende Erstfreigabe fehlgeschlagen: ${competitor.status} ${competitor.body.code ?? ''}`)
+    const beforeConflict = profileReleaseRequests.length
+    await click(` [...document.querySelectorAll('dialog[open] button')].find((button) => button.textContent.trim() === 'Prüfprofil freigeben')`, 'Veralteten Freigabedialog bestätigen')
+    await waitExpression(`!!document.querySelector('dialog[open]') && !!document.querySelector('dialog[open] [role=alert]')`, 'Konfliktmeldung im geöffneten Freigabedialog')
+    const conflictMessage = await evaluate(`document.querySelector('dialog[open] [role=alert]')?.textContent.trim()`)
+    await require(conflictMessage === 'Das Prüfprofil wurde zwischenzeitlich geändert. Schließen Sie den Dialog, um den aktuellen Stand zu sehen.', `Unerwartete Konfliktmeldung: ${conflictMessage}`)
+    await require(await evaluate(`document.activeElement?.textContent.trim() === 'Prüfprofil freigeben'`), 'Fokus nach Freigabekonflikt liegt nicht auf der Hauptaktion')
+    await require(profileReleaseRequests.length === beforeConflict + 1, `Veraltete Bestätigung muss genau einen Konflikt-POST ergeben, erhielt ${profileReleaseRequests.length - beforeConflict}`)
+    const releaseResponses = await evaluate(`window.__smokeReleaseResponses`)
+    await require(releaseResponses.length === 2 && releaseResponses[0].status === 201
+      && releaseResponses[1].status === 409 && ['RELEASE_CONFLICT','NOTHING_TO_RELEASE'].includes(releaseResponses[1].code),
+    `Erwartet 201 und danach RELEASE_CONFLICT/NOTHING_TO_RELEASE, erhielt ${JSON.stringify(releaseResponses)}`)
+    await evaluate(`(() => { window.fetch=window.__smokeOriginalFetch; delete window.__smokeOriginalFetch; delete window.__smokeReleaseResponses })()`)
+    await clickText('dialog[open] button', 'Abbrechen', 'Konfliktdialog schließen')
+    await waitExpression(`!document.querySelector('dialog[open]') && document.querySelector('.profile-release [role=status]')?.textContent.includes('Aktuell freigegeben: Version 1')`, 'Schließen lädt den aktuellen Stand Version 1')
+    await require(await evaluate(`document.querySelector('.profile-release [role=status]')?.textContent.includes('von anna')`), 'Neugeladene Version nennt anna als Freigebende')
+
+    await navigateDirect(`${baseUrl}${detailPath(conflictProfileName)}`)
+    await waitExpression(`location.pathname === ${JSON.stringify(detailPath(conflictProfileName))} && ${heading}?.textContent.trim() === 'Freigabe'`, 'Abschnittszustand am Ende von US-4.1')
+    await logout('anna nach US-4.1 abmelden')
+    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administrator nach US-4.1 anmelden')
+    loggedIn = false
+    await fill('#username', 'security_admin')
+    await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'Administrator nach US-4.1 anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator nach US-4.1 angemeldet')
+    loggedIn = true
+    const cleanupAssignment = await evaluate(`(async () => {
+      const session = await fetch('/api/auth/session', {cache:'no-store'}).then((response) => response.json())
+      const assignment = await fetch(${JSON.stringify(`/api/clients/${encodeURIComponent(clientName)}/managers/anna`)}, {method:'DELETE',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'})
+      return assignment.status
+    })()`)
+    await require(cleanupAssignment === 204, `US-4.1-Managerzuordnung nicht entfernt: ${cleanupAssignment}`)
+    await navigateDirect(`${baseUrl}/users`)
+    await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste als Folgezustand')
+    return `Eigenständiger Versionstest-Mandant ${suffix} bleibt ohne Manager bestehen; Version 1, Doppelklick, Konflikt und Neuladen geprüft; security_admin auf /users`
+  })
+  }
 } catch (error) {
   if (error instanceof BrowserDeadError) {
     console.error(`ABBRUCH: ${error.message}; die restlichen Schritte wurden nicht ausgefuehrt (Lauf zaehlt als fehlgeschlagen).`)

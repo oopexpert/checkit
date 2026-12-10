@@ -139,4 +139,13 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.requiredRatings.uncovered.explanation).toBe('Für diese Prüfobjekte verlangt das Prüfprofil keine Bewertung.');
     expect(de.requiredRatings.uncovered.allCovered).toBe('Alle Prüfobjekte sind abgedeckt.');
   });
+
+  it('enthält die verbindlichen Texte zur Erstfreigabe', () => {
+    expect(de.releases.heading).toBe('Freigabe');
+    expect(de.releases.notReleased).toBe('Noch nicht freigegeben');
+    expect(de.releases.action).toBe('Prüfprofil freigeben');
+    expect(de.releases.conflict).toBe('Das Prüfprofil wurde zwischenzeitlich geändert. Schließen Sie den Dialog, um den aktuellen Stand zu sehen.');
+    expect(de.profiles.releaseVersion).toBe('Version {{number}}');
+    expect(de.profiles.notReleased).toBe('Nicht freigegeben');
+  });
 });

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from '../../api/client';
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
@@ -12,6 +12,10 @@ import { Profiles } from './ProfilesPage';
 
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
 vi.mock('../../api/profiles', () => ({ fetchProfile: vi.fn(), deleteProfile: vi.fn() }));
+vi.mock('../../api/profileReleases', () => ({
+  fetchCurrentProfileRelease: vi.fn().mockResolvedValue({ currentRelease: null }),
+  releaseProfile: vi.fn(),
+}));
 vi.mock('../../api/qualityElementTypes', () => ({ fetchQualityElementTypes: vi.fn(), createQualityElementType: vi.fn(), deleteQualityElementType: vi.fn(), fetchQualityElementType: vi.fn(), renameQualityElementType: vi.fn() }));
 vi.mock('../../api/qualityElements', () => ({ fetchQualityElements: vi.fn(), createQualityElement: vi.fn(), deleteQualityElement: vi.fn() }));
 vi.mock('../../api/requiredRatings', () => ({ fetchRequiredRatings: vi.fn() }));
@@ -32,6 +36,11 @@ function renderPage(path = '/my-clients/%C3%84hre%20%26%20Co/profiles/Standard')
 }
 
 afterEach(() => { vi.resetAllMocks(); resetApiClientForTests(); });
+beforeEach(async () => {
+  const releases = await import('../../api/profileReleases');
+  vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: null });
+  vi.mocked(releases.releaseProfile).mockResolvedValue({ releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+});
 
 function dialogMocks() {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
@@ -49,6 +58,7 @@ describe('ProfileDetailPage', () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByRole('link', { name: 'Umbenennen' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/profiles/Standard%20%26%20K%C3%BCche/rename');
     expect(screen.getByRole('link', { name: 'Zurück zu den Prüfprofilen' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/profiles');
+    expect(screen.getByRole('heading', { level: 2, name: 'Freigabe' })).toBeInTheDocument();
     const typesTab = screen.getByRole('tab', { name: 'Qualitätsmerkmaltypen (0)' });
     expect(screen.getByRole('tabpanel', { name: 'Qualitätsmerkmaltypen (0)' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Qualitätsmerkmaltypen/ })).not.toBeInTheDocument();
@@ -289,6 +299,7 @@ describe('ProfileDetailPage', () => {
       remove: async () => undefined, loadProfile: fetchProfile as ProfileDetailDeps['loadProfile'],
       loadMatrix: fetchQualityElements as ProfileDetailDeps['loadMatrix'], loadRequiredRatings: fetchRequiredRatings as ProfileDetailDeps['loadRequiredRatings'],
       deleteProfile: deleteProfile as ProfileDetailDeps['deleteProfile'], onDeleted: vi.fn(), onDeleteGone: reload,
+      loadRelease: async () => ({ currentRelease: null }), releaseProfile: async () => ({ releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' }),
       setElement: async () => undefined, removeElement: async () => undefined, onGone: vi.fn() };
     const router = createMemoryRouter([{ path: '*', element: <ProfileDetail deps={deps} /> }], { initialEntries: ['/my-clients/Ähre%20%26%20Co/profiles/Standard'] });
     renderWithI18n(<RouterProvider router={router} />);

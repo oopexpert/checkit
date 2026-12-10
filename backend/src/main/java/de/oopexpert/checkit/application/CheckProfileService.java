@@ -2,6 +2,7 @@ package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
+import de.oopexpert.checkit.ProfileReleaseRepositoryPort;
 import de.oopexpert.checkit.domain.CheckProfile;
 import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckProfileName;
@@ -10,22 +11,28 @@ import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Injectable
 public class CheckProfileService {
     private final CheckProfileRepositoryPort profiles;
     private final AuthenticationPort authentication;
+    private final ProfileReleaseRepositoryPort releases;
 
-    public CheckProfileService(CheckProfileRepositoryPort profiles, AuthenticationPort authentication) {
+    public CheckProfileService(CheckProfileRepositoryPort profiles, AuthenticationPort authentication,
+            ProfileReleaseRepositoryPort releases) {
         this.profiles = profiles;
         this.authentication = authentication;
+        this.releases = releases;
     }
 
-    public List<CheckProfileView> list(ClientRef client) {
-        return profiles.findAllByClient(client.id()).stream()
+    public List<ProfileListView> list(ClientRef client) {
+        List<CheckProfile> found = profiles.findAllByClient(client.id());
+        Map<Long, Integer> currentNumbers = releases.findCurrentNumbers(client.id());
+        return found.stream()
                 .sorted(GermanOrder.comparator(profile -> profile.name().value()))
-                .map(CheckProfileService::view)
+                .map(profile -> new ProfileListView(profile.name().value(), profile.version(), currentNumbers.get(profile.id())))
                 .toList();
     }
 
@@ -66,5 +73,6 @@ public class CheckProfileService {
     }
 
     public record CheckProfileView(String name, long version) { }
+    public record ProfileListView(String name, long version, Integer currentReleaseNumber) { }
     public record CheckProfileDetailView(String name, long version, String clientName) { }
 }

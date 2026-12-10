@@ -404,6 +404,9 @@
     "emptyHint": "Legen Sie das erste Prüfprofil über „Prüfprofil anlegen“ an.",
     "count_one": "{{count}} Prüfprofil",
     "count_other": "{{count}} Prüfprofile",
+    "releaseListHeading": "Freigabestand",
+    "releaseVersion": "Version {{number}}",
+    "notReleased": "Nicht freigegeben",
     "newlyCreated": "Neu angelegt",
     "rename": {
       "action": "Umbenennen",
@@ -450,6 +453,19 @@
       "nameReserved": "Dieser Name ist reserviert. Bitte wählen Sie einen anderen Namen.",
       "generic": "Die Eingabe ist ungültig. Prüfen Sie die Angaben und versuchen Sie es erneut."
     }
+  },
+  "releases": {
+    "heading": "Freigabe",
+    "loading": "Freigabestand wird geladen…",
+    "notReleased": "Noch nicht freigegeben",
+    "current": "Aktuell freigegeben: Version {{number}} (am {{date}}, von {{name}})",
+    "action": "Prüfprofil freigeben",
+    "pending": "Prüfprofil wird freigegeben…",
+    "dialogTitle": "Prüfprofil „{{name}}“ freigeben?",
+    "dialogDescription": "Der aktuelle Stand des Prüfschemas und dieses Prüfprofils wird als Version 1 festgehalten. Neue Prüfungen entstehen auf dieser Version, bestehende Prüfungen bleiben auf ihrer Version. Eine Version lässt sich nicht zurücknehmen; Korrekturen erfolgen über eine neue Version.",
+    "cancel": "Abbrechen",
+    "conflict": "Das Prüfprofil wurde zwischenzeitlich geändert. Schließen Sie den Dialog, um den aktuellen Stand zu sehen.",
+    "notFound": "Dieses Prüfprofil existiert nicht mehr."
   },
   "qualityElementTypes": {
     "headingLabel": "Qualitätsmerkmaltypen",

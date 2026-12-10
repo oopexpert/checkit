@@ -30,3 +30,8 @@ Entscheidungen des Orchestrators zu den Rueckfragen des PO (2026-12-09, bei Beda
 - Name des Profils zaehlt in US-4.2 zur Aenderungserkennung (Annahme des PO, nicht bestaetigt).
 
 Naechster Schritt: technisches Design US-4.1 (@architect, kleine Auftraege), danach Umsetzung.
+## US-4.1 Umsetzung (2026-12-09 22:22 bis 2026-12-10 07:14, mit Pause ca. 3 h durch Nutzungslimit des Modellanbieters)
+
+Design design-US-4.1.md (Architekt, 1 Auftrag). Backend: B1 Migrationen/Domaene, B2 Port/Adapter/IT (Abbruch durch Limit, per Fortsetzung der Sitzung abgeschlossen; Gegenproben a und b an erwarteter Assertion rot, vom Orchestrator an den Ausgabedateien nachgelesen), B3 Fake/Dienst/HTTP (3 Server-Laeufe statt 2, erster Lauf rot, Startup 4/4 einmal: Grund neue verwaltete Klassen). Review (clean-code-guardian): kein kritisch/hoch; Handgriffe umgesetzt (RETURNING statt Extra-SELECT ohne Mandantenfilter, Digest-Test mit Gegenprobe rot), Rest als Backlog in der Story. Frontend (Komponente, Sandbox, 652 Tests), Rauchtest-Abschnitt, Diagnoseauftrag.
+Rauchtest: Volllauf 1: 181/187 (Ursachen: Klick auf Zellenmitte neben umbrochenem Namenslink = Skriptfehler; Abschnitt nach Aufraeumen ohne Benutzer anna = Skriptfehler; zusaetzlich echter Fokusmangel nach Freigabe, behoben); Volllauf 2: 187/187 (240 s).
+Glossar im Masterplan um "Version" und "Entwurf" ergaenzt. Abweichungen: Backend in drei statt zwei Auftraegen (Design), Server-Laeufe 3.
