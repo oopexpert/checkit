@@ -92,7 +92,7 @@ public class ClientService {
         var counts = clients.countContent(client.id());
         return new ClientDetail(client.name().value(), client.version(),
                 new ClientDetail.Counts(counts.profiles(), counts.releasedProfiles(), counts.categories(),
-                        counts.checkElementTypes(), counts.unitsUnderTest()));
+                        counts.checkElementTypes(), counts.unitsUnderTest(), counts.checks()));
     }
 
     public ClientView rename(String pathName, String rawName, long expectedVersion) {
@@ -113,6 +113,7 @@ public class ClientService {
 
     public record ClientView(String name, long version) { }
     public record ClientDetail(String name, long version, Counts counts) {
-        public record Counts(int profiles, int releasedProfiles, int categories, int checkElementTypes, int unitsUnderTest) { }
+        public record Counts(int profiles, int releasedProfiles, int categories, int checkElementTypes, int unitsUnderTest,
+                int checks) { }
     }
 }

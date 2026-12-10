@@ -16,6 +16,7 @@ export interface ClientContentCounts {
   categories: number;
   checkElementTypes: number;
   unitsUnderTest: number;
+  checks: number;
 }
 
 /** Builds an API path for a client and its optional child resource. */

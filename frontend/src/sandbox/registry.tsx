@@ -356,11 +356,11 @@ function AccountMenuSandbox({ scenario: current, control }: { scenario: Scenario
 
 function ClientRenameSandbox({ scenario: current, control }: { scenario: Scenario; control: SandboxControl }) {
   const countSets: Record<string, ClientDetail['counts']> = {
-    'delete-ok': { profiles: 2, releasedProfiles: 1, categories: 5, checkElementTypes: 8, unitsUnderTest: 40 },
-    'delete-singular': { profiles: 1, releasedProfiles: 1, categories: 1, checkElementTypes: 1, unitsUnderTest: 1 },
+    'delete-ok': { profiles: 2, releasedProfiles: 1, categories: 5, checkElementTypes: 8, unitsUnderTest: 40, checks: 3 },
+    'delete-singular': { profiles: 1, releasedProfiles: 1, categories: 1, checkElementTypes: 1, unitsUnderTest: 1, checks: 1 },
   };
   const detail: ClientDetail = { name: 'Klinik Nord', version: 1, counts: countSets[current.id] ?? {
-    profiles: 0, releasedProfiles: 0, categories: 0, checkElementTypes: 0, unitsUnderTest: 0,
+    profiles: 0, releasedProfiles: 0, categories: 0, checkElementTypes: 0, unitsUnderTest: 0, checks: 0,
   } };
   const deps: ClientRenameDeps = {
     client: detail.name,

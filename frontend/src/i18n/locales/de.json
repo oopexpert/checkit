@@ -217,6 +217,8 @@
         "checkElementTypes_other": "{{count}} Prüfmerkmaltypen",
         "unitsUnderTest_one": "{{count}} Prüfobjekt",
         "unitsUnderTest_other": "{{count}} Prüfobjekte",
+        "checks_one": "{{count}} Prüfung",
+        "checks_other": "{{count}} Prüfungen",
         "profiles_one": "{{count}} Prüfprofil{{released}}",
         "profiles_other": "{{count}} Prüfprofile{{released}}",
         "releasedProfiles_one": ", davon {{count}} freigegebenes Prüfprofil",

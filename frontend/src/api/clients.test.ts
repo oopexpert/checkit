@@ -11,7 +11,7 @@ describe('clients API', () => {
   it('reads the real id-free detail contract including all content counts', async () => {
     const detail = {
       name: 'Ähre & Co', version: 3,
-      counts: { profiles: 2, releasedProfiles: 1, categories: 5, checkElementTypes: 8, unitsUnderTest: 40 },
+      counts: { profiles: 2, releasedProfiles: 1, categories: 5, checkElementTypes: 8, unitsUnderTest: 40, checks: 3 },
     };
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(detail), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);

@@ -153,7 +153,7 @@ class ClientServiceTest {
             @Override public Optional<Client> findByNameKey(String key) { return repository.findByNameKey(key); }
             @Override public de.oopexpert.checkit.domain.ClientContentCounts countContent(long clientId) {
                 operations.add("count:" + clientId);
-                return new de.oopexpert.checkit.domain.ClientContentCounts(5, 8, 40, 2, 1);
+                return new de.oopexpert.checkit.domain.ClientContentCounts(5, 8, 40, 2, 1, 3);
             }
         };
         ClientService service = service(admin(), access(), counted);
@@ -162,7 +162,7 @@ class ClientServiceTest {
         var detail = service.findDetail("Acme");
 
         assertEquals("Acme", detail.name());
-        assertEquals(new ClientService.ClientDetail.Counts(2, 1, 5, 8, 40), detail.counts());
+        assertEquals(new ClientService.ClientDetail.Counts(2, 1, 5, 8, 40, 3), detail.counts());
         assertEquals(List.of("count:7"), operations);
     }
 

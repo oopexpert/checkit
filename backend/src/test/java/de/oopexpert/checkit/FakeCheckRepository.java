@@ -24,9 +24,19 @@ public class FakeCheckRepository extends CheckRepositoryPort {
     private final CheckProfileRepositoryPort profiles;
     private final ProfileReleaseRepositoryPort releases;
 
-    public FakeCheckRepository(CheckProfileRepositoryPort profiles, ProfileReleaseRepositoryPort releases) {
+    public FakeCheckRepository(CheckProfileRepositoryPort profiles, ProfileReleaseRepositoryPort releases,
+            FakeClientRepository clients) {
         this.profiles = profiles;
         this.releases = releases;
+        if (clients != null) clients.attachChecks(this::countForClient, this::deleteForClient); // null: oopdi proxy instance
+    }
+
+    private int countForClient(long clientId) {
+        return (int) checks.values().stream().filter(entry -> entry.clientId() == clientId).count();
+    }
+
+    private void deleteForClient(long clientId) {
+        checks.values().removeIf(entry -> entry.clientId() == clientId);
     }
 
     public List<String> calls() { return List.copyOf(recordedCalls); }

@@ -42,6 +42,8 @@ class ClientHttpSliceTest {
         application.checkProfileRepository().reset();
         application.qualityElementTypeRepository().reset();
         application.qualityElementRepository().reset();
+        application.profileReleaseRepository().reset();
+        application.checkRepository().reset();
     }
 
     @Test
@@ -88,14 +90,61 @@ class ClientHttpSliceTest {
         assertEquals(200, response.statusCode(), response.body());
         var body = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body());
         assertEquals(java.util.Set.of("name", "version", "counts"), fieldNames(body));
-        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest", "profiles", "releasedProfiles"),
-                fieldNames(body.path("counts")));
+        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest", "profiles", "releasedProfiles",
+                "checks"), fieldNames(body.path("counts")));
         assertEquals(5, body.path("counts").path("categories").asInt());
         assertEquals(8, body.path("counts").path("checkElementTypes").asInt());
         assertEquals(40, body.path("counts").path("unitsUnderTest").asInt());
         assertEquals(2, body.path("counts").path("profiles").asInt());
         assertEquals(1, body.path("counts").path("releasedProfiles").asInt());
+        assertEquals(0, body.path("counts").path("checks").asInt());
         assertFalse(response.body().contains("\"id\""));
+    }
+
+    @Test
+    void contentCountsContainChecks() throws Exception {
+        SliceHttpClient administrator = administrator();
+        var acme = repository.create("Acme", ClientName.lookupKey("Acme"), "security_admin");
+        var other = repository.create("Other", ClientName.lookupKey("Other"), "security_admin");
+        addChecks(acme.id(), 3);
+        addChecks(other.id(), 2);
+
+        HttpResponse<String> response = administrator.get(ClientController.PATH + "/Acme");
+
+        assertEquals(200, response.statusCode(), response.body());
+        var counts = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body()).path("counts");
+        assertEquals(3, counts.path("checks").asInt(), "nur die Pruefungen dieses Mandanten");
+        assertFalse(response.body().contains("\"id\""));
+    }
+
+    @Test
+    void administratorDeletesClientWithChecks() {
+        SliceHttpClient administrator = administrator();
+        var acme = repository.create("Acme", ClientName.lookupKey("Acme"), "security_admin");
+        var other = repository.create("Other", ClientName.lookupKey("Other"), "security_admin");
+        addChecks(acme.id(), 3);
+        addChecks(other.id(), 2);
+        assignments.setUsernames(java.util.List.of("security_admin"));
+        assignments.setAdministrators(java.util.Set.of("security_admin"));
+
+        HttpResponse<String> deleted = administrator.delete(ClientController.PATH + "/Acme");
+
+        assertEquals(204, deleted.statusCode(), deleted.body());
+        assertTrue(repository.findById(acme.id()).isEmpty());
+        assertEquals(0, application.checkRepository().list(new de.oopexpert.checkit.domain.CheckScope(acme.id(), null)).size());
+        assertEquals(2, application.checkRepository().list(new de.oopexpert.checkit.domain.CheckScope(other.id(), null)).size(),
+                "Pruefungen anderer Mandanten bleiben");
+        assertEquals(2, repository.countContent(other.id()).checks());
+    }
+
+    private void addChecks(long clientId, int count) {
+        var profile = application.checkProfileRepository().create(clientId, "Standard", "manager");
+        application.profileReleaseRepository().setCurrent(clientId, profile.id(),
+                new de.oopexpert.checkit.domain.ProfileRelease(1, java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+        for (int i = 0; i < count; i++) {
+            application.checkRepository().putWithStatus(new de.oopexpert.checkit.domain.CheckScope(clientId, null),
+                    java.util.UUID.randomUUID(), profile.id(), "inspector");
+        }
     }
 
     @Test

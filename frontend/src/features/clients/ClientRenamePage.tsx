@@ -207,6 +207,7 @@ export function clientDeletionDescription(counts: ClientContentCounts, t: Client
     [counts.categories, 'clients.delete.counts.categories'],
     [counts.checkElementTypes, 'clients.delete.counts.checkElementTypes'],
     [counts.unitsUnderTest, 'clients.delete.counts.unitsUnderTest'],
+    [counts.checks, 'clients.delete.counts.checks'],
   ] as const;
   for (const [count, key] of countKeys) {
     if (count > 0) items.push(t(key, { count }));

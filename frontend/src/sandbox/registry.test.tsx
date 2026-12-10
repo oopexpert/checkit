@@ -516,8 +516,8 @@ describe('Sandbox registry', () => {
       await userEvent.setup().click(trigger);
       const dialog = view.getByRole('dialog');
       expect(within(dialog).getByRole('heading', { name: 'Mandant ‚Klinik Nord‘ mit allen Daten löschen?' })).toBeInTheDocument();
-      if (scenario.id === 'delete-ok') expect(dialog).toHaveTextContent('2 Prüfprofile, davon 1 freigegebenes Prüfprofil, 5 Kategorien, 8 Prüfmerkmaltypen, 40 Prüfobjekte');
-      if (scenario.id === 'delete-singular') expect(dialog).toHaveTextContent('1 Prüfprofil, davon 1 freigegebenes Prüfprofil, 1 Kategorie, 1 Prüfmerkmaltyp, 1 Prüfobjekt');
+      if (scenario.id === 'delete-ok') expect(dialog).toHaveTextContent('2 Prüfprofile, davon 1 freigegebenes Prüfprofil, 5 Kategorien, 8 Prüfmerkmaltypen, 40 Prüfobjekte, 3 Prüfungen');
+      if (scenario.id === 'delete-singular') expect(dialog).toHaveTextContent('1 Prüfprofil, davon 1 freigegebenes Prüfprofil, 1 Kategorie, 1 Prüfmerkmaltyp, 1 Prüfobjekt, 1 Prüfung');
       if (scenario.id === 'delete-empty') expect(dialog).toHaveTextContent('Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.');
       if (scenario.id !== 'delete-ok' && scenario.id !== 'delete-singular' && scenario.id !== 'delete-empty') await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
       if (scenario.id === 'delete-not-found') await view.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' });

@@ -18,8 +18,16 @@ public class FakeClientRepository extends ClientRepositoryPort {
     private final List<String> calls = new ArrayList<>();
     private final Map<String, RuntimeException> failures = new LinkedHashMap<>();
     private final FakeProfileReleaseRepository releases;
+    private java.util.function.ToIntFunction<Long> checkCounter;
+    private java.util.function.LongConsumer checkDeleter;
 
     public FakeClientRepository(FakeProfileReleaseRepository releases) { this.releases = releases; }
+
+    /** Registered once by the fake check store (survives {@code reset()}): counts and removes the checks of a client. */
+    public void attachChecks(java.util.function.ToIntFunction<Long> counter, java.util.function.LongConsumer deleter) {
+        this.checkCounter = counter;
+        this.checkDeleter = deleter;
+    }
 
     public void reset() {
         clients.clear();
@@ -38,7 +46,8 @@ public class FakeClientRepository extends ClientRepositoryPort {
         var counts = content.getOrDefault(clientId, new de.oopexpert.checkit.domain.ClientContentCounts(0, 0, 0));
         int profiles = Math.max(0, counts.profiles() + difference);
         content.put(clientId, new de.oopexpert.checkit.domain.ClientContentCounts(
-                counts.categories(), counts.checkElementTypes(), counts.unitsUnderTest(), profiles));
+                counts.categories(), counts.checkElementTypes(), counts.unitsUnderTest(), profiles,
+                counts.releasedProfiles(), counts.checks()));
     }
     private void called(String call) {
         calls.add(call);
@@ -62,10 +71,14 @@ public class FakeClientRepository extends ClientRepositoryPort {
     @Override public void delete(long id) { clients.removeIf(client -> client.id() == id); }
     @Override public de.oopexpert.checkit.domain.ClientContentCounts countContent(long id) {
         called("countContent:" + id);
-        return content.getOrDefault(id, new de.oopexpert.checkit.domain.ClientContentCounts(0, 0, 0));
+        var counts = content.getOrDefault(id, new de.oopexpert.checkit.domain.ClientContentCounts(0, 0, 0));
+        if (checkCounter == null) return counts;
+        return new de.oopexpert.checkit.domain.ClientContentCounts(counts.categories(), counts.checkElementTypes(),
+                counts.unitsUnderTest(), counts.profiles(), counts.releasedProfiles(), checkCounter.applyAsInt(id));
     }
     @Override public void deleteWithSchema(long id) {
         called("deleteWithSchema:" + id);
+        if (checkDeleter != null) checkDeleter.accept(id);
         clients.removeIf(client -> client.id() == id);
         releases.deleteClient(id);
     }

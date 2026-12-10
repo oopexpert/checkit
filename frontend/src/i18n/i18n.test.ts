@@ -125,6 +125,8 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.clients.delete.counts.categories_one).toBe('{{count}} Kategorie');
     expect(de.clients.delete.counts.checkElementTypes_other).toBe('{{count}} Prüfmerkmaltypen');
     expect(de.clients.delete.counts.unitsUnderTest_other).toBe('{{count}} Prüfobjekte');
+    expect(de.clients.delete.counts.checks_one).toBe('{{count}} Prüfung');
+    expect(de.clients.delete.counts.checks_other).toBe('{{count}} Prüfungen');
     expect(de.clients.delete.counts.releasedProfiles_one).toBe(', davon {{count}} freigegebenes Prüfprofil');
   });
 

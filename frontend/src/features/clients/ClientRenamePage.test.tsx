@@ -14,7 +14,7 @@ vi.mock('../../api/clients', async (importOriginal) => {
   return { ...actual, fetchClients: vi.fn() };
 });
 
-const emptyCounts = { profiles: 0, releasedProfiles: 0, categories: 0, checkElementTypes: 0, unitsUnderTest: 0 };
+const emptyCounts = { profiles: 0, releasedProfiles: 0, categories: 0, checkElementTypes: 0, unitsUnderTest: 0, checks: 0 };
 const client = { name: 'Acme', version: 7, counts: emptyCounts };
 const problem = (status: number, code: string, fieldErrors: unknown[] = []) => new Response(JSON.stringify({
   type: 'about:blank', status, code, requestId: 'rename-request', ...(fieldErrors.length ? { fieldErrors } : {}),
@@ -195,12 +195,12 @@ describe('ClientRenamePage', () => {
 
   it('nennt im Bestätigungsdialog Inhalte mit Zahl und passender Einzahl oder Mehrzahl', async () => {
     const fetchMock = vi.fn();
-    detailResponse(fetchMock, { name: 'Acme', version: 7, counts: { profiles: 2, releasedProfiles: 1, categories: 5, checkElementTypes: 8, unitsUnderTest: 40 } });
+    detailResponse(fetchMock, { name: 'Acme', version: 7, counts: { profiles: 2, releasedProfiles: 1, categories: 5, checkElementTypes: 8, unitsUnderTest: 40, checks: 3 } });
     renderPage(fetchMock);
     await screen.findByLabelText('Name');
     await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
     const dialog = screen.getByRole('dialog', { name: 'Mandant ‚Acme‘ mit allen Daten löschen?' });
-    expect(within(dialog).getByText('Endgültig entfernt werden: 2 Prüfprofile, davon 1 freigegebenes Prüfprofil, 5 Kategorien, 8 Prüfmerkmaltypen, 40 Prüfobjekte. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Endgültig entfernt werden: 2 Prüfprofile, davon 1 freigegebenes Prüfprofil, 5 Kategorien, 8 Prüfmerkmaltypen, 40 Prüfobjekte, 3 Prüfungen. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
     expect(await runAxe(dialog)).toEqual([]);
   });
@@ -226,6 +226,18 @@ describe('ClientRenamePage', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Endgültig entfernt werden: 1 Prüfprofil, 1 Prüfmerkmaltyp. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent('Kategorie');
+    expect(dialog).not.toHaveTextContent('Prüfung');
+  });
+
+  it('nennt Prüfungen mit Bezugswort, in der Einzahl und lässt sie bei null weg', async () => {
+    const fetchMock = vi.fn();
+    detailResponse(fetchMock, { name: 'Acme', version: 7, counts: { ...emptyCounts, checks: 1 } });
+    renderPage(fetchMock);
+    await screen.findByLabelText('Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Endgültig entfernt werden: 1 Prüfung. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent('Prüfungen');
   });
 
   it('hält den Dialog bei 503 offen und sendet bei Doppelklick genau ein DELETE', async () => {

@@ -16,7 +16,45 @@ import java.util.Collection;
 
 @Injectable(profiles = "prod")
 public class JdbcClientRepository extends ClientRepositoryPort {
+    @FunctionalInterface
+    interface ClientDeletion { int run(java.sql.Connection connection, long clientId) throws SQLException; }
+
+    record CascadeStep(String table, ClientDeletion deletion) { }
+
+    /**
+     * Deletion cascade of {@link #deleteWithSchema}: one step per table with a foreign-key path to {@code client},
+     * children before parents (checks reference profile releases, so they come first). The guard test
+     * {@code ClientRepositoryIT.cascadeCoversEveryTableWithClientPath} compares {@link #cascadeTables()} with the
+     * schema: a new migration with client reference needs a step here, otherwise that test is red.
+     */
+    private static final List<CascadeStep> CASCADE = List.of(
+            new CascadeStep("check_record", JdbcClientRepository::deleteClientChecks),
+            new CascadeStep("quality_element", JdbcClientRepository::deleteClientQualityElements),
+            new CascadeStep("quality_element_type", JdbcClientRepository::deleteClientQualityElementTypes),
+            new CascadeStep("release_quality_element", JdbcClientRepository::deleteClientReleaseQualityElements),
+            new CascadeStep("release_quality_element_type", JdbcClientRepository::deleteClientReleaseQualityElementTypes),
+            new CascadeStep("release_check_element", JdbcClientRepository::deleteClientReleaseCheckElements),
+            new CascadeStep("release_unit_under_test", JdbcClientRepository::deleteClientReleaseUnits),
+            new CascadeStep("release_categorized_check_element_type", JdbcClientRepository::deleteClientReleaseAssignments),
+            new CascadeStep("release_category", JdbcClientRepository::deleteClientReleaseCategories),
+            new CascadeStep("release_check_element_type", JdbcClientRepository::deleteClientReleaseCheckElementTypes),
+            new CascadeStep("profile_release", JdbcClientRepository::deleteClientProfileReleaseRows),
+            new CascadeStep("schema_release", JdbcClientRepository::deleteClientSchemaReleases),
+            new CascadeStep("check_element", JdbcClientRepository::deleteClientCheckElements),
+            new CascadeStep("categorized_check_element_type", JdbcClientRepository::deleteClientAssignments),
+            new CascadeStep("unit_under_test", JdbcClientRepository::deleteClientUnits),
+            new CascadeStep("category", JdbcClientRepository::deleteClientCategories),
+            new CascadeStep("check_element_type", JdbcClientRepository::deleteClientCheckElementTypes),
+            new CascadeStep("check_profile", JdbcClientRepository::deleteClientProfiles),
+            new CascadeStep("check_schema", JdbcClientRepository::deleteSchema),
+            new CascadeStep("client", JdbcClientRepository::deleteClient));
+
     private final DataSourcePort dataSource;
+
+    /** Tables whose rows the client deletion removes (derived from the cascade that is executed). */
+    static java.util.Set<String> cascadeTables() {
+        return CASCADE.stream().map(CascadeStep::table).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
 
     public JdbcClientRepository(DataSourcePort dataSource) { this.dataSource = dataSource; }
 
@@ -182,25 +220,7 @@ public class JdbcClientRepository extends ClientRepositoryPort {
                 if (lockClientAndSchemas(connection, clientId) == 0) {
                     throw new NotFoundException("CLIENT_NOT_FOUND");
                 }
-                deleteClientQualityElements(connection, clientId);
-                deleteClientQualityElementTypes(connection, clientId);
-                deleteClientReleaseQualityElements(connection, clientId);
-                deleteClientReleaseQualityElementTypes(connection, clientId);
-                deleteClientReleaseCheckElements(connection, clientId);
-                deleteClientReleaseUnits(connection, clientId);
-                deleteClientReleaseAssignments(connection, clientId);
-                deleteClientReleaseCategories(connection, clientId);
-                deleteClientReleaseCheckElementTypes(connection, clientId);
-                deleteClientProfileReleaseRows(connection, clientId);
-                deleteClientSchemaReleases(connection, clientId);
-                deleteClientCheckElements(connection, clientId);
-                deleteClientAssignments(connection, clientId);
-                deleteClientUnits(connection, clientId);
-                deleteClientCategories(connection, clientId);
-                deleteClientCheckElementTypes(connection, clientId);
-                deleteClientProfiles(connection, clientId);
-                deleteSchema(connection, clientId);
-                deleteClient(connection, clientId);
+                for (CascadeStep step : CASCADE) step.deletion().run(connection, clientId);
                 return null;
             });
         } catch (SQLException failure) {
@@ -227,17 +247,20 @@ public class JdbcClientRepository extends ClientRepositoryPort {
                 + "(SELECT count(*) FROM check_profile t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS profiles, "
                 + "(SELECT count(DISTINCT p.id) FROM check_profile p JOIN check_schema s ON s.id=p.check_schema_id "
                 + "JOIN profile_release r ON r.origin_profile_id=p.id AND r.check_schema_id=s.id "
-                + "WHERE s.client_id=?) AS released_profiles";
+                + "WHERE s.client_id=?) AS released_profiles, "
+                + "(SELECT count(*) FROM check_record WHERE client_id=?) AS checks";
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId);
             statement.setLong(2, clientId);
             statement.setLong(3, clientId);
             statement.setLong(4, clientId);
             statement.setLong(5, clientId);
+            statement.setLong(6, clientId);
             try (var row = statement.executeQuery()) {
                 row.next();
                 return new ClientContentCounts(row.getInt("categories"), row.getInt("check_element_types"),
-                        row.getInt("units_under_test"), row.getInt("profiles"), row.getInt("released_profiles"));
+                        row.getInt("units_under_test"), row.getInt("profiles"), row.getInt("released_profiles"),
+                        row.getInt("checks"));
             }
         }
     }
@@ -254,6 +277,10 @@ public class JdbcClientRepository extends ClientRepositoryPort {
             statement.setLong(1, clientId);
             return statement.executeUpdate();
         }
+    }
+
+    static int deleteClientChecks(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM check_record WHERE client_id=?", clientId);
     }
 
     static int deleteClientQualityElements(java.sql.Connection connection, long clientId) throws SQLException {
