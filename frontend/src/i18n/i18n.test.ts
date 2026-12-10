@@ -114,14 +114,14 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
 
   it('enthaelt die verbindlichen Texte zum Löschen eines Mandanten', () => {
     expect(de.clients.delete.action).toBe('Mandant löschen');
-    expect(de.clients.delete.title).toBe('Mandant ‚{{name}}‘ löschen?');
-    expect(de.clients.delete.description).toBe('Der Mandant wird endgültig entfernt. Seine zugeordneten Manager und Prüfer verlieren den Zugriff. Das lässt sich nicht rückgängig machen.');
-    expect(de.clients.delete.inUse.intro).toBe('Der Mandant kann nicht gelöscht werden, weil er noch Inhalte hat: {{list}}.');
-    expect(de.clients.delete.inUse.introUnknown).toBe('Der Mandant kann nicht gelöscht werden, weil er noch Inhalte hat.');
-    expect(de.clients.delete.inUse.hint).toBe('Ein Manager des Mandanten muss sie zuerst löschen.');
+    expect(de.clients.delete.accessible).toBe('Mandant ‚{{name}}‘ mit allen Daten löschen');
+    expect(de.clients.delete.title).toBe('Mandant ‚{{name}}‘ mit allen Daten löschen?');
+    expect(de.clients.delete.descriptionWithCounts).toBe('Endgültig entfernt werden: {{list}}. Das lässt sich nicht rückgängig machen.');
+    expect(de.clients.delete.descriptionEmpty).toBe('Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.');
     expect(de.clients.delete.counts.categories_one).toBe('{{count}} Kategorie');
     expect(de.clients.delete.counts.checkElementTypes_other).toBe('{{count}} Prüfmerkmaltypen');
     expect(de.clients.delete.counts.unitsUnderTest_other).toBe('{{count}} Prüfobjekte');
+    expect(de.clients.delete.counts.releasedProfiles_one).toBe(', davon {{count}} freigegebenes Prüfprofil');
   });
 
   it('enthält die Texte der Qualitätsmerkmalmatrix und ihrer Rückmeldungen', () => {

@@ -19,7 +19,6 @@ import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
 import de.oopexpert.checkit.domain.ReferenceConflictException;
-import de.oopexpert.checkit.domain.ClientNotEmptyException;
 import de.oopexpert.checkit.domain.NothingToReleaseException;
 import de.oopexpert.checkit.domain.ProfileReleasedException;
 
@@ -88,16 +87,6 @@ public class ExceptionMapper {
                     ? new ReferenceProblem(409, conflict.code(), conflict.references(), conflict.total(), requestId)
                     : new MultiReferenceProblem(409, conflict.code(), conflict.references(), conflict.total(), conflict.totals(), requestId);
             ctx.result(json.write(problem));
-            ctx.attribute(RESPONSE_WRITTEN_ATTRIBUTE, true);
-            return;
-        }
-        if (cause instanceof ClientNotEmptyException notEmpty) {
-            String requestId = newRequestId();
-            ctx.status(409);
-            ctx.contentType(ProblemResponse.CONTENT_TYPE);
-            var counts = notEmpty.counts();
-            ctx.result(json.write(new ClientNotEmptyProblem(409,
-                    new ClientCounts(counts.categories(), counts.checkElementTypes(), counts.unitsUnderTest(), counts.profiles()), requestId)));
             ctx.attribute(RESPONSE_WRITTEN_ATTRIBUTE, true);
             return;
         }
@@ -230,13 +219,4 @@ public class ExceptionMapper {
             this("about:blank", status, code, references, total, totals, requestId);
         }
     }
-
-    private record ClientNotEmptyProblem(String type, int status, String code,
-            ClientCounts counts, String requestId) {
-        private ClientNotEmptyProblem(int status, ClientCounts counts, String requestId) {
-            this("about:blank", status, "CLIENT_NOT_EMPTY", counts, requestId);
-        }
-    }
-
-    private record ClientCounts(int categories, int checkElementTypes, int unitsUnderTest, int profiles) { }
 }

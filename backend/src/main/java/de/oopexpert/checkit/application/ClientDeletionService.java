@@ -4,7 +4,6 @@ import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientAssignmentPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ClientNotEmptyException;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
@@ -32,9 +31,6 @@ public class ClientDeletionService {
         contexts.requireAdministrator();
         var client = clients.findByNameKey(ClientName.lookupKey(pathName))
                 .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
-        var counts = clients.countContent(client.id());
-        if (!counts.isEmpty()) throw new ClientNotEmptyException(counts);
-
         List<String> managers = List.of();
         try {
             access.ensureAuthorities();

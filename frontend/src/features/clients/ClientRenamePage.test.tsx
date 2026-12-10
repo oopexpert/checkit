@@ -14,7 +14,8 @@ vi.mock('../../api/clients', async (importOriginal) => {
   return { ...actual, fetchClients: vi.fn() };
 });
 
-const client = { name: 'Acme', version: 7 };
+const emptyCounts = { profiles: 0, releasedProfiles: 0, categories: 0, checkElementTypes: 0, unitsUnderTest: 0 };
+const client = { name: 'Acme', version: 7, counts: emptyCounts };
 const problem = (status: number, code: string, fieldErrors: unknown[] = []) => new Response(JSON.stringify({
   type: 'about:blank', status, code, requestId: 'rename-request', ...(fieldErrors.length ? { fieldErrors } : {}),
 }), { status });
@@ -99,7 +100,7 @@ describe('ClientRenamePage', () => {
     const { fetchClients } = await import('../../api/clients');
     vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'ACME', version: 8 }] });
     const fetchMock = vi.fn(); detailResponse(fetchMock); csrf(fetchMock);
-    fetchMock.mockResolvedValueOnce(json({ name: 'ACME', version: 8 }));
+    fetchMock.mockResolvedValueOnce(json({ name: 'ACME', version: 8, counts: emptyCounts }));
     const { router } = renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name'));
     await userEvent.type(screen.getByLabelText('Name'), 'ACME');
@@ -150,7 +151,7 @@ describe('ClientRenamePage', () => {
   it('zeigt Versionskonflikt mit Neu laden, behält Eingabe bis zum Neuladen und übernimmt den Servernamen danach', async () => {
     const fetchMock = vi.fn(); detailResponse(fetchMock); csrf(fetchMock);
     fetchMock.mockResolvedValueOnce(problem(409, 'VERSION_CONFLICT'));
-    fetchMock.mockResolvedValueOnce(json({ name: 'Servername', version: 9 }));
+    fetchMock.mockResolvedValueOnce(json({ name: 'Servername', version: 9, counts: emptyCounts }));
     renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name')); await userEvent.type(screen.getByLabelText('Name'), 'Mein Name');
     await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
@@ -179,10 +180,10 @@ describe('ClientRenamePage', () => {
     const { router } = renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name'));
     await userEvent.type(screen.getByLabelText('Name'), 'Geänderter Name');
-    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ löschen' }));
-    const dialog = screen.getByRole('dialog', { name: 'Mandant ‚Acme‘ löschen?' });
-    expect(within(dialog).getByText('Der Mandant wird endgültig entfernt. Seine zugeordneten Manager und Prüfer verlieren den Zugriff. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mandant ‚Acme‘ mit allen Daten löschen?' });
+    expect(within(dialog).getByText('Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
     const heading = await screen.findByRole('heading', { name: 'Mandanten' });
     await waitFor(() => expect(heading).toHaveFocus());
@@ -192,42 +193,56 @@ describe('ClientRenamePage', () => {
     expect(screen.queryByText('Geändert')).not.toBeInTheDocument();
   });
 
-  it('zeigt den Anzahlkonflikt fokussiert im Dialog und nach 404 den Nicht-mehr-vorhanden-Zustand', async () => {
-    const fetchMock = vi.fn(); detailResponse(fetchMock); csrf(fetchMock);
-    fetchMock.mockImplementationOnce(async () => json({ type: 'about:blank', status: 409, code: 'CLIENT_NOT_EMPTY',
-      counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 }, requestId: 'delete-conflict' }, 409));
-    fetchMock.mockResolvedValueOnce(problem(404, 'CLIENT_NOT_FOUND'));
+  it('nennt im Bestätigungsdialog Inhalte mit Zahl und passender Einzahl oder Mehrzahl', async () => {
+    const fetchMock = vi.fn();
+    detailResponse(fetchMock, { name: 'Acme', version: 7, counts: { profiles: 2, releasedProfiles: 1, categories: 5, checkElementTypes: 8, unitsUnderTest: 40 } });
     renderPage(fetchMock);
     await screen.findByLabelText('Name');
-    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ löschen' }));
-    const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
-    const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('Der Mandant kann nicht gelöscht werden, weil er noch Inhalte hat: 2 Kategorien, 1 Prüfmerkmaltyp, 5 Prüfobjekte.');
-    expect(alert).toHaveTextContent('Ein Manager des Mandanten muss sie zuerst löschen.');
-    expect(within(alert).queryByRole('list')).not.toBeInTheDocument();
-    const confirm = within(dialog).getByRole('button', { name: 'Mandant löschen' });
-    await waitFor(() => expect(confirm).toHaveFocus());
-    await userEvent.click(confirm);
-    expect(await screen.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Zur Mandantenliste' })).toHaveAttribute('href', '/clients');
+    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mandant ‚Acme‘ mit allen Daten löschen?' });
+    expect(within(dialog).getByText('Endgültig entfernt werden: 2 Prüfprofile, davon 1 freigegebenes Prüfprofil, 5 Kategorien, 8 Prüfmerkmaltypen, 40 Prüfobjekte. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    expect(await runAxe(dialog)).toEqual([]);
   });
 
-  it('zeigt Prüfprofile als Anzahl und bleibt bei einer Blockade nur durch Profile ohne Kategorienhinweis offen', async () => {
-    const fetchMock = vi.fn(); detailResponse(fetchMock); csrf(fetchMock);
-    fetchMock.mockResolvedValueOnce(json({ type: 'about:blank', status: 409, code: 'CLIENT_NOT_EMPTY',
-      counts: { categories: 0, checkElementTypes: 0, unitsUnderTest: 0, profiles: 1 }, requestId: 'profile-conflict' }, 409));
+  it('schließt den Löschdialog mit Escape und gibt den Fokus an den Auslöser zurück', async () => {
+    const fetchMock = vi.fn(); detailResponse(fetchMock);
+    renderPage(fetchMock);
+    const trigger = await screen.findByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' });
+    await userEvent.click(trigger);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    expect(trigger).toHaveFocus();
+  });
+
+  it('zeigt Einzahl und lässt Inhalte mit dem Zähler null weg', async () => {
+    const fetchMock = vi.fn();
+    detailResponse(fetchMock, { name: 'Acme', version: 7, counts: { profiles: 1, releasedProfiles: 0, categories: 0, checkElementTypes: 1, unitsUnderTest: 0 } });
     renderPage(fetchMock);
     await screen.findByLabelText('Name');
-    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ löschen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
     const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
-    const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('Der Mandant kann nicht gelöscht werden, weil er noch Inhalte hat: 1 Prüfprofil.');
-    expect(alert).not.toHaveTextContent('Kategorie');
-    expect(alert).toHaveTextContent('Ein Manager des Mandanten muss sie zuerst löschen.');
-    expect(await runAxe(dialog)).toEqual([]);
+    expect(within(dialog).getByText('Endgültig entfernt werden: 1 Prüfprofil, 1 Prüfmerkmaltyp. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent('Kategorie');
+  });
+
+  it('hält den Dialog bei 503 offen und sendet bei Doppelklick genau ein DELETE', async () => {
+    let resolveDelete: ((response: Response) => void) | undefined;
+    const fetchMock = vi.fn(); detailResponse(fetchMock); csrf(fetchMock);
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveDelete = resolve; }));
+    renderPage(fetchMock);
+    await screen.findByLabelText('Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
+    const dialog = screen.getByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Mandant löschen' });
+    await userEvent.dblClick(confirm);
+    expect(fetchMock.mock.calls.filter(([, options]) => (options as RequestInit | undefined)?.method === 'DELETE')).toHaveLength(1);
+    await act(async () => resolveDelete?.(problem(503, 'SERVICE_UNAVAILABLE')));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut.');
     expect(dialog).toHaveAttribute('open');
+    await waitFor(() => expect(confirm).toHaveFocus());
   });
 
   it('sendet bei Doppelklick genau eine Anfrage und hält das Feld aktiv', async () => {

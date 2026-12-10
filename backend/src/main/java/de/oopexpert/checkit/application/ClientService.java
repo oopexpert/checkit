@@ -85,10 +85,14 @@ public class ClientService {
         contextResolver.requireAdministrator();
     }
 
-    public ClientView find(String pathName) {
+    public ClientDetail findDetail(String pathName) {
         requireAdministrator();
-        return clients.findByNameKey(ClientName.lookupKey(pathName)).map(ClientService::view)
+        Client client = clients.findByNameKey(ClientName.lookupKey(pathName))
                 .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
+        var counts = clients.countContent(client.id());
+        return new ClientDetail(client.name().value(), client.version(),
+                new ClientDetail.Counts(counts.profiles(), counts.releasedProfiles(), counts.categories(),
+                        counts.checkElementTypes(), counts.unitsUnderTest()));
     }
 
     public ClientView rename(String pathName, String rawName, long expectedVersion) {
@@ -108,4 +112,7 @@ public class ClientService {
     private static ClientView view(Client client) { return new ClientView(client.name().value(), client.version()); }
 
     public record ClientView(String name, long version) { }
+    public record ClientDetail(String name, long version, Counts counts) {
+        public record Counts(int profiles, int releasedProfiles, int categories, int checkElementTypes, int unitsUnderTest) { }
+    }
 }

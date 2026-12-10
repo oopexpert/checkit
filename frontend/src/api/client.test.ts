@@ -83,19 +83,6 @@ describe('API-Client', () => {
     await expect(getSession()).rejects.toMatchObject({ conflict: { totals: { PROFILE: 1, UNIT_UNDER_TEST: 1 } } });
   });
 
-  it('parst Anzahlen in der realen CLIENT_NOT_EMPTY-Problemform und verwirft ungültige Einträge defensiv', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ type: 'about:blank', status: 409, code: 'CLIENT_NOT_EMPTY',
-      counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5, profiles: 1 }, requestId: 'count-conflict' }, 409)));
-    await expect(getSession()).rejects.toMatchObject({
-      status: 409, code: 'CLIENT_NOT_EMPTY', counts: { categories: 2, checkElementTypes: 1, unitsUnderTest: 5, profiles: 1 },
-    });
-
-    for (const counts of [null, [], { categories: -1 }, { categories: 1.5 }, { categories: Number.POSITIVE_INFINITY }, { categories: '2' }]) {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 409, code: 'CLIENT_NOT_EMPTY', counts }, 409)));
-      await expect(getSession()).rejects.toMatchObject({ counts: undefined });
-    }
-  });
-
   it('sendet DELETE mit CSRF-Header ohne Payload und verarbeitet 204', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(json({ authenticated: true, csrfToken: 'delete-csrf' }))

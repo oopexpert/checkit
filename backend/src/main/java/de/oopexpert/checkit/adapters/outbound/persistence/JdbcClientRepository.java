@@ -6,7 +6,6 @@ import de.oopexpert.checkit.domain.Client;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
 import de.oopexpert.checkit.domain.ClientContentCounts;
-import de.oopexpert.checkit.domain.ClientNotEmptyException;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
@@ -183,25 +182,28 @@ public class JdbcClientRepository extends ClientRepositoryPort {
                 if (lockClientAndSchemas(connection, clientId) == 0) {
                     throw new NotFoundException("CLIENT_NOT_FOUND");
                 }
-                ClientContentCounts counts = countContent(connection, clientId);
-                if (!counts.isEmpty()) throw new ClientNotEmptyException(counts);
-                JdbcProfileReleaseRepository.deleteClientQualityElements(connection, clientId);
-                JdbcProfileReleaseRepository.deleteClientQualityTypes(connection, clientId);
-                JdbcProfileReleaseRepository.deleteClientProfileReleases(connection, clientId);
-                JdbcProfileReleaseRepository.deleteClientCheckElements(connection, clientId);
-                JdbcProfileReleaseRepository.deleteClientUnits(connection, clientId);
-                JdbcProfileReleaseRepository.deleteClientAssignments(connection, clientId);
-                JdbcProfileReleaseRepository.deleteClientCategories(connection, clientId);
-                JdbcProfileReleaseRepository.deleteClientCheckElementTypes(connection, clientId);
-                JdbcProfileReleaseRepository.deleteClientSchemaReleases(connection, clientId);
+                deleteClientQualityElements(connection, clientId);
+                deleteClientQualityElementTypes(connection, clientId);
+                deleteClientReleaseQualityElements(connection, clientId);
+                deleteClientReleaseQualityElementTypes(connection, clientId);
+                deleteClientReleaseCheckElements(connection, clientId);
+                deleteClientReleaseUnits(connection, clientId);
+                deleteClientReleaseAssignments(connection, clientId);
+                deleteClientReleaseCategories(connection, clientId);
+                deleteClientReleaseCheckElementTypes(connection, clientId);
+                deleteClientProfileReleaseRows(connection, clientId);
+                deleteClientSchemaReleases(connection, clientId);
+                deleteClientCheckElements(connection, clientId);
+                deleteClientAssignments(connection, clientId);
+                deleteClientUnits(connection, clientId);
+                deleteClientCategories(connection, clientId);
+                deleteClientCheckElementTypes(connection, clientId);
+                deleteClientProfiles(connection, clientId);
                 deleteSchema(connection, clientId);
                 deleteClient(connection, clientId);
                 return null;
             });
         } catch (SQLException failure) {
-            if (isRestriction(failure)) {
-                throw new ClientNotEmptyException(countContentOnNewConnection(clientId));
-            }
             throw persistenceFailure(failure);
         }
     }
@@ -222,16 +224,20 @@ public class JdbcClientRepository extends ClientRepositoryPort {
                 + "(SELECT count(*) FROM category t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS categories, "
                 + "(SELECT count(*) FROM check_element_type t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS check_element_types, "
                 + "(SELECT count(*) FROM unit_under_test t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS units_under_test, "
-                + "(SELECT count(*) FROM check_profile t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS profiles";
+                + "(SELECT count(*) FROM check_profile t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?) AS profiles, "
+                + "(SELECT count(DISTINCT p.id) FROM check_profile p JOIN check_schema s ON s.id=p.check_schema_id "
+                + "JOIN profile_release r ON r.origin_profile_id=p.id AND r.check_schema_id=s.id "
+                + "WHERE s.client_id=?) AS released_profiles";
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId);
             statement.setLong(2, clientId);
             statement.setLong(3, clientId);
             statement.setLong(4, clientId);
+            statement.setLong(5, clientId);
             try (var row = statement.executeQuery()) {
                 row.next();
                 return new ClientContentCounts(row.getInt("categories"), row.getInt("check_element_types"),
-                        row.getInt("units_under_test"), row.getInt("profiles"));
+                        row.getInt("units_under_test"), row.getInt("profiles"), row.getInt("released_profiles"));
             }
         }
     }
@@ -250,16 +256,96 @@ public class JdbcClientRepository extends ClientRepositoryPort {
         }
     }
 
-    private ClientContentCounts countContentOnNewConnection(long clientId) {
-        try (var connection = dataSource.dataSource().getConnection()) {
-            return countContent(connection, clientId);
-        } catch (SQLException countFailure) {
-            throw persistenceFailure(countFailure);
-        }
+    static int deleteClientQualityElements(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM quality_element q USING check_profile p, check_schema s "
+                + "WHERE q.check_profile_id=p.id AND p.check_schema_id=s.id AND s.client_id=?", clientId);
     }
 
-    private static boolean isRestriction(SQLException failure) {
-        return "23001".equals(failure.getSQLState()) || "23503".equals(failure.getSQLState());
+    static int deleteClientQualityElementTypes(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM quality_element_type q USING check_profile p, check_schema s "
+                + "WHERE q.check_profile_id=p.id AND p.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientReleaseQualityElements(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM release_quality_element q USING profile_release r, schema_release sr, check_schema s "
+                + "WHERE q.profile_release_id=r.id AND r.schema_release_id=sr.id AND sr.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientReleaseQualityElementTypes(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM release_quality_element_type q USING profile_release r, schema_release sr, check_schema s "
+                + "WHERE q.profile_release_id=r.id AND r.schema_release_id=sr.id AND sr.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientProfileReleaseRows(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM profile_release r USING check_schema s "
+                + "WHERE r.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientReleaseCheckElements(java.sql.Connection connection, long clientId) throws SQLException {
+        return deleteClientSchemaCopy(connection, "release_check_element", clientId);
+    }
+
+    static int deleteClientReleaseUnits(java.sql.Connection connection, long clientId) throws SQLException {
+        return deleteClientSchemaCopy(connection, "release_unit_under_test", clientId);
+    }
+
+    static int deleteClientReleaseAssignments(java.sql.Connection connection, long clientId) throws SQLException {
+        return deleteClientSchemaCopy(connection, "release_categorized_check_element_type", clientId);
+    }
+
+    static int deleteClientReleaseCategories(java.sql.Connection connection, long clientId) throws SQLException {
+        return deleteClientSchemaCopy(connection, "release_category", clientId);
+    }
+
+    static int deleteClientReleaseCheckElementTypes(java.sql.Connection connection, long clientId) throws SQLException {
+        return deleteClientSchemaCopy(connection, "release_check_element_type", clientId);
+    }
+
+    static int deleteClientSchemaReleases(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM schema_release r USING check_schema s "
+                + "WHERE r.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientCheckElements(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM check_element e USING unit_under_test u, check_schema s "
+                + "WHERE e.unit_under_test_id=u.id AND u.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientAssignments(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM categorized_check_element_type a USING check_schema s "
+                + "WHERE a.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientUnits(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM unit_under_test u USING check_schema s "
+                + "WHERE u.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientCategories(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM category c USING check_schema s "
+                + "WHERE c.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientCheckElementTypes(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM check_element_type t USING check_schema s "
+                + "WHERE t.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientProfiles(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM check_profile p USING check_schema s "
+                + "WHERE p.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    private static int deleteClientSchemaCopy(java.sql.Connection connection, String table, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM " + table + " r USING schema_release sr, check_schema s "
+                + "WHERE r.schema_release_id=sr.id AND sr.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    private static int executeClientDelete(java.sql.Connection connection, String sql, long clientId) throws SQLException {
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            return statement.executeUpdate();
+        }
     }
 
     private static RuntimeException persistenceFailure(SQLException failure) {

@@ -202,18 +202,14 @@
     "renameDiscardDescription": "Die Änderungen am Mandantennamen gehen verloren.",
     "delete": {
       "action": "Mandant löschen",
-      "accessible": "Mandant ‚{{name}}‘ löschen",
-      "title": "Mandant ‚{{name}}‘ löschen?",
-      "description": "Der Mandant wird endgültig entfernt. Seine zugeordneten Manager und Prüfer verlieren den Zugriff. Das lässt sich nicht rückgängig machen.",
+      "accessible": "Mandant ‚{{name}}‘ mit allen Daten löschen",
+      "title": "Mandant ‚{{name}}‘ mit allen Daten löschen?",
+      "descriptionWithCounts": "Endgültig entfernt werden: {{list}}. Das lässt sich nicht rückgängig machen.",
+      "descriptionEmpty": "Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.",
       "cancel": "Abbrechen",
       "confirm": "Mandant löschen",
       "pending": "Mandant wird gelöscht…",
       "notFound": "Dieser Mandant existiert nicht mehr.",
-      "inUse": {
-        "intro": "Der Mandant kann nicht gelöscht werden, weil er noch Inhalte hat: {{list}}.",
-        "introUnknown": "Der Mandant kann nicht gelöscht werden, weil er noch Inhalte hat.",
-        "hint": "Ein Manager des Mandanten muss sie zuerst löschen."
-      },
       "counts": {
         "categories_one": "{{count}} Kategorie",
         "categories_other": "{{count}} Kategorien",
@@ -221,8 +217,10 @@
         "checkElementTypes_other": "{{count}} Prüfmerkmaltypen",
         "unitsUnderTest_one": "{{count}} Prüfobjekt",
         "unitsUnderTest_other": "{{count}} Prüfobjekte",
-        "profiles_one": "{{count}} Prüfprofil",
-        "profiles_other": "{{count}} Prüfprofile",
+        "profiles_one": "{{count}} Prüfprofil{{released}}",
+        "profiles_other": "{{count}} Prüfprofile{{released}}",
+        "releasedProfiles_one": ", davon {{count}} freigegebenes Prüfprofil",
+        "releasedProfiles_other": ", davon {{count}} freigegebene Prüfprofile",
         "separator": ", "
       }
     },

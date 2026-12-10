@@ -7,6 +7,15 @@ export interface ClientSummary {
 
 export interface ClientDetail extends ClientSummary {
   version: number;
+  counts: ClientContentCounts;
+}
+
+export interface ClientContentCounts {
+  profiles: number;
+  releasedProfiles: number;
+  categories: number;
+  checkElementTypes: number;
+  unitsUnderTest: number;
 }
 
 /** Builds an API path for a client and its optional child resource. */
@@ -27,7 +36,7 @@ export function fetchClient(name: string): Promise<ClientDetail> {
   return getJson(clientPath(name));
 }
 
-export function renameClient(name: string, newName: string, version: number): Promise<ClientDetail> {
+export function renameClient(name: string, newName: string, version: number): Promise<ClientSummary> {
   return putJson(clientPath(name), { name: newName, version });
 }
 

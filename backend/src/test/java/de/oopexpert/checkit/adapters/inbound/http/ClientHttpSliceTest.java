@@ -78,6 +78,27 @@ class ClientHttpSliceTest {
     }
 
     @Test
+    void contentCountsOfClient() throws Exception {
+        SliceHttpClient administrator = administrator();
+        var saved = repository.create("Acme", ClientName.lookupKey("Acme"), "security_admin");
+        repository.setContent(saved.id(), new ClientContentCounts(5, 8, 40, 2, 1));
+
+        HttpResponse<String> response = administrator.get(ClientController.PATH + "/Acme");
+
+        assertEquals(200, response.statusCode(), response.body());
+        var body = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body());
+        assertEquals(java.util.Set.of("name", "version", "counts"), fieldNames(body));
+        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest", "profiles", "releasedProfiles"),
+                fieldNames(body.path("counts")));
+        assertEquals(5, body.path("counts").path("categories").asInt());
+        assertEquals(8, body.path("counts").path("checkElementTypes").asInt());
+        assertEquals(40, body.path("counts").path("unitsUnderTest").asInt());
+        assertEquals(2, body.path("counts").path("profiles").asInt());
+        assertEquals(1, body.path("counts").path("releasedProfiles").asInt());
+        assertFalse(response.body().contains("\"id\""));
+    }
+
+    @Test
     void clientDetailRequiresPasswordChangeBeforeAllowingAdministratorAccess() {
         SliceHttpClient client = new SliceHttpClient(application.httpPort());
         assertEquals(200, client.login("password-change-required-admin").statusCode());
@@ -194,12 +215,13 @@ class ClientHttpSliceTest {
     }
 
     @Test
-    void administratorDeletesClientAndCanReuseNameWhileUsersRemain() {
+    void administratorDeletesNonEmptyClient() {
         SliceHttpClient client = administrator();
         var saved = repository.create("Acme", ClientName.lookupKey("Acme"), "security_admin");
         assignments.setUsernames(java.util.List.of("anna", "security_admin"));
         assignments.setAdministrators(java.util.Set.of("security_admin"));
         assignments.setManagers(saved.id(), java.util.List.of("anna"));
+        repository.setContent(saved.id(), new ClientContentCounts(1, 1, 1, 1));
 
         HttpResponse<String> deleted = client.delete(ClientController.PATH + "/Acme");
 
@@ -246,7 +268,7 @@ class ClientHttpSliceTest {
     }
 
     @Test
-    void deleteCsrfAndNonEmptyConflictDoNotChangeClientOrAssignments() throws Exception {
+    void deleteCsrfDoesNotChangeClientOrAssignments() throws Exception {
         SliceHttpClient client = administrator();
         var saved = repository.create("Protected", ClientName.lookupKey("Protected"), "security_admin");
         assignments.setManagers(saved.id(), java.util.List.of("anna"));
@@ -258,54 +280,9 @@ class ClientHttpSliceTest {
         assertTrue(access.calls().isEmpty());
         assertTrue(assignments.calls().isEmpty());
 
-        repository.setContent(saved.id(), new ClientContentCounts(0, 0, 0, 1));
-        HttpResponse<String> conflict = client.delete(ClientController.PATH + "/Protected");
-        assertEquals(409, conflict.statusCode(), conflict.body());
-        var response = new com.fasterxml.jackson.databind.ObjectMapper().readTree(conflict.body());
-        assertEquals(java.util.Set.of("type", "status", "code", "counts", "requestId"), fieldNames(response));
-        assertEquals("CLIENT_NOT_EMPTY", response.path("code").asText());
-        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest", "profiles"), fieldNames(response.path("counts")));
-        assertEquals(1, response.path("counts").path("profiles").asInt());
-        assertFalse(conflict.body().contains("Protected"));
-        assertFalse(conflict.body().contains("references"));
-        assertFalse(conflict.body().contains("total"));
         assertTrue(repository.findAll().stream().anyMatch(value -> value.id() == saved.id()));
         assertTrue(access.calls().isEmpty());
         assertTrue(assignments.calls().isEmpty());
-    }
-
-    @Test
-    void deletionIsPossibleAfterLastProfileIsRemoved() {
-        SliceHttpClient administrator = administrator();
-        var saved = repository.create("Last Profile", ClientName.lookupKey("Last Profile"), "security_admin");
-        var profile = application.checkProfileRepository().create(saved.id(), "Only Profile", "manager");
-        repository.setContent(saved.id(), new ClientContentCounts(0, 0, 0, 1));
-        assertEquals(409, administrator.delete(ClientController.PATH + "/Last%20Profile").statusCode());
-
-        application.checkProfileRepository().deleteWithQualityData(saved.id(), profile.id());
-        assertEquals(204, administrator.delete(ClientController.PATH + "/Last%20Profile").statusCode());
-    }
-
-    @Test
-    void administratorDeletesClientWithRemainingReleases() throws Exception {
-        SliceHttpClient administrator = administrator();
-        var saved = repository.create("Released Client", ClientName.lookupKey("Released Client"), "security_admin");
-        application.profileReleaseRepository().setCurrent(saved.id(), 700, 701,
-                new de.oopexpert.checkit.domain.ProfileRelease(2,
-                        java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
-        repository.setContent(saved.id(), new ClientContentCounts(1, 0, 0, 0));
-        var blocked = administrator.delete(ClientController.PATH + "/Released%20Client");
-        assertEquals(409, blocked.statusCode(), blocked.body());
-        var conflict = new com.fasterxml.jackson.databind.ObjectMapper().readTree(blocked.body());
-        assertEquals("CLIENT_NOT_EMPTY", conflict.path("code").asText());
-        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest", "profiles"),
-                fieldNames(conflict.path("counts")));
-        assertEquals(0, conflict.path("counts").path("profiles").asInt());
-        repository.setContent(saved.id(), new ClientContentCounts(0, 0, 0, 0));
-
-        assertEquals(204, administrator.delete(ClientController.PATH + "/Released%20Client").statusCode());
-        assertTrue(repository.findById(saved.id()).isEmpty());
-        assertTrue(application.profileReleaseRepository().findCurrentNumbers(saved.id()).isEmpty());
     }
 
     private static java.util.Set<String> fieldNames(com.fasterxml.jackson.databind.JsonNode node) {

@@ -35,7 +35,7 @@ public class ClientController {
 
     public void find(Context context) {
         context.contentType("application/json; charset=utf-8")
-                .result(json.write(clients.find(context.pathParam("name"))));
+                .result(json.write(clients.findDetail(context.pathParam("name"))));
     }
 
     public void rename(Context context) {

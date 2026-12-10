@@ -20,7 +20,7 @@ public class ClientRepositoryPort {
         throw new UnsupportedOperationException();
     }
     public void delete(long clientId) { throw new UnsupportedOperationException(); }
-    /** New foreign keys referencing check_schema must also be included in this content count. */
+    /** New foreign keys referencing check_schema must also be included in the {@code JdbcClientRepository.deleteWithSchema} deletion cascade and these counts. */
     public ClientContentCounts countContent(long clientId) { throw new UnsupportedOperationException(); }
     public void deleteWithSchema(long clientId) { throw new UnsupportedOperationException(); }
 }

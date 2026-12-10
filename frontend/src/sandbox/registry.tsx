@@ -15,7 +15,7 @@ import { UnitUnderTestCreate, type UnitUnderTestCreateDeps } from '../features/u
 import { UnitUnderTestRename, type UnitUnderTestRenameDeps } from '../features/units-under-test/UnitUnderTestRenamePage';
 import { UnitUnderTestDetail, type UnitUnderTestDetailDeps } from '../features/units-under-test/UnitUnderTestDetailPage';
 import { DeleteEntityAction } from '../components/DeleteEntityAction';
-import { ClientRename, clientCountConflictIntro, type ClientRenameDeps } from '../features/clients/ClientRenamePage';
+import { ClientRename, type ClientRenameDeps } from '../features/clients/ClientRenamePage';
 import type { ClientDetail } from '../api/clients';
 import { AccountMenu } from '../components/AccountMenu';
 import { Profiles, type ProfilesDeps } from '../features/profiles/ProfilesPage';
@@ -31,23 +31,16 @@ export interface SandboxEntry { id: string; title: string; scenarios: Scenario[]
 
 function DeleteEntitySandbox({ scenario: current, control }: { scenario: Scenario; control: SandboxControl }) {
   const { t } = useTranslation();
-  const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   return <main className="page"><h1>{t('sandbox.title')}</h1><DeleteEntityAction name="WC" labels={{ action: 'unitsUnderTest.delete.action', accessible: 'unitsUnderTest.delete.accessible',
     title: 'unitsUnderTest.delete.title', cancel: 'unitsUnderTest.cancel', confirm: 'unitsUnderTest.delete.confirm', pending: 'unitsUnderTest.delete.pending', notFound: 'unitsUnderTest.delete.notFound' }}
     description={t(current.id === 'delete-empty' ? 'unitsUnderTest.delete.description' : 'unitsUnderTest.delete.descriptionWithCount_one', { count: 1 })}
      remove={() => {
-       if (current.id === 'delete-counts') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], undefined, undefined,
-         { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 });
-       return current.id === 'delete-blocked' ? control.backend.deleteCategoryType(control.client, 'Sanitär', 'Sauberkeit')
+        return current.id === 'delete-blocked' ? control.backend.deleteCategoryType(control.client, 'Sanitär', 'Sauberkeit')
          : control.backend.deleteUnitUnderTest(control.client, 'WC');
      }}
     onDeleted={() => control.go('/units-under-test')} onGone={() => control.log('Prüfobjekt erneut laden')}
      {...(current.id === 'delete-blocked' ? { blockedCode: 'CATEGORY_TYPE_IN_USE', inUse: { intro: 'categories.types.remove.inUse.intro', hint: 'categories.types.remove.inUse.hint' } } : {})}
-     {...(current.id === 'delete-counts' ? { blockedCode: 'CLIENT_NOT_EMPTY', countConflict: {
-       intro: (counts) => clientCountConflictIntro(counts, translate),
-       hint: 'clients.delete.inUse.hint',
-     }, remove: async () => { throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], undefined, undefined,
-       { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 }); } } : {})} /></main>;
+      /></main>;
 }
 
 const scenario = (id: string, title: string, setup: Scenario['setup'] = () => undefined): Scenario => ({ id, title, setup });
@@ -290,20 +283,17 @@ export const deleteEntityScenarios = [
   scenario('delete-dialog', 'Dialog mit Zähler', ({ backend }) => { backend.replaceUnitsUnderTest(['WC']); backend.replaceCheckElements([{ checkElementType: 'Sauberkeit', unit: 'Stück', maxValue: 1, version: 0 }]); }),
   scenario('delete-empty', 'Dialog ohne Prüfmerkmale', ({ backend }) => backend.replaceUnitsUnderTest(['WC'])),
   scenario('delete-blocked', 'Blockade mit zwölf Namen', ({ backend }) => { backend.replace(['Sanitär']); backend.replaceCheckElementTypes(['Sauberkeit'], 'Stück'); backend.replaceCategoryTypes([{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]); backend.setCategoryTypeRemoveConflict(Array.from({ length: 10 }, (_, index) => `Prüfobjekt ${index + 1}`), 12); }),
-  scenario('delete-counts', 'Blockade mit Anzahlen'),
   scenario('delete-not-found', '404 Prüfobjekt', ({ backend }) => { backend.replaceUnitsUnderTest(['WC']); backend.setFailures({ deleteUnit: 404 }); }),
   scenario('delete-server-error', '503', ({ backend }) => { backend.replaceUnitsUnderTest(['WC']); backend.setFailures({ deleteUnit: 503 }); }),
   scenario('delete-pending', 'Langsames Löschen', ({ backend }) => { backend.replaceUnitsUnderTest(['WC']); backend.delayMs = 1200; }),
 ];
 
 export const clientRenameDeleteScenarios = [
-  scenario('delete-ok', 'Mandant löschen'),
-   scenario('delete-blocked', 'Blockiert: 2 / 1 / 5'),
-   scenario('delete-profiles-only', 'Blockiert: nur Prüfprofile'),
-  scenario('delete-one-kind', 'Nur eine Art', ({ backend }) => backend.replace(['Sanitär'])),
-  scenario('delete-zero-counts', 'Nur Nullzähler'),
-  scenario('delete-not-found', '404 beim Löschen'),
+  scenario('delete-ok', 'Mandant löschen (mit Daten)', ({ backend }) => backend.replace(['Sanitär'])),
+  scenario('delete-empty', 'Mandant löschen (leer)'),
+  scenario('delete-singular', 'Mandant löschen (Einzahl)'),
   scenario('delete-server-error', '503 beim Löschen'),
+  scenario('delete-not-found', '404 beim Löschen'),
   scenario('delete-pending', 'Langsames Löschen'),
 ];
 
@@ -329,21 +319,19 @@ function AccountMenuSandbox({ scenario: current, control }: { scenario: Scenario
 }
 
 function ClientRenameSandbox({ scenario: current, control }: { scenario: Scenario; control: SandboxControl }) {
-  const detail: ClientDetail = { name: 'Klinik Nord', version: 1 };
+  const countSets: Record<string, ClientDetail['counts']> = {
+    'delete-ok': { profiles: 2, releasedProfiles: 1, categories: 5, checkElementTypes: 8, unitsUnderTest: 40 },
+    'delete-singular': { profiles: 1, releasedProfiles: 1, categories: 1, checkElementTypes: 1, unitsUnderTest: 1 },
+  };
+  const detail: ClientDetail = { name: 'Klinik Nord', version: 1, counts: countSets[current.id] ?? {
+    profiles: 0, releasedProfiles: 0, categories: 0, checkElementTypes: 0, unitsUnderTest: 0,
+  } };
   const deps: ClientRenameDeps = {
     client: detail.name,
     load: async () => detail,
     rename: async (_client, name) => ({ name, version: 2 }),
     remove: async () => {
       if (current.id === 'delete-pending') await new Promise((resolve) => window.setTimeout(resolve, 1200));
-       if (current.id === 'delete-blocked') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
-        { categories: 2, checkElementTypes: 1, unitsUnderTest: 5 });
-       if (current.id === 'delete-profiles-only') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
-         { categories: 0, checkElementTypes: 0, unitsUnderTest: 0, profiles: 1 });
-      if (current.id === 'delete-one-kind') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
-        { categories: 0, checkElementTypes: 1, unitsUnderTest: 0 });
-       if (current.id === 'delete-zero-counts') throw new ApiError(409, 'CLIENT_NOT_EMPTY', [], 'sandbox', undefined,
-        { categories: 0, checkElementTypes: 0, unitsUnderTest: 0 });
       if (current.id === 'delete-not-found') throw new ApiError(404, 'CLIENT_NOT_FOUND');
       if (current.id === 'delete-server-error') throw new ApiError(503, 'SERVICE_UNAVAILABLE');
     },

@@ -163,37 +163,6 @@ class ExceptionMapperTest {
     }
 
     @Test
-    void clientNotEmptyHasItsOwnCountOnlyProblemShapeWithoutChangingExistingProblems() throws Exception {
-        AtomicInteger status = new AtomicInteger();
-        AtomicReference<String> body = new AtomicReference<>();
-        Context context = context(status, body);
-
-        new ExceptionMapper(new JsonSupport()).handle(new de.oopexpert.checkit.domain.ClientNotEmptyException(
-                new de.oopexpert.checkit.domain.ClientContentCounts(2, 1, 5, 1)), context);
-
-        assertEquals(409, status.get());
-        JsonNode response = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body.get());
-        assertEquals(java.util.Set.of("type", "status", "code", "counts", "requestId"), fieldNames(response));
-        assertEquals("about:blank", response.path("type").asText());
-        assertEquals(409, response.path("status").asInt());
-        assertEquals("CLIENT_NOT_EMPTY", response.path("code").asText());
-        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest", "profiles"), fieldNames(response.path("counts")));
-        assertEquals(2, response.path("counts").path("categories").asInt());
-        assertEquals(1, response.path("counts").path("checkElementTypes").asInt());
-        assertEquals(5, response.path("counts").path("unitsUnderTest").asInt());
-        assertEquals(1, response.path("counts").path("profiles").asInt());
-        assertTrue(response.path("requestId").asText().matches("[0-9a-f]{8}"));
-        assertFalse(response.has("references"));
-        assertFalse(response.has("total"));
-
-        body.set(null);
-        new ExceptionMapper(new JsonSupport()).handle(new AccessDeniedException(), context);
-        JsonNode existingProblem = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body.get());
-        assertEquals(java.util.Set.of("type", "status", "code", "requestId"), fieldNames(existingProblem));
-        assertEquals("FORBIDDEN", existingProblem.path("code").asText());
-    }
-
-    @Test
     void mapsCategoryAlreadyExistsToConflictWithNameTakenFieldError() {
         AtomicInteger status = new AtomicInteger();
         AtomicReference<String> body = new AtomicReference<>();

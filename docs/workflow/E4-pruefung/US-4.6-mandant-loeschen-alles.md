@@ -1,6 +1,6 @@
 # US-4.6: Mandant löschen löscht alles (Administrator)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Vorarbeit für Teil 2
 - **Priorität:** Must – V-E4-10/V-E4-11: Das Ende eines Vertrags entfernt den Mandanten mit allen Daten; ohne diese Story wäre ein Mandant mit freigegebenem Prüfprofil nie löschbar.
 - **Abhängigkeiten:** US-4.5, US-2.29, US-4.3; [entscheidungen.md](entscheidungen.md) V-E4-10, V-E4-11
@@ -25,7 +25,7 @@ Als Administrator möchte ich einen Mandanten mit allen seinen Daten in einem Zu
 - **AC1 – Dialog nennt die Zahlen:** Given ein Mandant „Klinik Nord“ mit 2 Prüfprofilen (davon 1 freigegeben), 5 Kategorien, 8 Prüfmerkmaltypen, 40 Prüfobjekten, When der Administrator „Mandant löschen“ betätigt, Then fragt ein modaler Dialog „Mandant ‚Klinik Nord‘ mit allen Daten löschen?“ und nennt, was endgültig entfernt wird (Zahlen mit Bezugswort und Einzahl/Mehrzahl: Prüfprofile, davon freigegebene, Kategorien, Prüfmerkmaltypen, Prüfobjekte) und dass es sich nicht rückgängig machen lässt; Fokus zuerst auf „Abbrechen“, Escape bricht ab; für einen leeren Mandanten entfällt die Zahlenliste.
 - **AC2 – Löschen alles:** Given die Bestätigung, When bestätigt wird, Then genau eine Anfrage (204), Rückkehr zur Mandantenliste (Fokus `h1`), der Mandant und alle seine Daten sind weg (Versionen, Schema-Stände, Prüfprofile, Schema, Zuordnungen der Manager und Prüfer), Daten anderer Mandanten unverändert, der Name ist wieder vergebbar.
 - **AC3 – Atomar:** Given ein Teil der Löschung scheitert, Then bleibt alles unverändert (Rollback) und die Wiederholung gelingt; jede Löschanweisung ist einzeln aufrufbar und mit einem fremden Mandanten bei aktueller Kennung wirkungslos.
-- **AC4 – Wettlauf:** Given während des Löschens legt ein Manager Daten an oder gibt frei, Then gibt es kein halbes Ergebnis: entweder ist der Mandant mit allem weg, oder der Vorgang des Managers ist festgehalten und wird mitgelöscht; es bleibt nie ein Rest ohne Mandant (Sperre der Mandantenzeile als erste Anweisung).
+- **AC4 – Wettlauf:** Given während des Löschens legt ein Manager Daten an oder gibt frei, Then gibt es kein halbes Ergebnis: entweder ist der Mandant mit allem weg, oder der Vorgang des Managers ist festgehalten und wird mitgelöscht; es bleibt nie ein Rest ohne Mandant (Sperre der Mandantenzeile als erste Anweisung). **Präzisierung nach Review:** Die Sperre serialisiert nur direkte Kinder des Prüfschemas; trifft ein Manager-Commit tiefere Zeilen zwischen zwei Löschanweisungen, endet das Löschen fail-closed mit Rollback und 500, die Wiederholung gelingt.
 - **AC5 – Rechte:** Manager und Prüfer erhalten 403, Fremde 404 wie US-2.29; es gibt keine Blockade mehr, also keinen Zähler im Fehlerfall.
 - **AC6 – Zahlen für den Dialog:** Der Dialog bekommt die Zahlen aus einem Lesevorgang am Mandanten (keine Ids in der Antwort); eine Abweichung zwischen Anzeige und Löschzeitpunkt ist unkritisch (gelöscht wird der aktuelle Bestand).
 
@@ -33,11 +33,11 @@ Als Administrator möchte ich einen Mandanten mit allen seinen Daten in einem Zu
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF, AC5 | T2 | `ClientHttpSliceTest.deleteRequiresAdministratorBeforeAnyEffects` (angepasst) | ✖ offen |
-| AC1, S-LOESCHEN-DIALOG | T1 (Frontend), T4 | Löschdialog des Mandanten `› nennt die Zahlen, Einzahl, leer`; Rauchtest „US-4.6 Mandant löschen mit Zahlen“ | ✖ offen |
-| AC2 | T1, T2, T4 | `ClientDeletionServiceTest.deletesEverythingExactlyOnce`; `ClientHttpSliceTest.administratorDeletesNonEmptyClient`; Rauchtest | ✖ offen |
-| AC3, AC4 | T3 | `ClientRepositoryIT.clientDeletionRemovesEverythingAndRollsBack` (je Anweisung fremder Mandant wirkungslos, Rollback über echten Fehler) und `ClientRepositoryIT.clientDeletionWaitsForConcurrentWrites` (zwei Methoden in der bestehenden Klasse; die bisherigen Methoden zur Blockade `CLIENT_NOT_EMPTY` entfallen) | ✖ offen |
-| AC6 | T2 | `ClientHttpSliceTest.contentCountsOfClient` (exakte Schlüssel, keine Ids) | ✖ offen |
+| S-AUTH, S-CSRF, AC5 | T2 | `ClientHttpSliceTest.deleteRequiresAdministratorBeforeAnyEffects` (angepasst) | ✔ grün (Rauchtest: Teillauf US-4.6 5/5; Volllauf am Ende der Welle) |
+| AC1, S-LOESCHEN-DIALOG | T1 (Frontend), T4 | Löschdialog des Mandanten `› nennt die Zahlen, Einzahl, leer`; Rauchtest „US-4.6 Mandant löschen mit Zahlen“ | ✔ grün (Rauchtest: Teillauf US-4.6 5/5; Volllauf am Ende der Welle) |
+| AC2 | T1, T2, T4 | `ClientDeletionServiceTest.deletesEverythingExactlyOnce`; `ClientHttpSliceTest.administratorDeletesNonEmptyClient`; Rauchtest | ✔ grün (Rauchtest: Teillauf US-4.6 5/5; Volllauf am Ende der Welle) |
+| AC3, AC4 | T3 | `ClientRepositoryIT.clientDeletionRemovesEverythingAndRollsBack` (je Anweisung fremder Mandant wirkungslos, Rollback über echten Fehler) und `ClientRepositoryIT.clientDeletionWaitsForConcurrentWrites` (zwei Methoden in der bestehenden Klasse; die bisherigen Methoden zur Blockade `CLIENT_NOT_EMPTY` entfallen) | ✔ grün (Rauchtest: Teillauf US-4.6 5/5; Volllauf am Ende der Welle) |
+| AC6 | T2 | `ClientHttpSliceTest.contentCountsOfClient` (exakte Schlüssel, keine Ids) | ✔ grün (Rauchtest: Teillauf US-4.6 5/5; Volllauf am Ende der Welle) |
 
 ## Annahmen und offene Fragen
 
@@ -50,19 +50,25 @@ Als Administrator möchte ich einen Mandanten mit allen seinen Daten in einem Zu
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-10 | Aus V-E4-10, V-E4-11 |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | |
+| In Progress (**Beginn**) | 2026-12-10 10:58 | |
+| Done (**Commit**) | 2026-12-10 12:27 | Review: kein kritisch/hoch; Nachbesserung (Kompensationstests, toter Code, Javadoc, SQLSTATE); Volllauf der Welle US-4.5 bis 4.7 folgt |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | ca. 1 h 15 (10:58 bis 2026-12-10 12:27) inkl. Review, Smoke-Umbau |
 | Zeilen der Story-Datei | |
-| Eigene AC | |
+| Eigene AC | 6 |
 | Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (auch 0) | |
+| Agentenübergaben | 6 (Backend, Frontend, Review, Smoke, Nachbesserung, Orchestrator-Nachpruefung) |
+| Im Browser gefundene Mängel | 0 berichtet |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (auch 0) | 0 berichtet |
 | Zeit je Phase | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle) | |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle) | Backend IT 16/16, Suite 427, Server-Läufe 2+1 (Nachbesserung); Frontend 664; Gegenproben 3 (Filter, Sperre rot an Wartebehauptung, Kompensation rot an `ensureAuthorities`); Rauchtest 6 gruene Teillaeufe, Volllauf offen |
+
+## Backlog aus dem Review
+
+- Wettlauf tiefere Kinder: einmal wiederholen bei 23001/23503 oder LOCK TABLE (nur Praezisierung AC4 umgesetzt).
+- information_schema-Waechter in der IT: alle Tabellen mit FK-Pfad zu client gegen die Kaskadenliste pruefen (neue Tabellen in Teil 2: Pruefungen!).
+- IT-Methode zum Rollback sehr lang (ca. 60 Assertions).

@@ -66,8 +66,6 @@ public class FakeClientRepository extends ClientRepositoryPort {
     }
     @Override public void deleteWithSchema(long id) {
         called("deleteWithSchema:" + id);
-        var counts = content.getOrDefault(id, new de.oopexpert.checkit.domain.ClientContentCounts(0, 0, 0));
-        if (!counts.isEmpty()) throw new de.oopexpert.checkit.domain.ClientNotEmptyException(counts);
         clients.removeIf(client -> client.id() == id);
         releases.deleteClient(id);
     }

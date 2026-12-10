@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { deleteClient, fetchClient, renameClient, type ClientDetail } from '../../api/clients';
+import { deleteClient, fetchClient, renameClient, type ClientContentCounts, type ClientDetail, type ClientSummary } from '../../api/clients';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -21,7 +21,7 @@ type ClientTranslate = (key: string, options?: Record<string, string | number>) 
 export type ClientRenameDeps = {
   client: string;
   load(client: string): Promise<ClientDetail>;
-  rename(client: string, name: string, version: number): Promise<ClientDetail>;
+  rename(client: string, name: string, version: number): Promise<ClientSummary>;
   remove(client: string): Promise<void>;
   onRenamed(name: string): void;
   onDeleted(): void;
@@ -188,26 +188,30 @@ export function ClientRename({ deps }: { deps: ClientRenameDeps }) {
       <DeleteEntityAction name={client.name} labels={{ action: 'clients.delete.action', accessible: 'clients.delete.accessible',
         title: 'clients.delete.title', cancel: 'clients.delete.cancel', confirm: 'clients.delete.confirm',
         pending: 'clients.delete.pending', notFound: 'clients.delete.notFound' }}
-        description={t('clients.delete.description')} remove={() => deps.remove(routeName)}
+        description={clientDeletionDescription(client.counts, translate)} remove={() => deps.remove(routeName)}
         onDeleted={() => { allowNavigation.current = true; deps.onDeleted(); }}
-        onGone={() => setNotFound(true)} blockedCode="CLIENT_NOT_EMPTY"
-        countConflict={{ intro: (counts) => clientCountConflictIntro(counts, translate), hint: 'clients.delete.inUse.hint' }} />
+        onGone={() => setNotFound(true)} />
     </>}
   </section>;
 }
 
-type ClientContentCounts = Record<string, number>;
-export function clientCountConflictIntro(counts: ClientContentCounts, t: ClientTranslate): string {
-  const entries = [
-    ['categories', 'clients.delete.counts.categories'],
-    ['checkElementTypes', 'clients.delete.counts.checkElementTypes'],
-    ['unitsUnderTest', 'clients.delete.counts.unitsUnderTest'],
-    ['profiles', 'clients.delete.counts.profiles'],
+export function clientDeletionDescription(counts: ClientContentCounts, t: ClientTranslate): string {
+  const items: string[] = [];
+  if (counts.profiles > 0) {
+    const released = counts.releasedProfiles > 0
+      ? t('clients.delete.counts.releasedProfiles', { count: counts.releasedProfiles })
+      : '';
+    items.push(t('clients.delete.counts.profiles', { count: counts.profiles, released }));
+  }
+  const countKeys = [
+    [counts.categories, 'clients.delete.counts.categories'],
+    [counts.checkElementTypes, 'clients.delete.counts.checkElementTypes'],
+    [counts.unitsUnderTest, 'clients.delete.counts.unitsUnderTest'],
   ] as const;
-  const list = entries.flatMap(([key, translation]) => {
-    const count = counts[key];
-    return typeof count === 'number' && count > 0 ? [t(translation, { count })] : [];
-  });
-  if (list.length === 0) return t('clients.delete.inUse.introUnknown');
-  return t('clients.delete.inUse.intro', { list: list.join(t('clients.delete.counts.separator')) });
+  for (const [count, key] of countKeys) {
+    if (count > 0) items.push(t(key, { count }));
+  }
+  return items.length > 0
+    ? t('clients.delete.descriptionWithCounts', { list: items.join(t('clients.delete.counts.separator')) })
+    : t('clients.delete.descriptionEmpty');
 }

@@ -147,6 +147,25 @@ class ClientServiceTest {
         assertEquals("Renamed", saved.getFirst().name().value());
     }
 
+    @Test void clientDetailReturnsCountsAfterAdministratorCheckAndLookup() {
+        ClientRepositoryPort repository = repository();
+        ClientRepositoryPort counted = new ClientRepositoryPort() {
+            @Override public Optional<Client> findByNameKey(String key) { return repository.findByNameKey(key); }
+            @Override public de.oopexpert.checkit.domain.ClientContentCounts countContent(long clientId) {
+                operations.add("count:" + clientId);
+                return new de.oopexpert.checkit.domain.ClientContentCounts(5, 8, 40, 2, 1);
+            }
+        };
+        ClientService service = service(admin(), access(), counted);
+        saved.add(new Client(7, ClientName.from("Acme")));
+
+        var detail = service.findDetail("Acme");
+
+        assertEquals("Acme", detail.name());
+        assertEquals(new ClientService.ClientDetail.Counts(2, 1, 5, 8, 40), detail.counts());
+        assertEquals(List.of("count:7"), operations);
+    }
+
     private ClientRepositoryPort repository() {
         return new ClientRepositoryPort() {
             @Override public Optional<Client> findByNameKey(String key) {

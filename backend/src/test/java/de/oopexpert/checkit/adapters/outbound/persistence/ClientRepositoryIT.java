@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
-import de.oopexpert.checkit.domain.ClientNotEmptyException;
 import de.oopexpert.checkit.domain.ClientContentCounts;
 import de.oopexpert.checkit.domain.CategoryName;
 import de.oopexpert.checkit.domain.CheckElementTypeName;
@@ -29,7 +28,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/** Integrationsrisiko: PostgreSQL muss Updates, Audit-Stempel, Versionskaskaden, transaktionalen Rollback und Sperren korrekt abbilden. */
+/** Integrationsrisiko: PostgreSQL muss Mandanten-Löschkaskade, Rollback und die Sperre gegen parallele FK-Schreibvorgänge korrekt abbilden. */
 @Tag("integration")
 class ClientRepositoryIT {
     @Test void findByIdsReturnsOnlyMatchingClientsAndAcceptsEmptyInput() {
@@ -173,43 +172,66 @@ class ClientRepositoryIT {
     }
 
     @Test
-    void contentCountsAndDeletionRollBackOnRestrictAndKeepLog() throws Exception {
+    void clientDeletionRemovesEverythingAndRollsBack() throws Exception {
         Fixture fixture = fixture();
         var client = fixture.repository.create("Delete Client", "delete-client", "security_admin");
         var categories = new JdbcCategoryRepository(source(fixture));
         var types = new JdbcCheckElementTypeRepository(source(fixture));
         var units = new JdbcUnitUnderTestRepository(source(fixture));
+        var assignments = new JdbcCategoryTypeRepository(source(fixture));
+        var checkElements = new JdbcCheckElementRepository(source(fixture));
         var profiles = new JdbcCheckProfileRepository(source(fixture));
+        var qualityTypes = new JdbcQualityElementTypeRepository(source(fixture));
+        var qualityElements = new JdbcQualityElementRepository(source(fixture));
         var category = categories.create(client.id(), CategoryName.from("Category"), "actor");
-        types.create(client.id(), CheckElementTypeName.from("Type"), "unit", "actor");
-        units.create(client.id(), category.id(), UnitUnderTestName.from("Unit"), "actor");
-        profiles.create(client.id(), de.oopexpert.checkit.domain.CheckProfileName.from("Inspection Profile"), "actor");
-        assertEquals(new ClientContentCounts(1, 1, 1, 1), fixture.repository.countContent(client.id()));
-
-        var profileOnlyClient = fixture.repository.create("Profile Only", "profile-only", "actor");
-        profiles.create(profileOnlyClient.id(), de.oopexpert.checkit.domain.CheckProfileName.from("Restrict Profile"), "actor");
-        try (var connection = fixture.pool.getConnection()) {
-            connection.setAutoCommit(false);
-            SQLException restricted = assertThrows(SQLException.class, () -> {
-                try (var statement = connection.prepareStatement("DELETE FROM check_schema WHERE client_id=?")) {
-                    statement.setLong(1, profileOnlyClient.id());
-                    statement.executeUpdate();
-                }
-            });
-            assertEquals("23001", restricted.getSQLState());
-            connection.rollback();
-        }
-
-        String table = "it_ref_" + UUID.randomUUID().toString().replace("-", "");
+        var type = types.create(client.id(), CheckElementTypeName.from("Type"), "unit", "actor");
+        var unit = units.create(client.id(), category.id(), UnitUnderTestName.from("Unit"), "actor");
+        var assignment = assignments.create(client.id(), category.id(), type,
+                de.oopexpert.checkit.domain.Importance.rehydrate(3), "actor");
+        checkElements.create(client.id(), unit.id(), assignment, de.oopexpert.checkit.domain.MaxValue.rehydrate(5), "actor");
+        var profile = profiles.create(client.id(), de.oopexpert.checkit.domain.CheckProfileName.from("Inspection Profile"), "actor");
+        qualityTypes.create(client.id(), profile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Quality"), "actor");
+        qualityElements.create(client.id(), profile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Quality"),
+                "Category", "Type", "actor");
+        var releaseRepository = new JdbcProfileReleaseRepository(source(fixture));
+        releaseRepository.freeze(client.id(), profile.id(), "actor");
+        assertEquals(new ClientContentCounts(1, 1, 1, 1, 1), fixture.repository.countContent(client.id()));
+        var other = fixture.repository.create("Other Delete Client", "other-delete-client", "actor");
+        var otherCategory = categories.create(other.id(), CategoryName.from("Other Category"), "actor");
+        var otherType = types.create(other.id(), CheckElementTypeName.from("Other Type"), "unit", "actor");
+        var otherUnit = units.create(other.id(), otherCategory.id(), UnitUnderTestName.from("Other Unit"), "actor");
+        var otherAssignment = assignments.create(other.id(), otherCategory.id(), otherType,
+                de.oopexpert.checkit.domain.Importance.rehydrate(3), "actor");
+        checkElements.create(other.id(), otherUnit.id(), otherAssignment,
+                de.oopexpert.checkit.domain.MaxValue.rehydrate(5), "actor");
+        var otherProfile = profiles.create(other.id(), de.oopexpert.checkit.domain.CheckProfileName.from("Other Profile"), "actor");
+        qualityTypes.create(other.id(), otherProfile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Other Quality"), "actor");
+        qualityElements.create(other.id(), otherProfile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Other Quality"),
+                "Other Category", "Other Type", "actor");
+        releaseRepository.freeze(other.id(), otherProfile.id(), "actor");
+        assertDeleteHelpersAreTenantScoped(fixture, client.id(), other.id(), otherCategory.id());
+        String table = "it_release_client_ref_" + UUID.randomUUID().toString().replace("-", "");
         createClientRestrictTable(fixture, table, client.id());
         try {
-            deleteContent(fixture, client.id());
-            deleteProfiles(fixture, client.id());
-            ClientNotEmptyException restricted = assertThrows(ClientNotEmptyException.class,
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
                     () -> fixture.repository.deleteWithSchema(client.id()));
-            assertTrue(restricted.counts().isEmpty(), "RESTRICT-Neuzaehlung nach Entfernen des Profils liefert Nullzaehler");
+            assertTrue(failure.getCause() instanceof SQLException);
+            assertEquals("23001", ((SQLException) failure.getCause()).getSQLState());
             assertTrue(clientExists(fixture, client.id()));
-            assertTrue(schemaExists(fixture, client.id()));
+            assertEquals(1, countForClient(fixture, "category", client.id()));
+            assertEquals(1, countForClient(fixture, "check_profile", client.id()));
+            assertEquals(1, countForClient(fixture, "profile_release", client.id()));
+            assertEquals(1, countForClient(fixture, "schema_release", client.id()));
+            assertEquals(1, countForClient(fixture, "check_element_type", client.id()));
+            assertEquals(1, countForClient(fixture, "unit_under_test", client.id()));
+            assertEquals(1, countForClient(fixture, "categorized_check_element_type", client.id()));
+            assertEquals(1, countForClient(fixture, "quality_element", "check_profile", "check_profile_id", "check_schema_id", client.id()));
+            assertEquals(1, countForClient(fixture, "quality_element_type", "check_profile", "check_profile_id", "check_schema_id", client.id()));
+            assertEquals(1, countForSchemaRelease(fixture, "release_check_element", client.id()));
+            assertEquals(1, countForSchemaRelease(fixture, "release_unit_under_test", client.id()));
+            assertEquals(1, countForSchemaRelease(fixture, "release_categorized_check_element_type", client.id()));
+            assertEquals(1, countForSchemaRelease(fixture, "release_category", client.id()));
+            assertEquals(1, countForSchemaRelease(fixture, "release_check_element_type", client.id()));
 
             dropClientRestrictTable(fixture, table);
             insertAssignmentLog(fixture, client.id());
@@ -218,6 +240,29 @@ class ClientRepositoryIT {
             assertFalse(schemaExists(fixture, client.id()));
             assertEquals(1, count(fixture.database, "assignment_log"));
             assertEquals("delete-client", fixture.repository.create("Delete Client", "delete-client", "actor").name().key());
+            assertTrue(clientExists(fixture, other.id()));
+            assertEquals(1, countForClient(fixture, "category", other.id()));
+            assertEquals(1, countForClient(fixture, "check_element_type", other.id()));
+            assertEquals(1, countForClient(fixture, "unit_under_test", other.id()));
+            assertEquals(1, countForClient(fixture, "check_profile", other.id()));
+            assertEquals(1, countForClient(fixture, "profile_release", other.id()));
+            assertEquals(1, countForClient(fixture, "schema_release", other.id()));
+            assertEquals(1, countForClient(fixture, "categorized_check_element_type", other.id()));
+            assertEquals(1, countForTenant(fixture, "check_element", "unit_under_test", "unit_under_test_id", other.id()));
+            assertEquals(1, countForClient(fixture, "quality_element", "check_profile", "check_profile_id",
+                    "check_schema_id", other.id()));
+            assertEquals(1, countForClient(fixture, "quality_element_type", "check_profile", "check_profile_id",
+                    "check_schema_id", other.id()));
+            assertEquals(1, countForClient(fixture, "release_quality_element", "profile_release", "profile_release_id",
+                    "schema_release_id", other.id()));
+            try (var connection = fixture.pool.getConnection()) {
+                assertEquals(1, countForProfileRelease(connection, "release_quality_element_type", other.id()));
+            }
+            assertEquals(1, countForTenant(fixture, "release_check_element", "schema_release", "schema_release_id", other.id()));
+            assertEquals(1, countForSchemaRelease(fixture, "release_unit_under_test", other.id()));
+            assertEquals(1, countForSchemaRelease(fixture, "release_categorized_check_element_type", other.id()));
+            assertEquals(1, countForSchemaRelease(fixture, "release_category", other.id()));
+            assertEquals(1, countForSchemaRelease(fixture, "release_check_element_type", other.id()));
         } finally {
             dropClientRestrictTable(fixture, table);
             fixture.close();
@@ -225,7 +270,7 @@ class ClientRepositoryIT {
     }
 
     @Test
-    void deletionWaitsForConcurrentCategoryInsertAndRecounts() throws Exception {
+    void clientDeletionWaitsForConcurrentWrites() throws Exception {
         Fixture fixture = fixture();
         var client = fixture.repository.create("Race Client", "race-client", "actor");
         try (var executor = Executors.newFixedThreadPool(2);
@@ -238,73 +283,17 @@ class ClientRepositoryIT {
                     insert.setLong(1, client.id());
                     assertEquals(1, insert.executeUpdate());
                 }
-                var deletion = executor.submit(() -> assertThrows(ClientNotEmptyException.class,
-                        () -> fixture.repository.deleteWithSchema(client.id())));
+                var deletion = executor.submit(() -> fixture.repository.deleteWithSchema(client.id()));
                 assertTrue(awaitClientDeleteLockWait(fixture), "DELETE muss nachweislich auf den Client/Schema-Lock warten");
                 insertConnection.commit();
-                assertEquals(new ClientContentCounts(1, 0, 0, 0), deletion.get(5, TimeUnit.SECONDS).counts());
+                deletion.get(5, TimeUnit.SECONDS);
+                assertFalse(clientExists(fixture, client.id()));
+                assertEquals(0, countForClient(fixture, "category", client.id()));
             } finally {
                 if (!insertConnection.getAutoCommit()) insertConnection.rollback();
             }
         } finally {
             fixture.close();
-        }
-    }
-
-    @Test
-    void clientDeletionRemovesRemainingReleasesAndRollsBack() throws Exception {
-        Fixture fixture = fixture();
-        var client = fixture.repository.create("Release Client", "release-client", "actor");
-        var profile = new JdbcCheckProfileRepository(source(fixture)).create(client.id(),
-                de.oopexpert.checkit.domain.CheckProfileName.from("Released"), "actor");
-        var releaseRepository = new JdbcProfileReleaseRepository(source(fixture));
-        releaseRepository.freeze(client.id(), profile.id(), "actor");
-        var otherClient = fixture.repository.create("Other Release Client", "other-release-client", "actor");
-        var otherProfile = new JdbcCheckProfileRepository(source(fixture)).create(otherClient.id(),
-                de.oopexpert.checkit.domain.CheckProfileName.from("Other Released"), "actor");
-        releaseRepository.freeze(otherClient.id(), otherProfile.id(), "actor");
-        long releaseId = queryLong(fixture, "SELECT id FROM profile_release WHERE origin_profile_id=?", profile.id());
-        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
-                "DELETE FROM check_profile WHERE id=?")) {
-            statement.setLong(1, profile.id());
-            assertEquals(1, statement.executeUpdate());
-        }
-
-        String table = "it_release_client_ref_" + UUID.randomUUID().toString().replace("-", "");
-        try (var connection = fixture.pool.getConnection(); var statement = connection.createStatement()) {
-            statement.execute("CREATE TABLE " + table + " (client_id bigint NOT NULL REFERENCES client(id) ON DELETE RESTRICT)");
-        }
-        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
-                "INSERT INTO " + table + "(client_id) VALUES (?)")) {
-            statement.setLong(1, client.id());
-            statement.executeUpdate();
-        }
-        try {
-            ClientNotEmptyException blocked = assertThrows(ClientNotEmptyException.class,
-                    () -> fixture.repository.deleteWithSchema(client.id()));
-            assertTrue(blocked.counts().isEmpty(), "Versionen sind kein Inhalt und kein Blockadegrund");
-            assertTrue(clientExists(fixture, client.id()));
-            assertEquals(2, count(fixture.database, "profile_release"));
-            assertEquals(2, count(fixture.database, "schema_release"));
-        } finally {
-            try (var connection = fixture.pool.getConnection(); var statement = connection.createStatement()) {
-                statement.execute("DROP TABLE IF EXISTS " + table);
-            }
-        }
-
-        fixture.repository.deleteWithSchema(client.id());
-        assertFalse(clientExists(fixture, client.id()));
-        assertEquals(1, count(fixture.database, "profile_release"), "Versionen des anderen Mandanten bleiben");
-        assertEquals(1, count(fixture.database, "schema_release"), "Schema-Stand des anderen Mandanten bleibt");
-        assertTrue(clientExists(fixture, otherClient.id()));
-        assertTrue(releaseId > 0);
-        fixture.close();
-    }
-
-    private static long queryLong(Fixture fixture, String sql, long id) throws SQLException {
-        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, id);
-            try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getLong(1); }
         }
     }
 
@@ -338,27 +327,152 @@ class ClientRepositoryIT {
         }
     }
 
+    private static void assertDeleteHelpersAreTenantScoped(Fixture fixture, long clientId, long foreignClientId,
+            long foreignCategoryId) throws SQLException {
+        try (var connection = fixture.pool.getConnection()) {
+            connection.setAutoCommit(false);
+            JdbcClientRepository.deleteClientQualityElements(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientQualityElementTypes(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientReleaseQualityElements(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientReleaseQualityElementTypes(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientReleaseCheckElements(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientReleaseUnits(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientReleaseAssignments(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientReleaseCategories(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientReleaseCheckElementTypes(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientProfileReleaseRows(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientSchemaReleases(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientCheckElements(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientAssignments(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientUnits(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientCategories(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientCheckElementTypes(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClientProfiles(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteSchema(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcClientRepository.deleteClient(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcCategoryRepository.deleteAssignments(connection, clientId, foreignCategoryId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            JdbcCategoryRepository.deleteCategory(connection, clientId, foreignCategoryId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
+            connection.rollback();
+        }
+    }
+
+    private static void assertForeignTenantUnchanged(java.sql.Connection connection, long clientId) throws SQLException {
+        assertEquals(1, countForClient(connection, "category", clientId));
+        assertEquals(1, countForClient(connection, "check_element_type", clientId));
+        assertEquals(1, countForClient(connection, "unit_under_test", clientId));
+        assertEquals(1, countForClient(connection, "check_profile", clientId));
+        assertEquals(1, countForClient(connection, "profile_release", clientId));
+        assertEquals(1, countForClient(connection, "schema_release", clientId));
+        assertEquals(1, countForClient(connection, "categorized_check_element_type", clientId));
+        assertEquals(1, countForTenant(connection, "check_element", "unit_under_test", "unit_under_test_id", clientId));
+        assertEquals(1, countForTenant(connection, "quality_element", "check_profile", "check_profile_id", clientId));
+        assertEquals(1, countForTenant(connection, "quality_element_type", "check_profile", "check_profile_id", clientId));
+        assertEquals(1, countForSchemaRelease(connection, "release_quality_element", clientId));
+        assertEquals(1, countForProfileRelease(connection, "release_quality_element_type", clientId));
+        assertEquals(1, countForSchemaRelease(connection, "release_check_element", clientId));
+        assertEquals(1, countForSchemaRelease(connection, "release_unit_under_test", clientId));
+        assertEquals(1, countForSchemaRelease(connection, "release_categorized_check_element_type", clientId));
+        assertEquals(1, countForSchemaRelease(connection, "release_category", clientId));
+        assertEquals(1, countForSchemaRelease(connection, "release_check_element_type", clientId));
+    }
+
+    private static int countForTenant(java.sql.Connection connection, String table, String parent, String foreignKey,
+            long clientId) throws SQLException {
+        String sql = "SELECT count(*) FROM " + table + " t JOIN " + parent + " p ON p.id=t." + foreignKey
+                + " JOIN check_schema s ON s.id=p.check_schema_id WHERE s.client_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+
+    private static int countForSchemaRelease(java.sql.Connection connection, String table, long clientId) throws SQLException {
+        String sql = "SELECT count(*) FROM " + table + " t JOIN schema_release r ON r.id=t.schema_release_id "
+                + "JOIN check_schema s ON s.id=r.check_schema_id WHERE s.client_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+
+    private static int countForProfileRelease(java.sql.Connection connection, String table, long clientId) throws SQLException {
+        String sql = "SELECT count(*) FROM " + table + " t JOIN profile_release r ON r.id=t.profile_release_id "
+                + "JOIN check_schema s ON s.id=r.check_schema_id WHERE s.client_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+
+    private static int countForClient(java.sql.Connection connection, String table, long clientId) throws SQLException {
+        String sql = "SELECT count(*) FROM " + table + " t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+
+    private static int countForClient(Fixture fixture, String table, long clientId) throws SQLException {
+        String sql = "SELECT count(*) FROM " + table + " t JOIN check_schema s ON s.id=t.check_schema_id WHERE s.client_id=?";
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+
+    private static int countForTenant(Fixture fixture, String table, String parent, String foreignKey, long clientId)
+            throws SQLException {
+        String sql = "SELECT count(*) FROM " + table + " t JOIN " + parent + " p ON p.id=t." + foreignKey
+                + " JOIN check_schema s ON s.id=p.check_schema_id WHERE s.client_id=?";
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+
+    private static int countForSchemaRelease(Fixture fixture, String table, long clientId) throws SQLException {
+        String sql = "SELECT count(*) FROM " + table + " t JOIN schema_release r ON r.id=t.schema_release_id "
+                + "JOIN check_schema s ON s.id=r.check_schema_id WHERE s.client_id=?";
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+
+    private static int countForClient(Fixture fixture, String table, String parent, String foreignKey, String schemaColumn,
+            long clientId) throws SQLException {
+        String sql = "SELECT count(*) FROM " + table + " t JOIN " + parent + " p ON p.id=t." + foreignKey
+                + " JOIN check_schema s ON s.id=t." + schemaColumn + " WHERE s.client_id=?";
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
+    }
+
     private static void dropClientRestrictTable(Fixture fixture, String table) throws SQLException {
         try (var connection = fixture.pool.getConnection(); var statement = connection.createStatement()) {
             statement.execute("DROP TABLE IF EXISTS " + table);
-        }
-    }
-
-    private static void deleteContent(Fixture fixture, long clientId) throws SQLException {
-        for (String table : List.of("categorized_check_element_type", "unit_under_test", "check_element_type", "category")) {
-            try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
-                    "DELETE FROM " + table + " WHERE check_schema_id=(SELECT id FROM check_schema WHERE client_id=?)")) {
-                statement.setLong(1, clientId);
-                statement.executeUpdate();
-            }
-        }
-    }
-
-    private static void deleteProfiles(Fixture fixture, long clientId) throws SQLException {
-        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
-                "DELETE FROM check_profile p USING check_schema s WHERE p.check_schema_id=s.id AND s.client_id=?")) {
-            statement.setLong(1, clientId);
-            statement.executeUpdate();
         }
     }
 
