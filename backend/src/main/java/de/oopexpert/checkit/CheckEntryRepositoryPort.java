@@ -1,0 +1,39 @@
+package de.oopexpert.checkit;
+
+import de.oopexpert.checkit.domain.CheckEntry;
+import de.oopexpert.checkit.domain.CheckScope;
+import de.oopexpert.checkit.domain.CheckEntryKey;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.math.BigDecimal;
+import java.util.UUID;
+import java.util.Map;
+
+/** Persistence contract for values recorded against a released check structure. Empty item state is represented by no persisted entry row. */
+@Injectable(profiles = "port")
+public class CheckEntryRepositoryPort {
+    public CheckEntryRepositoryPort() { }
+
+    public CheckEntry putQuantity(CheckScope scope, UUID checkId, long unitId, long assignmentId, BigDecimal quantity) {
+        throw new UnsupportedOperationException();
+    }
+
+    public CheckEntry putRating(CheckScope scope, UUID checkId, long unitId, long assignmentId, long qualityId, BigDecimal value) {
+        throw new UnsupportedOperationException();
+    }
+
+    public CheckEntry putRatings(CheckScope scope, UUID checkId, long unitId, long assignmentId, Map<Long, BigDecimal> values) {
+        throw new UnsupportedOperationException();
+    }
+
+    public CheckEntry putReason(CheckScope scope, UUID checkId, long unitId, long assignmentId, String reason) {
+        throw new UnsupportedOperationException();
+    }
+
+    public CheckEntryKey resolve(CheckScope scope, UUID checkId, String unit, String item, String quality) {
+        throw new UnsupportedOperationException();
+    }
+
+    public CheckEntry find(CheckScope scope, UUID checkId, long unitId, long assignmentId) {
+        throw new UnsupportedOperationException();
+    }
+}

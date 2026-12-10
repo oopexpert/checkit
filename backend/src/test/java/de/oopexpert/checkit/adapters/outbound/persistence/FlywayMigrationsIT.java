@@ -39,6 +39,7 @@ class FlywayMigrationsIT {
     private static final String V16 = "16:profile release:true";
     private static final String V17 = "17:check element default quantity:true";
     private static final String V18 = "18:check record:true";
+    private static final String V19 = "19:check item rating:true";
 
     @Test
     void firstStartAppliesV1AndSecondStartAppliesNothing() throws SQLException {
@@ -46,19 +47,19 @@ class FlywayMigrationsIT {
         assertEquals(List.of(), publicTables(database));
 
         try (TestApplication first = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18), history(database));
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19), history(database));
             assertRenamedDefaultQuantityColumnsAndValues(database);
             assertEquals(List.of("schema.origin=checkit"), metadata(database));
         }
 
         try (TestApplication second = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18), history(database), "Migrationen werden nicht erneut angewandt");
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19), history(database), "Migrationen werden nicht erneut angewandt");
             assertEquals(List.of("schema.origin=checkit"), metadata(database), "keine doppelte Zeile");
         }
         assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "authority_ref", "client", "check_schema",
                   "assignment_log", "category", "check_element_type", "unit_under_test", "categorized_check_element_type", "check_element", "check_profile", "quality_element_type", "quality_element",
                  "schema_release", "release_category", "release_check_element_type", "release_categorized_check_element_type", "release_unit_under_test", "release_check_element",
-                  "profile_release", "release_quality_element_type", "release_quality_element", "check_record",
+                  "profile_release", "release_quality_element_type", "release_quality_element", "check_record", "check_item", "check_rating",
                 "flyway_schema_history", "sec_users", "sec_schema_version")));
     }
 

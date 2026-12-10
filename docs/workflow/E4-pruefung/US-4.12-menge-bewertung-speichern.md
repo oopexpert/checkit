@@ -2,7 +2,7 @@
 
 > Reine Backend-Story (Enabler): Ergebnis per HTTP nachweisbar (Slice-Tests, Anfrage mit Browser-Sitzung), im Browser sichtbar erst mit US-4.13. Erste Story mit schreibenden Bewertungen: Sie legt den Fehlerfall „abgeschlossene Prüfung“ und die Wertregeln fest, auf die Folgestories verweisen.
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Must – Kern der Erfassung: Menge (y) einmal je Prüfobjekt und Prüfmerkmal, Bewertung (x) je notwendiger Bewertung (F-E4-5, F-E4-7, Vorgaben E4 der Roadmap).
 - **Abhängigkeiten:** US-4.11, US-4.10 (Wächter-Test muss die neuen Tabellen kennen)
@@ -44,18 +44,18 @@ Als Prüfer möchte ich die Menge eines Prüfmerkmals einmal eintragen und je Qu
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T1, T2 | `CheckRatingServiceTest.checksPermissionAndOwnershipBeforeLookup`; `CheckHttpSliceTest.writeRoutesRequireMembershipOwnershipAndCsrf` (401, 403 Administrator, 404 Fremder/fremde Prüfung, CSRF fehlt: keine Wirkung); Routenzeilen `RouteInventoryTest` | ✖ offen |
+| S-AUTH, S-CSRF | T1, T2 | `CheckRatingServiceTest.checksPermissionAndOwnershipBeforeLookup`; `CheckHttpSliceTest.writeRoutesRequireMembershipOwnershipAndCsrf` (401, 403 Administrator, 404 Fremder/fremde Prüfung, CSRF fehlt: keine Wirkung); Routenzeilen `RouteInventoryTest` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
 | S-FEHLER-SERVER, S-SITZUNGSABLAUF | T2 | `ExceptionMapperTest` (bestehend); zentral | n. p. (zentral) |
-| S-NICHT-MEHR-VORHANDEN | T2 | `CheckHttpSliceTest.unknownCheckAndItemReturn404` | ✖ offen |
-| AC1, AC2, AC7 | T1, T2 | `CheckRatingServiceTest.setsQuantityAndValueAndClearsValueKeepingQuantity`; `CheckHttpSliceTest.putQuantityAndValueRoundTripWithDecimals` | ✖ offen |
-| AC3, AC4 | T1, T2 | `CheckRatingServiceTest.rejectsValueAboveBelowAndNotNumeric`, `.requiresQuantityBeforeValue`; `CheckHttpSliceTest.validationErrorsCarryFieldCodesAndParams` (reale Fehlerform, Parameter Menge) | ✖ offen |
-| AC5, AC6 | T1 | `CheckRatingServiceTest.refusesQuantityBelowExistingValues`, `.quantityZeroDropsZeroValuesButRefusesPositive` (Rekorder: nichts geschrieben bei Ablehnung) | ✖ offen |
-| AC8 | T1, T2 | `CheckRatingServiceTest.refusesItemsOutsideReleaseStructure`; `CheckHttpSliceTest.itemOfDraftOrOtherClientIsNotFound` | ✖ offen |
-| AC9 | T1, T2 | `CheckRatingServiceTest.refusesWritesOnCompletedCheck`; `CheckHttpSliceTest.completedCheckReturns409CheckCompleted` | ✖ offen |
-| AC10 | T3 | `CheckRatingRepositoryIT.concurrentQuantityAndValueKeepInvariant` | ✖ offen |
-| AC11 | T2, T3 | `CheckHttpSliceTest.foreignCheckIsNotFoundOnAllRatingRoutes`; `CheckRatingRepositoryIT.statementsAreClientScopedAndUpsertIsUnique` | ✖ offen |
-| AC12 | T2, T1 (Frontend, Vertrag) | `CheckHttpSliceTest.structureContainsQuantitiesAndValuesOnly`; `checks.test.ts › Struktur mit Werten, reale Fehlerform` | ✖ offen |
-| AC13 | T1, T3 | `MigrationRulesTest`; `ClientRepositoryIT.cascadeCoversEveryTableWithClientPath` (US-4.10, grün); `FlywayMigrationsIT` (einmal gezielt) | ✖ offen |
+| S-NICHT-MEHR-VORHANDEN | T2 | `CheckHttpSliceTest.unknownCheckAndItemReturn404` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC1, AC2, AC7 | T1, T2 | `CheckRatingServiceTest.setsQuantityAndValueAndClearsValueKeepingQuantity`; `CheckHttpSliceTest.putQuantityAndValueRoundTripWithDecimals` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC3, AC4 | T1, T2 | `CheckRatingServiceTest.rejectsValueAboveBelowAndNotNumeric`, `.requiresQuantityBeforeValue`; `CheckHttpSliceTest.validationErrorsCarryFieldCodesAndParams` (reale Fehlerform, Parameter Menge) | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC5, AC6 | T1 | `CheckRatingServiceTest.refusesQuantityBelowExistingValues`, `.quantityZeroDropsZeroValuesButRefusesPositive` (Rekorder: nichts geschrieben bei Ablehnung) | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC8 | T1, T2 | `CheckRatingServiceTest.refusesItemsOutsideReleaseStructure`; `CheckHttpSliceTest.itemOfDraftOrOtherClientIsNotFound` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC9 | T1, T2 | `CheckRatingServiceTest.refusesWritesOnCompletedCheck`; `CheckHttpSliceTest.completedCheckReturns409CheckCompleted` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC10 | T3 | `CheckRatingRepositoryIT.concurrentQuantityAndValueKeepInvariant` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC11 | T2, T3 | `CheckHttpSliceTest.foreignCheckIsNotFoundOnAllRatingRoutes`; `CheckRatingRepositoryIT.statementsAreClientScopedAndUpsertIsUnique` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC12 | T2, T1 (Frontend, Vertrag) | `CheckHttpSliceTest.structureContainsQuantitiesAndValuesOnly`; `checks.test.ts › Struktur mit Werten, reale Fehlerform` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC13 | T1, T3 | `MigrationRulesTest`; `ClientRepositoryIT.cascadeCoversEveryTableWithClientPath` (US-4.10, grün); `FlywayMigrationsIT` (einmal gezielt) | ✔ grün (Rauchtest-Belege am Ende der Welle) |
 
 ## Annahmen und offene Fragen
 
@@ -74,12 +74,16 @@ Als Prüfer möchte ich die Menge eines Prüfmerkmals einmal eintragen und je Qu
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | 2026-12-10 18:15 bis 2026-12-10 19:20 (Zeitstempel, ohne Abzug von Unterbrechungen) |
 | Zeilen der Story-Datei | |
 | Eigene AC | |
 | Standardkriterien (Kennungen unter „Gilt“) | |
 | Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
 | Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | 0 berichtet |
 | Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | Suite 461, IT 6 (+14 B1), Startup 4/4 einmal, Server-Laeufe ueber Vorgabe (3 in B2); Gegenproben 6 (Sperre, Mandanten-/Eigentumsfilter, Recht vor Suche, Leeren, Atomaritaet) alle rot an erwarteter Assertion; wiederkehrender Socket-Abbruch in Server-Tests (RouteProtectionTest/ClientHttpSliceTest), im Wiederholungslauf gruen: Flake |
+
+## Backlog
+
+- Performance get()/item(): Struktur je Pruefmerkmal neu geladen (vor grossen Pruefungen buendeln).`r`n- toter Parameter lock in visibleCheck, doppelte Zahlkonvertierung, persistItem mit Owner null (Test belegt Hilfsaufruf).`r`n- Flake Socket-Abbruch in Server-Tests beheben (Ursache klaeren statt wiederholen).

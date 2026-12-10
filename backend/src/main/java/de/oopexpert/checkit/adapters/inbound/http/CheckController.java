@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.application.CheckService;
-import de.oopexpert.checkit.application.CheckStructureService;
+import de.oopexpert.checkit.application.CheckEntryService;
 import de.oopexpert.checkit.domain.Check;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.oopdi.annotation.Injectable;
@@ -14,46 +14,91 @@ import java.util.Map;
 public class CheckController {
     public static final String PATH = "/api/clients/{client}/checks";
     private final CheckService checks;
-    private final CheckStructureService structure;
+    private final CheckEntryService entries;
     private final JsonSupport json;
 
-    public CheckController(CheckService checks, CheckStructureService structure, JsonSupport json) {
+    public CheckController(CheckService checks, CheckEntryService entries, JsonSupport json) {
         this.checks = checks;
-        this.structure = structure;
+        this.entries = entries;
         this.json = json;
     }
 
     public void get(Context context) {
-        ClientRef client = checks.authorizeMember(context.pathParam("client"));
-        CheckStructureService.View view = structure.get(client, context.pathParam("check"));
+        CheckEntryService.View view = entries.get(context.pathParam("client"), context.pathParam("check"));
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("check", view.check().id().toString());
         response.put("profile", view.check().profile());
         response.put("releaseNumber", view.check().releaseNumber());
         response.put("createdAt", view.check().createdAt().toString());
-        if (view.createdBy() != null) response.put("createdBy", view.createdBy());
+        if (view.role() == de.oopexpert.checkit.domain.ClientRole.MANAGER) response.put("createdBy", view.check().createdBy());
         response.put("state", view.check().state().name());
-        response.put("units", view.structure().units().stream().map(unit -> Map.of(
-                "name", unit.name(), "category", unit.category(), "items", unit.items().stream().map(item -> {
+        response.put("units", view.units().stream().map(unit -> Map.of("name", unit.name(), "category", unit.category(),
+                "items", unit.items().stream().map(item -> {
                     Map<String, Object> itemView = new LinkedHashMap<>();
-                    itemView.put("checkElementType", item.checkElementType());
-                    itemView.put("unit", item.unit());
-                    itemView.put("defaultQuantity", item.defaultQuantity());
-                    itemView.put("quantity", null);
-                    itemView.put("reason", null);
-                    itemView.put("ratings", item.qualityElementTypes().stream().map(quality -> {
-                        Map<String, Object> rating = new LinkedHashMap<>();
-                        rating.put("qualityElementType", quality);
-                        rating.put("value", null);
-                        rating.put("state", "MISSING");
-                        return rating;
+                    itemView.put("checkElementType", item.checkElementType()); itemView.put("unit", item.unit());
+                    itemView.put("defaultQuantity", item.defaultQuantity()); itemView.put("quantity", item.quantity());
+                    itemView.put("reason", item.reason());
+                    itemView.put("ratings", item.ratings().stream().map(rating -> {
+                        Map<String, Object> ratingView = new LinkedHashMap<>();
+                        ratingView.put("qualityElementType", rating.qualityElementType()); ratingView.put("value", rating.value());
+                        ratingView.put("state", rating.state()); return ratingView;
                     }).toList());
                     return itemView;
                 }).toList())).toList());
-        response.put("summary", Map.of("total", view.totalRatings(), "rated", 0, "missing", view.totalRatings(),
-                "reasonedItems", 0, "zeroQuantityItems", 0));
-        response.put("counts", Map.of("units", view.totalUnits(), "items", view.totalItems(), "ratings", view.totalRatings()));
+        response.put("summary", Map.of("total", view.summary().total(), "rated", view.summary().rated(), "missing", view.summary().missing(),
+                "reasonedItems", view.summary().reasonedItems(), "zeroQuantityItems", view.summary().zeroQuantityItems()));
+        response.put("counts", Map.of("units", view.units().size(), "items", view.units().stream().mapToInt(unit -> unit.items().size()).sum(),
+                "ratings", view.summary().total()));
         context.contentType("application/json; charset=utf-8").result(json.write(response));
+    }
+
+    public void putQuantity(Context context) {
+        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        QuantityRequest request = json.read(context, QuantityRequest.class);
+        var result = entries.setQuantity(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
+                context.pathParam("item"), JsonSupport.numberOrNaN(request.quantity()));
+        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+    }
+
+    public void putRating(Context context) {
+        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        RatingRequest request = json.read(context, RatingRequest.class);
+        var result = entries.setRating(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
+                context.pathParam("item"), context.pathParam("quality"), JsonSupport.numberOrNaN(request.value()));
+        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+    }
+
+    public void putReason(Context context) {
+        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        ReasonRequest request = json.read(context, ReasonRequest.class);
+        var result = entries.setReason(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
+                context.pathParam("item"), request.reason());
+        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+    }
+
+    public void putRatings(Context context) {
+        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        RatingsRequest request = json.read(context, RatingsRequest.class);
+        if (request.values() == null || !request.values().isObject()) {
+            throw new de.oopexpert.checkit.domain.ValidationException(List.of(
+                    new de.oopexpert.checkit.domain.FieldError("values", "VALUE_NOT_A_NUMBER")));
+        }
+        Map<String, Number> values = new LinkedHashMap<>();
+        request.values().fields().forEachRemaining(field -> values.put(field.getKey(), JsonSupport.numberOrNaN(field.getValue())));
+        var result = entries.setRatings(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
+                context.pathParam("item"), values);
+        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+    }
+
+    private static Map<String, Object> itemResponse(CheckEntryService.ItemView item) {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("checkElementType", item.checkElementType()); response.put("unit", item.unit());
+        response.put("defaultQuantity", item.defaultQuantity()); response.put("quantity", item.quantity()); response.put("reason", item.reason());
+        response.put("ratings", item.ratings().stream().map(rating -> {
+            Map<String, Object> value = new LinkedHashMap<>(); value.put("qualityElementType", rating.qualityElementType());
+            value.put("value", rating.value()); value.put("state", rating.state()); return value;
+        }).toList());
+        return response;
     }
 
     public void create(Context context) {
@@ -87,6 +132,10 @@ public class CheckController {
     }
 
     public record CreateRequest(String profile) { }
+    public record QuantityRequest(com.fasterxml.jackson.databind.JsonNode quantity) { }
+    public record RatingRequest(com.fasterxml.jackson.databind.JsonNode value) { }
+    public record ReasonRequest(String reason) { }
+    public record RatingsRequest(com.fasterxml.jackson.databind.JsonNode values) { }
     public record ListResponse(List<Map<String, Object>> checks) {
         public ListResponse { checks = List.copyOf(checks); }
     }

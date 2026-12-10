@@ -28,6 +28,8 @@ public class JdbcClientRepository extends ClientRepositoryPort {
      * schema: a new migration with client reference needs a step here, otherwise that test is red.
      */
     private static final List<CascadeStep> CASCADE = List.of(
+            new CascadeStep("check_rating", JdbcClientRepository::deleteClientCheckRatings),
+            new CascadeStep("check_item", JdbcClientRepository::deleteClientCheckItems),
             new CascadeStep("check_record", JdbcClientRepository::deleteClientChecks),
             new CascadeStep("quality_element", JdbcClientRepository::deleteClientQualityElements),
             new CascadeStep("quality_element_type", JdbcClientRepository::deleteClientQualityElementTypes),
@@ -286,6 +288,16 @@ public class JdbcClientRepository extends ClientRepositoryPort {
     static int deleteClientQualityElements(java.sql.Connection connection, long clientId) throws SQLException {
         return executeClientDelete(connection, "DELETE FROM quality_element q USING check_profile p, check_schema s "
                 + "WHERE q.check_profile_id=p.id AND p.check_schema_id=s.id AND s.client_id=?", clientId);
+    }
+
+    static int deleteClientCheckRatings(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM check_rating r USING check_record cr "
+                + "WHERE r.check_id=cr.id AND cr.client_id=?", clientId);
+    }
+
+    static int deleteClientCheckItems(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM check_item i USING check_record cr "
+                + "WHERE i.check_id=cr.id AND cr.client_id=?", clientId);
     }
 
     static int deleteClientQualityElementTypes(java.sql.Connection connection, long clientId) throws SQLException {

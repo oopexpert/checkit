@@ -25,6 +25,12 @@ class RouteInventoryTest {
             assertTrue(routes.contains("GET /api/clients/{client}/checks"), routes.toString());
             assertTrue(routes.contains("GET /api/clients/{client}/checks/{check}"), routes.toString());
             assertTrue(routes.contains("PUT /api/clients/{client}/checks/{check}"), routes.toString());
+            assertTrue(routes.contains("PUT /api/clients/{client}/checks/{check}/units/{unit}/items/{item}/quantity"), routes.toString());
+            assertTrue(routes.contains("PUT /api/clients/{client}/checks/{check}/units/{unit}/items/{item}/ratings/{quality}"), routes.toString());
+            assertTrue(routes.contains("PUT /api/clients/{client}/checks/{check}/units/{unit}/items/{item}/ratings"), routes.toString());
+            assertTrue(routes.contains("PUT /api/clients/{client}/checks/{check}/units/{unit}/items/{item}/reason"), routes.toString());
+            assertTrue(routes.contains("PUT /api/clients/{client}/checks/{check}/units/{unit}/items/{item}/quantity"), routes.toString());
+            assertTrue(routes.contains("PUT /api/clients/{client}/checks/{check}/units/{unit}/items/{item}/ratings/{quality}"), routes.toString());
             assertTrue(routes.contains("GET /api/clients/{client}/checks/{check}"), routes.toString());
             assertTrue(routes.contains("POST /api/clients/{client}/profiles"), routes.toString());
             assertTrue(routes.contains("GET /api/clients/{client}/profiles/{profile}"), routes.toString());

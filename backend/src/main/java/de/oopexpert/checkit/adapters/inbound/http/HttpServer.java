@@ -234,6 +234,7 @@ public class HttpServer {
                 if (ctx.path().split("/", -1).length == 6) exceptionMapper.handleUnitUnderTestNotFound(ctx);
                 else exceptionMapper.handleStatus(ctx, 404);
             }
+            else if (ctx.path().startsWith(CheckController.PATH + "/")) exceptionMapper.handleCheckNotFound(ctx);
             else {
                 exceptionMapper.handleStatus(ctx, 404);
             }
@@ -279,6 +280,14 @@ public class HttpServer {
         apiAccess.put(config.routes, CheckController.PATH + "/{check}", checkController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckController.PATH, checkController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckController.PATH + "/{check}", checkController::get, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/quantity",
+                checkController::putQuantity, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/ratings/{quality}",
+                checkController::putRating, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/ratings",
+                checkController::putRatings, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/reason",
+                checkController::putReason, RouteRole.SESSION_REQUIRED);
     }
 
     private static boolean isClientDetailPath(String path) {

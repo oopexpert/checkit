@@ -103,6 +103,7 @@ public class TestApplication implements AutoCloseable {
         qualityElementRepository().reset();
         profileReleaseRepository().reset();
         checkRepository().reset();
+        checkEntryRepository().reset();
         requiredRatingSource().reset();
         releaseRequiredRatingSource().reset();
         fakeClientAccess().reset();
@@ -159,6 +160,9 @@ public class TestApplication implements AutoCloseable {
     }
     public de.oopexpert.checkit.FakeCheckRepository checkRepository() {
         return container.getInstance(de.oopexpert.checkit.FakeCheckRepository.class);
+    }
+    public de.oopexpert.checkit.FakeCheckEntryRepository checkEntryRepository() {
+        return container.getInstance(de.oopexpert.checkit.FakeCheckEntryRepository.class);
     }
     public de.oopexpert.checkit.FakeRequiredRatingSource requiredRatingSource() {
         return container.getInstance(de.oopexpert.checkit.FakeRequiredRatingSource.class);

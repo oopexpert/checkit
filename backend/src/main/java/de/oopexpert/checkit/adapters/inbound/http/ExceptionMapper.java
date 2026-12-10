@@ -24,6 +24,7 @@ import de.oopexpert.checkit.domain.ProfileReleasedException;
 import de.oopexpert.checkit.domain.CheckIdInUseException;
 import de.oopexpert.checkit.domain.ProfileNotReleasedException;
 import de.oopexpert.checkit.domain.NoRequiredRatingsException;
+import de.oopexpert.checkit.domain.CheckCompletedException;
 
 import de.oopexpert.checkit.domain.DraftChangedException;
 import de.oopexpert.checkit.domain.ReleaseConflictException;
@@ -82,6 +83,7 @@ public class ExceptionMapper {
         if (cause instanceof DraftChangedException) { respond(ctx, 409, "DRAFT_CHANGED"); return; }
         if (cause instanceof ReleaseConflictException) { respond(ctx, 409, "RELEASE_CONFLICT"); return; }
         if (cause instanceof CheckIdInUseException) { respond(ctx, 409, "CHECK_ID_IN_USE"); return; }
+        if (cause instanceof CheckCompletedException) { respond(ctx, 409, "CHECK_COMPLETED"); return; }
         if (cause instanceof ProfileNotReleasedException) { respond(ctx, 409, "PROFILE_NOT_RELEASED"); return; }
         if (cause instanceof NoRequiredRatingsException) { respond(ctx, 422, "NO_REQUIRED_RATINGS"); return; }
         if (cause instanceof ProfileReleasedException) { respond(ctx, 409, "PROFILE_RELEASED"); return; }
@@ -130,6 +132,8 @@ public class ExceptionMapper {
     }
 
     public void handleCategoryNotFound(Context ctx) { respond(ctx, 404, "CATEGORY_NOT_FOUND"); }
+
+    public void handleCheckNotFound(Context ctx) { respond(ctx, 404, "CHECK_NOT_FOUND"); }
 
     public void handleCheckElementTypeNotFound(Context ctx) { respond(ctx, 404, "CHECK_ELEMENT_TYPE_NOT_FOUND"); }
 
