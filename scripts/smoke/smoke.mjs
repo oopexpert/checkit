@@ -121,6 +121,10 @@ let deletionOtherManagerCreated = false
 let deletionOtherManagerName
 let us43ManagerCreated = false
 let us43ManagerName
+let us44ManagerCreated = false
+let us44ManagerName
+let us44InspectorCreated = false
+let us44InspectorName
 let demoClientCreated = false
 let profileHelperClientCreated = false
 let demoBenCreated = false
@@ -699,6 +703,8 @@ async function attemptCleanup() {
       ...(deletionManagerCreated && deletionManagerName ? [{ username: deletionManagerName, markDeleted: () => { deletionManagerCreated = false } }] : []),
       ...(deletionOtherManagerCreated && deletionOtherManagerName ? [{ username: deletionOtherManagerName, markDeleted: () => { deletionOtherManagerCreated = false } }] : []),
       ...(us43ManagerCreated && us43ManagerName ? [{ username: us43ManagerName, markDeleted: () => { us43ManagerCreated = false } }] : []),
+      ...(us44ManagerCreated && us44ManagerName ? [{ username: us44ManagerName, markDeleted: () => { us44ManagerCreated = false } }] : []),
+      ...(us44InspectorCreated && us44InspectorName ? [{ username: us44InspectorName, markDeleted: () => { us44InspectorCreated = false } }] : []),
       ...(demoBenCreated ? [{ username: demoInspectorName, markDeleted: () => { demoBenCreated = false } }] : []),
     ]
     for (const user of cleanupUsers) {
@@ -4627,6 +4633,197 @@ try {
     await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(us43ManagerName)}))`, 'US-4.3 Manager aus Benutzerliste entfernt')
     us43ManagerCreated=false
     return 'Eigener Manager/Mandant; Profil-DELETE mit Version 204, Wiederanlage und Freigabe Version 1; CLIENT_NOT_EMPTY mit Zähler/Dialog; Entwurf entfernt, Mandant trotz Version 204 gelöscht; Ende: Administrator auf /clients'
+  })
+  // US-4.4 steht nach dem bestehenden US-4.3-Test und vor der Klinik-Nord-Bereinigung.
+  // Der Abschnitt erzeugt einen eigenen Mandanten, Manager und Prüfer mit Zufallssuffix;
+  // der Gesamtlauf endet wie zuvor als Administrator auf /users und die folgenden
+  // Klinik-Nord-Aufräumschritte bleiben unverändert.
+  const us44Suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+  const us44ClientName = `Freigabe ${us44Suffix}`
+  us44ManagerName = `rauchtest-us44-m-${randomBytes(4).toString('hex')}`
+  us44InspectorName = `rauchtest-us44-p-${randomBytes(4).toString('hex')}`
+  const us44ManagerInitialPassword = `M44-${randomBytes(24).toString('base64url')}!`
+  const us44ManagerPassword = `M44-${randomBytes(24).toString('base64url')}!`
+  const us44InspectorInitialPassword = `P44-${randomBytes(24).toString('base64url')}!`
+  const us44InspectorPassword = `P44-${randomBytes(24).toString('base64url')}!`
+  const us44CategoryName = `Kategorie ${us44Suffix}`
+  const us44CheckTypeName = `Prüfmerkmal ${us44Suffix}`
+  const us44UnitName = `Prüfobjekt ${us44Suffix}`
+  const us44StandardQualityType = `Standardmerkmal ${us44Suffix}`
+  const us44ReserveQualityType = `Reservemerkmal ${us44Suffix}`
+  const us44ClientPath = `/my-clients/${encodeURIComponent(us44ClientName)}`
+  const us44ProfileListPath = `${us44ClientPath}/profiles`
+  const us44ProfilePath = (name) => `${us44ProfileListPath}/${encodeURIComponent(name)}`
+  const us44ClientApi = `/api/clients/${encodeURIComponent(us44ClientName)}`
+  await step('US-4.4 Eigenen Mandanten, Manager und Prüfer anlegen', async () => {
+    if (loggedIn) {
+      await logout('US-4.4 vor eigener Datenanlage abmelden')
+      await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.4 Administrator anmelden')
+      loggedIn = false
+    } else {
+      await navigateDirect(`${baseUrl}/login`)
+      await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.4 Administrator anmelden')
+    }
+    await fill('#username', 'security_admin'); await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.4 als Administrator anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'US-4.4 Administrator angemeldet')
+    loggedIn = true
+
+    const createUser = async (username, password, label) => {
+      await navigateDirect(`${baseUrl}/users/new`)
+      await waitExpression(`location.pathname==='/users/new'&&!!document.querySelector('#new-username')`, `${label}: Benutzerformular`)
+      await fill('#new-username', username); await fill('#initial-password', password)
+      await click(`document.querySelector('button[type=submit]')`, `${label}: Benutzer anlegen`)
+      await waitExpression(`location.pathname==='/users'&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(username)}))`, `${label}: Benutzer in Liste`)
+    }
+    await createUser(us44ManagerName, us44ManagerInitialPassword, 'US-4.4 eigener Manager')
+    us44ManagerCreated = true
+    await createUser(us44InspectorName, us44InspectorInitialPassword, 'US-4.4 eigener Prüfer')
+    us44InspectorCreated = true
+    const created = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      const client=await fetch('/api/clients',{method:'POST',headers,body:JSON.stringify({name:${JSON.stringify(us44ClientName)}}),cache:'no-store'});if(client.status!==201)return {where:'Mandant',status:client.status}
+      const manager=await fetch(${JSON.stringify(`${us44ClientApi}/managers`)},{method:'POST',headers,body:JSON.stringify({username:${JSON.stringify(us44ManagerName)}}),cache:'no-store'});if(manager.status!==201)return {where:'Manager',status:manager.status}
+      return {where:'Prüfer wird später vom Manager zugeordnet',status:201}
+    })()`)
+    await require(created.status===201, `US-4.4 Mandant/Managerzuordnung fehlgeschlagen: ${created.where} ${created.status}`)
+
+    await logout('US-4.4 Administrator vor Manageranmeldung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.4 eigenen Manager anmelden')
+    loggedIn = false
+    await fill('#username', us44ManagerName); await fill('#password', us44ManagerInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.4 eigenen Manager anmelden')
+    await waitExpression(`location.pathname==='/password'&&!!document.querySelector('#current-password')`, 'US-4.4 Manager muss Passwort wechseln')
+    await fill('#current-password', us44ManagerInitialPassword); await fill('#new-password', us44ManagerPassword); await fill('#repeat-password', us44ManagerPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.4 Managerpasswort wechseln')
+    await waitExpression(`location.pathname!=='/login'&&document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(us44ManagerName)})`, 'US-4.4 Manager nach Passwortwechsel angemeldet')
+    loggedIn = true
+
+    await navigateDirect(`${baseUrl}${us44ClientPath}/inspectors`)
+    await waitExpression(`!!document.querySelector('[role=combobox]')`, 'US-4.4 Prüferzuordnung für eigenen Mandanten')
+    await fill('[role=combobox]', us44InspectorName)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some(option=>option.textContent.trim()===${JSON.stringify(us44InspectorName)})`, 'US-4.4 eigener Prüfer auswählbar')
+    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.4 eigenen Prüfer zuordnen')
+    await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(us44InspectorName)})`, 'US-4.4 Prüfer dem eigenen Mandanten zugeordnet')
+    return 'Eigener Mandant mit zufälligem Manager und zugeordnetem Prüfer; Manager angemeldet'
+  })
+  await step('US-4.4 Zwei Profile mit Inhalt freigeben', async () => {
+    const draft = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken};const post=async(path,body)=>fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'}).then(r=>r.status)
+      const category=await post(${JSON.stringify(`${us44ClientApi}/categories`)},{name:${JSON.stringify(us44CategoryName)}})
+      const type=await post(${JSON.stringify(`${us44ClientApi}/check-element-types`)},{name:${JSON.stringify(us44CheckTypeName)},unit:'Stück'})
+      const assignment=await post(${JSON.stringify(`${us44ClientApi}/categories/${encodeURIComponent(us44CategoryName)}/check-element-types`)},{checkElementType:${JSON.stringify(us44CheckTypeName)},importance:5})
+      const unit=await post(${JSON.stringify(`${us44ClientApi}/units-under-test`)},{name:${JSON.stringify(us44UnitName)},category:${JSON.stringify(us44CategoryName)}})
+      const standard=await post(${JSON.stringify(`${us44ClientApi}/profiles`)},{name:'Standard'})
+      const reserve=await post(${JSON.stringify(`${us44ClientApi}/profiles`)},{name:'Reserve'})
+      const standardType=await post(${JSON.stringify(`${us44ClientApi}/profiles/Standard/quality-element-types`)},{name:${JSON.stringify(us44StandardQualityType)}})
+      const reserveType=await post(${JSON.stringify(`${us44ClientApi}/profiles/Reserve/quality-element-types`)},{name:${JSON.stringify(us44ReserveQualityType)}})
+      return {category,type,assignment,unit,standard,reserve,standardType,reserveType}
+    })()`)
+    await require(Object.values(draft).every(status=>status===201), `US-4.4 Prüfschema/Profile konnten nicht angelegt werden: ${JSON.stringify(draft)}`)
+    for (const profileName of ['Standard', 'Reserve']) {
+      const detailPath = us44ProfilePath(profileName)
+      await navigateDirect(`${baseUrl}${detailPath}`)
+      const releaseAction = ` [...document.querySelectorAll('.profile-release button')].find(button=>button.textContent.trim()==='Prüfprofil freigeben')`
+      await waitExpression(`location.pathname===${JSON.stringify(detailPath)}&&document.querySelector('.profile-release [role=status]')?.textContent.trim()==='Noch nicht freigegeben'&&!!${releaseAction}`, `US-4.4 ${profileName} mit Inhalt und Freigabeaktion`)
+      await click(releaseAction, `US-4.4 ${profileName} Freigabedialog öffnen`)
+      await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] p')?.textContent.includes('Version 1')`, `US-4.4 ${profileName} Freigabedialog nennt Version 1`)
+      await clickText('dialog[open] button', 'Prüfprofil freigeben', `US-4.4 ${profileName} Version 1 freigeben`)
+      await waitExpression(`!document.querySelector('dialog[open]')&&document.querySelector('.profile-release [role=status]')?.textContent.includes('Aktuell freigegeben: Version 1')&&[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Keine Änderungen seit Version 1'))`, `US-4.4 ${profileName} ist unverändert Version 1`)
+    }
+    return 'Standard und Reserve enthalten je einen Qualitätsmerkmaltyp und sind unverändert als Version 1 freigegeben'
+  })
+  await step('US-4.4 Gemeinsames Prüfschema und profilbezogene Änderung', async () => {
+    const schemaChange = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const response=await fetch(${JSON.stringify(`${us44ClientApi}/units-under-test`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({name:${JSON.stringify(`${us44UnitName} 2`)},category:${JSON.stringify(us44CategoryName)}}),cache:'no-store'});return response.status})()`)
+    await require(schemaChange===201, `US-4.4 gemeinsame Schemaänderung fehlgeschlagen: ${schemaChange}`)
+    for (const profileName of ['Standard', 'Reserve']) {
+      const detailPath = us44ProfilePath(profileName)
+      await navigateDirect(`${baseUrl}${detailPath}`)
+      await waitExpression(`location.pathname===${JSON.stringify(detailPath)}&&!!document.querySelector('.profile-release [role=status]')`, `US-4.4 Freigabe für ${profileName} nach Schemaänderung`)
+      await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Seit Version 1 geändert: Prüfschema'))&&[...document.querySelectorAll('.profile-release button')].some(button=>button.textContent.trim()==='Prüfprofil freigeben')`, `US-4.4 ${profileName} erkennt gemeinsames Prüfschema`)
+    }
+    const profileChange = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const response=await fetch(${JSON.stringify(`${us44ClientApi}/profiles/Standard/quality-elements`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({category:${JSON.stringify(us44CategoryName)},checkElementType:${JSON.stringify(us44CheckTypeName)},qualityElementType:${JSON.stringify(us44StandardQualityType)}}),cache:'no-store'});return response.status})()`)
+    await require(profileChange===201, `US-4.4 Qualitätsmerkmaländerung an Standard fehlgeschlagen: ${profileChange}`)
+    const standardPath = us44ProfilePath('Standard')
+    await navigateDirect(`${baseUrl}${standardPath}`)
+    await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Seit Version 1 geändert: Prüfschema, Prüfprofil'))`, 'US-4.4 Standard nennt Prüfschema und Prüfprofil')
+    const reservePath = us44ProfilePath('Reserve')
+    await navigateDirect(`${baseUrl}${reservePath}`)
+    await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Seit Version 1 geändert: Prüfschema'))&&! [...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Prüfprofil'))`, 'US-4.4 Reserve nennt nur das Prüfschema, nicht Prüfprofil')
+    return 'Beide Version-1-Profile erkennen die Schemaänderung; nur Standard nennt zusätzlich „Prüfprofil“'
+  })
+  await step('US-4.4 Prüfer und Administrator ohne Freigabe', async () => {
+    const profilePath = us44ProfilePath('Standard')
+    await logout('US-4.4 Manager vor Prüferprüfung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.4 eigenen Prüfer anmelden')
+    loggedIn = false
+    await fill('#username', us44InspectorName); await fill('#password', us44InspectorInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.4 eigenen Prüfer anmelden')
+    await waitExpression(`location.pathname==='/password'&&!!document.querySelector('#current-password')`, 'US-4.4 Prüfer muss Passwort wechseln')
+    await fill('#current-password', us44InspectorInitialPassword); await fill('#new-password', us44InspectorPassword); await fill('#repeat-password', us44InspectorPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.4 Prüferpasswort wechseln')
+    await waitExpression(`location.pathname!=='/login'&&document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(us44InspectorName)})`, 'US-4.4 Prüfer nach Passwortwechsel angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${profilePath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(profilePath)}&&document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'&&document.body.innerText.includes('Sie dürfen diese Seite nicht aufrufen.')`, 'US-4.4 Prüfer erhält Keine Berechtigung am Profil')
+    await require(await evaluate(`!document.querySelector('.profile-release')&&!document.body.innerText.includes('Freigabe')`), 'US-4.4 Prüfer sieht keinen Freigabeabschnitt')
+
+    await logout('US-4.4 Prüfer vor Administratorprüfung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.4 Administrator anmelden')
+    loggedIn = false
+    await fill('#username', 'security_admin'); await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.4 als Administrator anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'US-4.4 Administrator angemeldet')
+    loggedIn = true
+    await navigateDirect(`${baseUrl}${profilePath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(profilePath)}&&document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'&&document.body.innerText.includes('Sie dürfen diese Seite nicht aufrufen.')`, 'US-4.4 Administrator erhält Keine Berechtigung am Profil')
+    await require(await evaluate(`!document.querySelector('.profile-release')&&!document.body.innerText.includes('Freigabe')`), 'US-4.4 Administrator sieht keinen Freigabeabschnitt')
+    return 'Prüfer und Administrator erhalten am Profil Keine Berechtigung; der Freigabeabschnitt fehlt in beiden Ansichten'
+  })
+  await step('US-4.4 Mandantengrenze Freigabe', async () => {
+    await logout('US-4.4 Administrator vor eigener Managerprüfung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.4 eigenen Manager anmelden')
+    loggedIn = false
+    await fill('#username', us44ManagerName); await fill('#password', us44ManagerPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.4 eigenen Manager anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(us44ManagerName)})`, 'US-4.4 eigener Manager angemeldet')
+    loggedIn = true
+    const foreignProfilePath = `${demoProfilePath}`
+    await navigateDirect(`${baseUrl}${foreignProfilePath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(foreignProfilePath)}&&document.querySelector('h1')?.textContent.trim()==='Dieser Mandant existiert nicht mehr.'`, 'US-4.4 fremde Profiladresse zeigt Nicht-gefunden-Meldung')
+    await require(await evaluate(`!document.querySelector('.profile-release')&&! [...document.querySelectorAll('button,a')].some(control=>control.textContent.includes('Prüfprofil freigeben'))`), 'US-4.4 fremde Profiladresse bietet keine Freigabeaktion')
+    return 'Eigener Manager sieht unter Klinik Nords Profiladresse „Dieser Mandant existiert nicht mehr.“; keine Freigabeaktion'
+  })
+  await step('US-4.4 Eigenen Mandanten und Benutzer aufräumen', async () => {
+    const removed = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'X-CSRF-Token':session.csrfToken};const del=async(path)=>fetch(path,{method:'DELETE',headers,cache:'no-store'}).then(r=>r.status)
+      const standard=await del(${JSON.stringify(`${us44ClientApi}/profiles/Standard`)});const reserve=await del(${JSON.stringify(`${us44ClientApi}/profiles/Reserve`)});const unit2=await del(${JSON.stringify(`${us44ClientApi}/units-under-test/${encodeURIComponent(`${us44UnitName} 2`)}`)});const unit=await del(${JSON.stringify(`${us44ClientApi}/units-under-test/${encodeURIComponent(us44UnitName)}`)});const assignment=await del(${JSON.stringify(`${us44ClientApi}/categories/${encodeURIComponent(us44CategoryName)}/check-element-types/${encodeURIComponent(us44CheckTypeName)}`)});const category=await del(${JSON.stringify(`${us44ClientApi}/categories/${encodeURIComponent(us44CategoryName)}`)});const type=await del(${JSON.stringify(`${us44ClientApi}/check-element-types/${encodeURIComponent(us44CheckTypeName)}`)})
+      return {standard,reserve,unit2,unit,assignment,category,type}
+    })()`)
+    await require(Object.values(removed).every(status=>status===204), `US-4.4 Fachdaten des eigenen Mandanten konnten nicht entfernt werden: ${JSON.stringify(removed)}`)
+    await logout('US-4.4 Manager vor Mandantenbereinigung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.4 Administrator zur Mandantenbereinigung anmelden')
+    loggedIn = false
+    await fill('#username', 'security_admin'); await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.4 Administrator zur Mandantenbereinigung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'US-4.4 Administrator für Mandantenbereinigung angemeldet')
+    loggedIn = true
+    const clientRemoved = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());return fetch(${JSON.stringify(us44ClientApi)},{method:'DELETE',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'}).then(r=>r.status)})()`)
+    await require(clientRemoved===204, `US-4.4 eigener Mandant konnte nicht entfernt werden: ${clientRemoved}`)
+    for (const username of [us44InspectorName, us44ManagerName]) {
+      await navigateDirect(`${baseUrl}/users`)
+      await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')`, `US-4.4 Benutzerliste zum Aufräumen: ${username}`)
+      await clickText('table a', username, `US-4.4 ${username} zum Löschen öffnen`)
+      await waitExpression(`location.pathname===${JSON.stringify(`/users/${username}`)}&&[...document.querySelectorAll('button')].some(button=>button.textContent.trim()==='Benutzer löschen')`, `US-4.4 Löschaktion für ${username}`)
+      await clickText('button', 'Benutzer löschen', `US-4.4 ${username} Löschdialog öffnen`)
+      await waitExpression(`!!document.querySelector('dialog[open]')`, `US-4.4 ${username} Löschdialog`)
+      await clickText('dialog[open] button', 'Benutzer löschen', `US-4.4 ${username} entfernen`)
+      await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(username)}))`, `US-4.4 ${username} entfernt`)
+      if (username === us44InspectorName) us44InspectorCreated = false
+      if (username === us44ManagerName) us44ManagerCreated = false
+    }
+    return 'Eigene Profile, Prüfschema, Mandant und beide Zusatzkonten entfernt; Administrator endet auf /users'
   })
   await step('Aufräumen und Mandant löschen', async () => {
     await logout('Administrator vor anna-Aufräumen abmelden')

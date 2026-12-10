@@ -42,3 +42,11 @@ Backend-Auftrag meldete Gegenproben als nicht belegbar; Orchestrator prueft Ausg
 ## US-4.2 (2026-12-10 08:34 bis 2026-12-10 09:31)
 
 Orchestrator-Entscheidung: Profilname zaehlt als Aenderung des Pruefprofils (Namensvergleich zusaetzlich zum Digest, Digest-Format unveraendert). Backend: Gegenprobe (b) zunaechst nicht rot (Schutz im Adapter nur ueber Fake belegt) -> IT-Assertion ergaenzt; danach meldete der Entwickler gruen, obwohl der Adapter im Probezustand war (Orchestrator an Logdatei erkannt, Wiederherstellung veranlasst, Ergebnis am Code per Grep und an Logs verifiziert). Frontend 661, Rauchtest-Abschnitt, Volllauf 189/189. Offen in Teil 1: US-4.4 (Rauchtest/Demo-Anleitung, Gesamtlaeufe, Etappenprotokoll).
+
+## US-4.4 und Abschluss Teil 1 (2026-12-10 09:41 bis 2026-12-10 10:03)
+
+Welle US-4.1 bis 4.4: EIN Gesamtlauf (195/195, 289 s) statt je Story. Skript (6 Schritte) und README parallel, Gegenproben (a) und (b2) rot, (b1) nicht rot (Browser sieht Datenbankreste nicht). Demo-Anleitung: README.md Abschnitt Demo: Versionierung (Etappe E4, Teil 1).
+
+### Teil 1 gesamt
+
+Stories 4.1 (dd10c60), 4.3 (f7c01e6), 4.2 (204fe6b), 4.4 (siehe Git-Log). Offen vor Teil 2: Regel Pruefprofil mit Pruefungen loeschen, F-E4-10 (Begriff Standardmenge), F-E4-11, F-E4-12, Messung der Digest-Kosten, Backlog aus Review US-4.1, Retrospektive und AGENTS-Pruefung zum Etappenende (Teil 2).
