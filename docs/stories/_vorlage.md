@@ -65,3 +65,6 @@ Als <Rolle> möchte ich <Funktion>, damit <Nutzen>.
 | Standardkriterien (Kennungen unter „Gilt“) | <n> |
 | Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | <n> |
 | Im Browser gefundene Mängel (Zahl, je ein Stichwort) | <n: …> |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl, je ein Stichwort; „0“ ausdrücklich nennen) | <n: …> |
+| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf; aus Zeitstempeln der Ausgabedateien, nie geschätzt) | <Minuten je Phase> |
+| Laufzahlen: Rauchtest-Teilläufe (Zahl aus den Logdateien, nicht aus dem Bericht), Volllauf (Welle statt Story, siehe AGENTS.md) | <n> |
