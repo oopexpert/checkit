@@ -87,6 +87,24 @@ class CheckEntryHttpSliceTest {
     }
 
     @Test
+    void getReturnsUnitsInNaturalOrderRatherThanCreationOrder() throws Exception {
+        app.releaseRequiredRatingSource().setSnapshot(1, check, new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit("WC 10", "Sanitär"), new RequiredRatingSource.Unit("WC 2", "Sanitär"),
+                        new RequiredRatingSource.Unit("Flur", "Sanitär")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück")),
+                List.of(new RequiredRatingSource.QualityElement("Sanitär", ITEM, QUALITY)),
+                List.of()));
+
+        var response = login().get(BASE + "/" + check);
+
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode structure = json(response.body());
+        assertEquals(List.of("Flur", "WC 2", "WC 10"),
+                java.util.stream.StreamSupport.stream(structure.path("units").spliterator(), false)
+                        .map(unit -> unit.path("name").asText()).toList());
+    }
+
+    @Test
     void invalidValueReturnsFieldErrorAndNamesAreEncodedPathSegments() throws Exception {
         SliceHttpClient client = login();
         assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());

@@ -69,6 +69,54 @@ class CheckEntryServiceTest {
         assertEquals(List.of("permission", "check"), calls);
     }
 
+    @Test
+    void getSortsUnitsItemsAndQualityNamesNaturallyAndLoadsStructureOnce() {
+        var sourceCalls = new java.util.ArrayList<String>();
+        var snapshot = new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit("WC 10", "Sanitär"), new RequiredRatingSource.Unit("WC 2", "Sanitär")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "wc 10", "Stück"),
+                        new RequiredRatingSource.Assignment("Sanitär", "Ähre", "Stück"),
+                        new RequiredRatingSource.Assignment("Sanitär", "bODen 2", "Stück"),
+                        new RequiredRatingSource.Assignment("Sanitär", "Boden 10", "Stück")),
+                List.of(new RequiredRatingSource.QualityElement("Sanitär", "wc 10", "Geruch 10"),
+                        new RequiredRatingSource.QualityElement("Sanitär", "wc 10", "Ähre"),
+                        new RequiredRatingSource.QualityElement("Sanitär", "wc 10", "Geruch 2"),
+                        new RequiredRatingSource.QualityElement("Sanitär", "wc 10", "sauber"),
+                        new RequiredRatingSource.QualityElement("Sanitär", "Ähre", "sauber"),
+                        new RequiredRatingSource.QualityElement("Sanitär", "bODen 2", "sauber"),
+                        new RequiredRatingSource.QualityElement("Sanitär", "Boden 10", "sauber")),
+                List.of());
+        ClientContextResolver contexts = member(new java.util.ArrayList<>());
+        CheckRepositoryPort checks = new CheckRepositoryPort() {
+            @Override public Optional<Check> find(CheckScope scope, UUID id) {
+                return Optional.of(new Check(ID, "Profil", 1, Instant.EPOCH, "anna", CheckState.OPEN));
+            }
+        };
+        ReleaseRequiredRatingSourcePort source = new ReleaseRequiredRatingSourcePort() {
+            @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
+                sourceCalls.add(owner);
+                return snapshot;
+            }
+        };
+        CheckEntryRepositoryPort entries = new CheckEntryRepositoryPort() {
+            @Override public CheckEntryKey resolve(CheckScope scope, UUID id, String unit, String item, String quality) {
+                return new CheckEntryKey(1, 2, 3);
+            }
+            @Override public CheckEntry find(CheckScope scope, UUID id, long unit, long item) {
+                return new CheckEntry(null, null, Map.of());
+            }
+        };
+
+        var view = new CheckEntryService(contexts, authentication("anna"), checks, source, entries).get("Klinik", ID.toString());
+
+        assertEquals(List.of("WC 2", "WC 10"), view.units().stream().map(CheckEntryService.UnitView::name).toList());
+        assertEquals(List.of("bODen 2", "Boden 10", "wc 10", "Ähre"),
+                view.units().get(0).items().stream().map(CheckEntryService.ItemView::checkElementType).toList());
+        assertEquals(List.of("Geruch 2", "Geruch 10", "sauber", "Ähre"),
+                view.units().get(0).items().get(2).ratings().stream().map(CheckEntryService.RatingView::qualityElementType).toList());
+        assertEquals(List.of("anna"), sourceCalls);
+    }
+
     private static CheckEntryService service(ClientContextResolver contexts, CheckRepositoryPort checks, List<String> calls) {
         AuthenticationPort authentication = new AuthenticationPort() {
             @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("anna", false, false, false); }
@@ -85,6 +133,12 @@ class CheckEntryServiceTest {
             }
         };
         return new CheckEntryService(contexts, authentication, checks, source, entries);
+    }
+
+    private static AuthenticationPort authentication(String username) {
+        return new AuthenticationPort() {
+            @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser(username, false, false, false); }
+        };
     }
 
     private static ClientContextResolver member(List<String> calls) {

@@ -15,6 +15,7 @@ import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.RatingStates;
+import de.oopexpert.checkit.domain.NaturalNameOrder;
 import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.RequiredRatingSource;
@@ -109,13 +110,15 @@ public class CheckEntryService {
         int missing = 0;
         int reasonedItems = 0;
         int zeroQuantityItems = 0;
-        for (var unit : required.ratings().stream().map(RequiredRatings.RequiredRating::unitUnderTest).distinct().toList()) {
+        List<String> unitNames = required.ratings().stream().map(RequiredRatings.RequiredRating::unitUnderTest).distinct()
+                .sorted(NaturalNameOrder.comparator()).toList();
+        for (var unit : unitNames) {
             Map<String, List<RequiredRatings.RequiredRating>> byItem = new LinkedHashMap<>();
             required.ratings().stream().filter(rating -> rating.unitUnderTest().equals(unit))
                     .forEach(rating -> byItem.computeIfAbsent(rating.checkElementType(), ignored -> new ArrayList<>()).add(rating));
             List<ItemView> itemViews = new ArrayList<>();
-            for (var item : byItem.entrySet()) {
-                ItemView view = item(access, unit, item.getKey());
+            for (var item : byItem.keySet().stream().sorted(NaturalNameOrder.comparator()).toList()) {
+                ItemView view = item(access, required, unit, item);
                 itemViews.add(view);
                 if (view.reason() != null && view.ratings().stream().anyMatch(rating -> rating.state().equals("REASONED"))) reasonedItems++;
                 if (view.quantity() != null && view.quantity().signum() == 0) zeroQuantityItems++;
@@ -132,10 +135,14 @@ public class CheckEntryService {
     }
 
     private ItemView item(Access access, String unit, String item) {
-        RequiredRatingSource snapshot = source.load(access.client().id(), access.id(), access.scope().owner());
-        RequiredRatings required = RequiredRatings.compute(snapshot);
+        RequiredRatings required = RequiredRatings.compute(source.load(access.client().id(), access.id(), access.scope().owner()));
+        return item(access, required, unit, item);
+    }
+
+    private ItemView item(Access access, RequiredRatings required, String unit, String item) {
         List<RequiredRatings.RequiredRating> ratings = required.ratings().stream()
-                .filter(rating -> rating.unitUnderTest().equals(unit) && rating.checkElementType().equals(item)).toList();
+                .filter(rating -> rating.unitUnderTest().equals(unit) && rating.checkElementType().equals(item))
+                .sorted((left, right) -> NaturalNameOrder.compare(left.qualityElementType(), right.qualityElementType())).toList();
         if (ratings.isEmpty()) throw new de.oopexpert.checkit.domain.CheckItemNotFoundException();
         CheckEntryKey itemKey = resolve(access, unit, item, ratings.getFirst().qualityElementType());
         CheckEntry itemEntry = entries.find(access.scope(), access.id(), itemKey.unitId(), itemKey.assignmentId());
