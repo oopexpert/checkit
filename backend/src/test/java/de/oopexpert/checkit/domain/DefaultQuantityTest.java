@@ -8,19 +8,19 @@ import java.math.BigInteger;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-class MaxValueTest {
+class DefaultQuantityTest {
     @Test
     void acceptsDecimalsNormalizesScaleAndKeepsOptionalValue() {
-        assertEquals(new MaxValue(null), MaxValue.from(null, new Validation()));
-        assertEquals(new BigDecimal("1"), MaxValue.from(1, new Validation()).value());
-        assertEquals(new BigDecimal("1000000"), MaxValue.from(1_000_000L, new Validation()).value());
-        assertNull(MaxValue.from(Long.MAX_VALUE, new Validation()));
-        assertEquals(new BigDecimal("12.5"), MaxValue.from(new BigDecimal("12.50"), new Validation()).value());
-        assertEquals(new BigDecimal("12"), MaxValue.from(new BigDecimal("12.0"), new Validation()).value());
-        assertEquals(new BigDecimal("10"), MaxValue.from(new BigDecimal("1E+1"), new Validation()).value());
+        assertEquals(new DefaultQuantity(null), DefaultQuantity.from(null, new Validation()));
+        assertEquals(new BigDecimal("1"), DefaultQuantity.from(1, new Validation()).value());
+        assertEquals(new BigDecimal("1000000"), DefaultQuantity.from(1_000_000L, new Validation()).value());
+        assertNull(DefaultQuantity.from(Long.MAX_VALUE, new Validation()));
+        assertEquals(new BigDecimal("12.5"), DefaultQuantity.from(new BigDecimal("12.50"), new Validation()).value());
+        assertEquals(new BigDecimal("12"), DefaultQuantity.from(new BigDecimal("12.0"), new Validation()).value());
+        assertEquals(new BigDecimal("10"), DefaultQuantity.from(new BigDecimal("1E+1"), new Validation()).value());
         for (String valid : new String[] {"0.000001", "12.125", "1000000.000000"}) {
             Validation validation = new Validation();
-            assertEquals(expectedNormalized(valid), MaxValue.from(new BigDecimal(valid), validation).value());
+            assertEquals(expectedNormalized(valid), DefaultQuantity.from(new BigDecimal(valid), validation).value());
             assertEquals(0, validation.errors().size(), valid);
         }
     }
@@ -31,10 +31,10 @@ class MaxValueTest {
                 new BigDecimal("1.0000001"), new BigDecimal("1000000.000001"), Long.MAX_VALUE,
                 new BigInteger("9".repeat(100))}) {
             Validation validation = new Validation();
-            assertNull(MaxValue.from(invalid, validation), String.valueOf(invalid));
+            assertNull(DefaultQuantity.from(invalid, validation), String.valueOf(invalid));
             FieldError error = validation.errors().getFirst();
-            assertEquals("maxValue", error.field());
-            assertEquals("MAX_VALUE_OUT_OF_RANGE", error.code());
+            assertEquals("defaultQuantity", error.field());
+            assertEquals("DEFAULT_QUANTITY_OUT_OF_RANGE", error.code());
             assertEquals(Map.of("min", 0, "max", 1_000_000, "maxDecimals", 6), error.params());
         }
     }

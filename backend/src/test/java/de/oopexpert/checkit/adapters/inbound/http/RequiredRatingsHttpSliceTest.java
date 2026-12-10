@@ -90,10 +90,10 @@ class RequiredRatingsHttpSliceTest {
         assertEquals(1, response.path("total").asInt());
         assertEquals(Set.of("unitUnderTest", "category", "ratings"), fields(response.path("groups").get(0)));
         assertEquals("WC 1", response.path("groups").get(0).path("unitUnderTest").asText());
-        assertEquals(Set.of("checkElementType", "unit", "qualityElementType", "maxValue"),
+        assertEquals(Set.of("checkElementType", "unit", "qualityElementType", "defaultQuantity"),
                 fields(response.path("groups").get(0).path("ratings").get(0)));
-        assertEquals(12.5, response.path("groups").get(0).path("ratings").get(0).path("maxValue").asDouble());
-        assertTrue(responseBody.contains("\"maxValue\":12.5}"), responseBody);
+        assertEquals(12.5, response.path("groups").get(0).path("ratings").get(0).path("defaultQuantity").asDouble());
+        assertTrue(responseBody.contains("\"defaultQuantity\":12.5}"), responseBody);
         assertEquals(Set.of("name", "category"), fields(response.path("uncoveredUnitsUnderTest").get(0)));
         assertEquals("Ähre", response.path("uncoveredUnitsUnderTest").get(0).path("name").asText());
         assertFalse(response.toString().contains("\"id\""));

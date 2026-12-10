@@ -21,7 +21,7 @@ export interface CheckElementsSectionDeps extends UnitUnderTestDetailDeps {
   categoryPath: string;
 }
 
-interface FieldErrors { checkElementType?: string; maxValue?: string }
+interface FieldErrors { checkElementType?: string; defaultQuantity?: string }
 type OptionsState = 'ready' | 'loading' | 'error';
 
 export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps }) {
@@ -30,7 +30,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
   const [types, setTypes] = useState<CategoryTypeAssignment[]>();
   const [optionsState, setOptionsState] = useState<OptionsState>('loading');
   const [selectedType, setSelectedType] = useState('');
-  const [maxValue, setMaxValue] = useState('');
+  const [defaultQuantity, setDefaultQuantity] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [newlyCreated, setNewlyCreated] = useState<string>();
@@ -46,7 +46,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
   const [removeError, setRemoveError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
   const typeInput = useRef<HTMLInputElement>(null);
-  const maxInput = useRef<HTMLInputElement>(null);
+  const quantityInput = useRef<HTMLInputElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const editInput = useRef<HTMLInputElement>(null);
@@ -56,7 +56,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
   const returnFocus = useRef<HTMLElement>(null);
   const { pending, submit } = useSubmit(submitButton);
   const { pending: removePending, submit: submitRemove } = useSubmit(sectionHeading);
-  const focusFirstError = useFocusFirstError([typeInput, maxInput], sectionHeading);
+  const focusFirstError = useFocusFirstError([typeInput, quantityInput], sectionHeading);
   const [items, setItems] = useState<CheckElement[]>(detail.checkElements);
   useEffect(() => setItems(detail.checkElements), [detail.checkElements]);
 
@@ -129,39 +129,39 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
     setFormError('');
     const next: FieldErrors = {};
     if (!selectedType) next.checkElementType = t('unitsUnderTest.checkElements.errors.typeRequired');
-    const parsedMax = parseQuantityInput(maxValue);
-    if (parsedMax.kind === 'invalid') next.maxValue = t('unitsUnderTest.checkElements.errors.maxValueFormat');
-    if (parsedMax.kind === 'out-of-range') next.maxValue = t('unitsUnderTest.checkElements.errors.maxValueRange');
+    const parsedQuantity = parseQuantityInput(defaultQuantity);
+    if (parsedQuantity.kind === 'invalid') next.defaultQuantity = t('unitsUnderTest.checkElements.errors.defaultQuantityFormat');
+    if (parsedQuantity.kind === 'out-of-range') next.defaultQuantity = t('unitsUnderTest.checkElements.errors.defaultQuantityRange');
     setErrors(next);
-    if (Object.keys(next).length) { focusFirstError([Boolean(next.checkElementType), Boolean(next.maxValue)]); return; }
+    if (Object.keys(next).length) { focusFirstError([Boolean(next.checkElementType), Boolean(next.defaultQuantity)]); return; }
     await submit(async () => {
       setNewlyCreated(undefined);
       try {
-        const created = await deps.create(canonicalClient || client, unit, selectedType, parsedMax.kind === 'value' ? parsedMax.value : null);
+        const created = await deps.create(canonicalClient || client, unit, selectedType, parsedQuantity.kind === 'value' ? parsedQuantity.value : null);
         const remainingTypes = choices.filter(({ name }) => name !== created.checkElementType && !present.has(name));
         updateItems([...items, created]);
         setNewlyCreated(created.checkElementType);
         setFocusNewlyCreated(remainingTypes.length === 0 ? created.checkElementType : undefined);
-        setSelectedType(''); setMaxValue(''); setErrors({}); setFormError(''); setResetKey((key) => key + 1);
+        setSelectedType(''); setDefaultQuantity(''); setErrors({}); setFormError(''); setResetKey((key) => key + 1);
         if (remainingTypes.length > 0) requestAnimationFrame(() => typeInput.current?.focus());
       } catch (error) {
         if (error instanceof ApiError && error.fieldErrors.length) {
           const mapped = mapApiFieldErrors(error, {
             checkElementType: { fallbackKey: 'unitsUnderTest.checkElements.errors.generic', overrides: checkElementFieldErrorOverrides,
               params: { type: selectedType, unit: detail.unitUnderTest.name, category: detail.unitUnderTest.category.name } },
-            maxValue: { fallbackKey: 'unitsUnderTest.checkElements.errors.generic', overrides: checkElementFieldErrorOverrides },
+            defaultQuantity: { fallbackKey: 'unitsUnderTest.checkElements.errors.generic', overrides: checkElementFieldErrorOverrides },
           }, t);
-          setErrors({ checkElementType: mapped.errors.checkElementType, maxValue: mapped.errors.maxValue });
-          const firstField = error.fieldErrors.find(({ field }) => field === 'checkElementType' || field === 'maxValue')?.field;
-          if (firstField === 'maxValue') requestAnimationFrame(() => maxInput.current?.focus());
+          setErrors({ checkElementType: mapped.errors.checkElementType, defaultQuantity: mapped.errors.defaultQuantity });
+          const firstField = error.fieldErrors.find(({ field }) => field === 'checkElementType' || field === 'defaultQuantity')?.field;
+          if (firstField === 'defaultQuantity') requestAnimationFrame(() => quantityInput.current?.focus());
           if (firstField === 'checkElementType') requestAnimationFrame(() => typeInput.current?.focus());
           if (error.fieldErrors.some((field) => field.field === 'checkElementType'
             && ['CHECK_ELEMENT_TYPE_UNKNOWN', 'CHECK_ELEMENT_ALREADY_PRESENT'].includes(field.code))) {
             setSelectedType(''); setResetKey((key) => key + 1);
           }
           if (error.status === 409 || error.status === 422) await reloadData();
-          if (mapped.hasUnknownField || !mapped.errors.checkElementType && !mapped.errors.maxValue) setFormError(error.code);
-          focusFirstError([Boolean(mapped.errors.checkElementType), Boolean(mapped.errors.maxValue)]);
+          if (mapped.hasUnknownField || !mapped.errors.checkElementType && !mapped.errors.defaultQuantity) setFormError(error.code);
+          focusFirstError([Boolean(mapped.errors.checkElementType), Boolean(mapped.errors.defaultQuantity)]);
           return;
         }
         if (error instanceof ApiError && error.status === 404 && ['UNIT_UNDER_TEST_NOT_FOUND', 'CLIENT_NOT_FOUND'].includes(error.code)) { deps.onReload(); return; }
@@ -172,7 +172,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
   };
 
   const beginEdit = (item: CheckElement, trigger: HTMLButtonElement) => {
-    setNewlyCreated(undefined); setEditingType(item.checkElementType); setEditValue(item.maxValue === null ? '' : formatQuantity(item.maxValue));
+    setNewlyCreated(undefined); setEditingType(item.checkElementType); setEditValue(item.defaultQuantity === null ? '' : formatQuantity(item.defaultQuantity));
     setEditError(''); setEditUnavailable(false); setRestoreEditType(undefined); trigger.dataset.typeName = item.checkElementType;
     requestAnimationFrame(() => editInput.current?.focus());
   };
@@ -180,21 +180,21 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
 
   const saveEdit = async (item: CheckElement) => {
     if (editPending) return;
-    const parsedMax = parseQuantityInput(editValue);
-    if (parsedMax.kind === 'invalid') { setEditError(t('unitsUnderTest.checkElements.errors.maxValueFormat')); editInput.current?.focus(); return; }
-    if (parsedMax.kind === 'out-of-range') { setEditError(t('unitsUnderTest.checkElements.errors.maxValueRange')); editInput.current?.focus(); return; }
-    const nextValue = parsedMax.kind === 'value' ? parsedMax.value : null;
-    if (nextValue === item.maxValue) { cancelEdit(); return; }
+    const parsedQuantity = parseQuantityInput(editValue);
+    if (parsedQuantity.kind === 'invalid') { setEditError(t('unitsUnderTest.checkElements.errors.defaultQuantityFormat')); editInput.current?.focus(); return; }
+    if (parsedQuantity.kind === 'out-of-range') { setEditError(t('unitsUnderTest.checkElements.errors.defaultQuantityRange')); editInput.current?.focus(); return; }
+    const nextValue = parsedQuantity.kind === 'value' ? parsedQuantity.value : null;
+    if (nextValue === item.defaultQuantity) { cancelEdit(); return; }
     setEditPending(true);
     try {
-      const updated = await deps.updateMaxValue(canonicalClient || client, unit, item.checkElementType, nextValue, item.version);
+      const updated = await deps.updateDefaultQuantity(canonicalClient || client, unit, item.checkElementType, nextValue, item.version);
       updateItems(items.map((entry) => entry.checkElementType === updated.checkElementType ? updated : entry));
       setEditingType(undefined); setEditError(''); setRestoreEditType(updated.checkElementType);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code === 'VERSION_CONFLICT') { setEditError(t('unitsUnderTest.checkElements.versionConflict')); setEditUnavailable(true); return; }
       if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_ELEMENT_NOT_FOUND') { setEditError(t('unitsUnderTest.checkElements.notFound')); setEditUnavailable(true); return; }
       if (error instanceof ApiError && error.fieldErrors.length) {
-        const field = error.fieldErrors.find(({ field: name }) => name === 'maxValue');
+        const field = error.fieldErrors.find(({ field: name }) => name === 'defaultQuantity');
         setEditError(field ? fieldErrorMessage(field.code, field.params, t, 'unitsUnderTest.checkElements.errors.generic', checkElementFieldErrorOverrides) : t('unitsUnderTest.checkElements.errors.generic'));
         editInput.current?.focus(); return;
       }
@@ -242,10 +242,10 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
         retry={() => void reloadData()} inputRef={typeInput} resetKey={resetKey} loadingText={t('unitsUnderTest.checkElements.loadingTypes')}
         emptyText={t('unitsUnderTest.checkElements.noMatchingTypes')} listLabel={t('unitsUnderTest.checkElements.typeOptions')} retryLabel={t('unitsUnderTest.reload')}
         unavailableMessage={t('unitsUnderTest.checkElements.typesUnavailable')} disabled={optionsState !== 'ready'} />
-      <FormField id="check-element-max-value" label={t('unitsUnderTest.checkElements.maxValue')} hint={t('unitsUnderTest.checkElements.maxValueHint')} hintId="check-element-max-value-hint" error={errors.maxValue} errorId="check-element-max-value-error">
-        <input ref={maxInput} id="check-element-max-value" name="maxValue" type="text" inputMode="decimal" value={maxValue}
-          onChange={(event) => { setMaxValue(event.target.value); setErrors((current) => ({ ...current, maxValue: undefined })); setNewlyCreated(undefined); }}
-          aria-invalid={Boolean(errors.maxValue)} aria-describedby={errors.maxValue ? 'check-element-max-value-hint check-element-max-value-error' : 'check-element-max-value-hint'} />
+      <FormField id="check-element-default-quantity" label={t('unitsUnderTest.checkElements.defaultQuantity')} hint={t('unitsUnderTest.checkElements.defaultQuantityHint')} hintId="check-element-default-quantity-hint" error={errors.defaultQuantity} errorId="check-element-default-quantity-error">
+        <input ref={quantityInput} id="check-element-default-quantity" name="defaultQuantity" type="text" inputMode="decimal" value={defaultQuantity}
+          onChange={(event) => { setDefaultQuantity(event.target.value); setErrors((current) => ({ ...current, defaultQuantity: undefined })); setNewlyCreated(undefined); }}
+          aria-invalid={Boolean(errors.defaultQuantity)} aria-describedby={errors.defaultQuantity ? 'check-element-default-quantity-hint check-element-default-quantity-error' : 'check-element-default-quantity-hint'} />
       </FormField>
       {formError && <ErrorNotice code={formError} />}
       <div className="user-form__actions"><button ref={submitButton} className="button" type="submit" disabled={pending}>{pending ? t('unitsUnderTest.checkElements.createPending') : t('unitsUnderTest.checkElements.create')}</button></div>
@@ -257,13 +257,13 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
          <span ref={(node) => { if (node) createdItemRefs.current.set(item.checkElementType, node); else createdItemRefs.current.delete(item.checkElementType); }}
            className="check-elements__name" role={isNew ? 'group' : undefined} tabIndex={isNew ? -1 : undefined}
            aria-label={isNew ? t('unitsUnderTest.checkElements.newItemAccessible', { name: item.checkElementType, unit: item.unit ?? t('unitsUnderTest.checkElements.withoutUnit') }) : undefined}>
-           {displayType(item.checkElementType, item.unit)} – {item.maxValue === null ? t('unitsUnderTest.checkElements.withoutMaxValue') : t('unitsUnderTest.checkElements.maxValueValue', { value: formatQuantity(item.maxValue) })}{isNew && <span className="users-new" role="status"> {t('unitsUnderTest.checkElements.newlyCreated')}</span>}
+            {displayType(item.checkElementType, item.unit)} – {item.defaultQuantity === null ? t('unitsUnderTest.checkElements.withoutDefaultQuantity') : t('unitsUnderTest.checkElements.defaultQuantityValue', { value: formatQuantity(item.defaultQuantity) })}{isNew && <span className="users-new" role="status"> {t('unitsUnderTest.checkElements.newlyCreated')}</span>}
          </span>
         {editingType === item.checkElementType ? <div className="check-elements__edit">
           {editUnavailable && <div className="clients-version-conflict"><p role="alert">{editError}</p><button className="button button--secondary" type="button" onClick={() => void reloadData()}>{t('unitsUnderTest.reload')}</button></div>}
-          <FormField id="check-element-edit-max-value" label={t('unitsUnderTest.checkElements.maxValue')} hint={t('unitsUnderTest.checkElements.maxValueHint')} hintId="check-element-edit-max-value-hint" error={editError && !editUnavailable ? editError : undefined} errorId="check-element-edit-max-value-error">
-            <input ref={editInput} id="check-element-edit-max-value" type="text" inputMode="decimal" value={editValue}
-              aria-invalid={Boolean(editError && !editUnavailable)} aria-describedby={editError && !editUnavailable ? 'check-element-edit-max-value-hint check-element-edit-max-value-error' : 'check-element-edit-max-value-hint'}
+          <FormField id="check-element-edit-default-quantity" label={t('unitsUnderTest.checkElements.defaultQuantity')} hint={t('unitsUnderTest.checkElements.defaultQuantityHint')} hintId="check-element-edit-default-quantity-hint" error={editError && !editUnavailable ? editError : undefined} errorId="check-element-edit-default-quantity-error">
+            <input ref={editInput} id="check-element-edit-default-quantity" type="text" inputMode="decimal" value={editValue}
+              aria-invalid={Boolean(editError && !editUnavailable)} aria-describedby={editError && !editUnavailable ? 'check-element-edit-default-quantity-hint check-element-edit-default-quantity-error' : 'check-element-edit-default-quantity-hint'}
               onChange={(event) => { setEditValue(event.target.value); setEditError(''); setEditUnavailable(false); }}
               onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } }} />
           </FormField>

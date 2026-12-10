@@ -157,7 +157,7 @@ describe('ProfileDetailPage', () => {
     vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
     vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [{ name: 'sichtbar sauber', version: 0 }] });
     vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: ['sichtbar sauber'], categories: [{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: 'm²', selected: ['sichtbar sauber'] }] }] });
-    vi.mocked(fetchRequiredRatings).mockResolvedValue({ profile: { name: 'Standard' }, total: 1, groups: [{ unitUnderTest: 'WC 1', category: 'Sanitär', ratings: [{ checkElementType: 'Sauberkeit', unit: 'm²', qualityElementType: 'sichtbar sauber', maxValue: null }] }], uncoveredUnitsUnderTest: [] });
+    vi.mocked(fetchRequiredRatings).mockResolvedValue({ profile: { name: 'Standard' }, total: 1, groups: [{ unitUnderTest: 'WC 1', category: 'Sanitär', ratings: [{ checkElementType: 'Sauberkeit', unit: 'm²', qualityElementType: 'sichtbar sauber', defaultQuantity: null }] }], uncoveredUnitsUnderTest: [] });
     const user = userEvent.setup();
     const { router } = renderPage('/my-clients/%C3%84hre%20%26%20Co/profiles/Standard?tab=required-ratings');
     const ratingTab = await screen.findByRole('tab', { name: 'Notwendige Bewertungen' });
@@ -179,7 +179,7 @@ describe('ProfileDetailPage', () => {
     vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
     vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [{ name: 'Sanitär', rows: [{ checkElementType: 'Sauberkeit', unit: '', selected: ['sichtbar sauber'] }] }] });
     vi.mocked(fetchRequiredRatings).mockResolvedValueOnce({ profile: { name: 'Standard' }, total: 0, groups: [], uncoveredUnitsUnderTest: [{ name: 'WC', category: 'Sanitär' }] })
-      .mockResolvedValueOnce({ profile: { name: 'Standard' }, total: 1, groups: [{ unitUnderTest: 'WC', category: 'Sanitär', ratings: [{ checkElementType: 'Sauberkeit', unit: null, qualityElementType: 'sichtbar sauber', maxValue: null }] }], uncoveredUnitsUnderTest: [] });
+      .mockResolvedValueOnce({ profile: { name: 'Standard' }, total: 1, groups: [{ unitUnderTest: 'WC', category: 'Sanitär', ratings: [{ checkElementType: 'Sauberkeit', unit: null, qualityElementType: 'sichtbar sauber', defaultQuantity: null }] }], uncoveredUnitsUnderTest: [] });
     const user = userEvent.setup();
     renderPage();
     const previewTab = await screen.findByRole('tab', { name: 'Notwendige Bewertungen' });

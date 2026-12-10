@@ -37,7 +37,7 @@ export const checkElementFieldErrorOverrides: Record<string, string> = {
   CHECK_ELEMENT_TYPE_REQUIRED: 'unitsUnderTest.checkElements.errors.typeRequired',
   CHECK_ELEMENT_TYPE_UNKNOWN: 'unitsUnderTest.checkElements.errors.typeUnknown',
   CHECK_ELEMENT_ALREADY_PRESENT: 'unitsUnderTest.checkElements.errors.alreadyPresent',
-  MAX_VALUE_OUT_OF_RANGE: 'unitsUnderTest.checkElements.errors.maxValueRange',
+  DEFAULT_QUANTITY_OUT_OF_RANGE: 'unitsUnderTest.checkElements.errors.defaultQuantityRange',
 };
 
 const apiMessageKeys: Record<string, string> = {

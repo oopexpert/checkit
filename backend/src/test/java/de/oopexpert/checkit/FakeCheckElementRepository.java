@@ -3,7 +3,7 @@ package de.oopexpert.checkit;
 import de.oopexpert.checkit.domain.CategoryTypeAssignment;
 import de.oopexpert.checkit.domain.CheckElement;
 import de.oopexpert.checkit.domain.CheckElementAlreadyExistsException;
-import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.DefaultQuantity;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
@@ -38,7 +38,7 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
         for (int index = 0; index < scoped.size(); index++) {
             CheckElement current = scoped.get(index);
             if (current.typeName().key().equals(de.oopexpert.checkit.domain.CheckElementTypeName.lookupKey(typeName))) {
-                scoped.set(index, new CheckElement(current.id(), current.typeName(), current.unit(), current.maxValue(), current.version() + 1));
+                scoped.set(index, new CheckElement(current.id(), current.typeName(), current.unit(), current.defaultQuantity(), current.version() + 1));
                 return;
             }
         }
@@ -56,7 +56,7 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
         return allWithoutRecording(clientId, unitId).stream().filter(value -> value.typeName().key().equals(typeNameKey)).findFirst();
     }
 
-    @Override public CheckElement create(long clientId, long unitId, CategoryTypeAssignment assignment, MaxValue maxValue, String actor) {
+    @Override public CheckElement create(long clientId, long unitId, CategoryTypeAssignment assignment, DefaultQuantity defaultQuantity, String actor) {
         calls.add("create");
         this.actor = actor;
         failIfRequested();
@@ -64,13 +64,13 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
         if (scoped.stream().anyMatch(value -> value.typeName().key().equals(assignment.typeName().key()))) {
             throw new CheckElementAlreadyExistsException();
         }
-        CheckElement created = new CheckElement(nextId++, assignment.typeName(), assignment.unit(), maxValue, 0);
+        CheckElement created = new CheckElement(nextId++, assignment.typeName(), assignment.unit(), defaultQuantity, 0);
         scoped.add(created);
         return created;
     }
 
-    @Override public CheckElement changeMaxValue(long clientId, CheckElement current, MaxValue maxValue, String actor, long expectedVersion) {
-        calls.add("changeMaxValue");
+    @Override public CheckElement changeDefaultQuantity(long clientId, CheckElement current, DefaultQuantity defaultQuantity, String actor, long expectedVersion) {
+        calls.add("changeDefaultQuantity");
         this.actor = actor;
         failIfRequested();
         List<CheckElement> scoped = findById(clientId, current.id());
@@ -78,7 +78,7 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
         int index = indexOf(scoped, current.id());
         CheckElement existing = scoped.get(index);
         if (existing.version() != expectedVersion) throw new VersionConflictException();
-        CheckElement updated = new CheckElement(existing.id(), existing.typeName(), existing.unit(), maxValue, existing.version() + 1);
+        CheckElement updated = new CheckElement(existing.id(), existing.typeName(), existing.unit(), defaultQuantity, existing.version() + 1);
         scoped.set(index, updated);
         return updated;
     }

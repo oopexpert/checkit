@@ -13,7 +13,7 @@ import de.oopexpert.checkit.domain.CheckElementAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckElementTypeName;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.DefaultQuantity;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.UnitUnderTestName;
 import de.oopexpert.checkit.domain.ValidationException;
@@ -47,7 +47,7 @@ class CheckElementRepositoryIT {
     private static long legacyValueId;
 
     @BeforeAll
-    static void startDatabase() {
+    static void startDatabase() throws SQLException {
         database = SharedPostgres.newDatabase();
         var config = new com.zaxxer.hikari.HikariConfig();
         config.setJdbcUrl(database.jdbcUrl());
@@ -57,9 +57,7 @@ class CheckElementRepositoryIT {
         pool = new com.zaxxer.hikari.HikariDataSource(config);
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").target("13").load().migrate();
         legacyValueFixture = fixture("legacy-decimal-migration");
-        var legacyElement = new JdbcCheckElementRepository(source()).create(legacyValueFixture.client(),
-                legacyValueFixture.unit().id(), legacyValueFixture.assignment(), MaxValue.rehydrate(12), "legacy");
-        legacyValueId = legacyElement.id();
+        legacyValueId = insertLegacyElement(legacyValueFixture);
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
         repository = new JdbcCheckElementRepository(source());
         units = new JdbcUnitUnderTestRepository(source());
@@ -74,37 +72,38 @@ class CheckElementRepositoryIT {
     void constraintsMapToDomainErrors() throws SQLException {
         var migrated = repository.findByTypeNameKey(legacyValueFixture.client(), legacyValueFixture.unit().id(),
                 legacyValueFixture.type().name().key()).orElseThrow();
-        assertEquals(new java.math.BigDecimal("12"), migrated.maxValue().value());
+        assertEquals(new java.math.BigDecimal("12"), migrated.defaultQuantity().value());
         assertEquals(0, migrated.version());
         assertEquals(new java.math.BigDecimal("12"), rowDecimal(legacyValueId));
+        assertEquals(new java.math.BigDecimal("12"), rowDecimal(legacyValueId), "V17 benennt die Spalte um, ohne gespeicherte Werte zu aendern");
         Fixture fixture = fixture("constraints");
-        var created = repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), MaxValue.rehydrate(null), "creator");
-        assertNull(created.maxValue().value());
+        var created = repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), DefaultQuantity.rehydrate(null), "creator");
+        assertNull(created.defaultQuantity().value());
         assertThrows(CheckElementAlreadyExistsException.class,
-                () -> repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), MaxValue.rehydrate(2), "duplicate"));
+                () -> repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), DefaultQuantity.rehydrate(2), "duplicate"));
 
         for (int invalid : new int[] {0, 1_000_001}) {
             ValidationException failure = assertThrows(ValidationException.class,
-                    () -> repository.changeMaxValue(fixture.client(), created, MaxValue.rehydrate(invalid), "invalid", created.version()));
+                    () -> repository.changeDefaultQuantity(fixture.client(), created, DefaultQuantity.rehydrate(invalid), "invalid", created.version()));
             assertEquals("VALIDATION_FAILED", failure.code());
-            assertEquals(new FieldError("maxValue", "MAX_VALUE_OUT_OF_RANGE", Map.of("min", 0, "max", 1_000_000, "maxDecimals", 6)),
+            assertEquals(new FieldError("defaultQuantity", "DEFAULT_QUANTITY_OUT_OF_RANGE", Map.of("min", 0, "max", 1_000_000, "maxDecimals", 6)),
                     failure.fieldErrors().getFirst());
         }
-        var fractional = repository.changeMaxValue(fixture.client(), created, MaxValue.rehydrate(new java.math.BigDecimal("12.125")),
+        var fractional = repository.changeDefaultQuantity(fixture.client(), created, DefaultQuantity.rehydrate(new java.math.BigDecimal("12.125")),
                 "fractional", created.version());
-        assertEquals(new java.math.BigDecimal("12.125"), fractional.maxValue().value());
+        assertEquals(new java.math.BigDecimal("12.125"), fractional.defaultQuantity().value());
         assertEquals(new java.math.BigDecimal("12.125"), rowDecimal(fractional.id()));
         assertEquals(new java.math.BigDecimal("12.125"), repository.findByTypeNameKey(fixture.client(), fixture.unit().id(),
-                fixture.type().name().key()).orElseThrow().maxValue().value());
-        var minimum = repository.changeMaxValue(fixture.client(), fractional, MaxValue.rehydrate(new java.math.BigDecimal("0.000001")),
+                fixture.type().name().key()).orElseThrow().defaultQuantity().value());
+        var minimum = repository.changeDefaultQuantity(fixture.client(), fractional, DefaultQuantity.rehydrate(new java.math.BigDecimal("0.000001")),
                 "minimum", fractional.version());
-        assertEquals(new java.math.BigDecimal("0.000001"), minimum.maxValue().value());
+        assertEquals(new java.math.BigDecimal("0.000001"), minimum.defaultQuantity().value());
         assertEquals(new java.math.BigDecimal("0.000001"), rowDecimal(minimum.id()));
-        var maximum = repository.changeMaxValue(fixture.client(), minimum, MaxValue.rehydrate(1_000_000), "maximum", minimum.version());
-        assertEquals(new java.math.BigDecimal("1000000"), maximum.maxValue().value());
+        var maximum = repository.changeDefaultQuantity(fixture.client(), minimum, DefaultQuantity.rehydrate(1_000_000), "maximum", minimum.version());
+        assertEquals(new java.math.BigDecimal("1000000"), maximum.defaultQuantity().value());
         assertEquals(new java.math.BigDecimal("1000000"), rowDecimal(maximum.id()));
         for (String invalidSql : List.of("0", "-1", "1000000.000001")) {
-            assertEquals("23514", sqlState(() -> executeSql("UPDATE check_element SET max_value=" + invalidSql + " WHERE id=" + created.id())));
+            assertEquals("23514", sqlState(() -> executeSql("UPDATE check_element SET default_quantity=" + invalidSql + " WHERE id=" + created.id())));
         }
     }
 
@@ -113,13 +112,13 @@ class CheckElementRepositoryIT {
         Fixture fixture = fixture("coupled-fk");
         Fixture sameClientOtherCategory = fixtureWithClient(fixture.client(), "same-category");
         Fixture foreignClient = fixture("foreign-client");
-        repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), MaxValue.rehydrate(null), "creator");
+        repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), DefaultQuantity.rehydrate(null), "creator");
 
         ValidationException sameClientFailure = assertThrows(ValidationException.class,
-                () -> repository.create(fixture.client(), fixture.unit().id(), sameClientOtherCategory.assignment(), MaxValue.rehydrate(null), "actor"));
+                () -> repository.create(fixture.client(), fixture.unit().id(), sameClientOtherCategory.assignment(), DefaultQuantity.rehydrate(null), "actor"));
         assertEquals("CHECK_ELEMENT_TYPE_UNKNOWN", sameClientFailure.fieldErrors().getFirst().code());
         ValidationException otherClientFailure = assertThrows(ValidationException.class,
-                () -> repository.create(fixture.client(), fixture.unit().id(), foreignClient.assignment(), MaxValue.rehydrate(null), "actor"));
+                () -> repository.create(fixture.client(), fixture.unit().id(), foreignClient.assignment(), DefaultQuantity.rehydrate(null), "actor"));
         assertEquals("CHECK_ELEMENT_TYPE_UNKNOWN", otherClientFailure.fieldErrors().getFirst().code());
 
         assertEquals("23503", sqlState(() -> insertWithWrongUnitCategory(fixture, sameClientOtherCategory)));
@@ -131,7 +130,7 @@ class CheckElementRepositoryIT {
     void versionedWritesAreAtomicAndClientScoped() throws Exception {
         Fixture fixture = fixture("version-race");
         long foreignClient = client("foreign-writer");
-        var element = repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), MaxValue.rehydrate(3), "creator");
+        var element = repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), DefaultQuantity.rehydrate(3), "creator");
         AtomicInteger updated = new AtomicInteger();
         AtomicInteger conflicts = new AtomicInteger();
         CountDownLatch start = new CountDownLatch(1);
@@ -148,11 +147,11 @@ class CheckElementRepositoryIT {
         var current = repository.findByTypeNameKey(fixture.client(), fixture.unit().id(), fixture.type().name().key()).orElseThrow();
         RowState before = rowState(current.id());
         assertEquals(1, before.version());
-        assertTrue(List.of(4, 5).contains(before.maxValue()));
+        assertTrue(List.of(4, 5).contains(before.defaultQuantity()));
         assertTrue(List.of("writer_one", "writer_two").contains(before.updatedBy()));
 
-        NotFoundException foreignUpdate = assertThrows(NotFoundException.class, () -> repository.changeMaxValue(foreignClient, current,
-                MaxValue.rehydrate(8), "foreign", current.version()));
+        NotFoundException foreignUpdate = assertThrows(NotFoundException.class, () -> repository.changeDefaultQuantity(foreignClient, current,
+                DefaultQuantity.rehydrate(8), "foreign", current.version()));
         assertEquals("CHECK_ELEMENT_NOT_FOUND", foreignUpdate.code());
         NotFoundException foreignDelete = assertThrows(NotFoundException.class, () -> repository.delete(foreignClient, current.id()));
         assertEquals("CHECK_ELEMENT_NOT_FOUND", foreignDelete.code());
@@ -161,7 +160,7 @@ class CheckElementRepositoryIT {
         assertTrue(repository.findByTypeNameKey(foreignClient, fixture.unit().id(), fixture.type().name().key()).isEmpty());
         assertTrue(repository.findAllByUnit(foreignClient, fixture.unit().id()).isEmpty());
         NotFoundException foreignCreate = assertThrows(NotFoundException.class,
-                () -> repository.create(foreignClient, fixture.unit().id(), fixture.assignment(), MaxValue.rehydrate(6), "foreign"));
+                () -> repository.create(foreignClient, fixture.unit().id(), fixture.assignment(), DefaultQuantity.rehydrate(6), "foreign"));
         assertEquals("UNIT_UNDER_TEST_NOT_FOUND", foreignCreate.code());
         assertEquals(1, repository.findAllByUnit(fixture.client(), fixture.unit().id()).size());
 
@@ -175,8 +174,8 @@ class CheckElementRepositoryIT {
     void unitDeletionIsAtomicAndClientScoped() throws Exception {
         Fixture fixture = fixture("unit-delete-atomic");
         Fixture otherUnit = fixtureWithClient(fixture.client(), "unit-delete-other");
-        var element = repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), MaxValue.rehydrate(3), "creator");
-        var otherElement = repository.create(fixture.client(), otherUnit.unit().id(), otherUnit.assignment(), MaxValue.rehydrate(4), "creator");
+        var element = repository.create(fixture.client(), fixture.unit().id(), fixture.assignment(), DefaultQuantity.rehydrate(3), "creator");
+        var otherElement = repository.create(fixture.client(), otherUnit.unit().id(), otherUnit.assignment(), DefaultQuantity.rehydrate(4), "creator");
 
         long foreignClient = client("unit-delete-foreign");
         try (Connection connection = pool.getConnection()) {
@@ -348,17 +347,17 @@ class CheckElementRepositoryIT {
 
     private static RowState rowState(long elementId) throws SQLException {
         try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
-                var statement = connection.prepareStatement("SELECT max_value,version,updated_by FROM check_element WHERE id=?")) {
+                var statement = connection.prepareStatement("SELECT default_quantity,version,updated_by FROM check_element WHERE id=?")) {
             statement.setLong(1, elementId);
             try (var row = statement.executeQuery()) {
                 assertTrue(row.next());
-                return new RowState(row.getInt("max_value"), row.getLong("version"), row.getString("updated_by"));
+                return new RowState(row.getInt("default_quantity"), row.getLong("version"), row.getString("updated_by"));
             }
         }
     }
 
     private static java.math.BigDecimal rowDecimal(long elementId) throws SQLException {
-        try (var connection = pool.getConnection(); var statement = connection.prepareStatement("SELECT max_value FROM check_element WHERE id=?")) {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement("SELECT default_quantity FROM check_element WHERE id=?")) {
             statement.setLong(1, elementId);
             try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getBigDecimal(1); }
         }
@@ -368,11 +367,25 @@ class CheckElementRepositoryIT {
         try (var connection = pool.getConnection(); var statement = connection.createStatement()) { statement.executeUpdate(sql); }
     }
 
+    private static long insertLegacyElement(Fixture fixture) throws SQLException {
+        String sql = "INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,max_value,created_by,updated_by) "
+                + "VALUES(?,?,?,12,'legacy','legacy') RETURNING id";
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, fixture.unit().id());
+            statement.setLong(2, fixture.assignment().id());
+            statement.setLong(3, fixture.unit().categoryId());
+            try (var row = statement.executeQuery()) {
+                assertTrue(row.next());
+                return row.getLong(1);
+            }
+        }
+    }
+
     private static void tryChange(long clientId, de.oopexpert.checkit.domain.CheckElement element, int value, String actor,
             CountDownLatch start, AtomicInteger updated, AtomicInteger conflicts) {
         try {
             start.await();
-            repository.changeMaxValue(clientId, element, MaxValue.rehydrate(value), actor, element.version());
+            repository.changeDefaultQuantity(clientId, element, DefaultQuantity.rehydrate(value), actor, element.version());
             updated.incrementAndGet();
         } catch (VersionConflictException conflict) {
             conflicts.incrementAndGet();
@@ -384,6 +397,6 @@ class CheckElementRepositoryIT {
 
     private record Fixture(long client, de.oopexpert.checkit.domain.UnitUnderTest unit,
             de.oopexpert.checkit.domain.CheckElementType type, de.oopexpert.checkit.domain.CategoryTypeAssignment assignment) { }
-    private record RowState(int maxValue, long version, String updatedBy) { }
+    private record RowState(int defaultQuantity, long version, String updatedBy) { }
     @FunctionalInterface private interface SqlAction { void run() throws SQLException; }
 }

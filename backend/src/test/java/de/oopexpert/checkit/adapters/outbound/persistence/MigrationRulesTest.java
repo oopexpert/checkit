@@ -49,7 +49,15 @@ class MigrationRulesTest {
                 "V5__assignment_log.sql", "V6__category.sql", "V7__check_element_type.sql", "V8__unit_under_test.sql",
                 "V9__categorized_check_element_type.sql", "V10__check_element.sql", "V11__check_profile.sql",
                 "V12__quality_element_type.sql", "V13__quality_element.sql", "V14__check_element_max_value_decimal.sql",
-                "V15__schema_release.sql", "V16__profile_release.sql"), migrationFileNames());
+                "V15__schema_release.sql", "V16__profile_release.sql", "V17__check_element_default_quantity.sql"), migrationFileNames());
+        String rename = Files.readString(MIGRATIONS.resolve("V17__check_element_default_quantity.sql")).toLowerCase(Locale.ROOT);
+        assertEquals(2, Pattern.compile("rename column max_value to default_quantity").matcher(rename).results().count());
+        assertTrue(rename.contains("alter table check_element rename constraint ck_check_element_max_value to ck_check_element_default_quantity"));
+        assertFalse(rename.contains("update "));
+        assertFalse(rename.contains("insert "));
+        assertFalse(rename.contains("delete "));
+        assertFalse(rename.contains("create table"));
+        assertFalse(rename.contains("drop table"));
     }
 
     @Test

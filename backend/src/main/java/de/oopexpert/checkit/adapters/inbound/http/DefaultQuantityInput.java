@@ -8,14 +8,14 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import java.io.IOException;
 import java.math.BigDecimal;
 
-/** A JSON max-value token, retaining invalid forms for the existing domain validation path. */
-@JsonDeserialize(using = MaxValueInput.Deserializer.class)
-public record MaxValueInput(Number value) {
+/** A JSON default-quantity token, retaining invalid forms for the existing domain validation path. */
+@JsonDeserialize(using = DefaultQuantityInput.Deserializer.class)
+public record DefaultQuantityInput(Number value) {
     private static final int MAX_TOKEN_LENGTH = 64;
 
-    public static class Deserializer extends JsonDeserializer<MaxValueInput> {
+    public static class Deserializer extends JsonDeserializer<DefaultQuantityInput> {
         @Override
-        public MaxValueInput deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+        public DefaultQuantityInput deserialize(JsonParser parser, DeserializationContext context) throws IOException {
             JsonToken token = parser.currentToken();
             if (token == JsonToken.VALUE_NUMBER_INT || token == JsonToken.VALUE_NUMBER_FLOAT) {
                 String raw = parser.getText();
@@ -23,7 +23,7 @@ public record MaxValueInput(Number value) {
                     return invalid();
                 }
                 try {
-                    return new MaxValueInput(new BigDecimal(raw));
+                    return new DefaultQuantityInput(new BigDecimal(raw));
                 } catch (NumberFormatException invalidNumber) {
                     return invalid();
                 }
@@ -33,12 +33,12 @@ public record MaxValueInput(Number value) {
         }
 
         @Override
-        public MaxValueInput getNullValue(DeserializationContext context) {
-            return new MaxValueInput(null);
+        public DefaultQuantityInput getNullValue(DeserializationContext context) {
+            return new DefaultQuantityInput(null);
         }
 
-        private static MaxValueInput invalid() {
-            return new MaxValueInput(Double.NaN);
+        private static DefaultQuantityInput invalid() {
+            return new DefaultQuantityInput(Double.NaN);
         }
     }
 }

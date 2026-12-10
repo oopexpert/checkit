@@ -236,7 +236,7 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
 
     static List<SchemaContent.CheckElement> readCheckElements(Connection connection, long clientId, long schemaId) throws SQLException {
         List<SchemaContent.CheckElement> rows = new ArrayList<>();
-        String sql = "SELECT e.id,e.unit_under_test_id,e.categorized_check_element_type_id,e.max_value FROM check_element e "
+        String sql = "SELECT e.id,e.unit_under_test_id,e.categorized_check_element_type_id,e.default_quantity FROM check_element e "
                 + "JOIN unit_under_test u ON u.id=e.unit_under_test_id JOIN check_schema s ON s.id=u.check_schema_id "
                 + "WHERE s.client_id=? AND s.id=? AND u.check_schema_id=s.id "
                 + "AND EXISTS (SELECT 1 FROM check_profile p WHERE p.check_schema_id=s.id AND p.check_schema_id=u.check_schema_id) "
@@ -362,14 +362,14 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
     }
 
     static int copyCheckElements(Connection connection, long clientId, long releaseId, long schemaId, SchemaContent content) throws SQLException {
-        String sql = "INSERT INTO release_check_element(schema_release_id,origin_id,unit_under_test_id,categorized_check_element_type_id,max_value) "
+        String sql = "INSERT INTO release_check_element(schema_release_id,origin_id,unit_under_test_id,categorized_check_element_type_id,default_quantity) "
                 + "SELECT r.id,?,u.id,a.id,? FROM schema_release r JOIN check_schema s ON s.id=r.check_schema_id "
                 + "JOIN release_unit_under_test u ON u.schema_release_id=r.id AND u.origin_id=? "
                 + "JOIN release_categorized_check_element_type a ON a.schema_release_id=r.id AND a.origin_id=? "
                 + "WHERE s.client_id=? AND s.id=? AND r.id=?";
         int count = 0;
         for (var item : content.checkElements()) count += executeCopy(connection, sql, statement -> {
-            statement.setLong(1, item.id()); if (item.maxValue() == null) statement.setNull(2, Types.NUMERIC); else statement.setBigDecimal(2, item.maxValue());
+            statement.setLong(1, item.id()); if (item.defaultQuantity() == null) statement.setNull(2, Types.NUMERIC); else statement.setBigDecimal(2, item.defaultQuantity());
             statement.setLong(3, item.unitUnderTestId()); statement.setLong(4, item.categorizedCheckElementTypeId());
             statement.setLong(5, clientId); statement.setLong(6, schemaId); statement.setLong(7, releaseId);
         });

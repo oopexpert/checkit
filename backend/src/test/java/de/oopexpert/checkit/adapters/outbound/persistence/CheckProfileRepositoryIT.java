@@ -404,7 +404,7 @@ class CheckProfileRepositoryIT {
         var unit = new JdbcUnitUnderTestRepository(source()).create(client, category.id(),
                 de.oopexpert.checkit.domain.UnitUnderTestName.from("WC"), "profile_actor");
         new JdbcCheckElementRepository(source()).create(client, unit.id(), assignment,
-                de.oopexpert.checkit.domain.MaxValue.rehydrate(null), "profile_actor");
+                de.oopexpert.checkit.domain.DefaultQuantity.rehydrate(null), "profile_actor");
         var type = qualityElementTypes.create(client, profile.id(), QualityElementTypeName.from("Sichtbar sauber"), "profile_actor");
         if (withQualityElement) {
             qualityElements.create(client, profile.id(), QualityElementTypeName.from("Sichtbar sauber"),

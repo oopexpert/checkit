@@ -16,5 +16,5 @@ public record RequiredRatingSource(List<Unit> units, List<Assignment> assignment
     public record Unit(String name, String category) { }
     public record Assignment(String category, String checkElementType, String unit) { }
     public record QualityElement(String category, String checkElementType, String qualityElementType) { }
-    public record CheckElement(String unitUnderTest, String checkElementType, BigDecimal maxValue) { }
+    public record CheckElement(String unitUnderTest, String checkElementType, BigDecimal defaultQuantity) { }
 }

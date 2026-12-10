@@ -5,7 +5,7 @@ import { fetchCategoryTypes, type CategoryTypeAssignment } from './categoryTypes
 export interface CheckElement {
   checkElementType: string;
   unit: string | null;
-  maxValue: number | null;
+  defaultQuantity: number | null;
   version: number;
 }
 
@@ -26,12 +26,12 @@ export async function fetchCheckElementTypes(client: string, category: string): 
   return result.checkElementTypes;
 }
 
-export function createCheckElement(client: string, unit: string, checkElementType: string, maxValue: number | null): Promise<CheckElement> {
-  return postJson(clientPath(client, 'units-under-test', unit, 'check-elements'), { checkElementType, maxValue });
+export function createCheckElement(client: string, unit: string, checkElementType: string, defaultQuantity: number | null): Promise<CheckElement> {
+  return postJson(clientPath(client, 'units-under-test', unit, 'check-elements'), { checkElementType, defaultQuantity });
 }
 
-export function updateCheckElementMaxValue(client: string, unit: string, type: string, maxValue: number | null, version: number): Promise<CheckElement> {
-  return putJson(`${clientPath(client, 'units-under-test', unit, 'check-elements')}/${encodeURIComponent(type)}`, { maxValue, version });
+export function updateCheckElementDefaultQuantity(client: string, unit: string, type: string, defaultQuantity: number | null, version: number): Promise<CheckElement> {
+  return putJson(`${clientPath(client, 'units-under-test', unit, 'check-elements')}/${encodeURIComponent(type)}`, { defaultQuantity, version });
 }
 
 export function deleteCheckElement(client: string, unit: string, type: string): Promise<void> {

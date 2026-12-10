@@ -96,7 +96,7 @@ class CategoryTypeRepositoryIT {
         var unit = new JdbcUnitUnderTestRepository(source()).create(first, firstCategory.id(),
                 de.oopexpert.checkit.domain.UnitUnderTestName.from("Referenced Unit"), "delete_actor");
         new JdbcCheckElementRepository(source()).create(first, unit.id(), assignment,
-                de.oopexpert.checkit.domain.MaxValue.rehydrate(null), "delete_actor");
+                de.oopexpert.checkit.domain.DefaultQuantity.rehydrate(null), "delete_actor");
         var profiles = new JdbcCheckProfileRepository(source());
         var profile = profiles.create(first, de.oopexpert.checkit.domain.CheckProfileName.from("Profile One"), "delete_actor");
         var qualityTypes = new JdbcQualityElementTypeRepository(source());
@@ -176,7 +176,7 @@ class CategoryTypeRepositoryIT {
                 de.oopexpert.checkit.domain.UnitUnderTestName.from("Scoped Unit"), "create_actor");
         var currentAssignment = repository.findByTypeNameKey(client, category.id(), type.name().key()).orElseThrow();
         var element = new JdbcCheckElementRepository(source()).create(client, unit.id(), currentAssignment,
-                de.oopexpert.checkit.domain.MaxValue.rehydrate(null), "create_actor");
+                de.oopexpert.checkit.domain.DefaultQuantity.rehydrate(null), "create_actor");
         assertEquals(List.of("Scoped Unit"), repository.findUnitNamesUsing(client, currentAssignment.id()));
         assertTrue(repository.findUnitNamesUsing(foreignClient, currentAssignment.id()).isEmpty());
         NotFoundException scopedDelete = assertThrows(NotFoundException.class,

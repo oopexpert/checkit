@@ -1,6 +1,6 @@
 # US-4.7: „Standardmenge“ statt „Maximalwert“
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Vorarbeit für Teil 2
 - **Priorität:** Must – Entscheidung F-E4-10: Der Wert am Prüfmerkmal ist nur ein Vorschlag für die Menge in der Prüfung.
 - **Abhängigkeiten:** US-3.11, US-4.1/4.2 (Kopie der Version); [entscheidungen.md](entscheidungen.md) F-E4-10, V-E4-9
@@ -32,11 +32,11 @@ Als Manager möchte ich den Vorgabewert am Prüfmerkmal „Standardmenge“ nenn
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| AC1 | T1 (Frontend), T4 | `i18n.test` (Suche nach „Maximalwert“ in `de.json` leer), betroffene Komponenten-/Sandboxtests; Rauchtest-Texte | ✖ offen |
-| AC2 | T1, T2 | alle bestehenden Tests der Prüfmerkmale (angepasst), `RequiredRatings*Test` | ✖ offen |
-| AC3 | T1 | `ContentDigestTest` (kanonische Form unverändert, Digest-Beispiel stabil); Rauchtest-Abschnitt US-4.2 | ✖ offen |
-| AC4 | T3 | `FlywayMigrationsIT` (bestehende Methode erweitert), `MigrationRulesTest` (Dateiliste V17) | ✖ offen |
-| AC5 | – | Textsuche im Repo (ohne Story-Historie), `de.json`-Abgleich der README-Zitate | ✖ offen |
+| AC1 | T1 (Frontend), T4 | `i18n.test` (Suche nach „Maximalwert“ in `de.json` leer), betroffene Komponenten-/Sandboxtests; Rauchtest-Texte | ✔ grün |
+| AC2 | T1, T2 | alle bestehenden Tests der Prüfmerkmale (angepasst), `RequiredRatings*Test` | ✔ grün |
+| AC3 | T1 | `ContentDigestTest` (kanonische Form unverändert, Digest-Beispiel stabil); Rauchtest-Abschnitt US-4.2 | ✔ grün |
+| AC4 | T3 | `FlywayMigrationsIT` (bestehende Methode erweitert), `MigrationRulesTest` (Dateiliste V17) | ✔ grün |
+| AC5 | – | Textsuche im Repo (ohne Story-Historie), `de.json`-Abgleich der README-Zitate | ✔ grün |
 
 ## Annahmen und offene Fragen
 
@@ -49,19 +49,19 @@ Als Manager möchte ich den Vorgabewert am Prüfmerkmal „Standardmenge“ nenn
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-10 | Aus F-E4-10 |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | |
+| In Progress (**Beginn**) | 2026-12-10 12:40 | |
+| Done (**Commit**) | 2026-12-10 13:38 | Volllauf der Welle US-4.5 bis 4.7: 205/205 (zweiter Lauf; erster 194/205 durch falsche feste Zahlen im Skript); Review durch Orchestrator-Grep ersetzt (mechanisch) |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | ca. 1 h 20 (12:40 bis 2026-12-10 13:38), davon Backend/Frontend parallel ca. 15 Min, Doku/Smoke ca. 20 Min, Volllauf 2 x 6 Min, Diagnose 10 Min |
 | Zeilen der Story-Datei | |
-| Eigene AC | |
+| Eigene AC | 5 |
 | Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (auch 0) | |
+| Agentenübergaben | 4 (B, F parallel, D, Diagnose) |
+| Im Browser gefundene Mängel | 0 echte; 1 Skriptfehler (feste Zahlen im Mandantendialog) |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (auch 0) | 0 berichtet |
 | Zeit je Phase | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle) | |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle) | Backend 427, IT 10, Server-Lauf 1; Frontend 665; Rauchtest-Teillaeufe ca. 8 (Dev), Volllauf 2 (194/205, 205/205); Gegenproben keine (mechanische Umbenennung, Digest gepinnt) |

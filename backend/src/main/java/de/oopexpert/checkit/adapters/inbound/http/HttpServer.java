@@ -195,7 +195,7 @@ public class HttpServer {
                 RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckElementController.PATH, checkElementController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CheckElementController.PATH, checkElementController::create, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckElementController.PATH + "/{type}", checkElementController::changeMaxValue,
+        apiAccess.put(config.routes, CheckElementController.PATH + "/{type}", checkElementController::changeDefaultQuantity,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.delete(config.routes, CheckElementController.PATH + "/{type}", checkElementController::remove,
                 RouteRole.SESSION_REQUIRED);

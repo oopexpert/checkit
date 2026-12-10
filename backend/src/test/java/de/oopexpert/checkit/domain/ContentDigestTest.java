@@ -15,6 +15,7 @@ class ContentDigestTest {
         SchemaContent content = schema("A|B", null, new BigDecimal("2.50"));
         String digest = ContentDigest.of(content);
 
+        assertEquals("ea1d4f005cba3e3af6428a9d750e4b0abc1804a5f99dc30240f09b61b7e0bd38", digest);
         assertEquals(digest, ContentDigest.of(content));
         assertTrue(digest.matches("[0-9a-f]{64}"), digest);
     }
@@ -47,10 +48,10 @@ class ContentDigestTest {
         assertEquals(firstSchemaDigest, ContentDigest.of(schema));
     }
 
-    private static SchemaContent schema(String categoryName, String unit, BigDecimal maxValue) {
+    private static SchemaContent schema(String categoryName, String unit, BigDecimal defaultQuantity) {
         return new SchemaContent(List.of(new SchemaContent.Category(1, categoryName)),
                 List.of(new SchemaContent.CheckElementType(2, "Type", unit)),
-                List.of(), List.of(), List.of(new SchemaContent.CheckElement(3, 4, 5, maxValue)));
+                List.of(), List.of(), List.of(new SchemaContent.CheckElement(3, 4, 5, defaultQuantity)));
     }
 
     private static SchemaContent schemaWithType(String name, String unit) {

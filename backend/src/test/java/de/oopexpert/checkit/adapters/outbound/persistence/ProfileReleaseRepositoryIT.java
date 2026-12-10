@@ -284,9 +284,9 @@ class ProfileReleaseRepositoryIT {
         long type = insertId("INSERT INTO check_element_type(check_schema_id,name,name_key,unit,created_by,updated_by) VALUES(?, 'Type Before','type-before','m²','it','it') RETURNING id", schema);
         long assignment = insertId("INSERT INTO categorized_check_element_type(check_schema_id,category_id,check_element_type_id,importance,created_by,updated_by) VALUES(?,?,?,7,'it','it') RETURNING id", schema, category, type);
         long unit = insertId("INSERT INTO unit_under_test(check_schema_id,category_id,name,name_key,created_by,updated_by) VALUES(?,?,'Object Before','object-before','it','it') RETURNING id", schema, category);
-        long decimalElement = insertId("INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,max_value,created_by,updated_by) VALUES(?,?,?,2.50,'it','it') RETURNING id", unit, assignment, category);
+        long decimalElement = insertId("INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,default_quantity,created_by,updated_by) VALUES(?,?,?,2.50,'it','it') RETURNING id", unit, assignment, category);
         long secondUnit = insertId("INSERT INTO unit_under_test(check_schema_id,category_id,name,name_key,created_by,updated_by) VALUES(?,?,'Object Two','object-two','it','it') RETURNING id", schema, category);
-        long nullElement = insertId("INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,max_value,created_by,updated_by) VALUES(?,?,?,NULL,'it','it') RETURNING id", secondUnit, assignment, category);
+        long nullElement = insertId("INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,default_quantity,created_by,updated_by) VALUES(?,?,?,NULL,'it','it') RETURNING id", secondUnit, assignment, category);
         long profile = insertId("INSERT INTO check_profile(check_schema_id,name,name_key,created_by,updated_by) VALUES(?,'Profile Before','profile-before','it','it') RETURNING id", schema);
         long qualityType = insertId("INSERT INTO quality_element_type(check_schema_id,check_profile_id,name,name_key,created_by,updated_by) VALUES(?,?, 'Quality Before','quality-before','it','it') RETURNING id", schema, profile);
         long qualityElement = insertId("INSERT INTO quality_element(check_schema_id,check_profile_id,quality_element_type_id,categorized_check_element_type_id,created_by) VALUES(?,?,?,?, 'it') RETURNING id", schema, profile, qualityType, assignment);
@@ -314,8 +314,8 @@ class ProfileReleaseRepositoryIT {
         assertEquals("m²", value("SELECT unit FROM release_check_element_type WHERE schema_release_id=?", releaseId));
         assertEquals(7, number("SELECT importance FROM release_categorized_check_element_type WHERE schema_release_id=?", releaseId));
         assertEquals("Object Before", value("SELECT name FROM release_unit_under_test WHERE schema_release_id=?", releaseId));
-        assertEquals(new BigDecimal("2.50"), decimal("SELECT max_value FROM release_check_element WHERE schema_release_id=? AND max_value IS NOT NULL", releaseId));
-        assertEquals(null, decimal("SELECT max_value FROM release_check_element WHERE schema_release_id=? AND max_value IS NULL", releaseId));
+        assertEquals(new BigDecimal("2.50"), decimal("SELECT default_quantity FROM release_check_element WHERE schema_release_id=? AND default_quantity IS NOT NULL", releaseId));
+        assertEquals(null, decimal("SELECT default_quantity FROM release_check_element WHERE schema_release_id=? AND default_quantity IS NULL", releaseId));
     }
 
     private static void assertProfileCopy(Fixture fixture) throws SQLException {
@@ -332,7 +332,7 @@ class ProfileReleaseRepositoryIT {
         update("UPDATE check_element_type SET name='Type After',unit=NULL WHERE id=?", f.checkTypeId());
         update("UPDATE categorized_check_element_type SET importance=3 WHERE id=?", f.assignmentId());
         update("UPDATE unit_under_test SET name='Object After' WHERE id=?", f.unitId());
-        update("UPDATE check_element SET max_value=99 WHERE unit_under_test_id=?", f.unitId());
+        update("UPDATE check_element SET default_quantity=99 WHERE unit_under_test_id=?", f.unitId());
         update("UPDATE quality_element_type SET name='Quality After' WHERE id=?", f.qualityTypeId());
         update("UPDATE check_profile SET name='Profile After' WHERE id=?", f.profileId());
     }

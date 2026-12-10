@@ -3,7 +3,7 @@ package de.oopexpert.checkit.adapters.inbound.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.DefaultQuantity;
 import de.oopexpert.checkit.domain.Validation;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
@@ -18,18 +18,18 @@ class JsonSupportTest {
     }
 
     @Test
-    void readsNullAndMissingMaxValueAndRetainsInvalidValuesForDomainValidation() {
-        CheckElementController.CreateRequest nullValue = read("{\"checkElementType\":\"A\",\"maxValue\":null}");
-        assertNull(nullValue.maxValue().value());
+    void readsNullAndMissingDefaultQuantityAndRetainsInvalidValuesForDomainValidation() {
+        CheckElementController.CreateRequest nullValue = read("{\"checkElementType\":\"A\",\"defaultQuantity\":null}");
+        assertNull(nullValue.defaultQuantity().value());
         CheckElementController.CreateRequest omitted = read("{\"checkElementType\":\"A\"}");
-        assertNull(omitted.maxValue());
+        assertNull(omitted.defaultQuantity());
 
         for (String invalid : new String[] {"\"5\"", "true", "{}", "[]", "1e1", "1E+99999999999",
                 "1e-99999999999", "1E+400", "0.0000001", "9".repeat(2_000), "-0"}) {
-            CheckElementController.CreateRequest request = read("{\"checkElementType\":\"A\",\"maxValue\":" + invalid + "}");
+            CheckElementController.CreateRequest request = read("{\"checkElementType\":\"A\",\"defaultQuantity\":" + invalid + "}");
             Validation validation = new Validation();
-            assertNull(MaxValue.from(request.maxValue().value(), validation), invalid);
-            assertEquals("MAX_VALUE_OUT_OF_RANGE", validation.errors().getFirst().code(), invalid);
+            assertNull(DefaultQuantity.from(request.defaultQuantity().value(), validation), invalid);
+            assertEquals("DEFAULT_QUANTITY_OUT_OF_RANGE", validation.errors().getFirst().code(), invalid);
         }
     }
 

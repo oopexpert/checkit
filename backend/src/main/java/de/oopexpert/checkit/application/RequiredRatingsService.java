@@ -37,7 +37,7 @@ public class RequiredRatingsService {
                 .map(entry -> new Group(entry.getKey(), entry.getValue().getFirst().category(), entry.getValue().stream()
                         .sorted(GermanOrder.comparator(RequiredRatings.RequiredRating::checkElementType)
                                 .thenComparing(GermanOrder.comparator(RequiredRatings.RequiredRating::qualityElementType)))
-                        .map(rating -> new Rating(rating.checkElementType(), rating.unit(), rating.qualityElementType(), rating.maxValue()))
+                        .map(rating -> new Rating(rating.checkElementType(), rating.unit(), rating.qualityElementType(), rating.defaultQuantity()))
                         .toList()))
                 .toList();
         List<RequiredRatings.UncoveredUnit> uncovered = result.uncovered().stream()
@@ -55,5 +55,5 @@ public class RequiredRatingsService {
     public record Group(String unitUnderTest, String category, List<Rating> ratings) {
         public Group { ratings = List.copyOf(ratings); }
     }
-    public record Rating(String checkElementType, String unit, String qualityElementType, java.math.BigDecimal maxValue) { }
+    public record Rating(String checkElementType, String unit, String qualityElementType, java.math.BigDecimal defaultQuantity) { }
 }

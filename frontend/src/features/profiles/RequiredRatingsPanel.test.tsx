@@ -8,8 +8,8 @@ import type { RequiredRatings } from '../../api/requiredRatings';
 
 const preview: RequiredRatings = { profile: { name: 'Standard' }, total: 2, groups: [
   { unitUnderTest: 'WC 1', category: 'Sanitär', ratings: [
-    { checkElementType: 'Sauberkeit', unit: 'm²', qualityElementType: 'sichtbar sauber', maxValue: 12.5 },
-    { checkElementType: 'Geruch', unit: null, qualityElementType: 'geruchsfrei', maxValue: null },
+    { checkElementType: 'Sauberkeit', unit: 'm²', qualityElementType: 'sichtbar sauber', defaultQuantity: 12.5 },
+    { checkElementType: 'Geruch', unit: null, qualityElementType: 'geruchsfrei', defaultQuantity: null },
   ] },
 ], uncoveredUnitsUnderTest: [{ name: 'Ähre', category: 'Leer' }] };
 
@@ -20,16 +20,16 @@ function renderPanel(overrides: Partial<RequiredRatingsPanelDeps> = {}) {
 }
 
 describe('RequiredRatingsPanel', () => {
-  it('zeigt Bezugswörter, gruppiert, mit Einheit, Maximalwert und zugänglichem Fehlwert ohne wiederholte Panelüberschrift', async () => {
+  it('zeigt Bezugswörter, gruppiert, mit Einheit, Standardmenge und zugänglichem Fehlwert ohne wiederholte Panelüberschrift', async () => {
     const { container } = renderPanel();
     expect(screen.getByRole('status')).toHaveTextContent('2 notwendige Bewertungen für 2 Prüfobjekte');
     expect(screen.getByRole('heading', { level: 2, name: 'WC 1' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Notwendige Bewertungen' })).not.toBeInTheDocument();
     expect(screen.getByText('Kategorie: Sanitär')).toBeInTheDocument();
     expect(screen.getByText('Sauberkeit (m²)')).toBeInTheDocument();
-    expect(screen.getByText('Maximalwert 12,5')).toBeInTheDocument();
+    expect(screen.getByText('Standardmenge 12,5')).toBeInTheDocument();
     expect(screen.getByText('Geruch')).toBeInTheDocument();
-    expect(screen.getByText('ohne Maximalwert')).toBeInTheDocument();
+    expect(screen.getByText('ohne Standardmenge')).toBeInTheDocument();
     expect(await runAxe(container)).toEqual([]);
   });
 
@@ -65,7 +65,7 @@ describe('RequiredRatingsPanel', () => {
     expect(retry).toHaveBeenCalledOnce();
     const longName = 'Prüfobjekt '.repeat(10);
     const data: RequiredRatings = { ...preview, total: 200, groups: Array.from({ length: 200 }, (_, index) => ({
-      unitUnderTest: `${index} ${longName}`, category: 'Sanitär', ratings: [{ checkElementType: 'Sauberkeit', unit: null, qualityElementType: 'sichtbar sauber', maxValue: null }],
+      unitUnderTest: `${index} ${longName}`, category: 'Sanitär', ratings: [{ checkElementType: 'Sauberkeit', unit: null, qualityElementType: 'sichtbar sauber', defaultQuantity: null }],
     })) };
     rerender(<RequiredRatingsPanel deps={{ ...baseDeps(), data }} />);
     await waitFor(() => expect(document.querySelectorAll('.required-ratings__group h2')).toHaveLength(200));

@@ -1,6 +1,8 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestApplication;
@@ -35,6 +37,7 @@ class FlywayMigrationsIT {
     private static final String V14 = "14:check element max value decimal:true";
     private static final String V15 = "15:schema release:true";
     private static final String V16 = "16:profile release:true";
+    private static final String V17 = "17:check element default quantity:true";
 
     @Test
     void firstStartAppliesV1AndSecondStartAppliesNothing() throws SQLException {
@@ -42,12 +45,13 @@ class FlywayMigrationsIT {
         assertEquals(List.of(), publicTables(database));
 
         try (TestApplication first = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16), history(database));
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17), history(database));
+            assertRenamedDefaultQuantityColumnsAndValues(database);
             assertEquals(List.of("schema.origin=checkit"), metadata(database));
         }
 
         try (TestApplication second = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16), history(database), "Migrationen werden nicht erneut angewandt");
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17), history(database), "Migrationen werden nicht erneut angewandt");
             assertEquals(List.of("schema.origin=checkit"), metadata(database), "keine doppelte Zeile");
         }
         assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "authority_ref", "client", "check_schema",
@@ -55,6 +59,19 @@ class FlywayMigrationsIT {
                  "schema_release", "release_category", "release_check_element_type", "release_categorized_check_element_type", "release_unit_under_test", "release_check_element",
                  "profile_release", "release_quality_element_type", "release_quality_element",
                 "flyway_schema_history", "sec_users", "sec_schema_version")));
+    }
+
+    private static void assertRenamedDefaultQuantityColumnsAndValues(TestDatabase database) throws SQLException {
+        assertEquals(List.of("check_element.default_quantity", "release_check_element.default_quantity"),
+                query(database, "SELECT table_name || '.' || column_name FROM information_schema.columns "
+                        + "WHERE table_schema='public' AND table_name IN ('check_element','release_check_element') "
+                        + "AND column_name IN ('default_quantity','max_value') ORDER BY table_name, column_name", rs -> rs.getString(1)));
+        assertEquals(List.of("ck_check_element_default_quantity"), query(database,
+                "SELECT conname FROM pg_constraint WHERE conrelid='check_element'::regclass AND conname LIKE 'ck_check_element_%'",
+                rs -> rs.getString(1)));
+        assertEquals(List.of(), query(database, "SELECT table_name || '.' || column_name FROM information_schema.columns "
+                + "WHERE table_schema='public' AND table_name IN ('check_element','release_check_element') AND column_name='max_value'",
+                rs -> rs.getString(1)));
     }
 
     private static java.util.Map<String, String> settings(TestDatabase database) {

@@ -73,17 +73,17 @@ export class FakeCategoryBackend {
   async listCategoryTypeAssignments(client: string, category: string) {
     return this.listCategoryTypes(client, category).then((result) => result.checkElementTypes);
   }
-  async createCheckElement(_client: string, _unit: string, type: string, maxValue: number | null): Promise<CheckElement> {
+  async createCheckElement(_client: string, _unit: string, type: string, defaultQuantity: number | null): Promise<CheckElement> {
     await this.wait();
     if (this.checkElementFailure) {
       const { status, code, field, fieldCode } = this.checkElementFailure;
-      throw new ApiError(status, code, [{ field, code: fieldCode, ...(fieldCode === 'MAX_VALUE_OUT_OF_RANGE' ? { params: { min: 0, max: 1_000_000, maxDecimals: 6 } } : {}) }]);
+      throw new ApiError(status, code, [{ field, code: fieldCode, ...(fieldCode === 'DEFAULT_QUANTITY_OUT_OF_RANGE' ? { params: { min: 0, max: 1_000_000, maxDecimals: 6 } } : {}) }]);
     }
     if (this.failures.createCheckElement === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
     if (this.failures.createCheckElement === 409) {
       if (!this.checkElements.some((item) => item.checkElementType === type)) {
         const assigned = this.categoryTypes.find((item) => item.name === type);
-        if (assigned) this.checkElements.push({ checkElementType: type, unit: assigned.unit, maxValue, version: 0 });
+        if (assigned) this.checkElements.push({ checkElementType: type, unit: assigned.unit, defaultQuantity, version: 0 });
       }
       throw new ApiError(409, 'CHECK_ELEMENT_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_ALREADY_PRESENT' }]);
     }
@@ -93,21 +93,21 @@ export class FakeCategoryBackend {
     const assigned = this.categoryTypes.find((item) => item.name === type);
     if (!assigned) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_UNKNOWN' }]);
     if (this.checkElements.some((item) => item.checkElementType === type)) throw new ApiError(409, 'CHECK_ELEMENT_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_ALREADY_PRESENT' }]);
-    if (maxValue !== null && (!Number.isFinite(maxValue) || maxValue <= 0 || maxValue > 1_000_000 || decimalPlaces(maxValue) > 6)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } }]);
-    const created = { checkElementType: type, unit: assigned.unit, maxValue, version: 0 };
+    if (defaultQuantity !== null && (!Number.isFinite(defaultQuantity) || defaultQuantity <= 0 || defaultQuantity > 1_000_000 || decimalPlaces(defaultQuantity) > 6)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'defaultQuantity', code: 'DEFAULT_QUANTITY_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } }]);
+    const created = { checkElementType: type, unit: assigned.unit, defaultQuantity, version: 0 };
     this.checkElements.push(created);
     return { ...created };
   }
-  async updateCheckElementMaxValue(_client: string, _unit: string, type: string, maxValue: number | null, version: number): Promise<CheckElement> {
+  async updateCheckElementDefaultQuantity(_client: string, _unit: string, type: string, defaultQuantity: number | null, version: number): Promise<CheckElement> {
     await this.wait();
     if (this.failures.updateCheckElement === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
     const index = this.checkElements.findIndex((item) => item.checkElementType === type);
     if (index < 0 || this.failures.updateCheckElement === 404) throw new ApiError(404, 'CHECK_ELEMENT_NOT_FOUND');
     const current = this.checkElements[index];
     if (this.failures.updateCheckElement === 409 || current.version !== version) throw new ApiError(409, 'VERSION_CONFLICT');
-    if (maxValue !== null && (!Number.isFinite(maxValue) || maxValue <= 0 || maxValue > 1_000_000 || decimalPlaces(maxValue) > 6)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } }]);
-    if (current.maxValue === maxValue) return { ...current };
-    const updated = { ...current, maxValue, version: current.version + 1 };
+    if (defaultQuantity !== null && (!Number.isFinite(defaultQuantity) || defaultQuantity <= 0 || defaultQuantity > 1_000_000 || decimalPlaces(defaultQuantity) > 6)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'defaultQuantity', code: 'DEFAULT_QUANTITY_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } }]);
+    if (current.defaultQuantity === defaultQuantity) return { ...current };
+    const updated = { ...current, defaultQuantity, version: current.version + 1 };
     this.checkElements[index] = updated;
     return { ...updated };
   }

@@ -40,21 +40,21 @@ public class CheckElementController {
         var client = contexts.forManager(context.pathParam("client"));
         CreateRequest request = json.read(context, CreateRequest.class);
         var created = checkElements.create(client, context.pathParam("unit"), request.checkElementType(),
-                request.maxValue() == null ? null : request.maxValue().value());
+                request.defaultQuantity() == null ? null : request.defaultQuantity().value());
         String location = PATH.replace("{client}", encode(context.pathParam("client")))
                 .replace("{unit}", encode(context.pathParam("unit"))) + "/" + encode(created.checkElementType());
         context.status(201).header("Location", location)
                 .contentType("application/json; charset=utf-8").result(json.write(created));
     }
 
-    public void changeMaxValue(Context context) {
+    public void changeDefaultQuantity(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
-        ChangeMaxValueRequest request = json.read(context, ChangeMaxValueRequest.class);
-        if (request.maxValue() == null) {
-            throw new ValidationException(List.of(new FieldError("maxValue", "MAX_VALUE_REQUIRED")));
+        ChangeDefaultQuantityRequest request = json.read(context, ChangeDefaultQuantityRequest.class);
+        if (request.defaultQuantity() == null) {
+            throw new ValidationException(List.of(new FieldError("defaultQuantity", "DEFAULT_QUANTITY_REQUIRED")));
         }
-        var changed = checkElements.changeMaxValue(client, context.pathParam("unit"), context.pathParam("type"),
-                request.maxValue().value(), request.version());
+        var changed = checkElements.changeDefaultQuantity(client, context.pathParam("unit"), context.pathParam("type"),
+                request.defaultQuantity().value(), request.version());
         context.contentType("application/json; charset=utf-8").result(json.write(changed));
     }
 
@@ -70,39 +70,39 @@ public class CheckElementController {
 
     public static class CreateRequest implements BoundedJsonRequest {
         private String checkElementType;
-        private MaxValueInput maxValue;
-        private boolean invalidMaxValueSeen;
+        private DefaultQuantityInput defaultQuantity;
+        private boolean invalidDefaultQuantitySeen;
 
         public CreateRequest() { }
         @JsonProperty("checkElementType") public String checkElementType() { return checkElementType; }
-        @JsonProperty("maxValue") public MaxValueInput maxValue() {
-            return invalidMaxValueSeen ? new MaxValueInput(Double.NaN) : maxValue;
+        @JsonProperty("defaultQuantity") public DefaultQuantityInput defaultQuantity() {
+            return invalidDefaultQuantitySeen ? new DefaultQuantityInput(Double.NaN) : defaultQuantity;
         }
         @JsonProperty("checkElementType") public void setCheckElementType(String checkElementType) { this.checkElementType = checkElementType; }
-        @JsonSetter("maxValue") public void setMaxValue(MaxValueInput maxValue) {
-            invalidMaxValueSeen |= isInvalid(maxValue);
-            this.maxValue = maxValue;
+        @JsonSetter("defaultQuantity") public void setDefaultQuantity(DefaultQuantityInput defaultQuantity) {
+            invalidDefaultQuantitySeen |= isInvalid(defaultQuantity);
+            this.defaultQuantity = defaultQuantity;
         }
     }
 
-    public static class ChangeMaxValueRequest implements BoundedJsonRequest {
-        private MaxValueInput maxValue;
+    public static class ChangeDefaultQuantityRequest implements BoundedJsonRequest {
+        private DefaultQuantityInput defaultQuantity;
         private long version;
-        private boolean invalidMaxValueSeen;
+        private boolean invalidDefaultQuantitySeen;
 
-        public ChangeMaxValueRequest() { }
-        @JsonProperty("maxValue") public MaxValueInput maxValue() {
-            return invalidMaxValueSeen ? new MaxValueInput(Double.NaN) : maxValue;
+        public ChangeDefaultQuantityRequest() { }
+        @JsonProperty("defaultQuantity") public DefaultQuantityInput defaultQuantity() {
+            return invalidDefaultQuantitySeen ? new DefaultQuantityInput(Double.NaN) : defaultQuantity;
         }
         @JsonProperty("version") public long version() { return version; }
-        @JsonSetter("maxValue") public void setMaxValue(MaxValueInput maxValue) {
-            invalidMaxValueSeen |= isInvalid(maxValue);
-            this.maxValue = maxValue;
+        @JsonSetter("defaultQuantity") public void setDefaultQuantity(DefaultQuantityInput defaultQuantity) {
+            invalidDefaultQuantitySeen |= isInvalid(defaultQuantity);
+            this.defaultQuantity = defaultQuantity;
         }
         @JsonProperty("version") public void setVersion(long version) { this.version = version; }
     }
 
-    private static boolean isInvalid(MaxValueInput input) {
+    private static boolean isInvalid(DefaultQuantityInput input) {
         return input != null && input.value() instanceof Double number && Double.isNaN(number);
     }
 }

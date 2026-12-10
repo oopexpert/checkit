@@ -80,7 +80,7 @@ public class JdbcRequiredRatingSource extends RequiredRatingSourcePort {
     }
 
     private static List<RequiredRatingSource.CheckElement> checkElements(Connection connection, long clientId) throws SQLException {
-        String sql = "SELECT u.name AS unit_under_test, t.name AS check_element_type, e.max_value FROM check_element e "
+        String sql = "SELECT u.name AS unit_under_test, t.name AS check_element_type, e.default_quantity FROM check_element e "
                 + "JOIN unit_under_test u ON u.id=e.unit_under_test_id "
                 + "JOIN check_schema s ON s.id=u.check_schema_id "
                 + "JOIN categorized_check_element_type a ON a.id=e.categorized_check_element_type_id AND a.category_id=e.category_id "
@@ -90,9 +90,9 @@ public class JdbcRequiredRatingSource extends RequiredRatingSourcePort {
             try (var rows = statement.executeQuery()) {
                 List<RequiredRatingSource.CheckElement> result = new ArrayList<>();
                 while (rows.next()) {
-                    BigDecimal maxValue = rows.getBigDecimal("max_value");
+                    BigDecimal defaultQuantity = rows.getBigDecimal("default_quantity");
                     result.add(new RequiredRatingSource.CheckElement(rows.getString("unit_under_test"),
-                            rows.getString("check_element_type"), maxValue));
+                            rows.getString("check_element_type"), defaultQuantity));
                 }
                 return List.copyOf(result);
             }

@@ -37,9 +37,9 @@ export function RequiredRatingsPanel({ deps }: { deps: RequiredRatingsPanelDeps 
       <ul>{group.ratings.map((rating, index) => <li key={`${rating.checkElementType}\u0000${rating.qualityElementType}\u0000${index}`}>
         <span>{rating.unit ? translate('requiredRatings.checkElementTypeWithUnit', { name: rating.checkElementType, unit: rating.unit }) : rating.checkElementType}</span>
         <span>{rating.qualityElementType}</span>
-        <span className="required-ratings__max-value">{rating.maxValue === null
-          ? <><span aria-hidden="true">–</span><span className="visually-hidden">{t('requiredRatings.withoutMaxValue')}</span></>
-          : translate('requiredRatings.maxValue', { value: formatQuantity(rating.maxValue) })}</span>
+        <span className="required-ratings__default-quantity">{rating.defaultQuantity === null
+          ? <><span aria-hidden="true">–</span><span className="visually-hidden">{t('requiredRatings.withoutDefaultQuantity')}</span></>
+          : translate('requiredRatings.defaultQuantity', { value: formatQuantity(rating.defaultQuantity) })}</span>
       </li>)}</ul>
     </section>)}
     {data.groups.length === 0 && data.uncoveredUnitsUnderTest.length === 0 && <p role="status">{t('requiredRatings.noUnits')}</p>}

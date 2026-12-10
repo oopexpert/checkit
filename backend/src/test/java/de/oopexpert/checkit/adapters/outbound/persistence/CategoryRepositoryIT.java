@@ -12,7 +12,7 @@ import de.oopexpert.checkit.domain.CategoryName;
 import de.oopexpert.checkit.domain.CheckElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckElementTypeName;
 import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.DefaultQuantity;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.UnitUnderTestName;
@@ -287,7 +287,7 @@ class CategoryRepositoryIT {
         assertEquals("Sanitär", repository.findByNameKey(client, category.name().key()).orElseThrow().name().value());
 
         var withElement = units.create(client, category.id(), UnitUnderTestName.from("WC"), "category_delete_actor");
-        checkElements.create(client, withElement.id(), assignment, MaxValue.rehydrate(null), "category_delete_actor");
+        checkElements.create(client, withElement.id(), assignment, DefaultQuantity.rehydrate(null), "category_delete_actor");
         assertThrows(ReferenceRestrictedException.class, () -> repository.deleteWithAssignments(client, category.id()));
         assertEquals(java.util.Set.of("Waschbecken", "WC"), java.util.Set.copyOf(repository.findUnitNamesUsing(client, category.id())));
         assertTrue(repository.findUnitNamesUsing(foreignClient, category.id()).isEmpty());

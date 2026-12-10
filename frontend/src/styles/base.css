@@ -235,7 +235,7 @@ body {
 .required-ratings__uncovered { margin-block-start: var(--space-6); }
 .required-ratings__uncovered h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-body); }
 .required-ratings__uncovered > p { margin: 0; }
-.required-ratings__max-value { font-variant-numeric: tabular-nums; }
+.required-ratings__default-quantity { font-variant-numeric: tabular-nums; }
 .required-ratings__error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .required-ratings__error .form-error { margin: 0; }
 .quality-matrix { display: grid; gap: var(--space-6); min-width: 0; }

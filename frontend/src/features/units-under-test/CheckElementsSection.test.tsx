@@ -7,14 +7,14 @@ import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
 import { CheckElementsSection, type CheckElementsSectionDeps } from './CheckElementsSection';
 
-const first = { checkElementType: 'Sauberkeit', unit: 'Stück', maxValue: 12, version: 0 };
-const second = { checkElementType: 'Sicherheit', unit: 'm²', maxValue: null, version: 1 };
+const first = { checkElementType: 'Sauberkeit', unit: 'Stück', defaultQuantity: 12, version: 0 };
+const second = { checkElementType: 'Sicherheit', unit: 'm²', defaultQuantity: null, version: 1 };
 function makeDeps(overrides: Partial<CheckElementsSectionDeps> = {}): CheckElementsSectionDeps {
   const detail = { client: { name: 'Ähre & Co' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [] as typeof first[] };
   return { client: 'Ähre & Co', canonicalClient: 'Ähre & Co', membership: 'manager', unit: 'WC', detail,
     load: vi.fn(async () => detail), loadTypes: vi.fn(async () => [{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 8, version: 0 }]),
-    create: vi.fn(async (_client: string, _unit: string, type: string, maxValue: number | null) => ({ checkElementType: type, unit: type === 'Sauberkeit' ? 'Stück' : 'm²', maxValue, version: 0 })),
-    updateMaxValue: vi.fn(async (_client: string, _unit: string, type: string, maxValue: number | null, version: number) => ({ checkElementType: type, unit: 'Stück', maxValue, version: version + 1 })),
+    create: vi.fn(async (_client: string, _unit: string, type: string, defaultQuantity: number | null) => ({ checkElementType: type, unit: type === 'Sauberkeit' ? 'Stück' : 'm²', defaultQuantity, version: 0 })),
+    updateDefaultQuantity: vi.fn(async (_client: string, _unit: string, type: string, defaultQuantity: number | null, version: number) => ({ checkElementType: type, unit: 'Stück', defaultQuantity, version: version + 1 })),
      remove: vi.fn(async () => undefined), deleteUnit: vi.fn(async () => undefined), onChanged: vi.fn(), onReload: vi.fn(), onRename: vi.fn(), onBack: vi.fn(),
      onDeleted: vi.fn(), onGone: vi.fn(), categoryPath: '/my-clients/Acme/categories/Sanit%C3%A4r', ...overrides };
 }
@@ -28,8 +28,8 @@ describe('CheckElementsSection', () => {
   it('Liste alphabetisch, Leerzustände, Hinweise mit und ohne Link', async () => {
     const empty = makeDeps({ detail: { client: { name: 'Acme' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [second, first] } });
     const view = renderSection(empty);
-    expect(await screen.findByText('Sicherheit (m²) – ohne Maximalwert')).toBeInTheDocument();
-    expect(screen.getByText('Sauberkeit (Stück) – Maximalwert 12')).toBeInTheDocument();
+    expect(await screen.findByText('Sicherheit (m²) – ohne Standardmenge')).toBeInTheDocument();
+    expect(screen.getByText('Sauberkeit (Stück) – Standardmenge 12')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Prüfmerkmale (2)' })).toBeInTheDocument();
     await waitFor(() => expect(empty.loadTypes).toHaveBeenCalledWith('Ähre & Co', 'Sanitär'));
     view.unmount();
@@ -58,14 +58,14 @@ describe('CheckElementsSection', () => {
     const user = userEvent.setup(); const deps = makeDeps(); renderSection(deps);
     const combo = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
     await user.click(combo); await user.type(combo, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
-    await user.type(screen.getByLabelText('Maximalwert (optional)'), '12');
+    await user.type(screen.getByLabelText('Standardmenge (optional)'), '12');
     const create = screen.getByRole('button', { name: 'Prüfmerkmal anlegen' });
     await user.dblClick(create);
-    expect(await screen.findByText('Sauberkeit (Stück) – Maximalwert 12')).toBeInTheDocument();
+    expect(await screen.findByText('Sauberkeit (Stück) – Standardmenge 12')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('Neu angelegt')).toBeInTheDocument());
     await waitFor(() => expect(combo).toHaveFocus());
     expect(screen.getByRole('heading', { name: 'Prüfmerkmale (1)' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Maximalwert (optional)')).toHaveValue('');
+    expect(screen.getByLabelText('Standardmenge (optional)')).toHaveValue('');
     expect(deps.create).toHaveBeenCalledTimes(1);
     expect(deps.create).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 12);
     expect(await runAxe(document.body)).toEqual([]);
@@ -94,16 +94,16 @@ describe('CheckElementsSection', () => {
   it('Fokus auf erstes Fehlerfeld und Feldfehler für vorhanden/unpassend', async () => {
     const user = userEvent.setup(); const deps = makeDeps(); renderSection(deps);
     const combo = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
-    await user.type(screen.getByLabelText('Maximalwert (optional)'), '0');
+    await user.type(screen.getByLabelText('Standardmenge (optional)'), '0');
     await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
     expect(screen.getByText('Wählen Sie einen Prüfmerkmaltyp.')).toBeInTheDocument();
-    expect(screen.getByText('Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.')).toBeInTheDocument();
+    expect(screen.getByText('Die Standardmenge muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.')).toBeInTheDocument();
     await waitFor(() => expect(combo).toHaveFocus());
-    expect(screen.getByLabelText('Maximalwert (optional)')).toHaveValue('0');
+    expect(screen.getByLabelText('Standardmenge (optional)')).toHaveValue('0');
 
     deps.create = vi.fn().mockRejectedValueOnce(new ApiError(409, 'CHECK_ELEMENT_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_ALREADY_PRESENT' }]))
       .mockRejectedValueOnce(new ApiError(422, 'VALIDATION_FAILED', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_UNKNOWN' }]));
-    await user.clear(screen.getByLabelText('Maximalwert (optional)'));
+    await user.clear(screen.getByLabelText('Standardmenge (optional)'));
     await user.type(combo, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
     await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
     expect(await screen.findByText('‚WC‘ hat das Prüfmerkmal ‚Sauberkeit‘ bereits.')).toBeInTheDocument();
@@ -118,9 +118,9 @@ describe('CheckElementsSection', () => {
     const user = userEvent.setup(); const deps = makeDeps(); const view = renderSection(deps);
     const type = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
     await user.type(type, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
-    const input = screen.getByLabelText('Maximalwert (optional)');
+    const input = screen.getByLabelText('Standardmenge (optional)');
     await user.type(input, '12,5'); await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
-    expect(await screen.findByText('Sauberkeit (Stück) – Maximalwert 12,5')).toBeInTheDocument();
+    expect(await screen.findByText('Sauberkeit (Stück) – Standardmenge 12,5')).toBeInTheDocument();
     expect(deps.create).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 12.5);
     expect(deps.create).toHaveBeenCalledTimes(1);
     view.unmount();
@@ -130,92 +130,92 @@ describe('CheckElementsSection', () => {
       const view = renderSection(failedDeps);
       const combo = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
       await user.type(combo, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
-      const field = screen.getByLabelText('Maximalwert (optional)');
+      const field = screen.getByLabelText('Standardmenge (optional)');
       await user.type(field, invalid); await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
-      expect(await screen.findByText('Geben Sie den Maximalwert als Zahl mit Komma an, zum Beispiel 12,5.')).toBeInTheDocument();
+      expect(await screen.findByText('Geben Sie die Standardmenge als Zahl mit Komma an, zum Beispiel 12,5.')).toBeInTheDocument();
       expect(field).toHaveFocus(); expect(field).toHaveValue(invalid); expect(failedDeps.create).not.toHaveBeenCalled();
       view.unmount();
     }
   });
 
-  it('zeigt Server-422 MAX_VALUE_OUT_OF_RANGE am Feld mit Fokus und erhält den Wert', async () => {
+  it('zeigt Server-422 DEFAULT_QUANTITY_OUT_OF_RANGE am Feld mit Fokus und erhält den Wert', async () => {
     const user = userEvent.setup(); const deps = makeDeps({ create: vi.fn().mockRejectedValue(new ApiError(422, 'VALIDATION_FAILED', [
-      { field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } },
+      { field: 'defaultQuantity', code: 'DEFAULT_QUANTITY_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } },
     ])) });
     renderSection(deps);
     const type = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
     await user.type(type, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
-    const input = screen.getByLabelText('Maximalwert (optional)');
+    const input = screen.getByLabelText('Standardmenge (optional)');
     await user.type(input, '12,5'); await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
-    expect(await screen.findByText('Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.')).toBeInTheDocument();
+    expect(await screen.findByText('Die Standardmenge muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.')).toBeInTheDocument();
     await waitFor(() => expect(input).toHaveFocus());
     expect(input).toHaveValue('12,5');
   });
 
-  it('erhält ganze Maximalwerte beim Anlegen ohne Dezimalnullen', async () => {
+  it('erhält ganze Standardmengen beim Anlegen ohne Dezimalnullen', async () => {
     const user = userEvent.setup(); const deps = makeDeps(); renderSection(deps);
     const type = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });
     await user.type(type, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
-    await user.type(screen.getByLabelText('Maximalwert (optional)'), '12');
+    await user.type(screen.getByLabelText('Standardmenge (optional)'), '12');
     await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
-    expect(await screen.findByText('Sauberkeit (Stück) – Maximalwert 12')).toBeInTheDocument();
-    expect(screen.queryByText('Sauberkeit (Stück) – Maximalwert 12,0')).not.toBeInTheDocument();
+    expect(await screen.findByText('Sauberkeit (Stück) – Standardmenge 12')).toBeInTheDocument();
+    expect(screen.queryByText('Sauberkeit (Stück) – Standardmenge 12,0')).not.toBeInTheDocument();
     expect(deps.create).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 12);
   });
 
   it('ändert Dezimalwert mit Komma, lehnt Punkt ab und zeigt die Eingabe formatiert vor', async () => {
-    const user = userEvent.setup(); const deps = makeDeps({ detail: { client: { name: 'Acme' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [{ ...first, maxValue: 12.5 }] } });
+    const user = userEvent.setup(); const deps = makeDeps({ detail: { client: { name: 'Acme' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [{ ...first, defaultQuantity: 12.5 }] } });
     const view = renderSection(deps);
-    await user.click(await screen.findByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' }));
-    const input = document.getElementById('check-element-edit-max-value') as HTMLInputElement;
+    await user.click(await screen.findByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' }));
+    const input = document.getElementById('check-element-edit-default-quantity') as HTMLInputElement;
     expect(input).toHaveValue('12,5');
-    await user.clear(input); await user.type(input, '7,125'); await user.click(screen.getByRole('button', { name: 'Maximalwert speichern' }));
-    await waitFor(() => expect(screen.getByText('Sauberkeit (Stück) – Maximalwert 7,125')).toBeInTheDocument());
-    expect(deps.updateMaxValue).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 7.125, 0);
-    await user.click(screen.getByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' }));
-    const edit = document.getElementById('check-element-edit-max-value') as HTMLInputElement;
-    await user.clear(edit); await user.type(edit, '7.125'); await user.click(screen.getByRole('button', { name: 'Maximalwert speichern' }));
-    expect(await screen.findByText('Geben Sie den Maximalwert als Zahl mit Komma an, zum Beispiel 12,5.')).toBeInTheDocument();
-    expect(edit).toHaveFocus(); expect(edit).toHaveValue('7.125'); expect(deps.updateMaxValue).toHaveBeenCalledTimes(1);
+    await user.clear(input); await user.type(input, '7,125'); await user.click(screen.getByRole('button', { name: 'Standardmenge speichern' }));
+    await waitFor(() => expect(screen.getByText('Sauberkeit (Stück) – Standardmenge 7,125')).toBeInTheDocument());
+    expect(deps.updateDefaultQuantity).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 7.125, 0);
+    await user.click(screen.getByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' }));
+    const edit = document.getElementById('check-element-edit-default-quantity') as HTMLInputElement;
+    await user.clear(edit); await user.type(edit, '7.125'); await user.click(screen.getByRole('button', { name: 'Standardmenge speichern' }));
+    expect(await screen.findByText('Geben Sie die Standardmenge als Zahl mit Komma an, zum Beispiel 12,5.')).toBeInTheDocument();
+    expect(edit).toHaveFocus(); expect(edit).toHaveValue('7.125'); expect(deps.updateDefaultQuantity).toHaveBeenCalledTimes(1);
     view.unmount();
   });
 
   it('ändert, leert, bricht ab und fokussiert zurück', async () => {
     const user = userEvent.setup(); const deps = makeDeps({ detail: { client: { name: 'Acme' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [first] } });
     renderSection(deps);
-    const trigger = await screen.findByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' });
+    const trigger = await screen.findByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' });
     await user.click(trigger);
-    const input = document.getElementById('check-element-edit-max-value') as HTMLInputElement;
+    const input = document.getElementById('check-element-edit-default-quantity') as HTMLInputElement;
     await waitFor(() => expect(input).toHaveFocus());
-    await user.clear(input); await user.type(input, '24'); await user.click(screen.getByRole('button', { name: 'Maximalwert speichern' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' })).toHaveFocus());
-    expect(deps.updateMaxValue).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 24, 0);
+    await user.clear(input); await user.type(input, '24'); await user.click(screen.getByRole('button', { name: 'Standardmenge speichern' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' })).toHaveFocus());
+    expect(deps.updateDefaultQuantity).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 24, 0);
 
-    const edit = screen.getByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' });
-    await user.click(edit); await user.clear(document.getElementById('check-element-edit-max-value') as HTMLInputElement);
-    await user.click(screen.getByRole('button', { name: 'Maximalwert speichern' }));
-    await waitFor(() => expect(screen.getByText('Sauberkeit (Stück) – ohne Maximalwert')).toBeInTheDocument());
-    expect(deps.updateMaxValue).toHaveBeenLastCalledWith('Ähre & Co', 'WC', 'Sauberkeit', null, 1);
+    const edit = screen.getByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' });
+    await user.click(edit); await user.clear(document.getElementById('check-element-edit-default-quantity') as HTMLInputElement);
+    await user.click(screen.getByRole('button', { name: 'Standardmenge speichern' }));
+    await waitFor(() => expect(screen.getByText('Sauberkeit (Stück) – ohne Standardmenge')).toBeInTheDocument());
+    expect(deps.updateDefaultQuantity).toHaveBeenLastCalledWith('Ähre & Co', 'WC', 'Sauberkeit', null, 1);
 
-    await user.click(screen.getByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' }));
-    const field = document.getElementById('check-element-edit-max-value');
+    await user.click(screen.getByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' }));
+    const field = document.getElementById('check-element-edit-default-quantity');
     await waitFor(() => expect(field).toHaveFocus());
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' })).toHaveFocus());
     expect(field).not.toBeInTheDocument();
   });
 
   it('Versionskonflikt bleibt im Inline-Editor und erlaubt Neu laden', async () => {
     const user = userEvent.setup(); const deps = makeDeps({ detail: { client: { name: 'Acme' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [first] },
-      updateMaxValue: vi.fn().mockRejectedValue(new ApiError(409, 'VERSION_CONFLICT')) }); renderSection(deps);
-    await user.click(await screen.findByRole('button', { name: 'Maximalwert von ‚Sauberkeit‘ ändern' }));
-    await user.clear(document.getElementById('check-element-edit-max-value') as HTMLInputElement);
-    await user.type(document.getElementById('check-element-edit-max-value') as HTMLInputElement, '18');
-    await user.click(screen.getByRole('button', { name: 'Maximalwert speichern' }));
+      updateDefaultQuantity: vi.fn().mockRejectedValue(new ApiError(409, 'VERSION_CONFLICT')) }); renderSection(deps);
+    await user.click(await screen.findByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' }));
+    await user.clear(document.getElementById('check-element-edit-default-quantity') as HTMLInputElement);
+    await user.type(document.getElementById('check-element-edit-default-quantity') as HTMLInputElement, '18');
+    await user.click(screen.getByRole('button', { name: 'Standardmenge speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Zwischenzeitlich geändert, bitte neu laden.');
     await user.click(screen.getByRole('button', { name: 'Neu laden' }));
     await waitFor(() => expect(deps.load).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Maximalwert speichern' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Standardmenge speichern' })).not.toBeInTheDocument());
   });
 
   it('bestätigt mit Fokus auf Abbrechen und fokussiert die Überschrift', async () => {

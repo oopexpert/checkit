@@ -5,7 +5,7 @@ export interface RequiredRatingEntry {
   checkElementType: string;
   unit: string | null;
   qualityElementType: string;
-  maxValue: number | null;
+  defaultQuantity: number | null;
 }
 
 export interface RequiredRatings {

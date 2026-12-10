@@ -307,7 +307,7 @@ describe('Sandbox registry', () => {
     view.unmount();
   });
 
-  it('maps the exact maxValue range field error from the fake backend to the focused form field', async () => {
+  it('maps the exact defaultQuantity range field error from the fake backend to the focused form field', async () => {
     const entry = registry.find(({ id }) => id === 'unit-under-test-detail')!;
     const scenario = entry.scenarios.find(({ id }) => id === 'decimal-range-error')!;
     const backend = new FakeCategoryBackend();
@@ -324,15 +324,15 @@ describe('Sandbox registry', () => {
     await waitFor(() => expect(view.container.querySelector('[role=option]')?.textContent).toBe('Sauberkeit (Stück)'));
     await user.keyboard('{ArrowDown}{Enter}');
     await waitFor(() => expect(type).toHaveValue('Sauberkeit (Stück)'));
-    const field = view.getByLabelText('Maximalwert (optional)');
+    const field = view.getByLabelText('Standardmenge (optional)');
     await user.type(field, '12,5'); await user.click(view.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
-    expect(await view.findByText('Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.')).toBeInTheDocument();
+    expect(await view.findByText('Die Standardmenge muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.')).toBeInTheDocument();
     await waitFor(() => expect(field).toHaveFocus());
     expect(field).toHaveValue('12,5');
     expect(await runAxe(view.container)).toEqual([]);
     await expect(backend.createCheckElement('Demo', 'WC', 'Sauberkeit', 0)).rejects.toMatchObject({
       status: 422, code: 'VALIDATION_FAILED',
-      fieldErrors: [{ field: 'maxValue', code: 'MAX_VALUE_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } }],
+      fieldErrors: [{ field: 'defaultQuantity', code: 'DEFAULT_QUANTITY_OUT_OF_RANGE', params: { min: 0, max: 1_000_000, maxDecimals: 6 } }],
     });
     view.unmount(); router.dispose();
   });

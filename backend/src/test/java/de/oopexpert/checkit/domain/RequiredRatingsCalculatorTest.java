@@ -37,7 +37,7 @@ class RequiredRatingsCalculatorTest {
         assertEquals(List.of("WC 1", "WC 2"), result.ratings().stream()
                 .map(RequiredRatings.RequiredRating::unitUnderTest).toList());
         assertEquals(List.of(), result.uncovered());
-        assertEquals(List.of("unitUnderTest", "category", "checkElementType", "unit", "qualityElementType", "maxValue"),
+        assertEquals(List.of("unitUnderTest", "category", "checkElementType", "unit", "qualityElementType", "defaultQuantity"),
                 java.util.Arrays.stream(result.ratings().getFirst().getClass().getRecordComponents())
                         .map(java.lang.reflect.RecordComponent::getName).toList());
     }
@@ -64,15 +64,15 @@ class RequiredRatingsCalculatorTest {
     }
 
     @Test
-    void addsUnitAndMaxValueOnlyWhenPresent() {
+    void addsUnitAndDefaultQuantityOnlyWhenPresent() {
         var source = new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC", "Sanitär")),
                 List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "m²")),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Sauber")),
                 List.of(new RequiredRatingSource.CheckElement("WC", "Sauberkeit", new BigDecimal("8.125"))));
-        assertEquals(new BigDecimal("8.125"), RequiredRatings.compute(source).ratings().getFirst().maxValue());
+        assertEquals(new BigDecimal("8.125"), RequiredRatings.compute(source).ratings().getFirst().defaultQuantity());
         source = new RequiredRatingSource(source.units(), source.assignments(), source.qualityElements(),
                 List.of(new RequiredRatingSource.CheckElement("WC", "Sauberkeit", null)));
-        assertNull(RequiredRatings.compute(source).ratings().getFirst().maxValue());
+        assertNull(RequiredRatings.compute(source).ratings().getFirst().defaultQuantity());
     }
 
     private static RequiredRatingSource example() {

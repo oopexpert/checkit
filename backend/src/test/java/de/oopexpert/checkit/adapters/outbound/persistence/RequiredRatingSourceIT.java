@@ -10,7 +10,7 @@ import de.oopexpert.checkit.domain.CheckElementTypeName;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.DefaultQuantity;
 import de.oopexpert.checkit.domain.RequiredRatingSource;
 import de.oopexpert.checkit.domain.QualityElementTypeName;
 import de.oopexpert.checkit.domain.UnitUnderTestName;
@@ -45,7 +45,7 @@ class RequiredRatingSourceIT {
     @AfterAll static void closeDatabase() { if (pool != null) pool.close(); }
 
     @Test
-    void sourceIsClientAndProfileScopedAndReadsAssignmentsQualitiesAndMaxValues() {
+    void sourceIsClientAndProfileScopedAndReadsAssignmentsQualitiesAndDefaultQuantities() {
         String suffix = UUID.randomUUID().toString();
         long clientId = new JdbcClientRepository(source).create("required-own-" + suffix,
                 ClientName.lookupKey("required-own-" + suffix), "required_it").id();
@@ -91,9 +91,9 @@ class RequiredRatingSourceIT {
                 "Nur Zweitprofil", "Sauberkeit", "required_it");
         qualities.create(foreignClientId, foreignProfile.id(), QualityElementTypeName.from("fremd"), "Fremd", "Fremdtyp", "required_it");
         new JdbcCheckElementRepository(source).create(clientId, wcWithCheck.id(), cleanAssignment,
-                MaxValue.rehydrate(new java.math.BigDecimal("7.125")), "required_it");
+                DefaultQuantity.rehydrate(new java.math.BigDecimal("7.125")), "required_it");
         new JdbcCheckElementRepository(source).create(foreignClientId, foreignUnit.id(), foreignAssignment,
-                MaxValue.rehydrate(9), "required_it");
+                DefaultQuantity.rehydrate(9), "required_it");
 
         RequiredRatingSource loaded = repository.load(clientId, profile.id());
         assertEquals(4, loaded.units().size());
@@ -107,11 +107,11 @@ class RequiredRatingSourceIT {
         var result = de.oopexpert.checkit.domain.RequiredRatings.compute(loaded);
         assertEquals(4, result.ratings().size(), "object without check element still gets required ratings");
         assertEquals(new java.math.BigDecimal("7.125"), loaded.checkElements().stream()
-                .filter(item -> item.unitUnderTest().equals("WC mit Prüfmerkmal")).findFirst().orElseThrow().maxValue());
+                .filter(item -> item.unitUnderTest().equals("WC mit Prüfmerkmal")).findFirst().orElseThrow().defaultQuantity());
         assertEquals(new java.math.BigDecimal("7.125"), result.ratings().stream().filter(item -> item.unitUnderTest().equals("WC mit Prüfmerkmal"))
-                .findFirst().orElseThrow().maxValue());
+                .findFirst().orElseThrow().defaultQuantity());
         assertNull(result.ratings().stream().filter(item -> item.unitUnderTest().equals("WC ohne Prüfmerkmal"))
-                .findFirst().orElseThrow().maxValue());
+                .findFirst().orElseThrow().defaultQuantity());
         assertTrue(result.uncovered().stream().anyMatch(unit -> unit.name().equals("Fremdes Profil QM")));
         assertTrue(result.uncovered().stream().anyMatch(unit -> unit.name().equals("Ohne Zuordnung")));
         assertTrue(repository.load(clientId, profile.id()).units().stream()

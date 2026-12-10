@@ -29,7 +29,7 @@ public final class ContentDigest {
         canonical.section("check_elements", content.checkElements(), SchemaContent.CheckElement::id,
                 row -> {
                     canonical.value(row.id()); canonical.value(row.unitUnderTestId());
-                    canonical.value(row.categorizedCheckElementTypeId()); canonical.value(row.maxValue());
+                    canonical.value(row.categorizedCheckElementTypeId()); canonical.value(row.defaultQuantity());
                 });
         return sha256(canonical.text());
     }

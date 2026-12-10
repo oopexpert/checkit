@@ -17,7 +17,7 @@ import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.FieldConflictException;
 import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.DefaultQuantity;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.UnitUnderTest;
 import de.oopexpert.checkit.domain.UnitUnderTestName;
@@ -55,17 +55,17 @@ class CheckElementServiceTest {
     }
 
     @Test
-    void validatesTypeAndMaximumTogetherBeforeAnyLookup() {
+    void validatesTypeAndDefaultQuantityTogetherBeforeAnyLookup() {
         ValidationException error = assertThrows(ValidationException.class,
                 () -> service.create(CLIENT, "WC", " ", new BigDecimal("0.0000001")));
-        assertEquals(List.of("checkElementType:CHECK_ELEMENT_TYPE_REQUIRED", "maxValue:MAX_VALUE_OUT_OF_RANGE"),
+        assertEquals(List.of("checkElementType:CHECK_ELEMENT_TYPE_REQUIRED", "defaultQuantity:DEFAULT_QUANTITY_OUT_OF_RANGE"),
                 error.fieldErrors().stream().map(field -> field.field() + ":" + field.code()).toList());
         assertEquals(java.util.Map.of("min", 0, "max", 1_000_000, "maxDecimals", 6), error.fieldErrors().get(1).params());
         assertTrue(operations.isEmpty());
 
-        ValidationException missingMax = assertThrows(ValidationException.class,
-                () -> service.changeMaxValue(CLIENT, "Missing", "Unknown", Double.NaN, 0));
-        assertEquals("MAX_VALUE_OUT_OF_RANGE", missingMax.fieldErrors().getFirst().code());
+        ValidationException invalidDefault = assertThrows(ValidationException.class,
+                () -> service.changeDefaultQuantity(CLIENT, "Missing", "Unknown", Double.NaN, 0));
+        assertEquals("DEFAULT_QUANTITY_OUT_OF_RANGE", invalidDefault.fieldErrors().getFirst().code());
         assertTrue(operations.isEmpty());
     }
 
@@ -87,7 +87,7 @@ class CheckElementServiceTest {
                 () -> service.create(CLIENT, "WC", "Sauberkeit", 12));
         assertEquals("CHECK_ELEMENT_ALREADY_EXISTS", duplicate.code());
         assertEquals("CHECK_ELEMENT_ALREADY_PRESENT", duplicate.fieldErrors().getFirst().code());
-        assertEquals(new BigDecimal("8"), elements.values.getFirst().maxValue().value());
+        assertEquals(new BigDecimal("8"), elements.values.getFirst().defaultQuantity().value());
         assertEquals(List.of("unit:1:wc", "assignment:1:10:sauberkeit", "element:1:3:sauberkeit"), operations);
     }
 
@@ -98,28 +98,28 @@ class CheckElementServiceTest {
         CheckElementService.CheckElementView created = service.create(CLIENT, "WC", "Sauberkeit", null);
         assertEquals("manager", elements.actor);
         assertEquals("Sauberkeit", created.checkElementType());
-        assertNull(created.maxValue());
+        assertNull(created.defaultQuantity());
         assertEquals(List.of("Ähre", "Sauberkeit", "Zebra"), service.list(CLIENT, "WC").items().stream()
                 .map(CheckElementService.CheckElementView::checkElementType).toList());
         assertEquals("Sanitär", service.list(CLIENT, "WC").categoryName());
     }
 
     @Test
-    void changesAndClearsValueButNoOpDoesNotCheckVersionOrWrite() {
+    void changesAndClearsDefaultQuantityButNoOpDoesNotCheckVersionOrWrite() {
         elements.values.add(element(1, "Sauberkeit", "Stück", new BigDecimal("5.00"), 7));
-        CheckElementService.CheckElementView unchanged = service.changeMaxValue(CLIENT, "WC", "Sauberkeit", new BigDecimal("5.0"), 0);
+        CheckElementService.CheckElementView unchanged = service.changeDefaultQuantity(CLIENT, "WC", "Sauberkeit", new BigDecimal("5.0"), 0);
         assertEquals(7, unchanged.version());
         assertEquals(List.of("unit:1:wc", "element:1:3:sauberkeit"), operations);
 
         operations.clear();
         assertThrows(VersionConflictException.class,
-                () -> service.changeMaxValue(CLIENT, "WC", "Sauberkeit", 6, 6));
-        assertEquals(new BigDecimal("5"), elements.values.getFirst().maxValue().value());
-        CheckElementService.CheckElementView cleared = service.changeMaxValue(CLIENT, "WC", "Sauberkeit", null, 7);
-        assertNull(cleared.maxValue());
+                () -> service.changeDefaultQuantity(CLIENT, "WC", "Sauberkeit", 6, 6));
+        assertEquals(new BigDecimal("5"), elements.values.getFirst().defaultQuantity().value());
+        CheckElementService.CheckElementView cleared = service.changeDefaultQuantity(CLIENT, "WC", "Sauberkeit", null, 7);
+        assertNull(cleared.defaultQuantity());
         assertEquals(8, cleared.version());
         assertEquals("manager", elements.actor);
-        assertTrue(operations.contains("changeMaxValue"));
+        assertTrue(operations.contains("changeDefaultQuantity"));
     }
 
     @Test
@@ -137,8 +137,8 @@ class CheckElementServiceTest {
         return new CategoryTypeAssignment(id, CheckElementTypeName.from(name), unit, Importance.rehydrate(1), 0);
     }
 
-    private static CheckElement element(long id, String name, String unit, Number max, long version) {
-        return new CheckElement(id, CheckElementTypeName.from(name), unit, MaxValue.rehydrate(max), version);
+    private static CheckElement element(long id, String name, String unit, Number defaultQuantity, long version) {
+        return new CheckElement(id, CheckElementTypeName.from(name), unit, DefaultQuantity.rehydrate(defaultQuantity), version);
     }
 
     private final class TestUnitRepository extends UnitUnderTestRepositoryPort {
@@ -169,18 +169,18 @@ class CheckElementServiceTest {
             return values.stream().filter(value -> value.typeName().key().equals(key)).findFirst();
         }
         @Override public CheckElement create(long clientId, long unitId, CategoryTypeAssignment assignment,
-                MaxValue maxValue, String creator) {
+                DefaultQuantity defaultQuantity, String creator) {
             operations.add("create");
             actor = creator;
-            CheckElement created = new CheckElement(values.size() + 1L, assignment.typeName(), assignment.unit(), maxValue, 0);
+            CheckElement created = new CheckElement(values.size() + 1L, assignment.typeName(), assignment.unit(), defaultQuantity, 0);
             values.add(created);
             return created;
         }
-        @Override public CheckElement changeMaxValue(long clientId, CheckElement current, MaxValue maxValue,
+        @Override public CheckElement changeDefaultQuantity(long clientId, CheckElement current, DefaultQuantity defaultQuantity,
                 String editor, long expectedVersion) {
-            operations.add("changeMaxValue");
+            operations.add("changeDefaultQuantity");
             actor = editor;
-            CheckElement changed = new CheckElement(current.id(), current.typeName(), current.unit(), maxValue,
+            CheckElement changed = new CheckElement(current.id(), current.typeName(), current.unit(), defaultQuantity,
                     current.version() + 1);
             values.replaceAll(value -> value.id() == current.id() ? changed : value);
             return changed;

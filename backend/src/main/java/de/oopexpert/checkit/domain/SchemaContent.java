@@ -26,5 +26,5 @@ public record SchemaContent(
 
     public record UnitUnderTest(long id, long categoryId, String name) { }
 
-    public record CheckElement(long id, long unitUnderTestId, long categorizedCheckElementTypeId, BigDecimal maxValue) { }
+    public record CheckElement(long id, long unitUnderTestId, long categorizedCheckElementTypeId, BigDecimal defaultQuantity) { }
 }

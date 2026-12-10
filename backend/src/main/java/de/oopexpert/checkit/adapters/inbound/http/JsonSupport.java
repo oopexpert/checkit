@@ -25,11 +25,11 @@ public class JsonSupport {
 
     static final long MAX_REQUEST_SIZE_BYTES = 32 * 1024;
     private final ObjectMapper mapper;
-    private final ObjectMapper maxValueRequestMapper;
+    private final ObjectMapper defaultQuantityRequestMapper;
 
     public JsonSupport() {
         this.mapper = configuredMapper(new ObjectMapper());
-        this.maxValueRequestMapper = configuredMapper(new ObjectMapper(JsonFactory.builder()
+        this.defaultQuantityRequestMapper = configuredMapper(new ObjectMapper(JsonFactory.builder()
                 .streamReadConstraints(com.fasterxml.jackson.core.StreamReadConstraints.builder()
                         .maxNumberLength((int) MAX_REQUEST_SIZE_BYTES).build())
                 .enable(JsonReadFeature.ALLOW_NON_NUMERIC_NUMBERS)
@@ -69,7 +69,7 @@ public class JsonSupport {
             throw payloadProblem();
         }
         try {
-            ObjectMapper requestMapper = BoundedJsonRequest.class.isAssignableFrom(type) ? maxValueRequestMapper : mapper;
+            ObjectMapper requestMapper = BoundedJsonRequest.class.isAssignableFrom(type) ? defaultQuantityRequestMapper : mapper;
             T value = requestMapper.readValue(body, type);
             if (value == null) throw payloadProblem();
             return value;

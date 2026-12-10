@@ -2,7 +2,7 @@ package de.oopexpert.checkit;
 
 import de.oopexpert.checkit.domain.CategoryTypeAssignment;
 import de.oopexpert.checkit.domain.CheckElement;
-import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.DefaultQuantity;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Optional;
@@ -15,10 +15,10 @@ public class CheckElementRepositoryPort {
     public Optional<CheckElement> findByTypeNameKey(long clientId, long unitId, String typeNameKey) {
         throw new UnsupportedOperationException();
     }
-    public CheckElement create(long clientId, long unitId, CategoryTypeAssignment assignment, MaxValue maxValue, String actor) {
+    public CheckElement create(long clientId, long unitId, CategoryTypeAssignment assignment, DefaultQuantity defaultQuantity, String actor) {
         throw new UnsupportedOperationException();
     }
-    public CheckElement changeMaxValue(long clientId, CheckElement current, MaxValue maxValue, String actor, long expectedVersion) {
+    public CheckElement changeDefaultQuantity(long clientId, CheckElement current, DefaultQuantity defaultQuantity, String actor, long expectedVersion) {
         throw new UnsupportedOperationException();
     }
     public void delete(long clientId, long checkElementId) { throw new UnsupportedOperationException(); }

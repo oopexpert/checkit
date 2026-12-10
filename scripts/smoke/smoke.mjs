@@ -493,6 +493,36 @@ async function verifyManagerLoginOverApi(username, password) {
 async function require(condition, reason) {
   if (!condition) throw new Error(reason)
 }
+function clientContentCountPhrase(count, singular, plural) {
+  return `${count} ${count === 1 ? singular : plural}`
+}
+function assertClientDeleteCounts(text, counts, description) {
+  const expected = [
+    [counts.profiles, 'Prüfprofil', 'Prüfprofile'],
+    [counts.categories, 'Kategorie', 'Kategorien'],
+    [counts.checkElementTypes, 'Prüfmerkmaltyp', 'Prüfmerkmaltypen'],
+    [counts.unitsUnderTest, 'Prüfobjekt', 'Prüfobjekte'],
+  ]
+  for (const [count, singular, plural] of expected) {
+    if (count > 0) {
+      const phrase = clientContentCountPhrase(count, singular, plural)
+      if (!text.includes(phrase)) throw new Error(`${description} erwartet „${phrase}“: ${text}`)
+    } else if (new RegExp(`\\b\\d+\\s+(?:${singular}|${plural})\\b`).test(text)) {
+      throw new Error(`${description} enthält unerwartet ${singular}/${plural}: ${text}`)
+    }
+  }
+  if (counts.releasedProfiles > 0) {
+    const releasedProfilePhrase = counts.releasedProfiles === 1
+      ? 'davon 1 freigegebenes Prüfprofil'
+      : `davon ${counts.releasedProfiles} freigegebene Prüfprofile`
+    if (!text.includes(releasedProfilePhrase)) throw new Error(`${description} erwartet „${releasedProfilePhrase}“: ${text}`)
+  }
+  if (!expected.some(([count]) => count > 0)) throw new Error(`${description} erwartet mindestens einen Inhalt: ${text}`)
+}
+async function readDemoClientContentCountsAsAdministrator(clientName) {
+  return evaluate(`fetch(${JSON.stringify(`/api/clients/${encodeURIComponent(clientName)}`)},{cache:'no-store'})
+    .then(async response=>({status:response.status,counts:(await response.json()).counts}))`)
+}
 async function pressEscape() {
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
@@ -515,6 +545,14 @@ async function step(name, action) {
     console.log(`OK   ${name} (${entry.ms} ms)${detail ? ` — ${detail}` : ''}`)
   } catch (error) {
     const reason = safeDiagnosticText(error?.message ?? error, 220)
+    try {
+      if (await evaluate(`!!document.querySelector('dialog[open]')`)) {
+        await pressEscape()
+        await waitExpression(`!document.querySelector('dialog[open]')`, 'Offenen Dialog nach fehlgeschlagenem Schritt schließen')
+      }
+    } catch (closeError) {
+      console.log(`HINWEIS Offener Dialog nach Schrittfehler konnte nicht geschlossen werden: ${safeDiagnosticText(closeError?.message ?? closeError, 160)}`)
+    }
     const diagnostic = await failureDiagnostic()
     const entry = { name, ok: false, ms: Date.now() - start, reason: `${reason} — ${diagnostic}` }
     completed.push(entry)
@@ -1866,57 +1904,57 @@ try {
     await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${checkElementTypeName} (`)}))`, 'Zugeordneter Prüfmerkmaltyp verfügbar')
     await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
     const choice = await evaluate(`document.querySelector(${JSON.stringify(typeInput)}).value`)
-    await fill('#check-element-max-value', '12')
+    await fill('#check-element-default-quantity', '12')
     await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmal anlegen')
     await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find((item) => item.textContent.includes(${JSON.stringify(checkElementTypeName)}) && item.textContent.includes('Neu angelegt'))`, 'Neu angelegtes Prüfmerkmal')
     await waitExpression(`document.activeElement === [...document.querySelectorAll('.check-elements__list li .check-elements__name')].find((item) => item.textContent.includes(${JSON.stringify(checkElementTypeName)}) && item.textContent.includes('Neu angelegt'))`, 'Fokus auf neuem Prüfmerkmal bei letztem Typ')
     await require(await evaluate(`document.querySelector('.check-elements h2')?.textContent.trim() === 'Prüfmerkmale (1)'`), 'Prüfmerkmalszähler nach Anlegen ist nicht 1')
-    await require(await evaluate(`!document.querySelector(${JSON.stringify(typeInput)}) && !document.querySelector('#check-element-max-value') && document.body.innerText.includes('Alle Prüfmerkmaltypen dieser Kategorie werden bereits verwendet.')`), 'Formular oder Hinweis für vollständig verwendete Typen stimmt nicht')
-    await require(await evaluate(`[...document.querySelectorAll('.check-elements__list li')].some((item) => item.textContent.includes(${JSON.stringify(`${choice} – Maximalwert 12`)}))`), 'Prüfmerkmal mit Maximalwert 12 fehlt')
+    await require(await evaluate(`!document.querySelector(${JSON.stringify(typeInput)}) && !document.querySelector('#check-element-default-quantity') && document.body.innerText.includes('Alle Prüfmerkmaltypen dieser Kategorie werden bereits verwendet.')`), 'Formular oder Hinweis für vollständig verwendete Typen stimmt nicht')
+    await require(await evaluate(`[...document.querySelectorAll('.check-elements__list li')].some((item) => item.textContent.includes(${JSON.stringify(`${choice} – Standardmenge 12`)}))`), 'Prüfmerkmal mit Standardmenge 12 fehlt')
     const accessibleName = await evaluate(`document.activeElement?.getAttribute('aria-label')`)
     await require(accessibleName?.startsWith(`Prüfmerkmal ‚${checkElementTypeName}‘ (`) && accessibleName.endsWith('), Neu angelegt'), `Der neue Eintrag hat keinen zugänglichen Namen mit Typ und Markierung: ${accessibleName}`)
     return `Neu-Marker; Prüfmerkmale (1); letzter Typ, Formular ausgeblendet und Eintrag fokussiert; ${choice}`
   })
-  await step('US-2.24 Maximalwert ändern und leeren -> Fokus zum Auslöser', async () => {
-    const accessibleName = `Maximalwert von ‚${checkElementTypeName}‘ ändern`
+  await step('US-2.24 Standardmenge ändern und leeren -> Fokus zum Auslöser', async () => {
+    const accessibleName = `Standardmenge von ‚${checkElementTypeName}‘ ändern`
     const trigger = `button[aria-label=${JSON.stringify(accessibleName)}]`
-    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Maximalwert ändern')
-    await waitExpression(`!!document.querySelector('#check-element-edit-max-value') && document.activeElement === document.querySelector('#check-element-edit-max-value')`, 'Inline-Maximalwertfeld')
-    await fill('#check-element-edit-max-value', '24')
-    await clickText('.check-elements__edit button', 'Maximalwert speichern')
-    await waitExpression(`document.activeElement === document.querySelector(${JSON.stringify(trigger)})`, 'Fokus zurück auf Maximalwert-Auslöser')
-    await require(await evaluate(`[...document.querySelectorAll('.check-elements__list li')].some((item) => item.textContent.includes(${JSON.stringify(`${checkElementTypeName} (`)}) && item.textContent.includes('Maximalwert 24'))`), 'Maximalwert 24 wird nicht angezeigt')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Standardmenge ändern')
+    await waitExpression(`!!document.querySelector('#check-element-edit-default-quantity') && document.activeElement === document.querySelector('#check-element-edit-default-quantity')`, 'Inline-Standardmengenfeld')
+    await fill('#check-element-edit-default-quantity', '24')
+    await clickText('.check-elements__edit button', 'Standardmenge speichern')
+    await waitExpression(`document.activeElement === document.querySelector(${JSON.stringify(trigger)})`, 'Fokus zurück auf Standardmengen-Auslöser')
+    await require(await evaluate(`[...document.querySelectorAll('.check-elements__list li')].some((item) => item.textContent.includes(${JSON.stringify(`${checkElementTypeName} (`)}) && item.textContent.includes('Standardmenge 24'))`), 'Standardmenge 24 wird nicht angezeigt')
 
-    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Maximalwert erneut ändern')
-    await waitExpression(`!!document.querySelector('#check-element-edit-max-value')`, 'Inline-Feld zum Leeren')
-    await fill('#check-element-edit-max-value', '')
-    await clickText('.check-elements__edit button', 'Maximalwert speichern')
-    await waitExpression(`document.activeElement === document.querySelector(${JSON.stringify(trigger)}) && [...document.querySelectorAll('.check-elements__list li')].some((item) => item.textContent.includes(${JSON.stringify(`${checkElementTypeName} (`)}) && item.textContent.includes('ohne Maximalwert'))`, 'Leerer Maximalwert und Auslöserfokus')
-    return 'Maximalwert 24 gespeichert, dann geleert; Fokus jeweils zum Auslöser'
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Standardmenge erneut ändern')
+    await waitExpression(`!!document.querySelector('#check-element-edit-default-quantity')`, 'Inline-Feld zum Leeren')
+    await fill('#check-element-edit-default-quantity', '')
+    await clickText('.check-elements__edit button', 'Standardmenge speichern')
+    await waitExpression(`document.activeElement === document.querySelector(${JSON.stringify(trigger)}) && [...document.querySelectorAll('.check-elements__list li')].some((item) => item.textContent.includes(${JSON.stringify(`${checkElementTypeName} (`)}) && item.textContent.includes('ohne Standardmenge'))`, 'Leere Standardmenge und Auslöserfokus')
+    return 'Standardmenge 24 gespeichert, dann geleert; Fokus jeweils zum Auslöser'
   })
   await step('US-2.24 Prüfmerkmal entfernen -> Dialogfokus, bestätigte Entfernung und Abschnittsfokus', async () => {
     const removeName = `Prüfmerkmal ‚${checkElementTypeName}‘ entfernen`
     await click(`[...document.querySelectorAll('button')].find((button) => button.getAttribute('aria-label') === ${JSON.stringify(removeName)})`, 'Prüfmerkmal entfernen')
     await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open]').innerText.includes(${JSON.stringify(`Prüfmerkmal ‚${checkElementTypeName}‘ von ‚${checkElementUnitName}‘ entfernen?`)})`, 'Prüfmerkmal-Bestätigungsdialog')
     await waitExpression(`document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Dialogfokus Abbrechen')
-    await require(await evaluate(`document.querySelector('dialog[open]').innerText.includes('Das Prüfmerkmal und sein Maximalwert werden endgültig entfernt. Der Prüfmerkmaltyp bleibt der Kategorie zugeordnet.')`), 'Gezielte Löschfolge fehlt im Dialog')
+    await require(await evaluate(`document.querySelector('dialog[open]').innerText.includes('Das Prüfmerkmal und seine Standardmenge werden endgültig entfernt. Der Prüfmerkmaltyp bleibt der Kategorie zugeordnet.')`), 'Gezielte Löschfolge fehlt im Dialog')
     await clickText('dialog[open] button', 'Prüfmerkmal entfernen')
     await waitExpression(`document.querySelector('.check-elements h2')?.textContent.trim() === 'Prüfmerkmale (0)' && document.activeElement === document.querySelector('.check-elements h2')`, 'Prüfmerkmalszähler und Fokus nach Entfernen')
     await require(await evaluate(`!document.querySelector('.check-elements__list li') && !document.querySelector('[role=alert]')`), 'Prüfmerkmal bleibt stehen oder Erfolgsmeldung wird angezeigt')
     return 'Abbrechen zuerst fokussiert; bestätigt entfernt; Prüfmerkmale (0), Abschnittsüberschrift fokussiert'
   })
-  await step('US-2.24 Maximalwert 0 -> Feldfehler, Fokus und Eingabe bleiben', async () => {
-    await waitExpression(`!!document.querySelector('#check-element-max-value') && !!document.querySelector('[role=combobox]')`, 'Formular nach Entfernen wieder verfügbar')
+  await step('US-2.24 Standardmenge 0 -> Feldfehler, Fokus und Eingabe bleiben', async () => {
+    await waitExpression(`!!document.querySelector('#check-element-default-quantity') && !!document.querySelector('[role=combobox]')`, 'Formular nach Entfernen wieder verfügbar')
     // Typ zuerst waehlen: Ohne Typ meldet die Schnittstelle beide Feldfehler und der Fokus geht korrekt auf das Typfeld (AC3).
     await fill('[role=combobox]', checkElementTypeName)
     await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${checkElementTypeName} (`)}))`, 'Prüfmerkmaltyp für den Fehlerpfad verfügbar')
     await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
-    await fill('#check-element-max-value', '0')
-    await click(`document.querySelector('button[type=submit]')`, 'Ungültigen Maximalwert anlegen')
-    await waitExpression(`document.querySelector('#check-element-max-value-error')?.textContent.trim() === 'Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.'`, 'Maximalwertfehler am Feld')
-    const failureState = await evaluate(`({focused:document.activeElement === document.querySelector('#check-element-max-value'), value:document.querySelector('#check-element-max-value').value, describedBy:document.querySelector('#check-element-max-value').getAttribute('aria-describedby'), error:document.querySelector('#check-element-max-value-error').textContent.trim()})`)
-    await require(failureState.focused && failureState.value === '0' && failureState.describedBy.includes('check-element-max-value-error'), `Fokus, Eingabe oder Fehlerverknüpfung nach Maximalwertfehler falsch: ${JSON.stringify(failureState)}`)
-    await require(await evaluate(`document.querySelector('.check-elements h2')?.textContent.trim() === 'Prüfmerkmale (0)'`), 'Ungültiger Maximalwert hat ein Prüfmerkmal angelegt')
+    await fill('#check-element-default-quantity', '0')
+    await click(`document.querySelector('button[type=submit]')`, 'Ungültige Standardmenge anlegen')
+    await waitExpression(`document.querySelector('#check-element-default-quantity-error')?.textContent.trim() === 'Die Standardmenge muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.'`, 'Fehler zur Standardmenge am Feld')
+    const failureState = await evaluate(`({focused:document.activeElement === document.querySelector('#check-element-default-quantity'), value:document.querySelector('#check-element-default-quantity').value, describedBy:document.querySelector('#check-element-default-quantity').getAttribute('aria-describedby'), error:document.querySelector('#check-element-default-quantity-error').textContent.trim()})`)
+    await require(failureState.focused && failureState.value === '0' && failureState.describedBy.includes('check-element-default-quantity-error'), `Fokus, Eingabe oder Fehlerverknüpfung nach Standardmengenfehler falsch: ${JSON.stringify(failureState)}`)
+    await require(await evaluate(`document.querySelector('.check-elements h2')?.textContent.trim() === 'Prüfmerkmale (0)'`), 'Ungültige Standardmenge hat ein Prüfmerkmal angelegt')
     return 'Exakter Feldfehler; Feld bleibt fokussiert, Wert 0 erhalten und nichts angelegt'
   })
   await step('US-2.24 Detailseite bei 320 px ohne Seitenscroll und Rückweg', async () => {
@@ -1997,7 +2035,7 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Zuordnung für Blockade wiederherstellen')
     await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(removalTypeName)}))`, 'Zuordnung für Blockade vorhanden')
     await navigateDirect(`${baseUrl}${removalUnitPath}`)
-    await waitExpression(`!!document.querySelector('[role=combobox]') && !!document.querySelector('#check-element-max-value')`, 'Prüfmerkmalformular für Blockade')
+    await waitExpression(`!!document.querySelector('[role=combobox]') && !!document.querySelector('#check-element-default-quantity')`, 'Prüfmerkmalformular für Blockade')
     await fill('[role=combobox]', removalTypeName)
     await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${removalTypeName} (`)}))`, 'Typ für blockierendes Prüfmerkmal auswählen')
     await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
@@ -2077,7 +2115,7 @@ try {
     await navigateDirect(`${baseUrl}${deleteCategoryPath}`)
     await waitExpression(`location.pathname === ${JSON.stringify(deleteCategoryPath)} && !!document.querySelector('[role=combobox]')`, 'Kategorie mit Typzuordnung')
     await navigateDirect(`${baseUrl}${deleteUnitPath}`)
-    await waitExpression(`location.pathname === ${JSON.stringify(deleteUnitPath)} && !!document.querySelector('[role=combobox]') && !!document.querySelector('#check-element-max-value')`, 'Prüfmerkmalformular des eigenen Prüfobjekts')
+    await waitExpression(`location.pathname === ${JSON.stringify(deleteUnitPath)} && !!document.querySelector('[role=combobox]') && !!document.querySelector('#check-element-default-quantity')`, 'Prüfmerkmalformular des eigenen Prüfobjekts')
     await fill('[role=combobox]', deleteTypeName)
     await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${deleteTypeName} (`)}))`, 'Eigener Typ als Prüfmerkmal verfügbar')
     await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
@@ -2893,14 +2931,14 @@ try {
     await click(`document.querySelector('button[type=submit]')`, 'Sauberkeit mit Gewichtung 5 zuordnen')
     await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(demoTypeName)}) && item.textContent.includes('Gewichtung 5'))`, 'Gewichtung 5 gespeichert')
     await navigateDirect(`${baseUrl}${demoUnitPath}`)
-    await waitExpression(`!!document.querySelector('[role=combobox]') && !!document.querySelector('#check-element-max-value')`, 'Prüfmerkmalformular für WC')
+    await waitExpression(`!!document.querySelector('[role=combobox]') && !!document.querySelector('#check-element-default-quantity')`, 'Prüfmerkmalformular für WC')
     await fill('[role=combobox]', demoTypeName)
     await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${demoTypeName} (`)}))`, 'Sauberkeit für WC auswählbar')
     await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
-    await fill('#check-element-max-value', '3')
-    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmal mit Maximalwert 3 anlegen')
-    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find((item) => item.textContent.includes(${JSON.stringify(demoTypeName)}) && item.textContent.includes('Maximalwert 3'))`, 'Prüfmerkmal Sauberkeit mit Maximalwert 3')
-    return 'Gewichtung 5; Prüfmerkmal Sauberkeit mit Maximalwert 3'
+    await fill('#check-element-default-quantity', '3')
+    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmal mit Standardmenge 3 anlegen')
+    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find((item) => item.textContent.includes(${JSON.stringify(demoTypeName)}) && item.textContent.includes('Standardmenge 3'))`, 'Prüfmerkmal Sauberkeit mit Standardmenge 3')
+    return 'Gewichtung 5; Prüfmerkmal Sauberkeit mit Standardmenge 3'
   })
   await step('Zuordnung entfernen: blockiert', async () => {
     await navigateDirect(`${baseUrl}${demoCategoryPath}`)
@@ -3730,7 +3768,7 @@ try {
       for(const [name,category] of [['WC 1','Sanitär'],['WC 2','Sanitär'],['Flur EG','Flur']]) {
         units.push(await ensure(base+'/units-under-test',{name,category},'UNIT_UNDER_TEST_ALREADY_EXISTS'))
       }
-      const checkElement=await ensure(base+'/units-under-test/'+encodeURIComponent('WC 1')+'/check-elements',{checkElementType:'Sauberkeit',maxValue:5},'CHECK_ELEMENT_ALREADY_EXISTS')
+      const checkElement=await ensure(base+'/units-under-test/'+encodeURIComponent('WC 1')+'/check-elements',{checkElementType:'Sauberkeit',defaultQuantity:5},'CHECK_ELEMENT_ALREADY_EXISTS')
       const qualityA=await ensure(${JSON.stringify(demoProfileApiPath)}+'/quality-element-types',{name:${JSON.stringify(demoVisibleQualityName)}},'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS')
       const qualityB=await ensure(${JSON.stringify(demoProfileApiPath)}+'/quality-element-types',{name:${JSON.stringify(demoSmellQualityName)}},'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS')
       return {flur,geruch,fenster,sanitaryGeruch,sanitaryClean,flurClean,units,checkElement,qualityA,qualityB}
@@ -3742,7 +3780,7 @@ try {
     const firstCell = `${demoCategoryName}, ${demoTypeName}, ${demoVisibleQualityName}`
     await waitExpression(`!![...document.querySelectorAll('input[type=checkbox]')].find((input)=>input.getAttribute('aria-label')===${JSON.stringify(firstCell)})`, 'Konkrete Zelle der Profilmatrix sichtbar')
     await require(await evaluate(`!!document.querySelector('#profile-tab-required-ratings') && document.querySelectorAll('.quality-matrix__category').length>=2`), 'Matrix muss die Kategorien als Gruppen zeigen')
-    return 'Sanitär, Flur, Prüfobjekte, Zuordnungen und Prüfmerkmal Maximalwert 5 angelegt'
+    return 'Sanitär, Flur, Prüfobjekte, Zuordnungen und Prüfmerkmal Standardmenge 5 angelegt'
   })
   await step('US-3.10 Haken setzen und Vorschau: 5', async () => {
     await navigateDirect(`${baseUrl}${demoProfilePath}?tab=quality-elements`)
@@ -3801,8 +3839,8 @@ try {
     await navigateDirect(`${baseUrl}${demoProfilePath}?tab=required-ratings`)
     await waitExpression(`document.querySelector('.required-ratings__uncovered')?.innerText.includes('Büro 1') && document.querySelector('.required-ratings__uncovered')?.innerText.includes('Kategorie: Büro')`, 'Büro 1 ohne Qualitätsmerkmal bleibt als nicht abgedeckt sichtbar')
     await navigateDirect(`${baseUrl}${demoManagerClientPath}/units-under-test/${encodeURIComponent('WC 1')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(`${demoUnitsPath}/${encodeURIComponent('WC 1')}`)}&&!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes('Maximalwert 5')&&item.textContent.includes('Stück'))`, 'Maximalwert und Einheit erscheinen am Prüfmerkmal')
-    return 'Büro 1 nicht abgedeckt; Prüfmerkmal zeigt Maximalwert 5 und Einheit Stück'
+    await waitExpression(`location.pathname===${JSON.stringify(`${demoUnitsPath}/${encodeURIComponent('WC 1')}`)}&&!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes('Standardmenge 5')&&item.textContent.includes('Stück'))`, 'Standardmenge und Einheit erscheinen am Prüfmerkmal')
+    return 'Büro 1 nicht abgedeckt; Prüfmerkmal zeigt Standardmenge 5 und Einheit Stück'
   })
   await step('US-3.10 Doppelter Name', async () => {
     await navigateDirect(`${baseUrl}${demoProfileListPath}/new`)
@@ -4022,7 +4060,7 @@ try {
   const decimalTypeName = `Dezimaltyp ${clientSuffix}`
   const decimalSecondTypeName = `Dezimaltyp B ${clientSuffix}`
   const decimalUnitName = `Dezimalraum ${clientSuffix}`
-  await step('US-3.11 Dezimal-Maximalwert', async () => {
+  await step('US-3.11 Dezimal-Standardmenge', async () => {
     const helpers = await evaluate(`fetch('/api/my/clients',{cache:'no-store'}).then(response=>response.json())`)
     const helper = helpers.clients?.find(client=>client.name.startsWith('Prüfprofile '))
     await require(Boolean(helper), 'Der Abzug enthält keinen dem Manager zugeordneten Prüfprofil-Hilfsmandanten')
@@ -4048,29 +4086,29 @@ try {
     }
     await selectType(decimalTypeName, 'Dezimaltyp auswählen')
     const beforeCreate = checkElementCreateRequests.length
-    await fill('#check-element-max-value', '12,5')
+    await fill('#check-element-default-quantity', '12,5')
     await click(`document.querySelector('button[type=submit]')`, 'Dezimalwert anlegen')
-    await waitExpression(`[...document.querySelectorAll('.check-elements__list li')].some(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Maximalwert 12,5'))`, 'Anzeige des angelegten Dezimalwerts')
+    await waitExpression(`[...document.querySelectorAll('.check-elements__list li')].some(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Standardmenge 12,5'))`, 'Anzeige der angelegten Standardmenge')
     await require(checkElementCreateRequests.length===beforeCreate+1, `Anlegen muss genau eine Anfrage erzeugen, erhalten ${checkElementCreateRequests.length-beforeCreate}`)
     const request = checkElementCreateRequests.at(-1)
-    await require(request?.postData && JSON.parse(request.postData).maxValue===12.5, `Anfrage enthält nicht den JSON-Dezimalwert 12.5: ${request?.postData}`)
+    await require(request?.postData && JSON.parse(request.postData).defaultQuantity===12.5, `Anfrage enthält nicht den JSON-Dezimalwert 12.5: ${request?.postData}`)
 
     await navigateDirect(`${baseUrl}${targetUnitPath}`)
-    await waitExpression(`location.pathname===${JSON.stringify(targetUnitPath)}&&!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Maximalwert 12,5'))`, 'Neugeladener Dezimalwert')
+    await waitExpression(`location.pathname===${JSON.stringify(targetUnitPath)}&&!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Standardmenge 12,5'))`, 'Neugeladene Standardmenge')
     await selectType(decimalSecondTypeName, 'Zweiter Dezimaltyp auswählen')
     const beforeInvalid = checkElementCreateRequests.length
-    await fill('#check-element-max-value', '12.5')
+    await fill('#check-element-default-quantity', '12.5')
     await click(`document.querySelector('button[type=submit]')`, 'Punkt als Dezimaltrennzeichen ablehnen')
-    await waitExpression(`document.querySelector('#check-element-max-value-error')?.textContent.trim()==='Geben Sie den Maximalwert als Zahl mit Komma an, zum Beispiel 12,5.'&&document.activeElement===document.querySelector('#check-element-max-value')`, 'Formatfehler und Fokus am Maximalwertfeld')
-    await require(await evaluate(`document.querySelector('#check-element-max-value').value==='12.5'`), 'Ungültige Eingabe blieb nicht erhalten')
+    await waitExpression(`document.querySelector('#check-element-default-quantity-error')?.textContent.trim()==='Geben Sie die Standardmenge als Zahl mit Komma an, zum Beispiel 12,5.'&&document.activeElement===document.querySelector('#check-element-default-quantity')`, 'Formatfehler und Fokus am Standardmengenfeld')
+    await require(await evaluate(`document.querySelector('#check-element-default-quantity').value==='12.5'`), 'Ungültige Eingabe blieb nicht erhalten')
     await require(checkElementCreateRequests.length===beforeInvalid, 'Formatfehler hat eine Anfrage gesendet')
 
-    const trigger = `button[aria-label=${JSON.stringify(`Maximalwert von ‚${decimalTypeName}‘ ändern`)}]`
+    const trigger = `button[aria-label=${JSON.stringify(`Standardmenge von ‚${decimalTypeName}‘ ändern`)}]`
     await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Dezimalwert ändern')
-    await waitExpression(`!!document.querySelector('#check-element-edit-max-value')&&document.querySelector('#check-element-edit-max-value').value==='12,5'`, 'Vorbelegtes Komma im Ändern-Formular')
-    await fill('#check-element-edit-max-value', '7,125')
-    await clickText('.check-elements__edit button', 'Maximalwert speichern')
-    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Maximalwert 7,125'))`, 'Geänderter Dezimalwert 7,125')
+    await waitExpression(`!!document.querySelector('#check-element-edit-default-quantity')&&document.querySelector('#check-element-edit-default-quantity').value==='12,5'`, 'Vorbelegtes Komma im Ändern-Formular')
+    await fill('#check-element-edit-default-quantity', '7,125')
+    await clickText('.check-elements__edit button', 'Standardmenge speichern')
+    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Standardmenge 7,125'))`, 'Geänderte Standardmenge 7,125')
     await require(await evaluate(`document.querySelector('.check-elements h2')?.textContent.trim()==='Prüfmerkmale (1)'`), 'Anzahl der Prüfmerkmale nach Fehlerpfad stimmt nicht')
     // Zustand am Abschnittsende: anna ist auf dem eigenen Prüfobjekt im Prüfprofil-Hilfsmandanten angemeldet.
     return '12,5 als JSON-Zahl gespeichert und nach Neuladen angezeigt; Punkt ohne Request abgelehnt; Änderung auf 7,125 angezeigt'
@@ -4195,15 +4233,18 @@ try {
     await click(`document.querySelector('button[type=submit]')`,'Administrator vor Mandantenlöschprüfung anmelden')
     await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator für Mandantenlöschprüfung angemeldet')
     loggedIn=true
+    const expectedCounts=await readDemoClientContentCountsAsAdministrator(demoClientName)
+    await require(expectedCounts.status===200&&Object.values(expectedCounts.counts??{}).every(Number.isInteger),`Fachdaten des Mandanten konnten vor dem Öffnen des Dialogs nicht gelesen werden: ${JSON.stringify(expectedCounts)}`)
     await navigateDirect(`${baseUrl}${demoClientPath}`)
     await waitExpression(`!!document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`,'Mandantenlöschaktion nach Direkturnavigation')
     await click(`document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`,'Klinik-Nord-Löschdialog öffnen')
     await waitExpression(`!!document.querySelector('dialog[open]')`,'Mandantenlöschdialog mit Inhalt geöffnet')
     const text=await evaluate(`document.querySelector('dialog[open]')?.innerText??''`)
-    await require(text.includes('Mandant ‚Klinik Nord‘ mit allen Daten löschen?')&&text.includes('1 Prüfprofil')&&text.includes('5 Kategorien')&&text.includes('3 Prüfmerkmaltypen')&&text.includes('4 Prüfobjekte'),`Mandantenlöschdialog nennt falsche Inhalte: ${text}`)
+    await require(text.includes(`Mandant ‚${demoClientName}‘ mit allen Daten löschen?`),`Mandantenlöschdialog nennt nicht den erwarteten Mandanten: ${text}`)
+    assertClientDeleteCounts(text,expectedCounts.counts,'Mandantenlöschdialog')
     await pressEscape()
     await waitExpression(`!document.querySelector('dialog[open]')`,'Escape schließt Mandantenlöschdialog')
-    return 'Inhalt wird im Mandantenlöschdialog gezählt; Escape bricht ab'
+    return `Fachdaten und Dialog stimmen überein (${JSON.stringify(expectedCounts.counts)}); Escape bricht ab`
   })
   await runProfileReleaseStep()
   // US-4.2 nutzt einen eigenen Mandanten, damit Schemaänderungen und Versionen
@@ -4493,10 +4534,10 @@ try {
     await waitExpression(`document.querySelector('.profile-release [role=status]')?.textContent.trim()==='Noch nicht freigegeben'&&!!${recreatedReleaseTrigger}`, 'US-4.3 neues Profil zeigt Nicht freigegeben')
 
     await navigateDirect(`${baseUrl}${listPath}/new`)
-    await waitExpression(`!!document.querySelector('#profile-name')`, 'US-4.3 Formular für blockierenden Entwurf')
+    await waitExpression(`!!document.querySelector('#profile-name')`, 'US-4.3 Formular für weiteres Prüfprofil')
     await fill('#profile-name', draftProfileName)
-    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 blockierenden Entwurf anlegen')
-    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(draftProfileName)}))`, 'US-4.3 Entwurf blockiert Mandant')
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 weiteres Prüfprofil anlegen')
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(draftProfileName)}))`, 'US-4.3 weiteres Prüfprofil in Liste')
 
     await logout('US-4.3 Manager vor Administratorlöschung abmelden')
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.3 Administrator anmelden')
@@ -4515,7 +4556,7 @@ try {
     await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(clientDeleteTrigger)})`, 'US-4.3 Escape schließt Dialog und erhält Mandant')
     await click(`document.querySelector(${JSON.stringify(clientDeleteTrigger)})`, 'US-4.3 Mandantenlöschung erneut öffnen')
     await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`, 'US-4.3 Dialog vor Löschung mit sicherem Fokus')
-    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-4.3 Mandant samt Profilen und Entwurf löschen')
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-4.3 Mandant samt Entwürfen und freigegebenen Profilen löschen')
     await waitExpression(`location.pathname==='/clients'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(clientName)}))&&document.activeElement===document.querySelector('h1')`, 'US-4.3 Mandant entfernt, Mandantenliste und h1-Fokus')
     await require(clientDeleteRequests.length===beforeClientDelete+1&&clientDeleteRequests.at(-1)?.status===204, `US-4.3 erwartete genau ein Mandanten-DELETE 204, erhielt ${clientDeleteRequests.length-beforeClientDelete}/${clientDeleteRequests.at(-1)?.status}`)
     await navigateDirect(`${baseUrl}/users`)
@@ -4527,7 +4568,7 @@ try {
     await clickText('dialog[open] button', 'Benutzer löschen', 'US-4.3 Manager entfernen')
     await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(us43ManagerName)}))`, 'US-4.3 Manager aus Benutzerliste entfernt')
     us43ManagerCreated=false
-    return 'Nie freigegebenes Profil mit 204 löschbar; Mandant mit Profilen/Entwurf in einem DELETE 204 entfernt; Administrator auf /clients'
+    return 'Nie freigegebenes Profil mit 204 löschbar; Mandant mit Entwürfen und freigegebenem Profil in einem DELETE 204 entfernt; Administrator auf /clients'
   })
   // US-4.4 steht nach dem bestehenden US-4.3-Test und vor der Klinik-Nord-Bereinigung.
   // Der Abschnitt erzeugt einen eigenen Mandanten, Manager und Prüfer mit Zufallssuffix;
@@ -4882,12 +4923,14 @@ try {
     await click(`document.querySelector(${JSON.stringify(demoClientDeleteTrigger)})`, 'Klinik Nord mit allen Daten löschen öffnen')
     await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] p')?.textContent.includes('Endgültig entfernt werden:')`, 'Zählung vor dem Löschen')
     const cleanupCounts=await evaluate(`document.querySelector('dialog[open] p')?.textContent??''`)
-    await require(cleanupCounts.includes('1 Prüfprofil')&&cleanupCounts.includes('5 Kategorien')&&cleanupCounts.includes('3 Prüfmerkmaltypen')&&cleanupCounts.includes('4 Prüfobjekte'), `Mandantenbereinigung zeigt unerwartete Inhalte: ${cleanupCounts}`)
+    const expectedCleanupCounts=await readDemoClientContentCountsAsAdministrator(demoClientName)
+    await require(expectedCleanupCounts.status===200&&Object.values(expectedCleanupCounts.counts??{}).every(Number.isInteger),`Fachdaten für die Mandantenbereinigung konnten nicht gelesen werden: ${JSON.stringify(expectedCleanupCounts)}`)
+    assertClientDeleteCounts(cleanupCounts,expectedCleanupCounts.counts,'Mandantenbereinigung')
     await click(`document.querySelector('dialog[open] button.button--danger')`, 'Klinik Nord mit allen Daten endgültig löschen')
     await waitExpression(`location.pathname === '/clients' && document.activeElement === document.querySelector('h1') && ![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoClientName)}))`, 'Mandant gelöscht, Liste geladen und h1 fokussiert')
     await require(clientDeleteRequests.length === before + 1 && clientDeleteRequests.at(-1)?.status === 204, `Erwartet genau ein Mandanten-DELETE mit 204, erhalten ${clientDeleteRequests.length - before}/${clientDeleteRequests.at(-1)?.status}`)
     demoClientCreated = false
-    return 'Prüfmerkmal, Prüfobjekt, Zuordnung, Kategorie und Typ entfernt; Klinik Nord gelöscht'
+    return `Fachdaten und Bereinigungsdialog stimmen überein (${JSON.stringify(expectedCleanupCounts.counts)}); Mandant gelöscht`
   })
   await step('Mandantengrenze', async () => {
     await logout('Vor E2-Mandantengrenze abmelden')

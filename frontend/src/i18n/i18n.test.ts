@@ -52,6 +52,10 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(code).toContain('`status.state.${');
   });
 
+  it('enthaelt in deutschen Benutzertexten keinen veralteten Begriff Maximalwert', () => {
+    expect(JSON.stringify(de)).not.toMatch(/maximalwert/iu);
+  });
+
   it('enthaelt die verbindlichen Texte zur Kategorienzuordnung', () => {
     expect(de.categories.types.importanceHint).toBe('Ganze Zahl von 1 bis 10. Je höher, desto stärker zählt der Typ in der Auswertung.');
     expect(de.categories.types.errors.typeAssigned).toBe('‚{{type}}‘ ist der Kategorie ‚{{category}}‘ bereits zugeordnet. Ändern Sie dort die Gewichtung.');
@@ -64,10 +68,10 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.unitsUnderTest.detailHeading).toBe('Prüfobjekt ‚{{unit}}‘');
     expect(de.unitsUnderTest.detailBackToList).toBe('Zurück zu den Prüfobjekten');
     expect(de.unitsUnderTest.checkElements.empty).toBe('Dieses Prüfobjekt hat noch kein Prüfmerkmal.');
-    expect(de.unitsUnderTest.checkElements.maxValueHint).toBe('Zahl größer als 0, zum Beispiel die Anzahl der Fenster im Raum oder die Fläche. Dezimalstellen mit Komma, höchstens 6. Leer lassen, wenn es keinen Höchstwert gibt.');
-    expect(de.unitsUnderTest.checkElements.errors.maxValueFormat).toBe('Geben Sie den Maximalwert als Zahl mit Komma an, zum Beispiel 12,5.');
-    expect(de.unitsUnderTest.checkElements.errors.maxValueRange).toBe('Der Maximalwert muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.');
-    expect(de.unitsUnderTest.checkElements.removeDescription).toBe('Das Prüfmerkmal und sein Maximalwert werden endgültig entfernt. Der Prüfmerkmaltyp bleibt der Kategorie zugeordnet.');
+    expect(de.unitsUnderTest.checkElements.defaultQuantityHint).toBe('Zahl größer als 0, zum Beispiel die Anzahl der Fenster im Raum oder die Fläche. Dezimalstellen mit Komma, höchstens 6. Leer lassen, wenn keine Standardmenge vorgeschlagen werden soll.');
+    expect(de.unitsUnderTest.checkElements.errors.defaultQuantityFormat).toBe('Geben Sie die Standardmenge als Zahl mit Komma an, zum Beispiel 12,5.');
+    expect(de.unitsUnderTest.checkElements.errors.defaultQuantityRange).toBe('Die Standardmenge muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.');
+    expect(de.unitsUnderTest.checkElements.removeDescription).toBe('Das Prüfmerkmal und seine Standardmenge werden endgültig entfernt. Der Prüfmerkmaltyp bleibt der Kategorie zugeordnet.');
   });
 
   it('enthaelt die verbindlichen Texte zum Entfernen einer Prüfmerkmaltyp-Zuordnung', () => {

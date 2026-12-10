@@ -50,3 +50,7 @@ Welle US-4.1 bis 4.4: EIN Gesamtlauf (195/195, 289 s) statt je Story. Skript (6 
 ### Teil 1 gesamt
 
 Stories 4.1 (dd10c60), 4.3 (f7c01e6), 4.2 (204fe6b), 4.4 (siehe Git-Log). Offen vor Teil 2: Regel Pruefprofil mit Pruefungen loeschen, F-E4-10 (Begriff Standardmenge), F-E4-11, F-E4-12, Messung der Digest-Kosten, Backlog aus Review US-4.1, Retrospektive und AGENTS-Pruefung zum Etappenende (Teil 2).
+
+## Vorarbeiten Teil 2: US-4.5 bis US-4.7 (2026-12-10 13:38)
+
+Fragen F-E4-10 bis 12 und Loeschregel einzeln geklaert (V-E4-10, V-E4-11). Folgen: US-4.5 Profil nach Freigabe nicht loeschbar, US-4.6 Mandant loeschen loescht alles (Review: kein kritisch/hoch, Nachbesserung Kompensationstests), US-4.7 Standardmenge (V17). Welle mit EINEM Volllauf (zweiter Anlauf 205/205; erster 194/205 durch feste Zahlen im Skript). Naechster Schritt: Teil 2 (Pruefungen, Bewertungen): Strategie/UX-Entwurf, Story-Schnitt, Design.

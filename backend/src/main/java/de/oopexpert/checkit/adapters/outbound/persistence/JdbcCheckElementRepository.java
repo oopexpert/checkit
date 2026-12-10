@@ -7,7 +7,7 @@ import de.oopexpert.checkit.domain.CheckElement;
 import de.oopexpert.checkit.domain.CheckElementAlreadyExistsException;
 import de.oopexpert.checkit.domain.CheckElementTypeName;
 import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.DefaultQuantity;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.VersionConflictException;
@@ -23,7 +23,7 @@ import org.postgresql.util.PSQLException;
 
 @Injectable(profiles = "prod")
 public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
-    private static final String SELECT = "SELECT e.id,t.name,t.name_key,t.unit,e.max_value,e.version FROM check_element e "
+    private static final String SELECT = "SELECT e.id,t.name,t.name_key,t.unit,e.default_quantity,e.version FROM check_element e "
             + "JOIN unit_under_test u ON u.id=e.unit_under_test_id "
             + "JOIN check_schema s ON s.id=u.check_schema_id "
             + "JOIN categorized_check_element_type a ON a.id=e.categorized_check_element_type_id AND a.category_id=e.category_id "
@@ -64,13 +64,13 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
     }
 
     @Override
-    public CheckElement create(long clientId, long unitId, CategoryTypeAssignment assignment, MaxValue maxValue, String actor) {
-        String sql = "INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,max_value,created_by,updated_by) "
+    public CheckElement create(long clientId, long unitId, CategoryTypeAssignment assignment, DefaultQuantity defaultQuantity, String actor) {
+        String sql = "INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,default_quantity,created_by,updated_by) "
                 + "SELECT u.id,?,u.category_id,?,?,? FROM unit_under_test u JOIN check_schema s ON s.id=u.check_schema_id "
                 + "WHERE s.client_id=? AND u.id=? RETURNING id";
         try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, assignment.id());
-            setMaxValue(statement, 2, maxValue);
+            setDefaultQuantity(statement, 2, defaultQuantity);
             statement.setString(3, actor);
             statement.setString(4, actor);
             statement.setLong(5, clientId);
@@ -85,13 +85,13 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
     }
 
     @Override
-    public CheckElement changeMaxValue(long clientId, CheckElement current, MaxValue maxValue, String actor, long expectedVersion) {
-        String sql = "UPDATE check_element e SET max_value=?,updated_by=?,updated_at=now(),version=e.version+1 "
+    public CheckElement changeDefaultQuantity(long clientId, CheckElement current, DefaultQuantity defaultQuantity, String actor, long expectedVersion) {
+        String sql = "UPDATE check_element e SET default_quantity=?,updated_by=?,updated_at=now(),version=e.version+1 "
                 + "FROM unit_under_test u,check_schema s WHERE u.id=e.unit_under_test_id AND s.id=u.check_schema_id "
                 + "AND s.client_id=? AND e.id=? AND e.version=? RETURNING e.unit_under_test_id";
         try (var connection = dataSource.dataSource().getConnection()) {
             try (var statement = connection.prepareStatement(sql)) {
-                setMaxValue(statement, 1, maxValue);
+                setDefaultQuantity(statement, 1, defaultQuantity);
                 statement.setString(2, actor);
                 statement.setLong(3, clientId);
                 statement.setLong(4, current.id());
@@ -148,21 +148,21 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
     }
 
     private static CheckElement map(java.sql.ResultSet row) throws SQLException {
-        MaxValue maxValue = MaxValue.rehydrate(row.getBigDecimal("max_value"));
+        DefaultQuantity defaultQuantity = DefaultQuantity.rehydrate(row.getBigDecimal("default_quantity"));
         return new CheckElement(row.getLong("id"), CheckElementTypeName.rehydrate(row.getString("name"), row.getString("name_key")),
-                row.getString("unit"), maxValue, row.getLong("version"));
+                row.getString("unit"), defaultQuantity, row.getLong("version"));
     }
 
-    private static void setMaxValue(java.sql.PreparedStatement statement, int index, MaxValue maxValue) throws SQLException {
-        if (maxValue.value() == null) statement.setNull(index, Types.NUMERIC);
-        else statement.setBigDecimal(index, maxValue.value());
+    private static void setDefaultQuantity(java.sql.PreparedStatement statement, int index, DefaultQuantity defaultQuantity) throws SQLException {
+        if (defaultQuantity.value() == null) statement.setNull(index, Types.NUMERIC);
+        else statement.setBigDecimal(index, defaultQuantity.value());
     }
 
     private static RuntimeException mapConstraintFailure(SQLException failure) {
         if ("23505".equals(failure.getSQLState())) return new CheckElementAlreadyExistsException();
         if ("23514".equals(failure.getSQLState())) {
-            return new ValidationException(List.of(new FieldError("maxValue", "MAX_VALUE_OUT_OF_RANGE",
-                    Map.of("min", MaxValue.MIN, "max", MaxValue.MAX, "maxDecimals", MaxValue.MAX_DECIMALS))));
+            return new ValidationException(List.of(new FieldError("defaultQuantity", "DEFAULT_QUANTITY_OUT_OF_RANGE",
+                    Map.of("min", DefaultQuantity.MIN, "max", DefaultQuantity.MAX, "maxDecimals", DefaultQuantity.MAX_DECIMALS))));
         }
         if ("23503".equals(failure.getSQLState())) {
             String constraint = failure instanceof PSQLException postgres && postgres.getServerErrorMessage() != null

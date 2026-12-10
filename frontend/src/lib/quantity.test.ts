@@ -29,8 +29,8 @@ describe('Mengenformat', () => {
 
   it('serialisiert die erlaubten Dezimalwerte ohne Exponent', () => {
     for (const value of [0.000001, 12.125, 1_000_000, 12]) {
-      expect(JSON.stringify({ maxValue: value })).not.toMatch(/[eE][+-]?\d/u);
+      expect(JSON.stringify({ defaultQuantity: value })).not.toMatch(/[eE][+-]?\d/u);
     }
-    expect(JSON.stringify({ maxValue: 0.000001 })).toBe('{"maxValue":0.000001}');
+    expect(JSON.stringify({ defaultQuantity: 0.000001 })).toBe('{"defaultQuantity":0.000001}');
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { createCheckElement, deleteCheckElement, fetchCheckElementTypes, fetchCheckElements, updateCheckElementMaxValue, type CheckElement, type CheckElementsList } from '../../api/checkElements';
+import { createCheckElement, deleteCheckElement, fetchCheckElementTypes, fetchCheckElements, updateCheckElementDefaultQuantity, type CheckElement, type CheckElementsList } from '../../api/checkElements';
 import { deleteUnitUnderTest } from '../../api/unitsUnderTest';
 import type { CategoryTypeAssignment } from '../../api/categoryTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
@@ -18,8 +18,8 @@ export interface UnitUnderTestDetailDeps {
   client: string; canonicalClient: string; membership: import('../clients/useManagerClient').ManagerClientState; unit: string;
   load(client: string, unit: string): Promise<CheckElementsList>;
   loadTypes(client: string, category: string): Promise<CategoryTypeAssignment[]>;
-  create(client: string, unit: string, type: string, maxValue: number | null): Promise<CheckElement>;
-  updateMaxValue(client: string, unit: string, type: string, maxValue: number | null, version: number): Promise<CheckElement>;
+  create(client: string, unit: string, type: string, defaultQuantity: number | null): Promise<CheckElement>;
+  updateDefaultQuantity(client: string, unit: string, type: string, defaultQuantity: number | null, version: number): Promise<CheckElement>;
   remove(client: string, unit: string, type: string): Promise<void>;
   deleteUnit(client: string, unit: string): Promise<void>;
   onRename(): void; onBack(): void; onDeleted(): void; onGone(): void;
@@ -32,7 +32,7 @@ export function UnitUnderTestDetailPage() {
   const base = `/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test`;
   return <UnitUnderTestDetail deps={{ client: routeClient, canonicalClient, membership, unit,
     load: fetchCheckElements, loadTypes: fetchCheckElementTypes, create: createCheckElement,
-    updateMaxValue: updateCheckElementMaxValue, remove: deleteCheckElement, deleteUnit: deleteUnitUnderTest,
+    updateDefaultQuantity: updateCheckElementDefaultQuantity, remove: deleteCheckElement, deleteUnit: deleteUnitUnderTest,
     onRename: () => navigate(`${base}/${encodeURIComponent(unit)}/rename`), onBack: () => navigate(base),
     onDeleted: () => navigate(base, { replace: true }), onGone: () => undefined }} />;
 }

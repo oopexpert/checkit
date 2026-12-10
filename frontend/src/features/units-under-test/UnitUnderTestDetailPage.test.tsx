@@ -95,7 +95,7 @@ describe('UnitUnderTestDetailPage', () => {
   });
 
   it('zeigt die Prüfmerkmalzahl im Löschdialog und lässt sie bei null weg', async () => {
-    for (const [elements, expected] of [[[{ checkElementType: 'Sauberkeit', unit: 'Stück', maxValue: 1, version: 0 }], 'Das Prüfobjekt und sein 1 Prüfmerkmal werden endgültig entfernt. Das lässt sich nicht rückgängig machen.'],
+    for (const [elements, expected] of [[[{ checkElementType: 'Sauberkeit', unit: 'Stück', defaultQuantity: 1, version: 0 }], 'Das Prüfobjekt und sein 1 Prüfmerkmal werden endgültig entfernt. Das lässt sich nicht rückgängig machen.'],
       [[], 'Das Prüfobjekt wird endgültig entfernt. Das lässt sich nicht rückgängig machen.']] as const) {
       const fetcher = vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);

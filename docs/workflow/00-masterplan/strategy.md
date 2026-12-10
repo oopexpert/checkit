@@ -47,7 +47,7 @@ Verantwortung: Wer ist der Benutzer, was darf er? Benutzer, Gruppen, Rollen, Rec
 
 ### 4.2 Qualitätsdomäne (Quality)
 Verantwortung: Mandanten und deren Prüffachlichkeit.
-- **Vorgaben:** Prüfschema (Kategorien, Prüfmerkmaltypen, Prüfobjekte, Prüfmerkmale mit Gewichtung/Maximalwert) und Prüfprofil (Qualitätsmerkmaltypen, Qualitätsmerkmale).
+- **Vorgaben:** Prüfschema (Kategorien, Prüfmerkmaltypen, Prüfobjekte, Prüfmerkmale mit Gewichtung/Standardmenge) und Prüfprofil (Qualitätsmerkmaltypen, Qualitätsmerkmale).
 - **Durchführung:** Prüfung mit Bewertungen; Berechnung fehlender Bewertungen aus Schema × Profil.
 - **Auswertung:** Ergebnisse und Berichte (Excel).
 - Fachliche Querschnittsregeln: Referenzintegrität beim Löschen, Eindeutigkeit von Namen je Elternobjekt, Feldvalidierung mit feldbezogenen Fehlern, Änderungsstempel (Nachvollziehbarkeit). Diese Regeln werden in der Anwendung neu und sauber umgesetzt (kein Code-Transfer aus dem Altprojekt `general`).
@@ -59,8 +59,8 @@ Identity & Access entscheidet über Zugriff; Quality fragt dort an („darf dies
 
 ### IN
 - Anmeldung, Passwortwechsel beim Erstlogin, Benutzerverwaltung (Administrator).
-- Mandanten und deren Stammdaten: Prüfschema (Kategorien, Prüfmerkmaltypen, Prüfobjekte, Gewichtung, Maximalwerte), Prüfprofil (Qualitätsmerkmaltypen, Qualitätsmerkmale), Vorschau notwendiger Bewertungen.
-- Prüfung durchführen (mobil-first), fehlende Bewertungen sichtbar machen, Ad-hoc-Maximalwert je Bewertung.
+- Mandanten und deren Stammdaten: Prüfschema (Kategorien, Prüfmerkmaltypen, Prüfobjekte, Gewichtung, Standardmengen), Prüfprofil (Qualitätsmerkmaltypen, Qualitätsmerkmale), Vorschau notwendiger Bewertungen.
+- Prüfung durchführen (mobil-first), fehlende Bewertungen sichtbar machen, Menge je Prüfmerkmal und Prüfung erfassen.
 - Auswertung und Excel-Export (Qualitätsmerkmale, ausführlicher Bericht).
 - Rollen je Mandant (Manager, Prüfer), Prüfschema kopieren und einseitig abgleichen.
 - Mehrsprachigkeit von Anfang an (Oberfläche Deutsch, weitere Sprachen ergänzbar).
@@ -146,16 +146,17 @@ Verbindlich für UI-Texte (Deutsch) und Code-Bezeichner (Englisch). Nicht abweic
 | Prüfobjekt | `UnitUnderTest` | Konkret geprüftes Objekt; gehört zu einer Kategorie |
 | Kategorisierter Prüfmerkmaltyp | `CategorizedCheckElementType` | Zuordnung Kategorie ↔ Prüfmerkmaltyp mit Gewichtung |
 | Gewichtung | `importance` | Bedeutung eines kategorisierten Prüfmerkmaltyps in der Auswertung |
-| Prüfmerkmal | `CheckElement` | Prüfobjekt × kategorisierter Prüfmerkmaltyp, mit Maximalwert |
-| Maximalwert | `maxValue` | Höchster erreichbarer Bewertungswert eines Prüfmerkmals |
+| Prüfmerkmal | `CheckElement` | Prüfobjekt × kategorisierter Prüfmerkmaltyp, mit optionaler Standardmenge |
+| Standardmenge | `defaultQuantity` | Optionale Vorgabe der Menge am Prüfmerkmal; kann in jeder Prüfung überschrieben werden |
 | Prüfprofil | `CheckProfile` | Anforderungsprofil auf Basis eines Prüfschemas; legt fest, was bei Prüfungen verlangt wird |
 | Qualitätsmerkmaltyp | `QualityElementType` | Art eines Qualitätsmerkmals innerhalb eines Prüfprofils |
 | Qualitätsmerkmal | `QualityElement` | Qualitätsanforderung eines Prüfprofils, bezogen auf einen kategorisierten Prüfmerkmaltyp |
 | Prüfung | `Check` | Durchführung einer Qualitätsprüfung (Datum, Prüfprofil, Bewertungen) |
 | Prüfdatum | `date` | Datum der Prüfung |
 | Bewertung | `Rating` | Erfasster Wert für Qualitätsmerkmal, Prüfmerkmaltyp und Prüfobjekt innerhalb einer Prüfung |
+| Menge | `quantity` | Anzahl der Gegenstände eines Prüfmerkmals in einer Prüfung, einmal je Prüfmerkmal und Prüfung |
 | Bewertungswert | `value` | Der erfasste Zahlenwert einer Bewertung |
-| Ad-hoc-Maximalwert | `adHocMaxValue` | Für eine einzelne Bewertung abweichend festgelegter Maximalwert |
+| erfüllt | `fulfilled` | Anzahl der Gegenstände, die das jeweilige Qualitätsmerkmal erfüllen |
 | Fehlende Bewertung | `MissingRating` | Aus Prüfschema × Prüfprofil berechnete, noch nicht erfasste Bewertung (E4: notwendige minus erfasste Bewertungen) |
 | Notwendige Bewertung | `RequiredRating` | Aus Prüfschema × Prüfprofil berechnete Bewertung (Prüfobjekt, Prüfmerkmaltyp, Qualitätsmerkmaltyp), die eine Prüfung verlangt; nur Vorschau (E3), nie gespeichert |
 | Nicht abgedecktes Prüfobjekt | `UncoveredUnit` | Prüfobjekt, für das ein Prüfprofil keine notwendige Bewertung ergibt |

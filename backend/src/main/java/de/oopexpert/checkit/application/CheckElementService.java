@@ -9,7 +9,7 @@ import de.oopexpert.checkit.domain.CheckElement;
 import de.oopexpert.checkit.domain.CheckElementTypeName;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.MaxValue;
+import de.oopexpert.checkit.domain.DefaultQuantity;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.UnitUnderTest;
 import de.oopexpert.checkit.domain.UnitUnderTestName;
@@ -43,11 +43,11 @@ public class CheckElementService {
         return new CheckElementsView(unit.name().value(), unit.categoryName(), items);
     }
 
-    public CheckElementView create(ClientRef client, String unitPath, String rawType, Number rawMaxValue) {
+    public CheckElementView create(ClientRef client, String unitPath, String rawType, Number rawDefaultQuantity) {
         Validation validation = new Validation();
         String typeName = rawType == null ? null : rawType.strip();
         if (typeName == null || typeName.isEmpty()) validation.add("checkElementType", "CHECK_ELEMENT_TYPE_REQUIRED");
-        MaxValue maxValue = MaxValue.from(rawMaxValue, validation);
+        DefaultQuantity defaultQuantity = DefaultQuantity.from(rawDefaultQuantity, validation);
         validation.throwIfInvalid();
 
         UnitUnderTest unit = findUnit(client, unitPath);
@@ -57,22 +57,22 @@ public class CheckElementService {
         elements.findByTypeNameKey(client.id(), unit.id(), assignment.typeName().key()).ifPresent(existing -> {
             throw new de.oopexpert.checkit.domain.CheckElementAlreadyExistsException();
         });
-        return view(elements.create(client.id(), unit.id(), assignment, maxValue,
+        return view(elements.create(client.id(), unit.id(), assignment, defaultQuantity,
                 authentication.currentUser().username()));
     }
 
-    public CheckElementView changeMaxValue(ClientRef client, String unitPath, String typePath,
-            Number rawMaxValue, long version) {
+    public CheckElementView changeDefaultQuantity(ClientRef client, String unitPath, String typePath,
+            Number rawDefaultQuantity, long version) {
         Validation validation = new Validation();
-        MaxValue maxValue = MaxValue.from(rawMaxValue, validation);
+        DefaultQuantity defaultQuantity = DefaultQuantity.from(rawDefaultQuantity, validation);
         validation.throwIfInvalid();
 
         UnitUnderTest unit = findUnit(client, unitPath);
         CheckElement current = elements.findByTypeNameKey(client.id(), unit.id(), CheckElementTypeName.lookupKey(typePath))
                 .orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_NOT_FOUND"));
-        if (current.maxValue().equals(maxValue)) return view(current);
+        if (current.defaultQuantity().equals(defaultQuantity)) return view(current);
         if (current.version() != version) throw new VersionConflictException();
-        return view(elements.changeMaxValue(client.id(), current, maxValue,
+        return view(elements.changeDefaultQuantity(client.id(), current, defaultQuantity,
                 authentication.currentUser().username(), version));
     }
 
@@ -93,9 +93,9 @@ public class CheckElementService {
     }
 
     private static CheckElementView view(CheckElement element) {
-        return new CheckElementView(element.typeName().value(), element.unit(), element.maxValue().value(), element.version());
+        return new CheckElementView(element.typeName().value(), element.unit(), element.defaultQuantity().value(), element.version());
     }
 
-    public record CheckElementView(String checkElementType, String unit, java.math.BigDecimal maxValue, long version) { }
+    public record CheckElementView(String checkElementType, String unit, java.math.BigDecimal defaultQuantity, long version) { }
     public record CheckElementsView(String unitName, String categoryName, List<CheckElementView> items) { }
 }
