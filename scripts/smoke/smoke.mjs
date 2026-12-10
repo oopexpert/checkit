@@ -111,6 +111,7 @@ const qualityElementTypeCreateRequests = []
 const qualityElementTypeRenameRequests = []
 const qualityElementCreateRequests = []
 const qualityElementDeleteRequests = []
+const checkCreateRequests = []
 let userName
 let loggedIn = false
 let userCreated = false
@@ -131,6 +132,7 @@ let us45ClientCreated = false
 let us45ClientName
 let us46ClientCreated = false
 let us46ClientName
+const waveCheckUsers = []
 let demoClientCreated = false
 let profileHelperClientCreated = false
 let demoBenCreated = false
@@ -275,6 +277,10 @@ async function connectToPage() {
         && /\/profiles\/[^/]+\/quality-elements$/.test(new URL(data.params.request.url).pathname)) {
         qualityElementCreateRequests.push(new URL(data.params.request.url).pathname)
       }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
+        && /^\/api\/clients\/[^/]+\/checks\/[0-9a-f-]+$/i.test(new URL(data.params.request.url).pathname)) {
+        checkCreateRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
+      }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
         && /\/units-under-test\/[^/]+\/check-elements$/.test(new URL(data.params.request.url).pathname)) {
         checkElementCreateRequests.push({ path: new URL(data.params.request.url).pathname, postData: data.params.request.postData ?? '' })
@@ -291,6 +297,8 @@ async function connectToPage() {
         if (profileDelete && response) profileDelete.status = response.status
         const profileRelease = profileReleaseResponses.findLast((request) => request.requestId === data.params?.requestId)
         if (profileRelease && response) profileRelease.status = response.status
+        const checkCreate = checkCreateRequests.findLast((request) => request.requestId === data.params?.requestId)
+        if (checkCreate && response) checkCreate.status = response.status
         if (response && (response.status >= 400 || response.url.includes('/api/'))) {
           let path = '[request]'
           try { path = new URL(response.url).pathname } catch { /* URL-Inhalt nicht protokollieren */ }
@@ -708,6 +716,7 @@ async function attemptCleanup() {
       ...(us44ManagerCreated && us44ManagerName ? [{ username: us44ManagerName, markDeleted: () => { us44ManagerCreated = false } }] : []),
       ...(us44InspectorCreated && us44InspectorName ? [{ username: us44InspectorName, markDeleted: () => { us44InspectorCreated = false } }] : []),
       ...(us45ManagerCreated && us45ManagerName ? [{ username: us45ManagerName, markDeleted: () => { us45ManagerCreated = false } }] : []),
+      ...waveCheckUsers.map((username) => ({ username, markDeleted: () => { const index = waveCheckUsers.indexOf(username); if (index >= 0) waveCheckUsers.splice(index, 1) } })),
       ...(demoBenCreated ? [{ username: demoInspectorName, markDeleted: () => { demoBenCreated = false } }] : []),
     ]
     for (const user of cleanupUsers) {
@@ -4914,6 +4923,187 @@ try {
     await navigateDirect(`${baseUrl}/users`)
     await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')`, 'US-4.6 Benutzerliste')
     return 'Gelöschter Mandant im Managerzugang nicht sichtbar; Administrator auf /users'
+  })
+  // US-4.8 bis US-4.11 stehen nach US-4.6 und vor „Aufräumen und Mandant löschen“.
+  // Jeder Abschnitt legt eigene Daten mit Zufallssuffix an. US-4.8/4.9/4.11 enden
+  // als Administrator auf /users; US-4.10 löscht seinen Mandanten samt Prüfung.
+  async function prepareCheckStory(prefix, options = {}) {
+    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const client = `Prüfungen ${suffix}`
+    const manager = `rauchtest-${prefix.replaceAll('.', '').replaceAll('-', '').toLowerCase()}-${randomBytes(4).toString('hex')}`
+    const inspector = `rauchtest-i-${randomBytes(4).toString('hex')}`
+    const secondInspector = `rauchtest-j-${randomBytes(4).toString('hex')}`
+    const initialPassword = `T-${randomBytes(24).toString('base64url')}!`
+    const managerPassword = `T-${randomBytes(24).toString('base64url')}!`
+    const inspectorPassword = `T-${randomBytes(24).toString('base64url')}!`
+    const secondPassword = `T-${randomBytes(24).toString('base64url')}!`
+    const api = `/api/clients/${encodeURIComponent(client)}`
+    const category = `Sanitär ${suffix}`
+    const checkType = `Sauberkeit ${suffix}`
+    const qualityType = `Sichtbar ${suffix}`
+    const profile = `Standard ${suffix}`
+    const draft = `Entwurf ${suffix}`
+    const adminPassword = onlyPrefix ? seed.admin.password : newPassword
+    await ensureAdministrator(`${prefix} Einrichtung`)
+    const createUser = async (username, password) => {
+      await navigateDirect(`${baseUrl}/users/new`)
+      await waitExpression(`location.pathname==='/users/new'&&!!document.querySelector('#new-username')`, `${prefix} Benutzerformular`)
+      await fill('#new-username', username); await fill('#initial-password', password)
+      await click(`document.querySelector('button[type=submit]')`, `${prefix} Benutzer anlegen`)
+      waveCheckUsers.push(username)
+      await waitExpression(`location.pathname==='/users'&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(username)}))`, `${prefix} Benutzer angelegt`)
+    }
+    await createUser(manager, initialPassword)
+    await createUser(inspector, inspectorPassword)
+    if (options.secondInspector) await createUser(secondInspector, secondPassword)
+    const created = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const h={'Content-Type':'application/json','X-CSRF-Token':s.csrfToken};const post=async(path,body)=>{const r=await fetch(path,{method:'POST',headers:h,body:JSON.stringify(body),cache:'no-store'});return {status:r.status,body:await r.json().catch(()=>({}))}};const c=await post('/api/clients',{name:${JSON.stringify(client)}});if(c.status!==201)return {where:'Mandant',status:c.status};const m=await post(${JSON.stringify(`${api}/managers`)},{username:${JSON.stringify(manager)}});return {where:'Manager',status:m.status}})()`)
+    await require(created.status===201, `${prefix} Mandant/Managerzuordnung: ${created.where} ${created.status}`)
+    us45ClientCreated = true; us45ClientName = client; us45ManagerCreated = true; us45ManagerName = manager
+    await logout(`${prefix} Administrator abmelden`)
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, `${prefix} Manager anmelden`)
+    loggedIn=false
+    await fill('#username',manager); await fill('#password',initialPassword)
+    await click(`document.querySelector('button[type=submit]')`, `${prefix} Manager anmelden`)
+    await waitExpression(`location.pathname==='/password'&&!!document.querySelector('#current-password')`, `${prefix} Manager Passwortwechsel`)
+    await fill('#current-password',initialPassword); await fill('#new-password',managerPassword); await fill('#repeat-password',managerPassword)
+    await click(`document.querySelector('button[type=submit]')`, `${prefix} Manager Passwort speichern`)
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(manager)})`, `${prefix} Manager angemeldet`)
+    loggedIn=true
+    const fixture = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const h={'Content-Type':'application/json','X-CSRF-Token':s.csrfToken};const post=async(path,body)=>{const r=await fetch(path,{method:'POST',headers:h,body:JSON.stringify(body),cache:'no-store'});return r.status};const get=async(path)=>fetch(path,{cache:'no-store'}).then(r=>r.json());const result=[];for(const name of [${JSON.stringify(inspector)},${options.secondInspector ? JSON.stringify(secondInspector) : 'null'}])if(name)result.push(await post(${JSON.stringify(`${api}/inspectors`)},{username:name}));result.push(await post(${JSON.stringify(`${api}/categories`)},{name:${JSON.stringify(category)}}));result.push(await post(${JSON.stringify(`${api}/check-element-types`)},{name:${JSON.stringify(checkType)},unit:'Stück'}));result.push(await post(${JSON.stringify(`${api}/categories/${encodeURIComponent(category)}/check-element-types`)},{checkElementType:${JSON.stringify(checkType)},importance:5}));for(const unit of ['WC 10','WC 2']){result.push(await post(${JSON.stringify(`${api}/units-under-test`)},{name:unit,category:${JSON.stringify(category)}}));result.push(await post(${JSON.stringify(`${api}/units-under-test/`)}+encodeURIComponent(unit)+'/check-elements',{checkElementType:${JSON.stringify(checkType)},defaultQuantity:1}))}for(const name of [${JSON.stringify(profile)},${JSON.stringify(draft)}])result.push(await post(${JSON.stringify(`${api}/profiles`)},{name}));result.push(await post(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-element-types`)},{name:${JSON.stringify(qualityType)}}));result.push(await post(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-elements`)},{category:${JSON.stringify(category)},checkElementType:${JSON.stringify(checkType)},qualityElementType:${JSON.stringify(qualityType)}}));const state=await get(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/release`)});if(!state.changeToken)return {result,state,release:0};const release=await fetch(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/releases`)},{method:'POST',headers:h,body:JSON.stringify({changeToken:state.changeToken}),cache:'no-store'});result.push(release.status);return {result,state,release:release.status}})()`)
+    await require(fixture.result.every((status)=>status===201)&&fixture.release===201, `${prefix} Prüfschema/Profilanlage fehlgeschlagen: ${JSON.stringify(fixture)}`)
+    return { suffix, client, manager, inspector, secondInspector:options.secondInspector?secondInspector:undefined, managerPassword, inspectorPassword, secondPassword, api, profile, draft, category, checkType, qualityType, clientPath:`/my-clients/${encodeURIComponent(client)}`, listPath:`/my-clients/${encodeURIComponent(client)}/checks`, profilePath:`/my-clients/${encodeURIComponent(client)}/checks/new`, adminPassword }
+  }
+  async function removeCheckStoryUsers(data, label) {
+    await deleteClientAsAdministrator(data.client, `${label} Mandant bereinigen`)
+    us45ClientCreated=false; us45ManagerCreated=false
+    await navigateDirect(`${baseUrl}/users`)
+    await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')`, `${label} Benutzerliste`)
+    for (const username of [data.manager, data.inspector, ...(data.secondInspector ? [data.secondInspector] : [])]) {
+      await waitExpression(`!![...document.querySelectorAll('tbody a')].find(link=>link.textContent.trim()===${JSON.stringify(username)})`, `${label} ${username} vorhanden`)
+      await click(` [...document.querySelectorAll('tbody a')].find(link=>link.textContent.trim()===${JSON.stringify(username)})`, `${label} ${username} öffnen`)
+      await waitExpression(`location.pathname===${JSON.stringify(`/users/${username}`)}&&!![...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Benutzer löschen')`, `${label} Benutzerlöschaktion`)
+      await clickText('button','Benutzer löschen',`${label} Löschen bestätigen`)
+      await waitExpression(`!!document.querySelector('dialog[open]')`,`${label} Löschdialog`)
+      await clickText('dialog[open] button','Benutzer löschen',`${label} Benutzer löschen`)
+      await waitExpression(`location.pathname==='/users'&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(username)}))`,`${label} Benutzer entfernt`)
+      const index=waveCheckUsers.indexOf(username); if(index>=0) waveCheckUsers.splice(index,1)
+      if(username===data.manager) us45ManagerCreated=false
+    }
+  }
+  async function loginCheckInspector(data, usernameKey, passwordKey, label) {
+    if (await evaluate(`location.pathname!=='/login'`)) await logout(`${label} vorher abmelden`)
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,`${label} Login`)
+    loggedIn=false
+    await fill('#username',data[usernameKey]); await fill('#password',data[passwordKey])
+    await click(`document.querySelector('button[type=submit]')`,`${label} anmelden`)
+    await waitExpression(`location.pathname==='/password'||(location.pathname!=='/login'&&document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(data[usernameKey])}))`,`${label} Anmeldung abgeschlossen`)
+    if (await evaluate(`location.pathname==='/password'&&!!document.querySelector('#current-password')`)) {
+      const nextPassword=`T-${randomBytes(24).toString('base64url')}!`
+      await fill('#current-password',data[passwordKey]); await fill('#new-password',nextPassword); await fill('#repeat-password',nextPassword)
+      await click(`document.querySelector('button[type=submit]')`,`${label} Passwort wechseln`)
+      data[passwordKey]=nextPassword
+    }
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(data[usernameKey])})`,`${label} angemeldet`)
+    loggedIn=true
+  }
+  let us48Data
+  await step('US-4.8 Mandant, Manager und Prüfer mit freigegebenem Profil anlegen', async()=>{ us48Data=await prepareCheckStory('US-4.8'); return 'Eigener Mandant, zugeordneter Manager/Prüfer, Version 1 und unveröffentlichter Entwurf vorbereitet' })
+  await step('US-4.8 Navigation und Profilkarten für Rollen prüfen', async()=>{
+      await loginCheckInspector(us48Data,'inspector','inspectorPassword','US-4.8 Prüfer')
+      await navigateDirect(`${baseUrl}${us48Data.clientPath}`); await waitExpression(`location.pathname===${JSON.stringify(us48Data.clientPath)}&&!!document.querySelector('h1')`,'US-4.8 Prüfer im eigenen Mandanten')
+      await require(await evaluate(`[...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Prüfungen')`),'Prüfernavigation enthält Prüfungen nicht')
+      await navigateDirect(`${baseUrl}${us48Data.profilePath}`); await waitExpression(`location.pathname===${JSON.stringify(us48Data.profilePath)}&&document.querySelector('h1')?.textContent.trim()==='Neue Prüfung'&&!![...document.querySelectorAll('.check-profile-card')].find(card=>card.textContent.includes(${JSON.stringify(us48Data.profile)})&&card.textContent.includes('Version 1'))`,'US-4.8 freigegebene Profilkarte')
+      await require(await evaluate(`![...document.querySelectorAll('.check-profile-card')].some(card=>card.textContent.includes(${JSON.stringify(us48Data.draft)}))`),'Nicht freigegebener Entwurf erscheint als Karte')
+      await send('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:false}); try { await waitExpression(`innerWidth===320&&document.querySelector('.check-profile-card')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`,'US-4.8 Karten bei 320 px'); await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),'Neue Prüfung hat bei 320 px Seitenscroll') } finally { await restoreWindowViewport() }
+      return 'Prüfer sieht nur freigegebene Karte und Navigation; 320 px ohne Seitenscroll'
+  })
+  await step('US-4.8 Manager sieht Prüfungen, Administrator erhält keine Berechtigung',async()=>{
+      await logout('US-4.8 Prüfer abmelden'); await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'US-4.8 Manager anmelden'); loggedIn=false
+      await fill('#username',us48Data.manager); await fill('#password',us48Data.managerPassword); await click(`document.querySelector('button[type=submit]')`,'US-4.8 Manager anmelden')
+      await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(us48Data.manager)})`,'US-4.8 Manager angemeldet'); loggedIn=true
+      await navigateDirect(`${baseUrl}${us48Data.clientPath}`); await waitExpression(`location.pathname===${JSON.stringify(us48Data.clientPath)}&&!!document.querySelector('h1')`,'US-4.8 Manager im eigenen Mandanten')
+      await require(await evaluate(`[...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Prüfungen')`),'Managernavigation enthält Prüfungen nicht')
+      await navigateDirect(`${baseUrl}${us48Data.profilePath}`); await waitExpression(`location.pathname===${JSON.stringify(us48Data.profilePath)}&&!![...document.querySelectorAll('.check-profile-card')].find(card=>card.textContent.includes(${JSON.stringify(us48Data.profile)})&&card.textContent.includes('Version 1'))`,'US-4.8 Manager sieht freigegebenes Profil')
+      await logout('US-4.8 Manager abmelden'); await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'US-4.8 Administrator anmelden'); loggedIn=false
+      await fill('#username','security_admin'); await fill('#password',us48Data.adminPassword); await click(`document.querySelector('button[type=submit]')`,'US-4.8 Administrator anmelden'); await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'US-4.8 Administrator angemeldet'); loggedIn=true
+      await require(await evaluate(`![...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Prüfungen')`),'Administrator sieht den Navigationspunkt Prüfungen')
+      const forbiddenPath=`${us48Data.clientPath}/checks`; await navigateDirect(`${baseUrl}${forbiddenPath}`); await waitExpression(`location.pathname===${JSON.stringify(forbiddenPath)}&&document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'`,'US-4.8 Administrator erhält Keine Berechtigung')
+      await removeCheckStoryUsers(us48Data,'US-4.8'); return 'Manager-/Prüfernavigation sichtbar; Administrator ohne Berechtigung; eigener Mandant und Konten entfernt; Administrator auf /users'
+  })
+  let us49Data
+  await step('US-4.9 eigenen Mandanten, Manager, Prüfer und zweites Prüfkonto anlegen',async()=>{ us49Data=await prepareCheckStory('US-4.9',{secondInspector:true}); return 'Eigener Mandant, zwei zugeordnete Prüfer und freigegebenes Profil Version 1' })
+  let us49CheckId
+  await step('US-4.9 Prüfung beginnen: Doppelklick ergibt genau ein PUT',async()=>{
+    await loginCheckInspector(us49Data,'inspector','inspectorPassword','US-4.9 Prüfer')
+    await navigateDirect(`${baseUrl}${us49Data.profilePath}`)
+    const begin=`[...document.querySelectorAll('.check-profile-card button')].find(button=>button.textContent.trim()===${JSON.stringify(`Mit ${us49Data.profile} beginnen`)})`
+    await waitExpression(`location.pathname===${JSON.stringify(us49Data.profilePath)}&&!!${begin}`,'Konkrete Beginnen-Aktion der freigegebenen Karte')
+    us49CheckId=await evaluate(`crypto.randomUUID()`); const before=checkCreateRequests.length
+    await send('Network.emulateNetworkConditions',{offline:false,latency:700,downloadThroughput:500000,uploadThroughput:500000,connectionType:'wifi'})
+    try { await doubleClick(begin,'US-4.9 Prüfung beginnen (Doppelklick)') } finally { await send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1,connectionType:'wifi'}).catch(()=>undefined) }
+    await waitExpression(`location.pathname.startsWith(${JSON.stringify(`${us49Data.clientPath}/checks/`)})&&!!document.querySelector('.check-overview__units')&&document.querySelector('h1')?.textContent.includes(${JSON.stringify(us49Data.profile)})`,'US-4.9 konkrete Prüfungsübersicht mit geladener Struktur')
+    const overview=await evaluate(`({path:location.pathname,heading:document.querySelector('h1')?.textContent.trim(),focus:document.activeElement===document.querySelector('h1')})`)
+    await require(overview.path.includes('/checks/')&&overview.heading.includes('Version 1')&&overview.focus,`US-4.9 Zieladresse, Profilüberschrift oder Fokus unerwartet: ${JSON.stringify(overview)}`)
+    us49CheckId=overview.path.split('/').at(-1)
+    await waitExpression(`document.activeElement===document.querySelector('h1')`,'US-4.9 Fokus nach Navigation auf h1')
+    await require(checkCreateRequests.length===before+1&&checkCreateRequests.at(-1)?.status===201,`Doppelklick erwartet genau ein PUT 201, erhielt ${checkCreateRequests.length-before}/${checkCreateRequests.at(-1)?.status}`)
+    const record=await evaluate(`fetch(${JSON.stringify(`${us49Data.api}/checks`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.checks.find(c=>c.check===${JSON.stringify(us49CheckId)}))`)
+    await require(record?.state==='OPEN'&&record.releaseNumber===1,`Prüfung hat unerwarteten Zustand oder Versionsstand: ${JSON.stringify(record)}`)
+    return 'Genau ein PUT 201; Prüfung Version 1/offen mit Ersteller; Übersicht und h1-Fokus'
+  })
+  await step('US-4.9 Listenumfang für Prüfer, Manager und fremden Prüfer prüfen',async()=>{
+    const mine=await evaluate(`fetch(${JSON.stringify(`${us49Data.api}/checks`)},{cache:'no-store'}).then(r=>r.json())`)
+    await require(mine.checks.length===1&&!('createdBy' in mine.checks[0]),`Prüferliste zeigt nicht ausschließlich eigene Prüfung: ${JSON.stringify(mine)}`)
+    await navigateDirect(`${baseUrl}${us49Data.listPath}`); await waitExpression(`location.pathname===${JSON.stringify(us49Data.listPath)}&&document.querySelector('.checks-list')?.innerText.includes('Offen')&&document.querySelector('.checks-list')?.innerText.includes('Version 1')`,'US-4.9 sichtbare Prüferliste mit Offen und Version 1')
+    await logout('US-4.9 ersten Prüfer abmelden'); await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'US-4.9 zweiten Prüfer anmelden'); loggedIn=false
+    await loginCheckInspector(us49Data,'secondInspector','secondPassword','US-4.9 zweiter Prüfer')
+    const other=await evaluate(`fetch(${JSON.stringify(`${us49Data.api}/checks`)},{cache:'no-store'}).then(r=>r.json())`)
+    await require(other.checks.length===0,`Zweiter Prüfer sieht fremde Prüfung in Liste: ${JSON.stringify(other)}`)
+    const foreignPath=`${us49Data.clientPath}/checks/${us49CheckId}`
+    await navigateDirect(`${baseUrl}${foreignPath}`); await waitExpression(`location.pathname===${JSON.stringify(foreignPath)}&&document.querySelector('[role=alert]')?.textContent.includes('Diese Prüfung existiert nicht oder ist nicht zugänglich.')`,'Fremde Prüfungsadresse zeigt nicht zugänglich')
+    await logout('US-4.9 zweiter Prüfer abmelden'); await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'US-4.9 Manager anmelden'); loggedIn=false
+    await fill('#username',us49Data.manager); await fill('#password',us49Data.managerPassword); await click(`document.querySelector('button[type=submit]')`,'US-4.9 Manager anmelden'); await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(us49Data.manager)})`,'US-4.9 Manager angemeldet'); loggedIn=true
+    const managerList=await evaluate(`fetch(${JSON.stringify(`${us49Data.api}/checks`)},{cache:'no-store'}).then(r=>r.json())`)
+    await require(managerList.checks.length===1&&managerList.checks[0].createdBy===us49Data.inspector&&managerList.checks[0].state==='OPEN'&&managerList.checks[0].releaseNumber===1,`Managerliste hat nicht Prüfung und Ersteller: ${JSON.stringify(managerList)}`)
+    await navigateDirect(`${baseUrl}${us49Data.listPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(us49Data.listPath)}&&!!document.querySelector('.checks-list')`,'US-4.9 Managerliste für 320 px')
+    await send('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:false})
+    try {
+      await waitExpression(`innerWidth===320&&document.querySelector('.checks-list')?.innerText.includes(${JSON.stringify(us49Data.inspector)})&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`,'US-4.9 Liste mit Ersteller bei 320 px')
+      await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),'Prüfungsliste erzeugt bei 320 px Seitenscroll')
+    } finally { await restoreWindowViewport() }
+    await ensureAdministrator('US-4.9 Konten bereinigen'); await removeCheckStoryUsers(us49Data,'US-4.9')
+    return 'Prüfer sieht nur eigene; zweiter Prüfer weder Liste noch Adresse; Manager sieht Ersteller/Zustand/Version; Daten entfernt'
+  })
+  let us410Data
+  await step('US-4.10 eigenen Mandanten mit Manager, Prüfer und Prüfung anlegen',async()=>{ us410Data=await prepareCheckStory('US-4.10'); return 'Eigener Mandant mit freigegebenem Prüfprofil Version 1 und zugeordnetem Prüfer' })
+  await step('US-4.10 Mandant mit Prüfung: Abbrechen und Escape ohne Wirkung',async()=>{
+    await loginCheckInspector(us410Data,'inspector','inspectorPassword','US-4.10 Prüfer')
+    await navigateDirect(`${baseUrl}${us410Data.profilePath}`); const begin=`[...document.querySelectorAll('.check-profile-card button')].find(button=>button.textContent.trim()===${JSON.stringify(`Mit ${us410Data.profile} beginnen`)})`; await waitExpression(`!!${begin}`,'US-4.10 Profilstart')
+    await click(begin,'US-4.10 Prüfung beginnen'); await waitExpression(`location.pathname.startsWith(${JSON.stringify(`${us410Data.clientPath}/checks/`)})&&!!document.querySelector('h1')`,'US-4.10 Prüfung angelegt');
+    await ensureAdministrator('US-4.10 Dialog öffnen'); await navigateDirect(`${baseUrl}/clients/${encodeURIComponent(us410Data.client)}/rename`)
+    const trigger=`button[aria-label=${JSON.stringify(`Mandant ‚${us410Data.client}‘ mit allen Daten löschen`)}]`; await waitExpression(`location.pathname===${JSON.stringify(`/clients/${encodeURIComponent(us410Data.client)}/rename`)}&&!!document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 konkrete Mandantenlöschaktion'); await click(`document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Löschdialog öffnen'); await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`,'US-4.10 sicherer Dialogfokus')
+    const description=await evaluate(`document.querySelector('dialog[open] p')?.textContent??''`); await require(description.includes('1 Prüfung'),`Dialog nennt nicht exakt „1 Prüfung“: ${description}`)
+    const before=clientDeleteRequests.length; await clickText('dialog[open] button','Abbrechen','US-4.10 Löschen abbrechen'); await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Abbruch erhält Mandant'); await require(clientDeleteRequests.length===before,'Abbrechen sendete Mandanten-DELETE')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Dialog für Escape erneut öffnen'); await waitExpression(`!!document.querySelector('dialog[open]')`,'US-4.10 Escape-Dialog geöffnet'); await pressEscape(); await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Escape erhält Mandant'); await require(clientDeleteRequests.length===before,'Escape sendete Mandanten-DELETE')
+    return 'Mandantendialog nennt 1 Prüfung; Abbrechen und Escape ohne DELETE'
+  })
+  await step('US-4.10 Mandant mit Prüfung löschen -> 204',async()=>{
+    const trigger=`button[aria-label=${JSON.stringify(`Mandant ‚${us410Data.client}‘ mit allen Daten löschen`)}]`
+    await waitExpression(`location.pathname===${JSON.stringify(`/clients/${encodeURIComponent(us410Data.client)}/rename`)}&&!!document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Löschaktion nach Escape')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Löschdialog erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`,'US-4.10 Dialog vor Bestätigung'); const before=clientDeleteRequests.length; await click(`document.querySelector('dialog[open] button.button--danger')`,'US-4.10 Mandant endgültig löschen'); await waitExpression(`location.pathname==='/clients'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(us410Data.client)}))&&document.activeElement===document.querySelector('h1')`,'US-4.10 Mandant entfernt, Liste und h1-Fokus'); await require(clientDeleteRequests.length===before+1&&clientDeleteRequests.at(-1)?.status===204,`US-4.10 erwartet ein DELETE 204, erhielt ${clientDeleteRequests.length-before}/${clientDeleteRequests.at(-1)?.status}`); us45ClientCreated=false
+    await removeCheckStoryUsers(us410Data,'US-4.10'); return 'Ein Mandanten-DELETE 204; Mandant mit Prüfung entfernt, Konten bereinigt; Administrator auf /users'
+  })
+  let us411Data
+  await step('US-4.11 eigenen Mandanten, Manager, Prüfer und Struktur anlegen',async()=>{ us411Data=await prepareCheckStory('US-4.11'); return 'Eigene freigegebene Version mit WC 2 und WC 10, Prüfer und Manager' })
+  await step('US-4.11 Prüfung beginnen und natürliche Reihenfolge/Status prüfen',async()=>{
+    await loginCheckInspector(us411Data,'inspector','inspectorPassword','US-4.11 Prüfer')
+    await navigateDirect(`${baseUrl}${us411Data.profilePath}`); const begin=`[...document.querySelectorAll('.check-profile-card button')].find(button=>button.textContent.trim()===${JSON.stringify(`Mit ${us411Data.profile} beginnen`)})`; await waitExpression(`!!${begin}`,'US-4.11 konkrete Profilstartaktion'); await click(begin,'US-4.11 Prüfung beginnen'); await waitExpression(`location.pathname.startsWith(${JSON.stringify(`${us411Data.clientPath}/checks/`)})&&!!document.querySelector('.check-overview__units')`,'US-4.11 Prüfobjekte in Übersicht')
+    const names=await evaluate(`[...document.querySelectorAll('.check-overview__unit h2')].map(e=>e.textContent.trim())`); await require(JSON.stringify(names)===JSON.stringify(['WC 2','WC 10']),`Prüfobjekte nicht natürlich sortiert: ${JSON.stringify(names)}`)
+    await require(await evaluate(`document.querySelector('.check-overview__counts')?.textContent.includes('2 Prüfobjekte')&&document.querySelector('.check-overview__counts')?.textContent.includes('2 Prüfmerkmale')&&document.querySelector('.check-overview__counts')?.textContent.includes('2 Bewertungen')&&document.querySelector('.check-overview__progress')?.textContent.includes('0 von 2 bewertet')`),'Zählzeile/Fortschritt nennt nicht 2 Objekte, Merkmale, Bewertungen und 0 von 2 bewertet')
+    await send('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:false}); try { await waitExpression(`innerWidth===320&&document.querySelectorAll('.check-overview__unit').length===2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`,'US-4.11 Übersicht bei 320 px'); await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),'Prüfungsübersicht hat bei 320 px Seitenscroll') } finally { await restoreWindowViewport() }
+    await ensureAdministrator('US-4.11 Mandant bereinigen'); await removeCheckStoryUsers(us411Data,'US-4.11'); return 'WC 2 vor WC 10; Zählzeile und 0 von 2 bewertet; 320 px ohne Seitenscroll; Daten entfernt'
   })
   await step('Aufräumen und Mandant löschen', async () => {
     await ensureAdministrator('Demo-Mandant aufräumen')

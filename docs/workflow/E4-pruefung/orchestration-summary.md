@@ -54,3 +54,7 @@ Stories 4.1 (dd10c60), 4.3 (f7c01e6), 4.2 (204fe6b), 4.4 (siehe Git-Log). Offen 
 ## Vorarbeiten Teil 2: US-4.5 bis US-4.7 (2026-12-10 13:38)
 
 Fragen F-E4-10 bis 12 und Loeschregel einzeln geklaert (V-E4-10, V-E4-11). Folgen: US-4.5 Profil nach Freigabe nicht loeschbar, US-4.6 Mandant loeschen loescht alles (Review: kein kritisch/hoch, Nachbesserung Kompensationstests), US-4.7 Standardmenge (V17). Welle mit EINEM Volllauf (zweiter Anlauf 205/205; erster 194/205 durch feste Zahlen im Skript). Naechster Schritt: Teil 2 (Pruefungen, Bewertungen): Strategie/UX-Entwurf, Story-Schnitt, Design.
+
+## E4 Teil 2, Welle 1: Pruefung entsteht (US-4.8 bis 4.11, 2026-12-10)
+
+Stories 4.8 (Pruefer sieht Profile), 4.9 (Pruefung anlegen/Liste, Review: 2 hoch Schutz ohne Test behoben), 4.10 (Mandant loeschen entfernt Pruefungen, Waechter-Test), 4.11 (Uebersicht). Rauchtest-Abschnitte gesammelt am Ende, Teillaeufe 3/3, 3/3, 3/3, 2/2; EIN Volllauf der Welle: 216/216 (354 s). Abweichungen: Server-Testlaeufe in US-4.11 weit ueber Vorgabe (14 gezielte Aufrufe), zwei Nutzungslimit-Unterbrechungen (Sitzungen fortgesetzt), Entwickler berief sich in US-4.8 auf ein nicht existierendes Docker-Verbot (IT und Startup vom Orchestrator gefahren). Naechste Welle 2: US-4.12 bis 4.16 (Erfassen).
