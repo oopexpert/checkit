@@ -58,3 +58,7 @@ Fragen F-E4-10 bis 12 und Loeschregel einzeln geklaert (V-E4-10, V-E4-11). Folge
 ## E4 Teil 2, Welle 1: Pruefung entsteht (US-4.8 bis 4.11, 2026-12-10)
 
 Stories 4.8 (Pruefer sieht Profile), 4.9 (Pruefung anlegen/Liste, Review: 2 hoch Schutz ohne Test behoben), 4.10 (Mandant loeschen entfernt Pruefungen, Waechter-Test), 4.11 (Uebersicht). Rauchtest-Abschnitte gesammelt am Ende, Teillaeufe 3/3, 3/3, 3/3, 2/2; EIN Volllauf der Welle: 216/216 (354 s). Abweichungen: Server-Testlaeufe in US-4.11 weit ueber Vorgabe (14 gezielte Aufrufe), zwei Nutzungslimit-Unterbrechungen (Sitzungen fortgesetzt), Entwickler berief sich in US-4.8 auf ein nicht existierendes Docker-Verbot (IT und Startup vom Orchestrator gefahren). Naechste Welle 2: US-4.12 bis 4.16 (Erfassen).
+
+## E4 Teil 2, Welle 2: Erfassen (US-4.12 bis 4.16, 2026-12-10)
+
+Backend US-4.12 (Review: 1 hoch Leeren wurde nicht gespeichert, behoben), Frontend 4.13 bis 4.16, Rauchtest-Abschnitte (18 Teillaeufe). Volllaeufe: 3 statt 1 (1. Lauf 230/232: Regression der natuerlichen Reihenfolge aus US-4.12 und Skriptfehler; 2. Lauf 230/232: Smoke-Abschnitte waren gegen die falsche Reihenfolge gruen geschrieben; 3. Lauf 232/232, 488 s). Analyse der Laufzeit: nalyse-smoke-laufzeit.md (ca. die Haelfte der Laufzeit: Passwort-Hashing durch Anmeldungen und Benutzeraktionen). Prozessbefund: Maven-Suite nicht gleichzeitig mit dem Smoke-Stack/Chrome fahren (Verbindungsabbrueche unter Last).
