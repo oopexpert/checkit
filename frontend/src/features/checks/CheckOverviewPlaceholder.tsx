@@ -10,6 +10,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDateTime } from '../../lib/formatDate';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
+import { countDoneRatings, findFirstMissingItem } from './checkProgress';
 
 export interface CheckOverviewDeps {
   client: string;
@@ -60,11 +61,13 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
 
   useDocumentTitle('checks.overview.documentTitle', { profile: detail?.profile ?? '', number: detail?.releaseNumber ?? '', client: clientName });
   const listPath = `/my-clients/${encodeURIComponent(clientName)}/checks`;
+  const capturePath = (unit: string, item: string) => `${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(item)}`;
   const searchTerms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const visibleUnits = useMemo(() => detail?.units.filter((unit) => {
     const searchable = `${unit.name} ${unit.category}`.toLocaleLowerCase();
     return searchTerms.length === 0 || searchTerms.some((term) => searchable.includes(term));
   }) ?? [], [detail, query]);
+  const firstMissing = detail ? findFirstMissingItem(detail) : undefined;
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (notFound) return <section className="page">
@@ -104,7 +107,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
           t('checks.overview.ratingCount', { count: detail.counts.ratings }),
         ].join(t('checks.overview.countSeparator'))}</p>
         <section className="check-overview__progress">
-          <p>{t('checks.overview.progress', { rated: detail.summary.rated, total: detail.summary.total })}</p>
+          <p role="status" aria-live="polite">{t('checks.overview.progress', { rated: detail.summary.rated, total: detail.summary.total })}</p>
           <ul className="check-overview__summary">
             <li>{t('checks.overview.missingSummary', { count: detail.summary.missing })}</li>
             <li>{t('checks.overview.reasonedSummary', { count: detail.summary.reasonedItems })}</li>
@@ -112,6 +115,9 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
           </ul>
           <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />
         </section>
+        {detail.state === 'OPEN' && (firstMissing
+          ? <Link className="button check-overview__continue" to={capturePath(firstMissing.unit.name, firstMissing.item.checkElementType)}>{t('checks.overview.continue', { unit: firstMissing.unit.name })}</Link>
+          : <p className="check-overview__all-done" role="status">{t('checks.overview.allDone')}</p>)}
         {detail.units.length === 0
           ? <p className="check-overview__empty">{t('checks.overview.empty')}</p>
           : visibleUnits.length === 0
@@ -122,10 +128,11 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
             {visibleUnits.map((unit) => <li className="check-overview__unit" key={unit.name}>
           <h2>{unit.name}</h2>
               <p className="check-overview__category">{unit.category}</p>
-              <p className="check-overview__unit-count">{t('checks.overview.unitRatings', { count: unit.items.reduce((total, item) => total + item.ratings.length, 0) })}</p>
+              <p className="check-overview__unit-count">{t('checks.overview.unitProgress', { rated: unit.items.reduce((total, item) => total + countDoneRatings(item), 0), total: unit.items.reduce((total, item) => total + item.ratings.length, 0) })}</p>
               <ul className="check-overview__items">
                 {unit.items.map((item) => <li className="check-overview__item" key={item.checkElementType}>
                   <Link className="check-overview__item-name" to={`${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit.name)}/items/${encodeURIComponent(item.checkElementType)}`}>{item.checkElementType}</Link>
+                  <p className="check-overview__item-progress">{item.ratings.some((rating) => rating.state === 'MISSING') ? t('checks.overview.itemOpen') : t('checks.overview.itemProgress', { rated: countDoneRatings(item), total: item.ratings.length })}</p>
                   {item.unit && <p className="check-overview__item-unit">{t('checks.overview.unit', { unit: item.unit })}</p>}
                   {item.defaultQuantity !== null && <p className="check-overview__default">{t('checks.overview.defaultQuantity', { value: item.defaultQuantity })}</p>}
                   <ul className="check-overview__ratings">

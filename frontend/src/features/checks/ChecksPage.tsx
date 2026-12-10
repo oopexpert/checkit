@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { fetchChecks, type CheckRecord } from '../../api/checks';
+import { fetchCheckStructure, fetchChecks, type CheckRecord, type CheckStructure } from '../../api/checks';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
@@ -16,6 +16,7 @@ export interface ChecksDeps {
   membership: MemberClientState;
   role?: 'MANAGER' | 'INSPECTOR';
   load?(client: string): Promise<{ checks: CheckRecord[] }>;
+  loadStructure?(client: string, check: string): Promise<CheckStructure>;
 }
 
 export function ChecksPage() {
@@ -35,16 +36,30 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
   const selectedState = params.get('state') ?? '';
   const selectedProfile = params.get('profile') ?? '';
   const [checks, setChecks] = useState<CheckRecord[]>();
+  const [resumeTargets, setResumeTargets] = useState<Record<string, { unit: string; item: string } | null>>({});
   const [failed, setFailed] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
   const load = useRef(deps.load ?? fetchChecks);
   load.current = deps.load ?? fetchChecks;
+  const loadStructure = useRef(deps.loadStructure ?? fetchCheckStructure);
+  loadStructure.current = deps.loadStructure ?? fetchCheckStructure;
   useEffect(() => {
     if (membership !== 'member') return;
     let active = true;
     setChecks(undefined); setFailed(false);
     void load.current(clientName).then((result) => {
-      if (active) setChecks([...result.checks].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
+      const sorted = [...result.checks].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      if (active) setChecks(sorted);
+      const openChecks = sorted.filter((check) => check.state === 'OPEN');
+      if (openChecks.length === 0) { if (active) setResumeTargets({}); return; }
+      void Promise.all(openChecks.map(async (check) => {
+        try {
+          const structure = await loadStructure.current(clientName, check.check);
+          const target = structure.units.flatMap((unit) => unit.items.map((item) => ({ unit: unit.name, item })))
+            .find(({ item }) => item.ratings.some((rating) => rating.state === 'MISSING'));
+          return [check.check, target ? { unit: target.unit, item: target.item.checkElementType } : null] as const;
+        } catch { return [check.check, null] as const; }
+      })).then((entries) => { if (active) setResumeTargets(Object.fromEntries(entries)); });
     }).catch(() => {
       if (active) setFailed(true);
     });
@@ -94,14 +109,15 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
           : t('checks.count', { count: checks.length })}</p>
         <ul className="checks-list">
           {visibleChecks.map((check) => <li className="checks-list__item" key={check.check}>
-            <Link to={`${clientPath}/checks/${encodeURIComponent(check.check)}`} aria-label={t('checks.open', { profile: check.profile, date: formatDateTime(check.createdAt, i18n.resolvedLanguage) })}>
+             <Link to={`${clientPath}/checks/${encodeURIComponent(check.check)}`} aria-label={t('checks.open', { profile: check.profile, date: formatDateTime(check.createdAt, i18n.resolvedLanguage) })}>
               <span className="checks-list__profile">{check.profile}</span>
               <span>{t('checks.version', { number: check.releaseNumber })}</span>
               <time dateTime={check.createdAt}>{formatDateTime(check.createdAt, i18n.resolvedLanguage)}</time>
               <span>{check.state === 'OPEN' ? t('checks.state.open') : t('checks.state.completed')}</span>
               {role === 'MANAGER' && check.createdBy && <span>{t('checks.creator', { name: check.createdBy })}</span>}
-            </Link>
-          </li>)}
+             </Link>
+             {check.state === 'OPEN' && resumeTargets[check.check] && <Link className="checks-list__continue button button--secondary" to={`${clientPath}/checks/${encodeURIComponent(check.check)}/units/${encodeURIComponent(resumeTargets[check.check]!.unit)}/items/${encodeURIComponent(resumeTargets[check.check]!.item)}`}>{t('checks.overview.continue', { unit: resumeTargets[check.check]!.unit })}</Link>}
+           </li>)}
         </ul>
       </>}
     </section>

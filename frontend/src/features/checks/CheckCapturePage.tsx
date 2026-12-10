@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason, type CheckStructure, type CheckStructureItem } from '../../api/checks';
+import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason, type CheckItemUpdate, type CheckStructure, type CheckStructureItem } from '../../api/checks';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
@@ -12,6 +12,7 @@ import { useSubmit } from '../../hooks/useSubmit';
 import { formatQuantity } from '../../lib/quantity';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
+import { findNextMissingItem } from './checkProgress';
 
 export interface CheckCaptureDeps {
   client: string;
@@ -104,6 +105,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const readOnly = detail?.state === 'COMPLETED';
   const basePath = `/my-clients/${encodeURIComponent(clientName)}/checks`;
   const overviewPath = `${basePath}/${encodeURIComponent(check)}`;
+  const nextMissing = detail && current ? findNextMissingItem(detail, current.unit.name, current.item.checkElementType) : undefined;
 
   useEffect(() => {
     if (!current) return;
@@ -121,7 +123,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const save = async (action: () => Promise<unknown>, errorField = 'quantity'): Promise<boolean> => {
     if (busy.current) return false;
     busy.current = true; setSaveState('saving'); setRetrySave(undefined);
-    try { await action(); setSaveState('saved'); setErrors({}); return true; }
+    try {
+      const result = await action();
+      setSaveState('saved'); setErrors({});
+      const updatedItem = (result as { item?: CheckItemUpdate } | undefined)?.item;
+      if (updatedItem && current) setDetail((previous) => previous ? applyItemUpdate(previous, current.unit.name, updatedItem) : previous);
+      return true;
+    }
     catch (error) {
       if (error instanceof ApiError && error.status === 422) {
         const code = error.fieldErrors[0]?.code ?? error.code;
@@ -172,7 +180,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         await (deps.saveQuantity ?? updateCheckQuantity)(clientName, check, current.unit.name, current.item.checkElementType, quantityToSave);
         setQuantityDirty(false); quantitySaved.current = true;
       }
-      await (deps.saveRating ?? updateCheckRating)(clientName, check, current.unit.name, current.item.checkElementType, quality, parsed);
+      return (deps.saveRating ?? updateCheckRating)(clientName, check, current.unit.name, current.item.checkElementType, quality, parsed);
     };
     return save(action, quality);
   };
@@ -198,7 +206,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     const saved = await save(async () => { updatedItem = await (deps.saveReason ?? updateCheckReason)(clientName, check, current.unit.name, current.item.checkElementType, reason?.trim() ?? null) as { item: CheckStructureItem }; }, 'reason');
     if (saved) {
       setReasonText(reason?.trim() ?? ''); setReasonSelected(false); setReasonError('');
-      if (updatedItem) setDetail((previous) => previous ? ({ ...previous, units: previous.units.map((entry) => ({ ...entry, items: entry.items.map((candidate) => candidate === current.item ? updatedItem!.item : candidate) })) }) : previous);
+      if (updatedItem) setDetail((previous) => previous ? applyItemUpdate(previous, current.unit.name, updatedItem!.item) : previous);
     }
     return saved;
   };
@@ -277,6 +285,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       {detail && !current && !notFound && <p role="alert">{t('checks.capture.itemNotFound')}</p>}
       {detail && current && <>
         {readOnly && <p className="check-capture__readonly">{t('checks.capture.completed')}</p>}
+        <section className="check-capture__progress">
+          <p role="status" aria-live="polite">{t('checks.overview.progress', { rated: detail.summary.rated, total: detail.summary.total })}</p>
+          <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />
+        </section>
+        {!readOnly && (nextMissing
+          ? <button className="button button--secondary check-capture__next-missing" type="button" onClick={() => void goTo(nextMissing)}>{t('checks.capture.nextMissing')}</button>
+          : <p className="check-capture__all-done" role="status">{t('checks.overview.allDone')} <Link to={overviewPath}>{t('checks.capture.overview')}</Link></p>)}
         <p className="check-capture__context">{t('checks.capture.context', { category: current.unit.category, unit: detail.units.findIndex((entry) => entry.name === current.unit.name) + 1, unitCount: detail.units.length, item: current.unit.items.findIndex((entry) => entry.checkElementType === current.item.checkElementType) + 1, itemCount: current.unit.items.length })}</p>
         <div className="check-capture__quantity">
           <label htmlFor="capture-quantity">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
@@ -334,6 +349,28 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       </>}
     </div>
   </section>;
+}
+
+function applyItemUpdate(structure: CheckStructure, unitName: string, updatedItem: CheckItemUpdate): CheckStructure {
+  const units = structure.units.map((unit) => unit.name !== unitName ? unit : {
+    ...unit,
+    items: unit.items.map((item) => item.checkElementType === updatedItem.checkElementType ? { ...updatedItem } : item),
+  });
+  const items = units.flatMap((unit) => unit.items);
+  const ratings = items.flatMap((item) => item.ratings);
+  return {
+    ...structure,
+    units,
+    summary: {
+      ...structure.summary,
+      total: ratings.length,
+      rated: ratings.filter((rating) => rating.state === 'RATED' || rating.state === 'REASONED' || rating.state === 'QUANTITY_ZERO').length,
+      missing: ratings.filter((rating) => rating.state === 'MISSING').length,
+      reasonedItems: items.filter((item) => item.ratings.some((rating) => rating.state === 'REASONED')).length,
+      zeroQuantityItems: items.filter((item) => item.quantity === 0).length,
+    },
+    counts: { units: units.length, items: items.length, ratings: ratings.length },
+  };
 }
 
 function validationMessage(code: string, item: CheckStructureItem | undefined, quantityText: string, t: TFunction): string {

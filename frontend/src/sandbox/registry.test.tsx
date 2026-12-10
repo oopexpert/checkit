@@ -111,7 +111,7 @@ describe('Sandbox registry', () => {
 
   it('covers overview structure, empty, long names and failure states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-overview')!;
-    for (const id of ['structure', 'manager', 'empty', 'long', 'check-not-found', 'server-error', 'slow']) {
+    for (const id of ['structure', 'partial', 'done', 'many', 'manager', 'empty', 'long', 'check-not-found', 'server-error', 'slow']) {
       const current = entry.scenarios.find((item) => item.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
@@ -123,7 +123,8 @@ describe('Sandbox registry', () => {
       const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check'] });
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
       await view.findByRole('heading', { level: 1, name: id === 'check-not-found' || id === 'server-error' || id === 'slow' ? 'Prüfung' : 'Standard – Version 3' });
-      if (id === 'structure' || id === 'manager') await view.findByRole('heading', { level: 2, name: 'WC 2' });
+      if (['structure', 'partial', 'done', 'many', 'manager'].includes(id)) await view.findByRole('heading', { level: 2, name: id === 'many' ? 'Prüfobjekt 1' : 'WC 2' });
+      if (id === 'done') await view.findByText('Alles bewertet');
       if (id === 'long') await view.findByRole('heading', { level: 2, name: /Prüfobjekt/ });
       if (id === 'manager') expect(await view.findByText('anna')).toBeInTheDocument();
       if (id === 'empty') await view.findByText('Diese Prüfung enthält keine bewertbaren Prüfobjekte.');

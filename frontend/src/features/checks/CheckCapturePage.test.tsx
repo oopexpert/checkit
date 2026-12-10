@@ -35,7 +35,10 @@ describe('CheckCapture', () => {
     await waitFor(() => expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('3'));
     expect(screen.getByText('Standardmenge 3, hier 3')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('');
-    expect(screen.getByRole('status')).toHaveTextContent('Gespeichert');
+    expect(screen.getByText('Gespeichert')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('1 von 3 bewertet')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '1');
+    expect(screen.getByRole('button', { name: 'Nächste offene Bewertung' })).toBeInTheDocument();
     expect(view.deps.saveQuantity).not.toHaveBeenCalled();
     expect(await runAxe(view.container)).toEqual([]);
   });
@@ -122,6 +125,30 @@ describe('CheckCapture', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Keine Gegenstände, weiter' }));
     expect(saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 0);
     expect(saveRatings).not.toHaveBeenCalled();
+  });
+
+  it('springt zur nächsten fehlenden Bewertung in Server-Reihenfolge und aktualisiert nach Speicherantwort den Fortschritt', async () => {
+    const saveRating = vi.fn(async () => ({ item: { ...sheet.units[0].items[0], quantity: 3,
+      ratings: [{ qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] } }));
+    const navigationLoad = vi.fn(async () => {
+      const data = structuredClone(sheet);
+      data.units[1].items[0].ratings[0].state = 'MISSING';
+      data.units[1].items[0].ratings[0].value = null;
+      return data;
+    });
+    const view = renderCapture({ load: navigationLoad, saveRating });
+    const next = await screen.findByRole('button', { name: 'Nächste offene Bewertung' });
+    await userEvent.click(next);
+    await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
+    view.unmount();
+
+    const refreshing = renderCapture({ load: vi.fn(async () => structuredClone(sheet)), saveRating });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(rating, '2');
+    await userEvent.tab();
+    await waitFor(() => expect(saveRating).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('2 von 3 bewertet')).toBeInTheDocument());
+    expect(await runAxe(refreshing.container)).toEqual([]);
   });
 
   it('bietet mit gespeicherter Begründung nur Weiter statt Sammelklick an', async () => {

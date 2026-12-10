@@ -188,6 +188,12 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.overview.itemCount_one).toBe('{{count}} Prüfmerkmal');
     expect(de.checks.overview.ratingCount_other).toBe('{{count}} Bewertungen');
     expect(de.checks.overview.progress).toBe('{{rated}} von {{total}} bewertet');
+    expect(de.checks.overview.progressLabel).toBe('Fortschritt der Prüfung');
+    expect(de.checks.overview.unitProgress).toBe('{{rated}} von {{total}} bewertet');
+    expect(de.checks.overview.itemOpen).toBe('Offen');
+    expect(de.checks.overview.continue).toBe('Fortsetzen: Weiter mit {{unit}}');
+    expect(de.checks.overview.allDone).toBe('Alles bewertet');
+    expect(de.checks.capture.nextMissing).toBe('Nächste offene Bewertung');
   });
 
   it('enthält die Texte zur Erfassung und die exakten Feldfehlercodes', () => {

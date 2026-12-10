@@ -76,7 +76,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-4.13 | Erfassungsbildschirm je Prüfobjekt und Prüfmerkmal (Menge, Felder, Speichern ohne Speichernknopf) | E4 Prüfung durchführen, Teil 2 | Done | [US-4.13](../workflow/E4-pruefung/US-4.13-erfassungsbildschirm.md) |
 | US-4.14 | Sammelklick „Alle n erfüllt, weiter“ und „Übrige m erfüllt, weiter“ | E4 Prüfung durchführen, Teil 2 | Done | [US-4.14](../workflow/E4-pruefung/US-4.14-sammelklick.md) |
 | US-4.15 | „Nicht bewertet“ mit Begründung am Prüfmerkmal; Menge 0 gilt als begründet unbewertet | E4 Prüfung durchführen, Teil 2 | Done | [US-4.15](../workflow/E4-pruefung/US-4.15-begruendet-unbewertet-menge-null.md) |
-| US-4.16 | Fortschrittsbalken, „Nächste offene Bewertung“, Fortsetzen an der letzten Position | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.16](../workflow/E4-pruefung/US-4.16-fortschritt-sprung.md) |
+| US-4.16 | Fortschrittsbalken, „Nächste offene Bewertung“, Fortsetzen an der letzten Position | E4 Prüfung durchführen, Teil 2 | Done | [US-4.16](../workflow/E4-pruefung/US-4.16-fortschritt-sprung.md) |
 | US-4.17 | Prüfung abschließen mit Hinweis; abgeschlossene Prüfung nur lesbar | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.17](../workflow/E4-pruefung/US-4.17-pruefung-abschliessen.md) |
 | US-4.18 | Manager öffnet eine abgeschlossene Prüfung wieder | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.18](../workflow/E4-pruefung/US-4.18-pruefung-wieder-oeffnen.md) |
 | US-4.19 | Prüfung löschen (Prüfer eigene offene, Manager jede) mit Rückfrage und Zahl | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.19](../workflow/E4-pruefung/US-4.19-pruefung-loeschen.md) |

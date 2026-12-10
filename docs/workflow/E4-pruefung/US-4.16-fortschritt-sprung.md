@@ -2,7 +2,7 @@
 
 > Folgestory zu US-4.13, schlank. Entscheidungen F-E4-11 (Fortschrittsbalken ja), V-E4-16 (Übersicht mit Sprung und „Zum nächsten Fehlenden“).
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Must – ohne Fortschritt und Sprung bleibt unklar, was noch fehlt (das Altsystem hatte beides nicht).
 - **Abhängigkeiten:** US-4.15 (Zustände), US-4.13, US-4.11; [ux-pruefung.md](ux-pruefung.md) Abschnitt 3; Schnitt Annahme 2
@@ -35,14 +35,14 @@ Als Prüfer möchte ich jederzeit sehen, wie viel der Prüfung erledigt ist, und
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH | T1, T2 | `CheckProgressServiceTest.checksPermissionAndOwnershipBeforeLookup`; `CheckHttpSliceTest.structureProgressRequiresMembership` | ✖ offen |
-| S-FEHLER-SERVER, S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `CaptureScreen.test › Sprung fokussiert h1`; Rauchtest „US-4.16 Nächste offene Bewertung“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers progress states`; Rauchtest „US-4.16 320 px“ | ✖ offen |
-| AC1, AC3 | T1, T2, T1 (Frontend), T4 | `ProgressTest.countsDoneAsRatedOrReasoned`, `.quantityZeroCountsAsDone`; `CheckHttpSliceTest.structureContainsProgressNumbers`; `CheckOverviewPage.test › Zahlen und Wörter je Ebene`; Rauchtest „US-4.16 Fortschritt“ | ✖ offen |
-| AC2 | T1 (Frontend) | `CaptureScreen.test › Balken folgt Speichern und Leeren, Statusbereich` | ✖ offen |
-| AC4 | T1 (Frontend), T4 | `nextMissing.test › ab Position, am Ende von vorn, ignoriert begründet unbewertet, nichts offen`; Rauchtest „US-4.16 Sprung“ | ✖ offen |
-| AC5 | T1, T1 (Frontend) | `ProgressTest.lastEditedPositionIsDerivedFromData`; `CheckOverviewPage.test › Fortsetzen` | ✖ offen |
-| AC6 | T2, T4 | `CheckHttpSliceTest.foreignCheckIsNotFoundOnStructure` (bestehend, erweitert); Rauchtest „US-4.16 320 px“ | ✖ offen |
+| S-AUTH | T1, T2 | `CheckProgressServiceTest.checksPermissionAndOwnershipBeforeLookup`; `CheckHttpSliceTest.structureProgressRequiresMembership` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-FEHLER-SERVER, S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `CaptureScreen.test › Sprung fokussiert h1`; Rauchtest „US-4.16 Nächste offene Bewertung“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers progress states`; Rauchtest „US-4.16 320 px“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC1, AC3 | T1, T2, T1 (Frontend), T4 | `ProgressTest.countsDoneAsRatedOrReasoned`, `.quantityZeroCountsAsDone`; `CheckHttpSliceTest.structureContainsProgressNumbers`; `CheckOverviewPage.test › Zahlen und Wörter je Ebene`; Rauchtest „US-4.16 Fortschritt“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC2 | T1 (Frontend) | `CaptureScreen.test › Balken folgt Speichern und Leeren, Statusbereich` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC4 | T1 (Frontend), T4 | `nextMissing.test › ab Position, am Ende von vorn, ignoriert begründet unbewertet, nichts offen`; Rauchtest „US-4.16 Sprung“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC5 | T1, T1 (Frontend) | `ProgressTest.lastEditedPositionIsDerivedFromData`; `CheckOverviewPage.test › Fortsetzen` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC6 | T2, T4 | `CheckHttpSliceTest.foreignCheckIsNotFoundOnStructure` (bestehend, erweitert); Rauchtest „US-4.16 320 px“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
 
 ## Annahmen und offene Fragen
 
@@ -59,12 +59,12 @@ Als Prüfer möchte ich jederzeit sehen, wie viel der Prüfung erledigt ist, und
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | 2026-12-10 19:50 bis 2026-12-10 20:20 (Zeitstempel, ohne Abzug von Unterbrechungen) |
 | Zeilen der Story-Datei | |
 | Eigene AC | |
 | Standardkriterien (Kennungen unter „Gilt“) | |
 | Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
 | Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | 0 berichtet |
 | Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | Frontend 717, typecheck/build Exit 0 |

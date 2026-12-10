@@ -86,10 +86,10 @@ export const checksScenarios = [
   scenario('multiple', 'Mehrere Prüfungen', ({ checkBackend }) => checkBackend?.replaceChecks([
     { check: 'check-2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' },
     { check: 'check-1', profile: 'Küche', releaseNumber: 2, createdAt: '2026-12-09T12:00:00Z', state: 'OPEN' },
-  ])),
-  scenario('manager', 'Manager mit Ersteller', ({ checkBackend }) => checkBackend?.replaceChecks([
+  ]) || checkBackend?.replaceStructure('check-2', overviewBase)),
+  scenario('manager', 'Manager mit Ersteller', ({ checkBackend }) => { checkBackend?.replaceChecks([
     { check: 'check-manager', profile: 'Standard', releaseNumber: 3, createdAt: releasedAt, createdBy: 'anna', state: 'OPEN' },
-  ])),
+  ]); checkBackend?.replaceStructure('check-manager', overviewBase); }),
   scenario('load-error', 'Ladefehler', ({ checkBackend }) => checkBackend?.failCheckWith(503, 'SERVICE_UNAVAILABLE')),
   scenario('forbidden', 'Keine Berechtigung'), scenario('not-found', 'Mandant nicht gefunden'),
 ];
@@ -106,6 +106,9 @@ const overviewBase = {
 };
 export const checkOverviewScenarios = [
   scenario('structure', 'Mehrere Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
+  scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { total: 3, rated: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0 }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], ratings: [{ qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }, overviewBase.units[1]] })),
+  scenario('done', 'Abgeschlossen bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { total: 3, rated: 3, missing: 0, reasonedItems: 0, zeroQuantityItems: 0 }, units: overviewBase.units.map((unit) => ({ ...unit, items: unit.items.map((item) => ({ ...item, quantity: 2, ratings: item.ratings.map((rating) => ({ ...rating, value: 2, state: 'RATED' })) })) })) })),
+  scenario('many', 'Viele Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, counts: { units: 30, items: 30, ratings: 30 }, summary: { total: 30, rated: 0, missing: 30, reasonedItems: 0, zeroQuantityItems: 0 }, units: Array.from({ length: 30 }, (_, index) => ({ name: `Prüfobjekt ${index + 1}`, category: 'Bereich', items: [{ ...overviewBase.units[0].items[0], ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] })) })),
   scenario('manager', 'Manager sieht Ersteller', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, createdBy: 'anna' })),
   scenario('empty', 'Keine Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0 }, units: [] })),
   scenario('long', 'Lange Namen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], name: 'Prüfobjekt '.repeat(9), items: [{ ...overviewBase.units[0].items[0], checkElementType: 'Prüfmerkmal '.repeat(9) }] }] })),
@@ -604,7 +607,7 @@ export const registry: SandboxEntry[] = [
   { id: 'checks', title: 'Prüfungen', scenarios: checksScenarios, render: (s, control) => {
     const backend = control.checkBackend ?? fallbackCheckBackend;
     const deps: ChecksDeps = { client: control.client, canonicalClient: control.client, membership: checkMembership(s),
-      role: s.id === 'manager' ? 'MANAGER' : 'INSPECTOR', load: (client) => backend.listChecks(client) };
+      role: s.id === 'manager' ? 'MANAGER' : 'INSPECTOR', load: (client) => backend.listChecks(client), loadStructure: (client, check) => backend.getStructure(client, check) };
     return <Checks deps={deps} />;
   } },
   { id: 'check-overview', title: 'Prüfung', scenarios: checkOverviewScenarios, render: (s, control) => {

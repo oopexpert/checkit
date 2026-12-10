@@ -4,13 +4,13 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from '../../api/client';
 import { fetchMyClient } from '../../api/myClients';
-import { fetchChecks, type CheckRecord } from '../../api/checks';
+import { fetchCheckStructure, fetchChecks, type CheckRecord, type CheckStructure } from '../../api/checks';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
 import { ChecksPage } from './ChecksPage';
 
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
-vi.mock('../../api/checks', () => ({ fetchChecks: vi.fn() }));
+vi.mock('../../api/checks', () => ({ fetchChecks: vi.fn(), fetchCheckStructure: vi.fn() }));
 
 function renderPage() {
   const router = createMemoryRouter([
@@ -64,6 +64,10 @@ describe('ChecksPage', () => {
       { check: 'older', profile: 'Küche', releaseNumber: 2, createdAt: '2026-12-09T12:00:00Z', state: 'OPEN' },
       { check: 'newer', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' },
     ] });
+    vi.mocked(fetchCheckStructure).mockResolvedValue({ check: 'newer', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
+      summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0 }, counts: { units: 1, items: 1, ratings: 1 },
+      units: [{ name: 'WC 1', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: '', defaultQuantity: 1, quantity: null, reason: null,
+        ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] }] } satisfies CheckStructure);
     const inspector = renderPage();
     const links = await screen.findAllByRole('link', { name: /öffnen/ });
     expect(links).toHaveLength(2);
@@ -74,6 +78,8 @@ describe('ChecksPage', () => {
     expect(screen.getByText('2 Prüfungen')).toBeInTheDocument();
     expect(screen.queryByText(/Erstellt von/)).not.toBeInTheDocument();
     expect(links[0]).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/checks/newer');
+    const resumeLinks = await screen.findAllByRole('link', { name: 'Fortsetzen: Weiter mit WC 1' });
+    expect(resumeLinks[0]).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/checks/newer/units/WC%201/items/M%C3%BClleimer');
     expect(await runAxe(inspector.container)).toEqual([]);
     inspector.unmount();
 

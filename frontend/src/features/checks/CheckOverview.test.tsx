@@ -30,11 +30,14 @@ describe('CheckOverview', () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getAllByRole('heading')).toHaveLength(3);
     expect(screen.getByText('2 Prüfobjekte, 2 Prüfmerkmale, 3 Bewertungen')).toBeInTheDocument();
-    expect(screen.getByText('Offen')).toBeInTheDocument();
     expect(screen.getByText('Standardmenge 2')).toBeInTheDocument();
-    expect(screen.getByText('2 Bewertungen')).toBeInTheDocument();
+    expect(screen.getByText('0 von 2 bewertet')).toBeInTheDocument();
     expect(screen.getByText('0 von 3 bewertet')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('max', '3');
+    expect(screen.getByRole('link', { name: 'Fortsetzen: Weiter mit WC 2' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-id/units/WC%202/items/M%C3%BClleimer');
     expect(screen.getByText('3 Bewertungen fehlen')).toBeInTheDocument();
+    expect(screen.getAllByText('0 von 2 bewertet')).toHaveLength(1);
+    expect(screen.getAllByText('Offen')).toHaveLength(3);
     expect(view.container.querySelectorAll('.check-overview__ratings')).toHaveLength(2);
     expect(view.container.querySelector('.check-overview__ratings')).toHaveTextContent('fehlend');
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '0');
@@ -118,5 +121,23 @@ describe('CheckOverview', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Prüfobjekt 200' })).toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
     view.unmount();
+  });
+
+  it('zeigt 0 von 0, beendet Fortsetzen bei vollständig erledigten Daten und zählt begründete/Menge-0 Zustände', async () => {
+    const empty = renderOverview(async () => ({ ...structure, units: [], counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0 } }));
+    expect(await screen.findByText('0 von 0 bewertet')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
+    expect(screen.getByText('Alles bewertet')).toBeInTheDocument();
+    empty.unmount();
+
+    const completedData: CheckStructure = { ...structure, summary: { total: 3, rated: 3, missing: 0, reasonedItems: 1, zeroQuantityItems: 1 }, units: [
+      { ...structure.units[0], items: [{ ...structure.units[0].items[0], quantity: 0, reason: null, ratings: [
+        { qualityElementType: 'bestückt', value: null, state: 'QUANTITY_ZERO' }, { qualityElementType: 'geleert', value: null, state: 'QUANTITY_ZERO' },
+      ] }] },
+      { ...structure.units[1], items: [{ ...structure.units[1].items[0], ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'REASONED' }] }] },
+    ] };
+    renderOverview(async () => completedData);
+    expect(await screen.findByText('3 von 3 bewertet')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
   });
 });
