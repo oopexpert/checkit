@@ -1,6 +1,6 @@
 import { ApiError } from '../api/client';
 import type { CheckableProfile } from '../api/checkableProfiles';
-import type { CheckRecord, CheckStructure } from '../api/checks';
+import type { CheckItemUpdate, CheckRecord, CheckStructure } from '../api/checks';
 
 /** Fake der Route GET /api/clients/{client}/checkable-profiles (Form: `{ profiles: [{ name, releaseNumber, releasedAt }] }`). */
 export class FakeCheckBackend {
@@ -11,6 +11,8 @@ export class FakeCheckBackend {
   private checks: CheckRecord[] = [];
   private structures = new Map<string, CheckStructure>();
   readonly createCalls: Array<{ client: string; id: string; profile: string }> = [];
+  readonly quantityCalls: Array<{ client: string; check: string; unit: string; item: string; quantity: number | null }> = [];
+  readonly ratingCalls: Array<{ client: string; check: string; unit: string; item: string; quality: string; value: number | null }> = [];
 
   replace(profiles: CheckableProfile[]): void { this.profiles = profiles.map((profile) => ({ ...profile })); }
   failWith(status: number): void { this.failure = status; }
@@ -47,5 +49,26 @@ export class FakeCheckBackend {
     const check: CheckRecord = { check: id, profile, releaseNumber: 1, createdAt: new Date().toISOString(), state: 'OPEN' };
     this.checks = [check, ...this.checks];
     return { ...check };
+  }
+
+  async saveQuantity(client: string, check: string, unit: string, item: string, quantity: number | null): Promise<{ item: CheckItemUpdate }> {
+    this.quantityCalls.push({ client, check, unit, item, quantity });
+    return this.updateItem(check, unit, item, (target) => { target.quantity = quantity; });
+  }
+
+  async saveRating(client: string, check: string, unit: string, item: string, quality: string, value: number | null): Promise<{ item: CheckItemUpdate }> {
+    this.ratingCalls.push({ client, check, unit, item, quality, value });
+    return this.updateItem(check, unit, item, (target) => {
+      const rating = target.ratings.find((entry) => entry.qualityElementType === quality);
+      if (rating) { rating.value = value; rating.state = value === null ? 'MISSING' : 'RATED'; }
+    });
+  }
+
+  private updateItem(check: string, unit: string, itemName: string, update: (item: CheckStructure['units'][number]['items'][number]) => void): { item: CheckItemUpdate } {
+    const structure = this.structures.get(check);
+    const item = structure?.units.find((entry) => entry.name === unit)?.items.find((entry) => entry.checkElementType === itemName);
+    if (!structure || !item) throw new ApiError(404, 'CHECK_ITEM_NOT_FOUND');
+    update(item);
+    return { item: structuredClone(item) };
   }
 }

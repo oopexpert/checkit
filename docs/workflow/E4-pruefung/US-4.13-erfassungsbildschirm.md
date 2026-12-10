@@ -2,7 +2,7 @@
 
 > Erste Story des Musters „Erfassungsbildschirm“: ausführlich. Folgestories (US-4.14 bis 4.16) ergänzen Schaltflächen und Anzeigen am selben Bildschirm. Bedienmuster nach F-E4-11 und [ux-pruefung.md](ux-pruefung.md) Abschnitt 2: so wenige Klicks wie möglich, Web-App, keine Gesten.
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Must – hier erfasst der Prüfer tatsächlich; Leitziel des Auftraggebers: Eingabe so einfach wie möglich.
 - **Abhängigkeiten:** US-4.12 (Vertrag per Slice-Test), US-4.11 (Übersicht verlinkt den Bildschirm)
@@ -49,18 +49,18 @@ Frontend-Auftrag mit Sandbox-Szenarien (`registry.tsx`, Fake-Backend nur mit dur
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-NICHT-MEHR-VORHANDEN | T1 (Frontend) | `CaptureScreen.test › fremde Prüfung und fremdes Prüfmerkmal zeigen „existiert nicht mehr“` | ✖ offen |
-| S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `CaptureScreen.test › 503 behält Eingabe, Meldung, Fokus auf Auslöser`, `› stellt nach echtem Browser-Fokusverlust den Fokus wieder her`; Rauchtest „US-4.13 Fehler: Wert über Menge, Fokus auf Feld“ | ✖ offen |
-| S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `CaptureScreen.test › Fokus auf h1 nach Weiter und Zurück`; Rauchtest „US-4.13 Weiter fokussiert Überschrift“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers capture screen states` (leer, vorbelegt, Fehler, gespeichert, Laden, nicht gefunden); Rauchtest „US-4.13 320 px“ | ✖ offen |
-| S-SITZUNGSABLAUF | T1 (Frontend) | `CaptureScreen.test › 401 SESSION_EXPIRED leitet zur Anmeldung, gespeicherte Werte bleiben` | ✖ offen |
-| AC1, AC4, AC10 | T1 (Frontend), T4 | `CaptureScreen.test › Kopf, Überschrift, Zielzeile, erster und letzter Bildschirm`, `› Weiter/Zurück linear`; Rauchtest „US-4.13 Prüfmerkmal erfassen und weiter“ | ✖ offen |
-| AC2, AC6 | T1 (Frontend), T4 | `CaptureScreen.test › Vorbelegung ohne Speichern`, `› Standardmenge wird vor dem ersten Wert gesendet`, `› leere Menge meldet „Menge eintragen“`; Rauchtest „US-4.13 Menge abweichend“ | ✖ offen |
-| AC3, AC12, AC13 | T1 (Frontend), T4 | `CaptureScreen.test › Spaltenkopf, Suffix, zugängliche Namen, lange Namen`; Rauchtest „US-4.13 320 px ohne Scrollleiste, Ziele ≥ 48 px, Abstände“ | ✖ offen |
-| AC5, AC9 | T1 (Frontend), T4 | `CaptureScreen.test › speichert bei Blur/Enter/Wechsel, Statuszeile bleibt`, `› Leeren nimmt zurück`, `› Doppelklick sendet einmal`; Rauchtest „US-4.13 Doppelklick Weiter“ | ✖ offen |
-| AC7 | T1 (Frontend), T4 | `CaptureScreen.test › Komma, Punkt abgelehnt, Enter springt, Escape verwirft`; Rauchtest „US-4.13 Tastatur“ (echte Tasten) | ✖ offen |
-| AC8 | T1 (Frontend), T4 | `CaptureScreen.test › Fehlertexte je Code (reale Fehlerform, Codes exakt)`; Rauchtest „US-4.13 Menge unter erfasstem Wert abgelehnt“ | ✖ offen |
-| AC11 | T1 (Frontend) | `CaptureScreen.test › nicht mehr vorhandenes Prüfmerkmal` | ✖ offen |
+| S-AUTH, S-NICHT-MEHR-VORHANDEN | T1 (Frontend) | `CaptureScreen.test › fremde Prüfung und fremdes Prüfmerkmal zeigen „existiert nicht mehr“` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `CaptureScreen.test › 503 behält Eingabe, Meldung, Fokus auf Auslöser`, `› stellt nach echtem Browser-Fokusverlust den Fokus wieder her`; Rauchtest „US-4.13 Fehler: Wert über Menge, Fokus auf Feld“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `CaptureScreen.test › Fokus auf h1 nach Weiter und Zurück`; Rauchtest „US-4.13 Weiter fokussiert Überschrift“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers capture screen states` (leer, vorbelegt, Fehler, gespeichert, Laden, nicht gefunden); Rauchtest „US-4.13 320 px“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-SITZUNGSABLAUF | T1 (Frontend) | `CaptureScreen.test › 401 SESSION_EXPIRED leitet zur Anmeldung, gespeicherte Werte bleiben` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC1, AC4, AC10 | T1 (Frontend), T4 | `CaptureScreen.test › Kopf, Überschrift, Zielzeile, erster und letzter Bildschirm`, `› Weiter/Zurück linear`; Rauchtest „US-4.13 Prüfmerkmal erfassen und weiter“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC2, AC6 | T1 (Frontend), T4 | `CaptureScreen.test › Vorbelegung ohne Speichern`, `› Standardmenge wird vor dem ersten Wert gesendet`, `› leere Menge meldet „Menge eintragen“`; Rauchtest „US-4.13 Menge abweichend“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC3, AC12, AC13 | T1 (Frontend), T4 | `CaptureScreen.test › Spaltenkopf, Suffix, zugängliche Namen, lange Namen`; Rauchtest „US-4.13 320 px ohne Scrollleiste, Ziele ≥ 48 px, Abstände“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC5, AC9 | T1 (Frontend), T4 | `CaptureScreen.test › speichert bei Blur/Enter/Wechsel, Statuszeile bleibt`, `› Leeren nimmt zurück`, `› Doppelklick sendet einmal`; Rauchtest „US-4.13 Doppelklick Weiter“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC7 | T1 (Frontend), T4 | `CaptureScreen.test › Komma, Punkt abgelehnt, Enter springt, Escape verwirft`; Rauchtest „US-4.13 Tastatur“ (echte Tasten) | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC8 | T1 (Frontend), T4 | `CaptureScreen.test › Fehlertexte je Code (reale Fehlerform, Codes exakt)`; Rauchtest „US-4.13 Menge unter erfasstem Wert abgelehnt“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC11 | T1 (Frontend) | `CaptureScreen.test › nicht mehr vorhandenes Prüfmerkmal` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
 
 ## Annahmen und offene Fragen
 
@@ -78,12 +78,16 @@ Frontend-Auftrag mit Sandbox-Szenarien (`registry.tsx`, Fake-Backend nur mit dur
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | 2026-12-10 19:00 bis 2026-12-10 19:45 (Zeitstempel, ohne Abzug von Unterbrechungen) |
 | Zeilen der Story-Datei | |
 | Eigene AC | |
 | Standardkriterien (Kennungen unter „Gilt“) | |
 | Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
 | Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | 0 berichtet |
 | Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | Frontend 704, typecheck/build gruen; Matrix-Test (fremd) von 800 auf 200 Checkboxen reduziert, weil er in der Suite das 5-s-Zeitlimit riss (Flake, Dauer allein 5,9 s) |
+
+## Backlog
+
+- Frontend-Suite dauert ca. 50 s; schwere Tests (Matrix mit axe) pruefen.

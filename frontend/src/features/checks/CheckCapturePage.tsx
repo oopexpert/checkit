@@ -1,0 +1,253 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useParams } from 'react-router';
+import { ApiError } from '../../api/client';
+import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, type CheckStructure, type CheckStructureItem } from '../../api/checks';
+import { ClientNotFound } from '../../components/ClientNotFound';
+import { ErrorNotice } from '../../components/ErrorNotice';
+import { PageHeading } from '../../components/PageHeading';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { formatQuantity } from '../../lib/quantity';
+import { ForbiddenPage } from '../auth/ForbiddenPage';
+import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
+
+export interface CheckCaptureDeps {
+  client: string;
+  canonicalClient: string;
+  check: string;
+  unit: string;
+  item: string;
+  membership: MemberClientState;
+  load?(client: string, check: string): Promise<CheckStructure>;
+  saveQuantity?(client: string, check: string, unit: string, item: string, quantity: number | null): Promise<unknown>;
+  saveRating?(client: string, check: string, unit: string, item: string, quality: string, value: number | null): Promise<unknown>;
+}
+
+export function CheckCapturePage() {
+  const { routeClient, canonicalClient, membership } = useMemberClient();
+  const { check = '', unit = '', item = '' } = useParams();
+  return <CheckCapture deps={{ client: routeClient, canonicalClient, check, unit, item, membership,
+    load: fetchCheckStructure, saveQuantity: updateCheckQuantity, saveRating: updateCheckRating }} />;
+}
+
+type FieldErrors = Record<string, string>;
+type SaveState = 'saved' | 'saving' | 'failed';
+
+function parseValue(text: string): number | null | 'invalid' | 'negative' | 'too-large' | 'decimals' {
+  if (!text.trim()) return null;
+  if (text.includes('.')) return 'invalid';
+  if (text.trim().startsWith('-')) return 'negative';
+  if (/^\d+,\d{7,}$/u.test(text.trim())) return 'decimals';
+  if (!/^\d+(,\d{1,6})?$/u.test(text.trim())) return 'invalid';
+  const value = Number(text.trim().replace(',', '.'));
+  if (value > 1_000_000) return 'too-large';
+  return value;
+}
+
+type ParsedValue = number | null | 'invalid' | 'negative' | 'too-large' | 'decimals';
+
+function isInputIssue(value: ParsedValue): value is 'invalid' | 'negative' | 'too-large' | 'decimals' {
+  return value === 'invalid' || value === 'negative' || value === 'too-large' || value === 'decimals';
+}
+
+export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { client, canonicalClient, check, unit: routeUnit, item: routeItem, membership } = deps;
+  const clientName = canonicalClient || client;
+  const [detail, setDetail] = useState<CheckStructure>();
+  const [failedLoad, setFailedLoad] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
+  const [quantityText, setQuantityText] = useState('');
+  const [ratingTexts, setRatingTexts] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [saveState, setSaveState] = useState<SaveState>('saved');
+  const [retrySave, setRetrySave] = useState<(() => Promise<unknown>) | undefined>();
+  const [quantityDirty, setQuantityDirty] = useState(false);
+  const busy = useRef(false);
+  const quantitySaved = useRef(false);
+  const quantityRef = useRef<HTMLInputElement>(null);
+  const ratingRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const load = useRef(deps.load ?? fetchCheckStructure);
+  load.current = deps.load ?? fetchCheckStructure;
+
+  useEffect(() => {
+    if (membership !== 'member') return;
+    let active = true;
+    setDetail(undefined); setFailedLoad(false); setNotFound(false);
+    void load.current(clientName, check).then((result) => { if (active) setDetail(result); }).catch((error: unknown) => {
+      if (!active) return;
+      if (error instanceof ApiError && error.status === 404 && ['CHECK_NOT_FOUND', 'CHECK_ITEM_NOT_FOUND'].includes(error.code)) setNotFound(true);
+      else if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setFailedLoad(true);
+      else setFailedLoad(true);
+    });
+    return () => { active = false; };
+  }, [check, clientName, loadKey, membership]);
+
+  const items = useMemo(() => detail?.units.flatMap((entry) => entry.items.map((candidate) => ({ unit: entry, item: candidate }))) ?? [], [detail]);
+  const position = items.findIndex(({ unit: entry, item: candidate }) => entry.name === routeUnit && candidate.checkElementType === routeItem);
+  const current = position >= 0 ? items[position] : undefined;
+  const previous = position > 0 ? items[position - 1] : undefined;
+  const next = position >= 0 && position < items.length - 1 ? items[position + 1] : undefined;
+  const readOnly = detail?.state === 'COMPLETED';
+  const basePath = `/my-clients/${encodeURIComponent(clientName)}/checks`;
+  const overviewPath = `${basePath}/${encodeURIComponent(check)}`;
+
+  useEffect(() => {
+    if (!current) return;
+    setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity));
+    quantitySaved.current = current.item.quantity !== null;
+    setRatingTexts(Object.fromEntries(current.item.ratings.map((rating) => [rating.qualityElementType, rating.value === null ? '' : formatQuantity(rating.value)])));
+    setErrors({}); setQuantityDirty(false); setSaveState('saved'); setRetrySave(undefined);
+  }, [current?.unit.name, current?.item.checkElementType, current?.item.quantity, current?.item.ratings]);
+
+  useDocumentTitle('checks.capture.documentTitle', { item: current?.item.checkElementType ?? '', unit: current?.unit.name ?? '', client: clientName });
+
+  const itemPath = (target: { unit: string; item: string }) => `${basePath}/${encodeURIComponent(check)}/units/${encodeURIComponent(target.unit)}/items/${encodeURIComponent(target.item)}`;
+  const save = async (action: () => Promise<unknown>, errorField = 'quantity'): Promise<boolean> => {
+    if (busy.current) return false;
+    busy.current = true; setSaveState('saving'); setRetrySave(undefined);
+    try { await action(); setSaveState('saved'); setErrors({}); return true; }
+    catch (error) {
+      if (error instanceof ApiError && error.status === 422) {
+        const code = error.fieldErrors[0]?.code ?? error.code;
+        const field = code === 'QUANTITY_BELOW_VALUES' || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
+        const message = validationMessage(code, current?.item, quantityText, t);
+        setErrors((previousErrors) => ({ ...previousErrors, [field]: message }));
+        window.requestAnimationFrame(() => (field === 'quantity' ? quantityRef.current : ratingRefs.current[errorField])?.focus());
+      } else {
+        setSaveState('failed');
+        setRetrySave(() => action);
+      }
+      return false;
+    } finally { busy.current = false; }
+  };
+
+  const quantityValue = parseValue(quantityText);
+  const commitQuantity = async () => {
+    if (!current || readOnly || !quantityDirty) return true;
+    if (isInputIssue(quantityValue)) {
+      setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t) }));
+      quantityRef.current?.focus(); return false;
+    }
+    if (quantityValue === current.item.quantity) { setQuantityDirty(false); return true; }
+    const saved = await save(() => (deps.saveQuantity ?? updateCheckQuantity)(clientName, check, current.unit.name, current.item.checkElementType, quantityValue));
+    if (saved) { setQuantityDirty(false); quantitySaved.current = quantityValue !== null; }
+    return saved;
+  };
+
+  const commitRating = async (quality: string) => {
+    if (!current || readOnly) return true;
+    const parsed = parseValue(ratingTexts[quality] ?? '');
+    if (isInputIssue(parsed)) {
+      setErrors((previousErrors) => ({ ...previousErrors, [quality]: validationMessage(parsed, current.item, ratingTexts[quality] ?? '', t) }));
+      ratingRefs.current[quality]?.focus(); return false;
+    }
+    const existing = current.item.ratings.find((rating) => rating.qualityElementType === quality)?.value ?? null;
+    if (parsed === existing && !quantityDirty) return true;
+    if (quantityValue === null && parsed !== null && current.item.quantity === null && current.item.defaultQuantity === null) {
+      setErrors((previousErrors) => ({ ...previousErrors, quantity: t('checks.capture.quantityRequired') }));
+      quantityRef.current?.focus(); return false;
+    }
+    const action = async () => {
+      if (!quantitySaved.current) {
+        const quantityToSave = quantityValue === 'invalid' || quantityValue === 'negative' || quantityValue === 'too-large' || quantityValue === 'decimals'
+          ? null : quantityValue ?? current.item.defaultQuantity;
+        if (quantityToSave === null) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_REQUIRED' }]);
+        await (deps.saveQuantity ?? updateCheckQuantity)(clientName, check, current.unit.name, current.item.checkElementType, quantityToSave);
+        setQuantityDirty(false); quantitySaved.current = true;
+      }
+      await (deps.saveRating ?? updateCheckRating)(clientName, check, current.unit.name, current.item.checkElementType, quality, parsed);
+    };
+    return save(action, quality);
+  };
+
+  const goTo = async (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
+    if (!readOnly) {
+      if (!await commitQuantity()) return;
+      for (const rating of current?.item.ratings ?? []) if (!await commitRating(rating.qualityElementType)) return;
+    }
+    if (target) navigate(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
+    else navigate(overviewPath);
+  };
+
+  const navigateTo = (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
+    navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : overviewPath);
+  };
+
+  const onEnter = async (event: KeyboardEvent<HTMLInputElement>, nextField?: HTMLInputElement | null, quality?: string) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const ok = quality ? await commitRating(quality) : await commitQuantity();
+    if (!ok) return;
+    if (nextField) { nextField.focus(); nextField.scrollIntoView?.({ block: 'center' }); }
+    else if (quality) navigateTo(next);
+    else { const first = current?.item.ratings[0]?.qualityElementType; if (first) { ratingRefs.current[first]?.focus(); ratingRefs.current[first]?.scrollIntoView?.({ block: 'center' }); } }
+  };
+
+  if (membership === 'forbidden') return <ForbiddenPage />;
+  if (membership === 'not-found') return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
+  if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
+  if (membership !== 'member') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
+  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t('checks.capture.itemNotFound')}</p><Link to={overviewPath}>{t('checks.capture.overview')}</Link></section>;
+
+  return <section className="page check-capture">
+    <Link to={overviewPath}>{t('checks.capture.overview')}</Link>
+    <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
+    <div className="check-capture__body">
+      {!detail && !failedLoad && <p role="status">{t('checks.capture.loading')}</p>}
+      {failedLoad && <div role="alert"><ErrorNotice code="GENERIC"/><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('checks.capture.retry')}</button></div>}
+      {detail && !current && !notFound && <p role="alert">{t('checks.capture.itemNotFound')}</p>}
+      {detail && current && <>
+        {readOnly && <p className="check-capture__readonly">{t('checks.capture.completed')}</p>}
+        <p className="check-capture__context">{t('checks.capture.context', { category: current.unit.category, unit: detail.units.findIndex((entry) => entry.name === current.unit.name) + 1, unitCount: detail.units.length, item: current.unit.items.findIndex((entry) => entry.checkElementType === current.item.checkElementType) + 1, itemCount: current.unit.items.length })}</p>
+        <div className="check-capture__quantity">
+          <label htmlFor="capture-quantity">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
+          <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={current.item.defaultQuantity === null ? t('checks.capture.quantityPlaceholder') : undefined} value={quantityText} readOnly={readOnly}
+            aria-invalid={Boolean(errors.quantity)} aria-describedby={`capture-quantity-hint${errors.quantity ? ' capture-quantity-error' : ''}`}
+            onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => { setQuantityText(event.target.value); setQuantityDirty(true); setErrors((prev) => ({ ...prev, quantity: '' })); }}
+            onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
+          <p id="capture-quantity-hint" className="check-capture__hint">{current.item.defaultQuantity === null ? t('checks.capture.noDefault') : t('checks.capture.defaultHint', { value: formatQuantity(current.item.defaultQuantity), current: quantityText })}</p>
+          <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
+        </div>
+        <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.fulfilled')}</p>
+          {current.item.ratings.map((rating, index) => <div className="check-capture__rating" key={rating.qualityElementType}>
+            <label htmlFor={`capture-rating-${index}`}>{rating.qualityElementType}</label>
+            <input ref={(element) => { ratingRefs.current[rating.qualityElementType] = element; }} id={`capture-rating-${index}`} type="text" inputMode="decimal" enterKeyHint={index === current.item.ratings.length - 1 ? 'done' : 'next'} autoComplete="off"
+              value={ratingTexts[rating.qualityElementType] ?? ''} readOnly={readOnly} aria-label={t('checks.capture.ratingLabel', { quality: rating.qualityElementType, quantity: quantityText || '0' })}
+              aria-invalid={Boolean(errors[rating.qualityElementType])} aria-describedby={`capture-rating-hint-${index}${errors[rating.qualityElementType] ? ` capture-rating-error-${index}` : ''}`}
+              onChange={(event) => { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: event.target.value })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); }}
+              onFocus={(event) => { event.currentTarget.scrollIntoView?.({ block: 'center' }); }} onBlur={() => { void commitRating(rating.qualityElementType); }}
+              onKeyDown={(event) => { const nextQuality = current.item.ratings[index + 1]?.qualityElementType; void onEnter(event, nextQuality ? ratingRefs.current[nextQuality] : null, rating.qualityElementType); if (event.key === 'Escape') { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: rating.value === null ? '' : formatQuantity(rating.value) })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); } }} />
+            <span>{t('checks.capture.ofQuantity', { quantity: quantityText || '0' })}</span>
+            <p id={`capture-rating-hint-${index}`} className="check-capture__hint">{t('checks.capture.ratingProgress', { value: ratingTexts[rating.qualityElementType] || '0', quantity: quantityText || '0' })}</p>
+            <p id={`capture-rating-error-${index}`} className="check-capture__error" aria-live="polite">{errors[rating.qualityElementType]}</p>
+          </div>)}
+        </div>
+        <p className="check-capture__save-error" role="alert">{saveState === 'failed' ? <>{t('checks.capture.saveFailed')} <button className="button button--secondary" type="button" onClick={() => { if (retrySave) void save(retrySave); }}>{t('checks.capture.retrySave')}</button></> : ''}</p>
+        <p className="check-capture__status" role="status">{saveState === 'saved' ? t('checks.capture.status.saved') : saveState === 'saving' ? t('checks.capture.status.saving') : t('checks.capture.status.failed')}</p>
+        <div className="check-capture__actions">
+          <p>{next ? t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType }) : t('checks.capture.lastTarget')}</p>
+          <button className="button" type="button" onClick={() => void goTo(next)}>{next ? t('checks.capture.next') : t('checks.capture.toOverview')}</button>
+          <div className="check-capture__back">{previous && <button className="button button--secondary" type="button" onClick={() => void goTo(previous)}>{t('checks.capture.previous')}</button>}</div>
+        </div>
+      </>}
+    </div>
+  </section>;
+}
+
+function validationMessage(code: string, item: CheckStructureItem | undefined, quantityText: string, t: TFunction): string {
+  if (code === 'VALUE_ABOVE_QUANTITY') return t('checks.capture.errors.VALUE_ABOVE_QUANTITY', { quantity: quantityText || item?.quantity || item?.defaultQuantity || 0 });
+  if (code === 'QUANTITY_BELOW_VALUES') return t('checks.capture.errors.QUANTITY_BELOW_VALUES', { value: Math.max(...(item?.ratings.map((rating) => rating.value ?? 0) ?? [0])), quality: item?.ratings.find((rating) => rating.value !== null)?.qualityElementType ?? '' });
+  if (code === 'QUANTITY_NEGATIVE' || code === 'VALUE_NEGATIVE') return t('checks.capture.errors.NEGATIVE');
+  if (code === 'TOO_MANY_DECIMALS') return t('checks.capture.errors.TOO_MANY_DECIMALS');
+  if (code === 'QUANTITY_TOO_LARGE') return t('checks.capture.errors.QUANTITY_TOO_LARGE');
+  if (code === 'VALUE_NOT_A_NUMBER') return t('checks.capture.errors.VALUE_NOT_A_NUMBER');
+  if (code === 'QUANTITY_REQUIRED') return t('checks.capture.quantityRequired');
+  if (code === 'invalid' || code === 'decimals') return t('checks.capture.errors.format');
+  if (code === 'negative') return t('checks.capture.errors.NEGATIVE');
+  if (code === 'too-large') return t('checks.capture.errors.QUANTITY_TOO_LARGE');
+  return t('checks.capture.errors.generic');
+}

@@ -48,3 +48,24 @@ export function fetchChecks(client: string): Promise<{ checks: CheckRecord[] }> 
 export function fetchCheckStructure(client: string, check: string): Promise<CheckStructure> {
   return getJson(clientPath(client, 'checks', check));
 }
+
+export interface CheckItemUpdate {
+  checkElementType: string;
+  unit: string;
+  defaultQuantity: number | null;
+  quantity: number | null;
+  reason: string | null;
+  ratings: CheckStructureRating[];
+}
+
+function itemPath(client: string, check: string, unit: string, item: string): string {
+  return clientPath(client, 'checks', check, 'units', unit, 'items', item);
+}
+
+export function updateCheckQuantity(client: string, check: string, unit: string, item: string, quantity: number | null): Promise<{ item: CheckItemUpdate }> {
+  return putJson(`${itemPath(client, check, unit, item)}/quantity`, { quantity });
+}
+
+export function updateCheckRating(client: string, check: string, unit: string, item: string, quality: string, value: number | null): Promise<{ item: CheckItemUpdate }> {
+  return putJson(`${itemPath(client, check, unit, item)}/ratings/${encodeURIComponent(quality)}`, { value });
+}

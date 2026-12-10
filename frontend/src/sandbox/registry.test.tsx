@@ -32,7 +32,8 @@ describe('Sandbox registry', () => {
               : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
             : entry.id !== 'quality-element-type-rename' && scenario.id === 'forbidden'
           ? 'Keine Berechtigung'
-              : entry.id === 'check-overview' && ['check-not-found', 'server-error', 'slow'].includes(scenario.id) ? 'Prüfung'
+               : entry.id === 'check-capture' ? (['server-error', 'pending'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : 'WC 2: Mülleimer')
+               : entry.id === 'check-overview' && ['check-not-found', 'server-error', 'slow'].includes(scenario.id) ? 'Prüfung'
               : entry.id === 'check-overview' && scenario.id === 'client-not-found' ? 'Dieser Mandant existiert nicht mehr.'
               : entry.id === 'check-overview' && scenario.id === 'forbidden' ? 'Keine Berechtigung'
               : entry.id === 'check-overview' ? 'Standard – Version 3'
@@ -87,6 +88,24 @@ describe('Sandbox registry', () => {
     }
     const checks = registry.find(({ id }) => id === 'checks');
     expect(checks!.scenarios.map(({ id }) => id)).toEqual(['member', 'multiple', 'manager', 'load-error', 'forbidden', 'not-found']);
+  }, 20000);
+
+  it('covers capture screen states with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'check-capture')!;
+    for (const id of ['empty', 'standard', 'partial', 'above-quantity', 'below-values', 'completed', 'server-error', 'pending']) {
+      const current = entry.scenarios.find((scenario) => scenario.id === id)!;
+      const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
+      current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const control = { backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/units/WC%202/items/M%C3%BClleimer'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { name: id === 'server-error' || id === 'pending' ? 'Prüfmerkmal erfassen' : 'WC 2: Mülleimer' });
+      if (id !== 'pending') await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
+      expect(await runAxe(view.container), `check-capture/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
   }, 20000);
 
   it('covers overview structure, empty, long names and failure states with axe', async () => {

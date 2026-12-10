@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { createCheck, fetchChecks, fetchCheckStructure } from './checks';
+import { createCheck, fetchChecks, fetchCheckStructure, updateCheckQuantity, updateCheckRating } from './checks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -46,5 +46,22 @@ describe('checks API', () => {
     await expect(fetchCheckStructure('Ähre & Co', 'a1b2')).resolves.toEqual(body);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/a1b2');
     await expect(fetchCheckStructure('Ähre & Co', 'missing')).rejects.toMatchObject({ status: 404, code: 'CHECK_NOT_FOUND' });
+  });
+
+  it('speichert Menge und Bewertung über kodierte Namen und bildet reale Feldfehler unverändert ab', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ item: { quantity: '3' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 422, code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'value', code: 'VALUE_ABOVE_QUANTITY', params: { quantity: 3 } }], requestId: 'req-3' }), { status: 422 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(updateCheckQuantity('Ähre & Co', 'check-1', 'WC 1', 'Mülleimer / Eimer', 3)).resolves.toMatchObject({ item: { quantity: '3' } });
+    await expect(updateCheckRating('Ähre & Co', 'check-1', 'WC 1', 'Mülleimer / Eimer', 'bestückt', 4)).rejects.toMatchObject({
+      status: 422, code: 'VALIDATION_FAILED', fieldErrors: [{ field: 'value', code: 'VALUE_ABOVE_QUANTITY', params: { quantity: 3 } }],
+    } satisfies Partial<ApiError>);
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/check-1/units/WC%201/items/M%C3%BClleimer%20%2F%20Eimer/quantity');
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/check-1/units/WC%201/items/M%C3%BClleimer%20%2F%20Eimer/ratings/best%C3%BCckt');
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ quantity: 3 });
+    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ value: 4 });
   });
 });

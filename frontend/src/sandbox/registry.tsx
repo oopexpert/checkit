@@ -26,6 +26,7 @@ import { FakeProfileBackend } from './fakeProfileBackend';
 import { FakeCheckBackend } from './fakeCheckBackend';
 import { Checks, type ChecksDeps } from '../features/checks/ChecksPage';
 import { CheckOverview, type CheckOverviewDeps } from '../features/checks/CheckOverviewPlaceholder';
+import { CheckCapture, type CheckCaptureDeps } from '../features/checks/CheckCapturePage';
 import { NewCheck, type NewCheckDeps } from '../features/checks/NewCheckPage';
 import { QualityElementTypeRename, type QualityElementTypeRenameDeps } from '../features/profiles/QualityElementTypeRenamePage';
 
@@ -113,6 +114,16 @@ export const checkOverviewScenarios = [
   scenario('forbidden', 'Keine Berechtigung'),
   scenario('client-not-found', 'Mandant nicht gefunden'),
   scenario('slow', 'Laden', ({ checkBackend }) => { if (checkBackend) checkBackend.delayMs = 1200; checkBackend?.replaceStructure('demo-check', overviewBase); }),
+];
+export const checkCaptureScenarios = [
+  scenario('empty', 'Leer', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], defaultQuantity: null }] }] })),
+  scenario('standard', 'Standardmenge', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
+  scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [{ qualityElementType: 'bestückt', value: 1, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }] })),
+  scenario('above-quantity', 'Wert über Menge', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
+  scenario('below-values', 'Menge unter Bewertung', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [{ qualityElementType: 'bestückt', value: 3, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }] })),
+  scenario('completed', 'Abgeschlossen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED' })),
+  scenario('server-error', '503', ({ checkBackend }) => checkBackend?.failCheckWith(503, 'SERVICE_UNAVAILABLE')),
+  scenario('pending', 'Wartezustand', ({ checkBackend }) => { if (checkBackend) { checkBackend.delayMs = 1200; checkBackend.replaceStructure('demo-check', overviewBase); } }),
 ];
 export const newCheckScenarios = [
   scenario('two', 'Zwei freigegebene Prüfprofile', ({ checkBackend }) => checkBackend?.replace([
@@ -599,6 +610,14 @@ export const registry: SandboxEntry[] = [
     const deps: CheckOverviewDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', membership,
       role: s.id === 'manager' ? 'MANAGER' : 'INSPECTOR', load: (client, check) => backend.getStructure(client, check) };
     return <CheckOverview deps={deps} />;
+  } },
+  { id: 'check-capture', title: 'Erfassung', scenarios: checkCaptureScenarios, render: (s, control) => {
+    const backend = control.checkBackend ?? fallbackCheckBackend;
+    const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'client-not-found' ? 'not-found' : 'member';
+    const deps: CheckCaptureDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', unit: 'WC 2', item: 'Mülleimer', membership,
+      load: (client, check) => backend.getStructure(client, check), saveQuantity: (client, check, unit, item, quantity) => backend.saveQuantity(client, check, unit, item, quantity),
+      saveRating: (client, check, unit, item, quality, value) => backend.saveRating(client, check, unit, item, quality, value) };
+    return <CheckCapture deps={deps} />;
   } },
   { id: 'new-check', title: 'Neue Prüfung', scenarios: newCheckScenarios, render: (s, control) => {
     const backend = control.checkBackend ?? fallbackCheckBackend;

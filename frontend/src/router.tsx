@@ -38,6 +38,7 @@ import { QualityElementTypeRenamePage } from './features/profiles/QualityElement
 import { ChecksPage } from './features/checks/ChecksPage';
 import { NewCheckPage } from './features/checks/NewCheckPage';
 import { CheckOverviewPlaceholder } from './features/checks/CheckOverviewPlaceholder';
+import { CheckCapturePage } from './features/checks/CheckCapturePage';
 
 function AuthenticatedLayout() {
   return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
@@ -111,6 +112,7 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
         { path: 'my-clients/:client/checks', element: <ChecksPage /> },
         { path: 'my-clients/:client/checks/new', element: <NewCheckPage /> },
         { path: 'my-clients/:client/checks/:check', element: <CheckOverviewPlaceholder /> },
+        { path: 'my-clients/:client/checks/:check/units/:unit/items/:item', element: <CheckCapturePage /> },
       ],
     },
   ];

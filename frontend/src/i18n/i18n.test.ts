@@ -189,4 +189,13 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.overview.ratingCount_other).toBe('{{count}} Bewertungen');
     expect(de.checks.overview.progress).toBe('{{rated}} von {{total}} bewertet');
   });
+
+  it('enthält die Texte zur Erfassung und die exakten Feldfehlercodes', () => {
+    expect(de.checks.capture.overview).toBe('Übersicht');
+    expect(de.checks.capture.quantityPlaceholder).toBe('Zählen und eintragen');
+    expect(de.checks.capture.status.saved).toBe('Gespeichert');
+    expect(de.checks.capture.status.saving).toBe('Wird gespeichert …');
+    expect(de.checks.capture.errors.VALUE_ABOVE_QUANTITY).toContain('Höchstens {{quantity}} möglich');
+    expect(de.checks.capture.errors.QUANTITY_BELOW_VALUES).toContain('Zuerst die erfüllte Anzahl korrigieren.');
+  });
 });

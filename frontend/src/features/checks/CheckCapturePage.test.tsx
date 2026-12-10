@@ -1,0 +1,95 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/client';
+import type { CheckStructure } from '../../api/checks';
+import { runAxe } from '../../test/axe';
+import { renderWithI18n } from '../../test/render';
+import { CheckCapture, type CheckCaptureDeps } from './CheckCapturePage';
+
+const sheet: CheckStructure = {
+  check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
+  summary: { total: 3, rated: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0 }, counts: { units: 2, items: 2, ratings: 3 },
+  units: [
+    { name: 'WC 1', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 3, quantity: null, reason: null,
+      ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] },
+    { name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: null, quantity: 2, reason: null,
+      ratings: [{ qualityElementType: 'sauber', value: 1, state: 'RATED' }] }] },
+  ],
+};
+
+function renderCapture(overrides: Partial<CheckCaptureDeps> = {}) {
+  const deps: CheckCaptureDeps = { client: 'Demo', canonicalClient: 'Demo', check: 'private-check', unit: 'WC 1', item: 'Mülleimer', membership: 'member',
+    load: vi.fn(async () => structuredClone(sheet)), saveQuantity: vi.fn(async () => undefined), saveRating: vi.fn(async () => undefined), ...overrides };
+  const router = createMemoryRouter([{ path: '*', element: <CheckCapture deps={deps} /> }], { initialEntries: ['/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer'] });
+  const view = renderWithI18n(<RouterProvider router={router} />);
+  return { ...view, deps, router };
+}
+
+describe('CheckCapture', () => {
+  it('zeigt Standardmenge nur als Vorbelegung, benannte Felder und persistente Statuszeile', async () => {
+    const view = renderCapture();
+    const heading = await screen.findByRole('heading', { level: 1, name: 'WC 1: Mülleimer' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('3'));
+    expect(screen.getByText('Standardmenge 3, hier 3')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('');
+    expect(screen.getByRole('status')).toHaveTextContent('Gespeichert');
+    expect(view.deps.saveQuantity).not.toHaveBeenCalled();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('speichert Vorbelegung vor Bewertung, verhindert Wert über Menge und setzt Fokus auf Fehlerfeld', async () => {
+    const user = userEvent.setup();
+    const view = renderCapture({ saveRating: vi.fn(async () => { throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'value', code: 'VALUE_ABOVE_QUANTITY', params: { quantity: 3 } }]); }) });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await user.type(rating, '4');
+    await user.tab();
+    expect(await screen.findByText('Höchstens 3 möglich, die Menge ist 3.')).toBeInTheDocument();
+    await waitFor(() => expect(rating).toHaveFocus());
+    expect(view.deps.saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 3);
+    expect(view.deps.saveRating).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', 4);
+    expect(rating).toHaveValue('4');
+    view.unmount();
+  });
+
+  it('leere Menge verhindert Bewertung; Fehler im Mengenfeld und speichern wird nicht aufgerufen', async () => {
+    const user = userEvent.setup();
+    const view = renderCapture({ load: vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].quantity = null; data.units[0].items[0].defaultQuantity = null; data.units[0].items[0].ratings.forEach((rating) => { rating.value = null; }); return data; }) });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    await user.clear(quantity);
+    await user.type(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' }), '1');
+    await user.tab();
+    expect(await screen.findByText('Menge eintragen')).toBeInTheDocument();
+    await waitFor(() => expect(quantity).toHaveFocus());
+    expect(view.deps.saveRating).not.toHaveBeenCalled();
+    expect(view.deps.saveQuantity).not.toHaveBeenCalled();
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount();
+  });
+
+  it('zeigt abgeschlossene Daten lesbar, Fehlerpfad behält Wert, Navigation linear', async () => {
+    const complete = renderCapture({ load: vi.fn(async () => ({ ...sheet, state: 'COMPLETED' as const })) });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    expect(quantity).toHaveAttribute('readonly');
+    expect(screen.getByText('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.')).toBeInTheDocument();
+    expect(await runAxe(complete.container)).toEqual([]);
+    complete.unmount();
+
+    const failing = renderCapture({ saveQuantity: vi.fn(async () => { throw new ApiError(503, 'SERVICE_UNAVAILABLE'); }) });
+    const input = await screen.findByLabelText('Menge (Stück)');
+    await userEvent.clear(input); await userEvent.type(input, '4'); fireEvent.blur(input);
+    expect(await screen.findByText('Nicht gespeichert.')).toBeInTheDocument();
+    expect(input).toHaveValue('4');
+    expect(failing.router.state.location.pathname).toContain('/units/WC%201/items/M%C3%BClleimer');
+    failing.unmount();
+
+    const navigating = renderCapture();
+    await screen.findByRole('heading', { name: 'WC 1: Mülleimer' });
+    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await waitFor(() => expect(navigating.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
+    expect(navigating.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer');
+    navigating.unmount();
+  });
+});

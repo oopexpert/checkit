@@ -120,12 +120,13 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
               <p className="check-overview__unit-count">{t('checks.overview.unitRatings', { count: unit.items.reduce((total, item) => total + item.ratings.length, 0) })}</p>
               <ul className="check-overview__items">
                 {unit.items.map((item) => <li className="check-overview__item" key={item.checkElementType}>
-                  <p className="check-overview__item-name">{item.checkElementType}</p>
+                  <Link className="check-overview__item-name" to={`${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit.name)}/items/${encodeURIComponent(item.checkElementType)}`}>{item.checkElementType}</Link>
                   {item.unit && <p className="check-overview__item-unit">{t('checks.overview.unit', { unit: item.unit })}</p>}
                   {item.defaultQuantity !== null && <p className="check-overview__default">{t('checks.overview.defaultQuantity', { value: item.defaultQuantity })}</p>}
                   <ul className="check-overview__ratings">
-                    {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}</li>)}
+                    {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.value === null ? t('checks.capture.notRated') : t('checks.capture.valueOf', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 })}</li>)}
                   </ul>
+                  {item.quantity !== null && <p className="check-overview__item-unit">{t('checks.capture.quantitySummary', { value: item.quantity, unit: item.unit })}</p>}
                 </li>)}
               </ul>
             </li>)}

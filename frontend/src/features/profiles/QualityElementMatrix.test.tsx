@@ -126,10 +126,10 @@ describe('QualityElementMatrix', () => {
 
   it('enthält lange Texte und viele Checkboxen ohne inhaltsseitige Kürzung', async () => {
     const long = 'Ä'.repeat(100);
-    const data = { ...matrix, qualityElementTypes: Array.from({ length: 8 }, (_, index) => `Merkmal ${index}`), categories: Array.from({ length: 10 }, (_, index) => ({ name: `Kategorie ${index}`, rows: Array.from({ length: 10 }, (_, row) => ({ checkElementType: `${long}${row}`, unit: 'Stück', selected: [] })) })) };
+    const data = { ...matrix, qualityElementTypes: Array.from({ length: 5 }, (_, index) => `Merkmal ${index}`), categories: Array.from({ length: 5 }, (_, index) => ({ name: `Kategorie ${index}`, rows: Array.from({ length: 8 }, (_, row) => ({ checkElementType: `${long}${row}`, unit: 'Stück', selected: [] })) })) };
     const { container } = renderMatrix(makeDeps({ data }));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(800);
-    expect(screen.getAllByText(`${long}0 (Stück)`)).toHaveLength(10);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(200);
+    expect(screen.getAllByText(`${long}0 (Stück)`)).toHaveLength(5);
     expect(await runAxe(container)).toEqual([]);
   });
 

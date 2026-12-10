@@ -110,7 +110,7 @@ describe('CheckOverview', () => {
       summary: { total: 200, rated: 0, missing: 200, reasonedItems: 0, zeroQuantityItems: 0 } }));
     expect(await screen.findByText(/200 Prüfobjekte/)).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(200);
-    expect(screen.getAllByText('sichtbar sauber')).toHaveLength(200);
+    expect(screen.getAllByText(/sichtbar sauber: nicht bewertet/u)).toHaveLength(200);
     expect(screen.getByRole('heading', { level: 2, name: 'Prüfobjekt 001' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Prüfobjekt 200' })).toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
