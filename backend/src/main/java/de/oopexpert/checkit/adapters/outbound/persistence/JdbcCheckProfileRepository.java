@@ -106,6 +106,15 @@ public class JdbcCheckProfileRepository extends CheckProfileRepositoryPort {
         try {
             Transactions.run(dataSource, connection -> {
                 lockProfile(connection, clientId, profileId);
+                JdbcProfileReleaseRepository.deleteQualityElements(connection, clientId, profileId);
+                JdbcProfileReleaseRepository.deleteQualityElementTypes(connection, clientId, profileId);
+                JdbcProfileReleaseRepository.deleteProfileReleases(connection, clientId, profileId);
+                JdbcProfileReleaseRepository.deleteUnusedCheckElements(connection, clientId);
+                JdbcProfileReleaseRepository.deleteUnusedUnits(connection, clientId);
+                JdbcProfileReleaseRepository.deleteUnusedAssignments(connection, clientId);
+                JdbcProfileReleaseRepository.deleteUnusedCategories(connection, clientId);
+                JdbcProfileReleaseRepository.deleteUnusedCheckElementTypes(connection, clientId);
+                JdbcProfileReleaseRepository.deleteUnusedSchemaReleases(connection, clientId);
                 deleteQualityElements(connection, clientId, profileId);
                 deleteQualityElementTypes(connection, clientId, profileId);
                 deleteProfile(connection, clientId, profileId);

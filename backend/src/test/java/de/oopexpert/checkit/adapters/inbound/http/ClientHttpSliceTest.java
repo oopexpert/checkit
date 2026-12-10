@@ -286,6 +286,28 @@ class ClientHttpSliceTest {
         assertEquals(204, administrator.delete(ClientController.PATH + "/Last%20Profile").statusCode());
     }
 
+    @Test
+    void administratorDeletesClientWithRemainingReleases() throws Exception {
+        SliceHttpClient administrator = administrator();
+        var saved = repository.create("Released Client", ClientName.lookupKey("Released Client"), "security_admin");
+        application.profileReleaseRepository().setCurrent(saved.id(), 700, 701,
+                new de.oopexpert.checkit.domain.ProfileRelease(2,
+                        java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+        repository.setContent(saved.id(), new ClientContentCounts(1, 0, 0, 0));
+        var blocked = administrator.delete(ClientController.PATH + "/Released%20Client");
+        assertEquals(409, blocked.statusCode(), blocked.body());
+        var conflict = new com.fasterxml.jackson.databind.ObjectMapper().readTree(blocked.body());
+        assertEquals("CLIENT_NOT_EMPTY", conflict.path("code").asText());
+        assertEquals(java.util.Set.of("categories", "checkElementTypes", "unitsUnderTest", "profiles"),
+                fieldNames(conflict.path("counts")));
+        assertEquals(0, conflict.path("counts").path("profiles").asInt());
+        repository.setContent(saved.id(), new ClientContentCounts(0, 0, 0, 0));
+
+        assertEquals(204, administrator.delete(ClientController.PATH + "/Released%20Client").statusCode());
+        assertTrue(repository.findById(saved.id()).isEmpty());
+        assertTrue(application.profileReleaseRepository().findCurrentNumbers(saved.id()).isEmpty());
+    }
+
     private static java.util.Set<String> fieldNames(com.fasterxml.jackson.databind.JsonNode node) {
         java.util.Set<String> fields = new java.util.HashSet<>();
         node.fieldNames().forEachRemaining(fields::add);

@@ -1,6 +1,6 @@
 # US-4.3: Mandant (Administrator) und Prüfprofil löschen, auch mit Versionen
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 1 Versionierung
 - **Priorität:** Must – ohne Aufräumen der Versionen bleiben nach „Prüfprofil löschen“ eingefrorene Reste zurück, und „Mandant löschen“ scheitert wieder ohne verständliche Meldung (E3-Befund B3); V-E4-1.
 - **Abhängigkeiten:** US-4.1 (Versionen und Schema-Stände existieren); Muster US-3.9 (Prüfprofil löschen, `deleteWithQualityData`) und US-2.29 (Mandant löschen, `deleteWithSchema`). Empfehlung: unmittelbar nach US-4.1 oder US-4.2 (siehe Risiko in US-4.1)
@@ -43,18 +43,18 @@ Ebenen nach `AGENTS.md`. **T3: höchstens drei neue Methoden in bereits bestehen
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-LOESCHEN-DIALOG | T1 (Frontend), T4 | `ProfileDetailPage.test › Löschdialog nennt Versionen, Einzahl und ohne Version`; `DeleteEntityAction.test` (bestehend); Rauchtest „US-4.3 Prüfprofil mit Versionen löschen“ (Abbrechen und Escape) | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers profile deletion dialog with versions with axe`; Rauchtest „US-4.3 Dialog bei 320 px“ | ✖ offen |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER, S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `ProfileDetailPage.test` (bestehende Tests aus US-3.9 bleiben grün: genau ein `DELETE`, 503 hält Dialog offen, Navigation ersetzend, Fokus auf `h1`); Rauchtest „US-4.3 Prüfprofil mit Versionen löschen“ | ✖ offen |
-| S-NICHT-MEHR-VORHANDEN | T2 | `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf` und `ClientHttpSliceTest` (bestehend, 404 bleibt) | ✖ offen |
-| S-AUTH, S-CSRF | T2 | bestehende Zeilen `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf`, `ClientHttpSliceTest.deleteRequiresAdministratorBeforeAnyEffects` (Fake mit Versionen: bei Verweigerung bleibt alles); `RouteInventoryTest` unverändert | ✖ offen |
+| S-LOESCHEN-DIALOG | T1 (Frontend), T4 | `ProfileDetailPage.test › Löschdialog nennt Versionen, Einzahl und ohne Version`; `DeleteEntityAction.test` (bestehend); Rauchtest „US-4.3 Prüfprofil mit Versionen löschen“ (Abbrechen und Escape) | ✔ grün |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers profile deletion dialog with versions with axe`; Rauchtest „US-4.3 Dialog bei 320 px“ | ✔ grün |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER, S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `ProfileDetailPage.test` (bestehende Tests aus US-3.9 bleiben grün: genau ein `DELETE`, 503 hält Dialog offen, Navigation ersetzend, Fokus auf `h1`); Rauchtest „US-4.3 Prüfprofil mit Versionen löschen“ | ✔ grün |
+| S-NICHT-MEHR-VORHANDEN | T2 | `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf` und `ClientHttpSliceTest` (bestehend, 404 bleibt) | ✔ grün |
+| S-AUTH, S-CSRF | T2 | bestehende Zeilen `CheckProfileHttpSliceTest.deleteRequiresManagerBeforeAnyEffectsAndCsrf`, `ClientHttpSliceTest.deleteRequiresAdministratorBeforeAnyEffects` (Fake mit Versionen: bei Verweigerung bleibt alles); `RouteInventoryTest` unverändert | ✔ grün |
 | S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
-| AC1 | T1 (Frontend) | `ProfileDetailPage.test › Löschdialog nennt Versionen, Einzahl und ohne Version` | ✖ offen |
-| AC2 | T1, T2, T4 | `CheckProfileServiceTest.deletionAlsoRemovesVersionsExactlyOnce` (Rekorder: Kaskade einmal, Reihenfolge Versionen vor Prüfprofil); `CheckProfileHttpSliceTest.deleteRemovesVersionsAndNewProfileStartsAtVersionOne` (Fake); Rauchtest „US-4.3 Prüfprofil mit Versionen löschen“ (neues „Standard“ zeigt „Noch nicht freigegeben“) | ✖ offen |
-| AC3, AC4 | T1, T3 | `CheckProfileServiceTest.sharedSchemaReleaseIsKeptForOtherProfile` (Fake); `CheckProfileRepositoryIT.profileDeletionRemovesVersionsAndUnusedSchemaReleases` | ✖ offen |
-| AC5 | T3 | `CheckProfileRepositoryIT.profileDeletionWaitsForConcurrentRelease` | ✖ offen |
-| AC6, AC8 | T1, T2, T3 | `ClientDeletionServiceTest.remainingReleasesDoNotBlockAndAreRemovedWithClient`; `ClientHttpSliceTest.administratorDeletesClientWithRemainingReleases` (204, `CLIENT_NOT_EMPTY` ohne Versionszähler, exakte Schlüssel wie US-2.29); `ClientRepositoryIT.clientDeletionRemovesRemainingReleasesAndRollsBack` | ✖ offen |
-| AC7 | T4 | Rauchtest „US-4.3 Mandant löschen nach Prüfprofil mit Versionen“ (Aufräumen wie US-3.10, danach Mandant löschen), „US-4.3 Mandant löschen blockiert“ (Zähler wie bisher) | ✖ offen |
+| AC1 | T1 (Frontend) | `ProfileDetailPage.test › Löschdialog nennt Versionen, Einzahl und ohne Version` | ✔ grün |
+| AC2 | T1, T2, T4 | `CheckProfileServiceTest.deletionAlsoRemovesVersionsExactlyOnce` (Rekorder: Kaskade einmal, Reihenfolge Versionen vor Prüfprofil); `CheckProfileHttpSliceTest.deleteRemovesVersionsAndNewProfileStartsAtVersionOne` (Fake); Rauchtest „US-4.3 Prüfprofil mit Versionen löschen“ (neues „Standard“ zeigt „Noch nicht freigegeben“) | ✔ grün |
+| AC3, AC4 | T1, T3 | `CheckProfileServiceTest.sharedSchemaReleaseIsKeptForOtherProfile` (Fake); `CheckProfileRepositoryIT.profileDeletionRemovesVersionsAndUnusedSchemaReleases` | ✔ grün |
+| AC5 | T3 | `CheckProfileRepositoryIT.profileDeletionWaitsForConcurrentRelease` | ✔ grün |
+| AC6, AC8 | T1, T2, T3 | `ClientDeletionServiceTest.remainingReleasesDoNotBlockAndAreRemovedWithClient`; `ClientHttpSliceTest.administratorDeletesClientWithRemainingReleases` (204, `CLIENT_NOT_EMPTY` ohne Versionszähler, exakte Schlüssel wie US-2.29); `ClientRepositoryIT.clientDeletionRemovesRemainingReleasesAndRollsBack` | ✔ grün |
+| AC7 | T4 | Rauchtest „US-4.3 Mandant löschen nach Prüfprofil mit Versionen“ (Aufräumen wie US-3.10, danach Mandant löschen), „US-4.3 Mandant löschen blockiert“ (Zähler wie bisher) | ✔ grün |
 
 ## Annahmen und offene Fragen
 
@@ -70,17 +70,17 @@ Ebenen nach `AGENTS.md`. **T3: höchstens drei neue Methoden in bereits bestehen
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-09 22:14 | Aus Story-Schnitt E4 Teil 1 (Entscheidungen des Auftraggebers 2026-12-09) |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | |
+| In Progress (**Beginn**) | 2026-12-10 07:16 | Reihenfolge: vor US-4.2 (Orchestrator, Risiko aus US-4.1) |
+| Done (**Commit**) | 2026-12-10 08:31 | Kein Review (Regel); Volllauf Rauchtest 188/188 |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | ca. 1 h 10 (Beginn 2026-12-10 07:16, Commit 2026-12-10 08:31) |
 | Zeilen der Story-Datei | |
-| Eigene AC | |
+| Eigene AC | 8 |
 | Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| Laufzahlen (Maven, npm, Rauchtest, Gegenproben, Server-Testläufe) | |
+| Agentenübergaben | 3 (Backend, Frontend, Rauchtest) |
+| Im Browser gefundene Mängel | 0 (ein Skriptfehler: Wartebedingung auf Tabelle statt Leerzustand) |
+| Laufzahlen (Maven, npm, Rauchtest, Gegenproben, Server-Testläufe) | ITs 17/17 (3 Klassen), Unit+Server 418, Frontend 656; Server-Laeufe 2; Gegenproben 2: (a) rot an "Versionen des anderen Pruefprofils bleiben vollstaendig lesbar", (b) rot an der Zeile "fremder Mandant loescht keine Versionen" (Orchestrator an Ausgabedatei geprueft; erste Backend-Meldung war unzureichend, Gegenprobe (b) ohne eigene Meldung, ansonsten belegt); Rauchtest Volllauf 188/188 (252 s) |

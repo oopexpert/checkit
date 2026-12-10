@@ -42,6 +42,21 @@ class ClientDeletionServiceTest {
     }
 
     @Test
+    void remainingReleasesDoNotBlockAndAreRemovedWithClient() {
+        Harness harness = new Harness();
+        harness.assignments.managers = List.of("anna");
+        harness.assignments.otherMandateManagers = List.of();
+        harness.assignments.readerUsers.add("anna");
+        harness.repository.releasesRemain = true;
+
+        harness.service.delete("Acme");
+
+        assertFalse(harness.repository.clientPresent);
+        assertFalse(harness.repository.releasesRemain);
+        assertEquals("deleteWithSchema:7", harness.calls.getLast());
+    }
+
+    @Test
     void nonEmptyBecauseOfProfilesIsRejectedBeforeAnyLibraryEffect() {
         Harness harness = new Harness();
         harness.repository.counts = new ClientContentCounts(0, 0, 0, 1);
@@ -179,6 +194,7 @@ class ClientDeletionServiceTest {
         private final class Repository extends ClientRepositoryPort {
             private boolean clientPresent = true;
             private ClientContentCounts counts = new ClientContentCounts(0, 0, 0, 0);
+            private boolean releasesRemain;
 
             @Override public Optional<Client> findByNameKey(String key) {
                 called("find:" + key);
@@ -194,6 +210,7 @@ class ClientDeletionServiceTest {
                 called("deleteWithSchema:" + clientId);
                 if (!counts.isEmpty()) throw new ClientNotEmptyException(counts);
                 clientPresent = false;
+                releasesRemain = false;
             }
         }
 

@@ -148,4 +148,11 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.profiles.releaseVersion).toBe('Version {{number}}');
     expect(de.profiles.notReleased).toBe('Nicht freigegeben');
   });
+
+  it('enthält die verbindlichen Versionstexte beim Löschen eines Prüfprofils', () => {
+    expect(de.profiles.delete.descriptionWithCount).toBe('Das Prüfprofil, {{elements}} und {{types}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.');
+    expect(de.profiles.delete.descriptionWithCountAndVersions).toBe('Das Prüfprofil, {{elements}}, {{types}} und {{versions}} werden endgültig entfernt. Die Kategorien, Prüfmerkmaltypen und Prüfobjekte des Prüfschemas bleiben erhalten. Das lässt sich nicht rückgängig machen.');
+    expect(de.profiles.delete.version_one).toBe('seine Version');
+    expect(de.profiles.delete.version_other).toBe('seine {{count}} Versionen');
+  });
 });

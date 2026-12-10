@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/** Integrationsrisiko: PostgreSQL muss Updates, Audit-Stempel, transaktionalen Rollback und konkurrierende Sperren korrekt abbilden. */
+/** Integrationsrisiko: PostgreSQL muss Updates, Audit-Stempel, Versionskaskaden, transaktionalen Rollback und Sperren korrekt abbilden. */
 @Tag("integration")
 class ClientRepositoryIT {
     @Test void findByIdsReturnsOnlyMatchingClientsAndAcceptsEmptyInput() {
@@ -248,6 +248,59 @@ class ClientRepositoryIT {
             }
         } finally {
             fixture.close();
+        }
+    }
+
+    @Test
+    void clientDeletionRemovesRemainingReleasesAndRollsBack() throws Exception {
+        Fixture fixture = fixture();
+        var client = fixture.repository.create("Release Client", "release-client", "actor");
+        var profile = new JdbcCheckProfileRepository(source(fixture)).create(client.id(),
+                de.oopexpert.checkit.domain.CheckProfileName.from("Released"), "actor");
+        var releaseRepository = new JdbcProfileReleaseRepository(source(fixture));
+        releaseRepository.freeze(client.id(), profile.id(), "actor");
+        long releaseId = queryLong(fixture, "SELECT id FROM profile_release WHERE origin_profile_id=?", profile.id());
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
+                "DELETE FROM check_profile WHERE id=?")) {
+            statement.setLong(1, profile.id());
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        String table = "it_release_client_ref_" + UUID.randomUUID().toString().replace("-", "");
+        try (var connection = fixture.pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE " + table + " (client_id bigint NOT NULL REFERENCES client(id) ON DELETE RESTRICT)");
+        }
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO " + table + "(client_id) VALUES (?)")) {
+            statement.setLong(1, client.id());
+            statement.executeUpdate();
+        }
+        try {
+            ClientNotEmptyException blocked = assertThrows(ClientNotEmptyException.class,
+                    () -> fixture.repository.deleteWithSchema(client.id()));
+            assertTrue(blocked.counts().isEmpty(), "Versionen sind kein Inhalt und kein Blockadegrund");
+            assertTrue(clientExists(fixture, client.id()));
+            assertEquals(1, count(fixture.database, "profile_release"));
+            assertEquals(1, count(fixture.database, "schema_release"));
+        } finally {
+            try (var connection = fixture.pool.getConnection(); var statement = connection.createStatement()) {
+                statement.execute("DROP TABLE IF EXISTS " + table);
+            }
+        }
+
+        fixture.repository.deleteWithSchema(client.id());
+        assertFalse(clientExists(fixture, client.id()));
+        assertEquals(0, count(fixture.database, "profile_release"));
+        assertEquals(0, count(fixture.database, "release_quality_element_type"));
+        assertEquals(0, count(fixture.database, "schema_release"));
+        assertTrue(releaseId > 0);
+        fixture.close();
+    }
+
+    private static long queryLong(Fixture fixture, String sql, long id) throws SQLException {
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, id);
+            try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getLong(1); }
         }
     }
 

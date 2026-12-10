@@ -1,6 +1,8 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,7 +36,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** PostgreSQL belegt Profil-Unique-Race, atomare Kaskade samt Mandantenfilter und FK-Sperre gegen parallele Inserts. */
+/** PostgreSQL belegt Profil-Unique-Race sowie transaktionale Versionskaskaden, Mandantenfilter und Sperren im Löschrennen. */
 @Tag("integration")
 class CheckProfileRepositoryIT {
     private static TestDatabase database;
@@ -42,6 +44,7 @@ class CheckProfileRepositoryIT {
     private static CheckProfileRepositoryPort repository;
     private static QualityElementTypeRepositoryPort qualityElementTypes;
     private static QualityElementRepositoryPort qualityElements;
+    private static JdbcProfileReleaseRepository releases;
 
     @BeforeAll
     static void startDatabase() {
@@ -57,6 +60,7 @@ class CheckProfileRepositoryIT {
         repository = new JdbcCheckProfileRepository(source());
         qualityElementTypes = new JdbcQualityElementTypeRepository(source());
         qualityElements = new JdbcQualityElementRepository(source());
+        releases = new JdbcProfileReleaseRepository(source());
     }
 
     @AfterAll
@@ -333,6 +337,131 @@ class CheckProfileRepositoryIT {
         assertEquals(0, countQualityTypes(profile.id()), "nach der Profil-Löschung darf kein verwaister Typ existieren");
     }
 
+    @Test
+    void profileDeletionRemovesVersionsAndUnusedSchemaReleases() throws Exception {
+        ProfileFixture fixture = profileFixture("profile-delete-releases", true);
+        var foreignProfile = repository.create(fixture.foreignClientId(), CheckProfileName.from("Foreign"), "actor");
+        releases.freeze(fixture.clientId(), fixture.profileId(), "actor");
+        releases.freeze(fixture.clientId(), fixture.otherProfileId(), "actor");
+        releases.freeze(fixture.foreignClientId(), foreignProfile.id(), "actor");
+        long ownSchemaRelease = schemaReleaseId(fixture.profileId());
+        long foreignSchemaRelease = schemaReleaseId(foreignProfile.id());
+        assertEquals(0, deleteReleaseQualityElements(fixture.foreignClientId(), fixture.profileId()));
+        assertEquals(1, count("release_quality_element", "profile_release_id", profileReleaseId(fixture.profileId())),
+                "fremder Mandant: Versionen unverändert");
+        assertEquals(0, deleteReleaseQualityElementTypes(fixture.foreignClientId(), fixture.profileId()));
+        assertEquals(0, deleteProfileReleases(fixture.foreignClientId(), fixture.profileId()));
+        assertEquals(0, deleteUnusedSchemaCopy("release_check_element", fixture.foreignClientId()));
+        assertEquals(0, deleteUnusedSchemaCopy("release_unit_under_test", fixture.foreignClientId()));
+        assertEquals(0, deleteUnusedSchemaCopy("release_categorized_check_element_type", fixture.foreignClientId()));
+        assertEquals(0, deleteUnusedSchemaCopy("release_category", fixture.foreignClientId()));
+        assertEquals(0, deleteUnusedSchemaCopy("release_check_element_type", fixture.foreignClientId()));
+        assertEquals(0, deleteUnusedSchemaReleases(fixture.foreignClientId()));
+        int deletedChecks = assertDoesNotThrow(() -> deleteUnusedSchemaCopy("release_check_element", fixture.clientId()),
+                "Versionen des anderen Prüfprofils bleiben vollständig lesbar");
+        assertEquals(1, count("release_check_element", "schema_release_id", ownSchemaRelease),
+                "Versionen des anderen Prüfprofils bleiben vollständig lesbar");
+        assertEquals(0, deletedChecks, "Versionen des anderen Prüfprofils bleiben vollständig lesbar");
+        assertTrue(profileReleaseExists(fixture.profileId()));
+        assertTrue(profileReleaseExists(foreignProfile.id()), "fremder Mandant: Versionen unverändert");
+        assertEquals(1, releaseCopyCount("release_category", ownSchemaRelease),
+                "Schema-Stand, den das andere Profil verwendet, bleibt vollständig lesbar");
+
+        try (var connection = pool.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                JdbcProfileReleaseRepository.deleteQualityElements(connection, fixture.clientId(), fixture.profileId());
+                JdbcProfileReleaseRepository.deleteQualityElementTypes(connection, fixture.clientId(), fixture.profileId());
+                JdbcProfileReleaseRepository.deleteProfileReleases(connection, fixture.clientId(), fixture.profileId());
+                JdbcProfileReleaseRepository.deleteUnusedCheckElements(connection, fixture.clientId());
+                JdbcProfileReleaseRepository.deleteUnusedUnits(connection, fixture.clientId());
+                JdbcProfileReleaseRepository.deleteUnusedAssignments(connection, fixture.clientId());
+                JdbcProfileReleaseRepository.deleteUnusedCategories(connection, fixture.clientId());
+                JdbcProfileReleaseRepository.deleteUnusedCheckElementTypes(connection, fixture.clientId());
+                JdbcProfileReleaseRepository.deleteUnusedSchemaReleases(connection, fixture.clientId());
+                assertTrue(profileReleaseExists(fixture.otherProfileId()));
+                assertEquals(1, releaseCopyCount("release_unit_under_test", ownSchemaRelease),
+                        "Versionen des anderen Prüfprofils bleiben vollständig lesbar");
+                assertEquals(1, releaseCopyCount("release_category", ownSchemaRelease),
+                        "Versionen des anderen Prüfprofils bleiben vollständig lesbar");
+            } finally {
+                connection.rollback();
+            }
+        }
+
+        long foreignOrphanSchemaRelease = createUnreferencedSchemaRelease(fixture.foreignClientId());
+        createReleaseCategory(foreignOrphanSchemaRelease);
+        assertEquals(0, deleteUnusedCategories(fixture.clientId()), "Löschung betrifft keinen fremden Mandanten");
+        assertTrue(schemaReleaseExists(foreignOrphanSchemaRelease), "fremder Schema-Stand bleibt erhalten");
+        assertEquals(1, releaseCopyCount("release_category", foreignOrphanSchemaRelease));
+        assertEquals(1, deleteUnusedCategories(fixture.foreignClientId()));
+        deleteUnusedCheckElementTypes(fixture.foreignClientId());
+        deleteUnusedSchemaReleases(fixture.foreignClientId());
+        long ownOrphanSchemaRelease = createUnreferencedSchemaRelease(fixture.clientId());
+        assertEquals(0, deleteUnusedSchemaReleases(fixture.foreignClientId()));
+        assertTrue(schemaReleaseExists(ownOrphanSchemaRelease), "Mandantenfilter der Schema-Stand-Löschung");
+
+        String referenceTable = "it_release_ref_" + UUID.randomUUID().toString().replace("-", "");
+        createSchemaReleaseReferenceTable(referenceTable);
+        long orphanSchemaRelease = createUnreferencedSchemaRelease(fixture.clientId());
+        insertSchemaReleaseReference(referenceTable, orphanSchemaRelease);
+        try {
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> repository.deleteWithQualityData(fixture.clientId(), fixture.profileId()));
+            assertEquals("23001", ((SQLException) failure.getCause()).getSQLState());
+            assertTrue(profileExists(fixture.profileId()));
+            assertTrue(profileReleaseExists(fixture.profileId()), "Versionen nach Rollback unverändert");
+            assertTrue(schemaReleaseExists(ownSchemaRelease), "Schema-Stand nach Rollback unverändert");
+        } finally {
+            dropTable(referenceTable);
+        }
+
+        repository.deleteWithQualityData(fixture.clientId(), fixture.profileId());
+        assertFalse(profileReleaseExists(fixture.profileId()));
+        assertTrue(schemaReleaseExists(ownSchemaRelease), "Versionen des anderen Prüfprofils bleiben vollständig lesbar");
+        assertTrue(profileReleaseExists(foreignProfile.id()), "fremder Mandant: Versionen unverändert");
+
+        assertTrue(schemaReleaseExists(ownSchemaRelease), "zweites Profil verwendet denselben Schema-Stand");
+        assertEquals(1, releaseCopyCount("release_category", ownSchemaRelease),
+                "Versionen des anderen Prüfprofils bleiben vollständig lesbar");
+        repository.deleteWithQualityData(fixture.clientId(), fixture.otherProfileId());
+        assertFalse(schemaReleaseExists(ownSchemaRelease));
+        assertTrue(schemaReleaseExists(foreignSchemaRelease), "Schema-Stand eines anderen Mandanten bleibt erhalten");
+        assertEquals(0, releaseCopyCount("release_category", ownSchemaRelease));
+        assertTrue(profileExists(foreignProfile.id()));
+    }
+
+    @Test
+    void profileDeletionWaitsForConcurrentRelease() throws Exception {
+        ProfileFixture fixture = profileFixture("profile-delete-release-race", false);
+        releases.freeze(fixture.clientId(), fixture.profileId(), "actor");
+        long schemaRelease = schemaReleaseId(fixture.profileId());
+        deleteReleaseQualityElements(fixture.clientId(), fixture.profileId());
+        deleteReleaseQualityElementTypes(fixture.clientId(), fixture.profileId());
+        deleteProfileReleases(fixture.clientId(), fixture.profileId());
+        CountDownLatch releaseWritten = new CountDownLatch(1);
+        CountDownLatch commitRelease = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var release = executor.submit(() -> holdReleaseTransaction(fixture, schemaRelease, releaseWritten, commitRelease));
+            assertTrue(releaseWritten.await(5, TimeUnit.SECONDS));
+            CountDownLatch deleteStarted = new CountDownLatch(1);
+            var delete = executor.submit(() -> {
+                deleteStarted.countDown();
+                repository.deleteWithQualityData(fixture.clientId(), fixture.profileId());
+            });
+            assertTrue(deleteStarted.await(5, TimeUnit.SECONDS));
+            awaitProfileReleaseDeleteLockWait();
+            assertFalse(delete.isDone(), "Löschen wartet auf die transaktionale Freigabe");
+            commitRelease.countDown();
+            release.get(5, TimeUnit.SECONDS);
+            delete.get(5, TimeUnit.SECONDS);
+        } finally {
+            commitRelease.countDown();
+        }
+        assertFalse(profileExists(fixture.profileId()));
+        assertFalse(profileReleaseExists(fixture.profileId()), "keine Version darf ohne Prüfprofil zurückbleiben");
+    }
+
     private static ProfileFixture profileFixture(String prefix, boolean withQualityElement) {
         String unique = prefix + "-" + UUID.randomUUID();
         long client = createClient(unique);
@@ -343,8 +472,10 @@ class CheckProfileRepositoryIT {
         var checkType = new JdbcCheckElementTypeRepository(source()).create(client, CheckElementTypeName.from("Sauberkeit"), "m²", "profile_actor");
         var assignment = new JdbcCategoryTypeRepository(source()).create(client, category.id(), checkType,
                 Importance.rehydrate(3), "profile_actor");
-        new JdbcUnitUnderTestRepository(source()).create(client, category.id(),
+        var unit = new JdbcUnitUnderTestRepository(source()).create(client, category.id(),
                 de.oopexpert.checkit.domain.UnitUnderTestName.from("WC"), "profile_actor");
+        new JdbcCheckElementRepository(source()).create(client, unit.id(), assignment,
+                de.oopexpert.checkit.domain.MaxValue.rehydrate(null), "profile_actor");
         var type = qualityElementTypes.create(client, profile.id(), QualityElementTypeName.from("Sichtbar sauber"), "profile_actor");
         if (withQualityElement) {
             qualityElements.create(client, profile.id(), QualityElementTypeName.from("Sichtbar sauber"),
@@ -360,6 +491,170 @@ class CheckProfileRepositoryIT {
         try (var connection = pool.getConnection()) {
             return JdbcCheckProfileRepository.deleteQualityElements(connection, clientId, profileId);
         }
+    }
+
+    private static int deleteReleaseQualityElements(long clientId, long profileId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            return JdbcProfileReleaseRepository.deleteQualityElements(connection, clientId, profileId);
+        }
+    }
+
+    private static int deleteReleaseQualityElementTypes(long clientId, long profileId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            return JdbcProfileReleaseRepository.deleteQualityElementTypes(connection, clientId, profileId);
+        }
+    }
+
+    private static int deleteProfileReleases(long clientId, long profileId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            return JdbcProfileReleaseRepository.deleteProfileReleases(connection, clientId, profileId);
+        }
+    }
+
+    private static int deleteUnusedSchemaCopy(String table, long clientId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            return switch (table) {
+                case "release_check_element" -> JdbcProfileReleaseRepository.deleteUnusedCheckElements(connection, clientId);
+                case "release_unit_under_test" -> JdbcProfileReleaseRepository.deleteUnusedUnits(connection, clientId);
+                case "release_categorized_check_element_type" -> JdbcProfileReleaseRepository.deleteUnusedAssignments(connection, clientId);
+                case "release_category" -> JdbcProfileReleaseRepository.deleteUnusedCategories(connection, clientId);
+                case "release_check_element_type" -> JdbcProfileReleaseRepository.deleteUnusedCheckElementTypes(connection, clientId);
+                default -> throw new IllegalArgumentException("Unexpected schema copy table");
+            };
+        }
+    }
+
+    private static int deleteUnusedSchemaReleases(long clientId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            return JdbcProfileReleaseRepository.deleteUnusedSchemaReleases(connection, clientId);
+        }
+    }
+
+    private static int deleteUnusedCheckElementTypes(long clientId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            return JdbcProfileReleaseRepository.deleteUnusedCheckElementTypes(connection, clientId);
+        }
+    }
+
+    private static long schemaReleaseId(long profileId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT schema_release_id FROM profile_release WHERE origin_profile_id=? ORDER BY release_number LIMIT 1")) {
+            statement.setLong(1, profileId);
+            try (var row = statement.executeQuery()) {
+                assertTrue(row.next());
+                return row.getLong(1);
+            }
+        }
+    }
+
+    private static boolean schemaReleaseExists(long id) throws SQLException {
+        return count("schema_release", "id", id) > 0;
+    }
+
+    private static boolean profileReleaseExists(long profileId) throws SQLException {
+        return count("profile_release", "origin_profile_id", profileId) > 0;
+    }
+
+    private static long profileReleaseId(long profileId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT id FROM profile_release WHERE origin_profile_id=? ORDER BY release_number LIMIT 1")) {
+            statement.setLong(1, profileId);
+            try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getLong(1); }
+        }
+    }
+
+    private static int releaseCopyCount(String table, long schemaReleaseId) throws SQLException {
+        return count(table, "schema_release_id", schemaReleaseId);
+    }
+
+    private static void createSchemaReleaseReferenceTable(String table) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE " + table + " (release_id bigint NOT NULL REFERENCES schema_release(id) ON DELETE RESTRICT)");
+        }
+    }
+
+    private static void insertSchemaReleaseReference(String table, long id) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO " + table + " (release_id) VALUES (?)")) {
+            statement.setLong(1, id);
+            statement.executeUpdate();
+        }
+    }
+
+    private static long createUnreferencedSchemaRelease(long clientId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO schema_release(check_schema_id,content_digest,created_by) "
+                        + "SELECT id,?,? FROM check_schema WHERE client_id=? RETURNING id")) {
+            statement.setString(1, UUID.randomUUID().toString().replace("-", "").repeat(2));
+            statement.setString(2, "actor");
+            statement.setLong(3, clientId);
+            try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getLong(1); }
+        }
+    }
+
+    private static void createReleaseCategory(long schemaReleaseId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO release_category(schema_release_id,origin_id,name) VALUES(?,?,?)")) {
+            statement.setLong(1, schemaReleaseId);
+            statement.setLong(2, 1);
+            statement.setString(3, "Foreign Category");
+            statement.executeUpdate();
+        }
+    }
+
+    private static void deleteReleaseById(long releaseId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "DELETE FROM profile_release WHERE id=?")) {
+            statement.setLong(1, releaseId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static int deleteUnusedCategories(long clientId) throws SQLException {
+        try (var connection = pool.getConnection()) {
+            return JdbcProfileReleaseRepository.deleteUnusedCategories(connection, clientId);
+        }
+    }
+
+    private static void holdReleaseTransaction(ProfileFixture fixture, long schemaId, CountDownLatch written,
+            CountDownLatch commit) {
+        try (var connection = pool.getConnection()) {
+            connection.setAutoCommit(false);
+                JdbcCheckProfileRepository.lockProfile(connection, fixture.clientId(), fixture.profileId());
+            var profile = repository.findAllByClient(fixture.clientId()).stream()
+                    .filter(item -> item.id() == fixture.profileId()).findFirst().orElseThrow();
+            try (var statement = connection.prepareStatement("INSERT INTO profile_release "
+                    + "(check_schema_id,schema_release_id,origin_profile_id,release_number,name,content_digest,released_by) "
+                    + "VALUES(?, ?, ?, 1, ?, ?, ?)")) {
+                statement.setLong(1, schemaId(fixture.profileId()));
+                statement.setLong(2, schemaId);
+                statement.setLong(3, fixture.profileId());
+                statement.setString(4, profile.name().value());
+                statement.setString(5, "0".repeat(64));
+                statement.setString(6, "race_actor");
+                statement.executeUpdate();
+            }
+            written.countDown();
+            if (!commit.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Freigabe-Transaktion nicht freigegeben");
+            connection.commit();
+        } catch (Exception failure) {
+            throw new IllegalStateException("Parallele Freigabe fehlgeschlagen", failure);
+        } finally {
+            commit.countDown();
+        }
+    }
+
+    private static void awaitProfileReleaseDeleteLockWait() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' "
+                            + "AND query LIKE 'SELECT p.id FROM check_profile p JOIN check_schema s%'")) {
+                try (var row = statement.executeQuery()) { row.next(); if (row.getInt(1) > 0) return; }
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("Löschvorgang wartete nicht auf Profil-Sperre der Freigabe");
     }
 
     private static void lockProfileIndividually(long clientId, long profileId) throws SQLException {

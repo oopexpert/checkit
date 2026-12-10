@@ -17,6 +17,9 @@ public class FakeClientRepository extends ClientRepositoryPort {
     private final Map<Long, de.oopexpert.checkit.domain.ClientContentCounts> content = new LinkedHashMap<>();
     private final List<String> calls = new ArrayList<>();
     private final Map<String, RuntimeException> failures = new LinkedHashMap<>();
+    private final FakeProfileReleaseRepository releases;
+
+    public FakeClientRepository(FakeProfileReleaseRepository releases) { this.releases = releases; }
 
     public void reset() {
         clients.clear();
@@ -66,6 +69,7 @@ public class FakeClientRepository extends ClientRepositoryPort {
         var counts = content.getOrDefault(id, new de.oopexpert.checkit.domain.ClientContentCounts(0, 0, 0));
         if (!counts.isEmpty()) throw new de.oopexpert.checkit.domain.ClientNotEmptyException(counts);
         clients.removeIf(client -> client.id() == id);
+        releases.deleteClient(id);
     }
     @Override public Client rename(long id, String name, String key, String username, long expectedVersion) {
         Client current = findById(id).orElseThrow();

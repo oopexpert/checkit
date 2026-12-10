@@ -1,7 +1,9 @@
 package de.oopexpert.checkit.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
@@ -139,7 +141,7 @@ class CheckProfileServiceTest {
                 "findAllByClient:1"), calls);
     }
 
-    @Test void deletionCallsCascadeExactlyOnceAndNotFoundDoesNotDelete() {
+    @Test void deletionAlsoRemovesVersionsExactlyOnce() {
         saved.put(1L, new ArrayList<>(List.of(profile(1, "Standard"))));
         CheckProfileRepositoryPort repository = recordingDeletionRepository();
         var service = service(repository);
@@ -151,6 +153,30 @@ class CheckProfileServiceTest {
         assertEquals("PROFILE_NOT_FOUND", assertThrows(NotFoundException.class,
                 () -> service.delete(SECOND, "Standard")).code());
         assertEquals(List.of("findByNameKey:2:standard"), calls);
+    }
+
+    @Test void sharedSchemaReleaseIsKeptForOtherProfile() {
+        saved.put(1L, new ArrayList<>(List.of(profile(1, "Standard"), profile(2, "Other"))));
+        var releaseRepository = new de.oopexpert.checkit.FakeProfileReleaseRepository();
+        var clients = new de.oopexpert.checkit.FakeClientRepository(releaseRepository);
+        clients.create("Klinik Nord", "klinik nord", "manager");
+        var profileRepository = new de.oopexpert.checkit.FakeCheckProfileRepository(
+                new de.oopexpert.checkit.FakeQualityElementTypeRepository(),
+                new de.oopexpert.checkit.FakeQualityElementRepository(), clients, releaseRepository);
+        profileRepository.create(1, "Standard", "manager");
+        profileRepository.create(1, "Other", "manager");
+        var shared = new de.oopexpert.checkit.domain.ProfileRelease(1,
+                java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager");
+        releaseRepository.setCurrent(1, 1, 99, shared);
+        releaseRepository.setCurrent(1, 2, 99, shared);
+
+        service(profileRepository).delete(FIRST, "Standard");
+
+        assertTrue(releaseRepository.schemaReleaseExists(1, 99), "geteilten Schema-Stand weiterhin referenzieren");
+        assertEquals(1, releaseRepository.findCurrentNumbers(1).get(2L));
+        assertFalse(releaseRepository.findCurrentNumbers(1).containsKey(1L));
+        service(profileRepository).delete(FIRST, "Other");
+        assertFalse(releaseRepository.schemaReleaseExists(1, 99), "Schema-Stand ohne Versionen kann entfernt werden");
     }
 
     private CheckProfileRepositoryPort recordingDeletionRepository() {

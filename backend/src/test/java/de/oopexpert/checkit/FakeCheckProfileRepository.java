@@ -19,14 +19,17 @@ public class FakeCheckProfileRepository extends CheckProfileRepositoryPort {
     private final FakeQualityElementTypeRepository qualityTypes;
     private final FakeQualityElementRepository qualityElements;
     private final FakeClientRepository clients;
+    private final FakeProfileReleaseRepository releases;
     private long nextId = 1;
     private String lastActor;
 
     public FakeCheckProfileRepository(FakeQualityElementTypeRepository qualityTypes,
-            FakeQualityElementRepository qualityElements, FakeClientRepository clients) {
+            FakeQualityElementRepository qualityElements, FakeClientRepository clients,
+            FakeProfileReleaseRepository releases) {
         this.qualityTypes = qualityTypes;
         this.qualityElements = qualityElements;
         this.clients = clients;
+        this.releases = releases;
     }
 
     public List<String> calls() { return List.copyOf(calls); }
@@ -40,6 +43,7 @@ public class FakeCheckProfileRepository extends CheckProfileRepositoryPort {
         if (clientProfiles == null) throw new NotFoundException("PROFILE_NOT_FOUND");
         boolean removed = clientProfiles.removeIf(profile -> profile.id() == profileId);
         if (!removed) throw new NotFoundException("PROFILE_NOT_FOUND");
+        releases.deleteProfile(clientId, profileId);
         clients.adjustProfileCount(clientId, -1);
         qualityElements.deleteByProfile(clientId, profileId);
         qualityTypes.deleteByProfile(clientId, profileId);

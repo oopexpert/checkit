@@ -64,6 +64,7 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [detail, setDetail] = useState<ProfileSummary>();
+  const [releaseCount, setReleaseCount] = useState<number | null>(null);
   const [types, setTypes] = useState<QualityElementTypesSectionDeps['types']>();
   const [matrix, setMatrix] = useState<MatrixData>();
   const [requiredRatings, setRequiredRatings] = useState<RequiredRatings>();
@@ -94,10 +95,13 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
   useEffect(() => {
     if (deps.membership !== 'manager') return;
     let active = true;
-    setDetail(undefined); setTypes(undefined); setMatrix(undefined); setTypesLoading(true); setMatrixLoading(true); setTypesFailed(false); setMatrixFailed(false);
+    setDetail(undefined); setReleaseCount(null); setTypes(undefined); setMatrix(undefined); setTypesLoading(true); setMatrixLoading(true); setTypesFailed(false); setMatrixFailed(false);
     setNotFound(false); setClientNotFound(false); setForbidden(false); setFailed(false);
     void loadProfileRef.current(deps.canonicalClient || deps.client, deps.profile).then((value) => {
-      if (active) setDetail(value);
+      if (active) {
+        setDetail(value);
+        setReleaseCount(value.currentReleaseNumber ?? null);
+      }
     }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof ApiError && error.status === 404 && error.code === 'PROFILE_NOT_FOUND') setNotFound(true);
@@ -129,7 +133,7 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
   const reload = () => setReloadKey((key) => key + 1);
   const selectedCount = matrix?.categories.reduce((count, category) => count + category.rows.reduce((sum, row) => sum + row.selected.length, 0), 0);
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
-  const deletionDescription = deletionConsequences(types?.length, selectedCount, translate);
+  const deletionDescription = deletionConsequences(types?.length, selectedCount, releaseCount ?? 0, translate);
   const selectedTab = parseTab(location.search);
   const selectTab = (tab: ProfileTab) => navigate({ pathname: location.pathname, search: tab === 'quality-element-types' ? '' : `?tab=${tab}` });
   const onTabKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -174,7 +178,8 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
     {detail && <>
       <ProfileReleaseSection deps={{ client: deps.canonicalClient || deps.client, profile: deps.profile,
         load: deps.loadRelease ?? fetchCurrentProfileRelease, release: deps.releaseProfile ?? releaseProfile,
-        onGone: () => setNotFound(true), onClientGone: () => setClientNotFound(true) }} />
+         onGone: () => setNotFound(true), onClientGone: () => setClientNotFound(true),
+         onReleaseNumberChanged: setReleaseCount }} />
       <div role="tablist" aria-label={t('profiles.detail.tabsLabel')} className="profile-detail__tabs" onKeyDownCapture={onTabKeyDown}>
         <button id="profile-tab-types" role="tab" type="button" aria-selected={selectedTab === 'quality-element-types'} aria-controls="profile-panel-types" tabIndex={selectedTab === 'quality-element-types' ? 0 : -1}
           onClick={() => selectTab('quality-element-types')}>{typesLoading || typesFailed || types === undefined ? t('profiles.detail.typesTabLabel') : t('profiles.detail.typesTab', { count: types.length })}</button>
@@ -254,14 +259,33 @@ function sortTypes(items: NonNullable<QualityElementTypesSectionDeps['types']>) 
   return [...items].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }));
 }
 
-function deletionConsequences(typeCount: number | undefined, elementCount: number | undefined,
+function deletionConsequences(typeCount: number | undefined, elementCount: number | undefined, releaseCount: number,
   t: (key: string, options?: Record<string, string | number>) => string): string {
-  if (typeCount === undefined || elementCount === undefined) return t('profiles.delete.descriptionUnknown');
-  if (typeCount === 0 && elementCount === 0) return t('profiles.delete.descriptionEmpty');
-  if (typeCount === 0) return t(elementCount === 1 ? 'profiles.delete.descriptionElementsOnly_one' : 'profiles.delete.descriptionElementsOnly_other', { count: elementCount });
-  if (elementCount === 0) return t(typeCount === 1 ? 'profiles.delete.descriptionTypesOnly_one' : 'profiles.delete.descriptionTypesOnly_other', { count: typeCount });
-  return t('profiles.delete.descriptionWithCount', {
+  const hasReleases = releaseCount > 0;
+  const versions = hasReleases
+    ? t(releaseCount === 1 ? 'profiles.delete.version_one' : 'profiles.delete.version_other', { count: releaseCount })
+    : '';
+  if (typeCount === undefined || elementCount === undefined) {
+    return t(hasReleases ? 'profiles.delete.descriptionUnknownWithVersions' : 'profiles.delete.descriptionUnknown', { versions });
+  }
+  if (typeCount === 0 && elementCount === 0) {
+    return t(hasReleases ? 'profiles.delete.descriptionVersionsOnly' : 'profiles.delete.descriptionEmpty', { versions });
+  }
+  if (typeCount === 0) {
+    const key = hasReleases
+      ? elementCount === 1 ? 'profiles.delete.descriptionElementsOnlyWithVersions_one' : 'profiles.delete.descriptionElementsOnlyWithVersions_other'
+      : elementCount === 1 ? 'profiles.delete.descriptionElementsOnly_one' : 'profiles.delete.descriptionElementsOnly_other';
+    return t(key, { count: elementCount, versions });
+  }
+  if (elementCount === 0) {
+    const key = hasReleases
+      ? typeCount === 1 ? 'profiles.delete.descriptionTypesOnlyWithVersions_one' : 'profiles.delete.descriptionTypesOnlyWithVersions_other'
+      : typeCount === 1 ? 'profiles.delete.descriptionTypesOnly_one' : 'profiles.delete.descriptionTypesOnly_other';
+    return t(key, { count: typeCount, versions });
+  }
+  return t(hasReleases ? 'profiles.delete.descriptionWithCountAndVersions' : 'profiles.delete.descriptionWithCount', {
     elements: t(elementCount === 1 ? 'profiles.delete.elements_one' : 'profiles.delete.elements_other', { count: elementCount }),
     types: t(typeCount === 1 ? 'profiles.delete.types_one' : 'profiles.delete.types_other', { count: typeCount }),
+    versions,
   });
 }

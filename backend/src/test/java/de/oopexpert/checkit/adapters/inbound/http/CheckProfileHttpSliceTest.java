@@ -251,6 +251,21 @@ class CheckProfileHttpSliceTest {
         assertTrue(response.body().isEmpty());
     }
 
+    @Test void deleteRemovesVersionsAndNewProfileStartsAtVersionOne() {
+        var profile = app.checkProfileRepository().create(1, "Standard", "manager");
+        app.profileReleaseRepository().setCurrent(1, profile.id(),
+                new de.oopexpert.checkit.domain.ProfileRelease(2,
+                        java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+        var manager = login("manager");
+
+        assertEquals(204, manager.delete(base + "/Standard").statusCode());
+        assertTrue(app.profileReleaseRepository().findCurrentNumbers(1).isEmpty());
+        assertEquals(201, manager.post(base, "{\"name\":\"Standard\"}").statusCode());
+        var newProfile = app.checkProfileRepository().findByNameKey(1, "standard").orElseThrow();
+        assertEquals(1, app.profileReleaseRepository().freeze(1, newProfile.id(), "manager").releaseNumber(),
+                "neues Profil beginnt wieder mit Version 1");
+    }
+
     private static SliceHttpClient login(String username) {
         SliceHttpClient client = new SliceHttpClient(app.httpPort());
         assertEquals(200, client.login(username).statusCode());

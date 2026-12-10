@@ -118,6 +118,8 @@ let deletionManagerCreated = false
 let deletionManagerName
 let deletionOtherManagerCreated = false
 let deletionOtherManagerName
+let us43ManagerCreated = false
+let us43ManagerName
 let demoClientCreated = false
 let profileHelperClientCreated = false
 let demoBenCreated = false
@@ -692,6 +694,7 @@ async function attemptCleanup() {
       ...(secondManagerCreated && secondManagerName ? [{ username: secondManagerName, markDeleted: () => { secondManagerCreated = false } }] : []),
       ...(deletionManagerCreated && deletionManagerName ? [{ username: deletionManagerName, markDeleted: () => { deletionManagerCreated = false } }] : []),
       ...(deletionOtherManagerCreated && deletionOtherManagerName ? [{ username: deletionOtherManagerName, markDeleted: () => { deletionOtherManagerCreated = false } }] : []),
+      ...(us43ManagerCreated && us43ManagerName ? [{ username: us43ManagerName, markDeleted: () => { us43ManagerCreated = false } }] : []),
       ...(demoBenCreated ? [{ username: demoInspectorName, markDeleted: () => { demoBenCreated = false } }] : []),
     ]
     for (const user of cleanupUsers) {
@@ -4243,6 +4246,186 @@ try {
     return '1 Prüfprofil blockiert; Abbrechen schließt den Dialog'
   })
   await runProfileReleaseStep()
+  // US-4.1 laesst einen versionierten Mandanten ohne Manager zurueck. Dieser Abschnitt
+  // verwendet eigene Testdaten und endet als Administrator auf der Mandantenliste.
+  await step('US-4.3 Prüfprofil und Mandant mit Versionen löschen', async () => {
+    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const clientName = `Versionen löschen ${suffix}`
+    const initialProfileName = `Standard ${suffix}`
+    const recreatedProfileName = initialProfileName
+    const draftProfileName = `Entwurf ${suffix}`
+    const clientPath = `/clients/${encodeURIComponent(clientName)}/rename`
+    const clientDeleteTrigger = `button[aria-label=${JSON.stringify(`Mandant ‚${clientName}‘ löschen`)}]`
+    us43ManagerName = `rauchtest-us43-${randomBytes(4).toString('hex')}`
+    const managerInitialPassword = `M43-${randomBytes(24).toString('base64url')}!`
+    const managerNewPassword = `M43-${randomBytes(24).toString('base64url')}!`
+
+    await logout('US-4.3 vor eigener Datenanlage abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.3 Administrator anmelden')
+    loggedIn=false
+    await fill('#username', 'security_admin'); await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 als Administrator anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'US-4.3 Administrator für eigene Daten angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}/users/new`)
+    await waitExpression(`location.pathname==='/users/new'&&!!document.querySelector('#new-username')`, 'US-4.3 Managerformular')
+    await fill('#new-username', us43ManagerName)
+    await fill('#initial-password', managerInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 eigenen Manager anlegen')
+    await waitExpression(`location.pathname==='/users'&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(us43ManagerName)}))`, 'US-4.3 Manager in Benutzerliste')
+    us43ManagerCreated = true
+
+    await navigateDirect(`${baseUrl}/clients/new`)
+    await waitExpression(`location.pathname==='/clients/new'&&!!document.querySelector('#client-name')`, 'US-4.3 eigenes Mandantenformular')
+    await fill('#client-name', clientName)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 eigenen Mandanten anlegen')
+    await waitExpression(`location.pathname==='/clients'&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(clientName)}))`, 'US-4.3 Mandant in der Liste')
+    const assignment = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());return fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(clientName)})+'/managers',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrfToken},body:JSON.stringify({username:${JSON.stringify(us43ManagerName)}}),cache:'no-store'}).then(r=>r.status)})()`)
+    await require(assignment===201, `US-4.3 Managerzuordnung fehlgeschlagen: ${assignment}`)
+
+    await logout('US-4.3 vor Manageranmeldung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.3 Manager anmelden')
+    loggedIn=false
+    await fill('#username', us43ManagerName); await fill('#password', managerInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 als eigener Manager anmelden')
+    await waitExpression(`location.pathname==='/password'&&!!document.querySelector('#current-password')`, 'US-4.3 Passwortwechsel fuer Manager')
+    await fill('#current-password', managerInitialPassword); await fill('#new-password', managerNewPassword); await fill('#repeat-password', managerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 Managerpasswort wechseln')
+    await waitExpression(`location.pathname!=='/login'&&document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(us43ManagerName)})`, 'US-4.3 Manager nach Passwortwechsel angemeldet')
+    loggedIn=true
+
+    const managerClientPath = `/my-clients/${encodeURIComponent(clientName)}`
+    const listPath = `${managerClientPath}/profiles`
+    const profilePath = (name) => `${listPath}/${encodeURIComponent(name)}`
+    const profileTrigger = (name) => `button[aria-label=${JSON.stringify(`Prüfprofil ‚${name}‘ löschen`)}]`
+    await navigateDirect(`${baseUrl}${listPath}/new`)
+    await waitExpression(`location.pathname===${JSON.stringify(`${listPath}/new`)}&&!!document.querySelector('#profile-name')`, 'US-4.3 Profilformular')
+    await fill('#profile-name', initialProfileName)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 Profil anlegen')
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(initialProfileName)}))`, 'US-4.3 Profil in Liste')
+    await navigateDirect(`${baseUrl}${profilePath(initialProfileName)}`)
+    const releaseTrigger = ` [...document.querySelectorAll('.profile-release button')].find(button=>button.textContent.trim()==='Prüfprofil freigeben')`
+    await waitExpression(`location.pathname===${JSON.stringify(profilePath(initialProfileName))}&&document.querySelector('.profile-release [role=status]')?.textContent.trim()==='Noch nicht freigegeben'&&!!${releaseTrigger}`, 'US-4.3 Profil noch nicht freigegeben')
+    await click(releaseTrigger, 'US-4.3 Freigabedialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`, 'US-4.3 Freigabe mit sicherem Fokus')
+    await clickText('dialog[open] button', 'Prüfprofil freigeben', 'US-4.3 Profil freigeben')
+    await waitExpression(`!document.querySelector('dialog[open]')&&document.querySelector('.profile-release [role=status]')?.textContent.includes('Aktuell freigegeben: Version 1')`, 'US-4.3 erste Freigabe ist Version 1')
+
+    const trigger = profileTrigger(initialProfileName)
+    await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)})`, 'US-4.3 konkrete Profil-Löschaktion')
+    const beforeCancel = profileDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'US-4.3 Löschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] h2')?.textContent.trim()===${JSON.stringify(`Prüfprofil ‚${initialProfileName}‘ löschen?`)}&&document.activeElement?.textContent.trim()==='Abbrechen'`, 'US-4.3 Dialog benennt Profil und startet sicher')
+    const deleteDescription = await evaluate(`document.querySelector('dialog[open] p')?.textContent??''`)
+    await require(deleteDescription.includes('seine Version')&&!deleteDescription.includes('seine 1 Versionen'), `US-4.3 Dialog nennt Version nicht im Singular: ${deleteDescription}`)
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]')&&document.activeElement===document.querySelector(${JSON.stringify(trigger)})`, 'US-4.3 Escape schließt Dialog und stellt Fokus wieder her')
+    await require(profileDeleteRequests.length===beforeCancel, 'US-4.3 Escape darf kein DELETE senden')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'US-4.3 Dialog erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`, 'US-4.3 sicherer Fokus nach erneutem Öffnen')
+    await clickText('dialog[open] button', 'Abbrechen', 'US-4.3 Löschung abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(trigger)})&&document.activeElement===document.querySelector(${JSON.stringify(trigger)})`, 'US-4.3 Abbrechen erhält Profil und Auslöserfokus')
+    await require(profileDeleteRequests.length===beforeCancel, 'US-4.3 Abbrechen darf kein DELETE senden')
+    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'US-4.3 Bestätigungsdialog erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`, 'US-4.3 Löschdialog vor Bestätigung')
+    const beforeDelete = profileDeleteRequests.length
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-4.3 bestätigtes Profil löschen')
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&document.querySelector('h1')?.textContent.trim()==='Prüfprofile'&&!document.querySelector('dialog[open]')`, 'US-4.3 Rückkehr zur Profilliste')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'US-4.3 Fokus nach Löschen auf Listen-h1')
+    await waitExpression(`![...document.querySelectorAll('tbody a')].some(a=>a.textContent.trim()===${JSON.stringify(initialProfileName)})`, 'US-4.3 gelöschtes Profil fehlt in Liste')
+    await require(profileDeleteRequests.length===beforeDelete+1&&profileDeleteRequests.at(-1)?.status===204, `US-4.3 erwartet genau ein Profil-DELETE 204, erhielt ${profileDeleteRequests.length-beforeDelete}/${profileDeleteRequests.at(-1)?.status}`)
+
+    await navigateDirect(`${baseUrl}${listPath}/new`)
+    await waitExpression(`!!document.querySelector('#profile-name')`, 'US-4.3 Formular für gleichen Profilnamen')
+    await fill('#profile-name', recreatedProfileName)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 gleichnamiges Profil neu anlegen')
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(recreatedProfileName)}))`, 'US-4.3 gleichnamiges Profil in der Liste')
+    await navigateDirect(`${baseUrl}${profilePath(recreatedProfileName)}`)
+    const recreatedReleaseTrigger = ` [...document.querySelectorAll('.profile-release button')].find(button=>button.textContent.trim()==='Prüfprofil freigeben')`
+    await waitExpression(`document.querySelector('.profile-release [role=status]')?.textContent.trim()==='Noch nicht freigegeben'&&!!${recreatedReleaseTrigger}`, 'US-4.3 neues Profil zeigt Nicht freigegeben')
+    await click(recreatedReleaseTrigger, 'US-4.3 gleichnamiges Profil freigeben')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'US-4.3 Dialog für erneute Freigabe')
+    await clickText('dialog[open] button', 'Prüfprofil freigeben', 'US-4.3 erneute Freigabe bestätigen')
+    await waitExpression(`!document.querySelector('dialog[open]')&&document.querySelector('.profile-release [role=status]')?.textContent.includes('Aktuell freigegeben: Version 1')`, 'US-4.3 Nummerierung des neuen Profils beginnt wieder bei Version 1')
+
+    await navigateDirect(`${baseUrl}${listPath}/new`)
+    await waitExpression(`!!document.querySelector('#profile-name')`, 'US-4.3 Formular für blockierenden Entwurf')
+    await fill('#profile-name', draftProfileName)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 blockierenden Entwurf anlegen')
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(draftProfileName)}))`, 'US-4.3 Entwurf blockiert Mandant')
+
+    await logout('US-4.3 Manager vor Administratorlöschung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.3 Administrator anmelden')
+    loggedIn=false
+    await fill('#username', 'security_admin'); await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 als Administrator anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'US-4.3 Administrator angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${clientPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(clientPath)}&&!!document.querySelector(${JSON.stringify(clientDeleteTrigger)})`, 'US-4.3 eigene Mandanten-Löschaktion')
+    const beforeBlocked = clientDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(clientDeleteTrigger)})`, 'US-4.3 Mandantenlöschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`, 'US-4.3 Mandantenlöschdialog mit sicherem Fokus')
+    await evaluate(`(()=>{window.__us43OriginalFetch=window.fetch;window.__us43DeleteResponses=[];window.fetch=async(...args)=>{const response=await window.__us43OriginalFetch(...args);const url=new URL(args[0] instanceof Request?args[0].url:args[0],location.href);const method=(args[1]?.method??(args[0] instanceof Request?args[0].method:'GET')).toUpperCase();if(method==='DELETE'&&url.pathname===${JSON.stringify(`/api/clients/${encodeURIComponent(clientName)}`)}){window.__us43DeleteResponses.push({status:response.status,body:await response.clone().json().catch(()=>({}))})}return response}})()`)
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-4.3 Mandant mit Entwurf löschen versuchen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&!!document.querySelector('.confirm-dialog__error[role=alert]')`, 'US-4.3 CLIENT_NOT_EMPTY hält Dialog offen')
+    const blockedResult = await evaluate(`({message:document.querySelector('.confirm-dialog__error[role=alert]')?.innerText??'',focus:document.activeElement===document.querySelector('dialog[open] button.button--danger'),response:window.__us43DeleteResponses?.at(-1)})`)
+    await require(blockedResult.response?.status===409&&blockedResult.response?.body?.code==='CLIENT_NOT_EMPTY', `US-4.3 erwartete CLIENT_NOT_EMPTY, erhalten ${JSON.stringify(blockedResult.response)}`)
+    await require(blockedResult.message.includes('2 Prüfprofile')&&blockedResult.focus, `US-4.3 Blockade muss beide Profile zählen und den Dialogfokus behalten: ${JSON.stringify(blockedResult)}`)
+    await require(clientDeleteRequests.length===beforeBlocked+1&&clientDeleteRequests.at(-1)?.status===409, `US-4.3 erwartete genau ein Mandanten-DELETE 409, erhielt ${clientDeleteRequests.length-beforeBlocked}/${clientDeleteRequests.at(-1)?.status}`)
+    await evaluate(`(()=>{window.fetch=window.__us43OriginalFetch;delete window.__us43OriginalFetch})()`)
+    await clickText('dialog[open] button', 'Abbrechen', 'US-4.3 blockierte Mandantenlöschung schließen')
+    await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(clientDeleteTrigger)})`, 'US-4.3 Mandant bleibt nach Blockade erhalten')
+
+    await logout('US-4.3 Administrator vor Entwurfsbereinigung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.3 Manager für Entwurfsbereinigung anmelden')
+    loggedIn=false
+    await fill('#username', us43ManagerName); await fill('#password', managerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 als eigener Manager zur Bereinigung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(us43ManagerName)})`, 'US-4.3 Manager zur Bereinigung angemeldet')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${profilePath(draftProfileName)}`)
+    const draftTrigger = profileTrigger(draftProfileName)
+    await waitExpression(`location.pathname===${JSON.stringify(profilePath(draftProfileName))}&&!!document.querySelector(${JSON.stringify(draftTrigger)})`, 'US-4.3 Entwurf-Löschaktion für Aufräumen')
+    await click(`document.querySelector(${JSON.stringify(draftTrigger)})`, 'US-4.3 Entwurf löschen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'US-4.3 Entwurf-Löschdialog')
+    await clickText('dialog[open] button', 'Prüfprofil löschen', 'US-4.3 Entwurf entfernen')
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&![...document.querySelectorAll('tbody a')].some(a=>a.textContent.trim()===${JSON.stringify(draftProfileName)})`, 'US-4.3 Entwurf bereinigt')
+    await navigateDirect(`${baseUrl}${profilePath(recreatedProfileName)}`)
+    const releasedProfileTrigger = profileTrigger(recreatedProfileName)
+    await waitExpression(`location.pathname===${JSON.stringify(profilePath(recreatedProfileName))}&&document.querySelector('.profile-release [role=status]')?.textContent.includes('Aktuell freigegeben: Version 1')&&!!document.querySelector(${JSON.stringify(releasedProfileTrigger)})`, 'US-4.3 Version 1 vor dem Aufräumen des Prüfprofils')
+    await click(`document.querySelector(${JSON.stringify(releasedProfileTrigger)})`, 'US-4.3 freigegebenes Profil vor Mandantenlöschung öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] p')?.textContent.includes('seine Version')`, 'US-4.3 Version wird auch beim zweiten Profil-Löschen genannt')
+    await clickText('dialog[open] button', 'Prüfprofil löschen', 'US-4.3 freigegebenes Profil bereinigen')
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&![...document.querySelectorAll('tbody a')].some(a=>a.textContent.trim()===${JSON.stringify(recreatedProfileName)})`, 'US-4.3 Versioniertes Profil vor Mandantenlöschung entfernt')
+
+    await logout('US-4.3 Manager vor erfolgreicher Mandantenlöschung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.3 Administrator zur erfolgreichen Löschung anmelden')
+    loggedIn=false
+    await fill('#username', 'security_admin'); await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.3 Administrator zur Mandantenlöschung anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'US-4.3 Administrator für Mandantenlöschung bereit')
+    loggedIn=true
+    await navigateDirect(`${baseUrl}${clientPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(clientPath)}&&!!document.querySelector(${JSON.stringify(clientDeleteTrigger)})`, 'US-4.3 bereinigter Mandant zur Löschung')
+    const beforeClientDelete = clientDeleteRequests.length
+    await click(`document.querySelector(${JSON.stringify(clientDeleteTrigger)})`, 'US-4.3 bereinigten Mandanten löschen öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'US-4.3 finale Bestätigung')
+    await clickText('dialog[open] button', 'Mandant löschen', 'US-4.3 Mandantenlöschung bestätigen')
+    await waitExpression(`location.pathname==='/clients'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(clientName)}))&&document.activeElement===document.querySelector('h1')`, 'US-4.3 Mandant entfernt, Mandantenliste und h1-Fokus')
+    await require(clientDeleteRequests.length===beforeClientDelete+1&&clientDeleteRequests.at(-1)?.status===204, `US-4.3 erwartete genau ein Mandanten-DELETE 204, erhielt ${clientDeleteRequests.length-beforeClientDelete}/${clientDeleteRequests.at(-1)?.status}`)
+    await require(!await evaluate(`window.__us43DeleteResponses?.some(item=>item.status===409)`), 'US-4.3 Mandant ist trotz zuvor vorhandener Version nicht endgültig gelöscht')
+    await navigateDirect(`${baseUrl}/users`)
+    await waitExpression(`location.pathname==='/users'&&!![...document.querySelectorAll('tbody a')].find(link=>link.textContent.trim()===${JSON.stringify(us43ManagerName)})`, 'US-4.3 eigenen Manager zum Aufräumen finden')
+    await click(` [...document.querySelectorAll('tbody a')].find(link=>link.textContent.trim()===${JSON.stringify(us43ManagerName)})`, 'US-4.3 eigenen Manager zum Aufräumen öffnen')
+    await waitExpression(`location.pathname===${JSON.stringify(`/users/${us43ManagerName}`)}&&[...document.querySelectorAll('button')].some(button=>button.textContent.trim()==='Benutzer löschen')`, 'US-4.3 Managerlöschaktion nach Mandantenbereinigung')
+    await clickText('button', 'Benutzer löschen', 'US-4.3 Managerlöschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'US-4.3 Managerlöschdialog')
+    await clickText('dialog[open] button', 'Benutzer löschen', 'US-4.3 Manager entfernen')
+    await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(us43ManagerName)}))`, 'US-4.3 Manager aus Benutzerliste entfernt')
+    us43ManagerCreated=false
+    return 'Eigener Manager/Mandant; Profil-DELETE mit Version 204, Wiederanlage und Freigabe Version 1; CLIENT_NOT_EMPTY mit Zähler/Dialog; Entwurf entfernt, Mandant trotz Version 204 gelöscht; Ende: Administrator auf /clients'
+  })
   await step('Aufräumen und Mandant löschen', async () => {
     await logout('Administrator vor anna-Aufräumen abmelden')
     await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für anna zum Aufräumen')

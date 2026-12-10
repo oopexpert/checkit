@@ -197,6 +197,30 @@ describe('Sandbox registry', () => {
     }
   }, 20000);
 
+  it('covers profile deletion dialog with versions with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'profile-detail')!;
+    const user = userEvent.setup();
+    for (const id of ['delete-profile-with-versions', 'delete-profile-one-version']) {
+      const scenario = entry.scenarios.find((item) => item.id === id)!;
+      const backend = new FakeCategoryBackend(); const profileBackend = new FakeProfileBackend();
+      scenario.setup({ backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined,
+        initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }),
+        openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, { backend, profileBackend, client: 'Demo', log: () => undefined,
+        go: () => undefined, initialMarker: undefined, clearMarker: () => undefined,
+        useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined }) }],
+      { initialEntries: ['/my-clients/Demo/profiles/Standard'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await user.click(await view.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
+      const dialog = view.getByRole('dialog');
+      expect(dialog).toHaveTextContent(id === 'delete-profile-with-versions'
+        ? 'seine 2 Versionen werden endgültig entfernt.'
+        : 'seine Version werden endgültig entfernt.');
+      expect(await runAxe(view.container), `profile-detail/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  });
+
   it('übt Setzen und Entfernen der Matrix mit Fake-Backend durch', async () => {
     const entry = registry.find(({ id }) => id === 'profile-detail')!;
     const scenario = entry.scenarios.find(({ id }) => id === 'matrix')!;

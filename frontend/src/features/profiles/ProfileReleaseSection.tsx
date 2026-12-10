@@ -13,6 +13,7 @@ export interface ProfileReleaseSectionDeps {
   release(client: string, profile: string): Promise<ProfileRelease>;
   onGone(): void;
   onClientGone?(): void;
+  onReleaseNumberChanged?(number: number | null): void;
 }
 
 type ReleaseFailure = 'conflict' | 'notFound' | 'server';
@@ -42,7 +43,10 @@ export function ProfileReleaseSection({ deps }: { deps: ProfileReleaseSectionDep
     setCurrent(undefined);
     setLoadFailed(false);
     void loadRef.current(deps.client, deps.profile).then(({ currentRelease }) => {
-      if (activeRequest) setCurrent(currentRelease);
+      if (activeRequest) {
+        setCurrent(currentRelease);
+        deps.onReleaseNumberChanged?.(currentRelease?.releaseNumber ?? null);
+      }
     }).catch((error: unknown) => {
       if (!activeRequest) return;
       if (isClientGone(error)) clientGoneRef.current?.();
@@ -74,6 +78,7 @@ export function ProfileReleaseSection({ deps }: { deps: ProfileReleaseSectionDep
         try {
           const created = await deps.release(deps.client, deps.profile);
           setCurrent(created);
+          deps.onReleaseNumberChanged?.(created.releaseNumber);
           setOpen(false);
           requestAnimationFrame(() => requestAnimationFrame(() => headingRef.current?.focus()));
         } catch (error) {

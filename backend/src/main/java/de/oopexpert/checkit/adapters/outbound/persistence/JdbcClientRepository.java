@@ -185,6 +185,15 @@ public class JdbcClientRepository extends ClientRepositoryPort {
                 }
                 ClientContentCounts counts = countContent(connection, clientId);
                 if (!counts.isEmpty()) throw new ClientNotEmptyException(counts);
+                JdbcProfileReleaseRepository.deleteClientQualityElements(connection, clientId);
+                JdbcProfileReleaseRepository.deleteClientQualityTypes(connection, clientId);
+                JdbcProfileReleaseRepository.deleteClientProfileReleases(connection, clientId);
+                JdbcProfileReleaseRepository.deleteClientCheckElements(connection, clientId);
+                JdbcProfileReleaseRepository.deleteClientUnits(connection, clientId);
+                JdbcProfileReleaseRepository.deleteClientAssignments(connection, clientId);
+                JdbcProfileReleaseRepository.deleteClientCategories(connection, clientId);
+                JdbcProfileReleaseRepository.deleteClientCheckElementTypes(connection, clientId);
+                JdbcProfileReleaseRepository.deleteClientSchemaReleases(connection, clientId);
                 deleteSchema(connection, clientId);
                 deleteClient(connection, clientId);
                 return null;
