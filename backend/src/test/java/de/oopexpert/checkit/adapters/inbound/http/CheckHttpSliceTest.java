@@ -10,6 +10,7 @@ import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.ProfileRelease;
+import de.oopexpert.checkit.domain.RequiredRatingSource;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.time.Instant;
@@ -37,6 +38,7 @@ class CheckHttpSliceTest {
         app.clientRepository().reset();
         app.clientRepository().create("Klinik & Nord", ClientName.lookupKey("Klinik & Nord"), "security_admin");
         app.checkRepository().reset();
+        app.requiredRatingSource().reset();
         app.checkProfileRepository().reset();
         app.profileReleaseRepository().reset();
         app.fakeClientAccess().reset();
@@ -61,6 +63,7 @@ class CheckHttpSliceTest {
         SliceHttpClient foreign = login("manager");
         assertProblem(foreign.put(path, request("Müller & Küche")), 404, "CLIENT_NOT_FOUND");
         assertProblem(foreign.get(BASE), 404, "CLIENT_NOT_FOUND");
+        assertProblem(foreign.get(path), 404, "CLIENT_NOT_FOUND");
         assertEquals(List.of(), app.checkRepository().calls());
 
         assertEquals(List.of(), app.checkRepository().calls());
@@ -132,6 +135,51 @@ class CheckHttpSliceTest {
                 managerChecks.get(1).path("createdBy").asText()));
         assertTrue(managerChecks.toString().contains("Müller & Küche"));
         assertFalse(managerChecks.toString().contains("profileId") || managerChecks.toString().contains("databaseId"));
+    }
+
+    @Test
+    void structureIsReleaseBasedScopedAndContainsOnlyBusinessValues() {
+        UUID id = UUID.randomUUID();
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        assertEquals(201, login("anna").put(BASE + "/" + id, request("Müller & Küche")).statusCode());
+        app.releaseRequiredRatingSource().setSnapshot(1, id, new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit("WC 2", "Sanitär")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer / Eimer", "Stück")),
+                List.of(new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer / Eimer", "geleert"),
+                        new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer / Eimer", "bestückt")),
+                List.of(new RequiredRatingSource.CheckElement("WC 2", "Mülleimer / Eimer", new java.math.BigDecimal("1.25")))));
+
+        var response = login("anna").get(BASE + "/" + id);
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode body = json(response.body());
+        assertEquals(Set.of("check", "profile", "releaseNumber", "createdAt", "state", "units", "summary", "counts"), fields(body));
+        assertEquals("Müller & Küche", body.path("profile").asText());
+        assertEquals("WC 2", body.path("units").get(0).path("name").asText());
+        assertEquals("Sanitär", body.path("units").get(0).path("category").asText());
+        assertEquals("Mülleimer / Eimer", body.path("units").get(0).path("items").get(0).path("checkElementType").asText());
+        assertEquals("1.25", body.path("units").get(0).path("items").get(0).path("defaultQuantity").asText());
+        assertEquals(List.of("bestückt", "geleert"), List.of(body.path("units").get(0).path("items").get(0)
+                .path("ratings").get(0).path("qualityElementType").asText(), body.path("units").get(0).path("items").get(0)
+                .path("ratings").get(1).path("qualityElementType").asText()));
+        assertTrue(body.path("units").get(0).path("items").get(0).path("quantity").isNull());
+        assertTrue(body.path("units").get(0).path("items").get(0).path("ratings").get(0).path("value").isNull());
+        assertEquals(1, body.path("counts").path("units").asInt());
+        assertEquals(1, body.path("counts").path("items").asInt());
+        assertEquals(2, body.path("counts").path("ratings").asInt());
+        assertFalse(body.toString().contains("databaseId") || body.toString().contains("profileId"));
+
+        var foreignCheck = login("ben").get(BASE + "/" + id);
+        assertEquals(404, foreignCheck.statusCode(), "Prüfer liest fremde Prüfung nicht: " + foreignCheck.body());
+        assertEquals("CHECK_NOT_FOUND", json(foreignCheck.body()).path("code").asText());
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        JsonNode manager = json(login("manager").get(BASE + "/" + id).body());
+        assertEquals("anna", manager.path("createdBy").asText());
+        assertProblem(login("security_admin").get(BASE + "/" + id), 403, "FORBIDDEN");
+    }
+
+    @Test
+    void structureRouteRejectsNonUuidWithCheckNotFound() {
+        assertProblem(login("inspector").get(BASE + "/not-a-uuid"), 404, "CHECK_NOT_FOUND");
     }
 
     private static String request(String profile) { return JSON.createObjectNode().put("profile", profile).toString(); }

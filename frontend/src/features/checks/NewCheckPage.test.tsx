@@ -4,7 +4,7 @@ import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from '../../api/client';
 import { fetchCheckableProfiles, type CheckableProfile } from '../../api/checkableProfiles';
-import { createCheck } from '../../api/checks';
+import { createCheck, fetchCheckStructure } from '../../api/checks';
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
@@ -13,7 +13,7 @@ import { CheckOverviewPlaceholder } from './CheckOverviewPlaceholder';
 
 vi.mock('../../api/checkableProfiles', () => ({ fetchCheckableProfiles: vi.fn() }));
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
-vi.mock('../../api/checks', () => ({ createCheck: vi.fn() }));
+vi.mock('../../api/checks', () => ({ createCheck: vi.fn(), fetchCheckStructure: vi.fn() }));
 
 const releasedAt = '2026-12-10T12:00:00Z';
 
@@ -125,6 +125,8 @@ describe('NewCheckPage', () => {
   it('legt mit einer Kennung an, verhindert Doppelklick-Anfragen und öffnet die Prüfung', async () => {
     let resolve!: (value: { check: string; profile: string; releaseNumber: number; createdAt: string; state: 'OPEN' }) => void;
     vi.mocked(createCheck).mockReturnValue(new Promise((done) => { resolve = done; }));
+    vi.mocked(fetchCheckStructure).mockResolvedValue({ check: 'test-id', profile: 'Standard', releaseNumber: 3, createdAt: releasedAt, state: 'OPEN',
+      units: [], summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0 }, counts: { units: 0, items: 0, ratings: 0 } });
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'INSPECTOR' });
     vi.mocked(fetchCheckableProfiles).mockResolvedValue({ profiles: [{ name: 'Standard', releaseNumber: 3, releasedAt }] });
     const router = createMemoryRouter([
@@ -138,7 +140,7 @@ describe('NewCheckPage', () => {
     expect(createCheck).toHaveBeenCalledWith('Ähre & Co', expect.any(String), 'Standard');
     expect(start).toHaveTextContent('Prüfung wird angelegt …');
     await act(async () => resolve({ check: 'test-id', profile: 'Standard', releaseNumber: 3, createdAt: releasedAt, state: 'OPEN' }));
-    const heading = await screen.findByRole('heading', { name: 'Prüfung' });
+    const heading = await screen.findByRole('heading', { name: 'Standard – Version 3' });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(router.state.location.pathname).toBe('/my-clients/%C3%84hre%20%26%20Co/checks/test-id');
   });

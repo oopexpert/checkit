@@ -118,4 +118,56 @@ class RequiredRatingSourceIT {
                 .noneMatch(unit -> unit.name().equals("Fremder Mandant")));
         assertTrue(repository.load(clientId, foreignProfile.id()).qualityElements().isEmpty());
     }
+
+    @Test
+    void releaseSourceMatchesFrozenDraftAndIgnoresLaterDraftAndOtherVersions() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        long clientId = new JdbcClientRepository(source).create("release-own-" + suffix,
+                ClientName.lookupKey("release-own-" + suffix), "release_it").id();
+        long foreignClientId = new JdbcClientRepository(source).create("release-foreign-" + suffix,
+                ClientName.lookupKey("release-foreign-" + suffix), "release_it").id();
+        var profiles = new JdbcCheckProfileRepository(source);
+        var profile = profiles.create(clientId, CheckProfileName.from("Standard"), "release_it");
+        var categories = new JdbcCategoryRepository(source);
+        var category = categories.create(clientId, CategoryName.from("Sanitär"), "release_it");
+        var type = new JdbcCheckElementTypeRepository(source).create(clientId, CheckElementTypeName.from("Mülleimer"), "Stück", "release_it");
+        var assignment = new JdbcCategoryTypeRepository(source).create(clientId, category.id(), type,
+                Importance.rehydrate(1), "release_it");
+        var unit = new JdbcUnitUnderTestRepository(source).create(clientId, category.id(), UnitUnderTestName.from("WC 2"), "release_it");
+        new JdbcQualityElementTypeRepository(source).create(clientId, profile.id(), QualityElementTypeName.from("geleert"), "release_it");
+        new JdbcQualityElementRepository(source).create(clientId, profile.id(), QualityElementTypeName.from("geleert"),
+                "Sanitär", "Mülleimer", "release_it");
+        new JdbcCheckElementRepository(source).create(clientId, unit.id(), assignment,
+                DefaultQuantity.rehydrate(new java.math.BigDecimal("2.5")), "release_it");
+
+        RequiredRatingSource draftAtRelease = new JdbcRequiredRatingSource(source).load(clientId, profile.id());
+        var releases = new JdbcProfileReleaseRepository(source);
+        releases.freeze(clientId, profile.id(), "release_it");
+        UUID checkId = UUID.randomUUID();
+        var check = new JdbcCheckRepository(source).putWithStatus(new de.oopexpert.checkit.domain.CheckScope(clientId, "inspector"),
+                checkId, profile.id(), "inspector").check();
+        var releaseSource = new JdbcReleaseRequiredRatingSource(source);
+        var frozen = releaseSource.load(clientId, checkId, "inspector");
+        assertEquals(de.oopexpert.checkit.domain.RequiredRatings.compute(draftAtRelease),
+                de.oopexpert.checkit.domain.RequiredRatings.compute(frozen));
+
+        new JdbcQualityElementTypeRepository(source).create(clientId, profile.id(), QualityElementTypeName.from("nach Freigabe"), "release_it");
+        new JdbcQualityElementRepository(source).create(clientId, profile.id(), QualityElementTypeName.from("nach Freigabe"),
+                "Sanitär", "Mülleimer", "release_it");
+        releases.freeze(clientId, profile.id(), "release_it");
+        assertEquals(de.oopexpert.checkit.domain.RequiredRatings.compute(frozen),
+                de.oopexpert.checkit.domain.RequiredRatings.compute(releaseSource.load(clientId, checkId, "inspector")),
+                "neue Profilversion wird nicht in die alte Prüfung gemischt");
+
+        new JdbcUnitUnderTestRepository(source).create(clientId, category.id(), UnitUnderTestName.from("Draft only"), "release_it");
+        releases.freeze(clientId, profile.id(), "release_it");
+        assertEquals(de.oopexpert.checkit.domain.RequiredRatings.compute(frozen),
+                de.oopexpert.checkit.domain.RequiredRatings.compute(releaseSource.load(clientId, checkId, "inspector")),
+                "bestehender Check bleibt auf seinem Profil- und Schema-Release");
+        assertTrue(releaseSource.load(foreignClientId, checkId, "inspector").units().isEmpty(),
+                "fremder Mandant erhaelt keinen Versionsinhalt");
+        assertTrue(releaseSource.load(clientId, UUID.randomUUID(), "inspector").units().isEmpty(),
+                "andere bzw. unbekannte Version wird nicht beigemischt");
+        assertEquals(check.id(), checkId);
+    }
 }

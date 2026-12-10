@@ -87,14 +87,19 @@ class CheckRepositoryIT {
     @Test
     void listShowsOnlyOwnForInspectorAndAllForManager() throws Exception {
         Fixture fixture = fixture("check-list");
-        repository.putWithStatus(new CheckScope(fixture.clientId(), "anna"), UUID.randomUUID(), fixture.profileId(), "anna");
-        repository.putWithStatus(new CheckScope(fixture.clientId(), "anna"), UUID.randomUUID(), fixture.profileId(), "anna");
-        repository.putWithStatus(new CheckScope(fixture.clientId(), "ben"), UUID.randomUUID(), fixture.profileId(), "ben");
+        UUID annaCheck = UUID.randomUUID();
+        UUID secondAnnaCheck = UUID.randomUUID();
+        UUID benCheck = UUID.randomUUID();
+        repository.putWithStatus(new CheckScope(fixture.clientId(), "anna"), annaCheck, fixture.profileId(), "anna");
+        repository.putWithStatus(new CheckScope(fixture.clientId(), "anna"), secondAnnaCheck, fixture.profileId(), "anna");
+        repository.putWithStatus(new CheckScope(fixture.clientId(), "ben"), benCheck, fixture.profileId(), "ben");
 
         List<Check> inspectorChecks = repository.list(new CheckScope(fixture.clientId(), "anna"));
         assertEquals(2, inspectorChecks.size(), "Pruefer sieht fremde Pruefung nicht");
         assertTrue(inspectorChecks.stream().allMatch(check -> check.createdBy().equals("anna")));
         assertEquals(3, repository.list(new CheckScope(fixture.clientId(), null)).size(), "Manager sieht alle Pruefungen");
+        assertTrue(repository.find(new CheckScope(fixture.clientId(), "anna"), benCheck).isEmpty(), "Pruefer liest fremde Pruefung nicht");
+        assertTrue(repository.find(new CheckScope(fixture.clientId(), "anna"), annaCheck).isPresent());
         assertTrue(repository.list(new CheckScope(fixture.otherClientId(), null)).isEmpty(), "fremder Mandant sieht keine Pruefung");
     }
 

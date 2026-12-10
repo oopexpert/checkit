@@ -278,6 +278,7 @@ public class HttpServer {
     private void registerCheckRoutes(JavalinConfig config) {
         apiAccess.put(config.routes, CheckController.PATH + "/{check}", checkController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckController.PATH, checkController::list, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, CheckController.PATH + "/{check}", checkController::get, RouteRole.SESSION_REQUIRED);
     }
 
     private static boolean isClientDetailPath(String path) {

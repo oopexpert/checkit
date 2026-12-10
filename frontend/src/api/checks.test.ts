@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { createCheck, fetchChecks } from './checks';
+import { createCheck, fetchChecks, fetchCheckStructure } from './checks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -32,5 +32,19 @@ describe('checks API', () => {
       createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' }] });
     await expect(createCheck('Ähre & Co', 'x', 'Standard')).rejects.toMatchObject({ status: 409, code: 'PROFILE_NOT_RELEASED' } satisfies Partial<ApiError>);
     expect(fetchMock.mock.calls[2][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/x');
+  });
+
+  it('liest die exakte Strukturantwort und bildet CHECK_NOT_FOUND unverändert ab', async () => {
+    const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
+      units: [{ name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 2,
+        quantity: null, reason: null, ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] }],
+      summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0 }, counts: { units: 1, items: 1, ratings: 1 } };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CHECK_NOT_FOUND', requestId: 'req-2' }), { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchCheckStructure('Ähre & Co', 'a1b2')).resolves.toEqual(body);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/a1b2');
+    await expect(fetchCheckStructure('Ähre & Co', 'missing')).rejects.toMatchObject({ status: 404, code: 'CHECK_NOT_FOUND' });
   });
 });

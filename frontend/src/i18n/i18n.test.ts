@@ -180,4 +180,13 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.new.errors.PROFILE_NOT_RELEASED).toBe('Dieses Prüfprofil ist nicht freigegeben.');
     expect(de.checks.new.errors.NO_REQUIRED_RATINGS).toBe('Dieses Prüfprofil verlangt keine Bewertungen. Eine Prüfung ist nicht möglich.');
   });
+
+  it('enthält die Texte der Prüfungsübersicht mit Bezugswörtern und Fortschritt', () => {
+    expect(de.checks.overview.notFound).toBe('Diese Prüfung existiert nicht oder ist nicht zugänglich.');
+    expect(de.checks.overview.unitCount_one).toBe('{{count}} Prüfobjekt');
+    expect(de.checks.overview.unitCount_other).toBe('{{count}} Prüfobjekte');
+    expect(de.checks.overview.itemCount_one).toBe('{{count}} Prüfmerkmal');
+    expect(de.checks.overview.ratingCount_other).toBe('{{count}} Bewertungen');
+    expect(de.checks.overview.progress).toBe('{{rated}} von {{total}} bewertet');
+  });
 });

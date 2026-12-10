@@ -3,7 +3,10 @@ package de.oopexpert.checkit;
 import de.oopexpert.checkit.domain.RequiredRatingSource;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @Injectable(profiles = "test")
 public class FakeRequiredRatingSource extends RequiredRatingSourcePort {

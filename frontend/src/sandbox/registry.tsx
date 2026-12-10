@@ -25,6 +25,7 @@ import { ProfileDetail, type ProfileDetailDeps } from '../features/profiles/Prof
 import { FakeProfileBackend } from './fakeProfileBackend';
 import { FakeCheckBackend } from './fakeCheckBackend';
 import { Checks, type ChecksDeps } from '../features/checks/ChecksPage';
+import { CheckOverview, type CheckOverviewDeps } from '../features/checks/CheckOverviewPlaceholder';
 import { NewCheck, type NewCheckDeps } from '../features/checks/NewCheckPage';
 import { QualityElementTypeRename, type QualityElementTypeRenameDeps } from '../features/profiles/QualityElementTypeRenamePage';
 
@@ -90,6 +91,28 @@ export const checksScenarios = [
   ])),
   scenario('load-error', 'Ladefehler', ({ checkBackend }) => checkBackend?.failCheckWith(503, 'SERVICE_UNAVAILABLE')),
   scenario('forbidden', 'Keine Berechtigung'), scenario('not-found', 'Mandant nicht gefunden'),
+];
+const overviewBase = {
+  check: 'demo-check', profile: 'Standard', releaseNumber: 3, createdAt: releasedAt, state: 'OPEN' as const,
+  summary: { total: 3, rated: 0, missing: 3, reasonedItems: 0, zeroQuantityItems: 0 },
+  counts: { units: 2, items: 2, ratings: 3 },
+  units: [
+    { name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 2, quantity: null, reason: null,
+      ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] },
+    { name: 'Flur EG', category: 'Flur', items: [{ checkElementType: 'Boden', unit: 'm²', defaultQuantity: null, quantity: null, reason: null,
+      ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'MISSING' }] }] },
+  ],
+};
+export const checkOverviewScenarios = [
+  scenario('structure', 'Mehrere Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
+  scenario('manager', 'Manager sieht Ersteller', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, createdBy: 'anna' })),
+  scenario('empty', 'Keine Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0 }, units: [] })),
+  scenario('long', 'Lange Namen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], name: 'Prüfobjekt '.repeat(9), items: [{ ...overviewBase.units[0].items[0], checkElementType: 'Prüfmerkmal '.repeat(9) }] }] })),
+  scenario('check-not-found', 'Prüfung nicht vorhanden', ({ checkBackend }) => checkBackend?.failCheckWith(404, 'CHECK_NOT_FOUND')),
+  scenario('server-error', 'Serverfehler', ({ checkBackend }) => checkBackend?.failCheckWith(503, 'SERVICE_UNAVAILABLE')),
+  scenario('forbidden', 'Keine Berechtigung'),
+  scenario('client-not-found', 'Mandant nicht gefunden'),
+  scenario('slow', 'Laden', ({ checkBackend }) => { if (checkBackend) checkBackend.delayMs = 1200; checkBackend?.replaceStructure('demo-check', overviewBase); }),
 ];
 export const newCheckScenarios = [
   scenario('two', 'Zwei freigegebene Prüfprofile', ({ checkBackend }) => checkBackend?.replace([
@@ -569,6 +592,13 @@ export const registry: SandboxEntry[] = [
     const deps: ChecksDeps = { client: control.client, canonicalClient: control.client, membership: checkMembership(s),
       role: s.id === 'manager' ? 'MANAGER' : 'INSPECTOR', load: (client) => backend.listChecks(client) };
     return <Checks deps={deps} />;
+  } },
+  { id: 'check-overview', title: 'Prüfung', scenarios: checkOverviewScenarios, render: (s, control) => {
+    const backend = control.checkBackend ?? fallbackCheckBackend;
+    const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'client-not-found' ? 'not-found' : 'member';
+    const deps: CheckOverviewDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', membership,
+      role: s.id === 'manager' ? 'MANAGER' : 'INSPECTOR', load: (client, check) => backend.getStructure(client, check) };
+    return <CheckOverview deps={deps} />;
   } },
   { id: 'new-check', title: 'Neue Prüfung', scenarios: newCheckScenarios, render: (s, control) => {
     const backend = control.checkBackend ?? fallbackCheckBackend;

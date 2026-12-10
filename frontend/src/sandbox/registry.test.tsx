@@ -20,7 +20,8 @@ describe('Sandbox registry', () => {
       for (const scenario of entry.scenarios) {
         const backend = new FakeCategoryBackend();
         const profileBackend = new FakeProfileBackend();
-        const control = { backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        const checkBackend = new FakeCheckBackend();
+        const control = { backend, profileBackend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
           clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
         scenario.setup(control);
         const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'profile-create' ? '/profiles/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'profile-rename' ? '/Standard/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
@@ -28,10 +29,14 @@ describe('Sandbox registry', () => {
          const heading = entry.id === 'account-menu' ? 'Kontomenü'
             : entry.id === 'delete-entity-action'
             ? 'Komponenten'
-            : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
+              : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
             : entry.id !== 'quality-element-type-rename' && scenario.id === 'forbidden'
           ? 'Keine Berechtigung'
-           : entry.id !== 'quality-element-type-rename' && scenario.id === 'not-found'
+              : entry.id === 'check-overview' && ['check-not-found', 'server-error', 'slow'].includes(scenario.id) ? 'Prüfung'
+              : entry.id === 'check-overview' && scenario.id === 'client-not-found' ? 'Dieser Mandant existiert nicht mehr.'
+              : entry.id === 'check-overview' && scenario.id === 'forbidden' ? 'Keine Berechtigung'
+              : entry.id === 'check-overview' ? 'Standard – Version 3'
+            : entry.id !== 'quality-element-type-rename' && scenario.id === 'not-found'
             ? 'Dieser Mandant existiert nicht mehr.'
             : entry.id === 'unit-under-test-detail' && scenario.id === 'unit-not-found'
               ? 'Dieses Prüfobjekt existiert nicht mehr.'
@@ -44,9 +49,13 @@ describe('Sandbox registry', () => {
                 : entry.id === 'category-detail' ? 'Kategorie ‚Sanitär‘'
                 : entry.id === 'check-element-types' ? 'Prüfmerkmaltypen' : entry.id === 'check-element-type-create' ? 'Prüfmerkmaltyp anlegen'
                 : entry.id === 'check-element-type-edit' ? 'Prüfmerkmaltyp ändern' : entry.id === 'units-under-test' ? 'Prüfobjekte'
-                 : entry.id === 'unit-under-test-create' ? 'Prüfobjekt anlegen' : entry.id === 'unit-under-test-detail' ? 'Prüfobjekt ‚WC‘' : entry.id === 'unit-under-test-rename'
-                     ? 'Prüfobjekt umbenennen' : entry.id === 'checks' ? 'Prüfungen' : entry.id === 'new-check' ? 'Neue Prüfung' : 'Kategorien';
+              : entry.id === 'unit-under-test-create' ? 'Prüfobjekt anlegen' : entry.id === 'unit-under-test-detail' ? 'Prüfobjekt ‚WC‘' : entry.id === 'unit-under-test-rename'
+                       ? 'Prüfobjekt umbenennen' : entry.id === 'checks' ? 'Prüfungen' : entry.id === 'new-check' ? 'Neue Prüfung' : entry.id === 'check-overview' ? (['check-not-found', 'server-error', 'slow'].includes(scenario.id) ? 'Prüfung' : 'Standard – Version 3') : 'Kategorien';
         await waitFor(() => expect(view.container.querySelector('h1')?.textContent).toBe(heading));
+        if (entry.id === 'check-overview' && scenario.id === 'check-not-found') {
+          await view.findByRole('alert');
+          await waitFor(() => expect(view.container.querySelector('h1')?.textContent).toBe('Prüfung'));
+        }
         expect(await runAxe(view.container), `${entry.id}/${scenario.id}`).toEqual([]);
         view.unmount();
       }
@@ -78,6 +87,31 @@ describe('Sandbox registry', () => {
     }
     const checks = registry.find(({ id }) => id === 'checks');
     expect(checks!.scenarios.map(({ id }) => id)).toEqual(['member', 'multiple', 'manager', 'load-error', 'forbidden', 'not-found']);
+  }, 20000);
+
+  it('covers overview structure, empty, long names and failure states with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'check-overview')!;
+    for (const id of ['structure', 'manager', 'empty', 'long', 'check-not-found', 'server-error', 'slow']) {
+      const current = entry.scenarios.find((item) => item.id === id)!;
+      const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
+      current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined,
+        cancelDiscard: () => undefined });
+      const control = { backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined,
+        cancelDiscard: () => undefined };
+      const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { level: 1, name: id === 'check-not-found' || id === 'server-error' || id === 'slow' ? 'Prüfung' : 'Standard – Version 3' });
+      if (id === 'structure' || id === 'manager') await view.findByRole('heading', { level: 2, name: 'WC 2' });
+      if (id === 'long') await view.findByRole('heading', { level: 2, name: /Prüfobjekt/ });
+      if (id === 'manager') expect(await view.findByText('anna')).toBeInTheDocument();
+      if (id === 'empty') await view.findByText('Diese Prüfung enthält keine bewertbaren Prüfobjekte.');
+      if (id === 'check-not-found') await view.findByRole('alert');
+      if (id === 'server-error') await view.findByRole('button', { name: 'Erneut versuchen' });
+      expect(await runAxe(view.container), `check-overview/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
   }, 20000);
 
   it('covers Prüfungsliste and Beginnen interaction scenarios with axe', async () => {
