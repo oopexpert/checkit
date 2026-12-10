@@ -40,6 +40,98 @@ describe('CheckCapture', () => {
     expect(await runAxe(view.container)).toEqual([]);
   });
 
+  it('sammelt leere Bewertungen in einem PUT, speichert zuerst die Standardmenge und wechselt weiter', async () => {
+    const saveQuantity = vi.fn(async () => undefined);
+    const saveRatings = vi.fn(async () => undefined);
+    const view = renderCapture({ saveQuantity, saveRatings });
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.click(screen.getByRole('button', { name: 'Alle 3 erfüllt, weiter' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
+    expect(saveQuantity).toHaveBeenCalledTimes(1);
+    expect(saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 3);
+    expect(saveRatings).toHaveBeenCalledTimes(1);
+    expect(saveRatings).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', { bestückt: 3, geleert: 3 });
+  });
+
+  it('meldet fehlende Menge am Feld und belässt Sammelklick sowie Fokus dort', async () => {
+    const view = renderCapture({ load: vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].defaultQuantity = null; return data; }) });
+    const button = await screen.findByRole('button', { name: /Alle/u });
+    await userEvent.click(button);
+    const quantity = screen.getByLabelText('Menge (Stück)');
+    expect(await screen.findByText('Menge eintragen')).toBeInTheDocument();
+    await waitFor(() => expect(quantity).toHaveFocus());
+    expect(view.deps.saveQuantity).not.toHaveBeenCalled();
+    expect(view.deps.saveRating).not.toHaveBeenCalled();
+  });
+
+  it('speichert eine Begründung und zeigt nach Entfernen wieder fehlende Bewertungen', async () => {
+    const saveReason = vi.fn(async () => ({ item: { ...sheet.units[0].items[0], reason: 'Tür verschlossen', ratings: sheet.units[0].items[0].ratings.map((rating) => ({ ...rating, state: 'REASONED' })) } }));
+    const view = renderCapture({ saveReason });
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Nicht bewertet' }));
+    const reason = await screen.findByRole('textbox', { name: 'Begründung' });
+    await userEvent.type(reason, 'Tür verschlossen');
+    await userEvent.tab();
+    await waitFor(() => expect(saveReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'Tür verschlossen'));
+    expect(screen.getByText('Begründet nicht bewertet: Tür verschlossen')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Doch bewerten' })).toBeInTheDocument();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('sendet beim Sammelklick nur leere Felder und ignoriert den Doppelklick', async () => {
+    const load = vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].ratings[0].value = 1; data.units[0].items[0].ratings[0].state = 'RATED'; return data; });
+    let resolve!: () => void;
+    const saveRatings = vi.fn(() => new Promise<void>((done) => { resolve = done; }));
+    const view = renderCapture({ load, saveRatings });
+    const button = await screen.findByRole('button', { name: 'Übrige 1 erfüllt, weiter' });
+    await userEvent.dblClick(button);
+    await waitFor(() => expect(saveRatings).toHaveBeenCalledTimes(1));
+    expect(saveRatings).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', { geleert: 3 });
+    resolve();
+    await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
+  });
+
+  it('lässt einen fehlgeschlagenen Sammel-PUT am Prüfmerkmal mit Fokus auf der Aktion', async () => {
+    const view = renderCapture({ saveRatings: vi.fn(async () => { throw new ApiError(503, 'SERVICE_UNAVAILABLE'); }) });
+    const button = await screen.findByRole('button', { name: 'Alle 3 erfüllt, weiter' });
+    await userEvent.click(button);
+    expect(await screen.findByText('Die Bewertungen konnten nicht gespeichert werden. Prüfen Sie die Eingaben und versuchen Sie es erneut.')).toBeInTheDocument();
+    await waitFor(() => expect(button).toHaveFocus());
+    expect(view.router.state.location.pathname).toContain('/units/WC%201/items/M%C3%BClleimer');
+  });
+
+  it('verlangt eine nicht leere Begründung, bevor der Bildschirm verlassen wird', async () => {
+    const view = renderCapture();
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Nicht bewertet' }));
+    const reason = await screen.findByRole('textbox', { name: 'Begründung' });
+    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(await screen.findByText('Begründung eintragen.')).toBeInTheDocument();
+    await waitFor(() => expect(reason).toHaveFocus());
+    expect(view.deps.saveRating).not.toHaveBeenCalled();
+  });
+
+  it('bietet bei Menge 0 keinen Sammelklick und spart den Begründungsschalter aus', async () => {
+    const saveQuantity = vi.fn(async () => undefined);
+    const saveRatings = vi.fn(async () => undefined);
+    renderCapture({ load: vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].defaultQuantity = null; return data; }), saveQuantity, saveRatings });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    await userEvent.type(quantity, '0');
+    expect(await screen.findByText('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Nicht bewertet' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Keine Gegenstände, weiter' }));
+    expect(saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 0);
+    expect(saveRatings).not.toHaveBeenCalled();
+  });
+
+  it('bietet mit gespeicherter Begründung nur Weiter statt Sammelklick an', async () => {
+    const load = vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].reason = 'Tür verschlossen'; data.units[0].items[0].ratings.forEach((rating) => { rating.state = 'REASONED'; }); return data; });
+    renderCapture({ load });
+    await screen.findByText('Begründet nicht bewertet: Tür verschlossen');
+    expect(screen.getByRole('button', { name: 'Weiter' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /erfüllt, weiter/u })).not.toBeInTheDocument();
+  });
+
   it('speichert Vorbelegung vor Bewertung, verhindert Wert über Menge und setzt Fokus auf Fehlerfeld', async () => {
     const user = userEvent.setup();
     const view = renderCapture({ saveRating: vi.fn(async () => { throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'value', code: 'VALUE_ABOVE_QUANTITY', params: { quantity: 3 } }]); }) });

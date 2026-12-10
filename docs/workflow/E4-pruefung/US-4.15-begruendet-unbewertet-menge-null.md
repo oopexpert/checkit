@@ -2,7 +2,7 @@
 
 > Folgestory zu US-4.13, schlank. Entscheidungen V-E4-13, V-E4-14, V-E4-15.
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Must – eine Lücke muss begründbar sein (nicht zugänglich, Gegenstand fehlt), sonst wird jede Lücke beim Abschließen zur Warnung.
 - **Abhängigkeiten:** US-4.14, US-4.12; [story-schnitt-teil2.md](story-schnitt-teil2.md) (Bewertungszustände, Annahme 5)
@@ -38,14 +38,14 @@ Kein T3 (gleiche SQL-Art wie US-4.12; der Wächter aus US-4.10 belegt die Kaskad
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T1, T2 | `CheckRatingServiceTest.reasonChecksPermissionAndOwnershipBeforeLookup`; `CheckHttpSliceTest.reasonRouteRequiresMembershipOwnershipAndCsrf` (Routenzeile) | ✖ offen |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `CaptureScreen.test › Begründung: Doppelaktion, 503, Fokus auf Feld`; Rauchtest „US-4.15 Fehlerpfad: leere Begründung“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers reason and quantity-zero states`; Rauchtest „US-4.15 320 px“ | ✖ offen |
-| AC1, AC2, AC3 | T1, T2, T1 (Frontend), T4 | `CheckRatingServiceTest.storesReasonTrimmedAndRefusesEmptyOrLong`; `CheckHttpSliceTest.reasonRoundTripAndErrorCodes` (reale Fehlerform); `CaptureScreen.test › Reveal folgt dem Kontrollfeld, Pflicht, Abwählen`; Rauchtest „US-4.15 Nicht bewertet mit Begründung“ | ✖ offen |
-| AC4 | T1 (Frontend), T4 | `CaptureScreen.test › Menge 0: Hinweiszeile, Beschriftung, kein Kontrollfeld`; Rauchtest „US-4.15 Menge 0, weiter“ | ✖ offen |
-| AC5 | T1 (Frontend) | `CaptureScreen.test › mit Begründung kein Sammelklick` | ✖ offen |
-| AC6 | T1 | `RatingStateTest.derivesBewertetReasonedOrMissing`, `.quantityZeroIsReasonedUnrated`, `.reasonWorksAgainAfterQuantityRises` | ✖ offen |
-| AC7 | T2, T3 | `CheckHttpSliceTest.foreignCheckIsNotFoundOnReasonRoute`; `ClientRepositoryIT.cascadeCoversEveryTableWithClientPath` (US-4.10); `MigrationRulesTest` | ✖ offen |
+| S-AUTH, S-CSRF | T1, T2 | `CheckRatingServiceTest.reasonChecksPermissionAndOwnershipBeforeLookup`; `CheckHttpSliceTest.reasonRouteRequiresMembershipOwnershipAndCsrf` (Routenzeile) | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `CaptureScreen.test › Begründung: Doppelaktion, 503, Fokus auf Feld`; Rauchtest „US-4.15 Fehlerpfad: leere Begründung“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers reason and quantity-zero states`; Rauchtest „US-4.15 320 px“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC1, AC2, AC3 | T1, T2, T1 (Frontend), T4 | `CheckRatingServiceTest.storesReasonTrimmedAndRefusesEmptyOrLong`; `CheckHttpSliceTest.reasonRoundTripAndErrorCodes` (reale Fehlerform); `CaptureScreen.test › Reveal folgt dem Kontrollfeld, Pflicht, Abwählen`; Rauchtest „US-4.15 Nicht bewertet mit Begründung“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC4 | T1 (Frontend), T4 | `CaptureScreen.test › Menge 0: Hinweiszeile, Beschriftung, kein Kontrollfeld`; Rauchtest „US-4.15 Menge 0, weiter“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC5 | T1 (Frontend) | `CaptureScreen.test › mit Begründung kein Sammelklick` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC6 | T1 | `RatingStateTest.derivesBewertetReasonedOrMissing`, `.quantityZeroIsReasonedUnrated`, `.reasonWorksAgainAfterQuantityRises` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC7 | T2, T3 | `CheckHttpSliceTest.foreignCheckIsNotFoundOnReasonRoute`; `ClientRepositoryIT.cascadeCoversEveryTableWithClientPath` (US-4.10); `MigrationRulesTest` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
 
 ## Annahmen und offene Fragen
 
@@ -62,12 +62,12 @@ Kein T3 (gleiche SQL-Art wie US-4.12; der Wächter aus US-4.10 belegt die Kaskad
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | 2026-12-10 19:25 bis 2026-12-10 20:07 (Zeitstempel, ohne Abzug von Unterbrechungen) |
 | Zeilen der Story-Datei | |
 | Eigene AC | |
 | Standardkriterien (Kennungen unter „Gilt“) | |
 | Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
 | Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | 0 berichtet |
 | Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | Frontend 713, typecheck gruen (Orchestrator) |

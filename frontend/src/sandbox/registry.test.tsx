@@ -92,7 +92,7 @@ describe('Sandbox registry', () => {
 
   it('covers capture screen states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-capture')!;
-    for (const id of ['empty', 'standard', 'partial', 'above-quantity', 'below-values', 'completed', 'server-error', 'pending']) {
+    for (const id of ['empty', 'standard', 'partial', 'reason-set', 'reasoned', 'above-quantity', 'below-values', 'completed', 'server-error', 'save-error', 'pending']) {
       const current = entry.scenarios.find((scenario) => scenario.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
@@ -102,7 +102,8 @@ describe('Sandbox registry', () => {
       const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/units/WC%202/items/M%C3%BClleimer'] });
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
       await view.findByRole('heading', { name: id === 'server-error' || id === 'pending' ? 'Prüfmerkmal erfassen' : 'WC 2: Mülleimer' });
-      if (id !== 'pending') await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
+       if (id !== 'pending') await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
+       if (id === 'reasoned') expect(view.container).toHaveTextContent('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.');
       expect(await runAxe(view.container), `check-capture/${id}`).toEqual([]);
       view.unmount(); router.dispose();
     }

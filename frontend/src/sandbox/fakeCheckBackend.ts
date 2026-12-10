@@ -8,17 +8,21 @@ export class FakeCheckBackend {
   private profiles: CheckableProfile[] = [];
   private failure?: number;
   private checkFailure?: { status: number; code: string };
+  private entryFailure?: { status: number; code: string };
   private checks: CheckRecord[] = [];
   private structures = new Map<string, CheckStructure>();
   readonly createCalls: Array<{ client: string; id: string; profile: string }> = [];
   readonly quantityCalls: Array<{ client: string; check: string; unit: string; item: string; quantity: number | null }> = [];
   readonly ratingCalls: Array<{ client: string; check: string; unit: string; item: string; quality: string; value: number | null }> = [];
+  readonly ratingsCalls: Array<{ client: string; check: string; unit: string; item: string; values: Record<string, number> }> = [];
+  readonly reasonCalls: Array<{ client: string; check: string; unit: string; item: string; reason: string | null }> = [];
 
   replace(profiles: CheckableProfile[]): void { this.profiles = profiles.map((profile) => ({ ...profile })); }
   failWith(status: number): void { this.failure = status; }
   replaceChecks(checks: CheckRecord[]): void { this.checks = checks.map((check) => ({ ...check })); }
   replaceStructure(check: string, structure: CheckStructure): void { this.structures.set(check, structuredClone(structure)); }
   failCheckWith(status: number, code: string): void { this.checkFailure = { status, code }; }
+  failEntryWith(status: number, code: string): void { this.entryFailure = { status, code }; }
 
   async listCheckable(_client: string): Promise<{ profiles: CheckableProfile[] }> {
     if (this.delayMs > 0) await new Promise((resolve) => window.setTimeout(resolve, this.delayMs));
@@ -64,7 +68,26 @@ export class FakeCheckBackend {
     });
   }
 
+  async saveRatings(client: string, check: string, unit: string, item: string, values: Record<string, number>): Promise<{ item: CheckItemUpdate }> {
+    this.ratingsCalls.push({ client, check, unit, item, values: { ...values } });
+    return this.updateItem(check, unit, item, (target) => {
+      for (const [quality, value] of Object.entries(values)) {
+        const rating = target.ratings.find((entry) => entry.qualityElementType === quality);
+        if (rating && rating.value === null) { rating.value = value; rating.state = 'RATED'; }
+      }
+    });
+  }
+
+  async saveReason(client: string, check: string, unit: string, item: string, reason: string | null): Promise<{ item: CheckItemUpdate }> {
+    this.reasonCalls.push({ client, check, unit, item, reason });
+    return this.updateItem(check, unit, item, (target) => {
+      target.reason = reason;
+      target.ratings = target.ratings.map((rating) => ({ ...rating, state: rating.value !== null ? 'RATED' : target.quantity === 0 ? 'QUANTITY_ZERO' : reason ? 'REASONED' : 'MISSING' }));
+    });
+  }
+
   private updateItem(check: string, unit: string, itemName: string, update: (item: CheckStructure['units'][number]['items'][number]) => void): { item: CheckItemUpdate } {
+    if (this.entryFailure) throw new ApiError(this.entryFailure.status, this.entryFailure.code);
     const structure = this.structures.get(check);
     const item = structure?.units.find((entry) => entry.name === unit)?.items.find((entry) => entry.checkElementType === itemName);
     if (!structure || !item) throw new ApiError(404, 'CHECK_ITEM_NOT_FOUND');

@@ -69,3 +69,11 @@ export function updateCheckQuantity(client: string, check: string, unit: string,
 export function updateCheckRating(client: string, check: string, unit: string, item: string, quality: string, value: number | null): Promise<{ item: CheckItemUpdate }> {
   return putJson(`${itemPath(client, check, unit, item)}/ratings/${encodeURIComponent(quality)}`, { value });
 }
+
+export function updateCheckRatings(client: string, check: string, unit: string, item: string, values: Record<string, number>): Promise<{ item: CheckItemUpdate }> {
+  return putJson(`${itemPath(client, check, unit, item)}/ratings`, { values });
+}
+
+export function updateCheckReason(client: string, check: string, unit: string, item: string, reason: string | null): Promise<{ item: CheckItemUpdate }> {
+  return putJson(`${itemPath(client, check, unit, item)}/reason`, { reason });
+}

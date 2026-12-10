@@ -34,6 +34,9 @@ describe('CheckOverview', () => {
     expect(screen.getByText('Standardmenge 2')).toBeInTheDocument();
     expect(screen.getByText('2 Bewertungen')).toBeInTheDocument();
     expect(screen.getByText('0 von 3 bewertet')).toBeInTheDocument();
+    expect(screen.getByText('3 Bewertungen fehlen')).toBeInTheDocument();
+    expect(view.container.querySelectorAll('.check-overview__ratings')).toHaveLength(2);
+    expect(view.container.querySelector('.check-overview__ratings')).toHaveTextContent('fehlend');
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '0');
     expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual(['WC 2', 'Flur EG']);
     expect(view.container.textContent).not.toContain('private-id');
@@ -110,7 +113,7 @@ describe('CheckOverview', () => {
       summary: { total: 200, rated: 0, missing: 200, reasonedItems: 0, zeroQuantityItems: 0 } }));
     expect(await screen.findByText(/200 Prüfobjekte/)).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(200);
-    expect(screen.getAllByText(/sichtbar sauber: nicht bewertet/u)).toHaveLength(200);
+    expect(screen.getAllByText(/sichtbar sauber: fehlend/u)).toHaveLength(200);
     expect(screen.getByRole('heading', { level: 2, name: 'Prüfobjekt 001' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Prüfobjekt 200' })).toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { createCheck, fetchChecks, fetchCheckStructure, updateCheckQuantity, updateCheckRating } from './checks';
+import { createCheck, fetchChecks, fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason } from './checks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -63,5 +63,19 @@ describe('checks API', () => {
     expect(fetchMock.mock.calls[2][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/check-1/units/WC%201/items/M%C3%BClleimer%20%2F%20Eimer/ratings/best%C3%BCckt');
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ quantity: 3 });
     expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ value: 4 });
+  });
+
+  it('sendet Sammelbewertungen und Begründungen an die vorgesehenen Routen', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ item: {} }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ item: {} }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await updateCheckRatings('Demo', 'check-1', 'WC 1', 'Mülleimer', { bestückt: 3, geleert: 3 });
+    await updateCheckReason('Demo', 'check-1', 'WC 1', 'Mülleimer', 'Tür verschlossen');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%201/items/M%C3%BClleimer/ratings');
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ values: { bestückt: 3, geleert: 3 } });
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%201/items/M%C3%BClleimer/reason');
+    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ reason: 'Tür verschlossen' });
   });
 });

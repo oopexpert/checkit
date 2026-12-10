@@ -2,7 +2,7 @@
 
 > Folgestory zu US-4.13 (Erfassungsbildschirm), schlank. Entscheidung V-E4-12 (Variante A) und Leitziel F-E4-11: im Regelfall ein Klick je Prüfmerkmal.
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Must – senkt den Aufwand im Normalfall (Menge wie Standard, alles erfüllt) auf einen Klick je Prüfmerkmal.
 - **Abhängigkeiten:** US-4.13, US-4.12 ([ux-pruefung.md](ux-pruefung.md) Abschnitt 2.1)
@@ -38,16 +38,16 @@ Gegenprobe (höchstens eine, Einzeltest): Filter „nur leere Felder“ im Samme
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T1, T2 | `CheckRatingServiceTest.bulkFillChecksPermissionAndOwnershipBeforeLookup`; `CheckHttpSliceTest.bulkRouteRequiresMembershipOwnershipAndCsrf` (Routenzeile) | ✖ offen |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER, S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `CaptureScreen.test › Doppelklick auf Sammelklick sendet einmal`, `› 503 bleibt am Bildschirm`; Rauchtest „US-4.14 Doppelklick Sammelklick“ (ein `PUT`/`POST`) | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test` (Plural/Zahlen); axe in `registry.test.tsx › covers bulk states`; Rauchtest „US-4.14 320 px“ | ✖ offen |
-| AC1 | T1 (Frontend) | `CaptureScreen.test › Beschriftungen: alle leer, einige gefüllt, alle gefüllt, letzter Bildschirm, folgt der Menge` | ✖ offen |
-| AC2 | T1, T2, T4 | `CheckRatingServiceTest.bulkFillSetsQuantityAndEmptyValues`; `CheckHttpSliceTest.bulkFillRoundTrip`; Rauchtest „US-4.14 Alle erfüllt, weiter“, „Übrige erfüllt, weiter“ | ✖ offen |
-| AC3 | T1 | `CheckRatingServiceTest.bulkFillNeverOverwritesExistingValues` | ✖ offen |
-| AC4 | T1, T1 (Frontend) | `CheckRatingServiceTest.bulkFillIsAllOrNothing` (Rekorder-Fake: Fehler nach erstem Schritt, nichts bleibt); `CaptureScreen.test › Fehler beim Sammelklick bleibt am Bildschirm` | ✖ offen |
-| AC5 | T1 (Frontend) | `CaptureScreen.test › Sammelklick ohne Menge meldet „Menge eintragen“` | ✖ offen |
-| AC6 | T1 (Frontend), T4 | `CaptureScreen.test › erneut geöffnet zeigt Werte und Weiter`; Rauchtest „US-4.14 Wert nach Sammelklick ändern und leeren“ | ✖ offen |
-| AC7 | T1 (Frontend) | `CaptureScreen.test › Menge 0 bietet keinen Sammelklick` | ✖ offen |
+| S-AUTH, S-CSRF | T1, T2 | `CheckRatingServiceTest.bulkFillChecksPermissionAndOwnershipBeforeLookup`; `CheckHttpSliceTest.bulkRouteRequiresMembershipOwnershipAndCsrf` (Routenzeile) | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER, S-FOKUS-SEITENWECHSEL | T1 (Frontend), T4 | `CaptureScreen.test › Doppelklick auf Sammelklick sendet einmal`, `› 503 bleibt am Bildschirm`; Rauchtest „US-4.14 Doppelklick Sammelklick“ (ein `PUT`/`POST`) | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test` (Plural/Zahlen); axe in `registry.test.tsx › covers bulk states`; Rauchtest „US-4.14 320 px“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC1 | T1 (Frontend) | `CaptureScreen.test › Beschriftungen: alle leer, einige gefüllt, alle gefüllt, letzter Bildschirm, folgt der Menge` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC2 | T1, T2, T4 | `CheckRatingServiceTest.bulkFillSetsQuantityAndEmptyValues`; `CheckHttpSliceTest.bulkFillRoundTrip`; Rauchtest „US-4.14 Alle erfüllt, weiter“, „Übrige erfüllt, weiter“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC3 | T1 | `CheckRatingServiceTest.bulkFillNeverOverwritesExistingValues` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC4 | T1, T1 (Frontend) | `CheckRatingServiceTest.bulkFillIsAllOrNothing` (Rekorder-Fake: Fehler nach erstem Schritt, nichts bleibt); `CaptureScreen.test › Fehler beim Sammelklick bleibt am Bildschirm` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC5 | T1 (Frontend) | `CaptureScreen.test › Sammelklick ohne Menge meldet „Menge eintragen“` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC6 | T1 (Frontend), T4 | `CaptureScreen.test › erneut geöffnet zeigt Werte und Weiter`; Rauchtest „US-4.14 Wert nach Sammelklick ändern und leeren“ | ✔ grün (Rauchtest-Belege am Ende der Welle) |
+| AC7 | T1 (Frontend) | `CaptureScreen.test › Menge 0 bietet keinen Sammelklick` | ✔ grün (Rauchtest-Belege am Ende der Welle) |
 
 ## Annahmen und offene Fragen
 
@@ -64,12 +64,12 @@ Gegenprobe (höchstens eine, Einzeltest): Filter „nur leere Felder“ im Samme
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | 2026-12-10 19:25 bis 2026-12-10 20:07 (Zeitstempel, ohne Abzug von Unterbrechungen) |
 | Zeilen der Story-Datei | |
 | Eigene AC | |
 | Standardkriterien (Kennungen unter „Gilt“) | |
 | Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
 | Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | 0 berichtet |
 | Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | Frontend 713, typecheck gruen (Orchestrator) |

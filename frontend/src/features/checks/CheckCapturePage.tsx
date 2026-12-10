@@ -3,11 +3,12 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, type CheckStructure, type CheckStructureItem } from '../../api/checks';
+import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason, type CheckStructure, type CheckStructureItem } from '../../api/checks';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useSubmit } from '../../hooks/useSubmit';
 import { formatQuantity } from '../../lib/quantity';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
@@ -22,6 +23,8 @@ export interface CheckCaptureDeps {
   load?(client: string, check: string): Promise<CheckStructure>;
   saveQuantity?(client: string, check: string, unit: string, item: string, quantity: number | null): Promise<unknown>;
   saveRating?(client: string, check: string, unit: string, item: string, quality: string, value: number | null): Promise<unknown>;
+  saveRatings?(client: string, check: string, unit: string, item: string, values: Record<string, number>): Promise<unknown>;
+  saveReason?(client: string, check: string, unit: string, item: string, reason: string | null): Promise<unknown>;
 }
 
 export function CheckCapturePage() {
@@ -66,9 +69,16 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [retrySave, setRetrySave] = useState<(() => Promise<unknown>) | undefined>();
   const [quantityDirty, setQuantityDirty] = useState(false);
+  const [reasonText, setReasonText] = useState('');
+  const [reasonSelected, setReasonSelected] = useState(false);
+  const [reasonError, setReasonError] = useState('');
+  const [actionError, setActionError] = useState('');
   const busy = useRef(false);
   const quantitySaved = useRef(false);
   const quantityRef = useRef<HTMLInputElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const { pending: actionPending, submit } = useSubmit(actionRef);
   const ratingRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const load = useRef(deps.load ?? fetchCheckStructure);
   load.current = deps.load ?? fetchCheckStructure;
@@ -100,6 +110,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity));
     quantitySaved.current = current.item.quantity !== null;
     setRatingTexts(Object.fromEntries(current.item.ratings.map((rating) => [rating.qualityElementType, rating.value === null ? '' : formatQuantity(rating.value)])));
+    setReasonText(current.item.reason ?? ''); setReasonSelected(false); setReasonError('');
+    setActionError('');
     setErrors({}); setQuantityDirty(false); setSaveState('saved'); setRetrySave(undefined);
   }, [current?.unit.name, current?.item.checkElementType, current?.item.quantity, current?.item.ratings]);
 
@@ -113,13 +125,14 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     catch (error) {
       if (error instanceof ApiError && error.status === 422) {
         const code = error.fieldErrors[0]?.code ?? error.code;
-        const field = code === 'QUANTITY_BELOW_VALUES' || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
-        const message = validationMessage(code, current?.item, quantityText, t);
+        const field = errorField === 'reason' ? 'reason' : code === 'QUANTITY_BELOW_VALUES' || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
+        const message = field === 'reason' ? code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired') : validationMessage(code, current?.item, quantityText, t);
         setErrors((previousErrors) => ({ ...previousErrors, [field]: message }));
-        window.requestAnimationFrame(() => (field === 'quantity' ? quantityRef.current : ratingRefs.current[errorField])?.focus());
+        window.requestAnimationFrame(() => (field === 'quantity' ? quantityRef.current : field === 'reason' ? reasonRef.current : ratingRefs.current[errorField])?.focus());
       } else {
         setSaveState('failed');
         setRetrySave(() => action);
+        window.requestAnimationFrame(() => (errorField === 'reason' ? reasonRef.current : ratingRefs.current[errorField])?.focus());
       }
       return false;
     } finally { busy.current = false; }
@@ -173,6 +186,68 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     else navigate(overviewPath);
   };
 
+  const saveReason = async (reason: string | null) => {
+    if (!current || readOnly) return true;
+    if (reason !== null && !reason.trim()) {
+      setReasonError(t('checks.capture.reasonRequired')); reasonRef.current?.focus(); return false;
+    }
+    if (reason !== null && reason.trim().length > 500) {
+      setReasonError(t('checks.capture.reasonTooLong')); reasonRef.current?.focus(); return false;
+    }
+    let updatedItem: { item: CheckStructureItem } | undefined;
+    const saved = await save(async () => { updatedItem = await (deps.saveReason ?? updateCheckReason)(clientName, check, current.unit.name, current.item.checkElementType, reason?.trim() ?? null) as { item: CheckStructureItem }; }, 'reason');
+    if (saved) {
+      setReasonText(reason?.trim() ?? ''); setReasonSelected(false); setReasonError('');
+      if (updatedItem) setDetail((previous) => previous ? ({ ...previous, units: previous.units.map((entry) => ({ ...entry, items: entry.items.map((candidate) => candidate === current.item ? updatedItem!.item : candidate) })) }) : previous);
+    }
+    return saved;
+  };
+
+  const primaryAction = async () => {
+    if (actionPending) return;
+    if (!current || readOnly) { await goTo(next); return; }
+    await submit(async () => {
+      setActionError('');
+      if (quantityValue === null && current.item.quantity === null && current.item.defaultQuantity === null) {
+        setErrors((previousErrors) => ({ ...previousErrors, quantity: t('checks.capture.quantityRequired') }));
+        quantityRef.current?.focus(); return;
+      }
+      if (isInputIssue(quantityValue)) {
+        setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t) }));
+        quantityRef.current?.focus(); return;
+      }
+      if (!await commitQuantity()) return;
+      if (current.item.quantity === 0 || quantityValue === 0 || reasonSelected || current.item.reason) {
+        if (reasonSelected) {
+          if (!reasonText.trim()) { setReasonError(t('checks.capture.reasonRequired')); reasonRef.current?.focus(); return; }
+          if (reasonText.trim().length > 500) { setReasonError(t('checks.capture.reasonTooLong')); reasonRef.current?.focus(); return; }
+          if (reasonText.trim() !== current.item.reason && !await saveReason(reasonText)) return;
+        }
+        await goTo(next); return;
+      }
+      const quantity = quantityValue ?? current.item.quantity ?? current.item.defaultQuantity;
+      if (quantity === null) {
+        setErrors((previousErrors) => ({ ...previousErrors, quantity: t('checks.capture.quantityRequired') }));
+        quantityRef.current?.focus(); return;
+      }
+      if (!quantitySaved.current) {
+        const quantityStored = await save(() => (deps.saveQuantity ?? updateCheckQuantity)(clientName, check, current.unit.name, current.item.checkElementType, quantity));
+        if (!quantityStored) { actionRef.current?.focus(); setActionError(t('checks.capture.actionFailed')); return; }
+        quantitySaved.current = true; setQuantityDirty(false);
+      }
+      const emptyRatings = current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim());
+      for (const rating of current.item.ratings.filter((entry) => !emptyRatings.includes(entry))) {
+        if (!await commitRating(rating.qualityElementType)) return;
+      }
+      if (emptyRatings.length) {
+        const values = Object.fromEntries(emptyRatings.map((rating) => [rating.qualityElementType, quantity]));
+        const saved = await save(() => (deps.saveRatings ?? updateCheckRatings)(clientName, check, current.unit.name, current.item.checkElementType, values));
+        if (!saved) { actionRef.current?.focus(); setActionError(t('checks.capture.actionFailed')); return; }
+      }
+      navigateTo(next);
+    });
+  };
+
   const navigateTo = (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
     navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : overviewPath);
   };
@@ -209,7 +284,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
             aria-invalid={Boolean(errors.quantity)} aria-describedby={`capture-quantity-hint${errors.quantity ? ' capture-quantity-error' : ''}`}
             onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => { setQuantityText(event.target.value); setQuantityDirty(true); setErrors((prev) => ({ ...prev, quantity: '' })); }}
             onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
-          <p id="capture-quantity-hint" className="check-capture__hint">{current.item.defaultQuantity === null ? t('checks.capture.noDefault') : t('checks.capture.defaultHint', { value: formatQuantity(current.item.defaultQuantity), current: quantityText })}</p>
+           <p id="capture-quantity-hint" className="check-capture__hint">{current.item.defaultQuantity === null ? t('checks.capture.noDefault') : t('checks.capture.defaultHint', { value: formatQuantity(current.item.defaultQuantity), current: quantityText })}</p>
+            {(quantityValue === 0 || current.item.quantity === 0) && <p className="check-capture__hint">{t('checks.capture.quantityZeroHint')}</p>}
           <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
         </div>
         <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.fulfilled')}</p>
@@ -226,11 +302,33 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
             <p id={`capture-rating-error-${index}`} className="check-capture__error" aria-live="polite">{errors[rating.qualityElementType]}</p>
           </div>)}
         </div>
+        {!readOnly && quantityValue !== 0 && current.item.quantity !== 0 && <div className="check-capture__reason">
+          {current.item.reason && !reasonSelected
+            ? <p>{t('checks.capture.reasonSaved', { reason: current.item.reason })} <button type="button" className="button button--secondary" onClick={() => { void saveReason(null); }}>{t('checks.capture.rateAnyway')}</button></p>
+            : <>
+              <label className="check-capture__reason-toggle"><input type="checkbox" aria-describedby="capture-reason-description" checked={reasonSelected} onChange={(event) => {
+                const checked = event.target.checked; setReasonSelected(checked); setReasonError('');
+                if (!checked && current.item.reason) void saveReason(null);
+                if (checked) window.requestAnimationFrame(() => reasonRef.current?.focus());
+              }} />{t('checks.capture.notRatedAction')}</label>
+              <p id="capture-reason-description" className="check-capture__hint">{t('checks.capture.reasonDescription')}</p>
+              {reasonSelected && <div className="check-capture__reason-field">
+                <label htmlFor="capture-reason">{t('checks.capture.reasonLabel')}</label>
+                <textarea ref={reasonRef} id="capture-reason" maxLength={500} value={reasonText} aria-invalid={Boolean(reasonError || errors.reason)} aria-describedby={`capture-reason-hint${reasonError || errors.reason ? ' capture-reason-error' : ''}`}
+                  onChange={(event) => { setReasonText(event.target.value); setReasonError(''); }}
+                  onBlur={() => { if (!reasonText.trim()) { setReasonError(t('checks.capture.reasonRequired')); return; } void saveReason(reasonText); }} />
+                <p id="capture-reason-hint" className="check-capture__hint">{t('checks.capture.reasonCount', { count: reasonText.length })}</p>
+                <p id="capture-reason-error" className="check-capture__error" aria-live="polite">{reasonError || errors.reason}</p>
+              </div>}
+            </>}
+        </div>}
         <p className="check-capture__save-error" role="alert">{saveState === 'failed' ? <>{t('checks.capture.saveFailed')} <button className="button button--secondary" type="button" onClick={() => { if (retrySave) void save(retrySave); }}>{t('checks.capture.retrySave')}</button></> : ''}</p>
+        {actionError && <p className="check-capture__error" role="alert">{actionError}</p>}
         <p className="check-capture__status" role="status">{saveState === 'saved' ? t('checks.capture.status.saved') : saveState === 'saving' ? t('checks.capture.status.saving') : t('checks.capture.status.failed')}</p>
-        <div className="check-capture__actions">
+      <div className="check-capture__actions">
           <p>{next ? t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType }) : t('checks.capture.lastTarget')}</p>
-          <button className="button" type="button" onClick={() => void goTo(next)}>{next ? t('checks.capture.next') : t('checks.capture.toOverview')}</button>
+          <button ref={actionRef} className="button" type="button" onClick={() => void primaryAction()}>{readOnly ? (next ? t('checks.capture.next') : t('checks.capture.toOverview')) : reasonSelected || current.item.reason ? (next ? t('checks.capture.next') : t('checks.capture.toOverview')) : quantityValue === 0 || current.item.quantity === 0 ? t(next ? 'checks.capture.zeroNext' : 'checks.capture.zeroOverview') : current.item.ratings.every((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? (next ? t('checks.capture.next') : t('checks.capture.toOverview')) : t(current.item.ratings.some((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? (next ? 'checks.capture.remainingNext' : 'checks.capture.remainingOverview') : (next ? 'checks.capture.allNext' : 'checks.capture.allOverview'), { count: current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}</button>
+          {!readOnly && !reasonSelected && !current.item.reason && quantityValue !== 0 && current.item.quantity !== 0 && current.item.ratings.some((rating) => !ratingTexts[rating.qualityElementType]?.trim()) && <button className="button button--secondary" type="button" onClick={() => void goTo(next)}>{next ? t('checks.capture.next') : t('checks.capture.toOverview')}</button>}
           <div className="check-capture__back">{previous && <button className="button button--secondary" type="button" onClick={() => void goTo(previous)}>{t('checks.capture.previous')}</button>}</div>
         </div>
       </>}

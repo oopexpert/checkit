@@ -105,6 +105,11 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
         ].join(t('checks.overview.countSeparator'))}</p>
         <section className="check-overview__progress">
           <p>{t('checks.overview.progress', { rated: detail.summary.rated, total: detail.summary.total })}</p>
+          <ul className="check-overview__summary">
+            <li>{t('checks.overview.missingSummary', { count: detail.summary.missing })}</li>
+            <li>{t('checks.overview.reasonedSummary', { count: detail.summary.reasonedItems })}</li>
+            <li>{t('checks.overview.zeroSummary', { count: detail.summary.zeroQuantityItems })}</li>
+          </ul>
           <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />
         </section>
         {detail.units.length === 0
@@ -124,7 +129,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                   {item.unit && <p className="check-overview__item-unit">{t('checks.overview.unit', { unit: item.unit })}</p>}
                   {item.defaultQuantity !== null && <p className="check-overview__default">{t('checks.overview.defaultQuantity', { value: item.defaultQuantity })}</p>}
                   <ul className="check-overview__ratings">
-                    {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.value === null ? t('checks.capture.notRated') : t('checks.capture.valueOf', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 })}</li>)}
+                     {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.state === 'RATED' ? t('checks.capture.stateRated', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 }) : rating.state === 'REASONED' ? t('checks.capture.stateReasoned', { reason: item.reason ?? '' }) : rating.state === 'QUANTITY_ZERO' ? t('checks.capture.stateZero') : t('checks.capture.stateMissing')}</li>)}
                   </ul>
                   {item.quantity !== null && <p className="check-overview__item-unit">{t('checks.capture.quantitySummary', { value: item.quantity, unit: item.unit })}</p>}
                 </li>)}
