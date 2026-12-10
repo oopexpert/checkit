@@ -34,3 +34,5 @@ Quelle der Fragen: [altsystem-pruefung-modell.md](altsystem-pruefung-modell.md),
 | V-E4-7 | Kein Zuruecksetzen des Entwurfs auf eine Version. |
 | V-E4-8 | Alte Versionen sind nur relevant, wo eine Pruefung darauf basiert (Teil 2); keine Versionsuebersicht und keine eigene Ansicht einer Version in Teil 1 ("erst einmal keine spezielle Ansicht"). |
 | V-E4-9 | Die Kopie nutzt max_value; die Umbenennung "Standardmenge" (F-E4-10) spaeter fuer Entwurf und Kopie gemeinsam. |
+
+| V-E4-10 | **Entschieden (Auftraggeber, 2026-12-10):** Prüfprofile werden nur vom Administrator über das Löschen des Mandanten gelöscht; das bedeutet meist das Ende eines Vertrags auf höherer Ebene. Folge: Beim Löschen des Mandanten (Administrator) werden alles mitgelöscht, auch Versionen, Prüfungen und Bewertungen (mit Rückfrage und Zähler). **Offen (Rückfrage):** Ob der Manager Prüfprofile weiterhin einzeln löschen darf (so gebaut in US-3.9/US-4.3). |
