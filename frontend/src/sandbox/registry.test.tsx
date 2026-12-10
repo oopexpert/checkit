@@ -143,7 +143,8 @@ describe('Sandbox registry', () => {
   it('covers release states and dialogs in the profile detail sandbox with axe', async () => {
     const entry = registry.find(({ id }) => id === 'profile-detail')!;
     const user = userEvent.setup();
-    for (const id of ['release-not-released', 'release-released', 'release-dialog', 'release-conflict', 'release-not-found', 'release-server-error']) {
+    for (const id of ['release-not-released', 'release-released', 'release-schema-changed', 'release-profile-changed', 'release-both-changed',
+      'release-unchanged', 'release-dialog', 'release-conflict', 'release-nothing-to-release', 'release-draft-changed', 'release-not-found', 'release-server-error']) {
       const scenario = entry.scenarios.find((item) => item.id === id)!;
       const backend = new FakeCategoryBackend(); const profileBackend = new FakeProfileBackend();
       scenario.setup({ backend, profileBackend, client: 'Demo', log: () => undefined, go: () => undefined,
@@ -155,15 +156,26 @@ describe('Sandbox registry', () => {
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
       await view.findByRole('heading', { name: 'Freigabe' });
       if (id === 'release-released') await view.findByText('Aktuell freigegeben: Version 1 (am 10.12.2026, von anna)');
-      if (id !== 'release-released') {
+      if (id === 'release-schema-changed') {
+        await view.findByText('Seit Version 1 geändert: Prüfschema');
+        await view.findByText('Das Prüfschema gilt für alle Prüfprofile dieses Mandanten.');
+      }
+      if (id === 'release-profile-changed') await view.findByText('Seit Version 1 geändert: Prüfprofil');
+      if (id === 'release-both-changed') await view.findByText('Seit Version 1 geändert: Prüfschema, Prüfprofil');
+      if (id === 'release-unchanged') {
+        await view.findByText('Keine Änderungen seit Version 1');
+        expect(view.queryByRole('button', { name: 'Prüfprofil freigeben' })).not.toBeInTheDocument();
+      }
+      if (!['release-released', 'release-unchanged'].includes(id)) {
         const trigger = await view.findByRole('button', { name: 'Prüfprofil freigeben' });
         if (id !== 'release-not-released') {
           await user.click(trigger);
           const dialog = view.getByRole('dialog');
           if (id === 'release-dialog') expect(dialog).toHaveAttribute('open');
-          else {
+          else if (['release-conflict', 'release-nothing-to-release', 'release-draft-changed', 'release-not-found', 'release-server-error'].includes(id)) {
             await user.click(within(dialog).getByRole('button', { name: 'Prüfprofil freigeben' }));
-            await within(dialog).findByRole('alert');
+            if (id === 'release-draft-changed') await within(dialog).findByText('Das Prüfprofil wurde inzwischen geändert. Prüfen Sie den aktuellen Stand und bestätigen Sie erneut.');
+            else await within(dialog).findByRole('alert');
           }
         }
       }

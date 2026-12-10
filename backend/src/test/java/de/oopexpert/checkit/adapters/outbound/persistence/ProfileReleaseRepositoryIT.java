@@ -7,8 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.ClientName;
+import de.oopexpert.checkit.domain.ChangeToken;
 import de.oopexpert.checkit.domain.ContentDigest;
+import de.oopexpert.checkit.domain.DraftChangedException;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.NothingToReleaseException;
 import de.oopexpert.checkit.domain.ProfileContent;
 import de.oopexpert.checkit.domain.ReleaseConflictException;
 import de.oopexpert.checkit.domain.SchemaContent;
@@ -71,11 +74,13 @@ class ProfileReleaseRepositoryIT {
 
         // An external writer updates both an already-read category and the next table while freeze is waiting on that table.
         Fixture snapshotFixture = fixture("release-snapshot");
+        String viewedSnapshotToken = repository.status(snapshotFixture.clientId(), snapshotFixture.profileId()).changeToken();
         try (var writer = pool.getConnection()) {
             writer.setAutoCommit(false);
             try (var lock = writer.createStatement()) { lock.execute("LOCK TABLE check_element_type IN ACCESS EXCLUSIVE MODE"); }
             try (var executor = Executors.newSingleThreadExecutor()) {
-                var freeze = executor.submit(() -> repository.freeze(snapshotFixture.clientId(), snapshotFixture.profileId(), "snapshot_actor"));
+                var freeze = executor.submit(() -> repository.freeze(snapshotFixture.clientId(), snapshotFixture.profileId(),
+                        "snapshot_actor", viewedSnapshotToken));
                 awaitQueryWait("SELECT t.id,t.name,t.unit FROM check_element_type");
                 try (var update = writer.prepareStatement("UPDATE category SET name='Category After' WHERE id=?")) {
                     update.setLong(1, snapshotFixture.categoryId()); update.executeUpdate();
@@ -205,6 +210,71 @@ class ProfileReleaseRepositoryIT {
             assertTrue(release.get(8, TimeUnit.SECONDS) instanceof ReleaseConflictException);
             assertEquals(0, countByProfile("profile_release", "origin_profile_id", deleting.profileId()));
         }
+    }
+
+    @Test
+    void schemaReleaseIsReusedForUnchangedStateAndNotForChangedState() throws Exception {
+        Fixture fixture = fixture("release-schema-reuse");
+        repository.freeze(fixture.clientId(), fixture.profileId(), "schema_actor");
+        long firstSchemaRelease = schemaReleaseId(fixture.schemaId());
+
+        String unchangedToken = ChangeToken.of(ContentDigest.of(fixture.schemaContent()),
+                ContentDigest.of(fixture.profileContent()), "Profile Before");
+        assertThrows(NothingToReleaseException.class,
+                () -> repository.freeze(fixture.clientId(), fixture.profileId(), "schema_actor", unchangedToken),
+                "unveränderter Stand wird unter der Profilsperre abgelehnt");
+        assertEquals(1, countByProfile("profile_release", "origin_profile_id", fixture.profileId()),
+                "NothingToRelease legt keine weitere Version an");
+
+        update("UPDATE check_profile SET name='Profile Renamed' WHERE id=?", fixture.profileId());
+        var renamed = repository.status(fixture.clientId(), fixture.profileId());
+        assertTrue(renamed.profileChanged(), "Umbenennen zählt als Profiländerung");
+        assertThrows(DraftChangedException.class,
+                () -> repository.freeze(fixture.clientId(), fixture.profileId(), "schema_actor", unchangedToken),
+                "Token vor dem Umbenennen ist veraltet");
+        update("UPDATE check_profile SET name='Profile Before' WHERE id=?", fixture.profileId());
+        var revertedRename = repository.status(fixture.clientId(), fixture.profileId());
+        assertFalse(revertedRename.profileChanged(), "Umbenennen und Zurücksetzen zählt nicht als Änderung");
+        assertThrows(NothingToReleaseException.class,
+                () -> repository.freeze(fixture.clientId(), fixture.profileId(), "schema_actor", unchangedToken),
+                "Umbenennen und Zurücksetzen erzeugt keine Version");
+        assertEquals(1, countByProfile("profile_release", "origin_profile_id", fixture.profileId()));
+
+        long secondProfile = insertId("INSERT INTO check_profile(check_schema_id,name,name_key,created_by,updated_by) VALUES(?,'Second Profile','second-profile','it','it') RETURNING id", fixture.schemaId());
+        repository.freeze(fixture.clientId(), secondProfile, "schema_actor");
+        assertEquals(1, count("schema_release", "check_schema_id", fixture.schemaId()), "zweites Profil verwendet denselben Stand");
+
+        update("UPDATE category SET name='Category B' WHERE id=?", fixture.categoryId());
+        String viewedBToken = repository.status(fixture.clientId(), fixture.profileId()).changeToken();
+        update("UPDATE category SET name='Category C' WHERE id=?", fixture.categoryId());
+        assertThrows(DraftChangedException.class,
+                () -> repository.freeze(fixture.clientId(), fixture.profileId(), "schema_actor", viewedBToken),
+                "veralteter Status erzeugt keine Version");
+        assertEquals(1, countByProfile("profile_release", "origin_profile_id", fixture.profileId()));
+
+        update("UPDATE category SET name='Category Before' WHERE id=?", fixture.categoryId());
+        assertThrows(NothingToReleaseException.class,
+                () -> repository.freeze(fixture.clientId(), fixture.profileId(), "schema_actor", unchangedToken),
+                "zurückgesetzter Stand erzeugt keine Version");
+        assertEquals(1, count("schema_release", "check_schema_id", fixture.schemaId()), "zurückgesetzter Stand legt keine Kopie an");
+        assertEquals(1, countByProfile("profile_release", "origin_profile_id", fixture.profileId()), "kein unverändertes Duplikat");
+
+        update("UPDATE category SET name='Category B' WHERE id=?", fixture.categoryId());
+        String changedToken = repository.status(fixture.clientId(), fixture.profileId()).changeToken();
+        repository.freeze(fixture.clientId(), fixture.profileId(), "schema_actor", changedToken);
+        assertEquals(2, count("schema_release", "check_schema_id", fixture.schemaId()), "geänderter Stand wird neu eingefroren");
+        long changedSchemaRelease = number("SELECT max(id) FROM schema_release WHERE check_schema_id=?", fixture.schemaId());
+        assertTrue(changedSchemaRelease != firstSchemaRelease);
+
+        update("UPDATE category SET name='Category Before' WHERE id=?", fixture.categoryId());
+        repository.freeze(fixture.clientId(), fixture.profileId(), "schema_actor", unchangedToken);
+        assertEquals(2, count("schema_release", "check_schema_id", fixture.schemaId()), "A-B-A verwendet den ersten Stand wieder");
+        assertEquals(firstSchemaRelease, number("SELECT id FROM schema_release WHERE check_schema_id=? AND content_digest=?",
+                fixture.schemaId(), ContentDigest.of(fixture.schemaContent())));
+        assertEquals("Category Before", releaseCategoryName(fixture.profileId()));
+        assertEquals("Category Before", releaseCategoryName(secondProfile));
+        assertEquals(1, number("SELECT count(*) FROM release_category WHERE schema_release_id=?", firstSchemaRelease));
+        assertEquals(3, number("SELECT count(*) FROM profile_release WHERE origin_profile_id=?", fixture.profileId()));
     }
 
     private static Fixture fixture(String prefix) throws SQLException {
@@ -341,6 +411,12 @@ class ProfileReleaseRepositoryIT {
     private static int number(String sql, long parameter) throws SQLException {
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, parameter); try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getInt(1); }
+        }
+    }
+    private static long number(String sql, long first, String second) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, first); statement.setString(2, second);
+            try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getLong(1); }
         }
     }
     private static BigDecimal decimal(String sql, long parameter) throws SQLException {

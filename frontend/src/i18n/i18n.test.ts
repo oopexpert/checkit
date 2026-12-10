@@ -145,6 +145,16 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.releases.notReleased).toBe('Noch nicht freigegeben');
     expect(de.releases.action).toBe('Prüfprofil freigeben');
     expect(de.releases.conflict).toBe('Das Prüfprofil wurde zwischenzeitlich geändert. Schließen Sie den Dialog, um den aktuellen Stand zu sehen.');
+    expect(de.releases.changed).toBe('Seit Version {{number}} geändert: {{changes}}');
+    expect(de.releases.schema).toBe('Prüfschema');
+    expect(de.releases.profile).toBe('Prüfprofil');
+    expect(de.releases.schemaAndProfile).toBe('Prüfschema, Prüfprofil');
+    expect(de.releases.schemaAppliesToAll).toBe('Das Prüfschema gilt für alle Prüfprofile dieses Mandanten.');
+    expect(de.releases.noChanges).toBe('Keine Änderungen seit Version {{number}}');
+    expect(de.releases.nothingToRelease).toBe('Seit Version {{number}} gibt es keine Änderungen.');
+    expect(de.releases.draftChanged).toBe('Das Prüfprofil wurde inzwischen geändert. Prüfen Sie den aktuellen Stand und bestätigen Sie erneut.');
+    expect(de.releases.dialogDescription).toContain('als Version {{number}} festgehalten');
+    expect(de.releases.dialogChanges).toBe('Seit Version {{number}} geändert: {{changes}}.');
     expect(de.profiles.releaseVersion).toBe('Version {{number}}');
     expect(de.profiles.notReleased).toBe('Nicht freigegeben');
   });

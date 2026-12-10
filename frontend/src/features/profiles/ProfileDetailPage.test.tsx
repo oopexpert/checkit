@@ -13,7 +13,7 @@ import { Profiles } from './ProfilesPage';
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
 vi.mock('../../api/profiles', () => ({ fetchProfile: vi.fn(), deleteProfile: vi.fn() }));
 vi.mock('../../api/profileReleases', () => ({
-  fetchCurrentProfileRelease: vi.fn().mockResolvedValue({ currentRelease: null }),
+  fetchCurrentProfileRelease: vi.fn().mockResolvedValue({ currentRelease: null, schemaChanged: true, profileChanged: true, changeToken: 'token' }),
   releaseProfile: vi.fn(),
 }));
 vi.mock('../../api/qualityElementTypes', () => ({ fetchQualityElementTypes: vi.fn(), createQualityElementType: vi.fn(), deleteQualityElementType: vi.fn(), fetchQualityElementType: vi.fn(), renameQualityElementType: vi.fn() }));
@@ -38,7 +38,7 @@ function renderPage(path = '/my-clients/%C3%84hre%20%26%20Co/profiles/Standard')
 afterEach(() => { vi.resetAllMocks(); resetApiClientForTests(); });
 beforeEach(async () => {
   const releases = await import('../../api/profileReleases');
-  vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: null });
+  vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: null, schemaChanged: true, profileChanged: true, changeToken: 'token' });
   vi.mocked(releases.releaseProfile).mockResolvedValue({ releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
 });
 
@@ -248,7 +248,7 @@ describe('ProfileDetailPage', () => {
     const releases = await import('../../api/profileReleases');
     vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: {
       releaseNumber: 2, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna',
-    } });
+    }, schemaChanged: false, profileChanged: false, changeToken: null });
     const user = userEvent.setup();
     const page = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
@@ -265,7 +265,7 @@ describe('ProfileDetailPage', () => {
     ] });
     vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: {
       releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna',
-    } });
+    }, schemaChanged: false, profileChanged: false, changeToken: null });
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
     dialog = screen.getByRole('dialog');
@@ -273,22 +273,25 @@ describe('ProfileDetailPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
   });
 
-  it('aktualisiert die Zahl im Löschdialog nach einer Freigabe auf der Detailseite', async () => {
+  it('aktualisiert die Version 2 im Status und die Zahl im Löschdialog nach erneuter Freigabe', async () => {
     dialogMocks();
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'MANAGER' });
     vi.mocked(fetchProfile).mockResolvedValue({ name: 'Standard', version: 0 });
     vi.mocked(fetchQualityElementTypes).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [] });
     vi.mocked(fetchQualityElements).mockResolvedValue({ profile: { name: 'Standard' }, qualityElementTypes: [], categories: [] });
     const releases = await import('../../api/profileReleases');
-    vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: null });
-    vi.mocked(releases.releaseProfile).mockResolvedValue({ releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    vi.mocked(releases.fetchCurrentProfileRelease).mockResolvedValue({ currentRelease: {
+      releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna',
+    }, schemaChanged: true, profileChanged: false, changeToken: 'second-token' });
+    vi.mocked(releases.releaseProfile).mockResolvedValue({ releaseNumber: 2, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Prüfprofil freigeben' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Prüfprofil freigeben' }));
-    expect(await screen.findByText('Aktuell freigegeben: Version 1 (am 10.12.2026, von anna)')).toBeInTheDocument();
+    expect(await screen.findByText('Aktuell freigegeben: Version 2 (am 10.12.2026, von anna)')).toBeInTheDocument();
+    expect(await screen.findByText('Keine Änderungen seit Version 2')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Prüfprofil ‚Standard‘ löschen' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Das Prüfprofil und seine Version werden endgültig entfernt.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Das Prüfprofil und seine 2 Versionen werden endgültig entfernt.');
     expect(releases.fetchCurrentProfileRelease).toHaveBeenCalledOnce();
   });
 
@@ -356,7 +359,7 @@ describe('ProfileDetailPage', () => {
       remove: async () => undefined, loadProfile: fetchProfile as ProfileDetailDeps['loadProfile'],
       loadMatrix: fetchQualityElements as ProfileDetailDeps['loadMatrix'], loadRequiredRatings: fetchRequiredRatings as ProfileDetailDeps['loadRequiredRatings'],
       deleteProfile: deleteProfile as ProfileDetailDeps['deleteProfile'], onDeleted: vi.fn(), onDeleteGone: reload,
-      loadRelease: async () => ({ currentRelease: null }), releaseProfile: async () => ({ releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' }),
+       loadRelease: async () => ({ currentRelease: null, schemaChanged: true, profileChanged: true, changeToken: 'token' }), releaseProfile: async () => ({ releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' }),
       setElement: async () => undefined, removeElement: async () => undefined, onGone: vi.fn() };
     const router = createMemoryRouter([{ path: '*', element: <ProfileDetail deps={deps} /> }], { initialEntries: ['/my-clients/Ähre%20%26%20Co/profiles/Standard'] });
     renderWithI18n(<RouterProvider router={router} />);

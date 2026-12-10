@@ -62,7 +62,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-3.10 | Rauchtest und Demo-Anleitung für E3 | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.10](../workflow/E3-pruefprofile/US-3.10-rauchtest-demo-e3.md) |
 | US-3.11 | Maximalwert als Dezimalzahl (Vorarbeit vor E4, Nachtrag) | E3 Prüfprofile & Qualitätsmerkmale | Done | [US-3.11](../workflow/E3-pruefprofile/US-3.11-maximalwert-dezimal.md) |
 | US-4.1 | Prüfprofil erstmals freigeben (eingefrorene Version 1 von Prüfschema und Prüfprofil) | E4 Prüfung durchführen, Teil 1 Versionierung | Done | [US-4.1](../workflow/E4-pruefung/US-4.1-pruefprofil-erstmals-freigeben.md) |
-| US-4.2 | Änderungen erkennen und erneut freigeben (Version 2 und folgende) | E4 Prüfung durchführen, Teil 1 Versionierung | Ready | [US-4.2](../workflow/E4-pruefung/US-4.2-aenderungen-erkennen-erneut-freigeben.md) |
+| US-4.2 | Änderungen erkennen und erneut freigeben (Version 2 und folgende) | E4 Prüfung durchführen, Teil 1 Versionierung | Done | [US-4.2](../workflow/E4-pruefung/US-4.2-aenderungen-erkennen-erneut-freigeben.md) |
 | US-4.3 | Mandant (Administrator) und Prüfprofil löschen, auch mit Versionen | E4 Prüfung durchführen, Teil 1 Versionierung | Done | [US-4.3](../workflow/E4-pruefung/US-4.3-mandant-und-profil-loeschen-mit-versionen.md) |
 | US-4.4 | Rauchtest und Demo-Anleitung für E4 Teil 1 (Versionierung) | E4 Prüfung durchführen, Teil 1 Versionierung | Ready | [US-4.4](../workflow/E4-pruefung/US-4.4-rauchtest-demo-versionierung.md) |
 

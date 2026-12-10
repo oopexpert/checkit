@@ -5,10 +5,13 @@ import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.ProfileReleaseRepositoryPort;
 import de.oopexpert.checkit.domain.CheckProfileName;
 import de.oopexpert.checkit.domain.ClientRef;
+import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.ProfileRelease;
+import de.oopexpert.checkit.domain.ProfileReleaseStatus;
+import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.oopdi.annotation.Injectable;
-import java.util.Optional;
+import java.util.List;
 
 @Injectable
 public class ProfileReleaseService {
@@ -25,16 +28,24 @@ public class ProfileReleaseService {
         this.contexts = contexts;
     }
 
-    public Optional<ProfileRelease> current(ClientRef client, String profileName) {
+    public ProfileReleaseStatus current(ClientRef client, String profileName) {
         ClientRef manager = contexts.forManager(client.name());
         long profileId = findProfileId(manager, profileName);
-        return releases.findCurrent(manager.id(), profileId);
+        return releases.status(manager.id(), profileId);
     }
 
-    public ProfileRelease release(ClientRef client, String profileName) {
+    public void validateProfile(ClientRef client, String profileName) {
+        ClientRef manager = contexts.forManager(client.name());
+        findProfileId(manager, profileName);
+    }
+
+    public ProfileRelease release(ClientRef client, String profileName, String changeToken) {
         ClientRef manager = contexts.forManager(client.name());
         long profileId = findProfileId(manager, profileName);
-        return releases.freeze(manager.id(), profileId, authentication.currentUser().username());
+        if (changeToken == null || changeToken.isBlank()) {
+            throw new ValidationException(List.of(new FieldError("changeToken", "CHANGE_TOKEN_REQUIRED")));
+        }
+        return releases.freeze(manager.id(), profileId, authentication.currentUser().username(), changeToken);
     }
 
     private long findProfileId(ClientRef client, String profileName) {

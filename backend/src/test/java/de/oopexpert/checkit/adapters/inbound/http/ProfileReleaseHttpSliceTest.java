@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.ProfileRelease;
+import de.oopexpert.checkit.domain.ChangeToken;
 import de.oopexpert.checkit.domain.ReleaseConflictException;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
@@ -50,19 +51,19 @@ class ProfileReleaseHttpSliceTest {
         var anonymous = new SliceHttpClient(app.httpPort());
         anonymous.session();
         assertEquals(401, anonymous.get(profilePath + "/release").statusCode());
-        assertEquals(401, anonymous.post(profilePath + "/releases", "").statusCode());
+        assertEquals(401, anonymous.post(profilePath + "/releases", "{}").statusCode());
 
         assertProblem(login("security_admin").get(profilePath + "/release"), 403, "FORBIDDEN");
-        assertProblem(login("security_admin").post(profilePath + "/releases", ""), 403, "FORBIDDEN");
+        assertProblem(login("security_admin").post(profilePath + "/releases", "{}"), 403, "FORBIDDEN");
         app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
         assertProblem(login("inspector").get(profilePath + "/release"), 403, "FORBIDDEN");
-        assertProblem(login("inspector").post(profilePath + "/releases", ""), 403, "FORBIDDEN");
+        assertProblem(login("inspector").post(profilePath + "/releases", "{}"), 403, "FORBIDDEN");
         app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
         var foreign = login("manager");
         assertProblem(foreign.get(profilePath + "/release"), 404, "CLIENT_NOT_FOUND");
-        assertProblem(foreign.post(profilePath + "/releases", ""), 404, "CLIENT_NOT_FOUND");
+        assertProblem(foreign.post(profilePath + "/releases", "{}"), 404, "CLIENT_NOT_FOUND");
         app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
-        assertProblem(login("manager").postWithoutCsrf(profilePath + "/releases", "{}"), 403, "CSRF_INVALID");
+        assertProblem(login("manager").postWithoutCsrf(profilePath + "/releases", "{\"changeToken\":\"token\"}"), 403, "CSRF_INVALID");
         assertEquals(List.of(), app.profileReleaseRepository().calls());
         assertEquals(List.of(), app.checkProfileRepository().calls());
     }
@@ -70,10 +71,14 @@ class ProfileReleaseHttpSliceTest {
     @Test void currentAndReleaseReturnOnlyBusinessFieldsAndEncodeUnicodePath() {
         var manager = login("manager");
         JsonNode absent = json(manager.get(profilePath + "/release").body());
-        assertEquals(Set.of("currentRelease"), fields(absent));
+        assertEquals(Set.of("currentRelease", "schemaChanged", "profileChanged", "changeToken"), fields(absent));
         assertTrue(absent.path("currentRelease").isNull());
+        assertTrue(absent.path("schemaChanged").asBoolean());
+        assertTrue(absent.path("profileChanged").asBoolean());
+        String initialToken = absent.path("changeToken").asText();
+        assertEquals(64, initialToken.length());
 
-        var response = manager.post(profilePath + "/releases", "");
+        var response = manager.post(profilePath + "/releases", tokenBody(initialToken));
         assertEquals(201, response.statusCode(), response.body());
         assertFalse(response.headers().firstValue("Location").isPresent());
         JsonNode released = json(response.body());
@@ -86,6 +91,10 @@ class ProfileReleaseHttpSliceTest {
         JsonNode current = json(manager.get(profilePath + "/release").body()).path("currentRelease");
         assertEquals(fields(released), fields(current));
         assertEquals(1, current.path("releaseNumber").asInt());
+        JsonNode unchanged = json(manager.get(profilePath + "/release").body());
+        assertFalse(unchanged.path("schemaChanged").asBoolean());
+        assertFalse(unchanged.path("profileChanged").asBoolean());
+        assertTrue(unchanged.path("changeToken").isNull());
         assertFalse(manager.get(profilePath.replace("B%C3%BCro%20%26%20K%C3%BCche", "%C3%84hre") + "/release")
                 .body().contains("\"id\""));
     }
@@ -93,13 +102,91 @@ class ProfileReleaseHttpSliceTest {
     @Test void missingProfileAndReleaseConflictsUseStableProblemCodes() {
         var manager = login("manager");
         assertProblem(manager.get(BASE + "/Missing/release"), 404, "PROFILE_NOT_FOUND");
-        assertProblem(manager.post(BASE + "/Missing/releases", ""), 404, "PROFILE_NOT_FOUND");
+        assertProblem(manager.post(BASE + "/Missing/releases", "{}"), 404, "PROFILE_NOT_FOUND");
+        assertProblem(manager.post(BASE + "/Missing/releases", "not-json"), 404, "PROFILE_NOT_FOUND");
 
-        assertEquals(201, manager.post(profilePath + "/releases", "").statusCode());
-        assertProblem(manager.post(profilePath + "/releases", ""), 409, "NOTHING_TO_RELEASE");
+        String token = json(manager.get(profilePath + "/release").body()).path("changeToken").asText();
+        assertEquals(201, manager.post(profilePath + "/releases", tokenBody(token)).statusCode());
+        assertProblem(manager.post(profilePath + "/releases", tokenBody(token)), 409, "NOTHING_TO_RELEASE");
         app.profileReleaseRepository().failFreezeWith(new ReleaseConflictException());
-        assertProblem(manager.post(profilePath + "/releases", ""), 409, "RELEASE_CONFLICT");
+        app.profileReleaseRepository().setDraft(1, 1, "schema-changed", "profile", "Profile 1");
+        String changedToken = json(manager.get(profilePath + "/release").body()).path("changeToken").asText();
+        assertProblem(manager.post(profilePath + "/releases", tokenBody(changedToken)), 409, "RELEASE_CONFLICT");
         assertEquals(1, app.profileReleaseRepository().findCurrentNumbers(1).size());
+    }
+
+    @Test void missingChangeTokenReturns422() {
+        var response = login("manager").post(profilePath + "/releases", "{}");
+        assertEquals(422, response.statusCode());
+        JsonNode problem = json(response.body());
+        assertEquals("VALIDATION_FAILED", problem.path("code").asText());
+        assertEquals("changeToken", problem.path("fieldErrors").get(0).path("field").asText());
+        assertEquals("CHANGE_TOKEN_REQUIRED", problem.path("fieldErrors").get(0).path("code").asText());
+        assertTrue(app.profileReleaseRepository().findCurrentNumbers(1).isEmpty());
+    }
+
+    @Test void releaseWithoutChangeIsRefused() {
+        var manager = login("manager");
+        String token = json(manager.get(profilePath + "/release").body()).path("changeToken").asText();
+        assertEquals(201, manager.post(profilePath + "/releases", tokenBody(token)).statusCode());
+        assertProblem(manager.post(profilePath + "/releases", tokenBody(token)), 409, "NOTHING_TO_RELEASE");
+        assertEquals(1, app.profileReleaseRepository().findCurrentNumbers(1).get(1L), "keine zweite Version");
+    }
+
+    @Test void staleTokenReturnsDraftChangedWithoutEffect() {
+        var manager = login("manager");
+        String token = json(manager.get(profilePath + "/release").body()).path("changeToken").asText();
+        app.profileReleaseRepository().setDraft(1, 1, "changed-schema", "profile", "Profile 1");
+        assertProblem(manager.post(profilePath + "/releases", tokenBody(token)), 409, "DRAFT_CHANGED");
+        assertTrue(app.profileReleaseRepository().findCurrentNumbers(1).isEmpty());
+    }
+
+    @Test void statusShowsSeparateChangeFlagsAndToken() {
+        var manager = login("manager");
+        String firstToken = json(manager.get(profilePath + "/release").body()).path("changeToken").asText();
+        app.profileReleaseRepository().setDraft(1, 1, "schema", "profile", "Profile 1");
+        assertEquals(201, manager.post(profilePath + "/releases", tokenBody(firstToken)).statusCode());
+        app.profileReleaseRepository().setDraft(1, 1, "schema-2", "profile", "Profile 1");
+        JsonNode status = json(manager.get(profilePath + "/release").body());
+        assertTrue(status.path("schemaChanged").asBoolean());
+        assertFalse(status.path("profileChanged").asBoolean());
+        assertTrue(status.path("changeToken").isTextual());
+    }
+
+    @Test void secondReleaseReturnsNumberTwoAndListShowsIt() {
+        var manager = login("manager");
+        String firstToken = json(manager.get(profilePath + "/release").body()).path("changeToken").asText();
+        assertEquals(201, manager.post(profilePath + "/releases", tokenBody(firstToken)).statusCode());
+        app.profileReleaseRepository().setDraft(1, 1, "schema", "profile-2", "Profile 1");
+        String secondToken = json(manager.get(profilePath + "/release").body()).path("changeToken").asText();
+        JsonNode second = json(manager.post(profilePath + "/releases", tokenBody(secondToken)).body());
+        assertEquals(2, second.path("releaseNumber").asInt());
+        assertEquals(2, json(manager.get(BASE).body()).path("profiles").get(0).path("currentReleaseNumber").asInt());
+    }
+
+    @Test void numbersCountPerProfile() {
+        var manager = login("manager");
+        String token = json(manager.get(profilePath + "/release").body()).path("changeToken").asText();
+        assertEquals(201, manager.post(profilePath + "/releases", tokenBody(token)).statusCode());
+        app.checkProfileRepository().create(1, "Other", "manager");
+        app.profileReleaseRepository().setDraft(1, 2, "schema", "other", "Other");
+        String otherToken = json(manager.get(BASE + "/Other/release").body()).path("changeToken").asText();
+        assertEquals(1, json(manager.post(BASE + "/Other/releases", tokenBody(otherToken)).body()).path("releaseNumber").asInt());
+    }
+
+    @Test void statusOfTwoProfilesReflectsSharedSchema() {
+        var manager = login("manager");
+        app.checkProfileRepository().create(1, "Other", "manager");
+        app.profileReleaseRepository().setDraft(1, 1, "schema", "profile-one", "Profile 1");
+        app.profileReleaseRepository().setDraft(1, 2, "schema", "profile-two", "Other");
+        for (String path : List.of(profilePath, BASE + "/Other")) {
+            String token = json(manager.get(path + "/release").body()).path("changeToken").asText();
+            assertEquals(201, manager.post(path + "/releases", tokenBody(token)).statusCode());
+        }
+        app.profileReleaseRepository().setDraft(1, 1, "schema-changed", "profile-one", "Profile 1");
+        app.profileReleaseRepository().setDraft(1, 2, "schema-changed", "profile-two", "Other");
+        assertTrue(json(manager.get(profilePath + "/release").body()).path("schemaChanged").asBoolean());
+        assertTrue(json(manager.get(BASE + "/Other/release").body()).path("schemaChanged").asBoolean());
     }
 
     @Test void renameDoesNotChangeCurrentRelease() {
@@ -124,6 +211,7 @@ class ProfileReleaseHttpSliceTest {
         assertEquals(Set.of("type", "status", "code", "requestId"), fields(problem));
         assertEquals(code, problem.path("code").asText());
     }
+    private static String tokenBody(String token) { return JSON.createObjectNode().put("changeToken", token).toString(); }
     private static JsonNode json(String body) {
         try { return JSON.readTree(body); } catch (Exception failure) { throw new AssertionError(failure); }
     }

@@ -1,6 +1,6 @@
 # US-4.2: Änderungen erkennen und erneut freigeben (Version 2 und folgende)
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 1 Versionierung
 - **Priorität:** Must – ohne Erkennung von Änderungen und erneute Freigabe wäre Version 1 endgültig; Änderungen am Entwurf wirken erst mit der nächsten Freigabe (Roadmap).
 - **Abhängigkeiten:** US-4.1 (Freigabe, Tabellen, Abschnitt „Freigabe“, Dialog). Fachgrundlage: [versionierung-entwurf.md](versionierung-entwurf.md) Abschnitte 2 und 4, V-E4-3 (nur Ja/Nein, keine Liste der Unterschiede)
@@ -40,19 +40,19 @@ Ebenen nach `AGENTS.md`. **T3: genau eine neue Methode** in der Klasse `ProfileR
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T2 | `ProfileReleaseHttpSliceTest.releaseRoutesRequireManagerBeforeAnyEffectsAndCsrf` (aus US-4.1, jetzt mit Token im Körper); `RouteInventoryTest` unverändert | ✖ offen |
+| S-AUTH, S-CSRF | T2 | `ProfileReleaseHttpSliceTest.releaseRoutesRequireManagerBeforeAnyEffectsAndCsrf` (aus US-4.1, jetzt mit Token im Körper); `RouteInventoryTest` unverändert | ✔ grün |
 | S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `ProfileReleaseSection.test › sendet bei Doppelklick genau eine Freigabe-Anfrage mit Nachweis` (erweitert); Rauchtest „US-4.2 Version 2 freigeben“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers release section with changes, without changes, conflict and draft-changed with axe`; Rauchtest „US-4.2 Abschnitt bei 320 px“ | ✖ offen |
-| S-NICHT-MEHR-VORHANDEN | T2 | `ProfileReleaseHttpSliceTest` (404 `PROFILE_NOT_FOUND` bei Status und Freigabe, bestehend aus US-4.1, bleibt grün) | ✖ offen |
-| AC1, AC2, AC3 | T1, T1 (Frontend), T2, T4 | `ProfileContentTest.everyFieldChangesDigest` und `.orderOfRowsDoesNotChangeDigest` (Empfindlichkeit je Feld des Wertobjekts, Reihenfolge-Unabhängigkeit, Zeitstempel und `version` ohne Einfluss); `ProfileReleaseServiceTest.reportsSchemaAndProfileChangesSeparately`, `.revertedChangeCountsAsUnchanged`; `ProfileReleaseHttpSliceTest.statusShowsSeparateChangeFlagsAndToken`; `ProfileReleaseSection.test › zeigt Hinweise Prüfschema und/oder Prüfprofil und die Aktion`, `› zeigt Keine Änderungen statt Schaltfläche`; Rauchtest „US-4.2 Änderung erkennen“ | ✖ offen |
-| AC4, AC11 | T1, T2, T1 (Frontend), T4 | `ProfileReleaseServiceTest.nextReleaseGetsNextNumberAndKeepsPreviousUntouched`; `ProfileReleaseHttpSliceTest.secondReleaseReturnsNumberTwoAndListShowsIt`, `.numbersCountPerProfile`; `ProfileReleaseSection.test › nach erneuter Freigabe Version 2, Fokus auf Überschrift, keine Erfolgsmeldung`; Rauchtest „US-4.2 Version 2 freigeben“ | ✖ offen |
-| AC5 | T1, T2, T1 (Frontend) | `ProfileReleaseServiceTest.releaseWithoutChangeIsRefusedBeforeAnyWrite`; `ProfileReleaseHttpSliceTest.releaseWithoutChangeIsRefused` (409 `NOTHING_TO_RELEASE`, keine zweite Version); `ProfileReleaseSection.test › NOTHING_TO_RELEASE nennt die Version und lädt beim Schließen neu` | ✖ offen |
-| AC6 | T1, T2, T1 (Frontend), T4 | `ProfileReleaseServiceTest.changedDraftSinceViewIsRefusedWithDraftChanged`; `ProfileReleaseHttpSliceTest.staleTokenReturnsDraftChangedWithoutEffect`; `ProfileReleaseSection.test › DRAFT_CHANGED lädt den Status neu, hält den Dialog offen und erlaubt erneute Bestätigung`; Rauchtest „US-4.2 Freigabe nach Änderung eines Kollegen“ (zweites Fenster) | ✖ offen |
-| AC7 | T1, T2 | `ProfileReleaseServiceTest.missingTokenIsRejectedAsFieldError`; `ProfileReleaseHttpSliceTest.missingChangeTokenReturns422` (Feldfehler `CHANGE_TOKEN_REQUIRED`); `profileReleases.test.ts › sendet den Nachweis aus dem Status und nutzt die exakten Backend-Codes` | ✖ offen |
-| AC8 | T1, T2 | `ProfileReleaseServiceTest.conflictOnNextReleaseIsReportedAsReleaseConflict`; `ProfileReleaseHttpSliceTest.releaseConflictReturns409` (Beleg der gleichzeitigen Ausführung gegen die Datenbank: US-4.1 `concurrentFirstReleasesLetExactlyOneWin`, gleicher Mechanismus; keine zusätzliche IT) | ✖ offen |
-| AC10 | T1, T2 | `ProfileReleaseServiceTest.schemaChangeShowsForEveryProfileOfClientButProfileChangeOnlyForItsOwn`; `ProfileReleaseHttpSliceTest.statusOfTwoProfilesReflectsSharedSchema` | ✖ offen |
-| AC9 | T1, T3 | `ProfileReleaseServiceTest.unchangedSchemaStateIsReusedForSecondProfile`; `ProfileReleaseRepositoryIT.schemaReleaseIsReusedForUnchangedStateAndNotForChangedState` (A, B, A und zweites Prüfprofil: Zeilenzahl `schema_release` bleibt 1; veränderter Stand legt neuen an; beide Versionen lesen ihren vollständigen Inhalt) | ✖ offen |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `ProfileReleaseSection.test › sendet bei Doppelklick genau eine Freigabe-Anfrage mit Nachweis` (erweitert); Rauchtest „US-4.2 Version 2 freigeben“ | ✔ grün |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers release section with changes, without changes, conflict and draft-changed with axe`; Rauchtest „US-4.2 Abschnitt bei 320 px“ | ✔ grün |
+| S-NICHT-MEHR-VORHANDEN | T2 | `ProfileReleaseHttpSliceTest` (404 `PROFILE_NOT_FOUND` bei Status und Freigabe, bestehend aus US-4.1, bleibt grün) | ✔ grün |
+| AC1, AC2, AC3 | T1, T1 (Frontend), T2, T4 | `ProfileContentTest.everyFieldChangesDigest` und `.orderOfRowsDoesNotChangeDigest` (Empfindlichkeit je Feld des Wertobjekts, Reihenfolge-Unabhängigkeit, Zeitstempel und `version` ohne Einfluss); `ProfileReleaseServiceTest.reportsSchemaAndProfileChangesSeparately`, `.revertedChangeCountsAsUnchanged`; `ProfileReleaseHttpSliceTest.statusShowsSeparateChangeFlagsAndToken`; `ProfileReleaseSection.test › zeigt Hinweise Prüfschema und/oder Prüfprofil und die Aktion`, `› zeigt Keine Änderungen statt Schaltfläche`; Rauchtest „US-4.2 Änderung erkennen“ | ✔ grün |
+| AC4, AC11 | T1, T2, T1 (Frontend), T4 | `ProfileReleaseServiceTest.nextReleaseGetsNextNumberAndKeepsPreviousUntouched`; `ProfileReleaseHttpSliceTest.secondReleaseReturnsNumberTwoAndListShowsIt`, `.numbersCountPerProfile`; `ProfileReleaseSection.test › nach erneuter Freigabe Version 2, Fokus auf Überschrift, keine Erfolgsmeldung`; Rauchtest „US-4.2 Version 2 freigeben“ | ✔ grün |
+| AC5 | T1, T2, T1 (Frontend) | `ProfileReleaseServiceTest.releaseWithoutChangeIsRefusedBeforeAnyWrite`; `ProfileReleaseHttpSliceTest.releaseWithoutChangeIsRefused` (409 `NOTHING_TO_RELEASE`, keine zweite Version); `ProfileReleaseSection.test › NOTHING_TO_RELEASE nennt die Version und lädt beim Schließen neu` | ✔ grün |
+| AC6 | T1, T2, T1 (Frontend), T4 | `ProfileReleaseServiceTest.changedDraftSinceViewIsRefusedWithDraftChanged`; `ProfileReleaseHttpSliceTest.staleTokenReturnsDraftChangedWithoutEffect`; `ProfileReleaseSection.test › DRAFT_CHANGED lädt den Status neu, hält den Dialog offen und erlaubt erneute Bestätigung`; Rauchtest „US-4.2 Freigabe nach Änderung eines Kollegen“ (zweites Fenster) | ✔ grün |
+| AC7 | T1, T2 | `ProfileReleaseServiceTest.missingTokenIsRejectedAsFieldError`; `ProfileReleaseHttpSliceTest.missingChangeTokenReturns422` (Feldfehler `CHANGE_TOKEN_REQUIRED`); `profileReleases.test.ts › sendet den Nachweis aus dem Status und nutzt die exakten Backend-Codes` | ✔ grün |
+| AC8 | T1, T2 | `ProfileReleaseServiceTest.conflictOnNextReleaseIsReportedAsReleaseConflict`; `ProfileReleaseHttpSliceTest.releaseConflictReturns409` (Beleg der gleichzeitigen Ausführung gegen die Datenbank: US-4.1 `concurrentFirstReleasesLetExactlyOneWin`, gleicher Mechanismus; keine zusätzliche IT) | ✔ grün |
+| AC10 | T1, T2 | `ProfileReleaseServiceTest.schemaChangeShowsForEveryProfileOfClientButProfileChangeOnlyForItsOwn`; `ProfileReleaseHttpSliceTest.statusOfTwoProfilesReflectsSharedSchema` | ✔ grün |
+| AC9 | T1, T3 | `ProfileReleaseServiceTest.unchangedSchemaStateIsReusedForSecondProfile`; `ProfileReleaseRepositoryIT.schemaReleaseIsReusedForUnchangedStateAndNotForChangedState` (A, B, A und zweites Prüfprofil: Zeilenzahl `schema_release` bleibt 1; veränderter Stand legt neuen an; beide Versionen lesen ihren vollständigen Inhalt) | ✔ grün |
 
 ## Annahmen und offene Fragen
 
@@ -69,17 +69,21 @@ Ebenen nach `AGENTS.md`. **T3: genau eine neue Methode** in der Klasse `ProfileR
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-09 22:14 | Aus Story-Schnitt E4 Teil 1 (Entscheidungen des Auftraggebers 2026-12-09) |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | |
+| In Progress (**Beginn**) | 2026-12-10 08:34 | Orchestrator-Entscheidung: Name des Pruefprofils zaehlt als Aenderung des Pruefprofils; Vergleich des Namens zusaetzlich zum Digest (Digest-Format aus US-4.1 unveraendert) |
+| Done (**Commit**) | 2026-12-10 09:31 | Kein Review (Regel); Volllauf Rauchtest 189/189 |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen) | ca. 1 h 05 (Beginn 2026-12-10 08:34, Commit 2026-12-10 09:31) |
 | Zeilen der Story-Datei | |
-| Eigene AC | |
+| Eigene AC | 11 |
 | Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| Laufzahlen (Maven, npm, Rauchtest, Gegenproben, Server-Testläufe) | |
+| Agentenübergaben | 5 (Backend mit zwei Fortsetzungen, Frontend, Rauchtest) |
+| Im Browser gefundene Mängel | 0 echte; 1 Skriptanpassung (US-4.1-Konfliktpfad: 415/NOTHING_TO_RELEASE durch neuen Vertrag mit Nachweis) |
+| Laufzahlen (Maven, npm, Rauchtest, Gegenproben, Server-Testläufe) | IT 4/4, Unit+Server 432, Frontend 661; Server-Laeufe 3 (zwei gezielte wegen korrigierter Testannahme, final); Gegenproben 2: (a) rot an "Expected DraftChangedException to be thrown", (b) zunaechst NICHT rot (Fake bildete den Schutz ab = Schutz ohne Test), behoben durch IT-Assertion gegen den Adapter, dann rot an "unveraenderter Stand wird unter der Profilsperre abgelehnt"; Rauchtest Teillaeufe 7, Volllauf 189/189 (265 s) |
+
+## Hinweis aus der Umsetzung
+
+Der Backend-Entwickler meldete nach der Gegenprobe (b) einen gruenen IT-Lauf, obwohl der Adapter noch im Probezustand war (Vergleich entfernt); der Orchestrator fand das in der Ausgabedatei (Failures: 1) und liess den Zustand wiederherstellen. Lehre: Berichte zu Gegenproben immer an den Ausgabedateien und am Code nachpruefen (Vergleich im Adapter per Grep).

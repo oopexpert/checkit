@@ -9,6 +9,9 @@ export interface ProfileRelease {
 
 export interface CurrentProfileRelease {
   currentRelease: ProfileRelease | null;
+  schemaChanged: boolean;
+  profileChanged: boolean;
+  changeToken: string | null;
 }
 
 function releasePath(client: string, profile: string, action: string): string {
@@ -19,6 +22,6 @@ export function fetchCurrentProfileRelease(client: string, profile: string): Pro
   return getJson(releasePath(client, profile, 'release'));
 }
 
-export function releaseProfile(client: string, profile: string): Promise<ProfileRelease> {
-  return postJson(releasePath(client, profile, 'releases'), undefined);
+export function releaseProfile(client: string, profile: string, changeToken: string): Promise<ProfileRelease> {
+  return postJson(releasePath(client, profile, 'releases'), { changeToken });
 }

@@ -4,9 +4,9 @@ import de.oopexpert.checkit.application.ClientContextResolver;
 import de.oopexpert.checkit.application.ProfileReleaseService;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.ProfileRelease;
+import de.oopexpert.checkit.domain.ProfileReleaseStatus;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
-import java.util.Map;
 
 @Injectable
 public class ProfileReleaseController {
@@ -23,15 +23,18 @@ public class ProfileReleaseController {
 
     public void current(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
-        var current = releases.current(client, context.pathParam("profile"));
+        ProfileReleaseStatus current = releases.current(client, context.pathParam("profile"));
         context.contentType("application/json; charset=utf-8")
-                .result(json.write(java.util.Collections.singletonMap("currentRelease",
-                        current.<Object>map(ProfileReleaseController::response).orElse(null))));
+                .result(json.write(new StatusResponse(current.currentRelease() == null ? null : response(current.currentRelease()),
+                        current.schemaChanged(), current.profileChanged(), current.changeToken())));
     }
 
     public void release(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
-        ProfileRelease released = releases.release(client, context.pathParam("profile"));
+        String profileName = context.pathParam("profile");
+        releases.validateProfile(client, profileName);
+        ReleaseRequest request = json.read(context, ReleaseRequest.class);
+        ProfileRelease released = releases.release(client, profileName, request.changeToken());
         context.status(201).contentType("application/json; charset=utf-8").result(json.write(response(released)));
     }
 
@@ -40,4 +43,6 @@ public class ProfileReleaseController {
     }
 
     public record ReleaseResponse(int releaseNumber, String releasedAt, String releasedBy) { }
+    public record StatusResponse(ReleaseResponse currentRelease, boolean schemaChanged, boolean profileChanged, String changeToken) { }
+    public record ReleaseRequest(String changeToken) { }
 }

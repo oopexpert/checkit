@@ -106,6 +106,7 @@ const profileDeleteRequests = []
   const profileCreateRequests = []
   const profileRenameRequests = []
 const profileReleaseRequests = []
+const profileReleaseResponses = []
 const qualityElementTypeCreateRequests = []
 const qualityElementTypeRenameRequests = []
 const qualityElementCreateRequests = []
@@ -250,6 +251,7 @@ async function connectToPage() {
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
         && /^\/api\/clients\/[^/]+\/profiles\/[^/]+\/releases$/.test(new URL(data.params.request.url).pathname)) {
         profileReleaseRequests.push(new URL(data.params.request.url).pathname)
+        profileReleaseResponses.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
       }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
         && /\/profiles\/[^/]+\/quality-element-types$/.test(new URL(data.params.request.url).pathname)) {
@@ -277,6 +279,8 @@ async function connectToPage() {
         if (clientDelete && response) clientDelete.status = response.status
         const profileDelete = profileDeleteRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (profileDelete && response) profileDelete.status = response.status
+        const profileRelease = profileReleaseResponses.findLast((request) => request.requestId === data.params?.requestId)
+        if (profileRelease && response) profileRelease.status = response.status
         if (response && (response.status >= 400 || response.url.includes('/api/'))) {
           let path = '[request]'
           try { path = new URL(response.url).pathname } catch { /* URL-Inhalt nicht protokollieren */ }
@@ -4246,6 +4250,204 @@ try {
     return '1 Prüfprofil blockiert; Abbrechen schließt den Dialog'
   })
   await runProfileReleaseStep()
+  // US-4.2 nutzt einen eigenen Mandanten, damit Schemaänderungen und Versionen
+  // weder Klinik Nord noch den US-4.1-Konfliktfall beeinflussen. Folgezustand:
+  // Administrator angemeldet auf /users; der Testmandant wird vollständig entfernt.
+  await step('US-4.2 Änderungen erkennen und erneut freigeben', async () => {
+    if (!loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
+      if (loggedIn) {
+        await logout('US-4.2 vor Administratoranmeldung abmelden')
+        await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.2 Administrator-Login')
+        loggedIn=false
+      } else {
+        await navigateDirect(`${baseUrl}/login`)
+        await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.2 Administrator-Login')
+      }
+      await fill('#username', 'security_admin'); await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+      await click(`document.querySelector('button[type=submit]')`, 'US-4.2 als Administrator anmelden')
+      await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'US-4.2 Administrator angemeldet')
+      loggedIn=true
+    }
+    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    const clientName = `Erneut freigeben ${suffix}`
+    const profileName = `Standard ${suffix}`
+    const categoryName = `Sanitär ${suffix}`
+    const checkTypeName = `Sauberkeit ${suffix}`
+    const qualityTypeName = `Sichtbar sauber ${suffix}`
+    const nextQualityTypeName = `Geruchsfrei ${suffix}`
+    const clientPath = `/my-clients/${encodeURIComponent(clientName)}`
+    const listPath = `${clientPath}/profiles`
+    const detailPath = `${listPath}/${encodeURIComponent(profileName)}`
+    const clientApi = `/api/clients/${encodeURIComponent(clientName)}`
+    const profileApi = `${clientApi}/profiles/${encodeURIComponent(profileName)}`
+    const colleagueName = `rauchtest-us42-${randomBytes(4).toString('hex')}`
+    const colleagueInitialPassword = `M42-${randomBytes(24).toString('base64url')}!`
+    const colleagueNewPassword = `M42-${randomBytes(24).toString('base64url')}!`
+
+    await navigateDirect(`${baseUrl}/users/new`)
+    await waitExpression(`location.pathname==='/users/new'&&!!document.querySelector('#new-username')`, 'US-4.2 eigenes Managerkonto anlegen')
+    await fill('#new-username', colleagueName)
+    await fill('#initial-password', colleagueInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.2 Kollegenkonto anlegen')
+    await waitExpression(`location.pathname==='/users'&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(colleagueName)}))`, 'US-4.2 Kollegenkonto in Benutzerliste')
+
+    const setup = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      const create=async(path,body)=>{const r=await fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});return {status:r.status,body:await r.json().catch(()=>({}))}}
+      const client=await create('/api/clients',{name:${JSON.stringify(clientName)}});if(client.status!==201)return {where:'Mandant',...client}
+      const own=await create(${JSON.stringify(`${clientApi}/managers`)},{username:'anna'});if(own.status!==201)return {where:'eigener Manager',...own}
+      const colleague=await create(${JSON.stringify(`${clientApi}/managers`)},{username:${JSON.stringify(colleagueName)}})
+      return {where:'Kollege',...colleague}
+    })()`)
+    await require(setup.status===201, `US-4.2 Mandant/Managerzuordnung fehlgeschlagen: ${setup.where} ${setup.status} ${setup.body?.code??''}`)
+
+    await logout('US-4.2 Administrator vor Managerpasswortwechsel abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.2 Kollegen anmelden')
+    loggedIn=false
+    await fill('#username', colleagueName); await fill('#password', colleagueInitialPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.2 als Kollege anmelden')
+    await waitExpression(`location.pathname==='/password'&&!!document.querySelector('#current-password')`, 'US-4.2 Passwortwechsel für Kollegen')
+    await fill('#current-password', colleagueInitialPassword); await fill('#new-password', colleagueNewPassword); await fill('#repeat-password', colleagueNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.2 Kollegenpasswort wechseln')
+    await waitExpression(`location.pathname!=='/login'&&document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(colleagueName)})`, 'US-4.2 Kollege nach Passwortwechsel angemeldet')
+    loggedIn=true
+
+    await logout('US-4.2 Kollege vor Manageranmeldung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.2 anna anmelden')
+    loggedIn=false
+    await fill('#username', 'anna'); await fill('#password', onlyPrefix ? seed.anna.password : deletionManagerNewPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.2 als Mandantenmanager anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('anna')`, 'US-4.2 anna angemeldet')
+    loggedIn=true
+
+    const colleagueSession = await (async () => {
+      let response = await fetch(`${baseUrl}/api/auth/session`, { cache: 'no-store' })
+      let cookies = new Map(response.headers.getSetCookie().map((cookie) => [cookie.split(';', 1)[0].split('=', 1)[0], cookie.split(';', 1)[0]]))
+      const initial = await response.json()
+      response = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST', headers: { Cookie: [...cookies.values()].join('; '), Origin: baseUrl, 'Content-Type': 'application/json', 'X-CSRF-Token': initial.csrfToken },
+        body: JSON.stringify({ username: colleagueName, password: colleagueNewPassword }), cache: 'no-store',
+      })
+      for (const cookie of response.headers.getSetCookie()) cookies.set(cookie.split(';', 1)[0].split('=', 1)[0], cookie.split(';', 1)[0])
+      const body = await response.json().catch(() => ({}))
+      await require(response.ok && body.user?.username === colleagueName && typeof body.csrfToken === 'string', `US-4.2 getrennte Kollegenanmeldung fehlgeschlagen: ${response.status}`)
+      return { cookies: [...cookies.values()].join('; '), csrfToken: body.csrfToken }
+    })()
+    const colleagueRequest = async (path, method, body) => {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method, headers: { Cookie: colleagueSession.cookies, Origin: baseUrl, 'X-CSRF-Token': colleagueSession.csrfToken, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store',
+      })
+      return { status: response.status, body: await response.json().catch(() => ({})) }
+    }
+
+    await navigateDirect(`${baseUrl}${listPath}/new`)
+    await waitExpression(`location.pathname===${JSON.stringify(`${listPath}/new`)}&&!!document.querySelector('#profile-name')`, 'US-4.2 eigenes Profilformular')
+    await fill('#profile-name', profileName)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.2 Prüfprofil anlegen')
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&[...document.querySelectorAll('tbody a')].some(a=>a.textContent.trim()===${JSON.stringify(profileName)})`, 'US-4.2 Prüfprofil in Liste')
+    const draft = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
+      const post=async(path,body)=>{const r=await fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});const b=await r.json().catch(()=>({}));return {status:r.status,code:b.code}}
+      const category=await post(${JSON.stringify(`${clientApi}/categories`)},{name:${JSON.stringify(categoryName)}})
+      const type=await post(${JSON.stringify(`${clientApi}/check-element-types`)},{name:${JSON.stringify(checkTypeName)},unit:'Stück'})
+      const assignment=await post(${JSON.stringify(`${clientApi}/categories/${encodeURIComponent(categoryName)}/check-element-types`)},{checkElementType:${JSON.stringify(checkTypeName)},importance:5})
+      const unit=await post(${JSON.stringify(`${clientApi}/units-under-test`)},{name:'WC 1',category:${JSON.stringify(categoryName)}})
+      const quality=await post(${JSON.stringify(`${profileApi}/quality-element-types`)},{name:${JSON.stringify(qualityTypeName)}})
+      return {category,type,assignment,unit,quality}
+    })()`)
+    await require(Object.values(draft).every(result=>result.status===201), `US-4.2 Prüfprofilinhalt konnte nicht angelegt werden: ${JSON.stringify(draft)}`)
+
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    const heading = `document.querySelector('.profile-release h2')`
+    const releaseAction = ` [...document.querySelectorAll('.profile-release button')].find(button=>!button.closest('dialog')&&button.textContent.trim()==='Prüfprofil freigeben')`
+    await waitExpression(`location.pathname===${JSON.stringify(detailPath)}&&${heading}?.textContent.trim()==='Freigabe'&&document.querySelector('.profile-release [role=status]')?.textContent.trim()==='Noch nicht freigegeben'&&!!${releaseAction}`, 'US-4.2 Freigabeaktion und eigener Entwurf')
+    await click(releaseAction, 'US-4.2 erste Freigabe öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] p')?.textContent.includes('Version 1')`, 'US-4.2 erste Freigabe nennt Version 1')
+    await clickText('dialog[open] button', 'Prüfprofil freigeben', 'US-4.2 Version 1 freigeben')
+    await waitExpression(`!document.querySelector('dialog[open]')&&document.querySelector('.profile-release [role=status]')?.textContent.includes('Aktuell freigegeben: Version 1')`, 'US-4.2 Version 1 freigegeben')
+    await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Keine Änderungen seit Version 1'))&&![...document.querySelectorAll('.profile-release button')].some(button=>!button.closest('dialog')&&button.textContent.trim()==='Prüfprofil freigeben')`, 'US-4.2 Version 1 ohne Änderungen zeigt keine Aktion')
+
+    const changedSchema = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const r=await fetch(${JSON.stringify(`${clientApi}/units-under-test`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrfToken},body:JSON.stringify({name:'WC 2',category:${JSON.stringify(categoryName)}}),cache:'no-store'});return r.status})()`)
+    await require(changedSchema===201, `US-4.2 Schemaänderung fehlgeschlagen: ${changedSchema}`)
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Seit Version 1 geändert: Prüfschema'))&&document.querySelector('.profile-release')?.innerText.includes('Das Prüfschema gilt für alle Prüfprofile dieses Mandanten.')&&!!${releaseAction}`, 'US-4.2 Schemaänderung und mandantenweiter Hinweis')
+
+    const changedProfile = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const r=await fetch(${JSON.stringify(`${profileApi}/quality-element-types`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrfToken},body:JSON.stringify({name:${JSON.stringify(nextQualityTypeName)}}),cache:'no-store'});return r.status})()`)
+    await require(changedProfile===201, `US-4.2 Profiländerung fehlgeschlagen: ${changedProfile}`)
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Seit Version 1 geändert: Prüfschema, Prüfprofil'))&&document.querySelector('.profile-release')?.innerText.includes('Das Prüfschema gilt für alle Prüfprofile dieses Mandanten.')`, 'US-4.2 Status nennt Prüfschema und Prüfprofil')
+
+    const beforeVersionTwo = profileReleaseRequests.length
+    await click(releaseAction, 'US-4.2 Freigabe Version 2 öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] p')?.textContent.includes('Version 2')`, 'US-4.2 Dialog nennt Version 2')
+    await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Prüfprofil freigeben')`, 'US-4.2 Version 2 bestätigen')
+    await waitExpression(`!document.querySelector('dialog[open]')&&[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Aktuell freigegeben: Version 2'))&&[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Keine Änderungen seit Version 2'))`, 'US-4.2 Version 2 und keine offenen Änderungen')
+    await waitExpression(`document.activeElement===${heading}`, 'US-4.2 Fokus nach Freigabe auf Überschrift')
+    await require(profileReleaseRequests.length===beforeVersionTwo+1, `US-4.2 Version 2 muss genau einen POST ergeben, erhielt ${profileReleaseRequests.length-beforeVersionTwo}`)
+    await until(() => Promise.resolve(profileReleaseResponses.length > beforeVersionTwo && profileReleaseResponses[beforeVersionTwo]?.status !== undefined), 'US-4.2 Version-2-HTTP-Antwort empfangen')
+    await require(profileReleaseResponses[beforeVersionTwo]?.status===201, `US-4.2 Version 2 POST muss 201 ergeben, erhielt ${profileReleaseResponses[beforeVersionTwo]?.status}`)
+    await navigateDirect(`${baseUrl}${listPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(listPath)}&&[...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(profileName)})&&row.textContent.includes('Version 2'))`, 'US-4.2 Prüfprofilliste zeigt Version 2')
+
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    await waitExpression(`!!${heading}&&!!document.querySelector('.profile-release [role=status]')`, 'US-4.2 Freigabeabschnitt nach Version-2-Liste')
+    await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Keine Änderungen seit Version 2'))`, 'US-4.2 Version 2 für Konfliktpfad geladen')
+    const beforeDraftChange = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const r=await fetch(${JSON.stringify(`${profileApi}/quality-element-types`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrfToken},body:JSON.stringify({name:'Glänzend ${suffix}'}),cache:'no-store'});return r.status})()`)
+    await require(beforeDraftChange===201, `US-4.2 Profiländerung vor Konflikt fehlgeschlagen: ${beforeDraftChange}`)
+    await navigateDirect(`${baseUrl}${detailPath}`)
+    await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Seit Version 2 geändert: Prüfprofil'))&&!!${releaseAction}`, 'US-4.2 Änderung für Freigabedialog sichtbar')
+    const beforeConflict = profileReleaseRequests.length
+    await click(releaseAction, 'US-4.2 Konfliktdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] p')?.textContent.includes('Version 3')`, 'US-4.2 Konfliktdialog nennt Version 3')
+    const colleagueChange = await colleagueRequest(`${clientApi}/units-under-test`, 'POST', { name: 'WC 3', category: categoryName })
+    await require(colleagueChange.status===201, `US-4.2 Kollege konnte Entwurf nicht ändern: ${colleagueChange.status} ${colleagueChange.body?.code??''}`)
+    await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Prüfprofil freigeben')`, 'US-4.2 veraltete Bestätigung auslösen')
+    await waitExpression(`!!document.querySelector('dialog[open] [role=alert]')`, 'US-4.2 DRAFT_CHANGED-Meldung im Dialog')
+    const draftChanged = await evaluate(`({message:document.querySelector('dialog[open] [role=alert]')?.textContent.trim(),description:document.querySelector('dialog[open] p')?.textContent.trim(),focus:document.activeElement?.textContent.trim()})`)
+    await require(draftChanged.message==='Das Prüfprofil wurde inzwischen geändert. Prüfen Sie den aktuellen Stand und bestätigen Sie erneut.', `US-4.2 unerwartete DRAFT_CHANGED-Meldung: ${draftChanged.message}`)
+    await require(draftChanged.description.includes('Version 3')&&draftChanged.description.includes('Prüfschema, Prüfprofil'), `US-4.2 Dialogstatus nach Kollegenänderung nicht aktualisiert: ${draftChanged.description}`)
+    await require(draftChanged.focus==='Prüfprofil freigeben', `US-4.2 Fokus nach DRAFT_CHANGED nicht auf Hauptaktion: ${draftChanged.focus}`)
+    await until(() => Promise.resolve(profileReleaseResponses.length >= beforeConflict + 1 && profileReleaseResponses.at(-1)?.status !== undefined), 'US-4.2 DRAFT_CHANGED-HTTP-Antwort empfangen')
+    await require(profileReleaseResponses.at(-1)?.status===409, `US-4.2 DRAFT_CHANGED muss HTTP 409 ergeben, erhielt ${profileReleaseResponses.at(-1)?.status}`)
+    await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Prüfprofil freigeben')`, 'US-4.2 aktualisierten Stand erneut bestätigen')
+    await waitExpression(`!document.querySelector('dialog[open]')&&[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Aktuell freigegeben: Version 3'))&&[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Keine Änderungen seit Version 3'))`, 'US-4.2 erneute Bestätigung gibt Version 3 frei')
+    await require(profileReleaseRequests.length===beforeConflict+2, `US-4.2 Konflikt und erneute Freigabe müssen genau zwei POSTs ergeben, erhielten ${profileReleaseRequests.length-beforeConflict}`)
+    await until(() => Promise.resolve(profileReleaseResponses.length >= beforeConflict + 2 && profileReleaseResponses.at(-1)?.status !== undefined), 'US-4.2 erneute Freigabe-HTTP-Antwort empfangen')
+    await require(profileReleaseResponses.slice(beforeConflict, beforeConflict + 2).map(response=>response.status).join(',')==='409,201', `US-4.2 erwartete DRAFT_CHANGED 409 und erneuten Freigabe-POST 201, erhielt ${JSON.stringify(profileReleaseResponses.slice(beforeConflict, beforeConflict + 2))}`)
+
+    await send('Emulation.setDeviceMetricsOverride', {width:320,height:900,deviceScaleFactor:1,mobile:false})
+    try {
+      await navigateDirect(`${baseUrl}${detailPath}`)
+      await waitExpression(`location.pathname===${JSON.stringify(detailPath)}&&${heading}?.textContent.trim()==='Freigabe'&&innerWidth===320`, 'US-4.2 Freigabe bei 320 px geladen')
+      const widths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(widths.scroll<=widths.client, `US-4.2 Freigabe hat bei 320 px horizontalen Scroll: ${JSON.stringify(widths)}`)
+    } finally { await restoreWindowViewport() }
+    const removed = await evaluate(`(async()=>{
+      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'X-CSRF-Token':session.csrfToken};const del=async(path)=>fetch(path,{method:'DELETE',headers,cache:'no-store'}).then(r=>r.status)
+      const profile=await del(${JSON.stringify(profileApi)});const unit3=await del(${JSON.stringify(`${clientApi}/units-under-test/WC%203`)});const unit2=await del(${JSON.stringify(`${clientApi}/units-under-test/WC%202`)});const unit1=await del(${JSON.stringify(`${clientApi}/units-under-test/WC%201`)});const assignment=await del(${JSON.stringify(`${clientApi}/categories/${encodeURIComponent(categoryName)}/check-element-types/${encodeURIComponent(checkTypeName)}`)});const category=await del(${JSON.stringify(`${clientApi}/categories/${encodeURIComponent(categoryName)}`)});const type=await del(${JSON.stringify(`${clientApi}/check-element-types/${encodeURIComponent(checkTypeName)}`)})
+      return {profile,unit3,unit2,unit1,assignment,category,type}
+    })()`)
+    await require(Object.values(removed).every(status=>status===204), `US-4.2 Fachdatenbereinigung fehlgeschlagen: ${JSON.stringify(removed)}`)
+    await logout('US-4.2 anna vor Mandantenbereinigung abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'US-4.2 Administrator zur Mandantenbereinigung anmelden')
+    loggedIn=false
+    await fill('#username', 'security_admin'); await fill('#password', onlyPrefix ? seed.admin.password : newPassword)
+    await click(`document.querySelector('button[type=submit]')`, 'US-4.2 Administrator anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'US-4.2 Administrator angemeldet')
+    loggedIn=true
+    const removedClient = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const h={'X-CSRF-Token':s.csrfToken};const base=${JSON.stringify(clientApi)};const a=await fetch(base+'/managers/anna',{method:'DELETE',headers:h,cache:'no-store'});const b=await fetch(base+'/managers/'+encodeURIComponent(${JSON.stringify(colleagueName)}),{method:'DELETE',headers:h,cache:'no-store'});const c=await fetch(base,{method:'DELETE',headers:h,cache:'no-store'});return {anna:a.status,colleague:b.status,client:c.status}})()`)
+    await require(removedClient.anna===204&&removedClient.colleague===204&&removedClient.client===204, `US-4.2 Mandant konnte nicht bereinigt werden: ${JSON.stringify(removedClient)}`)
+    await navigateDirect(`${baseUrl}/users`)
+    await waitExpression(`location.pathname==='/users'&&!![...document.querySelectorAll('tbody a')].find(a=>a.textContent.trim()===${JSON.stringify(colleagueName)})`, 'US-4.2 Kollegenkonto zur Bereinigung')
+    await click(` [...document.querySelectorAll('tbody a')].find(a=>a.textContent.trim()===${JSON.stringify(colleagueName)})`, 'US-4.2 Kollegenkonto öffnen')
+    await waitExpression(`location.pathname===${JSON.stringify(`/users/${colleagueName}`)}&&[...document.querySelectorAll('button')].some(button=>button.textContent.trim()==='Benutzer löschen')`, 'US-4.2 Kollegenkonto löschen')
+    await clickText('button', 'Benutzer löschen', 'US-4.2 Löschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'US-4.2 Benutzerlöschdialog')
+    await clickText('dialog[open] button', 'Benutzer löschen', 'US-4.2 Kollegen entfernen')
+    await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(colleagueName)}))`, 'US-4.2 Kollegenkonto entfernt')
+    return 'Version 1 unverändert; Schema-/Profiländerung erkannt; Version 2 genau einmal; DRAFT_CHANGED durch getrennte Kollegen-Session, erneute Freigabe Version 3; 320 px ohne Scroll; Mandant und Kollegenkonto bereinigt; Administrator auf /users'
+  })
   // US-4.1 laesst einen versionierten Mandanten ohne Manager zurueck. Dieser Abschnitt
   // verwendet eigene Testdaten und endet als Administrator auf der Mandantenliste.
   await step('US-4.3 Prüfprofil und Mandant mit Versionen löschen', async () => {
@@ -4741,7 +4943,8 @@ try {
     const competitor = await evaluate(`(async () => {
       const session = await fetch('/api/auth/session', {cache:'no-store'}).then((response) => response.json())
       const path = '/api/clients/' + encodeURIComponent(${JSON.stringify(clientName)}) + '/profiles/' + encodeURIComponent(${JSON.stringify(conflictProfileName)}) + '/releases'
-      const response = await fetch(path, {method:'POST',headers:{'X-CSRF-Token':session.csrfToken},cache:'no-store'})
+      const currentStatus = await fetch(path.slice(0, path.lastIndexOf('/releases')) + '/release', {cache:'no-store'}).then((response) => response.json())
+      const response = await fetch(path, {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({changeToken:currentStatus.changeToken}),cache:'no-store'})
       return {status:response.status,body:await response.json().catch(() => ({}))}
     })()`)
     await require(competitor.status === 201 && competitor.body.releaseNumber === 1, `Konkurrierende Erstfreigabe fehlgeschlagen: ${competitor.status} ${competitor.body.code ?? ''}`)
@@ -4749,13 +4952,13 @@ try {
     await click(` [...document.querySelectorAll('dialog[open] button')].find((button) => button.textContent.trim() === 'Prüfprofil freigeben')`, 'Veralteten Freigabedialog bestätigen')
     await waitExpression(`!!document.querySelector('dialog[open]') && !!document.querySelector('dialog[open] [role=alert]')`, 'Konfliktmeldung im geöffneten Freigabedialog')
     const conflictMessage = await evaluate(`document.querySelector('dialog[open] [role=alert]')?.textContent.trim()`)
-    await require(conflictMessage === 'Das Prüfprofil wurde zwischenzeitlich geändert. Schließen Sie den Dialog, um den aktuellen Stand zu sehen.', `Unerwartete Konfliktmeldung: ${conflictMessage}`)
+    await require(conflictMessage === 'Seit Version 1 gibt es keine Änderungen.', `Unerwartete Konfliktmeldung: ${conflictMessage}`)
     await require(await evaluate(`document.activeElement?.textContent.trim() === 'Prüfprofil freigeben'`), 'Fokus nach Freigabekonflikt liegt nicht auf der Hauptaktion')
     await require(profileReleaseRequests.length === beforeConflict + 1, `Veraltete Bestätigung muss genau einen Konflikt-POST ergeben, erhielt ${profileReleaseRequests.length - beforeConflict}`)
     const releaseResponses = await evaluate(`window.__smokeReleaseResponses`)
     await require(releaseResponses.length === 2 && releaseResponses[0].status === 201
-      && releaseResponses[1].status === 409 && ['RELEASE_CONFLICT','NOTHING_TO_RELEASE'].includes(releaseResponses[1].code),
-    `Erwartet 201 und danach RELEASE_CONFLICT/NOTHING_TO_RELEASE, erhielt ${JSON.stringify(releaseResponses)}`)
+      && releaseResponses[1].status === 409 && releaseResponses[1].code === 'NOTHING_TO_RELEASE',
+    `Erwartet 201 und danach NOTHING_TO_RELEASE ohne changeToken bei unverändertem Entwurf, erhielt ${JSON.stringify(releaseResponses)}`)
     await evaluate(`(() => { window.fetch=window.__smokeOriginalFetch; delete window.__smokeOriginalFetch; delete window.__smokeReleaseResponses })()`)
     await clickText('dialog[open] button', 'Abbrechen', 'Konfliktdialog schließen')
     await waitExpression(`!document.querySelector('dialog[open]') && document.querySelector('.profile-release [role=status]')?.textContent.includes('Aktuell freigegeben: Version 1')`, 'Schließen lädt den aktuellen Stand Version 1')

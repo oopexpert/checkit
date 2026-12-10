@@ -113,9 +113,33 @@ export const profileDetailScenarios = [
     profileBackend?.replace(['Standard']);
     profileBackend?.setCurrentRelease('Standard', { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
   }),
+  scenario('release-schema-changed', 'Prüfschema geändert', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']); profileBackend?.setCurrentRelease('Standard', { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    profileBackend?.setReleaseChanges('Standard', true, false);
+  }),
+  scenario('release-profile-changed', 'Prüfprofil geändert', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']); profileBackend?.setCurrentRelease('Standard', { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    profileBackend?.setReleaseChanges('Standard', false, true);
+  }),
+  scenario('release-both-changed', 'Prüfschema und Prüfprofil geändert', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']); profileBackend?.setCurrentRelease('Standard', { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    profileBackend?.setReleaseChanges('Standard', true, true);
+  }),
+  scenario('release-unchanged', 'Keine Änderungen', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']); profileBackend?.setCurrentRelease('Standard', { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    profileBackend?.setReleaseChanges('Standard', false, false);
+  }),
   scenario('release-dialog', 'Freigabedialog', ({ profileBackend }) => profileBackend?.replace(['Standard'])),
   scenario('release-conflict', 'Freigabekonflikt', ({ profileBackend }) => {
     profileBackend?.replace(['Standard']); profileBackend?.setReleaseFailure({ status: 409, code: 'RELEASE_CONFLICT' });
+  }),
+  scenario('release-nothing-to-release', 'Keine Änderungen beim Freigeben', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']); profileBackend?.setCurrentRelease('Standard', { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    profileBackend?.setReleaseChanges('Standard', true, true); profileBackend?.setReleaseFailure({ status: 409, code: 'NOTHING_TO_RELEASE' });
+  }),
+  scenario('release-draft-changed', 'Entwurf inzwischen geändert', ({ profileBackend }) => {
+    profileBackend?.replace(['Standard']); profileBackend?.setCurrentRelease('Standard', { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' });
+    profileBackend?.setReleaseChanges('Standard', true, false); profileBackend?.changeDraftBeforeNextRelease();
   }),
   scenario('release-not-found', 'Prüfprofil beim Freigeben nicht gefunden', ({ profileBackend }) => {
     profileBackend?.replace(['Standard']); profileBackend?.setReleaseFailure({ status: 404, code: 'PROFILE_NOT_FOUND' });
@@ -373,7 +397,7 @@ export const registry: SandboxEntry[] = [
     const deps: ProfileDetailDeps = { client: control.client, canonicalClient: control.client, membership, profile: 'Standard',
        loadProfile: (client, profile) => backend.get(client, profile),
        loadRelease: (client, profile) => backend.currentRelease(client, profile),
-       releaseProfile: (client, profile) => backend.releaseProfile(client, profile),
+       releaseProfile: (client: string, profile: string, changeToken: string) => backend.releaseProfile(client, profile, changeToken),
       load: (client, profile) => backend.listQualityTypes(client, s.id === 'profile-not-found' ? 'missing' : profile),
       loadMatrix: (client, profile) => backend.listQualityElements(client, s.id === 'profile-not-found' ? 'missing' : profile),
       loadRequiredRatings: (client, profile) => backend.listRequiredRatings(client, s.id === 'required-ratings-profile-not-found' ? 'missing' : profile),

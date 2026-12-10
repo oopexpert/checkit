@@ -28,7 +28,7 @@ export interface ProfileDetailDeps extends Omit<QualityElementTypesSectionDeps, 
   loadRequiredRatings(client: string, profile: string): Promise<RequiredRatings>;
   deleteProfile(client: string, profile: string): Promise<void>;
   loadRelease?(client: string, profile: string): ReturnType<ProfileReleaseSectionDeps['load']>;
-  releaseProfile?(client: string, profile: string): ReturnType<ProfileReleaseSectionDeps['release']>;
+  releaseProfile?(client: string, profile: string, changeToken: string): ReturnType<ProfileReleaseSectionDeps['release']>;
   onDeleted(): void;
   onDeleteGone(): void;
   setElement(client: string, profile: string, category: string, checkElementType: string, qualityElementType: string): Promise<unknown>;

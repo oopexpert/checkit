@@ -3,12 +3,17 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.ProfileReleaseRepositoryPort;
 import de.oopexpert.checkit.domain.ContentDigest;
+import de.oopexpert.checkit.domain.ChangeToken;
+import de.oopexpert.checkit.domain.DraftChangedException;
+import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.NothingToReleaseException;
 import de.oopexpert.checkit.domain.ProfileContent;
 import de.oopexpert.checkit.domain.ProfileRelease;
+import de.oopexpert.checkit.domain.ProfileReleaseStatus;
 import de.oopexpert.checkit.domain.ReleaseConflictException;
 import de.oopexpert.checkit.domain.SchemaContent;
+import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -27,9 +32,18 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
     public JdbcProfileReleaseRepository(DataSourcePort dataSource) { this.dataSource = dataSource; }
 
     @Override
-    public ProfileRelease freeze(long clientId, long profileId, String actor) {
+    public ProfileReleaseStatus status(long clientId, long profileId) {
         try {
-            return Transactions.runSnapshot(dataSource, connection -> freeze(connection, clientId, profileId, actor));
+            return Transactions.runReadOnly(dataSource, connection -> status(connection, clientId, profileId));
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public ProfileRelease freeze(long clientId, long profileId, String actor, String changeToken) {
+        try {
+            return Transactions.runSnapshot(dataSource, connection -> freeze(connection, clientId, profileId, actor, changeToken));
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState()) || "40001".equals(failure.getSQLState())) {
                 throw new ReleaseConflictException();
@@ -75,20 +89,61 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
         }
     }
 
-    private static ProfileRelease freeze(Connection connection, long clientId, long profileId, String actor) throws SQLException {
+    private static ProfileReleaseStatus status(Connection connection, long clientId, long profileId) throws SQLException {
+        ProfileMetadata metadata = readProfileMetadata(connection, clientId, profileId);
+        String schemaDigest = ContentDigest.of(readSchemaContent(connection, clientId, metadata.schemaId()));
+        String profileDigest = ContentDigest.of(readProfileContent(connection, clientId, profileId));
+        Optional<ReleaseState> current = findCurrentState(connection, clientId, profileId);
+        boolean schemaChanged = current.isEmpty() || !schemaDigest.equals(current.get().schemaDigest());
+        boolean profileChanged = current.isEmpty() || !profileDigest.equals(current.get().profileDigest())
+                || !metadata.name().equals(current.get().name());
+        String token = schemaChanged || profileChanged
+                ? ChangeToken.of(schemaDigest, profileDigest, metadata.name()) : null;
+        return new ProfileReleaseStatus(current.map(ReleaseState::release).orElse(null), schemaChanged, profileChanged, token);
+    }
+
+    private static ProfileRelease freeze(Connection connection, long clientId, long profileId, String actor, String changeToken)
+            throws SQLException {
         JdbcCheckProfileRepository.lockProfile(connection, clientId, profileId);
-        if (hasRelease(connection, clientId, profileId)) throw new NothingToReleaseException();
         ProfileMetadata metadata = readProfileMetadata(connection, clientId, profileId);
         SchemaContent schema = readSchemaContent(connection, clientId, metadata.schemaId());
         ProfileContent profile = readProfileContent(connection, clientId, profileId);
         String schemaDigest = ContentDigest.of(schema);
         String profileDigest = ContentDigest.of(profile);
+        Optional<ReleaseState> current = findCurrentState(connection, clientId, profileId);
+        boolean schemaChanged = current.isEmpty() || !schemaDigest.equals(current.get().schemaDigest());
+        boolean profileChanged = current.isEmpty() || !profileDigest.equals(current.get().profileDigest())
+                || !metadata.name().equals(current.get().name());
+        if (changeToken == null || changeToken.isBlank()) {
+            throw new ValidationException(List.of(new FieldError("changeToken", "CHANGE_TOKEN_REQUIRED")));
+        }
+        if (!schemaChanged && !profileChanged) throw new NothingToReleaseException();
+        // Gegenprobe: Entfernen dieser fachlichen Prüfung muss die Repository-IT wegen der Versionszeile rot machen.
+        if (!ChangeToken.of(schemaDigest, profileDigest, metadata.name()).equals(changeToken)) {
+            throw new DraftChangedException();
+        }
         long schemaReleaseId = findOrCreateSchemaRelease(connection, clientId, metadata.schemaId(), actor, schemaDigest, schema);
         ProfileReleaseInsertion inserted = insertProfileRelease(connection, clientId, profileId, metadata,
                 schemaReleaseId, actor, profileDigest);
         copyQualityElementTypes(connection, clientId, inserted.id(), profile);
         copyQualityElements(connection, clientId, inserted.id(), schemaReleaseId, profile);
         return inserted.release();
+    }
+
+    private static Optional<ReleaseState> findCurrentState(Connection connection, long clientId, long profileId) throws SQLException {
+        String sql = "SELECT r.release_number,r.released_at,r.released_by,r.name,r.content_digest,sr.content_digest AS schema_digest "
+                + "FROM profile_release r JOIN check_schema s ON s.id=r.check_schema_id "
+                + "JOIN schema_release sr ON sr.id=r.schema_release_id AND sr.check_schema_id=r.check_schema_id "
+                + "WHERE s.client_id=? AND r.origin_profile_id=? ORDER BY r.release_number DESC LIMIT 1";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, profileId);
+            try (var row = statement.executeQuery()) {
+                if (!row.next()) return Optional.empty();
+                return Optional.of(new ReleaseState(mapRelease(row), row.getString("name"), row.getString("content_digest"),
+                        row.getString("schema_digest")));
+            }
+        }
     }
 
     static boolean hasRelease(Connection connection, long clientId, long profileId) throws SQLException {
@@ -443,7 +498,9 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
     static ProfileReleaseInsertion insertProfileRelease(Connection connection, long clientId, long profileId, ProfileMetadata metadata,
             long schemaReleaseId, String actor, String digest) throws SQLException {
         String sql = "INSERT INTO profile_release(check_schema_id,schema_release_id,origin_profile_id,release_number,name,content_digest,released_by) "
-                + "SELECT p.check_schema_id,?,p.id,1,p.name,?,? FROM check_profile p JOIN check_schema s ON s.id=p.check_schema_id "
+                + "SELECT p.check_schema_id,?,p.id,COALESCE((SELECT max(previous.release_number)+1 FROM profile_release previous "
+                + "WHERE previous.check_schema_id=p.check_schema_id AND previous.origin_profile_id=p.id),1),p.name,?,? "
+                + "FROM check_profile p JOIN check_schema s ON s.id=p.check_schema_id "
                 + "JOIN schema_release sr ON sr.id=? AND sr.check_schema_id=p.check_schema_id "
                 + "WHERE s.client_id=? AND p.id=? AND p.check_schema_id=? AND sr.check_schema_id=p.check_schema_id "
                 + "RETURNING id,release_number,released_at,released_by";
@@ -505,6 +562,8 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
     }
 
     record ProfileMetadata(long schemaId, String name) { }
+
+    private record ReleaseState(ProfileRelease release, String name, String profileDigest, String schemaDigest) { }
 
     record ProfileReleaseInsertion(long id, ProfileRelease release) { }
 

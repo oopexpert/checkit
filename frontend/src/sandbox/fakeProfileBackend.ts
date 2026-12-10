@@ -3,7 +3,7 @@ import type { ProfileSummary } from '../api/profiles';
 import type { QualityElementTypeSummary } from '../api/qualityElementTypes';
 import type { QualityElementMatrix } from '../api/qualityElements';
 import type { RequiredRatings } from '../api/requiredRatings';
-import type { ProfileRelease } from '../api/profileReleases';
+import type { CurrentProfileRelease, ProfileRelease } from '../api/profileReleases';
 
 export class FakeProfileBackend {
   private profiles: ProfileSummary[] = [];
@@ -23,6 +23,8 @@ export class FakeProfileBackend {
   private elementFailure?: { status: number; code: string; field?: string; fieldCode?: string };
   private releases = new Map<string, ProfileRelease>();
   private releaseFailure?: { status: number; code: string };
+  private releaseChanges = new Map<string, { schemaChanged: boolean; profileChanged: boolean; changeToken: string }>();
+  private draftChangedOnce = false;
   releaseRequests = 0;
   elementDelayMs = 0;
   requiredRatingsDelayMs = 0;
@@ -49,6 +51,10 @@ export class FakeProfileBackend {
   setRequiredRatingsFailure(failure?: { status: number; code: string }): void { this.requiredRatingsFailure = failure; }
   setElementFailure(failure?: { status: number; code: string; field?: string; fieldCode?: string }): void { this.elementFailure = failure; }
   setReleaseFailure(failure?: { status: number; code: string }): void { this.releaseFailure = failure; }
+  setReleaseChanges(profile: string, schemaChanged: boolean, profileChanged: boolean): void {
+    this.releaseChanges.set(this.key(profile), { schemaChanged, profileChanged, changeToken: `token-${this.key(profile)}-${schemaChanged}-${profileChanged}` });
+  }
+  changeDraftBeforeNextRelease(): void { this.draftChangedOnce = true; }
   setCurrentRelease(profile: string, value: ProfileRelease): void {
     const key = this.key(profile);
     this.releases.set(key, value);
@@ -56,19 +62,32 @@ export class FakeProfileBackend {
       ? { ...item, currentReleaseNumber: value.releaseNumber } : item);
   }
 
-  async currentRelease(_client: string, profile: string): Promise<{ currentRelease: ProfileRelease | null }> {
+  async currentRelease(_client: string, profile: string): Promise<CurrentProfileRelease> {
     if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
     const value = this.releases.get(this.key(profile));
-    return { currentRelease: value ? { ...value } : null };
+    const changes = this.releaseChanges.get(this.key(profile)) ?? { schemaChanged: !value, profileChanged: !value, changeToken: `token-${this.key(profile)}-initial` };
+    return { currentRelease: value ? { ...value } : null, schemaChanged: changes.schemaChanged,
+      profileChanged: changes.profileChanged, changeToken: changes.schemaChanged || changes.profileChanged ? changes.changeToken : null };
   }
 
-  async releaseProfile(_client: string, profile: string): Promise<ProfileRelease> {
+  async releaseProfile(_client: string, profile: string, changeToken: string): Promise<ProfileRelease> {
     this.releaseRequests++;
     if (this.releaseFailure) throw new ApiError(this.releaseFailure.status, this.releaseFailure.code);
     if (!this.profiles.some((item) => this.key(item.name) === this.key(profile))) throw new ApiError(404, 'PROFILE_NOT_FOUND');
-    if (this.releases.has(this.key(profile))) throw new ApiError(409, 'NOTHING_TO_RELEASE');
-    const created = { releaseNumber: 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' };
+    if (this.draftChangedOnce) {
+      this.draftChangedOnce = false;
+      const current = this.releaseChanges.get(this.key(profile)) ?? { schemaChanged: true, profileChanged: true, changeToken: 'changed-token' };
+      this.releaseChanges.set(this.key(profile), { ...current, schemaChanged: false, profileChanged: true, changeToken: `${current.changeToken}-updated` });
+      throw new ApiError(409, 'DRAFT_CHANGED');
+    }
+    const changes = (await this.currentRelease(_client, profile));
+    if (!changes.schemaChanged && !changes.profileChanged) throw new ApiError(409, 'NOTHING_TO_RELEASE');
+    if (!changeToken || !changes.changeToken) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'changeToken', code: 'CHANGE_TOKEN_REQUIRED' }]);
+    if (changeToken !== changes.changeToken) throw new ApiError(409, 'DRAFT_CHANGED');
+    const current = this.releases.get(this.key(profile));
+    const created = { releaseNumber: (current?.releaseNumber ?? 0) + 1, releasedAt: '2026-12-10T12:00:00Z', releasedBy: 'anna' };
     this.releases.set(this.key(profile), created);
+    this.releaseChanges.set(this.key(profile), { schemaChanged: false, profileChanged: false, changeToken: '' });
     this.profiles = this.profiles.map((item) => this.key(item.name) === this.key(profile)
       ? { ...item, currentReleaseNumber: created.releaseNumber } : item);
     return { ...created };

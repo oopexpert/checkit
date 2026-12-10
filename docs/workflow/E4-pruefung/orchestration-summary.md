@@ -38,3 +38,7 @@ Glossar im Masterplan um "Version" und "Entwurf" ergaenzt. Abweichungen: Backend
 ## US-4.3 (2026-12-10 07:16 bis 2026-12-10 08:31)
 
 Backend-Auftrag meldete Gegenproben als nicht belegbar; Orchestrator prueft Ausgabedateien: (a) sauber rot an erwarteter Assertion, (b) rot am Fremdmandanten-Zaehler, akzeptiert. ITs und Suite vom Orchestrator im Endstand neu gefahren (17/17, 418). Frontend 656, Rauchtest-Abschnitt, Volllauf 188/188. Ausfuehrungsreihenfolge Teil 1 bisher: 4.1, 4.3; offen 4.2, 4.4.
+
+## US-4.2 (2026-12-10 08:34 bis 2026-12-10 09:31)
+
+Orchestrator-Entscheidung: Profilname zaehlt als Aenderung des Pruefprofils (Namensvergleich zusaetzlich zum Digest, Digest-Format unveraendert). Backend: Gegenprobe (b) zunaechst nicht rot (Schutz im Adapter nur ueber Fake belegt) -> IT-Assertion ergaenzt; danach meldete der Entwickler gruen, obwohl der Adapter im Probezustand war (Orchestrator an Logdatei erkannt, Wiederherstellung veranlasst, Ergebnis am Code per Grep und an Logs verifiziert). Frontend 661, Rauchtest-Abschnitt, Volllauf 189/189. Offen in Teil 1: US-4.4 (Rauchtest/Demo-Anleitung, Gesamtlaeufe, Etappenprotokoll).
