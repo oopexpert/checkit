@@ -71,6 +71,28 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
     }
 
     @Override
+    public boolean hasRequiredRatings(long clientId, long profileId) {
+        String sql = "SELECT EXISTS (SELECT 1 FROM profile_release p "
+                + "JOIN release_unit_under_test u ON u.schema_release_id=p.schema_release_id "
+                + "JOIN release_categorized_check_element_type a ON a.schema_release_id=p.schema_release_id "
+                + "AND a.category_id=u.category_id "
+                + "JOIN release_quality_element q ON q.profile_release_id=p.id "
+                + "AND q.categorized_check_element_type_id=a.id "
+                + "JOIN check_schema s ON s.id=p.check_schema_id "
+                + "WHERE s.client_id=? AND p.origin_profile_id=? "
+                + "AND p.release_number=(SELECT MAX(current.release_number) FROM profile_release current "
+                + "WHERE current.check_schema_id=p.check_schema_id AND current.origin_profile_id=p.origin_profile_id))";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, profileId);
+            try (var rows = statement.executeQuery()) { return rows.next() && rows.getBoolean(1); }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+
+    @Override
     public Map<Long, Integer> findCurrentNumbers(long clientId) {
         String sql = "SELECT DISTINCT ON (r.origin_profile_id) r.origin_profile_id,r.release_number FROM profile_release r "
                 + "JOIN check_schema s ON s.id=r.check_schema_id JOIN check_profile p ON p.id=r.origin_profile_id "

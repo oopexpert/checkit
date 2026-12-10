@@ -169,4 +169,13 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.profiles.delete.released).toBe('Das Prüfprofil wurde inzwischen freigegeben und kann nicht gelöscht werden.');
     expect(Object.keys(de.profiles.delete).filter((key) => /version/i.test(key))).toEqual([]);
   });
+
+  it('enthält die Texte zur Prüfungsanlage und Prüfungsliste mit Zahlbezug', () => {
+    expect(de.checks.count_one).toBe('{{count}} Prüfung');
+    expect(de.checks.count_other).toBe('{{count}} Prüfungen');
+    expect(de.checks.state.open).toBe('Offen');
+    expect(de.checks.new.begin).toBe('Mit {{profile}} beginnen');
+    expect(de.checks.new.errors.PROFILE_NOT_RELEASED).toBe('Dieses Prüfprofil ist nicht freigegeben.');
+    expect(de.checks.new.errors.NO_REQUIRED_RATINGS).toBe('Dieses Prüfprofil verlangt keine Bewertungen. Eine Prüfung ist nicht möglich.');
+  });
 });

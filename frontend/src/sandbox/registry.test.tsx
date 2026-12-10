@@ -77,7 +77,53 @@ describe('Sandbox registry', () => {
       view.unmount(); router.dispose();
     }
     const checks = registry.find(({ id }) => id === 'checks');
-    expect(checks!.scenarios.map(({ id }) => id)).toEqual(['member', 'forbidden', 'not-found']);
+    expect(checks!.scenarios.map(({ id }) => id)).toEqual(['member', 'multiple', 'manager', 'load-error', 'forbidden', 'not-found']);
+  }, 20000);
+
+  it('covers Prüfungsliste and Beginnen interaction scenarios with axe', async () => {
+    const user = userEvent.setup();
+    const checksEntry = registry.find(({ id }) => id === 'checks')!;
+    for (const id of ['member', 'multiple', 'manager', 'load-error']) {
+      const current = checksEntry.scenarios.find((item) => item.id === id)!;
+      const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
+      current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined,
+        initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }),
+        openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const control = { backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined,
+        initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }),
+        openDiscard: () => undefined, cancelDiscard: () => undefined };
+      const router = createMemoryRouter([{ path: '*', element: checksEntry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { name: 'Prüfungen' });
+      if (id === 'multiple') await view.findByText('2 Prüfungen');
+      if (id === 'manager') await view.findByText('Erstellt von anna');
+      if (id === 'load-error') await view.findByRole('alert');
+      expect(await runAxe(view.container), `checks/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+
+    const newEntry = registry.find(({ id }) => id === 'new-check')!;
+    for (const id of ['two', 'begin-error']) {
+      const current = newEntry.scenarios.find((item) => item.id === id)!;
+      const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend(); current.setup({ backend, checkBackend,
+        client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined, clearMarker: () => undefined,
+        useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const control = { backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined,
+        initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }),
+        openDiscard: () => undefined, cancelDiscard: () => undefined };
+      const router = createMemoryRouter([{ path: '*', element: newEntry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/new'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      const start = await view.findByRole('button', { name: 'Mit Küche beginnen' });
+      await user.click(start);
+      if (id === 'two') {
+        await waitFor(() => expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/test-check-id'));
+        expect(checkBackend.createCalls).toEqual([{ client: 'Demo', id: 'test-check-id', profile: 'Küche' }]);
+      } else {
+        expect(await view.findByRole('alert')).toHaveTextContent('Dieses Prüfprofil ist nicht freigegeben.');
+      }
+      expect(await runAxe(view.container)).toEqual([]);
+      view.unmount(); router.dispose();
+    }
   }, 20000);
 
   it('covers profile scenarios including the persistent forbidden state with axe', async () => {

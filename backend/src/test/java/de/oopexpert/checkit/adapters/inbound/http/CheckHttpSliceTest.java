@@ -1,0 +1,155 @@
+package de.oopexpert.checkit.adapters.inbound.http;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import de.oopexpert.checkit.domain.CheckProfileName;
+import de.oopexpert.checkit.domain.ClientName;
+import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.ProfileRelease;
+import de.oopexpert.checkit.support.SliceHttpClient;
+import de.oopexpert.checkit.support.TestApplication;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("server")
+class CheckHttpSliceTest {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String BASE = "/api/clients/Klinik%20%26%20Nord/checks";
+    private static TestApplication app;
+
+    @BeforeAll static void start() { app = TestApplication.slice(); }
+    @AfterAll static void stop() { app.close(); }
+
+    @BeforeEach
+    void reset() {
+        app.clientRepository().reset();
+        app.clientRepository().create("Klinik & Nord", ClientName.lookupKey("Klinik & Nord"), "security_admin");
+        app.checkRepository().reset();
+        app.checkProfileRepository().reset();
+        app.profileReleaseRepository().reset();
+        app.fakeClientAccess().reset();
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        app.clientAssignment().setUsernames(List.of("manager", "inspector", "anna", "ben", "security_admin"));
+        app.clientAssignment().setAdministrators(Set.of("security_admin"));
+        app.checkProfileRepository().create(1, "Müller & Küche", "manager");
+        app.profileReleaseRepository().setCurrent(1, 1,
+                new ProfileRelease(3, Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+        app.profileReleaseRepository().setHasRequiredRatings(1, 1, true);
+    }
+
+    @Test
+    void createAndListRequireMembershipBeforeEffectsAndCsrf() {
+        UUID id = UUID.randomUUID();
+        String path = BASE + "/" + id;
+        assertEquals(401, new SliceHttpClient(app.httpPort()).get(BASE).statusCode());
+        assertProblem(login("security_admin").put(path, request("Müller & Küche")), 403, "FORBIDDEN");
+        assertProblem(login("security_admin").get(BASE), 403, "FORBIDDEN");
+
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        SliceHttpClient foreign = login("manager");
+        assertProblem(foreign.put(path, request("Müller & Küche")), 404, "CLIENT_NOT_FOUND");
+        assertProblem(foreign.get(BASE), 404, "CLIENT_NOT_FOUND");
+        assertEquals(List.of(), app.checkRepository().calls());
+
+        assertEquals(List.of(), app.checkRepository().calls());
+    }
+
+    @Test
+    void createReturns201AndRepeat200WithBusinessResponseOnly() {
+        UUID id = UUID.randomUUID();
+        SliceHttpClient inspector = login("inspector");
+        var first = inspector.put(BASE + "/" + id, request("Müller & Küche"));
+        assertEquals(201, first.statusCode(), first.body());
+        assertFalse(first.headers().firstValue("Location").isPresent());
+        JsonNode response = json(first.body());
+        assertEquals(Set.of("check", "profile", "releaseNumber", "createdAt", "createdBy", "state"), fields(response));
+        assertEquals(id.toString(), response.path("check").asText());
+        assertEquals("Müller & Küche", response.path("profile").asText());
+        assertEquals(3, response.path("releaseNumber").asInt());
+        assertEquals("inspector", response.path("createdBy").asText());
+        assertEquals("OPEN", response.path("state").asText());
+        assertFalse(first.body().contains("databaseId") || first.body().contains("profileId"));
+
+        var retry = inspector.put(BASE + "/" + id, request("Müller & Küche"));
+        assertEquals(200, retry.statusCode(), retry.body());
+        assertEquals(response, json(retry.body()));
+        assertProblem(login("anna").put(BASE + "/" + id, request("Müller & Küche")), 409, "CHECK_ID_IN_USE");
+    }
+
+    @Test
+    void createErrorsMapToCodesAndConflictingRequestIs409() {
+        SliceHttpClient inspector = login("inspector");
+        UUID id = UUID.randomUUID();
+        app.profileReleaseRepository().setHasRequiredRatings(1, 1, false);
+        assertProblem(inspector.put(BASE + "/" + id, request("Müller & Küche")), 422, "NO_REQUIRED_RATINGS");
+
+        app.profileReleaseRepository().setHasRequiredRatings(1, 1, true);
+        app.profileReleaseRepository().reset();
+        assertProblem(inspector.put(BASE + "/" + id, request("Müller & Küche")), 409, "PROFILE_NOT_RELEASED");
+        assertProblem(inspector.put(BASE + "/" + id, request("Unbekannt")), 404, "PROFILE_NOT_FOUND");
+        assertProblem(inspector.put(BASE + "/not-a-uuid", request("Müller & Küche")), 404, "CHECK_NOT_FOUND");
+
+        app.profileReleaseRepository().setCurrent(1, 1,
+                new ProfileRelease(3, Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+        app.profileReleaseRepository().setHasRequiredRatings(1, 1, true);
+        app.checkProfileRepository().create(1, "Anderes Profil", "manager");
+        app.profileReleaseRepository().setCurrent(1, 2,
+                new ProfileRelease(1, Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+        app.profileReleaseRepository().setHasRequiredRatings(1, 2, true);
+        assertEquals(201, inspector.put(BASE + "/" + id, request("Müller & Küche")).statusCode());
+        assertProblem(inspector.put(BASE + "/" + id, request("Anderes Profil")), 409, "CHECK_ID_IN_USE");
+    }
+
+    @Test
+    void listShowsOnlyInspectorsOwnChecksAndManagerSeesCreatorWithoutIds() {
+        UUID annaId = UUID.randomUUID();
+        UUID benId = UUID.randomUUID();
+        assertEquals(201, login("anna").put(BASE + "/" + annaId, request("Müller & Küche")).statusCode());
+        assertEquals(201, login("ben").put(BASE + "/" + benId, request("Müller & Küche")).statusCode());
+
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        JsonNode annaChecks = json(login("anna").get(BASE).body()).path("checks");
+        assertEquals(1, annaChecks.size());
+        assertEquals(annaId.toString(), annaChecks.get(0).path("check").asText());
+        assertFalse(annaChecks.get(0).has("createdBy"));
+
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        JsonNode managerChecks = json(login("manager").get(BASE).body()).path("checks");
+        assertEquals(2, managerChecks.size());
+        assertEquals(Set.of("anna", "ben"), Set.of(managerChecks.get(0).path("createdBy").asText(),
+                managerChecks.get(1).path("createdBy").asText()));
+        assertTrue(managerChecks.toString().contains("Müller & Küche"));
+        assertFalse(managerChecks.toString().contains("profileId") || managerChecks.toString().contains("databaseId"));
+    }
+
+    private static String request(String profile) { return JSON.createObjectNode().put("profile", profile).toString(); }
+    private static SliceHttpClient login(String username) {
+        SliceHttpClient client = new SliceHttpClient(app.httpPort());
+        assertEquals(200, client.login(username).statusCode());
+        return client;
+    }
+    private static JsonNode json(String body) {
+        try { return JSON.readTree(body); } catch (Exception failure) { throw new AssertionError(failure); }
+    }
+    private static Set<String> fields(JsonNode node) {
+        java.util.Set<String> result = new java.util.HashSet<>();
+        node.fieldNames().forEachRemaining(result::add);
+        return result;
+    }
+    private static void assertProblem(java.net.http.HttpResponse<String> response, int status, String code) {
+        assertEquals(status, response.statusCode(), response.body());
+        assertEquals(code, json(response.body()).path("code").asText());
+    }
+}

@@ -1,0 +1,157 @@
+package de.oopexpert.checkit.adapters.outbound.persistence;
+
+import de.oopexpert.checkit.CheckRepositoryPort;
+import de.oopexpert.checkit.DataSourcePort;
+import de.oopexpert.checkit.domain.Check;
+import de.oopexpert.checkit.domain.CheckIdInUseException;
+import de.oopexpert.checkit.domain.CheckScope;
+import de.oopexpert.checkit.domain.CheckState;
+import de.oopexpert.checkit.domain.CheckPutResult;
+import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.ProfileNotReleasedException;
+import de.oopexpert.oopdi.annotation.Injectable;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Injectable(profiles = "prod")
+public class JdbcCheckRepository extends CheckRepositoryPort {
+    private static final String OWNER_FILTER = " AND (caller.owner IS NULL OR cr.created_by = caller.owner)";
+    private final DataSourcePort dataSource;
+
+    public JdbcCheckRepository(DataSourcePort dataSource) { this.dataSource = dataSource; }
+
+    @Override
+    public CheckPutResult putWithStatus(CheckScope scope, UUID checkId, long profileId, String createdBy) {
+        try {
+            return Transactions.run(dataSource, connection -> create(connection, scope, checkId, profileId, createdBy));
+        } catch (SQLException failure) {
+            if ("23503".equals(failure.getSQLState())) throw new NotFoundException("PROFILE_NOT_FOUND");
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public List<Check> list(CheckScope scope) {
+        String sql = "WITH caller(client_id,owner) AS (SELECT ?::bigint,?::varchar) "
+                + "SELECT cr.public_id,pr.name,pr.release_number,cr.created_at,cr.created_by,cr.state "
+                + "FROM check_record cr JOIN profile_release pr ON pr.id=cr.profile_release_id CROSS JOIN caller "
+                + "WHERE cr.client_id=caller.client_id" + OWNER_FILTER + " ORDER BY cr.created_at DESC,cr.id DESC";
+        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId());
+            statement.setString(2, scope.owner());
+            try (var rows = statement.executeQuery()) {
+                List<Check> checks = new ArrayList<>();
+                while (rows.next()) checks.add(map(rows));
+                return List.copyOf(checks);
+            }
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public Optional<Check> find(CheckScope scope, UUID checkId) {
+        try (var connection = dataSource.dataSource().getConnection()) {
+            return find(connection, scope, checkId);
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    private static CheckPutResult create(Connection connection, CheckScope scope, UUID checkId, long profileId, String createdBy) throws SQLException {
+        Optional<Check> existing = find(connection, scope, checkId);
+        if (existing.isPresent()) {
+            if (existing.get().createdBy().equals(createdBy) && profileIdMatches(connection, scope, checkId, profileId, createdBy)) {
+                return new CheckPutResult(existing.get(), false);
+            }
+            throw new CheckIdInUseException();
+        }
+        ProfileReleaseRow release = currentRelease(connection, scope.clientId(), profileId);
+        String insert = "INSERT INTO check_record(client_id,public_id,profile_release_id,schema_release_id,created_by) "
+                + "SELECT ?,?,?,pr.schema_release_id,? FROM profile_release pr "
+                + "JOIN check_schema s ON s.id=pr.check_schema_id JOIN check_profile p ON p.id=pr.origin_profile_id "
+                + "AND p.check_schema_id=s.id WHERE s.client_id=? AND p.id=? AND pr.id=? "
+                + "ON CONFLICT (public_id) DO NOTHING";
+        try (var statement = connection.prepareStatement(insert)) {
+            statement.setLong(1, scope.clientId());
+            statement.setObject(2, checkId);
+            statement.setLong(3, release.id());
+            statement.setString(4, createdBy);
+            statement.setLong(5, scope.clientId());
+            statement.setLong(6, profileId);
+            statement.setLong(7, release.id());
+            if (statement.executeUpdate() == 0) {
+                Optional<Check> raced = find(connection, scope, checkId);
+                if (raced.isPresent() && raced.get().createdBy().equals(createdBy)
+                        && profileIdMatches(connection, scope, checkId, profileId, createdBy)) return new CheckPutResult(raced.get(), false);
+                throw new CheckIdInUseException();
+            }
+        }
+        Check created = find(connection, scope, checkId).orElseThrow(() -> new IllegalStateException("Inserted check was not visible"));
+        return new CheckPutResult(created, true);
+    }
+
+    private static ProfileReleaseRow currentRelease(Connection connection, long clientId, long profileId) throws SQLException {
+        String sql = "SELECT pr.id FROM profile_release pr JOIN check_schema s ON s.id=pr.check_schema_id "
+                + "JOIN check_profile p ON p.id=pr.origin_profile_id AND p.check_schema_id=s.id "
+                + "WHERE s.client_id=? AND p.id=? ORDER BY pr.release_number DESC LIMIT 1";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, profileId);
+            try (var rows = statement.executeQuery()) {
+                if (rows.next()) return new ProfileReleaseRow(rows.getLong(1));
+            }
+        }
+        String profileSql = "SELECT 1 FROM check_profile p JOIN check_schema s ON s.id=p.check_schema_id WHERE s.client_id=? AND p.id=?";
+        try (var statement = connection.prepareStatement(profileSql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, profileId);
+            try (var rows = statement.executeQuery()) {
+                if (rows.next()) throw new ProfileNotReleasedException();
+            }
+        }
+        throw new NotFoundException("PROFILE_NOT_FOUND");
+    }
+
+    private static boolean profileIdMatches(Connection connection, CheckScope scope, UUID checkId, long profileId, String createdBy) throws SQLException {
+        String sql = "SELECT 1 FROM check_record cr JOIN profile_release pr ON pr.id=cr.profile_release_id "
+                + "WHERE cr.client_id=? AND cr.public_id=? AND cr.created_by=? AND pr.origin_profile_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId());
+            statement.setObject(2, checkId);
+            statement.setString(3, createdBy);
+            statement.setLong(4, profileId);
+            try (var rows = statement.executeQuery()) { return rows.next(); }
+        }
+    }
+
+    private static Optional<Check> find(Connection connection, CheckScope scope, UUID checkId) throws SQLException {
+        String sql = "WITH caller(client_id,owner) AS (SELECT ?::bigint,?::varchar) "
+                + "SELECT cr.public_id,pr.name,pr.release_number,cr.created_at,cr.created_by,cr.state "
+                + "FROM check_record cr JOIN profile_release pr ON pr.id=cr.profile_release_id CROSS JOIN caller "
+                + "WHERE cr.client_id=caller.client_id AND cr.public_id=?" + OWNER_FILTER;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId());
+            statement.setString(2, scope.owner());
+            statement.setObject(3, checkId);
+            try (var rows = statement.executeQuery()) { return rows.next() ? Optional.of(map(rows)) : Optional.empty(); }
+        }
+    }
+
+    private static Check map(java.sql.ResultSet row) throws SQLException {
+        OffsetDateTime created = row.getObject("created_at", OffsetDateTime.class);
+        return new Check(row.getObject("public_id", UUID.class), row.getString("name"), row.getInt("release_number"),
+                created.toInstant(), row.getString("created_by"), CheckState.valueOf(row.getString("state")));
+    }
+
+    private static RuntimeException persistenceFailure(SQLException failure) {
+        return new IllegalStateException("Check persistence failed", failure);
+    }
+
+    private record ProfileReleaseRow(long id) { }
+}

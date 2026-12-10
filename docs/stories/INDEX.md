@@ -69,7 +69,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-4.6 | Mandant löschen löscht alles (Administrator, V-E4-11) | E4 Prüfung durchführen, Vorarbeit Teil 2 | Done | [US-4.6](../workflow/E4-pruefung/US-4.6-mandant-loeschen-alles.md) |
 | US-4.7 | „Standardmenge“ statt „Maximalwert“ (F-E4-10) | E4 Prüfung durchführen, Vorarbeit Teil 2 | Done | [US-4.7](../workflow/E4-pruefung/US-4.7-standardmenge-statt-maximalwert.md) |
 | US-4.8 | Prüfer sieht die freigegebenen Prüfprofile (Bereich „Prüfungen“, Seite „Neue Prüfung“) | E4 Prüfung durchführen, Teil 2 | Done | [US-4.8](../workflow/E4-pruefung/US-4.8-pruefer-sieht-freigegebene-pruefprofile.md) |
-| US-4.9 | Prüfung anlegen und Prüfungsliste (Ersteller, Version, Anlegezeitpunkt, offen) | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.9](../workflow/E4-pruefung/US-4.9-pruefung-anlegen-liste.md) |
+| US-4.9 | Prüfung anlegen und Prüfungsliste (Ersteller, Version, Anlegezeitpunkt, offen) | E4 Prüfung durchführen, Teil 2 | Done | [US-4.9](../workflow/E4-pruefung/US-4.9-pruefung-anlegen-liste.md) |
 | US-4.10 | Mandant löschen entfernt auch die Prüfungen (Wächter über alle Tabellen mit Mandantenbezug) | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.10](../workflow/E4-pruefung/US-4.10-mandant-loeschen-entfernt-pruefungen.md) |
 | US-4.11 | Übersicht der Prüfung: Prüfobjekte und Prüfmerkmale aus der Version | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.11](../workflow/E4-pruefung/US-4.11-pruefung-uebersicht-struktur.md) |
 | US-4.12 | Menge und Bewertung „x von y“ speichern (Backend: Regeln, Grenzen, Zurücknehmen) | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.12](../workflow/E4-pruefung/US-4.12-menge-bewertung-speichern.md) |

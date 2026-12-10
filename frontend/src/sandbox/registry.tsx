@@ -79,7 +79,18 @@ export const profileScenarios = [
 ];
 
 const releasedAt = '2026-12-10T12:00:00Z';
-export const checksScenarios = [scenario('member', 'Mitglied, keine Prüfungen'), scenario('forbidden', 'Keine Berechtigung'), scenario('not-found', 'Mandant nicht gefunden')];
+export const checksScenarios = [
+  scenario('member', 'Prüfer, keine Prüfungen'),
+  scenario('multiple', 'Mehrere Prüfungen', ({ checkBackend }) => checkBackend?.replaceChecks([
+    { check: 'check-2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' },
+    { check: 'check-1', profile: 'Küche', releaseNumber: 2, createdAt: '2026-12-09T12:00:00Z', state: 'OPEN' },
+  ])),
+  scenario('manager', 'Manager mit Ersteller', ({ checkBackend }) => checkBackend?.replaceChecks([
+    { check: 'check-manager', profile: 'Standard', releaseNumber: 3, createdAt: releasedAt, createdBy: 'anna', state: 'OPEN' },
+  ])),
+  scenario('load-error', 'Ladefehler', ({ checkBackend }) => checkBackend?.failCheckWith(503, 'SERVICE_UNAVAILABLE')),
+  scenario('forbidden', 'Keine Berechtigung'), scenario('not-found', 'Mandant nicht gefunden'),
+];
 export const newCheckScenarios = [
   scenario('two', 'Zwei freigegebene Prüfprofile', ({ checkBackend }) => checkBackend?.replace([
     { name: 'Standard', releaseNumber: 3, releasedAt }, { name: 'Küche', releaseNumber: 1, releasedAt }])),
@@ -90,6 +101,7 @@ export const newCheckScenarios = [
   scenario('empty-inspector', 'Kein Prüfprofil freigegeben (Prüfer)'),
   scenario('empty-manager', 'Kein Prüfprofil freigegeben (Manager)'),
   scenario('load-error', 'Ladefehler (503)', ({ checkBackend }) => checkBackend?.failWith(503)),
+  scenario('begin-error', 'Fehler beim Beginnen', ({ checkBackend }) => { checkBackend?.replace([{ name: 'Küche', releaseNumber: 1, releasedAt }]); checkBackend?.failCheckWith(409, 'PROFILE_NOT_RELEASED'); }),
   scenario('slow', 'Wartezustand', ({ checkBackend }) => { if (checkBackend) checkBackend.delayMs = 1200; }),
   scenario('forbidden', 'Keine Berechtigung'),
   scenario('not-found', 'Mandant nicht gefunden'),
@@ -553,13 +565,16 @@ export const registry: SandboxEntry[] = [
     return <UnitUnderTestDetail deps={deps} />;
   } },
   { id: 'checks', title: 'Prüfungen', scenarios: checksScenarios, render: (s, control) => {
-    const deps: ChecksDeps = { client: control.client, canonicalClient: control.client, membership: checkMembership(s) };
+    const backend = control.checkBackend ?? fallbackCheckBackend;
+    const deps: ChecksDeps = { client: control.client, canonicalClient: control.client, membership: checkMembership(s),
+      role: s.id === 'manager' ? 'MANAGER' : 'INSPECTOR', load: (client) => backend.listChecks(client) };
     return <Checks deps={deps} />;
   } },
   { id: 'new-check', title: 'Neue Prüfung', scenarios: newCheckScenarios, render: (s, control) => {
     const backend = control.checkBackend ?? fallbackCheckBackend;
     const deps: NewCheckDeps = { client: control.client, canonicalClient: control.client, membership: checkMembership(s),
-      role: s.id === 'empty-manager' ? 'MANAGER' : 'INSPECTOR', load: (client) => backend.listCheckable(client) };
+      role: s.id === 'empty-manager' ? 'MANAGER' : 'INSPECTOR', load: (client) => backend.listCheckable(client),
+      create: (client, id, profile) => backend.createCheck(client, id, profile), newId: () => 'test-check-id' };
     return <NewCheck deps={deps} />;
   } },
 ];

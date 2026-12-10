@@ -2,7 +2,7 @@
 
 > Erste Story des Musters „Prüfung“: ausführlich. Sie legt die Eigentumsregel (Prüfer sieht nur eigene Prüfungen) und die wiederholbare Anlage fest, auf die Folgestories verweisen.
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Must – die Prüfung ist der Kern der Anwendung; ohne Anlegen gibt es nichts zu erfassen (F-E4-1 bis 4, F-E4-12).
 - **Abhängigkeiten:** US-4.8; [story-schnitt-teil2.md](story-schnitt-teil2.md)
@@ -53,21 +53,21 @@ Ebenen nach `AGENTS.md`. **T3: genau eine neue Klasse `CheckRepositoryIT` mit h�
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T1, T2 | `CheckServiceTest.checksPermissionBeforeProfileLookup` (Rekorder-Fake); `CheckHttpSliceTest.createAndListRequireMembershipBeforeAnyEffectsAndCsrf` (401, 403 Administrator, 404 Fremder, CSRF fehlt/falsch/**fremder Origin**: keine Prüfung); Routenzeilen in `RouteInventoryTest` | ✖ offen |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `NewCheckPage.test › sendet bei Doppelklick genau eine Anlegeanfrage`, `› 503 hält Karte bedienbar, Fokus bleibt`; Rauchtest „US-4.9 Doppelklick ergibt eine Prüfung“ | ✖ offen |
-| S-FOKUS-SEITENWECHSEL, S-NICHT-MEHR-VORHANDEN | T1 (Frontend), T4 | `CheckOverviewPage.test › Fokus auf h1`, `› 404 CHECK_NOT_FOUND mit Link zur Liste`; Rauchtest „US-4.9 Beginnen öffnet Übersicht mit Fokus“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers check list and new check states`; Rauchtest „US-4.9 320 px“ | ✖ offen |
+| S-AUTH, S-CSRF | T1, T2 | `CheckServiceTest.checksPermissionBeforeProfileLookup` (Rekorder-Fake); `CheckHttpSliceTest.createAndListRequireMembershipBeforeAnyEffectsAndCsrf` (401, 403 Administrator, 404 Fremder, CSRF fehlt/falsch/**fremder Origin**: keine Prüfung); Routenzeilen in `RouteInventoryTest` | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `NewCheckPage.test › sendet bei Doppelklick genau eine Anlegeanfrage`, `› 503 hält Karte bedienbar, Fokus bleibt`; Rauchtest „US-4.9 Doppelklick ergibt eine Prüfung“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| S-FOKUS-SEITENWECHSEL, S-NICHT-MEHR-VORHANDEN | T1 (Frontend), T4 | `CheckOverviewPage.test › Fokus auf h1`, `› 404 CHECK_NOT_FOUND mit Link zur Liste`; Rauchtest „US-4.9 Beginnen öffnet Übersicht mit Fokus“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers check list and new check states`; Rauchtest „US-4.9 320 px“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
 | S-SITZUNGSABLAUF | – | zentral | n. p. (zentral) |
-| AC1, AC3 | T1, T2, T4 | `CheckServiceTest.createsOpenCheckOnCurrentRelease`; `CheckHttpSliceTest.createReturns201WithCreatorTimestampAndVersion`; Rauchtest „US-4.9 Prüfung beginnen“ | ✖ offen |
-| AC2 | T1 (Frontend) | `NewCheckPage.test › Schaltfläche nennt Profil und Wartezustand` | ✖ offen |
-| AC4 | T1, T2, T3 | `CheckServiceTest.sameRequestKeyReturnsExistingCheck`; `CheckHttpSliceTest.repeatedCreateKeepsOneCheck`; `CheckRepositoryIT.concurrentCreatesWithSameKeyYieldOneCheck` (`23505`, neue SQL-Art) | ✖ offen |
-| AC5, AC7 | T1, T2, T1 (Frontend) | `CheckServiceTest.refusesUnreleasedMissingAndEmptyProfiles`; `CheckHttpSliceTest.createErrorsMapToCodes`; `NewCheckPage.test › Meldungen an der Karte und Neuladen` | ✖ offen |
-| AC6 | T1 | `CheckServiceTest.checkStaysOnItsReleaseAfterNewRelease` (Fake-Version 3 und 4) | ✖ offen |
-| AC8, AC10, AC11 | T1, T2, T1 (Frontend), T4 | `CheckServiceTest.listsNewestFirstAndFilters`; `CheckHttpSliceTest.listFiltersByStateAndProfile`; `ChecksPage.test › Spalten, Zähler, Filter in der Adresse, Leer, Laden, Fehler`; Rauchtest „US-4.9 Liste und Filter“ | ✖ offen |
-| AC9 | T1, T2, T1 (Frontend), T4 | `CheckServiceTest.inspectorSeesOnlyOwnChecks`; `CheckHttpSliceTest.foreignCheckIsNotFoundForInspector` (alle Routen, 404 vor Objektsuche); `CheckOverviewPage.test › fremde Prüfung wie nicht vorhanden`; Rauchtest „US-4.9 Eigentum: zweiter Prüfer sieht nichts“ | ✖ offen |
-| AC12 | T3 | `CheckRepositoryIT.statementsAreClientScoped` | ✖ offen |
-| AC13 | T2, T1 (Frontend) | `CheckHttpSliceTest.responsesContainOnlyBusinessValues`; `checks.test.ts › exakte Backend-Codes und Fehlerform` | ✖ offen |
-| AC14 | T1, T3 | `MigrationRulesTest` (Dateiliste, nur neue Tabelle); `FlywayMigrationsIT` (bestehend, einmal gezielt) | ✖ offen |
+| AC1, AC3 | T1, T2, T4 | `CheckServiceTest.createsOpenCheckOnCurrentRelease`; `CheckHttpSliceTest.createReturns201WithCreatorTimestampAndVersion`; Rauchtest „US-4.9 Prüfung beginnen“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC2 | T1 (Frontend) | `NewCheckPage.test › Schaltfläche nennt Profil und Wartezustand` | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC4 | T1, T2, T3 | `CheckServiceTest.sameRequestKeyReturnsExistingCheck`; `CheckHttpSliceTest.repeatedCreateKeepsOneCheck`; `CheckRepositoryIT.concurrentCreatesWithSameKeyYieldOneCheck` (`23505`, neue SQL-Art) | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC5, AC7 | T1, T2, T1 (Frontend) | `CheckServiceTest.refusesUnreleasedMissingAndEmptyProfiles`; `CheckHttpSliceTest.createErrorsMapToCodes`; `NewCheckPage.test › Meldungen an der Karte und Neuladen` | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC6 | T1 | `CheckServiceTest.checkStaysOnItsReleaseAfterNewRelease` (Fake-Version 3 und 4) | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC8, AC10, AC11 | T1, T2, T1 (Frontend), T4 | `CheckServiceTest.listsNewestFirstAndFilters`; `CheckHttpSliceTest.listFiltersByStateAndProfile`; `ChecksPage.test › Spalten, Zähler, Filter in der Adresse, Leer, Laden, Fehler`; Rauchtest „US-4.9 Liste und Filter“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC9 | T1, T2, T1 (Frontend), T4 | `CheckServiceTest.inspectorSeesOnlyOwnChecks`; `CheckHttpSliceTest.foreignCheckIsNotFoundForInspector` (alle Routen, 404 vor Objektsuche); `CheckOverviewPage.test › fremde Prüfung wie nicht vorhanden`; Rauchtest „US-4.9 Eigentum: zweiter Prüfer sieht nichts“ | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC12 | T3 | `CheckRepositoryIT.statementsAreClientScoped` | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC13 | T2, T1 (Frontend) | `CheckHttpSliceTest.responsesContainOnlyBusinessValues`; `checks.test.ts › exakte Backend-Codes und Fehlerform` | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
+| AC14 | T1, T3 | `MigrationRulesTest` (Dateiliste, nur neue Tabelle); `FlywayMigrationsIT` (bestehend, einmal gezielt) | ✔ grün (Rauchtest-Belege am Ende der Welle 1) |
 
 ## Annahmen und offene Fragen
 
@@ -95,3 +95,8 @@ Ebenen nach `AGENTS.md`. **T3: genau eine neue Klasse `CheckRepositoryIT` mit h�
 | In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | |
 | Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | |
 | Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | |
+
+## Backlog aus dem Review
+
+- Pruefung hasRequiredRatings ausserhalb der Transaktion (kleines Fenster, folgenlos solange es keinen Weg zurueck gibt): in die Transaktion ziehen oder als Annahme im Design.
+- Sortierung (created_at DESC) in einer IT belegen; Trivialassertion im MigrationRulesTest.

@@ -262,7 +262,18 @@
     "heading": "Prüfungen",
     "newAction": "Neue Prüfung",
     "empty": "Noch keine Prüfungen.",
+    "loading": "Prüfungen werden geladen…",
+    "retry": "Erneut versuchen",
+    "count_one": "{{count}} Prüfung",
+    "count_other": "{{count}} Prüfungen",
+    "filteredCount": "{{count}} von {{total}} Prüfungen",
+    "open": "{{profile}}, angelegt am {{date}}, öffnen",
+    "version": "Version {{number}}",
+    "creator": "Erstellt von {{name}}",
+    "state": { "open": "Offen", "completed": "Abgeschlossen" },
+    "filter": { "state": "Status", "profile": "Prüfprofil", "all": "Alle", "noResults": "Keine Prüfung entspricht dem Filter.", "reset": "Filter zurücksetzen" },
     "back": "Zur Mandantenübersicht",
+    "overview": { "documentTitle": "Prüfung – CheckIt", "heading": "Prüfung" },
     "new": {
       "documentTitle": "Neue Prüfung – {{client}} – CheckIt",
       "heading": "Neue Prüfung",
@@ -272,7 +283,16 @@
       "toProfiles": "Zu den Prüfprofilen",
       "listLabel": "Freigegebene Prüfprofile",
       "released": "Version {{number}}, freigegeben am {{date}}",
-      "back": "Zu den Prüfungen"
+      "back": "Zu den Prüfungen",
+      "begin": "Mit {{profile}} beginnen",
+      "createPending": "Prüfung wird angelegt …",
+      "errors": {
+        "PROFILE_NOT_RELEASED": "Dieses Prüfprofil ist nicht freigegeben.",
+        "PROFILE_NOT_FOUND": "Dieses Prüfprofil existiert nicht mehr.",
+        "NO_REQUIRED_RATINGS": "Dieses Prüfprofil verlangt keine Bewertungen. Eine Prüfung ist nicht möglich.",
+        "CHECK_ID_IN_USE": "Die Prüfung konnte nicht begonnen werden. Versuchen Sie es erneut.",
+        "SERVICE_UNAVAILABLE": "Die Prüfung konnte nicht angelegt werden. Versuchen Sie es später erneut."
+      }
     }
   },
   "categories": {

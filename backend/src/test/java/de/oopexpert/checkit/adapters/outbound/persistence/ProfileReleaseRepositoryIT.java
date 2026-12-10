@@ -109,6 +109,17 @@ class ProfileReleaseRepositoryIT {
         }
         assertEquals(0, countByProfile("profile_release", "origin_profile_id", rollback.profileId()), "Fehler der späten Kopie rollt alle Tabellen zurück");
         assertEquals(0, count("schema_release", "check_schema_id", rollback.schemaId()), "auch der Schema-Stand wird zurückgerollt");
+
+        Fixture ratingFixture = fixture("release-required-ratings");
+        repository.freeze(ratingFixture.clientId(), ratingFixture.profileId(), "rating_actor");
+        assertTrue(repository.hasRequiredRatings(ratingFixture.clientId(), ratingFixture.profileId()),
+                "aktuelle Freigabe enthält notwendige Bewertungen");
+        long foreignClient = createClient("release-rating-foreign");
+        assertFalse(repository.hasRequiredRatings(foreignClient, ratingFixture.profileId()),
+                "fremder Mandant erhält trotz gleicher Profil-ID keine Bewertungen");
+        appendProfileRelease(ratingFixture);
+        assertFalse(repository.hasRequiredRatings(ratingFixture.clientId(), ratingFixture.profileId()),
+                "aktuelle Freigabe ohne Bewertungen zählt, ältere Bewertung nicht");
     }
 
     @Test
@@ -344,6 +355,18 @@ class ProfileReleaseRepositoryIT {
         update("DELETE FROM quality_element WHERE check_profile_id=?", profileId);
         update("DELETE FROM quality_element_type WHERE check_profile_id=?", profileId);
         update("DELETE FROM check_profile WHERE id=?", profileId);
+    }
+
+    private static void appendProfileRelease(Fixture fixture) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO profile_release(check_schema_id,schema_release_id,origin_profile_id,release_number,name,content_digest,released_by) "
+                        + "VALUES(?,?,?,2,'Profile v2',?,'it')")) {
+            statement.setLong(1, fixture.schemaId());
+            statement.setLong(2, schemaReleaseId(fixture.schemaId()));
+            statement.setLong(3, fixture.profileId());
+            statement.setString(4, "2".repeat(64));
+            statement.executeUpdate();
+        }
     }
 
     private static Object freezeAfterStart(Fixture fixture, CountDownLatch started) {

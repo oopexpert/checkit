@@ -28,6 +28,9 @@ public class ProfileReleaseRepositoryPort {
     /** @throws NotFoundException when the profile does not belong to the client. */
     public Optional<ProfileRelease> findCurrent(long clientId, long profileId) { throw new UnsupportedOperationException(); }
 
+    /** Whether the current immutable profile release contains at least one necessary rating. */
+    public boolean hasRequiredRatings(long clientId, long profileId) { throw new UnsupportedOperationException(); }
+
     public Map<Long, Integer> findCurrentNumbers(long clientId) { throw new UnsupportedOperationException(); }
 
     /** Current release (number, date) per profile id of the client; profiles never released are absent. */

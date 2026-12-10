@@ -1,0 +1,36 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, resetApiClientForTests } from './client';
+import { createCheck, fetchChecks } from './checks';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetApiClientForTests();
+});
+
+describe('checks API', () => {
+  it('legt mit PUT und exakt dem Profilnamen an, Antwort 201 enthält Geschäftsangaben', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ check: 'a1b2', profile: 'Müller & Küche', releaseNumber: 3,
+        createdAt: '2026-12-10T12:00:00Z', createdBy: 'anna', state: 'OPEN' }), { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(createCheck('Ähre & Co', 'a1b2', 'Müller & Küche')).resolves.toMatchObject({
+      check: 'a1b2', profile: 'Müller & Küche', releaseNumber: 3, createdBy: 'anna', state: 'OPEN',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/a1b2');
+    expect(fetchMock.mock.calls[1][1]).toEqual(expect.objectContaining({ method: 'PUT', body: JSON.stringify({ profile: 'Müller & Küche' }) }));
+  });
+
+  it('listet die echte Antwortform und bildet Backend-Fehlercodes unverändert ab', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ checks: [{ check: 'x', profile: 'Standard', releaseNumber: 3,
+        createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 409, code: 'PROFILE_NOT_RELEASED', requestId: 'req-1' }), { status: 409 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchChecks('Ähre & Co')).resolves.toEqual({ checks: [{ check: 'x', profile: 'Standard', releaseNumber: 3,
+      createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' }] });
+    await expect(createCheck('Ähre & Co', 'x', 'Standard')).rejects.toMatchObject({ status: 409, code: 'PROFILE_NOT_RELEASED' } satisfies Partial<ApiError>);
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/x');
+  });
+});

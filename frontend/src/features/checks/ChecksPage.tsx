@@ -1,9 +1,12 @@
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { fetchChecks, type CheckRecord } from '../../api/checks';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { formatDateTime } from '../../lib/formatDate';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
 
@@ -11,18 +14,42 @@ export interface ChecksDeps {
   client: string;
   canonicalClient: string;
   membership: MemberClientState;
+  role?: 'MANAGER' | 'INSPECTOR';
+  load?(client: string): Promise<{ checks: CheckRecord[] }>;
 }
 
 export function ChecksPage() {
-  const { routeClient, canonicalClient, membership } = useMemberClient();
-  return <Checks deps={{ client: routeClient, canonicalClient, membership }} />;
+  const { routeClient, canonicalClient, membership, role } = useMemberClient();
+  return <Checks deps={{ client: routeClient, canonicalClient, membership, role, load: fetchChecks }} />;
 }
 
-/** Rumpf des Bereichs „Prüfungen“; die Liste der Prüfungen folgt mit US-4.9. */
+/** Prüfungsliste für den aktuellen Mandanten. */
 export function Checks({ deps }: { deps: ChecksDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { client, canonicalClient, membership } = deps;
+  const role = deps.role;
   const clientName = canonicalClient || client;
+  const params = new URLSearchParams(location.search);
+  const selectedState = params.get('state') ?? '';
+  const selectedProfile = params.get('profile') ?? '';
+  const [checks, setChecks] = useState<CheckRecord[]>();
+  const [failed, setFailed] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
+  const load = useRef(deps.load ?? fetchChecks);
+  load.current = deps.load ?? fetchChecks;
+  useEffect(() => {
+    if (membership !== 'member') return;
+    let active = true;
+    setChecks(undefined); setFailed(false);
+    void load.current(clientName).then((result) => {
+      if (active) setChecks([...result.checks].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
+    }).catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => { active = false; };
+  }, [clientName, membership, loadKey]);
   useDocumentTitle('checks.documentTitle', { client: clientName });
 
   if (membership === 'forbidden') return <ForbiddenPage />;
@@ -31,12 +58,52 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
   if (membership !== 'member') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
 
   const clientPath = `/my-clients/${encodeURIComponent(clientName)}`;
+  const visibleChecks = checks?.filter((check) => (!selectedState || check.state === selectedState)
+    && (!selectedProfile || check.profile === selectedProfile));
+  const updateFilter = (key: 'state' | 'profile', value: string) => {
+    const next = new URLSearchParams(location.search);
+    if (value) next.set(key, value); else next.delete(key);
+    navigate({ search: next.toString() ? `?${next.toString()}` : '' }, { replace: true });
+  };
   return <section className="page">
     <p className="category-context">{clientName}</p>
     <PageHeading focusOnMount focusKey={clientName}>{t('checks.heading')}</PageHeading>
     <div className="clients-actions"><Link className="button users-create-link" to={`${clientPath}/checks/new`}>{t('checks.newAction')}</Link></div>
     <section className="categories-results">
-      <p role="status" aria-live="polite">{t('checks.empty')}</p>
+      {checks === undefined && !failed && <p className="status-loading" role="status" aria-live="polite">{t('checks.loading')}</p>}
+      {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('checks.retry')}</button></div>}
+      {checks && checks.length > 0 && <div className="checks-filters">
+        <label>{t('checks.filter.state')}<select value={selectedState} onChange={(event) => updateFilter('state', event.target.value)}>
+          <option value="">{t('checks.filter.all')}</option>
+          <option value="OPEN">{t('checks.state.open')}</option>
+          <option value="COMPLETED">{t('checks.state.completed')}</option>
+        </select></label>
+        <label>{t('checks.filter.profile')}<select value={selectedProfile} onChange={(event) => updateFilter('profile', event.target.value)}>
+          <option value="">{t('checks.filter.all')}</option>
+          {[...new Set(checks.map((check) => check.profile))].sort((a, b) => a.localeCompare(b, 'de')).map((profile) => <option key={profile} value={profile}>{profile}</option>)}
+        </select></label>
+      </div>}
+      {checks?.length === 0 && <p role="status" aria-live="polite">{t('checks.empty')}</p>}
+      {visibleChecks && checks && checks.length > 0 && visibleChecks.length === 0 && <div role="status" aria-live="polite">
+        <p>{t('checks.filter.noResults')}</p>
+        <button className="button button--secondary" type="button" onClick={() => navigate({ search: '' }, { replace: true })}>{t('checks.filter.reset')}</button>
+      </div>}
+      {visibleChecks && visibleChecks.length > 0 && checks && <>
+        <p className="list-count">{selectedState || selectedProfile
+          ? t('checks.filteredCount', { count: visibleChecks.length, total: checks.length })
+          : t('checks.count', { count: checks.length })}</p>
+        <ul className="checks-list">
+          {visibleChecks.map((check) => <li className="checks-list__item" key={check.check}>
+            <Link to={`${clientPath}/checks/${encodeURIComponent(check.check)}`} aria-label={t('checks.open', { profile: check.profile, date: formatDateTime(check.createdAt, i18n.resolvedLanguage) })}>
+              <span className="checks-list__profile">{check.profile}</span>
+              <span>{t('checks.version', { number: check.releaseNumber })}</span>
+              <time dateTime={check.createdAt}>{formatDateTime(check.createdAt, i18n.resolvedLanguage)}</time>
+              <span>{check.state === 'OPEN' ? t('checks.state.open') : t('checks.state.completed')}</span>
+              {role === 'MANAGER' && check.createdBy && <span>{t('checks.creator', { name: check.createdBy })}</span>}
+            </Link>
+          </li>)}
+        </ul>
+      </>}
     </section>
     <Link className="manager-back-link" to={clientPath}>{t('checks.back')}</Link>
   </section>;

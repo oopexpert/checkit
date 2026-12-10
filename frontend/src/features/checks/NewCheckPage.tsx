@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchCheckableProfiles, type CheckableProfile } from '../../api/checkableProfiles';
+import { createCheck } from '../../api/checks';
 import type { ClientRole } from '../../api/myClients';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useSubmit } from '../../hooks/useSubmit';
 import { formatDate } from '../../lib/formatDate';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
@@ -18,6 +20,8 @@ export interface NewCheckDeps {
   membership: MemberClientState;
   role?: ClientRole;
   load(client: string): Promise<{ profiles: CheckableProfile[] }>;
+  create?(client: string, id: string, profile: string): Promise<{ check: string }>;
+  newId?(): string;
   /** Aktion der Karte; US-4.9 ergänzt hier „Prüfung beginnen“, die Karte selbst bleibt unverändert. */
   renderAction?(profile: CheckableProfile): ReactNode;
 }
@@ -29,6 +33,7 @@ export function NewCheckPage() {
 
 export function NewCheck({ deps }: { deps: NewCheckDeps }) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const { client, canonicalClient, membership, role, renderAction } = deps;
   const [profiles, setProfiles] = useState<CheckableProfile[]>();
   const [failed, setFailed] = useState(false);
@@ -42,7 +47,7 @@ export function NewCheck({ deps }: { deps: NewCheckDeps }) {
   useEffect(() => {
     if (membership !== 'member') return;
     let active = true;
-    setProfiles(undefined); setFailed(false); setNotFound(false);
+    setFailed(false); setNotFound(false);
     void load.current(clientName).then((result) => {
       if (active) setProfiles([...result.profiles].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true })));
     }).catch((error: unknown) => {
@@ -73,10 +78,52 @@ export function NewCheck({ deps }: { deps: NewCheckDeps }) {
         {profiles.map((profile) => <li key={profile.name} className="check-profile-card">
           <h2 className="check-profile-card__name">{profile.name}</h2>
           <p className="check-profile-card__release">{t('checks.new.released', { number: profile.releaseNumber, date: formatDate(profile.releasedAt, i18n.resolvedLanguage) })}</p>
-          {renderAction && <div className="check-profile-card__actions">{renderAction(profile)}</div>}
+          <div className="check-profile-card__actions">{renderAction ? renderAction(profile) : <StartCheckAction
+            profile={profile} client={clientName} create={deps.create ?? createCheck} newId={deps.newId ?? (() => crypto.randomUUID())}
+            onProfileGone={() => setReloadKey((key) => key + 1)}
+            onCreated={(id) => navigate(`/my-clients/${encodeURIComponent(clientName)}/checks/${encodeURIComponent(id)}`)} />}</div>
         </li>)}
       </ul>}
     </section>
     <Link className="manager-back-link" to={`${clientPath}/checks`}>{t('checks.new.back')}</Link>
   </section>;
+}
+
+function StartCheckAction({ profile, client, create, newId, onCreated, onProfileGone }: {
+  profile: CheckableProfile; client: string; create(client: string, id: string, profile: string): Promise<{ check: string }>;
+  newId(): string; onCreated(id: string): void; onProfileGone(): void;
+}) {
+  const { t } = useTranslation();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const { pending, submit } = useSubmit(buttonRef);
+  const requestId = useRef<string | undefined>(undefined);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const [error, setError] = useState<string>();
+  useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
+  const onClick = () => {
+    void submit(async () => {
+      setError(undefined);
+      requestId.current ??= newId();
+      try {
+        const result = await create(client, requestId.current, profile.name);
+        onCreated(result.check || requestId.current);
+      } catch (failure) {
+        const key = failure instanceof ApiError ? failure.code : 'SERVICE_UNAVAILABLE';
+        const known = ['PROFILE_NOT_RELEASED', 'NO_REQUIRED_RATINGS', 'CHECK_ID_IN_USE', 'PROFILE_NOT_FOUND'];
+        const message = key === 'PROFILE_NOT_RELEASED' ? t('checks.new.errors.PROFILE_NOT_RELEASED')
+          : key === 'PROFILE_NOT_FOUND' ? t('checks.new.errors.PROFILE_NOT_FOUND')
+            : key === 'NO_REQUIRED_RATINGS' ? t('checks.new.errors.NO_REQUIRED_RATINGS')
+              : key === 'CHECK_ID_IN_USE' ? t('checks.new.errors.CHECK_ID_IN_USE')
+                : t('checks.new.errors.SERVICE_UNAVAILABLE');
+        setError(known.includes(key) ? message : t('checks.new.errors.SERVICE_UNAVAILABLE'));
+        if (key === 'PROFILE_NOT_FOUND' || key === 'PROFILE_NOT_RELEASED') onProfileGone();
+      }
+    });
+  };
+  return <>
+    <button ref={buttonRef} className="button button--primary" type="button" aria-busy={pending} onClick={onClick}>
+      {pending ? t('checks.new.createPending') : t('checks.new.begin', { profile: profile.name })}
+    </button>
+    {error && <p ref={errorRef} className="form-error" role="alert" tabIndex={-1}>{error}</p>}
+  </>;
 }

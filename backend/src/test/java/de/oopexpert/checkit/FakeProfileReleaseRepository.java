@@ -19,12 +19,13 @@ public class FakeProfileReleaseRepository extends ProfileReleaseRepositoryPort {
     private final Map<Long, java.util.Set<Long>> schemaReleases = new HashMap<>();
     private final Map<Long, Map<String, Long>> schemaReleaseIds = new HashMap<>();
     private final Map<ReleaseKey, Draft> drafts = new HashMap<>();
+    private final java.util.Set<ReleaseKey> profilesWithoutRequiredRatings = new java.util.HashSet<>();
     private final List<String> calls = new ArrayList<>();
     private RuntimeException freezeFailure;
     private RuntimeException lookupFailure;
 
     public List<String> calls() { return List.copyOf(calls); }
-    public void reset() { current.clear(); drafts.clear(); schemaReleases.clear(); schemaReleaseIds.clear(); calls.clear(); freezeFailure = null; lookupFailure = null; }
+    public void reset() { current.clear(); drafts.clear(); schemaReleases.clear(); schemaReleaseIds.clear(); profilesWithoutRequiredRatings.clear(); calls.clear(); freezeFailure = null; lookupFailure = null; }
     public void failFreezeWith(RuntimeException failure) { freezeFailure = failure; }
     public void failLookupWith(RuntimeException failure) { lookupFailure = failure; }
     public void setCurrent(long clientId, long profileId, ProfileRelease release) {
@@ -42,6 +43,11 @@ public class FakeProfileReleaseRepository extends ProfileReleaseRepositoryPort {
     }
     public boolean hasRelease(long clientId, long profileId) {
         return current.containsKey(new ReleaseKey(clientId, profileId));
+    }
+    public void setHasRequiredRatings(long clientId, long profileId, boolean hasRequiredRatings) {
+        ReleaseKey key = new ReleaseKey(clientId, profileId);
+        if (hasRequiredRatings) profilesWithoutRequiredRatings.remove(key);
+        else profilesWithoutRequiredRatings.add(key);
     }
     public void deleteClient(long clientId) {
         calls.add("deleteClient:" + clientId);
@@ -99,6 +105,12 @@ public class FakeProfileReleaseRepository extends ProfileReleaseRepositoryPort {
         calls.add("findCurrent:" + clientId + ":" + profileId);
         if (lookupFailure != null) throw lookupFailure;
         return Optional.ofNullable(current.get(new ReleaseKey(clientId, profileId))).map(ReleaseEntry::release);
+    }
+
+    @Override
+    public boolean hasRequiredRatings(long clientId, long profileId) {
+        calls.add("hasRequiredRatings:" + clientId + ":" + profileId);
+        return hasRelease(clientId, profileId) && !profilesWithoutRequiredRatings.contains(new ReleaseKey(clientId, profileId));
     }
 
     @Override

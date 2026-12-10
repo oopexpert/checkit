@@ -49,7 +49,8 @@ class MigrationRulesTest {
                 "V5__assignment_log.sql", "V6__category.sql", "V7__check_element_type.sql", "V8__unit_under_test.sql",
                 "V9__categorized_check_element_type.sql", "V10__check_element.sql", "V11__check_profile.sql",
                 "V12__quality_element_type.sql", "V13__quality_element.sql", "V14__check_element_max_value_decimal.sql",
-                "V15__schema_release.sql", "V16__profile_release.sql", "V17__check_element_default_quantity.sql"), migrationFileNames());
+                "V15__schema_release.sql", "V16__profile_release.sql", "V17__check_element_default_quantity.sql",
+                "V18__check_record.sql"), migrationFileNames());
         String rename = Files.readString(MIGRATIONS.resolve("V17__check_element_default_quantity.sql")).toLowerCase(Locale.ROOT);
         assertEquals(2, Pattern.compile("rename column max_value to default_quantity").matcher(rename).results().count());
         assertTrue(rename.contains("alter table check_element rename constraint ck_check_element_max_value to ck_check_element_default_quantity"));
@@ -62,7 +63,7 @@ class MigrationRulesTest {
 
     @Test
     void releaseMigrationsOnlyCreateTablesAndIndexesWithNamedConstraints() throws IOException {
-        for (String name : List.of("V15__schema_release.sql", "V16__profile_release.sql")) {
+        for (String name : List.of("V15__schema_release.sql", "V16__profile_release.sql", "V18__check_record.sql")) {
             String sql = Files.readString(MIGRATIONS.resolve(name)).toLowerCase(Locale.ROOT);
             assertFalse(sql.contains("alter table"), name);
             assertFalse(sql.contains("update "), name);
@@ -78,6 +79,16 @@ class MigrationRulesTest {
             assertTrue(constraintCount > 0, name + " enthaelt keine benannten Constraints");
             assertIndexesEveryForeignKeyColumn(sql, name);
         }
+        String check = Files.readString(MIGRATIONS.resolve("V18__check_record.sql")).toLowerCase(Locale.ROOT);
+        assertTrue(check.contains("create table check_record"));
+        assertFalse(check.contains("create table check_item"));
+        assertFalse(check.contains("create table check_rating"));
+        assertFalse(check.contains("references check_schema"), "Keine zusaetzliche direkte Check-Schema-Referenz");
+        assertTrue(check.contains("references client (id) on delete restrict"));
+        assertTrue(check.contains("references profile_release (id, schema_release_id) on delete restrict"));
+        assertTrue(check.contains("unique (public_id)"));
+        assertTrue(check.contains("check ((state = 'completed') = (completed_at is not null))"));
+        assertIndexesEveryForeignKeyColumn(check, "V18__check_record.sql");
     }
 
     private static void assertIndexesEveryForeignKeyColumn(String sql, String name) {
