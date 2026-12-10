@@ -268,7 +268,7 @@ Regeln für diese Abschnitte (aus den Lehren E4 Teil 1, `AGENTS.md`):
 - **Neue Abschnitte legen einen eigenen Mandanten und Manager mit Zufallssuffix an** und hinterlassen den Gesamtlauf unverändert (der Abzug `vor-aufraeumen` kennt sie nicht; im Teillauf wie im Volllauf finden sie so denselben Zustand vor). Position und Folgezustand stehen im Kommentar am Abschnittsanfang.
 - **Mehrere benannte `step()` statt eines großen** (Happy Path, Fehlerpfad, 320 px), damit ein rotes Ergebnis den Ort nennt.
 - Ein Teillauf kann grün sein, obwohl der Volllauf rot wäre (anderer Zustand von `anna` nach dem Aufräumen; Beleg US-4.1). Er ersetzt den Volllauf nicht.
-- **Zahl der Schritte:** `195` (Platzhalter; erst nach dem Gesamtlauf des Orchestrators eintragen, früher Stand laut Story-Verlauf: Gesamtlauf 189/189 mit den Abschnitten US-4.1 bis US-4.3). Die Angaben im Abschnitt „Entwicklung mit Abzug“ (185/186 Schritte, ca. 220 bis 250 s) gelten für Stand E3 und sind nach dem Gesamtlauf anzupassen.
+- **Zahl der Schritte:** 195 (Gesamtlauf 2026-12-10, 195/195 OK, 289 s, mit den Abschnitten US-4.1 bis US-4.4).
 - Gegenproben (Story US-4.4, AC8) laufen in einer Kopie außerhalb des Repos nach den Regeln unter „US-3.10: Demo-Reise E3“ (Kopie per `git archive -o`, Basisvergleich zuerst): (a) die Änderungserkennung erkennt die Änderung nicht, erwartet rot an „US-4.2 …“ (Änderung erkennen); (b) das Löschen eines Prüfprofils lässt die Versionen stehen, erwartet rot an „Aufräumen und Mandant löschen“ oder dem Löschschritt in US-4.3. Ergebnis: `<nach Ausführung eintragen>`.
 
 ## Entwicklung mit Abzug (Datenbank-Dump und Teilausfuehrung)
