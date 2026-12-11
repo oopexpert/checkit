@@ -65,3 +65,7 @@ Liegt der Volllauf nach Welle 1 nicht mindestens 60 s unter 507 s, hält der Orc
 ## 7. Ergebnis Welle 1 (US-4.22 bis US-4.26, 2026-12-11)
 
 Volllauf auf frischem Docker-Stack beim ersten Versuch: 254/254, 390 s statt 507 s (-117 s, -23 %); Altlauf 294 s statt 440 s, Datenabschnitte 84 s statt 58 s. Geschaetzt waren ca. 155 s Gewinn (Summe der Stories), gemessen 117 s: die Datenabschnitte sind durch 19 zusaetzliche Schritte um 26 s gewachsen und ein Teil der Ersparnis liegt im Altlauf-Rest. Abbruchkriterium (mind. 60 s) erfuellt, Welle 2 (US-4.27, 4.28) wird umgesetzt. Ausfuehrungszeit Welle 1: 16:40 bis 19:51 (ca. 3 h 10 min fuer fuenf Stories, davon ca. 30 min Diagnose von Skriptfehlern aus Teil A).
+
+## 8. Ergebnis Welle 2 (US-4.27, US-4.28, 2026-12-11) und Abschluss des Umbaus
+
+Volllauf auf frischem Docker-Stack (zweiter Versuch; der erste stuerzte ohne Meldung ab): **255/255, 366 s** statt 507 s (-141 s, -28 %). Altlauf 180 Schritte/230 s (Baseline 226/440 s), Datenabschnitte 68/123 s (Baseline 29/58 s), Datenbasis 7 s. Gesamtwirkung des Umbaus (Welle 1 und 2): 262 -> 255 Schritte, 507 -> 366 s. Zurueckgestellt bleiben E2 (analyse-a, ca. 110 s Laufzeit, ca. 9 h Aufwand) und E3 (analyse-b1, ca. 83 s, ca. 5 h): Nutzen/Aufwand gering, der verbliebene Altlauf dient als Regression der Anlege-Interaktionen. Erste Ausfuehrung der Story US-4.28 als ein Auftrag war zu gross (drei Abschnitte, kein belastbares Ergebnis) und wurde in drei Auftraege je Abschnitt geschnitten. Zeit Welle 2: 19:59 bis 22:38 (ca. 2 h 40 min fuer zwei Stories).

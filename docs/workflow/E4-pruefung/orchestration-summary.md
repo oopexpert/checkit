@@ -101,3 +101,15 @@ US-4.20 (lokaler Speicher, wiederholbares Senden, 2026-12-11 02:07 bis 10:50 mit
 **Aufraeumen:** Stack `checkitsmoke` mit `down -v` verworfen; die Instanz `checkit` des Auftraggebers wurde nicht angefasst, ihr Image `checkit-frontend:local` wurde aber neu gebaut (gilt projektuebergreifend; wirksam erst bei deren naechstem Neustart).
 
 **Offen:** Abnahme der nicht automatisierbaren Punkte durch den Auftraggeber (README, "Von Hand abzunehmen"); Produktfrage: Beschriftung der Hauptaktion am letzten Pruefmerkmal; Umstellung der Altlauf-Abschnitte auf die Datenbasis (eigene Stories, Analyse `umbau/analyse-a.md`); Backlog aus den Reviews US-4.17 und US-4.20.
+
+## Altlauf-Umbau auf die Datenbasis (US-4.22 bis US-4.28, 2026-12-11, Orchestrator)
+
+Anlass: Retrospektive R5 (F1, P1). Plan, Analysen (A, B1 bis B3) und Ergebnis: [umbau/plan.md](umbau/plan.md) (Abschnitte 7 und 8). Auf Anregung des Auftraggebers wurde die Datenbasis thematisch modularisiert (`scripts/smoke/dataset/*.mjs`, Fassade `dataset.mjs`, Hash ueber das ganze Verzeichnis).
+
+| Welle | Stories | Commits | Volllauf | Zeit |
+|---|---|---|---|---|
+| Baseline (Lauf 4, E4 Abnahme) | - | 9626d5a | 262/262, 507 s (Altlauf 226/440 s) | - |
+| 1 | US-4.22 bis 4.26 (US-4.8 bis 4.16) | efe62d4, 58b4108, 6cbf05b, 890b36b, 62ddd09 | 254/254, 390 s (1 Versuch) | 16:40 bis 19:59 |
+| 2 | US-4.27, 4.28 (US-4.1 bis 4.6) | c9c1998, 187924b, da974ca, bdc841a, f499e45 | 255/255, 366 s (2. Versuch; 1. Absturz ohne Meldung, Ursache nicht gefasst) | 19:59 bis 22:38 |
+
+Zurueckgestellt: E2 und E3 (siehe Plan). Beobachtungen: Skriptfehler aus Teil A (Vorbereitung je Schritt statt je Abschnitt, Endlosschleife bei rotem Datenbasis-Schritt, verify-Limit) kosteten ca. 30 Minuten; von 7 Entwicklerberichten fehlte in 3 eine gueltige Gegenprobe (der Orchestrator holte sie nach); ein zu grosser Auftrag (US-4.28 komplett) lieferte nichts Belastbares und wurde in drei Teile geschnitten. Nebenbei: Dev-Skripte und `scripts/dev/run-detached.ps1` starten ohne sichtbares Fenster (commit 58b4108). Lehren: AGENTS.md "Lehren Altlauf-Umbau". Offen: Absturz im ersten Volllaufversuch; Abnahme der manuellen Punkte (README); Backlog Reviews US-4.17/4.20; Umbau E2/E3 optional.
