@@ -161,6 +161,36 @@ Begriffe: Das Prüfprofil hat einen **Entwurf** (der Stand, den Manager laufend 
 
 Hinweise: Die Rechte entsprechen E3: nur Manager des Mandanten geben frei und löschen. Zum automatisierten Ablauf der Reise im echten Browser siehe [`scripts/smoke/README.md`](scripts/smoke/README.md), Abschnitte `US-4.1` bis `US-4.4`.
 
+## Demo: Prüfung durchführen (Etappe E4, Teil 2)
+
+Voraussetzung: Die E3-Demo bis einschließlich Schritt 13 durchlaufen: `Klinik Nord` mit `anna` als Managerin, `ben` als Prüfer und dem Profil `Standard`. Für einen frischen Stack die E1-, E2- und E3-Daten wie in der Demo „Versionierung (Etappe E4, Teil 1)“ beschrieben herstellen. Die Freigabe aus Teil 1, Schritte 1 bis 4, wird in Schritt 1 dieser Demo durchgeführt; spätere Versionsänderungen und Löschschritte aus Teil 1 bis danach aufschieben. Anmeldedaten sind die dort vergebenen Passwörter `<Passwort>`; echte Passwörter gehören nicht in diese Anleitung.
+
+1. Als `anna` anmelden und über **„Meine Mandanten“** den Mandanten `Klinik Nord` öffnen. **„Prüfprofile“** → `Standard` wählen und das Profil wie in Teil 1, Schritte 2 bis 4, freigeben. Erwartet: Der Freigabestand ist **„Version 1“**; Prüfungen entstehen auf diesem freigegebenen Stand.
+2. Abmelden und als `ben` anmelden. Erneut **„Meine Mandanten“** → `Klinik Nord` → **„Prüfungen“** öffnen und **„Neue Prüfung“** wählen.
+3. Auf der Seite **„Neue Prüfung“** beim Profil `Standard` **„Mit Standard beginnen“** wählen. Erwartet: Die neue Prüfung öffnet sich in der Prüfungsübersicht; die Profilversion ist festgehalten.
+4. In der Übersicht **„Fortsetzen: Weiter mit WC 1“** wählen. Auf der Erfassungsseite stehen Prüfobjekt, Prüfmerkmal, Menge und Qualitätsmerkmale; der Anfangsfortschritt lautet **„0 von 10 bewertet“**.
+5. Beim Prüfmerkmal `Sauberkeit` die vorgeschlagene Menge `5` beibehalten und **„Alle 5 erfüllt, weiter“** wählen. Der Sammelklick erfasst die angezeigte Menge für das Qualitätsmerkmal und öffnet die nächste offene Bewertung.
+6. Bei einem weiteren Prüfmerkmal im Feld **„Menge (Stück)“** eine von der vorgeschlagenen Menge abweichende Zahl eintragen, beispielsweise `2`; bei mindestens einem Qualitätsmerkmal ebenfalls `2` eintragen. Erwartet: Der Fortschritt wird aktualisiert und die Statuszeile zeigt nach dem Speichern **„Gespeichert“**.
+7. Bei einem anderen Prüfmerkmal **„Nicht bewertet“** markieren; der Hinweis **„Gilt für alle noch leeren Merkmale dieses Prüfmerkmals.“** erklärt die Wirkung. Als **„Begründung“** `Kein Zutritt` eintragen und das Feld verlassen. Erwartet: Die Begründung wird gespeichert und in der Bewertung angezeigt.
+8. Bei einem weiteren Prüfmerkmal als Menge `0` eintragen. Der Hinweis lautet **„Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.“**; mit **„Keine Gegenstände, weiter“** fortfahren.
+9. In der Erfassung zeigt **„Nächste offene Bewertung“** jeweils die nächste noch fehlende Bewertung. Fortschritt und Status werden während der Eingabe aktualisiert. Im Browser-Tab mit der Prüfung in den Entwicklerwerkzeugen unter **„Netzwerk“** **„Offline“** aktivieren und eine weitere Bewertung ändern. Erwartet: Nicht gesendete Eingaben bleiben lokal sichtbar; die Statuszeile lautet **„Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.“**. **„Offline“** wieder deaktivieren und **„Jetzt senden“** wählen.
+10. Einen zweiten Browser-Tab mit der Erfassungsseite öffnen und dort über das Kontomenü **„Abmelden“** wählen. Im ersten Tab eine weitere Eingabe auslösen. Erwartet: **„Sitzung abgelaufen. Melden Sie sich an, die Eingaben bleiben erhalten.“** erscheint. Über **„Anmelden“** erneut als `ben` anmelden; die Eingabe bleibt erhalten und kann gesendet werden.
+11. Zur Erfassung zurückkehren und **„Nächste offene Bewertung“** wählen, um zur nächsten fehlenden Bewertung zu springen. Alle bis auf genau zwei Bewertungen erfassen und auf der letzten Erfassungsseite **„Weiter zur Zusammenfassung“** wählen.
+12. In der Zusammenfassung die fehlenden, begründet nicht bewerteten und mit Menge 0 erfassten Bewertungen prüfen. Für Prüfer steht dort **„Danach ist die Prüfung nur noch lesbar. Nur ein Manager kann sie wieder öffnen.“**. Bei zwei offenen Bewertungen lautet die Schaltfläche **„Mit 2 fehlenden Bewertungen abschließen“**. Abschließen und zurück zur Prüfung wechseln.
+13. Als `anna` anmelden, unter **„Meine Mandanten“** → `Klinik Nord` → **„Prüfungen“** die abgeschlossene Prüfung öffnen. Erwartet: Der Zustand ist **„Abgeschlossen“**; **„Wieder öffnen“** steht nur der Managerin zur Verfügung. Die Aktion wählen; die Prüfung ist danach wieder offen.
+14. In der Prüfungsübersicht **„Prüfung löschen“** wählen. Der Dialogtitel lautet **„Prüfung löschen?“**; bei vorhandenen Bewertungen nennt die Beschreibung Profil, Datum und die konkrete Zahl gespeicherter Bewertungen (Schlüssel `checks.delete.descriptionWithCount_other`, bei einer Bewertung `checks.delete.descriptionWithCount_one`). **„Abbrechen“** schließt den Dialog ohne Änderung; erneut öffnen und mit **„Prüfung löschen“** bestätigen.
+
+### Von Hand abzunehmen (nicht automatisierbar)
+
+- Auf echten Android- und iOS-Geräten im Zahlenblock Dezimalwerte mit Komma eingeben und prüfen, dass sie angenommen und korrekt angezeigt werden.
+- Bei geöffneter Bildschirmtastatur die Mengen- und Bewertungsfelder bedienen und prüfen, dass das aktive Eingabefeld nicht verdeckt wird.
+- Mit einem Screenreader durch die Erfassung navigieren und die Ansagen für Fokus, Fortschritt und Statuszeile prüfen.
+- Die Erfassungsseite auf 200 % zoomen und prüfen, dass alle Felder, Aktionen und Hinweise erreichbar bleiben.
+- Den Kontrast von Text, Status und Bedienelementen direkt am Bildschirm prüfen.
+- Auf einem Gerät im Gelände die Netzverbindung tatsächlich unterbrechen, eine Eingabe erfassen und nach Wiederherstellung prüfen, dass sie gesendet wird.
+
+Für die Entwicklung ohne Docker siehe [`scripts/dev/`](scripts/dev/) (lokales Frontend und Backend, Docker nur für die Datenbank); der Browser-Rauchtest und seine feste Datenbasis sind in [`scripts/smoke/README.md`](scripts/smoke/README.md) beschrieben.
+
 ## Demo: Ausfall und Erholung der Datenbank
 
 1. **Normalzustand:** <http://127.0.0.1:18081/status> öffnen. Es erscheinen „Backend: ok“ und „Datenbank: ok“.

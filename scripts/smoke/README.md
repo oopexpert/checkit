@@ -307,7 +307,7 @@ node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:38091 --only "US-3.5" -
 
 ## Rauchtest gegen die Datenbasis
 
-US-4.17 bis US-4.19 verwenden die feste Datenbasis `scripts/smoke/dataset.mjs` (Mandant **Abschluss**, Konten aus `seed-accounts.json`, Prüfungen mit festen IDs; die Anzahl wird aus dem Datensatz gelesen). Für den Entwicklungsloop Datenbasis `basis` frisch einspielen und Backend starten; im bereits laufenden Dev-Setup:
+US-4.17 bis US-4.21 verwenden die feste Datenbasis `scripts/smoke/dataset.mjs` (Mandant **Abschluss**, Konten aus `seed-accounts.json`, Prüfungen mit festen IDs; die Anzahl wird aus dem Datensatz gelesen). Für den Entwicklungsloop Datenbasis `basis` frisch einspielen und Backend starten; im bereits laufenden Dev-Setup:
 
 ```powershell
 powershell -NoProfile -File scripts\dev\db-up.ps1 -Fresh -Name basis
@@ -324,6 +324,18 @@ US-4.19 ergänzt `loeschenPruefer` und `schonGeloescht` als offene Prüfungen mi
 
 US-4.20 ergänzt sechs offene Prüfungen für lokalen Speicher, Neuladen, Sitzungsablauf, 422-Ablehnung, fehlendes IndexedDB und parallelen Abschluss. Die sechs Prüfungen werden durch `verify-dataset.mjs` aus `dataset.mjs` verifiziert. Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.20" --login ben`. Die CDP-Netzwerksimulation wird nach jedem Offline-Schritt zurückgesetzt; der Sitzungsschritt löscht nur das HttpOnly-Sitzungscookie im Browserkontext. Folgezustand: alle sechs Prüfungen verändert; jeder weitere Lauf braucht eine frisch eingespielte Datenbasis (`db-up.ps1 -Fresh -Name basis`, danach Backendstart). Der Abschnitt wird ohne `--only` übersprungen.
 
+US-4.21 startet als Prüfer `ben` auf `/my-clients/Abschluss/checks/new`, beginnt `Standard` und bewertet die vier Prüfmerkmale mit je einem echten Sammelklick auf „Alle n erfüllt, weiter“. Die zwei Klicks „Mit Standard beginnen“ und „Fortsetzen“ führen zum ersten Erfassungsbildschirm; ein weiterer Klick schließt auf der Zusammenfassung ab. Erwartet werden **7 Klicks: 2 beginnen und bis zum ersten Bildschirm, 4 Prüfmerkmale, 1 abschließen**. Der Schritt prüft unveränderte Standardmengen, dass keine Eingabe getippt wurde, sowie per API `COMPLETED` und `summary.missing` 0. Anschließend löscht ein eigener Schritt die neu erzeugte Prüfung per API als `anna` (204), ohne die Browser-Sitzung von `ben` zu ändern. Aufruf im bereits laufenden Dev-Setup:
+
+```powershell
+powershell -NoProfile -File scripts\dev\db-up.ps1 -Fresh -Name basis
+powershell -NoProfile -File scripts\dev\backend-up.ps1
+powershell -NoProfile -File scripts\dev\dev-status.ps1
+node scripts\smoke\smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.21" --login ben
+node scripts\smoke\verify-dataset.mjs
+```
+
+Vor jedem weiteren Lauf die Datenbasis frisch einspielen und das Backend neu starten. Erwarteter Folgezustand ist die unveränderte Datenbasis. Phase 3 des Volllaufs registriert US-4.21 als Datenabschnitt mit Startkonto `ben`; die API-Bereinigung lässt die Basisprüfungen bestehen.
+
 Ausführung des Abschnitts und Datenbasis-Prüfung erfolgen gegen `http://127.0.0.1:5173` und das lokale Backend auf Port 38090. Der vollständige Volllauf wird später separat auf die Datenbasis umgestellt; dieser Abschnitt ist dafür kein Ersatz.
 
 **Grenzen:** Ein Teillauf kann gruen sein, obwohl der Gesamtlauf rot waere (der Abzug kennt Aenderungen an frueheren Schritten nicht). Er beschleunigt die Entwicklung, ersetzt aber nicht den Volllauf je Welle auf frischem Stack; dieser erzeugt den Abzug neu. Ungueltig wird ein Abzug bei Versionssprung der Sicherheitsbibliothek (`sec_*` migriert sie selbst) oder wenn eine Story das Verhalten frueherer Schritte aendert; dann neu erzeugen. Die Dummy-Passwoerter gelten nur fuer lokale Entwicklungsstacks.
@@ -339,7 +351,7 @@ Der Volllauf (un-isolated.ps1, ohne --only) läuft seit E4 Teil 2 in drei Phase
 | 0 Vortest | geschützte Route, falscher Login, Administrator-Login mit Startpasswort, Pflichtwechsel, Zugriffssperre, Feldfehler und erfolgreicher Wechsel auf Seed-Passwort | fest registrierte Einleitungsschritte | wenige Sekunden |
 | 1 Altlauf | übrige bisherige Abschnitte (E1 bis US-4.16) mit eigenen Daten und Aufräumen; benötigt weiterhin eine leere Datenbank | alle übrigen | ca. 7 Minuten |
 | 2 Datenbasis | spielt den gültigen Abzug ein; falls nicht gültig, legt `seed.mjs` die Daten aus `dataset.mjs` über die Backend-API an und schreibt den Abzug neu | Datenbasis | Restore ca. 20 s; Seed ca. 80 s |
-| 3 Datenabschnitte | datenbasierte Abschnitte, Registrierung `DATA_SECTIONS` in `smoke.mjs` (Präfix und Startkonto); jeder Abschnitt startet mit frischer Seite, abgemeldet und mit eigenem Konto | US-4.17, US-4.18, US-4.19, US-4.20 | ca. 2 Minuten |
+| 3 Datenabschnitte | datenbasierte Abschnitte, Registrierung `DATA_SECTIONS` in `smoke.mjs` (Präfix und Startkonto); jeder Abschnitt startet mit frischer Seite, abgemeldet und mit eigenem Konto | US-4.17, US-4.18, US-4.19, US-4.20, US-4.21 | ca. 2 Minuten |
 
 Scheitert einer der Vortest-Schritte, bricht der Volllauf mit `ABBRUCH: Vortest Erstanmeldung fehlgeschlagen` sofort ab; Altlauf und Datenbasis starten nicht. Am Ende steht je ausgeführter Phase eine Zeile `PHASE <Name>: <n>/<m> OK, <s> s`, danach `Ergebnis: n/m Schritte OK` über alle Phasen.
 

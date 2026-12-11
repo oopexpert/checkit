@@ -41,7 +41,7 @@ const loginAs = argument('--login')
 const seedMode = true
 let dataPhase = false
 let inLoginPretest = false
-const DATA_SECTIONS = [{ prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben' }, { prefix: 'US-4.20 ', login: 'ben' }]
+const DATA_SECTIONS = [{ prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben' }, { prefix: 'US-4.20 ', login: 'ben' }, { prefix: 'US-4.21 ', login: 'ben' }]
 const DATA_PREFIXES = DATA_SECTIONS.map((section) => section.prefix)
 let activeDataSection
 let prepareDataSection = async () => {}
@@ -79,7 +79,7 @@ if (loginAs && !seed?.[loginAs]) {
   console.error('FAIL Konfiguration: --login erwartet admin, anna oder ben.')
   process.exit(2)
 }
-if (!startPassword && !onlyPrefix) {
+if (!startPassword && !onlyPrefix && !(dataOnly && basisRestored)) {
   console.error('FAIL Konfiguration: SMOKE_ADMIN_START_PASSWORD ist erforderlich (Wert nicht ausgeben).')
   process.exit(2)
 }
@@ -5378,7 +5378,7 @@ try {
     await waitExpression(`location.pathname===${JSON.stringify(checkUrl('parallel','/units/WC%202/items/Sauberkeit'))}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Menge und Bewertung im parallelen Erfassungsbildschirm')
     const entered = '1'
     await fill('#capture-rating-0', entered)
-    const api = new ApiClient('http://127.0.0.1:38090', 'anna')
+    const api = new ApiClient(baseUrl, 'anna')
     await api.login(accounts.anna.username, accounts.anna.password)
     await api.post(`/api/clients/Abschluss/checks/${CHECK_IDS.parallel}/completion`, {}, [200])
     await click(`document.querySelector('#capture-quantity')`, 'Feld verlassen und Schreibvorgang auslösen')
@@ -5407,7 +5407,7 @@ try {
     await navigateDirect(`${baseUrl}${checkUrl('abgeschlossen', '')}`)
     await waitExpression(`location.pathname===${JSON.stringify(checkUrl('abgeschlossen', ''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Konkrete abgeschlossene Prüfungsansicht')
     await require(await evaluate(`![...document.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Wieder öffnen')`), 'Prüfer sieht unerwartet die Aktion „Wieder öffnen“')
-    const benApi = new ApiClient('http://127.0.0.1:38090', 'ben')
+    const benApi = new ApiClient(baseUrl, 'ben')
     await benApi.login(accounts.ben.username, accounts.ben.password)
     const rejected = await benApi.request('DELETE', reopenPath('abgeschlossen'), undefined, [403])
     await require(rejected?.code === 'FORBIDDEN', `Prüfer-API muss FORBIDDEN liefern, erhalten: ${JSON.stringify(rejected)}`)
@@ -5433,7 +5433,7 @@ try {
     await navigateDirect(`${baseUrl}${checkUrl('wiederoeffnen', '')}`)
     const reopenButton = `[...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Wieder öffnen')`
     await waitExpression(`location.pathname===${JSON.stringify(checkUrl('wiederoeffnen', ''))}&&!!${reopenButton}`, 'Wiederöffnen-Schaltfläche vor Doppelklick')
-    const api = new ApiClient('http://127.0.0.1:38090', 'anna')
+    const api = new ApiClient(baseUrl, 'anna')
     await api.login(accounts.anna.username, accounts.anna.password)
     const beforeDetail = await api.get(`/api/clients/Abschluss/checks/${CHECK_IDS.wiederoeffnen}`)
     const before = checkReopenRequests.length
@@ -5470,7 +5470,7 @@ try {
     await navigateDirect(`${baseUrl}${checkUrl('bereitsOffen', '')}`)
     const reopenButton = `[...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Wieder öffnen')`
     await waitExpression(`location.pathname===${JSON.stringify(checkUrl('bereitsOffen', ''))}&&!!${reopenButton}`, 'Abgeschlossene Ansicht im zweiten Fenster')
-    const otherWindow = new ApiClient('http://127.0.0.1:38090', 'anna')
+    const otherWindow = new ApiClient(baseUrl, 'anna')
     await otherWindow.login(accounts.anna.username, accounts.anna.password)
     await otherWindow.delete(reopenPath('bereitsOffen'), [200])
     const before = checkReopenRequests.length
@@ -5503,7 +5503,7 @@ try {
     await navigateDirect(`${baseUrl}${checkUrl('abgeschlossen', '')}`)
     await waitExpression(`location.pathname===${JSON.stringify(checkUrl('abgeschlossen', ''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Konkrete abgeschlossene Prüfungsansicht')
     await require(await evaluate(`![...document.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Prüfung löschen')`), 'Prüfer sieht unerwartet die Aktion „Prüfung löschen“')
-    const benApi = new ApiClient('http://127.0.0.1:38090', 'ben')
+    const benApi = new ApiClient(baseUrl, 'ben')
     await benApi.login(accounts.ben.username, accounts.ben.password)
     const rejected = await benApi.request('DELETE', checkDeletePath('abgeschlossen'), undefined, [403])
     await require(rejected?.code === 'FORBIDDEN', `Prüfer-API muss FORBIDDEN liefern, erhalten: ${JSON.stringify(rejected)}`)
@@ -5526,7 +5526,7 @@ try {
     await openDeleteDialog('loeschenPruefer', 'Prüfer erneut')
     await clickText('dialog[open] button', 'Abbrechen')
     await waitExpression(`!document.querySelector('dialog[open]')&&document.activeElement===${deleteAction}`, 'Abbrechen schliesst Dialog und stellt Fokus wieder her')
-    const api = new ApiClient('http://127.0.0.1:38090', 'ben')
+    const api = new ApiClient(baseUrl, 'ben')
     await api.login(accounts.ben.username, accounts.ben.password)
     const stillThere = await api.get(checkDeletePath('loeschenPruefer'))
     await require(stillThere.state === 'OPEN' && stillThere.summary.recorded === 12, `Abbruch änderte Prüfung: ${JSON.stringify({ state: stillThere.state, recorded: stillThere.summary.recorded })}`)
@@ -5561,7 +5561,7 @@ try {
     const requests = checkDeleteRequests.slice(before).filter((request) => request.path === checkDeletePath('loeschenPruefer'))
     await require(requests.length === 1 && requests[0]?.status === 204, `Doppelklick muss genau ein DELETE mit 204 senden: ${JSON.stringify(requests)}`)
     await require(await evaluate(`![...document.querySelectorAll('.checks-list a')].some(link=>link.getAttribute('href')?.endsWith(${JSON.stringify(CHECK_IDS.loeschenPruefer)}))`), 'Gelöschte Prüfung steht noch in der Liste')
-    const api = new ApiClient('http://127.0.0.1:38090', 'ben')
+    const api = new ApiClient(baseUrl, 'ben')
     await api.login(accounts.ben.username, accounts.ben.password)
     const missing = await api.request('GET', checkDeletePath('loeschenPruefer'), undefined, [404])
     await require(missing?.code === 'CHECK_NOT_FOUND', `GET nach Löschen muss CHECK_NOT_FOUND liefern: ${JSON.stringify(missing)}`)
@@ -5577,7 +5577,7 @@ try {
     await waitExpression(`location.pathname===${JSON.stringify(checkBase)}&&!!document.querySelector('.checks-list')`, 'Prüfungsliste nach Managerlöschung')
     await waitExpression(`!!document.querySelector('[role=status]')&&/^Prüfung vom \\d{2}\\.\\d{2}\\.\\d{4} gelöscht$/.test(document.querySelector('[role=status]').textContent.trim())`, 'Manager-Löschhinweis mit Datum')
     await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Managerlöschung auf Listenüberschrift')
-    const api = new ApiClient('http://127.0.0.1:38090', 'anna')
+    const api = new ApiClient(baseUrl, 'anna')
     await api.login(accounts.anna.username, accounts.anna.password)
     const missing = await api.request('GET', checkDeletePath('loeschenManager'), undefined, [404])
     await require(missing?.code === 'CHECK_NOT_FOUND', `Managerlöschung muss GET 404 CHECK_NOT_FOUND ergeben: ${JSON.stringify(missing)}`)
@@ -5587,7 +5587,7 @@ try {
   await step('US-4.19 zweites Fenster: Prüfung bereits gelöscht', async () => {
     await inspectLogin('ben', 'US-4.19 Prüfer ben im ersten Fenster')
     await openDeleteDialog('schonGeloescht', 'Zweites Fenster')
-    const anna = new ApiClient('http://127.0.0.1:38090', 'anna')
+    const anna = new ApiClient(baseUrl, 'anna')
     await anna.login(accounts.anna.username, accounts.anna.password)
     await anna.delete(checkDeletePath('schonGeloescht'), [204])
     const before = checkDeleteRequests.length
@@ -5674,7 +5674,7 @@ try {
     await require(writes.length>=2&&writes[0].path.endsWith('/quantity')&&writes.some((entry)=>entry.path.includes('/ratings')&&entry.status===200)&&writes.every((entry)=>entry.status===200), `Erwartet Menge vor Bewertung und ausschliesslich bestätigte PUTs: ${JSON.stringify(writes)}`)
     const remaining = await indexedDrafts()
     await require(!remaining.some((entry) => entry.check===CHECK_IDS.netzAus), 'Bestätigte Einträge blieben in IndexedDB')
-    const api = new ApiClient('http://127.0.0.1:38090', 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
+    const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('netzAus'))
     const item = detail.units.find((unit)=>unit.name==='WC 2').items.find((entry)=>entry.checkElementType==='Sauberkeit')
     await require(item.quantity===2&&item.ratings[0].value===2, `Serverwerte stimmen nicht: ${JSON.stringify({quantity:item.quantity,ratings:item.ratings})}`)
@@ -5701,7 +5701,7 @@ try {
     await send('Page.reload', { ignoreCache: true })
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&document.querySelector('#capture-quantity')?.value==='2'&&document.body.innerText.includes('nur auf diesem Gerät gespeichert')`, 'Konkreter wiederhergestellter Wert und Gerätehinweis', timeoutMs * 2)
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Automatisches Senden nach Neuladen')
-    const api = new ApiClient('http://127.0.0.1:38090', 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
+    const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('neuladen'))
     const item = detail.units.find((unit)=>unit.name==='WC 2').items.find((entry)=>entry.checkElementType==='Sauberkeit')
     await require(item.quantity===2&&await evaluate(`document.querySelector('#capture-quantity')?.value==='2'`), `Neuer Wert nicht serverseitig und sichtbar: ${item.quantity}`)
@@ -5748,7 +5748,7 @@ try {
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&document.activeElement===document.querySelector('h1')`, 'Rückkehr zur selben Erfassung mit tatsächlichem h1-Fokus')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')&&!(document.querySelector('[role=alert]')?.textContent.trim())`, 'Automatisches Senden nach Anmeldung ohne Erfolgsbanner und mit entferntem Zähler', timeoutMs * 2)
     await require(!(await indexedDrafts()).some((entry)=>entry.check===CHECK_IDS.sitzung), 'Nach Anmeldung gesendeter Eintrag wurde nicht entfernt')
-    const api = new ApiClient('http://127.0.0.1:38090', 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
+    const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('sitzung'))
     await require(detail.units.find((unit)=>unit.name==='WC 2').items.find((entry)=>entry.checkElementType==='Sauberkeit').quantity===2, 'Sitzungsänderung fehlt am Server')
     await logout('US-4.20 für Sichtbarkeit unter anna abmelden')
@@ -5825,7 +5825,7 @@ try {
       await waitIndexedDraftCount('abschlussOffline', 2)
       await fill('#capture-rating-1', '1'); await click(`document.querySelector('#capture-quantity')`, 'Zweite Bewertung offline sichern')
       await offlineEntryCount('abschlussOffline', 3)
-      const anna = new ApiClient('http://127.0.0.1:38090', 'anna'); await anna.login(accounts.anna.username, accounts.anna.password)
+      const anna = new ApiClient(baseUrl, 'anna'); await anna.login(accounts.anna.username, accounts.anna.password)
       await anna.post(`${captureApi('abschlussOffline')}/completion`, {}, [200])
     } finally { await setNetworkOffline(false) }
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.includes('Diese Prüfung wurde abgeschlossen. 3 Eingaben wurden nicht übernommen.')&&document.querySelector('#capture-quantity')?.readOnly&&document.querySelector('#capture-rating-0')?.readOnly`, 'Abschlussmeldung mit Zahl und lesenden Feldern')
@@ -5834,6 +5834,89 @@ try {
     const focusEvidence = await evaluate(`({activeElement:document.activeElement?.tagName?.toLowerCase(), activeText:document.activeElement?.textContent?.trim(), alertText:[...document.querySelectorAll('[role=alert]')].map((element)=>element.textContent.trim()).filter(Boolean)})`)
     await require(focusEvidence.activeElement==='h1'&&focusEvidence.alertText.length===0, `Abschlusszustand zeigt Fehlerbanner oder falschen Fokus: ${JSON.stringify(focusEvidence)}`)
     return `Anna schloss per ApiClient im Hintergrund ab; genau 3 Eingaben verworfen, Anzeige lesend, IndexedDB bereinigt; Browserbeleg ${JSON.stringify(focusEvidence)}`
+  })
+
+  // US-4.21 nutzt ausschließlich Mandant Abschluss und Profil Standard aus der frischen Datenbasis basis.
+  // Voraussetzung: Datenbasis basis frisch eingespielt; Aufruf: --only "US-4.21" --login ben.
+  // Position: direkt nach den US-4.20-Datenabschnitten; Folgezustand: eigene Prüfung per anna-API gelöscht,
+  // Datenbasis unverändert. Der Teillauf startet als ben; die API-Sitzung von anna berührt den Browser nicht.
+  let us421CheckId
+  await step('US-4.21 Klicks bis zur fertigen Prüfung', async () => {
+    const api = new ApiClient(baseUrl, 'ben')
+    await api.login(accounts.ben.username, accounts.ben.password)
+    let clicks = 0
+    const trackedClick = async (expression, label) => {
+      clicks++
+      await click(expression, label)
+    }
+    const startPage = `${baseUrl}/my-clients/Abschluss/checks/new`
+    await navigateDirect(startPage)
+    await waitExpression(`location.pathname==='/my-clients/Abschluss/checks/new'&&!![...document.querySelectorAll('.check-profile-card button')].find((button)=>button.textContent.trim()==='Mit Standard beginnen')`, 'US-4.21 Profilstart auf der Seite Neue Prüfung')
+    await trackedClick(`[...document.querySelectorAll('.check-profile-card button')].find((button)=>button.textContent.trim()==='Mit Standard beginnen')`, 'US-4.21 Mit Standard beginnen')
+    const overviewPrefix = `${checkBase}/`
+    await waitExpression(`location.pathname.startsWith(${JSON.stringify(overviewPrefix)})&&!!document.querySelector('.check-overview__continue')&&!!document.querySelector('.check-overview__units')`, 'US-4.21 Übersicht mit Fortsetzen-Aktion')
+    const overviewPath = await evaluate('location.pathname')
+    us421CheckId = decodeURIComponent(overviewPath.slice(overviewPrefix.length))
+    await require(Boolean(us421CheckId) && !us421CheckId.includes('/'), `Prüfungsadresse enthält keine eindeutige ID: ${overviewPath}`)
+    const checkPath = `/api/clients/Abschluss/checks/${encodeURIComponent(us421CheckId)}`
+    const initial = await api.get(checkPath)
+    const items = initial.units.flatMap((unit) => unit.items.map((item) => ({ unit: unit.name, ...item })))
+    await require(initial.state === 'OPEN' && initial.profile === 'Standard' && items.length === 4,
+      `Erwartet offene Prüfung Standard mit vier Prüfmerkmalen: ${JSON.stringify({ state: initial.state, profile: initial.profile, items: items.map(({ unit, checkElementType }) => `${unit}/${checkElementType}`) })}`)
+    await trackedClick('document.querySelector(".check-overview__continue")', 'US-4.21 zum ersten Erfassungsbildschirm fortsetzen')
+    const itemPath = (item) => `${overviewPrefix}${encodeURIComponent(us421CheckId)}/units/${encodeURIComponent(item.unit)}/items/${encodeURIComponent(item.checkElementType)}`
+    await waitExpression(`location.pathname.includes('/units/')&&!!document.querySelector('#capture-quantity')&&document.querySelectorAll('.check-capture__rating input').length===3`, 'US-4.21 erster Erfassungsbildschirm')
+    const firstCaptureState = await evaluate(`({path:location.pathname,quantity:!!document.querySelector('#capture-quantity'),ratings:document.querySelectorAll('.check-capture__rating input').length})`)
+    await require(firstCaptureState.path.includes('/units/') && firstCaptureState.quantity && firstCaptureState.ratings === 3,
+      `Erster Erfassungsbildschirm unvollständig: ${JSON.stringify(firstCaptureState)}`)
+    const clicksToFirstScreen = clicks
+    const expectedClicksToFirstScreen = 2
+    await require(clicksToFirstScreen === expectedClicksToFirstScreen,
+      `Klickzahl bis zum ersten Erfassungsbildschirm geändert: erwartet ${expectedClicksToFirstScreen}, gemessen ${clicksToFirstScreen}`)
+
+    for (const [index, item] of items.entries()) {
+      const currentPath = itemPath(item)
+      await waitExpression(`!!document.querySelector('#capture-quantity')&&document.querySelector('h1')?.textContent.trim().includes(${JSON.stringify(item.checkElementType)})`, `US-4.21 Erfassungsbildschirm ${index + 1} von ${items.length}`)
+      const controls = await evaluate(`({quantity:document.querySelector('#capture-quantity')?.value,ratings:[...document.querySelectorAll('.check-capture__rating input')].map((input)=>input.value)})`)
+      await require(String(controls.quantity) === String(item.defaultQuantity) && controls.ratings.length === 3 && controls.ratings.every((value) => value === ''),
+        `Standardwerte nicht unverändert oder Bewertung schon ausgefüllt bei ${item.unit}/${item.checkElementType}: ${JSON.stringify(controls)}`)
+      if (index < items.length - 1) {
+        const label = `Alle ${item.defaultQuantity} erfüllt, weiter`
+        await trackedClick(`[...document.querySelectorAll('button')].find((button)=>button.textContent.trim().startsWith('Alle ')&&button.textContent.trim().endsWith(', weiter'))`, `US-4.21 ${item.unit}/${item.checkElementType}: ${label}`)
+        await waitExpression(`document.querySelector('h1')?.textContent.trim().includes(${JSON.stringify(items[index + 1].checkElementType)})&&!!document.querySelector('#capture-quantity')`, `US-4.21 nächstes Prüfmerkmal ${index + 2}`)
+      } else {
+        await trackedClick(`[...document.querySelectorAll('.check-capture__actions a')].find((link)=>link.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.21 letztes Prüfmerkmal zur Zusammenfassung')
+        await waitExpression(`location.pathname===${JSON.stringify(`${overviewPrefix}${encodeURIComponent(us421CheckId)}/summary`)}&&!!document.querySelector('.check-summary__content')`, 'US-4.21 Zusammenfassung')
+      }
+    }
+
+    const beforeCompletion = await api.get(checkPath)
+    await require(beforeCompletion.state === 'OPEN' && beforeCompletion.summary.missing === 0,
+      `Zusammenfassung muss vor Abschluss ohne fehlende Bewertungen sein: ${JSON.stringify({ state: beforeCompletion.state, missing: beforeCompletion.summary.missing })}`)
+    await trackedClick(`[...document.querySelectorAll('.check-summary__content button')].find((button)=>button.textContent.trim()==='Prüfung abschließen')`, 'US-4.21 Prüfung abschließen')
+    await waitExpression(`location.pathname===${JSON.stringify(`${overviewPrefix}${encodeURIComponent(us421CheckId)}`)}&&!!document.querySelector('.check-overview__completed-at')`, 'US-4.21 abgeschlossene Prüfung')
+    const completedCheck = await api.get(checkPath)
+    await require(completedCheck.state === 'COMPLETED' && completedCheck.summary.missing === 0,
+      `API bestätigt nicht COMPLETED/missing 0: ${JSON.stringify({ state: completedCheck.state, missing: completedCheck.summary.missing })}`)
+    const expectedTotal = expectedClicksToFirstScreen + items.length + 1
+    await require(clicks === expectedTotal,
+      `Klickzahl weicht von ${expectedClicksToFirstScreen} + ${items.length} + 1 ab: ${clicks}`)
+    const breakdown = `${clicksToFirstScreen} beginnen und bis zum ersten Bildschirm, ${items.length} Prüfmerkmale, 1 abschließen`
+    console.log(`HINWEIS Klicks bis zur fertigen Prüfung: ${clicks} (${breakdown})`)
+    return `Klicks gesamt ${clicks}: ${breakdown}; Standardmengen unverändert, nichts getippt; API ${completedCheck.state}, missing ${completedCheck.summary.missing}`
+  })
+
+  await step('US-4.21 Prüfung entfernen (Aufräumen)', async () => {
+    if (!us421CheckId) {
+      const path = await evaluate('location.pathname').catch(() => '')
+      const match = path.match(/^\/my-clients\/Abschluss\/checks\/([^/]+)/)
+      if (match) us421CheckId = decodeURIComponent(match[1])
+    }
+    if (!us421CheckId) return 'Keine US-4.21-Prüfung angelegt; nichts aufzuräumen'
+    const anna = new ApiClient(baseUrl, 'anna')
+    await anna.login(accounts.anna.username, accounts.anna.password)
+    await anna.delete(`/api/clients/Abschluss/checks/${encodeURIComponent(us421CheckId)}`, [204])
+    return 'Prüfung als anna per API mit 204 gelöscht; Browser-Sitzung von ben unverändert'
   })
 
 
