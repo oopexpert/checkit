@@ -4,7 +4,7 @@ import { countDoneRatings, findFirstMissingItem, findNextMissingItem } from './c
 
 const structure: CheckStructure = {
   check: 'internal', profile: 'Standard', releaseNumber: 1, createdAt: '', state: 'OPEN',
-  summary: { total: 4, rated: 2, missing: 2, reasonedItems: 1, zeroQuantityItems: 1 }, counts: { units: 2, items: 2, ratings: 4 },
+  summary: { total: 4, rated: 2, missing: 2, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 4 },
   units: [
     { name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: '', defaultQuantity: 1, quantity: null, reason: null, ratings: [
       { qualityElementType: 'bestückt', value: null, state: 'MISSING' },

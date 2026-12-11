@@ -126,7 +126,7 @@ describe('NewCheckPage', () => {
     let resolve!: (value: { check: string; profile: string; releaseNumber: number; createdAt: string; state: 'OPEN' }) => void;
     vi.mocked(createCheck).mockReturnValue(new Promise((done) => { resolve = done; }));
     vi.mocked(fetchCheckStructure).mockResolvedValue({ check: 'test-id', profile: 'Standard', releaseNumber: 3, createdAt: releasedAt, state: 'OPEN',
-      units: [], summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0 }, counts: { units: 0, items: 0, ratings: 0 } });
+      units: [], summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, counts: { units: 0, items: 0, ratings: 0 } });
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'INSPECTOR' });
     vi.mocked(fetchCheckableProfiles).mockResolvedValue({ profiles: [{ name: 'Standard', releaseNumber: 3, releasedAt }] });
     const router = createMemoryRouter([

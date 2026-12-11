@@ -146,26 +146,31 @@ class CheckHttpSliceTest {
                 List.of(new RequiredRatingSource.Unit("WC 2", "Sanitär")),
                 List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer / Eimer", "Stück")),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer / Eimer", "geleert"),
-                        new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer / Eimer", "bestückt")),
+                        new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer / Eimer", "bestückt"),
+                        new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer / Eimer", "entleert")),
                 List.of(new RequiredRatingSource.CheckElement("WC 2", "Mülleimer / Eimer", new java.math.BigDecimal("1.25")))));
 
         var response = login("anna").get(BASE + "/" + id);
         assertEquals(200, response.statusCode(), response.body());
         JsonNode body = json(response.body());
         assertEquals(Set.of("check", "profile", "releaseNumber", "createdAt", "state", "units", "summary", "counts"), fields(body));
+        assertEquals(3, body.path("summary").path("missingRatings").size());
+        assertEquals(Set.of("unit", "checkElementType", "qualityElementType"), fields(body.path("summary").path("missingRatings").get(0)));
+        assertEquals("WC 2", body.path("summary").path("missingRatings").get(0).path("unit").asText());
+        assertFalse(body.path("summary").toString().contains("Id"));
         assertEquals("Müller & Küche", body.path("profile").asText());
         assertEquals("WC 2", body.path("units").get(0).path("name").asText());
         assertEquals("Sanitär", body.path("units").get(0).path("category").asText());
         assertEquals("Mülleimer / Eimer", body.path("units").get(0).path("items").get(0).path("checkElementType").asText());
         assertEquals("1.25", body.path("units").get(0).path("items").get(0).path("defaultQuantity").asText());
-        assertEquals(List.of("bestückt", "geleert"), List.of(body.path("units").get(0).path("items").get(0)
+        assertEquals(List.of("bestückt", "entleert"), List.of(body.path("units").get(0).path("items").get(0)
                 .path("ratings").get(0).path("qualityElementType").asText(), body.path("units").get(0).path("items").get(0)
                 .path("ratings").get(1).path("qualityElementType").asText()));
         assertTrue(body.path("units").get(0).path("items").get(0).path("quantity").isNull());
         assertTrue(body.path("units").get(0).path("items").get(0).path("ratings").get(0).path("value").isNull());
         assertEquals(1, body.path("counts").path("units").asInt());
         assertEquals(1, body.path("counts").path("items").asInt());
-        assertEquals(2, body.path("counts").path("ratings").asInt());
+        assertEquals(3, body.path("counts").path("ratings").asInt());
         assertFalse(body.toString().contains("databaseId") || body.toString().contains("profileId"));
 
         var foreignCheck = login("ben").get(BASE + "/" + id);
@@ -175,6 +180,33 @@ class CheckHttpSliceTest {
         JsonNode manager = json(login("manager").get(BASE + "/" + id).body());
         assertEquals("anna", manager.path("createdBy").asText());
         assertProblem(login("security_admin").get(BASE + "/" + id), 403, "FORBIDDEN");
+
+        SliceHttpClient owner = login("anna");
+        var completed = owner.post(BASE + "/" + id + "/completion", null);
+        assertEquals(200, completed.statusCode(), completed.body());
+        JsonNode completedBody = json(completed.body());
+        assertEquals("COMPLETED", completedBody.path("state").asText());
+        assertTrue(completedBody.path("completedAt").isTextual());
+        assertEquals(3, completedBody.path("summary").path("missingRatings").size());
+        assertFalse(completed.body().contains("databaseId") || completed.body().contains("profileId"));
+        assertProblem(owner.post(BASE + "/" + id + "/completion", null), 409, "CHECK_COMPLETED");
+    }
+
+    @Test
+    void completionRouteRequiresOwnerInspectorAndMembership() {
+        UUID id = UUID.randomUUID();
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        assertEquals(201, login("anna").put(BASE + "/" + id, request("Müller & Küche")).statusCode());
+        String completion = BASE + "/" + id + "/completion";
+
+        assertProblem(login("security_admin").post(completion, null), 403, "FORBIDDEN");
+        assertProblem(login("ben").post(completion, null), 404, "CHECK_NOT_FOUND");
+        assertEquals("OPEN", json(login("anna").get(BASE + "/" + id).body()).path("state").asText());
+
+        List<String> callsBeforeForeignMembership = app.checkRepository().calls();
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.INSPECTOR));
+        assertProblem(login("anna").post(completion, null), 404, "CLIENT_NOT_FOUND");
+        assertEquals(callsBeforeForeignMembership, app.checkRepository().calls());
     }
 
     @Test

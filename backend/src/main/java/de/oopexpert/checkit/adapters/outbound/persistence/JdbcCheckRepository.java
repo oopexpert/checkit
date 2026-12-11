@@ -3,6 +3,7 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 import de.oopexpert.checkit.CheckRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.Check;
+import de.oopexpert.checkit.domain.CheckCompletedException;
 import de.oopexpert.checkit.domain.CheckIdInUseException;
 import de.oopexpert.checkit.domain.CheckScope;
 import de.oopexpert.checkit.domain.CheckState;
@@ -38,7 +39,7 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
     @Override
     public List<Check> list(CheckScope scope) {
         String sql = "WITH caller(client_id,owner) AS (SELECT ?::bigint,?::varchar) "
-                + "SELECT cr.public_id,pr.name,pr.release_number,cr.created_at,cr.created_by,cr.state "
+                + "SELECT cr.public_id,pr.name,pr.release_number,cr.created_at,cr.created_by,cr.state,cr.completed_at "
                 + "FROM check_record cr JOIN profile_release pr ON pr.id=cr.profile_release_id CROSS JOIN caller "
                 + "WHERE cr.client_id=caller.client_id" + OWNER_FILTER + " ORDER BY cr.created_at DESC,cr.id DESC";
         try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
@@ -61,6 +62,41 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
         } catch (SQLException failure) {
             throw persistenceFailure(failure);
         }
+    }
+
+    @Override
+    public Check complete(CheckScope scope, UUID checkId) {
+        try {
+            return Transactions.run(dataSource, connection -> complete(connection, scope, checkId));
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    private static Check complete(Connection connection, CheckScope scope, UUID checkId) throws SQLException {
+        String lock = "SELECT id,state FROM check_record WHERE client_id=? AND public_id=? "
+                + "AND (?::varchar IS NULL OR created_by=?) FOR UPDATE";
+        String state;
+        try (var statement = connection.prepareStatement(lock)) {
+            statement.setLong(1, scope.clientId());
+            statement.setObject(2, checkId);
+            statement.setString(3, scope.owner());
+            statement.setString(4, scope.owner());
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) throw new NotFoundException("CHECK_NOT_FOUND");
+                state = rows.getString("state");
+            }
+        }
+        if (!"OPEN".equals(state)) throw new CheckCompletedException();
+        try (var statement = connection.prepareStatement("UPDATE check_record SET state='COMPLETED',completed_at=now() "
+                + "WHERE client_id=? AND public_id=? AND (?::varchar IS NULL OR created_by=?)")) {
+            statement.setLong(1, scope.clientId());
+            statement.setObject(2, checkId);
+            statement.setString(3, scope.owner());
+            statement.setString(4, scope.owner());
+            if (statement.executeUpdate() != 1) throw new NotFoundException("CHECK_NOT_FOUND");
+        }
+        return find(connection, scope, checkId).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
     }
 
     private static CheckPutResult create(Connection connection, CheckScope scope, UUID checkId, long profileId, String createdBy) throws SQLException {
@@ -132,7 +168,7 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
 
     private static Optional<Check> find(Connection connection, CheckScope scope, UUID checkId) throws SQLException {
         String sql = "WITH caller(client_id,owner) AS (SELECT ?::bigint,?::varchar) "
-                + "SELECT cr.public_id,pr.name,pr.release_number,cr.created_at,cr.created_by,cr.state "
+                + "SELECT cr.public_id,pr.name,pr.release_number,cr.created_at,cr.created_by,cr.state,cr.completed_at "
                 + "FROM check_record cr JOIN profile_release pr ON pr.id=cr.profile_release_id CROSS JOIN caller "
                 + "WHERE cr.client_id=caller.client_id AND cr.public_id=?" + OWNER_FILTER;
         try (var statement = connection.prepareStatement(sql)) {
@@ -146,7 +182,9 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
     private static Check map(java.sql.ResultSet row) throws SQLException {
         OffsetDateTime created = row.getObject("created_at", OffsetDateTime.class);
         return new Check(row.getObject("public_id", UUID.class), row.getString("name"), row.getInt("release_number"),
-                created.toInstant(), row.getString("created_by"), CheckState.valueOf(row.getString("state")));
+                created.toInstant(), row.getString("created_by"), CheckState.valueOf(row.getString("state")),
+                row.getObject("completed_at", OffsetDateTime.class) == null ? null
+                        : row.getObject("completed_at", OffsetDateTime.class).toInstant());
     }
 
     private static RuntimeException persistenceFailure(SQLException failure) {

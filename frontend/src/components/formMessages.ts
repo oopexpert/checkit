@@ -58,6 +58,7 @@ const apiMessageKeys: Record<string, string> = {
   UNIT_UNDER_TEST_NOT_FOUND: 'unitsUnderTest.notFound',
   PROFILE_NOT_FOUND: 'profiles.notFound',
   CHECK_ELEMENT_NOT_FOUND: 'unitsUnderTest.checkElements.notFound',
+  CHECK_COMPLETED: 'checks.summary.errors.CHECK_COMPLETED',
   VERSION_CONFLICT: 'clients.versionConflict',
   RIGHTS_SETUP_UNAVAILABLE: 'clients.errors.rightsSetupUnavailable',
   ASSIGNMENT_INCOMPLETE: 'assignment.errors.incomplete',

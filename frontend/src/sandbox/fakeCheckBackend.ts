@@ -9,6 +9,7 @@ export class FakeCheckBackend {
   private failure?: number;
   private checkFailure?: { status: number; code: string };
   private entryFailure?: { status: number; code: string };
+  private completeBeforeNextEntry = false;
   private checks: CheckRecord[] = [];
   private structures = new Map<string, CheckStructure>();
   readonly createCalls: Array<{ client: string; id: string; profile: string }> = [];
@@ -16,6 +17,7 @@ export class FakeCheckBackend {
   readonly ratingCalls: Array<{ client: string; check: string; unit: string; item: string; quality: string; value: number | null }> = [];
   readonly ratingsCalls: Array<{ client: string; check: string; unit: string; item: string; values: Record<string, number> }> = [];
   readonly reasonCalls: Array<{ client: string; check: string; unit: string; item: string; reason: string | null }> = [];
+  readonly completionCalls: Array<{ client: string; check: string }> = [];
 
   replace(profiles: CheckableProfile[]): void { this.profiles = profiles.map((profile) => ({ ...profile })); }
   failWith(status: number): void { this.failure = status; }
@@ -23,6 +25,7 @@ export class FakeCheckBackend {
   replaceStructure(check: string, structure: CheckStructure): void { this.structures.set(check, structuredClone(structure)); }
   failCheckWith(status: number, code: string): void { this.checkFailure = { status, code }; }
   failEntryWith(status: number, code: string): void { this.entryFailure = { status, code }; }
+  completeBeforeNextEntryWrite(): void { this.completeBeforeNextEntry = true; }
 
   async listCheckable(_client: string): Promise<{ profiles: CheckableProfile[] }> {
     if (this.delayMs > 0) await new Promise((resolve) => window.setTimeout(resolve, this.delayMs));
@@ -42,6 +45,19 @@ export class FakeCheckBackend {
     const structure = this.structures.get(check);
     if (!structure) throw new ApiError(404, 'CHECK_NOT_FOUND');
     return structuredClone(structure);
+  }
+
+  async complete(client: string, check: string): Promise<CheckStructure> {
+    this.completionCalls.push({ client, check });
+    if (this.delayMs > 0) await new Promise((resolve) => window.setTimeout(resolve, this.delayMs));
+    if (this.checkFailure) throw new ApiError(this.checkFailure.status, this.checkFailure.code);
+    const structure = this.structures.get(check);
+    if (!structure) throw new ApiError(404, 'CHECK_NOT_FOUND');
+    if (structure.state === 'COMPLETED') throw new ApiError(409, 'CHECK_COMPLETED');
+    const completed = { ...structure, state: 'COMPLETED' as const, completedAt: new Date().toISOString() };
+    this.structures.set(check, completed);
+    this.checks = this.checks.map((record) => record.check === check ? { ...record, state: 'COMPLETED', completedAt: completed.completedAt } : record);
+    return structuredClone(completed);
   }
 
   async createCheck(client: string, id: string, profile: string): Promise<CheckRecord> {
@@ -87,8 +103,14 @@ export class FakeCheckBackend {
   }
 
   private updateItem(check: string, unit: string, itemName: string, update: (item: CheckStructure['units'][number]['items'][number]) => void): { item: CheckItemUpdate } {
-    if (this.entryFailure) throw new ApiError(this.entryFailure.status, this.entryFailure.code);
+    if (this.completeBeforeNextEntry) {
+      this.completeBeforeNextEntry = false;
+      const current = this.structures.get(check);
+      if (current) this.structures.set(check, { ...current, state: 'COMPLETED', completedAt: new Date().toISOString() });
+    }
     const structure = this.structures.get(check);
+    if (structure?.state === 'COMPLETED') throw new ApiError(409, 'CHECK_COMPLETED');
+    if (this.entryFailure) throw new ApiError(this.entryFailure.status, this.entryFailure.code);
     const item = structure?.units.find((entry) => entry.name === unit)?.items.find((entry) => entry.checkElementType === itemName);
     if (!structure || !item) throw new ApiError(404, 'CHECK_ITEM_NOT_FOUND');
     update(item);

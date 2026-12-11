@@ -114,6 +114,12 @@ class CheckEntryServiceTest {
                 view.units().get(0).items().stream().map(CheckEntryService.ItemView::checkElementType).toList());
         assertEquals(List.of("Geruch 2", "Geruch 10", "sauber", "Ähre"),
                 view.units().get(0).items().get(2).ratings().stream().map(CheckEntryService.RatingView::qualityElementType).toList());
+        assertEquals(14, view.summary().missing());
+        assertEquals(view.summary().missing(), view.summary().missingRatings().size());
+        assertEquals(new CheckEntryService.MissingRating("WC 2", "bODen 2", "sauber"),
+                view.summary().missingRatings().getFirst());
+        assertEquals(new CheckEntryService.MissingRating("WC 10", "Ähre", "sauber"),
+                view.summary().missingRatings().getLast());
         assertEquals(List.of("anna"), sourceCalls);
     }
 

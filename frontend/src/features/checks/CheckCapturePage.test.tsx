@@ -7,10 +7,11 @@ import type { CheckStructure } from '../../api/checks';
 import { runAxe } from '../../test/axe';
 import { renderWithI18n } from '../../test/render';
 import { CheckCapture, type CheckCaptureDeps } from './CheckCapturePage';
+import { CheckOverview } from './CheckOverviewPlaceholder';
 
 const sheet: CheckStructure = {
   check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
-  summary: { total: 3, rated: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0 }, counts: { units: 2, items: 2, ratings: 3 },
+  summary: { total: 3, rated: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 3 },
   units: [
     { name: 'WC 1', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 3, quantity: null, reason: null,
       ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] },
@@ -189,13 +190,6 @@ describe('CheckCapture', () => {
   });
 
   it('zeigt abgeschlossene Daten lesbar, Fehlerpfad behält Wert, Navigation linear', async () => {
-    const complete = renderCapture({ load: vi.fn(async () => ({ ...sheet, state: 'COMPLETED' as const })) });
-    const quantity = await screen.findByLabelText('Menge (Stück)');
-    expect(quantity).toHaveAttribute('readonly');
-    expect(screen.getByText('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.')).toBeInTheDocument();
-    expect(await runAxe(complete.container)).toEqual([]);
-    complete.unmount();
-
     const failing = renderCapture({ saveQuantity: vi.fn(async () => { throw new ApiError(503, 'SERVICE_UNAVAILABLE'); }) });
     const input = await screen.findByLabelText('Menge (Stück)');
     await userEvent.clear(input); await userEvent.type(input, '4'); fireEvent.blur(input);
@@ -210,5 +204,56 @@ describe('CheckCapture', () => {
     await waitFor(() => expect(navigating.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
     expect(navigating.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer');
     navigating.unmount();
+  });
+
+  it('macht nach CHECK_COMPLETED lesend, erhält Eingaben, fokussiert die Überschrift und sendet nichts mehr', async () => {
+    const saveQuantity = vi.fn(async () => { throw new ApiError(409, 'CHECK_COMPLETED'); });
+    const saveRating = vi.fn(async () => { throw new ApiError(409, 'CHECK_COMPLETED'); });
+    const view = renderCapture({ saveQuantity, saveRating });
+    const quantity = await screen.findByRole('textbox', { name: 'Menge (Stück)' });
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '4');
+    fireEvent.blur(quantity);
+
+    expect(await screen.findByText('Diese Prüfung wurde abgeschlossen. Ihre letzten Eingaben wurden nicht übernommen.')).toHaveAttribute('role', 'status');
+    const heading = screen.getByRole('heading', { level: 1, name: 'WC 1: Mülleimer' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(quantity).toHaveAttribute('readonly');
+    expect(quantity).toHaveValue('4');
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 4' })).toHaveAttribute('readonly');
+    expect(screen.queryByRole('checkbox', { name: 'Nicht bewertet' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zur Ansicht der Prüfung' })).toHaveAttribute('href', '/my-clients/Demo/checks/private-check');
+    expect(screen.queryByRole('button', { name: 'Weiter' })).not.toBeInTheDocument();
+
+    fireEvent.blur(quantity);
+    await userEvent.click(screen.getByRole('link', { name: 'Zur Ansicht der Prüfung' }));
+    expect(saveQuantity).toHaveBeenCalledTimes(1);
+    expect(saveRating).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('leitet den Direktaufruf einer abgeschlossenen Prüfung zur Übersicht und fokussiert deren h1', async () => {
+    const load = vi.fn(async () => ({ ...sheet, state: 'COMPLETED' as const }));
+    const deps: CheckCaptureDeps = { client: 'Demo', canonicalClient: 'Demo', check: 'private-check', unit: 'WC 1', item: 'Mülleimer', membership: 'member', load };
+    const overviewDeps = { client: 'Demo', canonicalClient: 'Demo', check: 'private-check', membership: 'member' as const, load };
+    const router = createMemoryRouter([
+      { path: '/my-clients/Demo/checks/private-check/units/:unit/items/:item', element: <CheckCapture deps={deps} /> },
+      { path: '/my-clients/Demo/checks/private-check', element: <CheckOverview deps={overviewDeps} /> },
+    ], { initialEntries: ['/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer'] });
+    const view = renderWithI18n(<RouterProvider router={router} />);
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Standard – Version 1' });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check'));
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(load).toHaveBeenCalledTimes(2);
+    view.unmount(); router.dispose();
+  });
+
+  it('führt die Weiter-Aktion am letzten Bildschirm zur Zusammenfassung', async () => {
+    const view = renderCapture({ unit: 'WC 2', item: 'Mülleimer', load: vi.fn(async () => structuredClone(sheet)) });
+    await screen.findByRole('textbox', { name: 'sauber, erfüllt, von 2' });
+    const link = screen.getByRole('link', { name: 'Weiter zur Zusammenfassung' });
+    expect(link).toHaveAttribute('href', '/my-clients/Demo/checks/private-check/summary');
+    await userEvent.click(link);
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check/summary'));
   });
 });

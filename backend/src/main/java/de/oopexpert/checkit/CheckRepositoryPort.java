@@ -23,4 +23,7 @@ public class CheckRepositoryPort {
     /** Finds a visible check; a missing or foreign-owner check is reported as CHECK_NOT_FOUND. */
     public Optional<Check> find(CheckScope scope, UUID checkId) { throw new UnsupportedOperationException(); }
 
+    /** Completes an open visible check; a repeated completion is rejected with CHECK_COMPLETED. */
+    public Check complete(CheckScope scope, UUID checkId) { throw new UnsupportedOperationException(); }
+
 }

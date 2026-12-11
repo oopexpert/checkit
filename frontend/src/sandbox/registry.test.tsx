@@ -32,11 +32,12 @@ describe('Sandbox registry', () => {
               : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
             : entry.id !== 'quality-element-type-rename' && scenario.id === 'forbidden'
           ? 'Keine Berechtigung'
-               : entry.id === 'check-capture' ? (['server-error', 'pending'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : 'WC 2: Mülleimer')
+                : entry.id === 'check-capture' ? (['server-error', 'pending', 'direct-completed'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : scenario.id === 'completed' ? 'Standard – Version 3' : 'WC 2: Mülleimer')
                : entry.id === 'check-overview' && ['check-not-found', 'server-error', 'slow'].includes(scenario.id) ? 'Prüfung'
               : entry.id === 'check-overview' && scenario.id === 'client-not-found' ? 'Dieser Mandant existiert nicht mehr.'
-              : entry.id === 'check-overview' && scenario.id === 'forbidden' ? 'Keine Berechtigung'
-              : entry.id === 'check-overview' ? 'Standard – Version 3'
+               : entry.id === 'check-overview' && scenario.id === 'forbidden' ? 'Keine Berechtigung'
+               : entry.id === 'check-overview' ? 'Standard – Version 3'
+               : entry.id === 'check-summary' ? 'Prüfung abschließen'
             : entry.id !== 'quality-element-type-rename' && scenario.id === 'not-found'
             ? 'Dieser Mandant existiert nicht mehr.'
             : entry.id === 'unit-under-test-detail' && scenario.id === 'unit-not-found'
@@ -92,17 +93,29 @@ describe('Sandbox registry', () => {
 
   it('covers capture screen states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-capture')!;
-    for (const id of ['empty', 'standard', 'partial', 'reason-set', 'reasoned', 'above-quantity', 'below-values', 'completed', 'server-error', 'save-error', 'pending']) {
+    for (const id of ['empty', 'standard', 'partial', 'reason-set', 'reasoned', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending']) {
       const current = entry.scenarios.find((scenario) => scenario.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
         clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
       const control = { backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
         clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
-      const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/units/WC%202/items/M%C3%BClleimer'] });
-      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
-      await view.findByRole('heading', { name: id === 'server-error' || id === 'pending' ? 'Prüfmerkmal erfassen' : 'WC 2: Mülleimer' });
-       if (id !== 'pending') await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
+       const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/units/WC%202/items/M%C3%BClleimer'] });
+       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+       await view.findByRole('heading', { name: ['server-error', 'pending', 'direct-completed'].includes(id) ? 'Prüfmerkmal erfassen' : ['completed', 'direct-completed'].includes(id) ? 'Standard – Version 3' : 'WC 2: Mülleimer' });
+       if (['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/demo-check'));
+       if (id !== 'pending' && !['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
+       if (id === 'completed-during-entry') {
+         const quantity = view.getByRole('textbox', { name: 'Menge (Stück)' });
+         await userEvent.clear(quantity); await userEvent.type(quantity, '4'); await userEvent.tab();
+         await view.findByText('Diese Prüfung wurde abgeschlossen. Ihre letzten Eingaben wurden nicht übernommen.');
+         await waitFor(() => expect(view.container.querySelector('h1')).toHaveFocus());
+         expect(quantity).toHaveAttribute('readonly');
+         expect(quantity).toHaveValue('4');
+         expect(view.getByRole('link', { name: 'Zur Ansicht der Prüfung' })).toBeInTheDocument();
+         expect(checkBackend.quantityCalls).toHaveLength(1);
+       }
+       if (['completed', 'direct-completed'].includes(id)) await view.findByText('Abgeschlossen');
        if (id === 'reasoned') expect(view.container).toHaveTextContent('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.');
       expect(await runAxe(view.container), `check-capture/${id}`).toEqual([]);
       view.unmount(); router.dispose();
@@ -124,7 +137,7 @@ describe('Sandbox registry', () => {
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
       await view.findByRole('heading', { level: 1, name: id === 'check-not-found' || id === 'server-error' || id === 'slow' ? 'Prüfung' : 'Standard – Version 3' });
       if (['structure', 'partial', 'done', 'many', 'manager'].includes(id)) await view.findByRole('heading', { level: 2, name: id === 'many' ? 'Prüfobjekt 1' : 'WC 2' });
-      if (id === 'done') await view.findByText('Alles bewertet');
+      if (id === 'done') await view.findByText('Es fehlen keine Bewertungen.');
       if (id === 'long') await view.findByRole('heading', { level: 2, name: /Prüfobjekt/ });
       if (id === 'manager') expect(await view.findByText('anna')).toBeInTheDocument();
       if (id === 'empty') await view.findByText('Diese Prüfung enthält keine bewertbaren Prüfobjekte.');
@@ -134,6 +147,23 @@ describe('Sandbox registry', () => {
       view.unmount(); router.dispose();
     }
   }, 20000);
+
+  it('covers summary without gaps, with gaps and completed view with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'check-summary')!;
+    for (const id of ['no-missing', 'with-missing']) {
+      const current = entry.scenarios.find((scenario) => scenario.id === id)!;
+      const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
+      current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const control = { backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/summary'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { name: 'Prüfung abschließen' });
+      expect(await runAxe(view.container), `check-summary/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  });
 
   it('covers Prüfungsliste and Beginnen interaction scenarios with axe', async () => {
     const user = userEvent.setup();

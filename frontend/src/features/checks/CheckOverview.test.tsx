@@ -16,7 +16,11 @@ const structure: CheckStructure = {
     { name: 'Flur EG', category: 'Flur', items: [{ checkElementType: 'Boden', unit: 'm²', defaultQuantity: null, quantity: null, reason: null,
       ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'MISSING' }] }] },
   ],
-  summary: { total: 3, rated: 0, missing: 3, reasonedItems: 0, zeroQuantityItems: 0 }, counts: { units: 2, items: 2, ratings: 3 },
+  summary: { total: 3, rated: 0, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [
+    { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' },
+    { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'geleert' },
+    { unit: 'Flur EG', checkElementType: 'Boden', qualityElementType: 'sichtbar sauber' },
+  ] }, counts: { units: 2, items: 2, ratings: 3 },
 };
 
 function renderOverview(load: CheckOverviewDeps['load'], role: CheckOverviewDeps['role'] = 'INSPECTOR') {
@@ -113,7 +117,7 @@ describe('CheckOverview', () => {
         ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'MISSING' }] }],
     }));
     const view = renderOverview(async () => ({ ...structure, units, counts: { units: 200, items: 200, ratings: 200 },
-      summary: { total: 200, rated: 0, missing: 200, reasonedItems: 0, zeroQuantityItems: 0 } }));
+      summary: { total: 200, rated: 0, missing: 200, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
     expect(await screen.findByText(/200 Prüfobjekte/)).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(200);
     expect(screen.getAllByText(/sichtbar sauber: fehlend/u)).toHaveLength(200);
@@ -124,20 +128,54 @@ describe('CheckOverview', () => {
   });
 
   it('zeigt 0 von 0, beendet Fortsetzen bei vollständig erledigten Daten und zählt begründete/Menge-0 Zustände', async () => {
-    const empty = renderOverview(async () => ({ ...structure, units: [], counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0 } }));
+    const empty = renderOverview(async () => ({ ...structure, units: [], counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
     expect(await screen.findByText('0 von 0 bewertet')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
     expect(screen.getByText('Alles bewertet')).toBeInTheDocument();
     empty.unmount();
 
-    const completedData: CheckStructure = { ...structure, summary: { total: 3, rated: 3, missing: 0, reasonedItems: 1, zeroQuantityItems: 1 }, units: [
+    const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z', summary: { total: 3, rated: 3, missing: 0, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, units: [
       { ...structure.units[0], items: [{ ...structure.units[0].items[0], quantity: 0, reason: null, ratings: [
         { qualityElementType: 'bestückt', value: null, state: 'QUANTITY_ZERO' }, { qualityElementType: 'geleert', value: null, state: 'QUANTITY_ZERO' },
       ] }] },
       { ...structure.units[1], items: [{ ...structure.units[1].items[0], ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'REASONED' }] }] },
     ] };
     renderOverview(async () => completedData);
-    expect(await screen.findByText('3 von 3 bewertet')).toBeInTheDocument();
+    expect(await screen.findByText('Abgeschlossen am 10.12.2026, 13:00')).toBeInTheDocument();
+    expect(screen.getByText('Es fehlen keine Bewertungen.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
+  });
+
+  it('abgeschlossen: lesbar, aufklappbar, ohne Felder und Sprungaktionen', async () => {
+    const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T13:32:00Z',
+      summary: { ...structure.summary, rated: 1, missing: 2, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: structure.summary.missingRatings.slice(0, 2) }, units: [
+      { ...structure.units[0], items: [
+        { ...structure.units[0].items[0], quantity: 3, reason: 'Tür verschlossen', ratings: [
+          { qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'REASONED' },
+        ] },
+        { ...structure.units[0].items[0], checkElementType: 'Fenster', quantity: 0, reason: null, ratings: [
+          { qualityElementType: 'sauber', value: null, state: 'QUANTITY_ZERO' },
+        ] },
+      ] },
+      ] };
+    const view = renderOverview(async () => completedData);
+    await screen.findByRole('heading', { name: 'Standard – Version 3' });
+    expect(await screen.findByText('Abgeschlossen am 10.12.2026, 14:32')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Mülleimer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    const disclosure = screen.getByRole('button', { name: 'Mülleimer' });
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(disclosure);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('bestückt: 2 von 3 erfüllt')).toBeInTheDocument();
+    expect(screen.getByText('geleert: Nicht bewertet: Tür verschlossen')).toBeInTheDocument();
+    const zeroDisclosure = screen.getByRole('button', { name: 'Fenster' });
+    await userEvent.click(zeroDisclosure);
+    expect(screen.getByText('Menge 0')).toBeInTheDocument();
+    expect(screen.getByText('1 Prüfmerkmal begründet nicht bewertet')).toBeInTheDocument();
+    expect(screen.getByText('1 Prüfmerkmal mit Menge 0')).toBeInTheDocument();
+    expect(await runAxe(view.container)).toEqual([]);
   });
 });

@@ -8,6 +8,8 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { ApiClient } from './lib/api.mjs'
+import { accounts, CHECK_IDS } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 function argument(name) {
@@ -112,6 +114,7 @@ const qualityElementTypeRenameRequests = []
 const qualityElementCreateRequests = []
 const qualityElementDeleteRequests = []
 const checkCreateRequests = []
+const checkCompletionRequests = []
 const checkEntryWriteRequests = []
 let userName
 let loggedIn = false
@@ -282,6 +285,10 @@ async function connectToPage() {
         && /^\/api\/clients\/[^/]+\/checks\/[0-9a-f-]+$/i.test(new URL(data.params.request.url).pathname)) {
         checkCreateRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
       }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
+        && /\/checks\/[0-9a-f-]+\/completion$/i.test(new URL(data.params.request.url).pathname)) {
+        checkCompletionRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
+      }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
         && /\/checks\/[0-9a-f-]+\/units\/[^/]+\/items\/[^/]+\/(quantity|ratings(?:\/[^/]+)?|reason)$/.test(new URL(data.params.request.url).pathname)) {
         checkEntryWriteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
@@ -304,6 +311,8 @@ async function connectToPage() {
         if (profileRelease && response) profileRelease.status = response.status
         const checkCreate = checkCreateRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (checkCreate && response) checkCreate.status = response.status
+        const checkCompletion = checkCompletionRequests.findLast((request) => request.requestId === data.params?.requestId)
+        if (checkCompletion && response) checkCompletion.status = response.status
         const checkEntryWrite = checkEntryWriteRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (checkEntryWrite && response) checkEntryWrite.status = response.status
         if (response && (response.status >= 400 || response.url.includes('/api/'))) {
@@ -552,6 +561,8 @@ async function pressKey(key, code, windowsVirtualKeyCode) {
 }
 async function step(name, action) {
   if (onlyPrefix && !name.startsWith(onlyPrefix)) return
+  // Abschnitte gegen die feste Datenbasis (ab US-4.17) laufen nur als Teillauf mit --only; der Volllauf hat diese Daten nicht.
+  if (!onlyPrefix && name.startsWith('US-4.17 ')) return
   const start = Date.now()
   try {
     const detail = await action()
@@ -5168,6 +5179,142 @@ try {
     await send('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:false}); try { await waitExpression(`innerWidth===320&&document.querySelectorAll('.check-overview__unit').length===2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`,'US-4.11 Übersicht bei 320 px'); await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),'Prüfungsübersicht hat bei 320 px Seitenscroll') } finally { await restoreWindowViewport() }
     await ensureAdministrator('US-4.11 Mandant bereinigen'); await removeCheckStoryUsers(us411Data,'US-4.11'); return 'WC 2 vor WC 10; Zählzeile und 0 von 2 bewertet; 320 px ohne Seitenscroll; Daten entfernt'
   })
+  // US-4.17 benutzt ausschliesslich die feste Datenbasis basis (scripts/smoke/dataset.mjs), nicht Klinik Nord.
+  // Voraussetzung: Datenbasis basis frisch eingespielt; Aufruf: --only "US-4.17" --login ben.
+  // Pruefungen: luecken (320-px-Schritt liest sie vor dem Abschliessen, dann schliesst "Luecken abschliessen" sie ab),
+  // komplett (nur lesen), leer (anna schliesst ab), abgeschlossen (nur lesen), doppelklick (schliesst ab),
+  // parallel (hintergruendig anna-Abschluss). Folgezustand: luecken, leer, doppelklick und parallel abgeschlossen;
+  // danach Datenbasis mit db-up.ps1 -Fresh -Name basis neu einspielen und Backend neu starten.
+  // Ohne --only werden die Schritte in step() uebersprungen; der Volllauf hat diese Datenbasis nicht.
+  if (!onlyPrefix) console.log('HINWEIS US-4.17 uebersprungen: benoetigt Datenbasis basis und --only "US-4.17".')
+  const checkBase = `/my-clients/Abschluss/checks`
+  const checkUrl = (key, suffix = '/summary') => `${checkBase}/${CHECK_IDS[key]}${suffix}`
+  const completionPath = (key) => `/api/clients/Abschluss/checks/${CHECK_IDS[key]}/completion`
+  const inspectLogin = async (account, label) => {
+    await logout(`${label}: abmelden`)
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, `${label}: Login`)
+    loggedIn = false
+    await fill('#username', accounts[account].username)
+    await fill('#password', accounts[account].password)
+    await click(`document.querySelector('button[type=submit]')`, `${label}: anmelden`)
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(accounts[account].username)})`, `${label}: angemeldet`)
+    loggedIn = true
+  }
+
+  await step('US-4.17 Lücken: Zusammenfassung und Link zur Erfassung', async () => {
+    await navigateDirect(`${baseUrl}${checkUrl('luecken')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('luecken'))}&&!!document.querySelector('.check-summary__units a')`, 'Konkreter Link der vollständigen Lückenliste')
+    const text = await evaluate(`document.querySelector('.check-summary__content')?.innerText ?? ''`)
+    await require(text.includes('3 Bewertungen fehlen.') && text.includes('1 Prüfmerkmal wurde begründet nicht bewertet.') && text.includes('1 Prüfmerkmal mit Menge 0.'), `Lückenzusammenfassung unvollständig: ${text}`)
+    const links = await evaluate(`([...document.querySelectorAll('.check-summary__units a')]).map((link)=>({text:link.textContent.trim(),href:link.getAttribute('href')}))`)
+    await require(links.length===3&&links.some((link)=>link.text==='WC 2: Sauberkeit, Vollständig')&&links.some((link)=>link.text==='WC 10: Tür, Geruch')&&links.every((link)=>link.href?.includes('/units/')), `Erwartet alle drei verständlichen fehlenden Bewertungen als Links: ${JSON.stringify(links)}`)
+    await require(await evaluate(`!![...document.querySelectorAll('a')].find((link)=>link.textContent.trim()==='Fehlende ausfüllen')&&!![...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Mit 3 fehlenden Bewertungen abschließen')`), 'Primär- oder Sekundäraktion fehlt')
+    await clickFirstLine(`document.querySelector('.check-summary__units a')`, 'Linkzeile zur fehlenden Bewertung')
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('luecken','/units/WC%202/items/Sauberkeit'))}&&!!document.querySelector('#capture-quantity')`, 'Konkretes Erfassungsfeld nach Linknavigation')
+    return `3 fehlende Bewertungen verlinkt; Begründung und Menge 0 genannt; ${await pageState()}`
+  })
+
+  await step('US-4.17 320 px: vollständige Zusammenfassung ohne Seitenscroll', async () => {
+    await navigateDirect(`${baseUrl}${checkUrl('luecken')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('luecken'))}&&document.querySelectorAll('.check-summary__units a').length===3`, 'Lückenzusammenfassung vor 320 px')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&document.querySelectorAll('.check-summary__units a').length===3&&document.querySelector('.check-summary__fill')&&document.querySelector('.check-summary__content button')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Liste und beide Aktionen bei 320 px ohne Seitenscroll')
+      await require(await evaluate(`document.querySelector('.check-summary__units')?.innerText.includes('WC 10: Tür, Geruch')&&document.querySelector('.check-summary__content')?.innerText.includes('1 Prüfmerkmal wurde begründet nicht bewertet.')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Zusammenfassung unvollständig oder horizontaler Seitenscroll bei 320 px')
+    } finally { await restoreWindowViewport() }
+    return '3 Links, Hinweise und Aktionen bei 320 px vorhanden; kein horizontaler Seitenscroll'
+  })
+
+  await step('US-4.17 Lücken abschließen: Hinweis und h1-Fokus', async () => {
+    await navigateDirect(`${baseUrl}${checkUrl('luecken')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('luecken'))}&&!![...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Mit 3 fehlenden Bewertungen abschließen')`, 'Abschlussaktion mit drei Lücken')
+    const before = checkCompletionRequests.length
+    await clickText('button', 'Mit 3 fehlenden Bewertungen abschließen')
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('luecken',''))}&&document.querySelector('.check-overview__completed-at')?.textContent.includes('Abgeschlossen am')`, 'Abgeschlossene Ansicht mit Zeitpunkt')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Abschluss auf h1')
+    await require(checkCompletionRequests.length===before+1&&checkCompletionRequests.at(-1)?.path===completionPath('luecken')&&checkCompletionRequests.at(-1)?.status===200, `Erwartet genau einen erfolgreichen POST ${completionPath('luecken')}, erhalten ${JSON.stringify(checkCompletionRequests.slice(before))}`)
+    await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unerwartete Erfolgsmeldung nach Zustandswechsel')
+    return `Ein POST /completion (200); Abgeschlossen am sichtbar, h1 fokussiert; ${await pageState()}`
+  })
+
+  await step('US-4.17 Abgeschlossen: nur lesbar und Erfassung leitet um', async () => {
+    await navigateDirect(`${baseUrl}${checkUrl('abgeschlossen','')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('abgeschlossen',''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Konkreter aufklappbarer Prüfmerkmal-Schalter')
+    await require(await evaluate(`!document.querySelector('#capture-quantity,#capture-rating-0,textarea.check-capture__reason')&&!document.querySelector('.check-overview__continue')&&!document.querySelector('.check-overview__progress')&&!document.body.innerText.includes('Fortsetzen')`), 'Abgeschlossene Ansicht enthält Erfassungsfelder oder Fortsetzen/Fortschritt')
+    const doorDisclosure = `[...document.querySelectorAll('.check-overview__disclosure')].find((button)=>button.textContent.trim()==='Tür')`
+    await click(doorDisclosure, 'Begründetes Prüfmerkmal Tür aufklappen')
+    await waitExpression(`(${doorDisclosure})?.getAttribute('aria-expanded')==='true'&&!!document.querySelector('.check-overview__ratings')`, 'Textzeilen des begründeten Prüfmerkmals')
+    const zeroQuantityDisclosure = `[...document.querySelectorAll('.check-overview__disclosure')].filter((button)=>button.textContent.trim()==='Sauberkeit').at(-1)`
+    await click(zeroQuantityDisclosure, 'Prüfmerkmal mit Menge 0 aufklappen')
+    await waitExpression(`(${zeroQuantityDisclosure})?.getAttribute('aria-expanded')==='true'&&[...document.querySelectorAll('.check-overview__ratings')].length>=2`, 'Textzeilen des Prüfmerkmals mit Menge 0')
+    const lines = await evaluate(`[...document.querySelectorAll('.check-overview__ratings')].map((list)=>list.innerText).join(' | ')`)
+    await require(lines.includes('Nicht bewertet: Tür verschlossen')&&lines.includes('Menge 0'), `Lesbare begründete/mengenlose Werte fehlen: ${lines}`)
+    await navigateDirect(`${baseUrl}${checkUrl('abgeschlossen','/units/WC%202/items/Sauberkeit')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('abgeschlossen',''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Erfassungsaufruf leitet zur konkreten Ansicht um')
+    await require(await evaluate(`!document.querySelector('#capture-quantity')`), 'Erfassungsfeld nach Redirect sichtbar')
+    await navigateDirect(`${baseUrl}${checkUrl('abgeschlossen')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('abgeschlossen',''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Zusammenfassungsaufruf leitet zur konkreten Ansicht um')
+    return 'Abgeschlossene Ansicht textbasiert und ohne Eingaben; Erfassungsdirektaufruf umgeleitet'
+  })
+
+  await step('US-4.17 Komplett: Zusammenfassung ohne Lücken', async () => {
+    await navigateDirect(`${baseUrl}${checkUrl('komplett')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('komplett'))}&&document.querySelector('.check-summary__missing')?.textContent.trim()==='Es fehlen keine Bewertungen.'`, 'Zusammenfassung ohne fehlende Bewertungen')
+    await require(await evaluate(`!![...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Prüfung abschließen')`), 'Primäraktion zum Abschließen fehlt')
+    return 'Es fehlen keine Bewertungen; Prüfung abschließen ist verfügbar, blieb unangetastet'
+  })
+
+  await step('US-4.17 Leer als Manager: zwölf Lücken und Abschluss', async () => {
+    await inspectLogin('anna', 'US-4.17 Managerin anna')
+    await navigateDirect(`${baseUrl}${checkUrl('leer')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('leer'))}&&!!document.querySelector('.check-summary__units a')`, 'Konkrete Lückenliste der leeren Prüfung')
+    const summary = await evaluate(`document.querySelector('.check-summary__content')?.innerText??''`)
+    const missingLinks = await evaluate(`document.querySelectorAll('.check-summary__units a').length`)
+    await require(summary.includes('12 Bewertungen fehlen.')&&missingLinks===12&&summary.includes('Sie können sie wieder öffnen.'), `Leere Prüfung/Managerhinweis unerwartet: links=${missingLinks}; ${summary}`)
+    await clickText('button', 'Mit 12 fehlenden Bewertungen abschließen')
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('leer',''))}&&!!document.querySelector('.check-overview__completed-at')`, 'Leere Prüfung abgeschlossen')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Managerabschluss auf h1')
+    return '12 Bewertungen vollständig verlinkt; Managerhinweis; Abschluss ohne Bewertungen erfolgreich'
+  })
+
+  await step('US-4.17 Doppelklick: genau ein Abschluss, Wiederaufruf lesend', async () => {
+    await inspectLogin('ben', 'US-4.17 Prüfer ben für Doppelklick')
+    await navigateDirect(`${baseUrl}${checkUrl('doppelklick')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('doppelklick'))}&&!![...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Prüfung abschließen')`, 'Zusammenfassung vor Doppelklick')
+    const before = checkCompletionRequests.length
+    await doubleClick(` [...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Prüfung abschließen')`, 'Prüfung abschließen doppelklicken')
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('doppelklick',''))}&&!!document.querySelector('.check-overview__completed-at')`, 'Doppelklick-Abschlussansicht')
+    await until(() => checkCompletionRequests.length >= before + 1, 'Abschlussanfrage im Netzwerkmitschnitt')
+    await pause(500)
+    const requests = checkCompletionRequests.slice(before).filter((request)=>request.path===completionPath('doppelklick'))
+    await require(requests.length===1&&requests[0]?.status===200, `Doppelklick muss genau einen POST mit 200 senden: ${JSON.stringify(requests)}`)
+    await navigateDirect(`${baseUrl}${checkUrl('doppelklick')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('doppelklick',''))}&&!!document.querySelector('.check-overview__completed-at')`, 'Veraltete Zusammenfassung leitet zur Ansicht um')
+    return 'Doppelklick genau ein POST /completion; Zusammenfassungsdirektaufruf leitet um'
+  })
+
+  await step('US-4.17 Parallel: Abschluss während Eingabe verwirft Speichern sichtbar', async () => {
+    await navigateDirect(`${baseUrl}${checkUrl('parallel','/units/WC%202/items/Sauberkeit')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('parallel','/units/WC%202/items/Sauberkeit'))}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Menge und Bewertung im parallelen Erfassungsbildschirm')
+    const entered = '1'
+    await fill('#capture-rating-0', entered)
+    const api = new ApiClient('http://127.0.0.1:38090', 'anna')
+    await api.login(accounts.anna.username, accounts.anna.password)
+    await api.post(`/api/clients/Abschluss/checks/${CHECK_IDS.parallel}/completion`, {}, [200])
+    await click(`document.querySelector('#capture-quantity')`, 'Feld verlassen und Schreibvorgang auslösen')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Diese Prüfung wurde abgeschlossen. Ihre letzten Eingaben wurden nicht übernommen.'&&document.querySelector('#capture-quantity')?.readOnly&&document.activeElement===document.querySelector('h1')`, 'CHECK_COMPLETED-Status, lesend und Fokus auf h1')
+    await require(await evaluate(`document.querySelector('#capture-rating-0')?.value===${JSON.stringify(entered)}&&document.querySelector('#capture-rating-0')?.readOnly`), 'Eingegebener Wert bleibt sichtbar und die Seite ist lesend')
+    return 'Hintergrundabschluss per anna-API mit ApiClient/CSRF; Ben bleibt lesend, Wert sichtbar und Konfliktstatus gemeldet'
+  })
+
+  await step('US-4.17 404: Prüfung nicht mehr vorhanden', async () => {
+    const unknownCheck = 'a4c10000-0000-4000-8000-000000000099'
+    const missingPath = `${checkBase}/${unknownCheck}/summary`
+    await navigateDirect(`${baseUrl}${missingPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(missingPath)}&&document.querySelector('[role=alert]')?.textContent.trim()==='Diese Prüfung existiert nicht mehr.'&&[...document.querySelectorAll('a')].some((link)=>link.textContent.trim()==='Zur Prüfungsliste')`, '404 Nicht-mehr-vorhanden-Seite mit Link zur Prüfungsliste')
+    return 'CHECK_NOT_FOUND zeigt „Diese Prüfung existiert nicht mehr.“ und Link zur Prüfungsliste'
+  })
+
   // US-4.12 bis US-4.16 stehen nach US-4.11 und vor „Aufräumen und Mandant löschen“.
   // Jeder Abschnitt erzeugt eigenen Mandanten, Manager, zwei Prüfer und Version 1 mit Zufallssuffix.
   // Jeder Abschnitt bereinigt seine Daten selbst und endet als Administrator auf /users.

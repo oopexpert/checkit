@@ -68,6 +68,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [ratingTexts, setRatingTexts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saveState, setSaveState] = useState<SaveState>('saved');
+  const [completedConflict, setCompletedConflict] = useState(false);
   const [retrySave, setRetrySave] = useState<(() => Promise<unknown>) | undefined>();
   const [quantityDirty, setQuantityDirty] = useState(false);
   const [reasonText, setReasonText] = useState('');
@@ -75,10 +76,11 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [reasonError, setReasonError] = useState('');
   const [actionError, setActionError] = useState('');
   const busy = useRef(false);
+  const completedConflictRef = useRef(false);
   const quantitySaved = useRef(false);
   const quantityRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
-  const actionRef = useRef<HTMLButtonElement>(null);
+  const actionRef = useRef<HTMLElement>(null);
   const { pending: actionPending, submit } = useSubmit(actionRef);
   const ratingRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const load = useRef(deps.load ?? fetchCheckStructure);
@@ -88,23 +90,31 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     if (membership !== 'member') return;
     let active = true;
     setDetail(undefined); setFailedLoad(false); setNotFound(false);
-    void load.current(clientName, check).then((result) => { if (active) setDetail(result); }).catch((error: unknown) => {
+    void load.current(clientName, check).then((result) => {
+      if (!active) return;
+      if (result.state === 'COMPLETED') {
+        navigate(`/my-clients/${encodeURIComponent(clientName)}/checks/${encodeURIComponent(check)}`, { replace: true });
+        return;
+      }
+      setDetail(result);
+    }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof ApiError && error.status === 404 && ['CHECK_NOT_FOUND', 'CHECK_ITEM_NOT_FOUND'].includes(error.code)) setNotFound(true);
       else if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setFailedLoad(true);
       else setFailedLoad(true);
     });
     return () => { active = false; };
-  }, [check, clientName, loadKey, membership]);
+  }, [check, clientName, loadKey, membership, navigate]);
 
   const items = useMemo(() => detail?.units.flatMap((entry) => entry.items.map((candidate) => ({ unit: entry, item: candidate }))) ?? [], [detail]);
   const position = items.findIndex(({ unit: entry, item: candidate }) => entry.name === routeUnit && candidate.checkElementType === routeItem);
   const current = position >= 0 ? items[position] : undefined;
   const previous = position > 0 ? items[position - 1] : undefined;
   const next = position >= 0 && position < items.length - 1 ? items[position + 1] : undefined;
-  const readOnly = detail?.state === 'COMPLETED';
+  const readOnly = detail?.state === 'COMPLETED' || completedConflict;
   const basePath = `/my-clients/${encodeURIComponent(clientName)}/checks`;
   const overviewPath = `${basePath}/${encodeURIComponent(check)}`;
+  const summaryPath = `${overviewPath}/summary`;
   const nextMissing = detail && current ? findNextMissingItem(detail, current.unit.name, current.item.checkElementType) : undefined;
 
   useEffect(() => {
@@ -121,7 +131,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   const itemPath = (target: { unit: string; item: string }) => `${basePath}/${encodeURIComponent(check)}/units/${encodeURIComponent(target.unit)}/items/${encodeURIComponent(target.item)}`;
   const save = async (action: () => Promise<unknown>, errorField = 'quantity'): Promise<boolean> => {
-    if (busy.current) return false;
+    if (busy.current || completedConflictRef.current) return false;
     busy.current = true; setSaveState('saving'); setRetrySave(undefined);
     try {
       const result = await action();
@@ -131,7 +141,15 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       return true;
     }
     catch (error) {
-      if (error instanceof ApiError && error.status === 422) {
+      if (error instanceof ApiError && error.status === 409 && error.code === 'CHECK_COMPLETED') {
+        completedConflictRef.current = true;
+        setCompletedConflict(true);
+        setSaveState('saved');
+        setRetrySave(undefined);
+        setErrors({});
+        setReasonError('');
+        setActionError('');
+      } else if (error instanceof ApiError && error.status === 422) {
         const code = error.fieldErrors[0]?.code ?? error.code;
         const field = errorField === 'reason' ? 'reason' : code === 'QUANTITY_BELOW_VALUES' || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
         const message = field === 'reason' ? code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired') : validationMessage(code, current?.item, quantityText, t);
@@ -148,7 +166,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   const quantityValue = parseValue(quantityText);
   const commitQuantity = async () => {
-    if (!current || readOnly || !quantityDirty) return true;
+    if (!current || readOnly || completedConflictRef.current || !quantityDirty) return true;
     if (isInputIssue(quantityValue)) {
       setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t) }));
       quantityRef.current?.focus(); return false;
@@ -160,7 +178,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   };
 
   const commitRating = async (quality: string) => {
-    if (!current || readOnly) return true;
+    if (!current || readOnly || completedConflictRef.current) return true;
     const parsed = parseValue(ratingTexts[quality] ?? '');
     if (isInputIssue(parsed)) {
       setErrors((previousErrors) => ({ ...previousErrors, [quality]: validationMessage(parsed, current.item, ratingTexts[quality] ?? '', t) }));
@@ -186,16 +204,17 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   };
 
   const goTo = async (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
+    if (completedConflictRef.current) return;
     if (!readOnly) {
       if (!await commitQuantity()) return;
       for (const rating of current?.item.ratings ?? []) if (!await commitRating(rating.qualityElementType)) return;
     }
     if (target) navigate(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
-    else navigate(overviewPath);
+    else navigate(summaryPath);
   };
 
   const saveReason = async (reason: string | null) => {
-    if (!current || readOnly) return true;
+    if (!current || readOnly || completedConflictRef.current) return true;
     if (reason !== null && !reason.trim()) {
       setReasonError(t('checks.capture.reasonRequired')); reasonRef.current?.focus(); return false;
     }
@@ -213,7 +232,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   const primaryAction = async () => {
     if (actionPending) return;
-    if (!current || readOnly) { await goTo(next); return; }
+    if (!current || readOnly || completedConflictRef.current) { await goTo(next); return; }
     await submit(async () => {
       setActionError('');
       if (quantityValue === null && current.item.quantity === null && current.item.defaultQuantity === null) {
@@ -239,8 +258,11 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         quantityRef.current?.focus(); return;
       }
       if (!quantitySaved.current) {
-        const quantityStored = await save(() => (deps.saveQuantity ?? updateCheckQuantity)(clientName, check, current.unit.name, current.item.checkElementType, quantity));
-        if (!quantityStored) { actionRef.current?.focus(); setActionError(t('checks.capture.actionFailed')); return; }
+       const quantityStored = await save(() => (deps.saveQuantity ?? updateCheckQuantity)(clientName, check, current.unit.name, current.item.checkElementType, quantity));
+         if (!quantityStored) {
+           if (!completedConflictRef.current) { actionRef.current?.focus(); setActionError(t('checks.capture.actionFailed')); }
+           return;
+         }
         quantitySaved.current = true; setQuantityDirty(false);
       }
       const emptyRatings = current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim());
@@ -250,14 +272,17 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       if (emptyRatings.length) {
         const values = Object.fromEntries(emptyRatings.map((rating) => [rating.qualityElementType, quantity]));
         const saved = await save(() => (deps.saveRatings ?? updateCheckRatings)(clientName, check, current.unit.name, current.item.checkElementType, values));
-        if (!saved) { actionRef.current?.focus(); setActionError(t('checks.capture.actionFailed')); return; }
+        if (!saved) {
+          if (!completedConflictRef.current) { actionRef.current?.focus(); setActionError(t('checks.capture.actionFailed')); }
+          return;
+        }
       }
       navigateTo(next);
     });
   };
 
   const navigateTo = (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
-    navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : overviewPath);
+    navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : summaryPath);
   };
 
   const onEnter = async (event: KeyboardEvent<HTMLInputElement>, nextField?: HTMLInputElement | null, quality?: string) => {
@@ -278,7 +303,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   return <section className="page check-capture">
     <Link to={overviewPath}>{t('checks.capture.overview')}</Link>
-    <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
+    <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
     <div className="check-capture__body">
       {!detail && !failedLoad && <p role="status">{t('checks.capture.loading')}</p>}
       {failedLoad && <div role="alert"><ErrorNotice code="GENERIC"/><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('checks.capture.retry')}</button></div>}
@@ -291,7 +316,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         </section>
         {!readOnly && (nextMissing
           ? <button className="button button--secondary check-capture__next-missing" type="button" onClick={() => void goTo(nextMissing)}>{t('checks.capture.nextMissing')}</button>
-          : <p className="check-capture__all-done" role="status">{t('checks.overview.allDone')} <Link to={overviewPath}>{t('checks.capture.overview')}</Link></p>)}
+          : <p className="check-capture__all-done" role="status">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>)}
         <p className="check-capture__context">{t('checks.capture.context', { category: current.unit.category, unit: detail.units.findIndex((entry) => entry.name === current.unit.name) + 1, unitCount: detail.units.length, item: current.unit.items.findIndex((entry) => entry.checkElementType === current.item.checkElementType) + 1, itemCount: current.unit.items.length })}</p>
         <div className="check-capture__quantity">
           <label htmlFor="capture-quantity">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
@@ -337,14 +362,25 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
               </div>}
             </>}
         </div>}
+        {readOnly && reasonText && <p className="check-capture__reason">{t('checks.capture.reasonSaved', { reason: reasonText })}</p>}
         <p className="check-capture__save-error" role="alert">{saveState === 'failed' ? <>{t('checks.capture.saveFailed')} <button className="button button--secondary" type="button" onClick={() => { if (retrySave) void save(retrySave); }}>{t('checks.capture.retrySave')}</button></> : ''}</p>
         {actionError && <p className="check-capture__error" role="alert">{actionError}</p>}
-        <p className="check-capture__status" role="status">{saveState === 'saved' ? t('checks.capture.status.saved') : saveState === 'saving' ? t('checks.capture.status.saving') : t('checks.capture.status.failed')}</p>
+        <p className="check-capture__status" role="status">{completedConflict ? t('checks.capture.completedDuringEntry') : saveState === 'saved' ? t('checks.capture.status.saved') : saveState === 'saving' ? t('checks.capture.status.saving') : t('checks.capture.status.failed')}</p>
       <div className="check-capture__actions">
-          <p>{next ? t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType }) : t('checks.capture.lastTarget')}</p>
-          <button ref={actionRef} className="button" type="button" onClick={() => void primaryAction()}>{readOnly ? (next ? t('checks.capture.next') : t('checks.capture.toOverview')) : reasonSelected || current.item.reason ? (next ? t('checks.capture.next') : t('checks.capture.toOverview')) : quantityValue === 0 || current.item.quantity === 0 ? t(next ? 'checks.capture.zeroNext' : 'checks.capture.zeroOverview') : current.item.ratings.every((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? (next ? t('checks.capture.next') : t('checks.capture.toOverview')) : t(current.item.ratings.some((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? (next ? 'checks.capture.remainingNext' : 'checks.capture.remainingOverview') : (next ? 'checks.capture.allNext' : 'checks.capture.allOverview'), { count: current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}</button>
-          {!readOnly && !reasonSelected && !current.item.reason && quantityValue !== 0 && current.item.quantity !== 0 && current.item.ratings.some((rating) => !ratingTexts[rating.qualityElementType]?.trim()) && <button className="button button--secondary" type="button" onClick={() => void goTo(next)}>{next ? t('checks.capture.next') : t('checks.capture.toOverview')}</button>}
-          <div className="check-capture__back">{previous && <button className="button button--secondary" type="button" onClick={() => void goTo(previous)}>{t('checks.capture.previous')}</button>}</div>
+           {readOnly
+             ? <Link className="button" to={overviewPath}>{t('checks.capture.viewCheck')}</Link>
+             : <>
+               <p>{next ? t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType }) : t('checks.capture.lastTarget')}</p>
+               {next
+                 ? <button ref={(element) => { actionRef.current = element; }} className="button" type="button" onClick={() => void primaryAction()}>{reasonSelected || current.item.reason ? t('checks.capture.next') : quantityValue === 0 || current.item.quantity === 0 ? t('checks.capture.zeroNext') : current.item.ratings.every((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? t('checks.capture.next') : t(current.item.ratings.some((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? 'checks.capture.remainingNext' : 'checks.capture.allNext', { count: current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}</button>
+                 : <Link ref={(element) => { actionRef.current = element; }} className="button" to={summaryPath} onClick={(event) => {
+                   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                   event.preventDefault();
+                   void primaryAction();
+                 }}>{t('checks.capture.toSummary')}</Link>}
+               {!reasonSelected && !current.item.reason && quantityValue !== 0 && current.item.quantity !== 0 && current.item.ratings.some((rating) => !ratingTexts[rating.qualityElementType]?.trim()) && next && <button className="button button--secondary" type="button" onClick={() => void goTo(next)}>{t('checks.capture.next')}</button>}
+               <div className="check-capture__back">{previous && <button className="button button--secondary" type="button" onClick={() => void goTo(previous)}>{t('checks.capture.previous')}</button>}</div>
+             </>}
         </div>
       </>}
     </div>

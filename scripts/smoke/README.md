@@ -305,6 +305,21 @@ node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:38091 --only "US-3.5" -
 - `--seed` allein setzt nur die festen Passwoerter (die drei Optionen `--snapshot-dir`, `--only` setzen sie von selbst). Weitere Optionen: `--snapshot-dir`, `--snapshot-name`, `--compose-project` (Standard `checkitsmoke`, DB-Container `<Projekt>-db-1`).
 - Neue Schritte sollen mit den Abzugsdaten auskommen oder ihre Daten selbst anlegen (wie US-2.25 bis 2.29). Ein zweiter Lauf gegen denselben Stand kollidiert mit den Daten des ersten (Duplikate): vorher erneut einspielen.
 
+## Rauchtest gegen die Datenbasis
+
+US-4.17 verwendet die feste Datenbasis `scripts/smoke/dataset.mjs` (Mandant **Abschluss**, Konten aus `seed-accounts.json`, sechs Prüfungen mit festen IDs). Für den Entwicklungsloop Datenbasis `basis` frisch einspielen und Backend starten; im bereits laufenden Dev-Setup:
+
+```powershell
+powershell -NoProfile -File scripts\dev\db-up.ps1 -Fresh -Name basis
+powershell -NoProfile -File scripts\dev\backend-up.ps1
+node scripts\smoke\verify-dataset.mjs
+node scripts\smoke\smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.17" --login ben
+```
+
+Der Abschnitt läuft nur mit `--only "US-4.17"`; ohne `--only` gibt er einen Hinweis aus und überspringt die Schritte, da der Volllauf diese Datenbasis nicht hat. Die Prüfung `luecken` wird im Lauf abgeschlossen, ebenso `leer`, `doppelklick` und `parallel`; `komplett` und `abgeschlossen` bleiben unverändert. **Jeder zweite Lauf braucht die Basis erneut**, da ein abgeschlossener Check nicht wiederverwendbar ist: `db-up.ps1 -Fresh -Name basis`, danach `backend-up.ps1` (ca. 15 s zusammen). Folgezustand nach erfolgreichem Lauf: diese vier Prüfungen sind abgeschlossen. Nicht im Browser oder per API neue Testdaten anlegen.
+
+Ausführung des Abschnitts und Datenbasis-Prüfung erfolgen gegen `http://127.0.0.1:5173` und das lokale Backend auf Port 38090. Der vollständige Volllauf wird später separat auf die Datenbasis umgestellt; dieser Abschnitt ist dafür kein Ersatz.
+
 **Grenzen:** Ein Teillauf kann gruen sein, obwohl der Gesamtlauf rot waere (der Abzug kennt Aenderungen an frueheren Schritten nicht). Er beschleunigt die Entwicklung, ersetzt aber nicht den Volllauf je Welle auf frischem Stack; dieser erzeugt den Abzug neu. Ungueltig wird ein Abzug bei Versionssprung der Sicherheitsbibliothek (`sec_*` migriert sie selbst) oder wenn eine Story das Verhalten frueherer Schritte aendert; dann neu erzeugen. Die Dummy-Passwoerter gelten nur fuer lokale Entwicklungsstacks.
 
 Belege (2026-12-09): Volllauf mit Abzug 136/136 OK; Restore + Teillauf gruen; Gegenproben: ein defekter Abzug (Zufallsbytes) -> `pg_restore`-Meldung, Exit 1; ein Abzug mit manipulierter Flyway-Pruefsumme -> Abbruch nach 16 s mit `FlywayValidateException`, Exit 1.

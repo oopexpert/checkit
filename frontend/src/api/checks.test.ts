@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { createCheck, fetchChecks, fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason } from './checks';
+import { completeCheck, createCheck, fetchChecks, fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason } from './checks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -38,7 +38,7 @@ describe('checks API', () => {
     const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
       units: [{ name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 2,
         quantity: null, reason: null, ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] }],
-      summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0 }, counts: { units: 1, items: 1, ratings: 1 } };
+      summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [{ unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] }, counts: { units: 1, items: 1, ratings: 1 } };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CHECK_NOT_FOUND', requestId: 'req-2' }), { status: 404 }));
@@ -77,5 +77,25 @@ describe('checks API', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ values: { bestückt: 3, geleert: 3 } });
     expect(fetchMock.mock.calls[2][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%201/items/M%C3%BClleimer/reason');
     expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ reason: 'Tür verschlossen' });
+  });
+
+  it('Abschluss: exakte Codes und POST ohne Body mit CSRF', async () => {
+    const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'COMPLETED',
+      completedAt: '2026-12-10T13:00:00Z', units: [], summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0,
+        missingRatings: [{ unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] },
+      counts: { units: 1, items: 1, ratings: 1 } };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 409, code: 'CHECK_COMPLETED', requestId: 'req-4' }), { status: 409 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CHECK_NOT_FOUND', requestId: 'req-5' }), { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 403, code: 'FORBIDDEN', requestId: 'req-6' }), { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(completeCheck('Ähre & Co', 'a1b2')).resolves.toEqual(body);
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/a1b2/completion');
+    expect(fetchMock.mock.calls[1][1]).toEqual(expect.objectContaining({ method: 'POST', body: undefined, headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf' }) }));
+    await expect(completeCheck('Demo', 'a1b2')).rejects.toMatchObject({ status: 409, code: 'CHECK_COMPLETED' } satisfies Partial<ApiError>);
+    await expect(completeCheck('Demo', 'missing')).rejects.toMatchObject({ status: 404, code: 'CHECK_NOT_FOUND' } satisfies Partial<ApiError>);
+    await expect(completeCheck('Demo', 'admin')).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' } satisfies Partial<ApiError>);
   });
 });

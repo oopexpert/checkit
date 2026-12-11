@@ -21,3 +21,6 @@ node_modules/
 
 # Rauchtest-Datenbankabzuege (lokal erzeugt, scripts/smoke/README.md)
 scripts/smoke/snapshots/
+
+# Entwicklungsumgebung ohne Docker (PID-Dateien, Logs; scripts/dev)
+.dev/

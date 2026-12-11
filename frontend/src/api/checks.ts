@@ -1,4 +1,4 @@
-import { getJson, putJson } from './client';
+import { getJson, postJson, putJson } from './client';
 import { clientPath } from './clients';
 
 export interface CheckRecord {
@@ -8,6 +8,22 @@ export interface CheckRecord {
   createdAt: string;
   createdBy?: string;
   state: 'OPEN' | 'COMPLETED';
+  completedAt?: string;
+}
+
+export interface MissingRating {
+  unit: string;
+  checkElementType: string;
+  qualityElementType: string;
+}
+
+export interface CheckSummary {
+  total: number;
+  rated: number;
+  missing: number;
+  reasonedItems: number;
+  zeroQuantityItems: number;
+  missingRatings: MissingRating[];
 }
 
 export interface CheckStructureRating {
@@ -32,7 +48,7 @@ export interface CheckStructureUnit {
 }
 
 export interface CheckStructure extends CheckRecord {
-  summary: { total: number; rated: number; missing: number; reasonedItems: number; zeroQuantityItems: number };
+  summary: CheckSummary;
   counts: { units: number; items: number; ratings: number };
   units: CheckStructureUnit[];
 }
@@ -47,6 +63,10 @@ export function fetchChecks(client: string): Promise<{ checks: CheckRecord[] }> 
 
 export function fetchCheckStructure(client: string, check: string): Promise<CheckStructure> {
   return getJson(clientPath(client, 'checks', check));
+}
+
+export function completeCheck(client: string, check: string): Promise<CheckStructure> {
+  return postJson(clientPath(client, 'checks', check, 'completion'), undefined);
 }
 
 export interface CheckItemUpdate {

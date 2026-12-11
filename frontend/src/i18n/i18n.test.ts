@@ -196,6 +196,18 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.capture.nextMissing).toBe('Nächste offene Bewertung');
   });
 
+  it('enthält Einzahl und Mehrzahl für Prüfungsabschluss', () => {
+    expect(de.checks.summary.noMissing).toBe('Es fehlen keine Bewertungen.');
+    expect(de.checks.summary.missing_one).toBe('{{count}} Bewertung fehlt.');
+    expect(de.checks.summary.missing_other).toBe('{{count}} Bewertungen fehlen.');
+    expect(de.checks.summary.reasoned_one).toContain('Prüfmerkmal wurde');
+    expect(de.checks.summary.reasoned_other).toContain('Prüfmerkmale wurden');
+    expect(de.checks.summary.zero_one).toBe('{{count}} Prüfmerkmal mit Menge 0.');
+    expect(de.checks.summary.zero_other).toContain('{{count}} Prüfmerkmale mit Menge 0.');
+    expect(de.checks.summary.inspectorHint).toBe('Danach ist die Prüfung nur noch lesbar. Nur ein Manager kann sie wieder öffnen.');
+    expect(de.checks.summary.managerHint).toContain('Sie können sie wieder öffnen.');
+  });
+
   it('enthält die Texte zur Erfassung und die exakten Feldfehlercodes', () => {
     expect(de.checks.capture.overview).toBe('Übersicht');
     expect(de.checks.capture.quantityPlaceholder).toBe('Zählen und eintragen');

@@ -65,7 +65,7 @@ describe('ChecksPage', () => {
       { check: 'newer', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' },
     ] });
     vi.mocked(fetchCheckStructure).mockResolvedValue({ check: 'newer', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
-      summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0 }, counts: { units: 1, items: 1, ratings: 1 },
+      summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [{ unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] }, counts: { units: 1, items: 1, ratings: 1 },
       units: [{ name: 'WC 1', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: '', defaultQuantity: 1, quantity: null, reason: null,
         ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] }] } satisfies CheckStructure);
     const inspector = renderPage();

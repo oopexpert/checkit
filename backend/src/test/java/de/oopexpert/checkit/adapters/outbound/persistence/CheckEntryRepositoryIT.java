@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.CheckCompletedException;
+import de.oopexpert.checkit.domain.Check;
 import de.oopexpert.checkit.domain.CheckEntry;
 import de.oopexpert.checkit.domain.CheckItemNotFoundException;
 import de.oopexpert.checkit.domain.CheckScope;
@@ -149,7 +150,7 @@ class CheckEntryRepositoryIT {
             var rating = executor.submit(() -> write(started, () -> entries.putRating(manager, fixture.publicId(), fixture.unitId(),
                     fixture.assignmentId(), fixture.qualityId(), new BigDecimal("3"))));
             assertTrue(started.await(3, TimeUnit.SECONDS));
-            boolean lockObserved = awaitCheckLockWait();
+            boolean lockObserved = awaitCheckLockWait("SELECT id,profile_release_id,schema_release_id,state FROM check_record%");
             lock.commit();
             Object quantityResult = quantity.get(8, TimeUnit.SECONDS);
             Object ratingResult = rating.get(8, TimeUnit.SECONDS);
@@ -162,16 +163,92 @@ class CheckEntryRepositoryIT {
     }
 
     @Test
-    void completedCheckRejectsWritesUnderLock() throws Exception {
-        Fixture fixture = fixture("entries-completed");
-        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
-                "UPDATE check_record SET state='COMPLETED',completed_at=now() WHERE client_id=? AND public_id=?")) {
-            statement.setLong(1, fixture.clientId()); statement.setObject(2, fixture.publicId()); assertEquals(1, statement.executeUpdate());
+    void completeWaitsForConcurrentWriteAndRejectsLaterWrites() throws Exception {
+        Fixture fixture = fixture("entries-completion-race");
+        CheckScope manager = new CheckScope(fixture.clientId(), null);
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ONE);
+        CountDownLatch completeStarted = new CountDownLatch(1);
+        try (var lock = pool.getConnection(); var executor = Executors.newFixedThreadPool(2)) {
+            lock.setAutoCommit(false);
+            try (var statement = lock.prepareStatement("SELECT id FROM check_record WHERE client_id=? AND public_id=? FOR UPDATE")) {
+                statement.setLong(1, fixture.clientId()); statement.setObject(2, fixture.publicId()); statement.executeQuery().close();
+            }
+            try (var statement = lock.prepareStatement("UPDATE check_item SET quantity=2 WHERE check_id=? AND unit_id=? AND categorized_check_element_type_id=?")) {
+                statement.setLong(1, fixture.checkRowId()); statement.setLong(2, fixture.unitId());
+                statement.setLong(3, fixture.assignmentId()); assertEquals(1, statement.executeUpdate());
+            }
+            var completion = executor.submit(() -> {
+                completeStarted.countDown();
+                return repository().complete(manager, fixture.publicId());
+            });
+            assertTrue(completeStarted.await(3, TimeUnit.SECONDS));
+            boolean lockObserved = awaitCheckLockWait("SELECT id,state FROM check_record%");
+            lock.commit();
+            assertTrue(lockObserved, "Abschluss muss an der ersten SELECT-FOR-UPDATE-Anweisung warten");
+            Check completed = completion.get(8, TimeUnit.SECONDS);
+            assertEquals(de.oopexpert.checkit.domain.CheckState.COMPLETED, completed.state());
+            assertTrue(completed.completedAt() != null);
         }
+        assertEquals(new BigDecimal("2"), entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).quantity(),
+                "vor dem Abschluss festgehaltener Schreibvorgang bleibt erhalten");
+
         CheckCompletedException failure = assertThrows(CheckCompletedException.class,
-                () -> entries.putQuantity(new CheckScope(fixture.clientId(), null), fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ONE));
+                () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.TEN));
         assertEquals("CHECK_COMPLETED", failure.getMessage());
-        assertEquals(0, count("check_item", fixture.checkRowId()));
+        CheckEntry unchanged = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
+        assertEquals(new BigDecimal("2"), unchanged.quantity());
+
+        assertThrows(CheckCompletedException.class, () -> entries.putRating(manager, fixture.publicId(), fixture.unitId(),
+                fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE));
+        assertEquals(unchanged, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()));
+        assertThrows(CheckCompletedException.class, () -> entries.putReason(manager, fixture.publicId(), fixture.unitId(),
+                fixture.assignmentId(), "after completion"));
+        assertEquals(unchanged, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()));
+        assertThrows(CheckCompletedException.class, () -> entries.putRatings(manager, fixture.publicId(), fixture.unitId(),
+                fixture.assignmentId(), java.util.Map.of(fixture.qualityId(), BigDecimal.ONE)));
+        assertEquals(unchanged, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()));
+
+        Fixture completionWins = fixture("entries-write-after-completion-race");
+        CheckScope owner = new CheckScope(completionWins.clientId(), "inspector");
+        CountDownLatch writeStarted = new CountDownLatch(1);
+        try (var lock = pool.getConnection(); var executor = Executors.newSingleThreadExecutor()) {
+            lock.setAutoCommit(false);
+            try (var statement = lock.prepareStatement("SELECT id FROM check_record WHERE client_id=? AND public_id=? FOR UPDATE")) {
+                statement.setLong(1, completionWins.clientId());
+                statement.setObject(2, completionWins.publicId());
+                statement.executeQuery().close();
+            }
+            var write = executor.submit(() -> {
+                writeStarted.countDown();
+                entries.putQuantity(owner, completionWins.publicId(), completionWins.unitId(), completionWins.assignmentId(), BigDecimal.ONE);
+            });
+            assertTrue(writeStarted.await(3, TimeUnit.SECONDS));
+            boolean lockObserved = awaitCheckLockWait("SELECT id,profile_release_id,schema_release_id,state FROM check_record%");
+            try (var statement = lock.prepareStatement("UPDATE check_record SET state='COMPLETED',completed_at=now() WHERE id=?")) {
+                statement.setLong(1, completionWins.checkRowId());
+                assertEquals(1, statement.executeUpdate());
+            }
+            lock.commit();
+            assertTrue(lockObserved, "Schreiber muss nachweislich an der check_record-FOR-UPDATE-Anweisung warten");
+            var writeFailure = assertThrows(java.util.concurrent.ExecutionException.class, () -> write.get(8, TimeUnit.SECONDS));
+            assertEquals(CheckCompletedException.class, writeFailure.getCause().getClass());
+        }
+        assertTrue(entries.find(new CheckScope(completionWins.clientId(), null), completionWins.publicId(), completionWins.unitId(),
+                completionWins.assignmentId()).isEmpty(), "wartender Schreiber darf nach konkurrierendem Abschluss keinen Wert speichern");
+
+        Fixture inspectorCompletion = fixture("entries-completion-inspector");
+        Check completedByInspector = repository().complete(new CheckScope(inspectorCompletion.clientId(), "inspector"),
+                inspectorCompletion.publicId());
+        assertEquals(de.oopexpert.checkit.domain.CheckState.COMPLETED, completedByInspector.state());
+        assertEquals(de.oopexpert.checkit.domain.CheckState.COMPLETED,
+                repository().find(new CheckScope(inspectorCompletion.clientId(), null), inspectorCompletion.publicId()).orElseThrow().state());
+
+        Fixture foreign = fixture("entries-completion-foreign");
+        assertThrows(NotFoundException.class, () -> repository().complete(new CheckScope(foreign.clientId(), "other-inspector"), foreign.publicId()));
+        assertThrows(NotFoundException.class, () -> repository().complete(new CheckScope(foreign.otherClientId(), null), foreign.publicId()));
+        assertEquals(de.oopexpert.checkit.domain.CheckState.OPEN,
+                repository().find(new CheckScope(foreign.clientId(), null), foreign.publicId()).orElseThrow().state(),
+                "fremde Pruefung bleibt offen");
     }
 
     private static Object write(CountDownLatch started, Runnable write) {
@@ -188,11 +265,12 @@ class CheckEntryRepositoryIT {
         return (first instanceof ValidationException ? 1 : 0) + (second instanceof ValidationException ? 1 : 0);
     }
 
-    private static boolean awaitCheckLockWait() throws Exception {
+    private static boolean awaitCheckLockWait(String queryPattern) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (System.nanoTime() < deadline) {
             try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
-                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE 'SELECT id,profile_release_id,schema_release_id,state FROM check_record%'")) {
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE ?")) {
+                statement.setString(1, queryPattern);
                 try (var rows = statement.executeQuery()) { rows.next(); if (rows.getInt(1) > 0) return true; }
             }
             Thread.sleep(20);
@@ -267,6 +345,7 @@ class CheckEntryRepositoryIT {
         }
     }
     private static DataSourcePort source() { return new DataSourcePort() { @Override public DataSource dataSource() { return pool; } }; }
+    private static JdbcCheckRepository repository() { return new JdbcCheckRepository(source()); }
     private record Fixture(long clientId,long otherClientId,long checkRowId,UUID publicId,long unitId,long otherUnitId,long assignmentId,long otherAssignmentId,
             long qualityId,long secondQualityId,long otherQualityId,long foreignProfileReleaseId,long foreignSchemaReleaseId) { }
 }

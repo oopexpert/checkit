@@ -2,6 +2,7 @@ package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.application.CheckService;
 import de.oopexpert.checkit.application.CheckEntryService;
+import de.oopexpert.checkit.application.CheckLifecycleService;
 import de.oopexpert.checkit.domain.Check;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.oopdi.annotation.Injectable;
@@ -15,16 +16,28 @@ public class CheckController {
     public static final String PATH = "/api/clients/{client}/checks";
     private final CheckService checks;
     private final CheckEntryService entries;
+    private final CheckLifecycleService lifecycle;
     private final JsonSupport json;
 
-    public CheckController(CheckService checks, CheckEntryService entries, JsonSupport json) {
+    public CheckController(CheckService checks, CheckEntryService entries, CheckLifecycleService lifecycle, JsonSupport json) {
         this.checks = checks;
         this.entries = entries;
+        this.lifecycle = lifecycle;
         this.json = json;
     }
 
     public void get(Context context) {
         CheckEntryService.View view = entries.get(context.pathParam("client"), context.pathParam("check"));
+        respond(context, view);
+    }
+
+    public void complete(Context context) {
+        CheckEntryService.View view = lifecycle.complete(context.pathParam("client"), context.pathParam("check"));
+        context.status(200);
+        respond(context, view);
+    }
+
+    private void respond(Context context, CheckEntryService.View view) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("check", view.check().id().toString());
         response.put("profile", view.check().profile());
@@ -32,6 +45,7 @@ public class CheckController {
         response.put("createdAt", view.check().createdAt().toString());
         if (view.role() == de.oopexpert.checkit.domain.ClientRole.MANAGER) response.put("createdBy", view.check().createdBy());
         response.put("state", view.check().state().name());
+        if (view.check().completedAt() != null) response.put("completedAt", view.check().completedAt().toString());
         response.put("units", view.units().stream().map(unit -> Map.of("name", unit.name(), "category", unit.category(),
                 "items", unit.items().stream().map(item -> {
                     Map<String, Object> itemView = new LinkedHashMap<>();
@@ -46,7 +60,9 @@ public class CheckController {
                     return itemView;
                 }).toList())).toList());
         response.put("summary", Map.of("total", view.summary().total(), "rated", view.summary().rated(), "missing", view.summary().missing(),
-                "reasonedItems", view.summary().reasonedItems(), "zeroQuantityItems", view.summary().zeroQuantityItems()));
+                "reasonedItems", view.summary().reasonedItems(), "zeroQuantityItems", view.summary().zeroQuantityItems(),
+                "missingRatings", view.summary().missingRatings().stream().map(missing -> Map.of("unit", missing.unit(),
+                        "checkElementType", missing.checkElementType(), "qualityElementType", missing.qualityElementType())).toList()));
         response.put("counts", Map.of("units", view.units().size(), "items", view.units().stream().mapToInt(unit -> unit.items().size()).sum(),
                 "ratings", view.summary().total()));
         context.contentType("application/json; charset=utf-8").result(json.write(response));
@@ -128,6 +144,7 @@ public class CheckController {
         response.put("createdAt", check.createdAt().toString());
         if (includeCreator) response.put("createdBy", check.createdBy());
         response.put("state", check.state().name());
+        if (check.completedAt() != null) response.put("completedAt", check.completedAt().toString());
         return response;
     }
 
