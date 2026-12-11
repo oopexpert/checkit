@@ -48,6 +48,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [expireSession]);
 
   useEffect(() => {
+    if (state.status === 'authenticated') window.dispatchEvent(new Event('checkit:session-changed'));
+  }, [state]);
+
+  useEffect(() => {
     void refresh();
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) void refresh();

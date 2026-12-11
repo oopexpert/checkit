@@ -4,9 +4,10 @@ import { AuthProvider, useAuth } from './AuthProvider';
 import { resetApiClientForTests } from '../api/client';
 
 function StateOutput() {
-  const { state, refresh } = useAuth();
+  const { state, refresh, authenticate } = useAuth();
   return <><output data-expired={state.status === 'anonymous' ? state.sessionExpired : false}>{state.status === 'authenticated' ? state.user.username : state.status}</output>
-    <button onClick={() => void refresh()}>refresh</button></>;
+    <button onClick={() => void refresh()}>refresh</button>
+    <button onClick={() => authenticate({ username: 'anna', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: false } })}>authenticate</button></>;
 }
 
 const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -62,5 +63,18 @@ describe('AuthProvider', () => {
     await act(async () => screen.getByRole('button', { name: 'refresh' }).click());
     await waitFor(() => expect(screen.getByText('anonymous')).toBeInTheDocument());
     expect(screen.getByText('anonymous')).toHaveAttribute('data-expired', 'true');
+  });
+
+  it('meldet einen Wechsel zu authenticated für lokal wartende Eingaben', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response({ authenticated: false, sessionExpired: false, csrfToken: 'x' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const changed = vi.fn();
+    window.addEventListener('checkit:session-changed', changed);
+    try {
+      render(<AuthProvider><StateOutput /></AuthProvider>);
+      await waitFor(() => expect(screen.getByText('anonymous')).toBeInTheDocument());
+      await act(async () => screen.getByRole('button', { name: 'authenticate' }).click());
+      await waitFor(() => expect(changed).toHaveBeenCalledOnce());
+    } finally { window.removeEventListener('checkit:session-changed', changed); }
   });
 });

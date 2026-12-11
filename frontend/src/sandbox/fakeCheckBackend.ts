@@ -9,6 +9,7 @@ export class FakeCheckBackend {
   private failure?: number;
   private checkFailure?: { status: number; code: string };
   private entryFailure?: { status: number; code: string };
+  private entryFailureCount = 1;
   private deleteFailure?: { status: number; code: string };
   private completeBeforeNextEntry = false;
   private checks: CheckRecord[] = [];
@@ -27,7 +28,7 @@ export class FakeCheckBackend {
   replaceChecks(checks: CheckRecord[]): void { this.checks = checks.map((check) => ({ ...check })); }
   replaceStructure(check: string, structure: CheckStructure): void { this.structures.set(check, structuredClone(structure)); }
   failCheckWith(status: number, code: string): void { this.checkFailure = { status, code }; }
-  failEntryWith(status: number, code: string): void { this.entryFailure = { status, code }; }
+  failEntryWith(status: number, code: string, count = 1): void { this.entryFailure = { status, code }; this.entryFailureCount = count; }
   failDeleteWith(status: number, code: string): void { this.deleteFailure = { status, code }; }
   completeBeforeNextEntryWrite(): void { this.completeBeforeNextEntry = true; }
 
@@ -137,7 +138,13 @@ export class FakeCheckBackend {
     }
     const structure = this.structures.get(check);
     if (structure?.state === 'COMPLETED') throw new ApiError(409, 'CHECK_COMPLETED');
-    if (this.entryFailure) throw new ApiError(this.entryFailure.status, this.entryFailure.code);
+    if (this.entryFailure) {
+      const { status, code } = this.entryFailure;
+      if (this.entryFailureCount <= 1) this.entryFailure = undefined;
+      else this.entryFailureCount -= 1;
+      if (status === 422) throw new ApiError(status, code, [{ field: 'value', code: 'VALUE_ABOVE_QUANTITY', params: { quantity: 2 } }]);
+      throw new ApiError(status, code);
+    }
     const item = structure?.units.find((entry) => entry.name === unit)?.items.find((entry) => entry.checkElementType === itemName);
     if (!structure || !item) throw new ApiError(404, 'CHECK_ITEM_NOT_FOUND');
     update(item);

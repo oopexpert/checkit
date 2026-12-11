@@ -9,6 +9,7 @@ import { registry } from './registry';
 import { FakeCategoryBackend } from './fakeCategoryBackend';
 import { FakeProfileBackend } from './fakeProfileBackend';
 import { FakeCheckBackend } from './fakeCheckBackend';
+import { MemoryDraftStore } from '../features/checks/localDraft/LocalDraftStore';
 
 afterEach(cleanup);
 Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
@@ -22,7 +23,7 @@ describe('Sandbox registry', () => {
         const backend = new FakeCategoryBackend();
         const profileBackend = new FakeProfileBackend();
         const checkBackend = new FakeCheckBackend();
-        const control = { backend, profileBackend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        const control = { backend, profileBackend, checkBackend, draftStore: new MemoryDraftStore(), client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
           clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
         scenario.setup(control);
         const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: [entry.id === 'category-create' ? '/new' : entry.id === 'profile-create' ? '/profiles/new' : entry.id === 'category-rename' ? '/Büro/rename' : entry.id === 'profile-rename' ? '/Standard/rename' : entry.id === 'check-element-type-edit' ? '/Fenster/edit' : entry.id === 'unit-under-test-rename' ? '/Raum 1/rename' : '/'] });
@@ -33,7 +34,7 @@ describe('Sandbox registry', () => {
               : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
             : entry.id !== 'quality-element-type-rename' && scenario.id === 'forbidden'
           ? 'Keine Berechtigung'
-                : entry.id === 'check-capture' ? (['server-error', 'pending', 'direct-completed'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : scenario.id === 'completed' ? 'Standard – Version 3' : 'WC 2: Mülleimer')
+             : entry.id === 'check-capture' ? (['server-error', 'pending', 'direct-completed'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : scenario.id === 'completed' ? 'Standard – Version 3' : 'WC 2: Mülleimer')
                : entry.id === 'check-overview' && ['check-not-found', 'server-error', 'slow'].includes(scenario.id) ? 'Prüfung'
               : entry.id === 'check-overview' && scenario.id === 'client-not-found' ? 'Dieser Mandant existiert nicht mehr.'
                : entry.id === 'check-overview' && scenario.id === 'forbidden' ? 'Keine Berechtigung'
@@ -147,19 +148,20 @@ describe('Sandbox registry', () => {
 
   it('covers capture screen states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-capture')!;
-    for (const id of ['empty', 'standard', 'partial', 'reason-set', 'reasoned', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending']) {
+    for (const id of ['empty', 'standard', 'partial', 'reason-set', 'reasoned', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
       const current = entry.scenarios.find((scenario) => scenario.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
-      current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+      const draftStore = new MemoryDraftStore();
+      current.setup({ backend, checkBackend, draftStore, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
         clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
-      const control = { backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+      const control = { backend, checkBackend, draftStore, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
         clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
        const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/units/WC%202/items/M%C3%BClleimer'] });
        const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
        await view.findByRole('heading', { name: ['server-error', 'pending', 'direct-completed'].includes(id) ? 'Prüfmerkmal erfassen' : ['completed', 'direct-completed'].includes(id) ? 'Standard – Version 3' : 'WC 2: Mülleimer' });
        if (['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/demo-check'));
        if (id !== 'pending' && !['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
-       if (id === 'completed-during-entry') {
+        if (id === 'completed-during-entry') {
          const quantity = view.getByRole('textbox', { name: 'Menge (Stück)' });
          await userEvent.clear(quantity); await userEvent.type(quantity, '4'); await userEvent.tab();
          await view.findByText('Diese Prüfung wurde abgeschlossen. Ihre letzten Eingaben wurden nicht übernommen.');
@@ -167,8 +169,28 @@ describe('Sandbox registry', () => {
          expect(quantity).toHaveAttribute('readonly');
          expect(quantity).toHaveValue('4');
          expect(view.getByRole('link', { name: 'Zur Ansicht der Prüfung' })).toBeInTheDocument();
-         expect(checkBackend.quantityCalls).toHaveLength(1);
-       }
+          expect(checkBackend.quantityCalls).toHaveLength(1);
+        }
+        if (id === 'unsent-three') {
+          await view.findByText('3 Änderungen noch nicht gesendet');
+          expect(view.getByRole('status')).toHaveTextContent('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.');
+          expect(view.getByRole('button', { name: 'Jetzt senden' })).toBeInTheDocument();
+        }
+        if (id === 'session-expired') {
+          await view.findByText('Sitzung abgelaufen. Melden Sie sich an, die Eingaben bleiben erhalten.');
+          expect(view.getByRole('link', { name: 'Anmelden' })).toHaveAttribute('href', '/login');
+        }
+        if (id === 'rejected') {
+          await view.findByText('Höchstens 2 möglich, die Menge ist 2.');
+          expect(view.getByRole('textbox', { name: 'bestückt, erfüllt, von 2' })).toHaveValue('1');
+          expect(await draftStore.listByCheck('Demo', 'demo-check', 'sandbox')).toHaveLength(1);
+        }
+        if (id === 'completed-three') await view.findByText('Diese Prüfung wurde abgeschlossen. 3 Eingaben wurden nicht übernommen.');
+        if (id === 'no-local-storage') await view.findByText('Dieses Gerät kann Eingaben nicht lokal sichern. Bei Netzausfall gehen ungesendete Eingaben verloren.');
+        if (id === 'resume-local') {
+          await view.findByText('nur auf diesem Gerät gespeichert');
+          expect(view.getByRole('textbox', { name: 'bestückt, erfüllt, von 2' })).toHaveValue('1');
+        }
        if (['completed', 'direct-completed'].includes(id)) await view.findByText('Abgeschlossen');
        if (id === 'reasoned') expect(view.container).toHaveTextContent('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.');
       expect(await runAxe(view.container), `check-capture/${id}`).toEqual([]);

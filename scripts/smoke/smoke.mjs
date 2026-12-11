@@ -576,7 +576,7 @@ async function pressKey(key, code, windowsVirtualKeyCode) {
 async function step(name, action) {
   if (onlyPrefix && !name.startsWith(onlyPrefix)) return
   // Abschnitte gegen die feste Datenbasis (ab US-4.17) laufen nur als Teillauf mit --only; der Volllauf hat diese Daten nicht.
-  if (!onlyPrefix && (name.startsWith('US-4.17 ') || name.startsWith('US-4.18 ') || name.startsWith('US-4.19 '))) return
+  if (!onlyPrefix && (name.startsWith('US-4.17 ') || name.startsWith('US-4.18 ') || name.startsWith('US-4.19 ') || name.startsWith('US-4.20 '))) return
   const start = Date.now()
   try {
     const detail = await action()
@@ -5534,6 +5534,243 @@ try {
     await require(checkDeleteRequests.length === before + 1 && checkDeleteRequests.at(-1)?.path === checkDeletePath('schonGeloescht') && checkDeleteRequests.at(-1)?.status === 404,
       `Erwartet ein DELETE 404 nach Hintergrundlöschung: ${JSON.stringify(checkDeleteRequests.slice(before))}`)
     return 'Anna löscht per API (204); Ben erhält DELETE 404, Dialog bleibt mit Listenlink offen und Fokus auf Bestätigung'
+  })
+
+  // US-4.20 verwendet sechs eigene Prüfungen aus der frisch eingespielten Datenbasis basis.
+  // Voraussetzung: Mandant Abschluss, Konten ben/anna; Aufruf: --only "US-4.20" --login ben.
+  // Prüfungen: netzAus (am Ende gesendet), neuladen (automatisch gesendet), sitzung (nach Anmeldung gesendet),
+  // abgelehnt (Mengenfehler bleibt lokal), ohneSpeicher (keine Persistenz), abschlussOffline (abgeschlossen).
+  // Folgezustand: alle sechs Prüfungen verändert; vor jedem weiteren Lauf Datenbasis basis neu einspielen.
+  // Ohne --only überspringt step() die Datenbasis-Schritte, da der Volllauf sie nicht enthält.
+  if (!onlyPrefix) console.log('HINWEIS US-4.20 übersprungen: benötigt Datenbasis basis und --only "US-4.20".')
+  const captureUrl = (key, unit = 'WC 2', item = 'Sauberkeit') => `${checkUrl(key, '')}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(item)}`
+  const captureApi = (key) => `/api/clients/Abschluss/checks/${CHECK_IDS[key]}`
+  const setNetworkOffline = async (offline) => {
+    await send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
+    await evaluate(`Object.defineProperty(navigator,'onLine',{configurable:true,value:${!offline}})`)
+    await evaluate(`window.dispatchEvent(new Event(${JSON.stringify(offline ? 'offline' : 'online')}))`)
+    await waitExpression(`navigator.onLine===${!offline}`, `Browser meldet Netz ${offline ? 'offline' : 'online'}`)
+  }
+  const indexedDrafts = async () => evaluate(`(async()=>{if(!indexedDB) return [];const databases=await indexedDB.databases();if(!databases.some((database)=>database.name==='checkit-local-drafts'))return [];return new Promise((resolve,reject)=>{const request=indexedDB.open('checkit-local-drafts');request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result;if(!db.objectStoreNames.contains('drafts')){db.close();resolve([]);return}const read=db.transaction('drafts').objectStore('drafts').getAll();read.onsuccess=()=>{db.close();resolve(read.result)};read.onerror=()=>reject(read.error)}})})()`)
+  const waitCapture = async (key, label) => waitExpression(`location.pathname===${JSON.stringify(captureUrl(key))}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, label)
+  const waitIndexedDraftCount = async (key, count) => until(async () => (await indexedDrafts()).filter((entry) => entry.check === CHECK_IDS[key] && entry.username === 'ben').length === count, `${key}: ${count} Einträge in IndexedDB`)
+  const offlineEntryCount = async (key, count) => {
+    await waitIndexedDraftCount(key, count)
+    await waitExpression(`document.querySelector('.check-capture__pending-count')?.textContent.trim()===${JSON.stringify(`${count} ${count === 1 ? 'Änderung' : 'Änderungen'} noch nicht gesendet`)}`, `${key}: ${count} lokale Änderungen`)
+    const entries = await indexedDrafts()
+    await require(entries.filter((entry) => entry.check === CHECK_IDS[key] && entry.username === 'ben').length === count, `${key}: IndexedDB enthält nicht genau ${count} Einträge: ${JSON.stringify(entries)}`)
+    await require(entries.every((entry) => !Object.keys(entry).some((field) => /password|token|csrf|cookie|session/i.test(field))), `${key}: IndexedDB enthält unzulässige Zugangsdatenfelder`)
+    return entries
+  }
+
+  await step('US-4.20 Netz weg: lokal sichern, Bildschirmwechsel und 320 px', async () => {
+    await inspectLogin('ben', 'US-4.20 Prüfer ben: Netzausfall')
+    const path = captureUrl('netzAus')
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitCapture('netzAus', 'Konkrete Menge und Bewertung nach Direktnavigation')
+    try {
+      await fill('#capture-quantity', '3')
+      await click(`document.querySelector('#capture-rating-0')`, 'Online-Vorbedingung: Menge mit aktiver Sitzung sichern')
+      await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'Online-Vorbedingung für CSRF und Sitzung')
+      await setNetworkOffline(true)
+      await require(await evaluate(`navigator.onLine===false`), 'CDP-Offline-Modus wird im Browser nicht angezeigt')
+      await fill('#capture-quantity', '2')
+      await click(`document.querySelector('#capture-rating-0')`, 'Bewertung verlassen und offline lokal sichern')
+      await waitIndexedDraftCount('netzAus', 1)
+      await fill('#capture-rating-0', '2')
+      await click(`document.querySelector('#capture-quantity')`, 'Menge verlassen und zweite Eingabe offline sichern')
+      await waitExpression(`document.querySelector('.check-capture__status')?.innerText.includes('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.')&&!![...document.querySelectorAll('.check-capture__status button')].find((button)=>button.textContent.trim()==='Jetzt senden')`, 'Offline-Statuszeile und Aktion Jetzt senden')
+      await offlineEntryCount('netzAus', 2)
+      await require(await evaluate(`!document.querySelector('[role=alert]')?.textContent.trim()`), 'Netzausfall zeigt ein rotes Fehlerbanner')
+      const currentStatus = await evaluate(`document.querySelector('.check-capture__status')?.innerText.trim()`)
+      await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+      try {
+        await waitExpression(`innerWidth===320&&document.querySelector('.check-capture__pending-count')?.textContent.includes('2 Änderungen noch nicht gesendet')&&!![...document.querySelectorAll('.check-capture__status button')].find((button)=>button.textContent.trim()==='Jetzt senden')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Offline-Status, Zähler und Senden bei 320 px ohne Seitenscroll')
+      } finally { await restoreWindowViewport() }
+      await click(`document.querySelector('.check-capture__actions .button:not(.button--secondary)')`, 'Offline zum nächsten Erfassungsbildschirm wechseln')
+      const nextPath = captureUrl('netzAus', 'WC 2', 'Tür')
+      await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Anderen Erfassungsbildschirm mit geladener Struktur anzeigen')
+      const offlineNextState = await evaluate(`({quantity:document.querySelector('#capture-quantity')?.value,count:document.querySelector('.check-capture__pending-count')?.textContent.trim(),alert:[...document.querySelectorAll('[role=alert]')].map((element)=>element.textContent.trim()).filter(Boolean)})`)
+      await require(offlineNextState.quantity==='1'&&/\d+ Änderungen? noch nicht gesendet/.test(offlineNextState.count??'')&&!offlineNextState.alert.length, `Gecachte Struktur oder lokaler Zähler fehlt: ${JSON.stringify(offlineNextState)}`)
+      return `2 lokale Einträge; anderer Erfassungsbildschirm offline mit gecachter Struktur/Zähler; kein Fehlerbanner; 320 px ohne Seitenscroll; ${currentStatus}`
+    } finally { await setNetworkOffline(false) }
+  })
+
+  await step('US-4.20 Netz zurück: genau ein Sendedurchlauf und bestätigte Werte', async () => {
+    await waitExpression(`location.pathname.startsWith(${JSON.stringify(captureUrl('netzAus', 'WC 2', 'Tür').split('/items/')[0])})&&!!document.querySelector('#capture-quantity')`, 'Erfassung vor Jetzt senden')
+    const before = checkEntryWriteRequests.length
+    if (await evaluate(`!!document.querySelector('.check-capture__status .button')`))
+      await click(`document.querySelector('.check-capture__status .button')`, 'Ungesendete Eingaben jetzt senden')
+    else await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Automatisches Senden nach Netzrückkehr')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Bestätigter Status und entfernter Zähler')
+    await waitExpression(`document.activeElement===document.querySelector('body')||document.activeElement===document.querySelector('h1')||document.activeElement?.closest('.check-capture__status')`, 'Tatsächlich fokussiertes Element nach erfolgreichem Senden')
+    const focus = await focusDescription()
+    if (focus === 'body') console.log('HINWEIS US-4.20 Fokus nach erfolgreichem Senden fiel auf body: Jetzt-senden-Schaltfläche verschwindet nach Bestätigung (Browserbeleg, Review F11).')
+    const writes = checkEntryWriteRequests.filter((entry) => entry.path.includes(CHECK_IDS.netzAus))
+    await until(() => writes.length >= 2 && writes.every((entry) => entry.status !== undefined), 'Mengen- und Bewertungsantworten im Mitschnitt')
+    await require(writes.length>=2&&writes[0].path.endsWith('/quantity')&&writes.some((entry)=>entry.path.includes('/ratings')&&entry.status===200)&&writes.every((entry)=>entry.status===200), `Erwartet Menge vor Bewertung und ausschliesslich bestätigte PUTs: ${JSON.stringify(writes)}`)
+    const remaining = await indexedDrafts()
+    await require(!remaining.some((entry) => entry.check===CHECK_IDS.netzAus), 'Bestätigte Einträge blieben in IndexedDB')
+    const api = new ApiClient('http://127.0.0.1:38090', 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
+    const detail = await api.get(captureApi('netzAus'))
+    const item = detail.units.find((unit)=>unit.name==='WC 2').items.find((entry)=>entry.checkElementType==='Sauberkeit')
+    await require(item.quantity===2&&item.ratings[0].value===2, `Serverwerte stimmen nicht: ${JSON.stringify({quantity:item.quantity,ratings:item.ratings})}`)
+    return `${writes.length} PUTs nach lokalem Screenwechsel, Menge zuerst und alle 200; Serverwerte bestätigt; IndexedDB leer; tatsächlicher Fokus ${focus}`
+  })
+
+  await step('US-4.20 Neuladen: lokalen Wert wiederherstellen und automatisch senden', async () => {
+    const path = captureUrl('neuladen')
+    await navigateDirect(`${baseUrl}${path}`); await waitCapture('neuladen', 'Erfassungsfelder vor Neuladen')
+    try {
+      await fill('#capture-quantity', '3'); await click(`document.querySelector('#capture-rating-0')`, 'Online-Vorbedingung für Neuladen sichern')
+      await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'Online-Vorbedingung vor Offlineänderung')
+      await setNetworkOffline(true)
+      await require(await evaluate(`navigator.onLine===false`), 'CDP-Offline-Modus wird im Browser nicht angezeigt')
+      await fill('#capture-quantity', '2')
+      await click(`document.querySelector('#capture-rating-0')`, 'Menge offline sichern')
+      await waitExpression(`document.querySelector('.check-capture__status')?.textContent.includes('Nur auf diesem Gerät gespeichert.')`, 'Menge lokal gespeichert vor Neuladen')
+      await offlineEntryCount('neuladen', 1)
+      await send('Network.emulateNetworkConditions', { offline: false, latency: 800, downloadThroughput: -1, uploadThroughput: -1 })
+      await evaluate(`Object.defineProperty(navigator,'onLine',{configurable:true,value:true});window.dispatchEvent(new Event('online'))`)
+      await waitExpression(`navigator.onLine===true`, 'Netz vor Neuladen wieder verfügbar')
+      await waitExpression(`document.body.innerText.includes('nur auf diesem Gerät gespeichert')&&document.querySelector('#capture-quantity')?.value==='2'`, 'Wiederhergestellter lokaler Wert vor Sendung')
+    } finally { await setNetworkOffline(false) }
+    await send('Page.reload', { ignoreCache: true })
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&document.querySelector('#capture-quantity')?.value==='2'&&document.body.innerText.includes('nur auf diesem Gerät gespeichert')`, 'Konkreter wiederhergestellter Wert und Gerätehinweis', timeoutMs * 2)
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Automatisches Senden nach Neuladen')
+    const api = new ApiClient('http://127.0.0.1:38090', 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
+    const detail = await api.get(captureApi('neuladen'))
+    const item = detail.units.find((unit)=>unit.name==='WC 2').items.find((entry)=>entry.checkElementType==='Sauberkeit')
+    await require(item.quantity===2&&await evaluate(`document.querySelector('#capture-quantity')?.value==='2'`), `Neuer Wert nicht serverseitig und sichtbar: ${item.quantity}`)
+    return 'Neuladen stellte lokalen Wert mit Wort-Hinweis wieder her, sandte automatisch und zeigte den neuen Serverwert'
+  })
+
+  await step('US-4.20 Sitzung abgelaufen: Eingabe bleibt und Anmeldung setzt fort', async () => {
+    if (await evaluate(`location.pathname==='/login'`)) {
+      await fill('#username', accounts.ben.username); await fill('#password', accounts.ben.password)
+      await click(`document.querySelector('button[type=submit]')`, 'Ben vor Sitzungsablauf anmelden')
+      await waitExpression(`document.querySelector('.app-account')?.innerText.includes('ben')`, 'Ben vor Sitzungsablauf angemeldet')
+    }
+    const path = captureUrl('sitzung')
+    await navigateDirect(`${baseUrl}${path}`); await waitCapture('sitzung', 'Erfassungsfelder vor Sitzungsablauf')
+    let sessionCookie
+    try {
+      await fill('#capture-quantity', '3'); await click(`document.querySelector('#capture-rating-0')`, 'Online-Vorbedingung für Sitzungsablauf sichern')
+      await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'Online-Vorbedingung vor Sitzungsablauf')
+      await setNetworkOffline(true)
+      await require(await evaluate(`navigator.onLine===false`), 'CDP-Offline-Modus wird im Browser nicht angezeigt')
+      await fill('#capture-quantity', '2'); await click(`document.querySelector('#capture-rating-0')`, 'Eingabe offline lokal sichern')
+      await waitExpression(`document.querySelector('.check-capture__status')?.textContent.includes('Nur auf diesem Gerät gespeichert.')`, 'Eingabe vor Sitzungsablauf lokal gespeichert')
+      await offlineEntryCount('sitzung', 1)
+      const cookies = await send('Network.getCookies', { urls: [baseUrl] })
+      sessionCookie = cookies.cookies.find((cookie)=>cookie.name==='checkit_session'&&new URL(baseUrl).hostname===cookie.domain.replace(/^\./,''))
+      await require(Boolean(sessionCookie), 'HttpOnly-Sitzungscookie für Basis-URL nicht gefunden')
+      const browserCookies = cookies.cookies.filter((cookie)=>new URL(baseUrl).hostname===cookie.domain.replace(/^\./,'')).map((cookie)=>`${cookie.name}=${cookie.value}`).join('; ')
+      const sessionResponse = await fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: browserCookies }, cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) })
+      const session = await sessionResponse.json()
+      await require(sessionResponse.status===200&&typeof session.csrfToken==='string', `CSRF-Token für Browser-Sitzung nicht verfügbar: ${sessionResponse.status}`)
+      const logoutResponse = await fetch(`${baseUrl}/api/auth/logout`, { method: 'POST', headers: { Cookie: browserCookies, 'X-CSRF-Token': session.csrfToken }, cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) })
+      await require(logoutResponse.status===200, `Serverseitiges Abmelden für Sitzungsablauf ergab ${logoutResponse.status}`)
+    } finally { await setNetworkOffline(false) }
+    await require((await indexedDrafts()).some((entry)=>entry.check===CHECK_IDS.sitzung&&entry.username==='ben'), 'Eingabe nach SESSION_EXPIRED fehlt in IndexedDB')
+    await evaluate(`window.dispatchEvent(new Event('online'))`)
+    await until(()=>checkEntryWriteRequests.some((entry)=>entry.path.includes(CHECK_IDS.sitzung)&&entry.status===401),'Browser-Schreibanfrage nach Serverabmeldung liefert 401 SESSION_EXPIRED')
+    const expiredRequest = checkEntryWriteRequests.find((entry)=>entry.path.includes(CHECK_IDS.sitzung)&&entry.status===401)
+    await require(Boolean(expiredRequest), `Sitzung wurde nicht mit HTTP 401 abgelehnt: ${JSON.stringify(recentResponses.slice(-8))}`)
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')&&document.body.innerText.includes('Ihre Sitzung ist abgelaufen.')`, 'Sitzungsablauf leitet zur Anmeldung mit Hinweis')
+    await send('Page.reload', { ignoreCache: true })
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'Anmeldeseite erneuert CSRF-Token nach Sitzungsablauf')
+    await fill('#username', accounts.ben.username); await fill('#password', accounts.ben.password)
+    await click(`document.querySelector('button[type=submit]')`, 'Ben erneut anmelden')
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&document.activeElement===document.querySelector('h1')`, 'Rückkehr zur selben Erfassung mit tatsächlichem h1-Fokus')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')&&!(document.querySelector('[role=alert]')?.textContent.trim())`, 'Automatisches Senden nach Anmeldung ohne Erfolgsbanner und mit entferntem Zähler', timeoutMs * 2)
+    await require(!(await indexedDrafts()).some((entry)=>entry.check===CHECK_IDS.sitzung), 'Nach Anmeldung gesendeter Eintrag wurde nicht entfernt')
+    const api = new ApiClient('http://127.0.0.1:38090', 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
+    const detail = await api.get(captureApi('sitzung'))
+    await require(detail.units.find((unit)=>unit.name==='WC 2').items.find((entry)=>entry.checkElementType==='Sauberkeit').quantity===2, 'Sitzungsänderung fehlt am Server')
+    await logout('US-4.20 für Sichtbarkeit unter anna abmelden')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'Anna anmelden nach Ben')
+    await fill('#username', accounts.anna.username); await fill('#password', accounts.anna.password); await click(`document.querySelector('button[type=submit]')`, 'Anna anmelden')
+    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('anna')`, 'Anna angemeldet')
+    await navigateDirect(`${baseUrl}${path}`); await waitCapture('sitzung', 'Erfassungsfelder unter anna')
+    await require(await evaluate(`document.querySelector('#capture-quantity')?.value==='2'&&!document.querySelector('.check-capture__local-hint')&&!document.querySelector('.check-capture__pending-count')`), 'Anna sieht oder sendet Bens lokalen Eintrag statt des gespeicherten Serverwerts')
+    return 'SESSION_EXPIRED: IDB-Eintrag blieb; Anmeldung kehrte zur gleichen Prüfung mit h1-Fokus zurück, sendete automatisch; anna sah keinen lokalen Eintrag'
+  })
+
+  await step('US-4.20 Abgelehnt: 422 bleibt als Feldfehler, Rest wird gesendet', async () => {
+    if (await evaluate(`document.querySelector('.app-account')?.innerText.includes('anna')`)) await logout('Anna für Ablehnungsprüfung abmelden')
+    if (await evaluate(`location.pathname==='/login'`)) {
+      await fill('#username', accounts.ben.username); await fill('#password', accounts.ben.password)
+      await click(`document.querySelector('button[type=submit]')`, 'Ben vor Ablehnungsprüfung anmelden')
+      await waitExpression(`document.querySelector('.app-account')?.innerText.includes('ben')`, 'Ben vor Ablehnungsprüfung angemeldet')
+    }
+    const path = captureUrl('abgelehnt')
+    await navigateDirect(`${baseUrl}${path}`); await waitCapture('abgelehnt', 'Menge und Bewertung im Fehlerfall')
+    const before = checkEntryWriteRequests.length
+    try {
+      await fill('#capture-rating-0', '2'); await click(`document.querySelector('#capture-quantity')`, 'Online-Vorbedingung: Rating mit aktiver Sitzung sichern')
+      await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'Online-Vorbedingung vor Ablehnung')
+      await setNetworkOffline(true)
+      await require(await evaluate(`navigator.onLine===false`), 'CDP-Offline-Modus wird im Browser nicht angezeigt')
+      await fill('#capture-quantity', '1'); await click(`document.querySelector('#capture-rating-0')`, 'Menge offline sichern')
+      await waitIndexedDraftCount('abgelehnt', 1)
+      await fill('#capture-rating-1', '0'); await click(`document.querySelector('#capture-quantity')`, 'Anderes Bewertungsfeld offline ändern')
+      await offlineEntryCount('abgelehnt', 2)
+    } finally { await setNetworkOffline(false) }
+    await waitExpression(`document.querySelector('#capture-quantity-error')?.textContent.includes('Menge')&&document.querySelector('#capture-quantity')?.getAttribute('aria-invalid')==='true'`, 'QUANTITY_BELOW_VALUES als verständlicher Feldfehler')
+    const writes = checkEntryWriteRequests.slice(before).filter((entry)=>entry.path.includes(CHECK_IDS.abgelehnt))
+    await until(()=>writes.length>=2&&writes.every((entry)=>entry.status!==undefined),'422 und erfolgreiche Bewertungsantwort')
+    await require(writes.length===2&&writes[0].path.endsWith('/quantity')&&writes[0].status===422&&writes[1].path.includes('/ratings/')&&writes[1].status===200,`Erwartet Mengen-422 gefolgt von Wert-200: ${JSON.stringify(writes)}`)
+    const drafts = await indexedDrafts()
+    await require(drafts.some((entry)=>entry.check===CHECK_IDS.abgelehnt&&entry.kind==='quantity'&&entry.value===1)&&!drafts.some((entry)=>entry.check===CHECK_IDS.abgelehnt&&entry.kind==='rating'),`Abgelehnter Eintrag/erfolgreicher Rest unerwartet: ${JSON.stringify(drafts)}`)
+    return 'Menge 422 QUANTITY_BELOW_VALUES bleibt als lokaler Eintrag mit Feldfehler; Bewertungs-PUT 200 entfernt den übrigen Eintrag'
+  })
+
+  await step('US-4.20 Kein IndexedDB: Warnung und kein falscher Gespeichert-Status', async () => {
+    const path = captureUrl('ohneSpeicher')
+    const injected = await send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(window,'indexedDB',{configurable:true,value:undefined})` })
+    try {
+      await navigateDirect(`${baseUrl}${path}`); await waitCapture('ohneSpeicher', 'Erfassungsfelder ohne IndexedDB')
+      await waitExpression(`document.querySelector('.check-capture__storage-warning')?.textContent.includes('Dieses Gerät kann Eingaben nicht lokal sichern. Bei Netzausfall gehen ungesendete Eingaben verloren.')`, 'Persistenter Hinweis zu fehlendem lokalem Speicher')
+      try {
+        await setNetworkOffline(true)
+        await fill('#capture-quantity', '2'); await click(`document.querySelector('#capture-rating-0')`, 'Offline-Eingabe ohne lokalen Speicher')
+        await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()!=='Gespeichert'`, 'Offline-Eingabe darf nicht fälschlich als gespeichert gelten')
+        await require(await evaluate(`document.querySelector('.check-capture__storage-warning')?.textContent.includes('Bei Netzausfall gehen ungesendete Eingaben verloren.')&&document.querySelector('.check-capture__status')?.textContent.trim()!=='Gespeichert'`), 'Hinweis fehlt oder ungespeicherte Eingabe wird als Gespeichert angezeigt')
+      } finally { await setNetworkOffline(false) }
+    } finally { await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: injected.identifier }) }
+    return 'IndexedDB vor Seitenladen deaktiviert; Warnung sichtbar; offline kein falscher Gespeichert-Status; Injektion entfernt'
+  })
+
+  await step('US-4.20 Prüfung während Offline-Eingabe abgeschlossen: drei Werte verworfen', async () => {
+    if (await evaluate(`document.querySelector('.app-account')?.innerText.includes('anna')`)) await logout('Anna für Abschlusskonflikt abmelden')
+    if (await evaluate(`location.pathname==='/login'`)) {
+      await fill('#username', accounts.ben.username); await fill('#password', accounts.ben.password)
+      await click(`document.querySelector('button[type=submit]')`, 'Ben vor Abschlusskonflikt anmelden')
+      await waitExpression(`document.querySelector('.app-account')?.innerText.includes('ben')`, 'Ben vor Abschlusskonflikt angemeldet')
+    }
+    const path = captureUrl('abschlussOffline')
+    await navigateDirect(`${baseUrl}${path}`); await waitCapture('abschlussOffline', 'Erfassungsfelder vor parallelem Abschluss')
+    try {
+      await fill('#capture-quantity', '3'); await click(`document.querySelector('#capture-rating-0')`, 'Online-Vorbedingung für Abschluss sichern')
+      await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'Online-Vorbedingung vor Abschlusskonflikt')
+      await setNetworkOffline(true)
+      await require(await evaluate(`navigator.onLine===false`), 'CDP-Offline-Modus wird im Browser nicht angezeigt')
+      await fill('#capture-quantity', '2'); await click(`document.querySelector('#capture-rating-0')`, 'Menge offline sichern')
+      await waitIndexedDraftCount('abschlussOffline', 1)
+      await fill('#capture-rating-0', '2'); await click(`document.querySelector('#capture-rating-1')`, 'Erste Bewertung offline sichern')
+      await waitIndexedDraftCount('abschlussOffline', 2)
+      await fill('#capture-rating-1', '1'); await click(`document.querySelector('#capture-quantity')`, 'Zweite Bewertung offline sichern')
+      await offlineEntryCount('abschlussOffline', 3)
+      const anna = new ApiClient('http://127.0.0.1:38090', 'anna'); await anna.login(accounts.anna.username, accounts.anna.password)
+      await anna.post(`${captureApi('abschlussOffline')}/completion`, {}, [200])
+    } finally { await setNetworkOffline(false) }
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.includes('Diese Prüfung wurde abgeschlossen. 3 Eingaben wurden nicht übernommen.')&&document.querySelector('#capture-quantity')?.readOnly&&document.querySelector('#capture-rating-0')?.readOnly`, 'Abschlussmeldung mit Zahl und lesenden Feldern')
+    await require(!(await indexedDrafts()).some((entry)=>entry.check===CHECK_IDS.abschlussOffline), 'Abgeschlossene Prüfung hinterließ lokale Eingaben')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Abschlusszustand setzt den Fokus auf die Hauptüberschrift')
+    const focusEvidence = await evaluate(`({activeElement:document.activeElement?.tagName?.toLowerCase(), activeText:document.activeElement?.textContent?.trim(), alertText:[...document.querySelectorAll('[role=alert]')].map((element)=>element.textContent.trim()).filter(Boolean)})`)
+    await require(focusEvidence.activeElement==='h1'&&focusEvidence.alertText.length===0, `Abschlusszustand zeigt Fehlerbanner oder falschen Fokus: ${JSON.stringify(focusEvidence)}`)
+    return `Anna schloss per ApiClient im Hintergrund ab; genau 3 Eingaben verworfen, Anzeige lesend, IndexedDB bereinigt; Browserbeleg ${JSON.stringify(focusEvidence)}`
   })
 
   // US-4.12 bis US-4.16 stehen nach US-4.11 und vor „Aufräumen und Mandant löschen“.

@@ -2,7 +2,7 @@
 
 > Offline ist **vorbereitet, nicht gebaut** (Roadmap O2, Auftraggeber 2026-12-09): kein Service Worker, kein Vorab-Laden, keine Nachsendewarteschlange im Hintergrund. In der Oberfläche heißt der Zustand „nur auf diesem Gerät gespeichert“, **nicht** „Entwurf“ (Verwechslung mit dem Entwurf des Prüfprofils; Altsystem-Recherche, Abschnitt 10).
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Must – Vorgabe des Auftraggebers: Eingaben dürfen bei Netzausfall und Sitzungsablauf nicht verloren gehen; Prüfer arbeiten vor Ort mit schwachem Netz.
 - **Abhängigkeiten:** US-4.13 bis US-4.16 (Bildschirm, Sammelklick, Begründung); Backend-Wiederholbarkeit aus US-4.9 (Anlegekennung) und US-4.12 (Schreibvorgänge „setze auf Wert“)
@@ -37,21 +37,21 @@ Als Prüfer möchte ich, dass meine Eingaben auf dem Gerät gesichert sind, bis 
 
 ## Prüfung
 
-Kein T3 (keine Datenbankänderung). Gegenprobe (höchstens zwei): (a) Persistieren vor dem Senden entfernen → `localDraft.test › Sitzungsablauf erhält Eingaben` rot an „Eintrag nach Ablauf vorhanden“; (b) Entfernen nach Bestätigung (nicht vor) → `› Wiederholung sendet nicht erneut` rot. Rauchtest: Netzausfall per Browserwerkzeug (Netzbedingungen offline) und serverseitig widerrufene Sitzung (wie US-1.2), neuer Abschnitt `--only "US-4.20"`.
+Kein T3 (keine Datenbankänderung). Gegenproben (je an erwarteter Assertion rot, Original per Hash wiederhergestellt): (a) bedingungsloses Entfernen statt Compare-and-Delete → `localDraft.test` rot („expected [ 2 ] to deeply equal [ 2, 4 ]“); (b) Persistieren vor dem Senden entfernen → `localDraft.test` rot („expected "put" to be called once, but got 0 times“); Rauchtest: dieselbe Entfernung → „US-4.20 Sitzung abgelaufen“ rot an „Eingabe vor Sitzungsablauf lokal gespeichert“. Rauchtest: Netzausfall per CDP (`Network.emulateNetworkConditions`), Sitzungsablauf serverseitig (Abmelden mit behaltenem Cookie ergibt 401 `SESSION_EXPIRED`; Cookie löschen ergäbe 403), Abschnitt `--only "US-4.20"` gegen die Datenbasis.
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-SITZUNGSABLAUF | T1 (Frontend), T4 | `localDraft.test › Sitzungsablauf erhält Eingaben und sendet nach Anmeldung`; `AuthProvider.test` (bestehend); Rauchtest „US-4.20 Sitzung widerrufen, Eingaben bleiben, nach Anmeldung gesendet“ | ✖ offen |
-| S-FEHLER-SERVER, S-FOKUS-FEHLER, S-DOPPELKLICK | T1 (Frontend) | `localDraft.test › 503 und BACKEND_UNREACHABLE bleiben lokal ohne Banner`, `› Jetzt senden sendet nicht doppelt` | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers local save states`; Rauchtest „US-4.20 320 px“ | ✖ offen |
-| S-AUTH | T1 (Frontend) | Guard-Test bestehend (`CaptureScreen.test`) | ✖ offen |
-| AC1, AC2, AC3 | T1 (Frontend), T4 | `localDraft.test › erst lokal dann senden`, `› offline: Zähler, Hinweis, Wechsel erlaubt`, `› online-Ereignis sendet in Reihenfolge, letzter Stand gewinnt` (fake-indexeddb); Rauchtest „US-4.20 Netz weg, erfassen, Netz zurück“ | ✖ offen |
-| AC4 | T2, T1 (Frontend) | `CheckHttpSliceTest.replayOfSameWritesChangesNothing` (zweimal dieselbe Folge, Bestand gleich, Anlegen mit gleicher Kennung); `localDraft.test › Sammelklick wird als einzelne Werte vorgemerkt` | ✖ offen |
-| AC5 | T1 (Frontend), T4 | `localDraft.test › Wiederaufnahme zeigt lokale Werte mit Hinweis`; Rauchtest „US-4.20 Seite neu laden mit ungesendeter Änderung“ | ✖ offen |
-| AC6 | T1 (Frontend) | `localDraft.test › ein anderer Benutzer sieht und sendet fremde Einträge nie` | ✖ offen |
-| AC7, AC8 | T1 (Frontend) | `localDraft.test › 422 bleibt als abgelehnt, Rest wird gesendet`, `› CHECK_COMPLETED verwirft mit Zahl`, `› CHECK_NOT_FOUND führt zur Liste` | ✖ offen |
-| AC9 | T1 (Frontend) | `localDraft.test › ohne IndexedDB Hinweis, Erfassung funktioniert` | ✖ offen |
-| AC10 | T1 (Frontend) | `localDraft.test › Speicher enthält keine Nachweise, Einträge werden entfernt` | ✖ offen |
+| S-SITZUNGSABLAUF | T1 (Frontend), T4 | `localDraft.test › Sitzungsablauf erhält Eingaben und sendet nach Anmeldung`; `CheckCapturePage.test › Sitzung abgelaufen: Link, Eingaben bleiben und Rückkehradresse bleibt erhalten`; Rauchtest „US-4.20 Sitzung abgelaufen: Eingabe bleibt und Anmeldung setzt fort“ | ✔ grün |
+| S-FEHLER-SERVER, S-FOKUS-FEHLER, S-DOPPELKLICK | T1 (Frontend) | `localDraft.test › navigator offline erhält den lokalen Entwurf und meldet den Netzfehler als persistiert`, `› Jetzt senden sendet nicht doppelt`; `CheckCapturePage.test › echter Offline-Zustand bleibt als lokaler Entwurf statt als fehlgeschlagen markiert` | ✔ grün |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx` (lokale Speicherzustände); Rauchtest „US-4.20 Netz weg: lokal sichern, Bildschirmwechsel und 320 px“ | ✔ grün |
+| S-AUTH | T1 (Frontend) | Guard-Tests bestehend (`CheckCapturePage.test`) | ✔ grün |
+| AC1, AC2, AC3 | T1 (Frontend), T4 | `localDraft.test › erst lokal dann senden`, `› Wiederholung sendet nicht erneut`, `› online-Ereignis sendet in Reihenfolge, letzter Stand gewinnt`, `› bewahrt einen während des Sendens neu eingegebenen Stand`, `› löscht einen inzwischen ersetzten Eintrag beim Compare-and-Delete nicht`; `CheckCapturePage.test › Netz weg zeigt Zähler und Jetzt senden ohne Banner`, `› Jetzt senden stellt zu und entfernt nach Bestätigung den lokalen Eintrag`, `› nutzt beim Offline-Routenwechsel die zuletzt geladene Prüfungsstruktur mit lokalen Werten`; Rauchtest „US-4.20 Netz weg…“, „Netz zurück: genau ein Sendedurchlauf und bestätigte Werte“ | ✔ grün |
+| AC4 | T2, T1 (Frontend) | `CheckHttpSliceTest.replayOfSameWritesChangesNothing` (zweimal dieselbe Folge, Bestand gleich, Anlegen mit gleicher Kennung); `localDraft.test › Sammelklick wird als einzelne Werte vorgemerkt` | ✔ grün |
+| AC5 | T1 (Frontend), T4 | `CheckCapturePage.test › Wiederaufnahme zeigt lokale Werte mit Hinweis vor den Serverwerten`; `localDraft.test › Wiederaufnahme laedt lokale Eintraege des Benutzers`; Rauchtest „US-4.20 Neuladen: lokalen Wert wiederherstellen und automatisch senden“ | ✔ grün |
+| AC6 | T1 (Frontend), T4 | `localDraft.test › ein anderer Benutzer sieht und sendet fremde Eintraege nie`, `› IndexedDB bindet Einträge an den angemeldeten Benutzer`; Rauchtest „Sitzung abgelaufen…“ (anna sieht keinen Eintrag) | ✔ grün |
+| AC7, AC8 | T1 (Frontend), T4 | `localDraft.test › 422 bleibt als abgelehnt, Rest wird gesendet`, `› CHECK_COMPLETED verwirft mit Zahl`, `› CHECK_NOT_FOUND`; `CheckCapturePage.test › abgelehnte Eingabe bleibt sichtbar…`, `› CHECK_COMPLETED mit mehreren verworfenen Eingaben nennt die Zahl`; Rauchtest „US-4.20 Abgelehnt…“, „Prüfung während Offline-Eingabe abgeschlossen: drei Werte verworfen“ | ✔ grün |
+| AC9 | T1 (Frontend), T4 | `localDraft.test › ohne IndexedDB funktioniert die Erfassung`; `CheckCapturePage.test › zeigt ohne lokalen Speicher den bleibenden Hinweis…`, `› zeigt bei fehlendem IndexedDB und Serverfehler keinen gespeicherten Zustand`; Rauchtest „US-4.20 Kein IndexedDB: Warnung und kein falscher Gespeichert-Status“ | ✔ grün |
+| AC10 | T1 (Frontend), T4 | `localDraft.test › Speicher enthaelt keine Nachweise, Eintraege werden entfernt`; Rauchtest „Netz weg…“ (IndexedDB-Felder geprüft) | ✔ grün |
 
 ## Annahmen und offene Fragen
 
@@ -59,22 +59,38 @@ Kein T3 (keine Datenbankänderung). Gegenprobe (höchstens zwei): (a) Persistier
 - UX: Texte „nur auf diesem Gerät gespeichert“ statt „Entwurf“; Glossareintrag `locallySaved` (Recherche Abschnitt 10).
 - Sicherheit: gemeinsam genutzte Geräte (Bindung an Anmeldenamen, AC6); Hinweis für `@architect`: Schlüsselung nach Mandant, Prüfung, Anmeldename.
 
+## Review (clean-code-guardian, eine Runde, 2026-12-11)
+
+Kein kritisch. Behoben im selben Paket: F1 (hoch, Bestätigung des älteren Stands löschte den neueren: Compare-and-Delete), F2 (hoch, falsches „Gespeichert“ ohne IndexedDB), F3 (hoch, Anzeige sprang auf den alten Serverwert zurück: `onConfirmed`), F4 (hoch, Statuszeile „Gespeichert“ bei Fehler), F7 (Store je Render), F5-Teil (`NOT_AUTHENTICATED`), F9 (abgelehnt wird bei erneutem Senden neu versucht), Schutz ohne Test S1 bis S4. Im Browser zusätzlich gefunden und behoben: Offline-Wechsel zu einem anderen Erfassungsbildschirm lud die Struktur neu und scheiterte (Cache der zuletzt geladenen Struktur als Rückfall bei Netzfehler, AC2); `navigator.onLine === false` ließ `sendPending` still zurückkehren (Komponententests liefen immer mit `onLine === true`).
+
+**Backlog (mittel/niedrig, nicht umgesetzt):**
+- **F6:** Anmeldename gegen die tatsächliche Sitzung prüfen (zwei Tabs).
+- **F10:** Zahl bei `CHECK_COMPLETED` aus zwei Quellen abgleichen.
+- **F11:** Fokus nach „Jetzt senden“ bei Erfolg prüfen.
+- **F12:** Speicher-Schlüssel strukturiert mit JSON statt `|` kodieren.
+- **Offen:** Mandantenumbenennung kann gespeicherte Einträge verwaisen; Einträge bleiben beim Abmelden absichtlich bestehen (F13).
+- **F14:** Aufräumen: toter `if (!batch.length)`-Zweig, `queue` und `activeSend`, lange `sendPending`-Funktion sowie Store-Erzeugung je Render in der Sandbox.
+- **F15:** Zwei Tabs können denselben Eintrag senden (idempotent, aber ohne Koordination).
+
 ## Verlauf
 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-10 | Aus Story-Schnitt E4 Teil 2 |
+| In Arbeit | 2026-12-11 02:07 | Backend-Beleg und Frontend Teil 1 (bis 02:28); Unterbrechung durch Rechnerneustart (02:30 bis 09:06) |
+| In Arbeit | 2026-12-11 09:06 | Frontend Teil 2, Review, Nachbesserung, Datenbasis und Rauchtest (bis 10:50) |
+| Done | 2026-12-11 | Tests grün, Review eingearbeitet, Rauchtest-Teillauf 7/7, Regression US-4.17/4.18/4.19 grün |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
-| Zeilen der Story-Datei | |
-| Eigene AC | |
-| Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
-| Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | |
-| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | Beginn 2026-12-11 02:07; Commit siehe `git log`; Netto ca. 3 h (ohne die Unterbrechung 02:30 bis 09:06 durch den Rechnerneustart); davon ca. 1 h 45 min Rauchtest (zwei Aufträge mit Diagnose) |
+| Zeilen der Story-Datei | ca. 110 |
+| Eigene AC | 10 |
+| Standardkriterien (Kennungen unter „Gilt“) | 7 |
+| Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | 9 Aufträge (Backend-Beleg, Frontend Teil 1, Teil 2 (ein Abbruch durch Neustart), Review, Nachbesserung, Datenbasis/Rauchtest, Diagnose, Rauchtest grün) |
+| Im Browser gefundene Mängel (Zahl, je ein Stichwort) | 2 echte (Offline-Bildschirmwechsel ohne gecachte Struktur; `navigator.onLine=false` ergab stilles Abbrechen und „Nicht gespeichert“); übrige Rotstellen waren Skript-/Simulationsfehler (Cookie löschen ergibt 403 statt 401; falsche Eingabe-Reihenfolge; Abgelehnt-Schritt) |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | 4 hohe Mängel erst im Review (nicht in den Tests): Datenverlust-Race, falsches „Gespeichert“ ohne IndexedDB, Rücksprung der Anzeige, Statuszeile bei Fehler; Komponententests fanden 0 davon |
+| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | nicht je Phase gemessen; Backend-Beleg 02:08 bis 02:10; Frontend Teil 1 bis 02:28; Teil 2, Review, Nachbesserung 09:06 bis ca. 09:45; Rauchtest 09:48 bis 10:50; Volllauf der Welle steht aus |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | 23 Teilläufe US-4.20 (Ausgabedateien `us420s-1` bis `-23`, davon 13 im Diagnoseauftrag, 10 im letzten); letzter Lauf 7/7 (`us420s-22.txt`, 22 s); Regression 4.17 9/9, 4.18 5/5, 4.19 6/6; Volllauf am Wellenende |

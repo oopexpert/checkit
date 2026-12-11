@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason, type CheckItemUpdate, type CheckStructure, type CheckStructureItem } from '../../api/checks';
+import { useOptionalAuth } from '../../auth/AuthProvider';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
@@ -13,6 +14,8 @@ import { formatQuantity } from '../../lib/quantity';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
 import { findNextMissingItem } from './checkProgress';
+import { useCheckAutosave } from './localDraft/useCheckAutosave';
+import type { LocalDraft, LocalDraftStore } from './localDraft/LocalDraftStore';
 
 export interface CheckCaptureDeps {
   client: string;
@@ -26,6 +29,9 @@ export interface CheckCaptureDeps {
   saveRating?(client: string, check: string, unit: string, item: string, quality: string, value: number | null): Promise<unknown>;
   saveRatings?(client: string, check: string, unit: string, item: string, values: Record<string, number>): Promise<unknown>;
   saveReason?(client: string, check: string, unit: string, item: string, reason: string | null): Promise<unknown>;
+  username?: string;
+  draftStore?: LocalDraftStore;
+  persistentDrafts?: boolean;
 }
 
 export function CheckCapturePage() {
@@ -37,6 +43,17 @@ export function CheckCapturePage() {
 
 type FieldErrors = Record<string, string>;
 type SaveState = 'saved' | 'saving' | 'failed';
+
+const checkStructureCache = new Map<string, CheckStructure>();
+
+function structureCacheKey(client: string, check: string): string {
+  return JSON.stringify([client, check]);
+}
+
+function isNetworkFailure(error: unknown): boolean {
+  return error instanceof TypeError || (error instanceof ApiError
+    && (error.status === 0 || error.status === 503 || error.code === 'BACKEND_UNREACHABLE'));
+}
 
 function parseValue(text: string): number | null | 'invalid' | 'negative' | 'too-large' | 'decimals' {
   if (!text.trim()) return null;
@@ -57,9 +74,26 @@ function isInputIssue(value: ParsedValue): value is 'invalid' | 'negative' | 'to
 
 export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const { t } = useTranslation();
+  const location = useLocation();
   const navigate = useNavigate();
+  const auth = useOptionalAuth();
+  const username = auth?.state.status === 'authenticated' ? auth.state.user.username : deps.username;
+  const hasDraftOwner = Boolean(auth) || Boolean(deps.username);
+  const canSendDrafts = hasDraftOwner && (!auth || auth.state.status === 'authenticated');
   const { client, canonicalClient, check, unit: routeUnit, item: routeItem, membership } = deps;
   const clientName = canonicalClient || client;
+  const autosave = useCheckAutosave({
+    client: clientName, check, username, persist: Boolean(auth) || Boolean(deps.username), store: deps.draftStore, persistentAvailable: deps.persistentDrafts,
+    send: (draft) => sendDraft(deps, clientName, check, draft),
+    sendRatingsBatch: (drafts) => (deps.saveRatings ?? updateCheckRatings)(clientName, check, drafts[0].unit, drafts[0].item,
+      Object.fromEntries(drafts.map((draft) => [draft.quality!, draft.value as number]))),
+    onConfirmed: (draft, response) => {
+      const updatedItem = (response as { item?: CheckItemUpdate } | undefined)?.item;
+      if (updatedItem) setDetail((previous) => previous ? applyItemUpdate(previous, draft.unit, updatedItem) : previous);
+    },
+  });
+  const saveDraft = (draft: Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>) => autosave.persistAndSend(draft);
+  const saveDrafts = (drafts: Array<Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>>) => autosave.persistManyAndSend(drafts, true);
   const [detail, setDetail] = useState<CheckStructure>();
   const [failedLoad, setFailedLoad] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -76,8 +110,11 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [reasonSelected, setReasonSelected] = useState(false);
   const [reasonError, setReasonError] = useState('');
   const [actionError, setActionError] = useState('');
+  const [sendPending, setSendPending] = useState(false);
   const busy = useRef(false);
   const completedConflictRef = useRef(false);
+  const checkNotFoundRef = useRef(false);
+  const completedEntryCount = useRef(0);
   const quantitySaved = useRef(false);
   const quantityRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -93,22 +130,33 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     setDetail(undefined); setFailedLoad(false); setNotFound(false); setCheckNotFound(false);
     void load.current(clientName, check).then((result) => {
       if (!active) return;
+      const cacheKey = structureCacheKey(clientName, check);
       if (result.state === 'COMPLETED') {
+        checkStructureCache.delete(cacheKey);
         navigate(`/my-clients/${encodeURIComponent(clientName)}/checks/${encodeURIComponent(check)}`, { replace: true });
         return;
       }
+      checkStructureCache.set(cacheKey, result);
       setDetail(result);
     }).catch((error: unknown) => {
       if (!active) return;
-      if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') { setNotFound(true); setCheckNotFound(true); }
+      if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') {
+        checkStructureCache.delete(structureCacheKey(clientName, check));
+        setNotFound(true); setCheckNotFound(true);
+      }
       else if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_ITEM_NOT_FOUND') setNotFound(true);
       else if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setFailedLoad(true);
-      else setFailedLoad(true);
+      else if (isNetworkFailure(error)) {
+        const cached = checkStructureCache.get(structureCacheKey(clientName, check));
+        if (cached) setDetail(cached);
+        else setFailedLoad(true);
+      } else setFailedLoad(true);
     });
     return () => { active = false; };
-  }, [check, clientName, loadKey, membership, navigate]);
+  }, [check, clientName, loadKey, membership, navigate, routeUnit, routeItem]);
 
-  const items = useMemo(() => detail?.units.flatMap((entry) => entry.items.map((candidate) => ({ unit: entry, item: candidate }))) ?? [], [detail]);
+  const displayDetail = useMemo(() => detail ? applyLocalDrafts(detail, autosave.localDrafts) : undefined, [detail, autosave.localDrafts]);
+  const items = useMemo(() => displayDetail?.units.flatMap((entry) => entry.items.map((candidate) => ({ unit: entry, item: candidate }))) ?? [], [displayDetail]);
   const position = items.findIndex(({ unit: entry, item: candidate }) => entry.name === routeUnit && candidate.checkElementType === routeItem);
   const current = position >= 0 ? items[position] : undefined;
   const previous = position > 0 ? items[position - 1] : undefined;
@@ -117,7 +165,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const basePath = `/my-clients/${encodeURIComponent(clientName)}/checks`;
   const overviewPath = `${basePath}/${encodeURIComponent(check)}`;
   const summaryPath = `${overviewPath}/summary`;
-  const nextMissing = detail && current ? findNextMissingItem(detail, current.unit.name, current.item.checkElementType) : undefined;
+  const nextMissing = displayDetail && current ? findNextMissingItem(displayDetail, current.unit.name, current.item.checkElementType) : undefined;
 
   useEffect(() => {
     if (!current) return;
@@ -127,23 +175,52 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     setReasonText(current.item.reason ?? ''); setReasonSelected(false); setReasonError('');
     setActionError('');
     setErrors({}); setQuantityDirty(false); setSaveState('saved'); setRetrySave(undefined);
-  }, [current?.unit.name, current?.item.checkElementType, current?.item.quantity, current?.item.ratings]);
+  }, [current?.unit.name, current?.item.checkElementType]);
+
+  useEffect(() => {
+    if (autosave.status === 'completed') {
+      checkStructureCache.delete(structureCacheKey(clientName, check));
+      completedConflictRef.current = true;
+      setCompletedConflict(true);
+      setErrors({}); setReasonError(''); setActionError('');
+      window.requestAnimationFrame(() => document.querySelector<HTMLElement>('.check-capture h1')?.focus());
+    } else if (autosave.status === 'gone') {
+      checkNotFoundRef.current = true;
+      setNotFound(true); setCheckNotFound(true);
+    }
+  }, [autosave.status, clientName, check]);
+
+  useEffect(() => {
+    if (!current) return;
+    const restoredErrors: FieldErrors = {};
+    const quantityState = autosave.fields[`${current.unit.name}/${current.item.checkElementType}/quantity/`];
+    if (typeof quantityState === 'object' && 'rejected' in quantityState) {
+      restoredErrors.quantity = validationMessage(quantityState.rejected, current.item, quantityText, t);
+    }
+    for (const rating of current.item.ratings) {
+      const field = `${current.unit.name}/${current.item.checkElementType}/rating/${rating.qualityElementType}`;
+      const state = autosave.fields[field];
+      if (typeof state === 'object' && 'rejected' in state) {
+        restoredErrors[rating.qualityElementType] = validationMessage(state.rejected, current.item, quantityText, t);
+      }
+    }
+    if (Object.keys(restoredErrors).length) setErrors((previous) => ({ ...previous, ...restoredErrors }));
+  }, [autosave.fields, current, quantityText, t]);
 
   useDocumentTitle('checks.capture.documentTitle', { item: current?.item.checkElementType ?? '', unit: current?.unit.name ?? '', client: clientName });
 
   const itemPath = (target: { unit: string; item: string }) => `${basePath}/${encodeURIComponent(check)}/units/${encodeURIComponent(target.unit)}/items/${encodeURIComponent(target.item)}`;
   const save = async (action: () => Promise<unknown>, errorField = 'quantity'): Promise<boolean> => {
-    if (busy.current || completedConflictRef.current) return false;
+    if (busy.current || completedConflictRef.current || checkNotFoundRef.current) return false;
     busy.current = true; setSaveState('saving'); setRetrySave(undefined);
     try {
-      const result = await action();
+      await action();
       setSaveState('saved'); setErrors({});
-      const updatedItem = (result as { item?: CheckItemUpdate } | undefined)?.item;
-      if (updatedItem && current) setDetail((previous) => previous ? applyItemUpdate(previous, current.unit.name, updatedItem) : previous);
       return true;
     }
     catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code === 'CHECK_COMPLETED') {
+        completedEntryCount.current = Math.max(completedEntryCount.current, autosave.pendingCount);
         completedConflictRef.current = true;
         setCompletedConflict(true);
         setSaveState('saved');
@@ -152,17 +229,29 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         setReasonError('');
         setActionError('');
       } else if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') {
+        checkNotFoundRef.current = true;
         setNotFound(true); setCheckNotFound(true);
         setSaveState('failed');
         setRetrySave(undefined);
         window.requestAnimationFrame(() => actionRef.current?.focus());
       } else if (error instanceof ApiError && error.status === 422) {
+        setSaveState('saved');
         const code = error.fieldErrors[0]?.code ?? error.code;
         const field = errorField === 'reason' ? 'reason' : code === 'QUANTITY_BELOW_VALUES' || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
         const message = field === 'reason' ? code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired') : validationMessage(code, current?.item, quantityText, t);
         setErrors((previousErrors) => ({ ...previousErrors, [field]: message }));
         window.requestAnimationFrame(() => (field === 'quantity' ? quantityRef.current : field === 'reason' ? reasonRef.current : ratingRefs.current[errorField])?.focus());
       } else {
+        if (hasDraftOwner && (error as { persisted?: boolean } | null)?.persisted === true && error instanceof ApiError && (error.code === 'SESSION_EXPIRED' || error.code === 'NOT_AUTHENTICATED' || error.code === 'BACKEND_UNREACHABLE' || error.status === 503)) {
+          setSaveState('saved');
+          setRetrySave(undefined);
+          return true;
+        }
+        if (hasDraftOwner && autosave.status === 'offline' && error instanceof ApiError && error.code === 'BACKEND_UNREACHABLE') {
+          setSaveState('saved');
+          setRetrySave(undefined);
+          return true;
+        }
         setSaveState('failed');
         setRetrySave(() => action);
         window.requestAnimationFrame(() => (errorField === 'reason' ? reasonRef.current : ratingRefs.current[errorField])?.focus());
@@ -179,7 +268,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       quantityRef.current?.focus(); return false;
     }
     if (quantityValue === current.item.quantity) { setQuantityDirty(false); return true; }
-    const saved = await save(() => (deps.saveQuantity ?? updateCheckQuantity)(clientName, check, current.unit.name, current.item.checkElementType, quantityValue));
+    const saved = await save(() => saveDraft({ unit: current.unit.name, item: current.item.checkElementType, kind: 'quantity', value: quantityValue }));
     if (saved) { setQuantityDirty(false); quantitySaved.current = quantityValue !== null; }
     return saved;
   };
@@ -202,10 +291,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         const quantityToSave = quantityValue === 'invalid' || quantityValue === 'negative' || quantityValue === 'too-large' || quantityValue === 'decimals'
           ? null : quantityValue ?? current.item.defaultQuantity;
         if (quantityToSave === null) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_REQUIRED' }]);
-        await (deps.saveQuantity ?? updateCheckQuantity)(clientName, check, current.unit.name, current.item.checkElementType, quantityToSave);
+        await saveDraft({ unit: current.unit.name, item: current.item.checkElementType, kind: 'quantity', value: quantityToSave });
         setQuantityDirty(false); quantitySaved.current = true;
       }
-      return (deps.saveRating ?? updateCheckRating)(clientName, check, current.unit.name, current.item.checkElementType, quality, parsed);
+      const response = await saveDraft({ unit: current.unit.name, item: current.item.checkElementType, quality, kind: 'rating', value: parsed });
+      const updatedItem = (response as { item?: CheckItemUpdate } | undefined)?.item;
+      if (updatedItem) setDetail((previous) => previous ? applyItemUpdate(previous, current.unit.name, updatedItem) : previous);
     };
     return save(action, quality);
   };
@@ -229,10 +320,10 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       setReasonError(t('checks.capture.reasonTooLong')); reasonRef.current?.focus(); return false;
     }
     let updatedItem: { item: CheckStructureItem } | undefined;
-    const saved = await save(async () => { updatedItem = await (deps.saveReason ?? updateCheckReason)(clientName, check, current.unit.name, current.item.checkElementType, reason?.trim() ?? null) as { item: CheckStructureItem }; }, 'reason');
+    const saved = await save(async () => { updatedItem = await saveDraft({ unit: current.unit.name, item: current.item.checkElementType, kind: 'reason', value: reason?.trim() ?? null }) as { item: CheckStructureItem }; }, 'reason');
     if (saved) {
       setReasonText(reason?.trim() ?? ''); setReasonSelected(false); setReasonError('');
-      if (updatedItem) setDetail((previous) => previous ? applyItemUpdate(previous, current.unit.name, updatedItem!.item) : previous);
+      if (updatedItem?.item) setDetail((previous) => previous ? applyItemUpdate(previous, current.unit.name, updatedItem!.item) : previous);
     }
     return saved;
   };
@@ -265,7 +356,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         quantityRef.current?.focus(); return;
       }
       if (!quantitySaved.current) {
-       const quantityStored = await save(() => (deps.saveQuantity ?? updateCheckQuantity)(clientName, check, current.unit.name, current.item.checkElementType, quantity));
+        const quantityStored = await save(() => saveDraft({ unit: current.unit.name, item: current.item.checkElementType, kind: 'quantity', value: quantity }));
          if (!quantityStored) {
            if (!completedConflictRef.current) { actionRef.current?.focus(); setActionError(t('checks.capture.actionFailed')); }
            return;
@@ -278,7 +369,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       }
       if (emptyRatings.length) {
         const values = Object.fromEntries(emptyRatings.map((rating) => [rating.qualityElementType, quantity]));
-        const saved = await save(() => (deps.saveRatings ?? updateCheckRatings)(clientName, check, current.unit.name, current.item.checkElementType, values));
+        const saved = await save(() => saveDrafts(Object.entries(values).map(([quality, value]) => ({ unit: current.unit.name, item: current.item.checkElementType, quality, kind: 'rating' as const, value }))));
         if (!saved) {
           if (!completedConflictRef.current) { actionRef.current?.focus(); setActionError(t('checks.capture.actionFailed')); }
           return;
@@ -290,6 +381,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   const navigateTo = (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
     navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : summaryPath);
+  };
+
+  const retryPending = async () => {
+    if (sendPending || autosave.pendingCount === 0) return;
+    setSendPending(true);
+    try { await autosave.sendNow(); } catch { /* The persistent status row describes this state. */ }
+    finally { setSendPending(false); }
   };
 
   const onEnter = async (event: KeyboardEvent<HTMLInputElement>, nextField?: HTMLInputElement | null, quality?: string) => {
@@ -318,21 +416,24 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       {detail && current && <>
         {readOnly && <p className="check-capture__readonly">{t('checks.capture.completed')}</p>}
         <section className="check-capture__progress">
-          <p role="status" aria-live="polite">{t('checks.overview.progress', { rated: detail.summary.rated, total: detail.summary.total })}</p>
-          <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />
+          <p>{t('checks.overview.progress', { rated: displayDetail!.summary.rated, total: displayDetail!.summary.total })}</p>
+          <progress max={displayDetail!.summary.total || 1} value={displayDetail!.summary.rated} aria-label={t('checks.overview.progressLabel')} />
         </section>
         {!readOnly && (nextMissing
           ? <button className="button button--secondary check-capture__next-missing" type="button" onClick={() => void goTo(nextMissing)}>{t('checks.capture.nextMissing')}</button>
-          : <p className="check-capture__all-done" role="status">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>)}
-        <p className="check-capture__context">{t('checks.capture.context', { category: current.unit.category, unit: detail.units.findIndex((entry) => entry.name === current.unit.name) + 1, unitCount: detail.units.length, item: current.unit.items.findIndex((entry) => entry.checkElementType === current.item.checkElementType) + 1, itemCount: current.unit.items.length })}</p>
+          : <p className="check-capture__all-done">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>)}
+        {autosave.pendingCount > 0 && <p className="check-capture__pending-count">{t('checks.capture.unsent', { count: autosave.pendingCount })}</p>}
+        {!autosave.persistentAvailable && <p className="check-capture__storage-warning">{t('checks.capture.localStorageUnavailable')}</p>}
+        <p className="check-capture__context">{t('checks.capture.context', { category: current.unit.category, unit: displayDetail!.units.findIndex((entry) => entry.name === current.unit.name) + 1, unitCount: displayDetail!.units.length, item: current.unit.items.findIndex((entry) => entry.checkElementType === current.item.checkElementType) + 1, itemCount: current.unit.items.length })}</p>
         <div className="check-capture__quantity">
           <label htmlFor="capture-quantity">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
           <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={current.item.defaultQuantity === null ? t('checks.capture.quantityPlaceholder') : undefined} value={quantityText} readOnly={readOnly}
             aria-invalid={Boolean(errors.quantity)} aria-describedby={`capture-quantity-hint${errors.quantity ? ' capture-quantity-error' : ''}`}
             onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => { setQuantityText(event.target.value); setQuantityDirty(true); setErrors((prev) => ({ ...prev, quantity: '' })); }}
             onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
-           <p id="capture-quantity-hint" className="check-capture__hint">{current.item.defaultQuantity === null ? t('checks.capture.noDefault') : t('checks.capture.defaultHint', { value: formatQuantity(current.item.defaultQuantity), current: quantityText })}</p>
-            {(quantityValue === 0 || current.item.quantity === 0) && <p className="check-capture__hint">{t('checks.capture.quantityZeroHint')}</p>}
+          <p id="capture-quantity-hint" className="check-capture__hint">{current.item.defaultQuantity === null ? t('checks.capture.noDefault') : t('checks.capture.defaultHint', { value: formatQuantity(current.item.defaultQuantity), current: quantityText })}</p>
+          {hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
+          {(quantityValue === 0 || current.item.quantity === 0) && <p className="check-capture__hint">{t('checks.capture.quantityZeroHint')}</p>}
           <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
         </div>
         <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.fulfilled')}</p>
@@ -346,6 +447,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
               onKeyDown={(event) => { const nextQuality = current.item.ratings[index + 1]?.qualityElementType; void onEnter(event, nextQuality ? ratingRefs.current[nextQuality] : null, rating.qualityElementType); if (event.key === 'Escape') { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: rating.value === null ? '' : formatQuantity(rating.value) })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); } }} />
             <span>{t('checks.capture.ofQuantity', { quantity: quantityText || '0' })}</span>
             <p id={`capture-rating-hint-${index}`} className="check-capture__hint">{t('checks.capture.ratingProgress', { value: ratingTexts[rating.qualityElementType] || '0', quantity: quantityText || '0' })}</p>
+            {hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType) && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
             <p id={`capture-rating-error-${index}`} className="check-capture__error" aria-live="polite">{errors[rating.qualityElementType]}</p>
           </div>)}
         </div>
@@ -370,9 +472,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
             </>}
         </div>}
         {readOnly && reasonText && <p className="check-capture__reason">{t('checks.capture.reasonSaved', { reason: reasonText })}</p>}
-        <p className="check-capture__save-error" role="alert">{saveState === 'failed' ? <>{t('checks.capture.saveFailed')} <button className="button button--secondary" type="button" onClick={() => { if (retrySave) void save(retrySave); }}>{t('checks.capture.retrySave')}</button></> : ''}</p>
+      <p className="check-capture__save-error" role="alert">{saveState === 'failed' ? <>{t('checks.capture.status.failed')} <button className="button button--secondary" type="button" onClick={() => { if (retrySave) void save(retrySave); }}>{t('checks.capture.retrySave')}</button></> : ''}</p>
         {actionError && <p className="check-capture__error" role="alert">{actionError}</p>}
-        <p className="check-capture__status" role="status">{completedConflict ? t('checks.capture.completedDuringEntry') : saveState === 'saved' ? t('checks.capture.status.saved') : saveState === 'saving' ? t('checks.capture.status.saving') : t('checks.capture.status.failed')}</p>
+        <p className="check-capture__status" role="status" aria-live="polite">{statusMessage({
+          t, completedConflict, count: Math.max(autosave.unacceptedCount, completedEntryCount.current), autosaveStatus: autosave.status,
+          pendingCount: autosave.pendingCount, canSendDrafts, sendPending, saveState, location: `${location.pathname}${location.search}${location.hash}`,
+          onSend: () => void retryPending(),
+        })}</p>
       <div className="check-capture__actions">
            {readOnly
              ? <Link className="button" to={overviewPath}>{t('checks.capture.viewCheck')}</Link>
@@ -415,6 +521,57 @@ function applyItemUpdate(structure: CheckStructure, unitName: string, updatedIte
     },
     counts: { units: units.length, items: items.length, ratings: ratings.length },
   };
+}
+
+function statusMessage({ t, completedConflict, count, autosaveStatus, pendingCount, canSendDrafts, sendPending, saveState, location, onSend }: {
+  t: TFunction; completedConflict: boolean; count: number; autosaveStatus: string; pendingCount: number;
+  canSendDrafts: boolean; sendPending: boolean; saveState: SaveState; location: string; onSend: () => void;
+}) {
+  if (saveState === 'failed') return null;
+  if (completedConflict) return count > 1 ? t('checks.capture.completedDuringEntry_other', { count }) : t('checks.capture.completedDuringEntry');
+  if (autosaveStatus === 'sessionExpired') return <>{t('checks.capture.sessionExpired')} <Link to="/login" state={{ from: location, sessionExpired: true }}>{t('auth.login.submit')}</Link></>;
+  if (canSendDrafts && autosaveStatus === 'offline' && pendingCount > 0) {
+    return <>{t('checks.capture.status.offline')} <button className="button button--secondary" type="button" aria-disabled={sendPending} onClick={onSend}>{sendPending ? t('checks.capture.status.sending') : t('checks.capture.sendNow')}</button></>;
+  }
+  if (saveState === 'saving' || autosaveStatus === 'saving') return t('checks.capture.status.saving');
+  return t('checks.capture.status.saved');
+}
+
+async function sendDraft(deps: CheckCaptureDeps, client: string, check: string, draft: LocalDraft): Promise<unknown> {
+  if (draft.kind === 'quantity') return (deps.saveQuantity ?? updateCheckQuantity)(client, check, draft.unit, draft.item, draft.value as number | null);
+  if (draft.kind === 'reason') return (deps.saveReason ?? updateCheckReason)(client, check, draft.unit, draft.item, draft.value as string | null);
+  if (draft.kind === 'ratings') return (deps.saveRatings ?? updateCheckRatings)(client, check, draft.unit, draft.item, draft.value as Record<string, number>);
+  return (deps.saveRating ?? updateCheckRating)(client, check, draft.unit, draft.item, draft.quality ?? '', draft.value as number | null);
+}
+
+function applyLocalDrafts(structure: CheckStructure, drafts: LocalDraft[]): CheckStructure {
+  const units = structure.units.map((unit) => ({
+    ...unit,
+    items: unit.items.map((item) => {
+      const matching = drafts.filter((draft) => draft.unit === unit.name && draft.item === item.checkElementType);
+      if (!matching.length) return item;
+      const quantity = matching.find((draft) => draft.kind === 'quantity');
+      const reason = matching.find((draft) => draft.kind === 'reason');
+      const ratings = item.ratings.map((rating) => {
+        const batch = matching.find((entry) => entry.kind === 'ratings');
+        const batchValues = batch?.value && typeof batch.value === 'object' ? batch.value : undefined;
+        const batchValue = batchValues?.[rating.qualityElementType];
+        const draft = matching.find((entry) => entry.kind === 'rating' && entry.quality === rating.qualityElementType);
+        if (batch && batchValue !== undefined) return { ...rating, value: batchValue, state: batchValue === null ? 'MISSING' : 'RATED' };
+        return draft ? { ...rating, value: draft.value as number | null, state: draft.value === null ? 'MISSING' : 'RATED' } : rating;
+      });
+      return { ...item, ...(quantity ? { quantity: quantity.value as number | null } : {}), ...(reason ? { reason: reason.value as string | null } : {}), ratings };
+    }),
+  }));
+  return { ...structure, units };
+}
+
+function hasLocalDraft(drafts: LocalDraft[], unit: string, item: string, kind: LocalDraft['kind']): boolean {
+  return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.kind === kind);
+}
+
+function hasLocalRating(drafts: LocalDraft[], unit: string, item: string, quality: string): boolean {
+  return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.kind === 'rating' && draft.quality === quality);
 }
 
 function validationMessage(code: string, item: CheckStructureItem | undefined, quantityText: string, t: TFunction): string {

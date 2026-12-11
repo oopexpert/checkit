@@ -92,6 +92,68 @@ class CheckHttpSliceTest {
     }
 
     @Test
+    void replayOfSameWritesChangesNothing() {
+        UUID id = UUID.randomUUID();
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        SliceHttpClient inspector = login("anna");
+        String checkPath = BASE + "/" + id;
+        String profile = "Müller & Küche";
+
+        var created = inspector.put(checkPath, request(profile));
+        assertEquals(201, created.statusCode(), created.body());
+        var repeatedCreate = inspector.put(checkPath, request(profile));
+        assertEquals(200, repeatedCreate.statusCode(), repeatedCreate.body());
+        assertEquals(json(created.body()), json(repeatedCreate.body()));
+
+        app.releaseRequiredRatingSource().setSnapshot(1, id, new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit("WC", "Sanitär")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Boden", "Stück")),
+                List.of(new RequiredRatingSource.QualityElement("Sanitär", "Boden", "sauber"),
+                        new RequiredRatingSource.QualityElement("Sanitär", "Boden", "gepflegt")),
+                List.of(new RequiredRatingSource.CheckElement("WC", "Boden", java.math.BigDecimal.TEN))));
+
+        String itemPath = checkPath + "/units/WC/items/Boden";
+        List<java.util.function.Supplier<java.net.http.HttpResponse<String>>> writes = List.of(
+                () -> inspector.put(itemPath + "/quantity", "{\"quantity\":3}"),
+                () -> inspector.put(itemPath + "/ratings/sauber", "{\"value\":1}"),
+                () -> inspector.put(itemPath + "/ratings", "{\"values\":{\"sauber\":1,\"gepflegt\":2}}"),
+                () -> inspector.put(itemPath + "/reason", "{\"reason\":\"Grund\"}"));
+        for (var write : writes) {
+            assertEquals(200, write.get().statusCode());
+        }
+
+        JsonNode beforeReplay = json(inspector.get(checkPath).body());
+        JsonNode beforeItem = beforeReplay.path("units").get(0).path("items").get(0).deepCopy();
+        JsonNode beforeSummary = beforeReplay.path("summary").deepCopy();
+        assertEquals("3", beforeItem.path("quantity").asText());
+        assertEquals("Grund", beforeItem.path("reason").asText());
+        assertEquals(2, beforeItem.path("ratings").size());
+        assertTrue(beforeSummary.path("recorded").isInt());
+        assertTrue(beforeSummary.path("rated").isInt());
+
+        for (var write : writes) {
+            assertEquals(200, write.get().statusCode());
+        }
+
+        JsonNode afterReplay = json(inspector.get(checkPath).body());
+        JsonNode afterItem = afterReplay.path("units").get(0).path("items").get(0);
+        assertEquals(beforeItem, afterItem, "Wiederholte Schreibfolge muss denselben Bestand ergeben");
+        assertEquals(beforeSummary.path("recorded"), afterReplay.path("summary").path("recorded"));
+        assertEquals(beforeSummary.path("rated"), afterReplay.path("summary").path("rated"));
+        assertEquals(2, afterItem.path("ratings").size(), "pro Qualitätsfeld bleibt genau ein Wert gespeichert");
+        assertEquals(Set.of("sauber", "gepflegt"), Set.of(afterItem.path("ratings").get(0)
+                .path("qualityElementType").asText(), afterItem.path("ratings").get(1)
+                .path("qualityElementType").asText()));
+        assertEquals("3", afterItem.path("quantity").asText(), "Menge bleibt ein einzelner Feldwert");
+        assertEquals("Grund", afterItem.path("reason").asText(), "Begründung bleibt ein einzelner Feldwert");
+
+        JsonNode checks = json(inspector.get(BASE).body()).path("checks");
+        assertEquals(1, checks.size(), "gleiche Kennung darf nur eine Prüfung anlegen");
+        assertEquals(id.toString(), checks.get(0).path("check").asText());
+        assertEquals(profile, checks.get(0).path("profile").asText());
+    }
+
+    @Test
     void createErrorsMapToCodesAndConflictingRequestIs409() {
         SliceHttpClient inspector = login("inspector");
         UUID id = UUID.randomUUID();

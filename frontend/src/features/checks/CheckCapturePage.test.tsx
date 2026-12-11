@@ -1,13 +1,15 @@
+import 'fake-indexeddb/auto';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { createMemoryRouter, RouterProvider, useParams } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import type { CheckStructure } from '../../api/checks';
 import { runAxe } from '../../test/axe';
 import { renderWithI18n } from '../../test/render';
 import { CheckCapture, type CheckCaptureDeps } from './CheckCapturePage';
 import { CheckOverview } from './CheckOverviewPlaceholder';
+import { MemoryDraftStore } from './localDraft/LocalDraftStore';
 
 const sheet: CheckStructure = {
   check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
@@ -29,6 +31,8 @@ function renderCapture(overrides: Partial<CheckCaptureDeps> = {}) {
 }
 
 describe('CheckCapture', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it('zeigt Standardmenge nur als Vorbelegung, benannte Felder und persistente Statuszeile', async () => {
     const view = renderCapture();
     const heading = await screen.findByRole('heading', { level: 1, name: 'WC 1: Mülleimer' });
@@ -266,5 +270,150 @@ describe('CheckCapture', () => {
     expect(link).toHaveAttribute('href', '/my-clients/Demo/checks/private-check/summary');
     await userEvent.click(link);
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check/summary'));
+  });
+
+  it('nutzt beim Offline-Routenwechsel die zuletzt geladene Prüfungsstruktur mit lokalen Werten', async () => {
+    const client = 'Cache-Test';
+    const check = 'offline-route-cache';
+    const store = new MemoryDraftStore();
+    await store.put({ id: 'local-second-rating', client, check, username: 'ben', unit: 'WC 2', item: 'Mülleimer',
+      quality: 'sauber', kind: 'rating', value: 2, enteredAt: 1 });
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const load = vi.fn()
+      .mockResolvedValueOnce(structuredClone(sheet))
+      .mockRejectedValueOnce(new ApiError(0, 'BACKEND_UNREACHABLE'));
+    const DynamicCapture = () => {
+      const params = useParams();
+      return <CheckCapture deps={{ client, canonicalClient: client, check, unit: params.unit ?? '', item: params.item ?? '', membership: 'member',
+        load, username: 'ben', draftStore: store }} />;
+    };
+    const router = createMemoryRouter([{ path: '/my-clients/:client/checks/:check/units/:unit/items/:item', element: <DynamicCapture /> }], { initialEntries: ['/my-clients/Cache-Test/checks/offline-route-cache/units/WC%201/items/M%C3%BClleimer'] });
+    const view = renderWithI18n(<RouterProvider router={router} />);
+
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await router.navigate('/my-clients/Cache-Test/checks/offline-route-cache/units/WC%202/items/M%C3%BClleimer');
+
+    const rating = await screen.findByRole('textbox', { name: 'sauber, erfüllt, von 2' });
+    await waitFor(() => expect(rating).toHaveValue('2'));
+    expect(await screen.findByText('nur auf diesem Gerät gespeichert')).toBeInTheDocument();
+    expect(screen.getByText('1 Änderung noch nicht gesendet')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeEmptyDOMElement();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount(); router.dispose();
+  });
+
+  it('Netz weg zeigt Zähler und Jetzt senden ohne Banner', async () => {
+    const store = new MemoryDraftStore();
+    const saveRating = vi.fn().mockRejectedValue(new ApiError(0, 'BACKEND_UNREACHABLE'));
+    const view = renderCapture({ username: 'anna', draftStore: store, saveRating });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(rating, '1');
+    await userEvent.tab();
+    expect(await screen.findByText('1 Änderung noch nicht gesendet')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.');
+    expect(screen.getByRole('button', { name: 'Jetzt senden' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toHaveTextContent('Nicht gespeichert');
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('echter Offline-Zustand bleibt als lokaler Entwurf statt als fehlgeschlagen markiert', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const store = new MemoryDraftStore();
+    const saveRating = vi.fn();
+    renderCapture({ username: 'anna', draftStore: store, saveRating });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+
+    await userEvent.type(rating, '1');
+    await userEvent.tab();
+
+    expect(await screen.findByText('1 Änderung noch nicht gesendet')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.');
+    expect(screen.queryByRole('alert')).not.toHaveTextContent('Nicht gespeichert');
+    expect(saveRating).not.toHaveBeenCalled();
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
+  });
+
+  it('Jetzt senden stellt zu und entfernt nach Bestätigung den lokalen Eintrag', async () => {
+    const store = new MemoryDraftStore();
+    const saveRating = vi.fn().mockRejectedValueOnce(new ApiError(0, 'BACKEND_UNREACHABLE')).mockResolvedValue(undefined);
+    renderCapture({ username: 'anna', draftStore: store, saveRating });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(rating, '1'); await userEvent.tab();
+    const action = await screen.findByRole('button', { name: 'Jetzt senden' });
+    await userEvent.click(action);
+    await waitFor(() => expect(screen.queryByText('1 Änderung noch nicht gesendet')).not.toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent('Gespeichert');
+    expect(saveRating).toHaveBeenCalledTimes(2);
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(0);
+  });
+
+  it('Sitzung abgelaufen: Link, Eingaben bleiben und Rückkehradresse bleibt erhalten', async () => {
+    const store = new MemoryDraftStore();
+    const saveRating = vi.fn().mockRejectedValue(new ApiError(401, 'SESSION_EXPIRED'));
+    const view = renderCapture({ username: 'anna', draftStore: store, saveRating });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(rating, '1'); await userEvent.tab();
+    expect(await screen.findByText('Sitzung abgelaufen. Melden Sie sich an, die Eingaben bleiben erhalten.')).toBeInTheDocument();
+    expect(rating).toHaveValue('1');
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('link', { name: 'Anmelden' }));
+    expect(view.router.state.location.pathname).toBe('/login');
+    expect(view.router.state.location.state).toEqual({ from: '/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer', sessionExpired: true });
+  });
+
+  it('Wiederaufnahme zeigt lokale Werte mit Hinweis vor den Serverwerten', async () => {
+    const store = new MemoryDraftStore();
+    await store.put({ id: 'local-rating', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer',
+      quality: 'bestückt', kind: 'rating', value: 2, enteredAt: 1 });
+    renderCapture({ username: 'anna', draftStore: store, saveRating: vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE')) });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await waitFor(() => expect(rating).toHaveValue('2'));
+    expect(screen.getByText('nur auf diesem Gerät gespeichert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Jetzt senden' })).toBeInTheDocument();
+  });
+
+  it('abgelehnte Eingabe bleibt sichtbar und ist mit dem Feldfehler verknüpft', async () => {
+    const store = new MemoryDraftStore();
+    const saveRating = vi.fn().mockRejectedValue(new ApiError(422, 'VALIDATION_FAILED', [{ field: 'value', code: 'VALUE_ABOVE_QUANTITY' }]));
+    renderCapture({ username: 'anna', draftStore: store, saveRating });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(rating, '4'); await userEvent.tab();
+    await waitFor(() => expect(rating).toHaveValue('4'));
+    expect(await screen.findByText('Höchstens 3 möglich, die Menge ist 3.')).toBeInTheDocument();
+    expect(rating).toHaveAttribute('aria-invalid', 'true');
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
+  });
+
+  it('CHECK_COMPLETED mit mehreren verworfenen Eingaben nennt die Zahl', async () => {
+    const store = new MemoryDraftStore();
+    await Promise.all(['bestückt', 'geleert', 'sauber'].map((quality, index) => store.put({ id: `draft-${index}`, client: 'Demo', check: 'private-check',
+      username: 'anna', unit: 'WC 1', item: 'Mülleimer', quality, kind: 'rating', value: 1, enteredAt: index })));
+    renderCapture({ username: 'anna', draftStore: store, saveRating: vi.fn().mockRejectedValue(new ApiError(409, 'CHECK_COMPLETED')) });
+    expect(await screen.findByText('Diese Prüfung wurde abgeschlossen. 3 Eingaben wurden nicht übernommen.')).toHaveAttribute('role', 'status');
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(0);
+  });
+
+  it('zeigt ohne lokalen Speicher den bleibenden Hinweis und erfasst weiterhin', async () => {
+    const store = new MemoryDraftStore();
+    renderCapture({ draftStore: store });
+    expect(await screen.findByText('Dieses Gerät kann Eingaben nicht lokal sichern. Bei Netzausfall gehen ungesendete Eingaben verloren.')).toBeInTheDocument();
+    const quantity = screen.getByLabelText('Menge (Stück)');
+    await userEvent.clear(quantity); await userEvent.type(quantity, '4'); await userEvent.tab();
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('4');
+  });
+
+  it('zeigt bei fehlendem IndexedDB und Serverfehler keinen gespeicherten Zustand', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    try {
+      renderCapture({ username: 'anna', saveQuantity: vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE')) });
+      const quantity = await screen.findByLabelText('Menge (Stück)');
+      await userEvent.clear(quantity); await userEvent.type(quantity, '4'); fireEvent.blur(quantity);
+      expect(await screen.findByText('Dieses Gerät kann Eingaben nicht lokal sichern. Bei Netzausfall gehen ungesendete Eingaben verloren.')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      expect(screen.getByRole('alert')).toHaveTextContent('Erneut versuchen');
+      expect(screen.getByRole('status')).not.toHaveTextContent('Gespeichert');
+    } finally { vi.unstubAllGlobals(); }
   });
 });

@@ -31,8 +31,9 @@ import { CheckCapture, type CheckCaptureDeps } from '../features/checks/CheckCap
 import { CheckSummary, type CheckSummaryDeps } from '../features/checks/CheckSummaryPage';
 import { NewCheck, type NewCheckDeps } from '../features/checks/NewCheckPage';
 import { QualityElementTypeRename, type QualityElementTypeRenameDeps } from '../features/profiles/QualityElementTypeRenamePage';
+import { MemoryDraftStore, type LocalDraftStore } from '../features/checks/localDraft/LocalDraftStore';
 
-export interface SandboxControl { backend: FakeCategoryBackend; profileBackend?: FakeProfileBackend; checkBackend?: FakeCheckBackend; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
+export interface SandboxControl { backend: FakeCategoryBackend; profileBackend?: FakeProfileBackend; checkBackend?: FakeCheckBackend; draftStore?: LocalDraftStore; log(message: string): void; go(path: string, state?: unknown): void; client: string; initialMarker?: string; clearMarker(): void; useLeaveGuard(dirty: boolean): import('../features/categories/CategoryCreatePage').LeaveGuard; openDiscard(): void; cancelDiscard(): void }
 export interface Scenario { id: string; title: string; setup(control: SandboxControl): void }
 export interface SandboxEntry { id: string; title: string; scenarios: Scenario[]; render(scenario: Scenario, control: SandboxControl): ReactNode }
 
@@ -159,7 +160,23 @@ export const checkCaptureScenarios = [
   scenario('server-error', '503', ({ checkBackend }) => checkBackend?.failCheckWith(503, 'SERVICE_UNAVAILABLE')),
   scenario('save-error', '503 beim Speichern', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failEntryWith(503, 'SERVICE_UNAVAILABLE'); }),
   scenario('pending', 'Wartezustand', ({ checkBackend }) => { if (checkBackend) { checkBackend.delayMs = 1200; checkBackend.replaceStructure('demo-check', overviewBase); } }),
+  scenario('unsent-three', 'Offen mit ungesendeten Änderungen (3)', ({ checkBackend, draftStore }) => { checkBackend?.replaceStructure('demo-check', overviewBase); seedLocalDrafts(draftStore, 3); checkBackend?.failEntryWith(503, 'SERVICE_UNAVAILABLE', 3); }),
+  scenario('offline', 'Offline', ({ checkBackend, draftStore }) => { checkBackend?.replaceStructure('demo-check', overviewBase); seedLocalDrafts(draftStore, 1); checkBackend?.failEntryWith(0, 'BACKEND_UNREACHABLE'); }),
+  scenario('session-expired', 'Sitzung abgelaufen', ({ checkBackend, draftStore }) => { checkBackend?.replaceStructure('demo-check', overviewBase); seedLocalDrafts(draftStore, 1); checkBackend?.failEntryWith(401, 'SESSION_EXPIRED'); }),
+  scenario('rejected', 'Abgelehnt', ({ checkBackend, draftStore }) => { checkBackend?.replaceStructure('demo-check', overviewBase); seedLocalDrafts(draftStore, 1); checkBackend?.failEntryWith(422, 'VALIDATION_FAILED'); }),
+  scenario('completed-three', 'Abgeschlossen währenddessen (3 verworfen)', ({ checkBackend, draftStore }) => { checkBackend?.replaceStructure('demo-check', overviewBase); seedLocalDrafts(draftStore, 3); checkBackend?.failEntryWith(409, 'CHECK_COMPLETED'); }),
+  scenario('no-local-storage', 'Kein lokaler Speicher', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
+  scenario('resume-local', 'Wiederaufnahme mit lokalen Werten', ({ checkBackend, draftStore }) => { checkBackend?.replaceStructure('demo-check', overviewBase); seedLocalDrafts(draftStore, 1); checkBackend?.failEntryWith(503, 'SERVICE_UNAVAILABLE'); }),
 ];
+
+function seedLocalDrafts(store: LocalDraftStore | undefined, count: number): void {
+  if (!store) return;
+  for (let index = 0; index < count; index += 1) {
+    const quality = index === 0 ? 'bestückt' : index === 1 ? 'geleert' : 'sauber';
+    void store.put({ id: `local-${index}`, client: 'Demo', check: 'demo-check', username: 'sandbox', unit: 'WC 2', item: 'Mülleimer',
+      quality, kind: 'rating', value: index + 1, enteredAt: index + 1 });
+  }
+}
 export const checkSummaryScenarios = [
   scenario('no-missing', 'Ohne Lücken', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
      ...overviewBase, summary: { ...overviewBase.summary, rated: 3, recorded: 3, missing: 0, missingRatings: [] },
@@ -666,9 +683,11 @@ export const registry: SandboxEntry[] = [
   } },
   { id: 'check-capture', title: 'Erfassung', scenarios: checkCaptureScenarios, render: (s, control) => {
     const backend = control.checkBackend ?? fallbackCheckBackend;
+    const draftStore = control.draftStore ?? new MemoryDraftStore();
     if (s.id === 'completed-during-entry') backend.completeBeforeNextEntryWrite();
     const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'client-not-found' ? 'not-found' : 'member';
       const deps: CheckCaptureDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', unit: 'WC 2', item: 'Mülleimer', membership,
+       username: s.id === 'no-local-storage' ? undefined : 'sandbox', draftStore, persistentDrafts: s.id !== 'no-local-storage',
       load: (client, check) => backend.getStructure(client, check), saveQuantity: (client, check, unit, item, quantity) => backend.saveQuantity(client, check, unit, item, quantity),
        saveRating: (client, check, unit, item, quality, value) => backend.saveRating(client, check, unit, item, quality, value),
        saveRatings: (client, check, unit, item, values) => backend.saveRatings(client, check, unit, item, values),

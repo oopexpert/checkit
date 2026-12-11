@@ -49,6 +49,12 @@ export const CHECK_IDS = {
   loeschenPruefer: 'a4c10000-0000-4000-8000-000000000009',
   loeschenManager: 'a4c10000-0000-4000-8000-00000000000a',
   schonGeloescht: 'a4c10000-0000-4000-8000-00000000000b',
+  netzAus: 'a4c10000-0000-4000-8000-00000000000c',
+  neuladen: 'a4c10000-0000-4000-8000-00000000000d',
+  sitzung: 'a4c10000-0000-4000-8000-00000000000e',
+  abgelehnt: 'a4c10000-0000-4000-8000-00000000000f',
+  ohneSpeicher: 'a4c10000-0000-4000-8000-000000000010',
+  abschlussOffline: 'a4c10000-0000-4000-8000-000000000011',
 }
 
 const WC2 = 'WC 2'
@@ -92,6 +98,12 @@ export const abschlussChecks = [
   { key: 'loeschenPruefer', id: CHECK_IDS.loeschenPruefer, purpose: 'offen, fuer Prueferloeschung mit Abbruch', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0, recorded: 12 } },
   { key: 'loeschenManager', id: CHECK_IDS.loeschenManager, purpose: 'abgeschlossen, fuer Managerloeschung', entries: allRated, complete: true, expect: { state: 'COMPLETED', missing: 0, recorded: 12 } },
   { key: 'schonGeloescht', id: CHECK_IDS.schonGeloescht, purpose: 'offen, fuer Loeschung im zweiten Fenster', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0, recorded: 12 } },
+  { key: 'netzAus', id: CHECK_IDS.netzAus, purpose: 'offen, fuer lokalen Speicher bei Netzausfall', entries: [], complete: false, expect: { state: 'OPEN', missing: 12 } },
+  { key: 'neuladen', id: CHECK_IDS.neuladen, purpose: 'offen, fuer Wiederaufnahme nach Neuladen', entries: [], complete: false, expect: { state: 'OPEN', missing: 12 } },
+  { key: 'sitzung', id: CHECK_IDS.sitzung, purpose: 'offen, fuer Sitzungsablauf mit erhaltenen Eingaben', entries: [], complete: false, expect: { state: 'OPEN', missing: 12 } },
+  { key: 'abgelehnt', id: CHECK_IDS.abgelehnt, purpose: 'offen, fuer abgelehnte Mengenänderung', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0, recorded: 12 } },
+  { key: 'ohneSpeicher', id: CHECK_IDS.ohneSpeicher, purpose: 'offen, fuer fehlendes IndexedDB', entries: [], complete: false, expect: { state: 'OPEN', missing: 12 } },
+  { key: 'abschlussOffline', id: CHECK_IDS.abschlussOffline, purpose: 'offen, fuer parallelen Abschluss bei lokal gespeicherten Eingaben', entries: [], complete: false, expect: { state: 'OPEN', missing: 12 } },
 ]
 
 // ---------------------------------------------------------------------------------------------------------
