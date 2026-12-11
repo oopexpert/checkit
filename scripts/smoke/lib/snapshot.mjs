@@ -7,9 +7,16 @@ import { join, resolve } from 'node:path'
 
 const sourceFiles = ['scripts/smoke/dataset.mjs', 'scripts/smoke/seed.mjs', 'scripts/smoke/seed-accounts.json']
 
+function datasetModuleFiles(repoRoot) {
+  return readdirSync(join(repoRoot, 'scripts/smoke/dataset'))
+    .filter((name) => name.endsWith('.mjs'))
+    .sort()
+    .map((name) => `scripts/smoke/dataset/${name}`)
+}
+
 export function datasetHash(repoRoot) {
   const hash = createHash('sha256')
-  for (const relativePath of sourceFiles) {
+  for (const relativePath of [...sourceFiles, ...datasetModuleFiles(repoRoot)]) {
     hash.update(relativePath)
     hash.update('\0')
     hash.update(readFileSync(join(repoRoot, relativePath)))

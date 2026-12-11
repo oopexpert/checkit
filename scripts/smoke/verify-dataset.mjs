@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, abschlussChecks } from './dataset.mjs'
+import { accounts, clients, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -12,28 +12,68 @@ const check = (ok, text) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${text}`); if
 
 const started = Date.now()
 const clientsByUser = {}
-for (const key of ['admin', 'anna', 'ben']) {
+for (const key of ['admin', ...userKeys]) {
   const client = new ApiClient(api, key)
   try { await client.login(accounts[key].username, accounts[key].password); clientsByUser[key] = client; check(true, `Anmeldung ${accounts[key].username}`) }
   catch (error) { check(false, `Anmeldung ${accounts[key].username}: ${error.message}`) }
 }
-const ben = clientsByUser.ben
-const anna = clientsByUser.anna
-if (anna) {
-  const list = await anna.get('/api/my/clients')
-  const names = (list.clients ?? list).map((entry) => entry.name ?? entry)
-  for (const dataClient of clients.filter((entry) => entry.managers.length > 0)) check(names.includes(dataClient.name), `anna sieht Mandant ${dataClient.name}`)
-}
-if (ben) {
-  const abschluss = clients.find((entry) => entry.key === 'abschluss')
-  const base = `/api/clients/${encodeURIComponent(abschluss.name)}/checks`
-  const list = await ben.get(base)
-  check(list.checks.length === abschlussChecks.length, `Mandant ${abschluss.name}: ${list.checks.length} von ${abschlussChecks.length} Pruefungen`)
-  for (const entry of abschlussChecks) {
-    const view = await ben.get(`${base}/${entry.id}`)
-    const recordedMatches = entry.expect.recorded === undefined || view.summary.recorded === entry.expect.recorded
-    check(view.state === entry.expect.state && view.summary.missing === entry.expect.missing && recordedMatches,
-      `${entry.key}: state ${view.state} (erwartet ${entry.expect.state}), missing ${view.summary.missing} (erwartet ${entry.expect.missing}), recorded ${view.summary.recorded}${entry.expect.recorded === undefined ? '' : ` (erwartet ${entry.expect.recorded})`}`)
+for (const dataClient of clients) {
+  if (dataClient.managers.length > 0) {
+    const manager = clientsByUser[dataClient.managers[0]]
+    if (manager) {
+      const base = `/api/clients/${encodeURIComponent(dataClient.name)}`
+      const inspectorList = await manager.get(`${base}/inspectors`)
+      const assignedInspectors = (inspectorList.inspectors ?? []).map((inspector) => inspector.username)
+      for (const key of dataClient.inspectors.slice(0, 1)) {
+        check(assignedInspectors.includes(accounts[key].username), `${key} ist Pruefer in Mandant ${dataClient.name}`)
+      }
+      const structure = dataClient.structure
+      if (structure) {
+        const profileList = await manager.get(`${base}/profiles`)
+        const expectedProfiles = structure.profiles ?? [{
+          name: structure.profile, release: dataClient.release,
+        }, ...(structure.draftProfile ? [{ name: structure.draftProfile, release: false }] : [])]
+        const names = (profileList.profiles ?? []).map((profile) => profile.name)
+        check(expectedProfiles.every((profile) => names.includes(profile.name)) && names.length === expectedProfiles.length,
+          `Mandant ${dataClient.name}: Profile ${names.join(', ')} (erwartet ${expectedProfiles.map((profile) => profile.name).join(', ')})`)
+        for (const profile of expectedProfiles) {
+          const path = `${base}/profiles/${encodeURIComponent(profile.name)}`
+          const details = await manager.get(path)
+          check(details.version === 0, `Mandant ${dataClient.name}, Profil ${profile.name}: Schema-Version ${details.version} (erwartet 0)`)
+          const status = await manager.get(`${path}/release`)
+          check(profile.release ? status.currentRelease?.releaseNumber === 1 : status.currentRelease === null,
+            `Mandant ${dataClient.name}, Profil ${profile.name}: ${profile.release ? `Freigabe Version ${status.currentRelease?.releaseNumber}` : 'Entwurf ohne Freigabe'}`)
+        }
+      }
+    }
+  }
+  for (const key of dataClient.managers) {
+    const account = clientsByUser[key]
+    if (!account) continue
+    const list = await account.get('/api/my/clients')
+    const names = (list.clients ?? list).map((entry) => entry.name ?? entry)
+    check(names.includes(dataClient.name), `${key} sieht Mandant ${dataClient.name} als Manager`)
+  }
+  for (const key of dataClient.inspectors.slice(0, 1)) {
+    const account = clientsByUser[key]
+    if (!account) continue
+    const base = `/api/clients/${encodeURIComponent(dataClient.name)}/checks`
+    const list = await account.get(base)
+    const expected = dataClient.checks.length
+    check(list.checks.length === expected, `Mandant ${dataClient.name}: ${list.checks.length} von ${expected} Pruefungen fuer ${key}`)
+    for (const entry of dataClient.checks) {
+      const view = await account.get(`${base}/${entry.id}`)
+      const recordedMatches = entry.expect.recorded === undefined || view.summary.recorded === entry.expect.recorded
+      check(view.state === entry.expect.state && view.summary.missing === entry.expect.missing && recordedMatches,
+        `${dataClient.name}/${entry.key}: state ${view.state} (erwartet ${entry.expect.state}), missing ${view.summary.missing} (erwartet ${entry.expect.missing}), recorded ${view.summary.recorded}${entry.expect.recorded === undefined ? '' : ` (erwartet ${entry.expect.recorded})`}`)
+    }
+  }
+  for (const [key, expected] of Object.entries(dataClient.expectedChecks ?? {})) {
+    const account = clientsByUser[key]
+    if (!account) continue
+    const list = await account.get(`/api/clients/${encodeURIComponent(dataClient.name)}/checks`)
+    check(list.checks.length === expected,
+      `Mandant ${dataClient.name}: ${list.checks.length} von ${expected} Pruefungen fuer ${key}`)
   }
 }
 console.log(`Ergebnis: ${failures === 0 ? 'Datenbasis in Ordnung' : `${failures} Abweichung(en)`}, ${Date.now() - started} ms`)

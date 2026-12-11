@@ -25,7 +25,18 @@ Erwartung nach Welle 1 und 2: ca. 507 s auf ca. 360 s (Schätzung ±30 %, zu mes
 - Hilfen `loginAs(account)` als Funktionsdeklaration (vor den Abschnitten verfügbar) und `apiSession(account)`.
 - Regeln für alle Folgestories: kein Mandant, kein Benutzer, kein Profil wird im Abschnitt angelegt; je Interaktion ein eigenes Objekt; Abschnitte laufen in Phase 3 hinter US-4.21 (Lader-Reihenfolge, B3 Befund) und ihre Präfixe enden mit Leerzeichen (`--only "US-4.1 "`).
 
+## 3a. Datenbasis thematisch modularisieren (Anregung des Auftraggebers, 2026-12-11; Teil B von US-4.22)
+
+Anlass: `dataset.mjs` wuchs mit Teil A von 125 auf 191 Zeilen, und B2/B3/B1/A würden ihn weiter füllen; mehrere Stories ändern dieselbe Datei (B3 Befund: ein Schreiber zur Zeit). Zuschnitt:
+
+- Verzeichnis `scripts/smoke/dataset/` mit einem Modul je Thema, jedes exportiert seine Mandanten (`clients`) und Kennungen: `accounts.mjs` (Konten, `userKeys`), `schema.mjs` (Kategorie, Typen, Prüfobjekte, Profil, auch `captureStructure`, `structureWithDraft`), `abschluss.mjs` (Mandant `Abschluss`, `CHECK_IDS`, US-4.17 bis 4.21), `pruefung.mjs` (US-4.8 bis 4.11: `Pruefung Anzeige`, `Beginnen`, `Loeschen`), `erfassung.mjs` (US-4.12 bis 4.16, `CAPTURE_IDS`), später `freigabe.mjs` (US-4.1 bis 4.6) und `e2.mjs` (falls Teil A umgesetzt wird).
+- `dataset.mjs` bleibt als dünne Fassade: re-exportiert alles unverändert (Importe in `smoke.mjs`, `seed.mjs`, `verify-dataset.mjs` ändern sich nicht) und setzt `clients` aus den Modulen zusammen (feste Reihenfolge).
+- **Sicherheitsregel (fail-open vermeiden):** `datasetHash` in `scripts/smoke/lib/snapshot.mjs` bildet heute den Hash über genau drei Dateien (`dataset.mjs`, `seed.mjs`, `seed-accounts.json`). Der Hash muss das ganze Verzeichnis `dataset/` (alle `*.mjs`, sortiert) einschließen, sonst würde ein veralteter Abzug als gültig akzeptiert. Ein Test belegt: Änderung in einem Modul macht den Abzug ungültig (Gegenprobe).
+- Verhalten unverändert: Seed erzeugt dieselben Objekte wie vor der Aufteilung (Abzug vorher/nachher inhaltlich gleich; `verify-dataset.mjs` grün).
+- Nutzen: je Story eine Datei, weniger Merge-Konflikte, `verify` und Seed können je Modul gemeldet werden; **kein** Zeitgewinn beim Seed (eine Datenbank, ein Abzug; 131 s bleiben).
+
 ## 4. Stories und Reihenfolge
+
 
 Alle Stories ändern `scripts/smoke/smoke.mjs` und `dataset.mjs`: **strikt nacheinander**, nie parallel (gemeinsame Dateien). Jede Story: Teillauf gegen frische Datenbasis (`db-up.ps1 -Fresh -Name basis`), eine Gegenprobe, ein Commit. Volllauf je Welle (nach US-4.26 und nach US-4.28).
 

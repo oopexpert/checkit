@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { ApiClient } from './lib/api.mjs'
 import { datasetHash, validateSnapshot } from './lib/snapshot.mjs'
-import { accounts, CHECK_IDS } from './dataset.mjs'
+import { accounts, CHECK_IDS, INSPECTION_IDS } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 function argument(name) {
@@ -37,13 +37,14 @@ if (!/^[a-zA-Z0-9_-]+$/.test(basisName)) {
   process.exit(2)
 }
 const onlyPrefix = argument('--only')
-const loginAs = argument('--login')
+const partialLoginAccount = argument('--login')
 const seedMode = true
 let dataPhase = false
 let inLoginPretest = false
-const DATA_SECTIONS = [{ prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben' }, { prefix: 'US-4.20 ', login: 'ben' }, { prefix: 'US-4.21 ', login: 'ben' }]
+const DATA_SECTIONS = [{ prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.20 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.21 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.8 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.11 ', login: 'ben', group: 'checks-ben' }]
 const DATA_PREFIXES = DATA_SECTIONS.map((section) => section.prefix)
 let activeDataSection
+let activeDataGroup
 let prepareDataSection = async () => {}
 const deferredDataSteps = []
 const PRETEST_STEPS = [
@@ -75,7 +76,7 @@ const demoBenInitialPassword = `Bn-${randomBytes(24).toString('base64url')}!`
 const demoBenNewPassword = seed?.ben.password ?? `Bn-${randomBytes(24).toString('base64url')}!`
 const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 
-if (loginAs && !seed?.[loginAs]) {
+  if (partialLoginAccount && !seed?.[partialLoginAccount]) {
   console.error('FAIL Konfiguration: --login erwartet admin, anna oder ben.')
   process.exit(2)
 }
@@ -482,6 +483,25 @@ async function logout(label = 'Abmelden') {
     }
   }
 }
+async function loginAs(accountKey, label = `Anmeldung ${accountKey}`) {
+  const account = accounts[accountKey]
+  if (!account) throw new Error(`Unbekanntes Seed-Konto ${accountKey}`)
+  if (loggedIn) await logout(`${label}: abmelden`)
+  await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, `${label}: Login`)
+  loggedIn = false
+  await fill('#username', account.username)
+  await fill('#password', account.password)
+  await click(`document.querySelector('button[type=submit]')`, `${label}: anmelden`)
+  await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(account.username)})`, `${label}: angemeldet`)
+  loggedIn = true
+}
+async function apiSession(accountKey) {
+  const account = typeof accountKey === 'string' ? accounts[accountKey] : accountKey
+  if (!account) throw new Error(`Unbekanntes Seed-Konto ${String(accountKey)}`)
+  const client = new ApiClient(baseUrl, account.username)
+  await client.login(account.username, account.password)
+  return client
+}
 async function ensureAdministrator(label) {
   if (loggedIn && await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) return
   if (loggedIn) {
@@ -613,7 +633,15 @@ async function step(name, action) {
   try {
     if (dataStep && !onlyPrefix) {
       const section = DATA_SECTIONS.find((candidate) => name.startsWith(candidate.prefix))
-      if (section !== activeDataSection) { activeDataSection = section; await prepareDataSection(section) }
+      const group = section.group ?? section.prefix
+      // Vorbereitung nur beim Wechsel des ABSCHNITTS (nicht bei jedem Schritt): sonst wird vor jedem Schritt das Netz zurueckgesetzt
+      // und neu navigiert (Beleg: US-4.20 "Netz zurueck" startete nicht mehr dort, wo "Netz weg" endete).
+      if (section !== activeDataSection) {
+        const sameGroup = group === activeDataGroup
+        activeDataSection = section
+        activeDataGroup = group
+        await prepareDataSection(section, sameGroup)
+      }
     }
     const detail = await action()
     const entry = { name, ok: true, ms: Date.now() - start }
@@ -853,7 +881,7 @@ try {
   deletionManagerName = 'anna'
   deletionOtherManagerName = `rauchtest-inhalt-${randomBytes(4).toString('hex')}`
   await startBrowser()
-  if (onlyPrefix && loginAs) await loginForPartialRun(loginAs)
+  if (onlyPrefix && partialLoginAccount) await loginForPartialRun(partialLoginAccount)
   inLoginPretest = !onlyPrefix && !dataOnly // Vortest Erstanmeldung: Fail-fast in jedem Lauf mit Altlauf
 
   await step('Geschuetzte Seite ohne Anmeldung -> Login', async () => {
@@ -5023,9 +5051,7 @@ try {
     await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')`, 'US-4.6 Benutzerliste')
     return 'Gelöschter Mandant im Managerzugang nicht sichtbar; Administrator auf /users'
   })
-  // US-4.8 bis US-4.11 stehen nach US-4.6 und vor „Aufräumen und Mandant löschen“.
-  // Jeder Abschnitt legt eigene Daten mit Zufallssuffix an. US-4.8/4.9/4.11 enden
-  // als Administrator auf /users; US-4.10 löscht seinen Mandanten samt Prüfung.
+  // US-4.9/4.10 legen weiterhin ihre eigenen Daten an; US-4.8/4.11 lesen die Datenbasis weiter unten.
   async function prepareCheckStory(prefix, options = {}) {
     const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
     const client = `Prüfungen ${suffix}`
@@ -5161,30 +5187,6 @@ try {
     await ensureAdministrator(`${label} bereinigen`)
     await removeCheckStoryUsers(data,label)
   }
-  let us48Data
-  await step('US-4.8 Mandant, Manager und Prüfer mit freigegebenem Profil anlegen', async()=>{ us48Data=await prepareCheckStory('US-4.8'); return 'Eigener Mandant, zugeordneter Manager/Prüfer, Version 1 und unveröffentlichter Entwurf vorbereitet' })
-  await step('US-4.8 Navigation und Profilkarten für Rollen prüfen', async()=>{
-      await loginCheckInspector(us48Data,'inspector','inspectorPassword','US-4.8 Prüfer')
-      await navigateDirect(`${baseUrl}${us48Data.clientPath}`); await waitExpression(`location.pathname===${JSON.stringify(us48Data.clientPath)}&&!!document.querySelector('h1')`,'US-4.8 Prüfer im eigenen Mandanten')
-      await require(await evaluate(`[...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Prüfungen')`),'Prüfernavigation enthält Prüfungen nicht')
-      await navigateDirect(`${baseUrl}${us48Data.profilePath}`); await waitExpression(`location.pathname===${JSON.stringify(us48Data.profilePath)}&&document.querySelector('h1')?.textContent.trim()==='Neue Prüfung'&&!![...document.querySelectorAll('.check-profile-card')].find(card=>card.textContent.includes(${JSON.stringify(us48Data.profile)})&&card.textContent.includes('Version 1'))`,'US-4.8 freigegebene Profilkarte')
-      await require(await evaluate(`![...document.querySelectorAll('.check-profile-card')].some(card=>card.textContent.includes(${JSON.stringify(us48Data.draft)}))`),'Nicht freigegebener Entwurf erscheint als Karte')
-      await send('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:false}); try { await waitExpression(`innerWidth===320&&document.querySelector('.check-profile-card')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`,'US-4.8 Karten bei 320 px'); await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),'Neue Prüfung hat bei 320 px Seitenscroll') } finally { await restoreWindowViewport() }
-      return 'Prüfer sieht nur freigegebene Karte und Navigation; 320 px ohne Seitenscroll'
-  })
-  await step('US-4.8 Manager sieht Prüfungen, Administrator erhält keine Berechtigung',async()=>{
-      await logout('US-4.8 Prüfer abmelden'); await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'US-4.8 Manager anmelden'); loggedIn=false
-      await fill('#username',us48Data.manager); await fill('#password',us48Data.managerPassword); await click(`document.querySelector('button[type=submit]')`,'US-4.8 Manager anmelden')
-      await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(us48Data.manager)})`,'US-4.8 Manager angemeldet'); loggedIn=true
-      await navigateDirect(`${baseUrl}${us48Data.clientPath}`); await waitExpression(`location.pathname===${JSON.stringify(us48Data.clientPath)}&&!!document.querySelector('h1')`,'US-4.8 Manager im eigenen Mandanten')
-      await require(await evaluate(`[...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Prüfungen')`),'Managernavigation enthält Prüfungen nicht')
-      await navigateDirect(`${baseUrl}${us48Data.profilePath}`); await waitExpression(`location.pathname===${JSON.stringify(us48Data.profilePath)}&&!![...document.querySelectorAll('.check-profile-card')].find(card=>card.textContent.includes(${JSON.stringify(us48Data.profile)})&&card.textContent.includes('Version 1'))`,'US-4.8 Manager sieht freigegebenes Profil')
-      await logout('US-4.8 Manager abmelden'); await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'US-4.8 Administrator anmelden'); loggedIn=false
-      await fill('#username','security_admin'); await fill('#password',us48Data.adminPassword); await click(`document.querySelector('button[type=submit]')`,'US-4.8 Administrator anmelden'); await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'US-4.8 Administrator angemeldet'); loggedIn=true
-      await require(await evaluate(`![...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Prüfungen')`),'Administrator sieht den Navigationspunkt Prüfungen')
-      const forbiddenPath=`${us48Data.clientPath}/checks`; await navigateDirect(`${baseUrl}${forbiddenPath}`); await waitExpression(`location.pathname===${JSON.stringify(forbiddenPath)}&&document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'`,'US-4.8 Administrator erhält Keine Berechtigung')
-      await removeCheckStoryUsers(us48Data,'US-4.8'); return 'Manager-/Prüfernavigation sichtbar; Administrator ohne Berechtigung; eigener Mandant und Konten entfernt; Administrator auf /users'
-  })
   let us49Data
   await step('US-4.9 eigenen Mandanten, Manager, Prüfer und zweites Prüfkonto anlegen',async()=>{ us49Data=await prepareCheckStory('US-4.9',{secondInspector:true}); return 'Eigener Mandant, zwei zugeordnete Prüfer und freigegebenes Profil Version 1' })
   let us49CheckId
@@ -5249,16 +5251,6 @@ try {
     await click(`document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Löschdialog erneut öffnen')
     await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`,'US-4.10 Dialog vor Bestätigung'); const before=clientDeleteRequests.length; await click(`document.querySelector('dialog[open] button.button--danger')`,'US-4.10 Mandant endgültig löschen'); await waitExpression(`location.pathname==='/clients'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(us410Data.client)}))&&document.activeElement===document.querySelector('h1')`,'US-4.10 Mandant entfernt, Liste und h1-Fokus'); await require(clientDeleteRequests.length===before+1&&clientDeleteRequests.at(-1)?.status===204,`US-4.10 erwartet ein DELETE 204, erhielt ${clientDeleteRequests.length-before}/${clientDeleteRequests.at(-1)?.status}`); us45ClientCreated=false
     await removeCheckStoryUsers(us410Data,'US-4.10'); return 'Ein Mandanten-DELETE 204; Mandant mit Prüfung entfernt, Konten bereinigt; Administrator auf /users'
-  })
-  let us411Data
-  await step('US-4.11 eigenen Mandanten, Manager, Prüfer und Struktur anlegen',async()=>{ us411Data=await prepareCheckStory('US-4.11'); return 'Eigene freigegebene Version mit WC 2 und WC 10, Prüfer und Manager' })
-  await step('US-4.11 Prüfung beginnen und natürliche Reihenfolge/Status prüfen',async()=>{
-    await loginCheckInspector(us411Data,'inspector','inspectorPassword','US-4.11 Prüfer')
-    await navigateDirect(`${baseUrl}${us411Data.profilePath}`); const begin=`[...document.querySelectorAll('.check-profile-card button')].find(button=>button.textContent.trim()===${JSON.stringify(`Mit ${us411Data.profile} beginnen`)})`; await waitExpression(`!!${begin}`,'US-4.11 konkrete Profilstartaktion'); await click(begin,'US-4.11 Prüfung beginnen'); await waitExpression(`location.pathname.startsWith(${JSON.stringify(`${us411Data.clientPath}/checks/`)})&&!!document.querySelector('.check-overview__units')`,'US-4.11 Prüfobjekte in Übersicht')
-    const names=await evaluate(`[...document.querySelectorAll('.check-overview__unit h2')].map(e=>e.textContent.trim())`); await require(JSON.stringify(names)===JSON.stringify(['WC 2','WC 10']),`Prüfobjekte nicht natürlich sortiert: ${JSON.stringify(names)}`)
-    await require(await evaluate(`document.querySelector('.check-overview__counts')?.textContent.includes('2 Prüfobjekte')&&document.querySelector('.check-overview__counts')?.textContent.includes('2 Prüfmerkmale')&&document.querySelector('.check-overview__counts')?.textContent.includes('2 Bewertungen')&&document.querySelector('.check-overview__progress')?.textContent.includes('0 von 2 bewertet')`),'Zählzeile/Fortschritt nennt nicht 2 Objekte, Merkmale, Bewertungen und 0 von 2 bewertet')
-    await send('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:false}); try { await waitExpression(`innerWidth===320&&document.querySelectorAll('.check-overview__unit').length===2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`,'US-4.11 Übersicht bei 320 px'); await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),'Prüfungsübersicht hat bei 320 px Seitenscroll') } finally { await restoreWindowViewport() }
-    await ensureAdministrator('US-4.11 Mandant bereinigen'); await removeCheckStoryUsers(us411Data,'US-4.11'); return 'WC 2 vor WC 10; Zählzeile und 0 von 2 bewertet; 320 px ohne Seitenscroll; Daten entfernt'
   })
   // US-4.17 benutzt ausschliesslich die feste Datenbasis basis (scripts/smoke/dataset.mjs), nicht Klinik Nord.
   // Voraussetzung: Datenbasis basis frisch eingespielt; Aufruf: --only "US-4.17" --login ben.
@@ -5705,7 +5697,7 @@ try {
     try {
       await send('Page.reload', { ignoreCache: true })
       await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-quantity')?.value==='2'&&document.querySelector('.check-capture__local-hint')?.textContent.trim()==='nur auf diesem Gerät gespeichert'`, 'Wiederhergestellter Wert 2 mit Gerätehinweis "nur auf diesem Gerät gespeichert"', timeoutMs * 2)
-    } finally { await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: slowSend.identifier }) }
+    } finally { await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: slowSend.identifier }).catch(() => undefined) }
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Automatisches Senden nach Neuladen')
     const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('neuladen'))
@@ -5926,7 +5918,63 @@ try {
   })
 
 
-  // US-4.12 bis US-4.16 stehen nach US-4.11 und vor „Aufräumen und Mandant löschen".
+  // US-4.8/4.11 liegen nach US-4.21 in Phase 3, direkt vor den US-4.12-Erfassungsabschnitten.
+  // Voraussetzung: frisch eingespielte Datenbasis basis; Aufruf: --only "US-4.8 " --login ben bzw. --only "US-4.11 " --login ben.
+  // Beide Abschnitte lesen Mandant/Prüfung Pruefung Anzeige und verändern nichts; US-4.8 endet als admin auf /checks,
+  // US-4.11 endet als ben auf der Prüfungsübersicht. Beide sind als Gruppe checks-ben registriert;
+  // nach dem Rollenwechsel meldet sich der zweite Abschnitt wieder als ben an.
+  const inspectionClientPath = '/my-clients/Pruefung%20Anzeige'
+  const inspectionProfilePath = `${inspectionClientPath}/checks/new`
+  const structureCheckPath = `${inspectionClientPath}/checks/${encodeURIComponent(INSPECTION_IDS.struktur)}`
+  const hasNavigationLink = (name) => `[...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()===${JSON.stringify(name)})`
+  await step('US-4.8 Prüfer sieht Prüfungen und nur das freigegebene Profil', async () => {
+    await navigateDirect(`${baseUrl}${inspectionClientPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(inspectionClientPath)}&&${hasNavigationLink('Prüfungen')}`, 'US-4.8 Prüfernavigation im Mandanten')
+    await navigateDirect(`${baseUrl}${inspectionProfilePath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(inspectionProfilePath)}&&document.querySelector('h1')?.textContent.trim()==='Neue Prüfung'&&!![...document.querySelectorAll('.check-profile-card')].find(card=>card.textContent.includes('Standard')&&card.textContent.includes('Version 1'))`, 'US-4.8 freigegebene Profilkarte')
+    await require(await evaluate(`![...document.querySelectorAll('.check-profile-card')].some(card=>card.textContent.includes('Entwurf'))`), 'Nicht freigegebener Entwurf erscheint als Karte')
+    return 'Prüfernavigation sichtbar; Standard Version 1 vorhanden; Entwurf nicht sichtbar'
+  })
+  await step('US-4.8 Profilkarte bei 320 px', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&!![...document.querySelectorAll('.check-profile-card')].find(card=>card.textContent.includes('Standard')&&card.textContent.includes('Version 1'))&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'US-4.8 Profilkarte bei 320 px')
+      await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Neue Prüfung hat bei 320 px Seitenscroll')
+    } finally { await restoreWindowViewport() }
+    return 'Freigegebenes Profil bei 320 px ohne Seitenscroll'
+  })
+  await step('US-4.8 Manager sieht Prüfungen, Administrator erhält keine Berechtigung', async () => {
+    await loginAs('anna', 'US-4.8 Manager')
+    await navigateDirect(`${baseUrl}${inspectionClientPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(inspectionClientPath)}&&${hasNavigationLink('Prüfungen')}`, 'US-4.8 Managernavigation im Mandanten')
+    await navigateDirect(`${baseUrl}${inspectionProfilePath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(inspectionProfilePath)}&&!![...document.querySelectorAll('.check-profile-card')].find(card=>card.textContent.includes('Standard')&&card.textContent.includes('Version 1'))`, 'US-4.8 Manager sieht freigegebenes Profil')
+    await loginAs('admin', 'US-4.8 Administrator')
+    await require(!(await evaluate(hasNavigationLink('Prüfungen'))), 'Administrator sieht keinen Navigationspunkt Prüfungen')
+    const forbiddenPath = `${inspectionClientPath}/checks`
+    await navigateDirect(`${baseUrl}${forbiddenPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(forbiddenPath)}&&document.querySelector('h1')?.textContent.trim()==='Keine Berechtigung'`, 'US-4.8 Administrator erhält Keine Berechtigung')
+    return 'Manager sieht Navigation und Profil; Administrator ohne Navigationspunkt und ohne Berechtigung'
+  })
+
+  await step('US-4.11 Prüfungsübersicht zeigt natürliche Reihenfolge und Zählwerte', async () => {
+    await navigateDirect(`${baseUrl}${structureCheckPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(structureCheckPath)}&&document.querySelectorAll('.check-overview__unit').length===2`, 'US-4.11 konkrete Prüfungsübersicht mit Prüfobjekten')
+    const names = await evaluate(`[...document.querySelectorAll('.check-overview__unit h2')].map(element=>element.textContent.trim())`)
+    await require(JSON.stringify(names) === JSON.stringify(['WC 2', 'WC 10']), `Prüfobjekte nicht natürlich sortiert: ${JSON.stringify(names)}`)
+    await require(await evaluate(`document.querySelector('.check-overview__counts')?.textContent.includes('2 Prüfobjekte')&&document.querySelector('.check-overview__counts')?.textContent.includes('4 Prüfmerkmale')&&document.querySelector('.check-overview__counts')?.textContent.includes('12 Bewertungen')&&document.querySelector('.check-overview__progress')?.textContent.includes('0 von 12 bewertet')`), 'Zählzeile/Fortschritt nennt nicht 2 Prüfobjekte, 4 Prüfmerkmale, 12 Bewertungen und 0 von 12 bewertet')
+    return 'WC 2 vor WC 10; 2 Prüfobjekte, 4 Prüfmerkmale, 12 Bewertungen; 0 von 12 bewertet'
+  })
+  await step('US-4.11 Prüfungsübersicht bei 320 px', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&document.querySelectorAll('.check-overview__unit').length===2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'US-4.11 Übersicht bei 320 px')
+      await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Prüfungsübersicht hat bei 320 px Seitenscroll')
+    } finally { await restoreWindowViewport() }
+    return 'Zwei Prüfobjekte bei 320 px ohne Seitenscroll'
+  })
+
+  // US-4.12 bis US-4.16 stehen nach den lesenden US-4.8/4.11-Schritten und vor „Aufräumen und Mandant löschen".
   // Jeder Abschnitt erzeugt eigenen Mandanten, Manager, zwei Prüfer und Version 1 mit Zufallssuffix.
   // Jeder Abschnitt bereinigt seine Daten selbst und endet als Administrator auf /users.
   // Der Folgeschritt findet daher denselben Abzugszustand wie im Teillauf vor.
@@ -6406,7 +6454,7 @@ try {
   if (dataOnly && basisRestored) {
     await step('Datenbasis: eingespielten Abzug verifizieren', async () => {
       try {
-        const output = execFileSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'verify-dataset.mjs')], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'], env: process.env })
+        const output = execFileSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'verify-dataset.mjs')], { encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'], env: process.env })
         dataPhase = true
         return output.trim().split(/\r?\n/).at(-1)
       } catch (error) {
@@ -6436,18 +6484,28 @@ try {
       }
     })
   }
-  prepareDataSection = async (section) => {
+  prepareDataSection = async (section, reuseLogin = false) => {
     await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }).catch(() => undefined)
     await restoreWindowViewport()
     await navigateDirect(`${baseUrl}/`)
     // Auth-Zustand abwarten: sonst ist .app-account noch nicht gerendert und /login leitet spaeter auf / um (Beleg: Probelauf 2026-12-11)
     await waitExpression(`!!document.querySelector('.app-account')||(location.pathname==='/login'&&!!document.querySelector('#username'))`, `${section.prefix.trim()}: Startzustand Authentifizierung`)
+    const alreadyLoggedIn = await evaluate(`!!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(seed[section.login].username)})`)
+    if (reuseLogin && alreadyLoggedIn) {
+      loggedIn = true
+      return
+    }
     if (await evaluate(`!!document.querySelector('.app-account')`)) await logout(`${section.prefix.trim()}: Startzustand abmelden`)
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, `${section.prefix.trim()}: Startzustand Login`)
     loggedIn = false
     await loginForPartialRun(section.login)
   }
-  for (const runDataStep of deferredDataSteps) await runDataStep()
+  // Ist die Datenbasis nicht bereit (Schritt "Datenbasis" rot), duerfen die Datenschritte sich nicht erneut zurueckstellen:
+  // step() haengt sie sonst wieder an diese Liste an und die Schleife laeuft endlos (Beleg 2026-12-11: Node-Prozess mit 3,4 GB).
+  for (const runDataStep of deferredDataSteps.splice(0)) {
+    if (!dataPhase) { completed.push({ name: 'Datenabschnitte uebersprungen: Datenbasis nicht bereit', ok: false, ms: 0 }); console.log('FAIL Datenabschnitte uebersprungen: Datenbasis nicht bereit'); break }
+    await runDataStep()
+  }
 } catch (error) {
   if (error instanceof BrowserDeadError) {
     console.error(`ABBRUCH: ${error.message}; die restlichen Schritte wurden nicht ausgefuehrt (Lauf zaehlt als fehlgeschlagen).`)

@@ -82,7 +82,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-4.19 | Prüfung löschen (Prüfer eigene offene, Manager jede) mit Rückfrage und Zahl | E4 Prüfung durchführen, Teil 2 | Done | [US-4.19](../workflow/E4-pruefung/US-4.19-pruefung-loeschen.md) |
 | US-4.20 | Lokaler Entwurf im Browser (IndexedDB), wiederholbares Senden, Sitzungsablauf ohne Datenverlust | E4 Prüfung durchführen, Teil 2 | Done | [US-4.20](../workflow/E4-pruefung/US-4.20-lokaler-entwurf-wiederholbares-senden.md) |
 | US-4.21 | Gesamtlauf, Demo-Anleitung und Abnahme E4 Teil 2 | E4 Prüfung durchführen, Teil 2 | Done | [US-4.21](../workflow/E4-pruefung/US-4.21-rauchtest-demo-pruefung.md) |
-| US-4.22 | Umbau Grundlage (cora, Profile, group, loginAs) und US-4.8/4.11 datenbasiert | E4 Nachlauf Altlauf-Umbau | Ready | [US-4.22](../workflow/E4-pruefung/US-4.22-umbau-grundlage-anzeige.md) |
+| US-4.22 | Umbau Grundlage (cora, Profile, group, loginAs) und US-4.8/4.11 datenbasiert | E4 Nachlauf Altlauf-Umbau | Done | [US-4.22](../workflow/E4-pruefung/US-4.22-umbau-grundlage-anzeige.md) |
 | US-4.23 | Umbau US-4.9 und US-4.10 datenbasiert | E4 Nachlauf Altlauf-Umbau | Ready | [US-4.23](../workflow/E4-pruefung/US-4.23-umbau-beginnen-loeschen.md) |
 | US-4.24 | Umbau US-4.12 bis US-4.14 datenbasiert | E4 Nachlauf Altlauf-Umbau | Ready | [US-4.24](../workflow/E4-pruefung/US-4.24-umbau-erfassung-1.md) |
 | US-4.25 | Umbau US-4.15, US-4.16 datenbasiert; alte Hilfen entfernen | E4 Nachlauf Altlauf-Umbau | Ready | [US-4.25](../workflow/E4-pruefung/US-4.25-umbau-erfassung-2.md) |

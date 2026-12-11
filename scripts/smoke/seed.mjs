@@ -107,26 +107,36 @@ async function seedStructure(client, manager, api) {
     }
     line(`Mandant ${client.name}: Pruefobjekt ${unit.name} mit ${unit.elements.length} Pruefmerkmalen`)
   }
-  const profilePath = `${api}/profiles/${enc(s.profile)}`
-  await manager.post(`${api}/profiles`, { name: s.profile })
-  for (const name of s.qualityElementTypes) await manager.post(`${profilePath}/quality-element-types`, { name })
-  for (const type of s.checkElementTypes) {
-    for (const quality of s.qualityElementTypes) {
-      await manager.post(`${profilePath}/quality-elements`, { category: s.category, checkElementType: type.name, qualityElementType: quality })
+  const profiles = s.profiles ?? [{
+    name: s.profile,
+    qualityElementTypes: s.qualityElementTypes,
+    qualityElements: true,
+    release: client.release,
+  }, ...(s.draftProfile ? [{ name: s.draftProfile, qualityElementTypes: [], qualityElements: false, release: false }] : [])]
+  for (const profile of profiles) {
+    const profilePath = `${api}/profiles/${enc(profile.name)}`
+    await manager.post(`${api}/profiles`, { name: profile.name })
+    for (const name of profile.qualityElementTypes) await manager.post(`${profilePath}/quality-element-types`, { name })
+    if (profile.qualityElements) {
+      for (const type of s.checkElementTypes) {
+        for (const quality of profile.qualityElementTypes) {
+          await manager.post(`${profilePath}/quality-elements`, { category: s.category, checkElementType: type.name, qualityElementType: quality })
+        }
+      }
     }
-  }
-  line(`Mandant ${client.name}: Profil ${s.profile} mit ${s.qualityElementTypes.length} Qualitaetsmerkmaltypen und ${s.checkElementTypes.length * s.qualityElementTypes.length} Qualitaetsmerkmalen`)
-  if (client.release) {
-    const status = await manager.get(`${profilePath}/release`)
-    const released = await manager.post(`${profilePath}/releases`, { changeToken: status.changeToken })
-    line(`Mandant ${client.name}: Profil ${s.profile} freigegeben (Version ${released.releaseNumber})`)
+    line(`Mandant ${client.name}: Profil ${profile.name} mit ${profile.qualityElementTypes.length} Qualitaetsmerkmaltypen und ${profile.qualityElements ? s.checkElementTypes.length * profile.qualityElementTypes.length : 0} Qualitaetsmerkmalen`)
+    if (profile.release) {
+      const status = await manager.get(`${profilePath}/release`)
+      const released = await manager.post(`${profilePath}/releases`, { changeToken: status.changeToken })
+      line(`Mandant ${client.name}: Profil ${profile.name} freigegeben (Version ${released.releaseNumber})`)
+    }
   }
 }
 
 async function seedChecks(client, inspector, api) {
   for (const check of client.checks) {
     const path = `${api}/checks/${check.id}`
-    await inspector.put(path, { profile: client.structure.profile }, [201])
+    await inspector.put(path, { profile: check.profile ?? client.structure.profile }, [201])
     for (const entry of check.entries) {
       const item = `${path}/units/${enc(entry.unit)}/items/${enc(entry.item)}`
       await inspector.put(`${item}/quantity`, { quantity: entry.quantity }, [200])
@@ -159,7 +169,7 @@ try {
   if (dumpName) {
     const info = createSnapshot({
       container: dbContainer, dir: snapshotDir, name: dumpName, repoRoot,
-      accounts: { admin: accounts.admin.username, manager: accounts.anna.username, inspector: accounts.ben.username },
+      accounts: Object.fromEntries(Object.entries(accounts).map(([key, account]) => [key, account.username])),
       demoClient: demoClientName,
       zustand: `Datenbasis aus scripts/smoke/dataset.mjs (Mandanten ${clients.map((c) => c.name).join(', ')}); Passwoerter siehe seed-accounts.json`,
     })
