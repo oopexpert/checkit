@@ -41,7 +41,7 @@ const partialLoginAccount = argument('--login')
 const seedMode = true
 let dataPhase = false
 let inLoginPretest = false
-const DATA_SECTIONS = [{ prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.20 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.21 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.8 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.11 ', login: 'ben', group: 'checks-ben' }]
+const DATA_SECTIONS = [{ prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.20 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.21 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.8 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.11 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.9 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.10 ', login: 'admin' }]
 const DATA_PREFIXES = DATA_SECTIONS.map((section) => section.prefix)
 let activeDataSection
 let activeDataGroup
@@ -5051,7 +5051,7 @@ try {
     await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')`, 'US-4.6 Benutzerliste')
     return 'Gelöschter Mandant im Managerzugang nicht sichtbar; Administrator auf /users'
   })
-  // US-4.9/4.10 legen weiterhin ihre eigenen Daten an; US-4.8/4.11 lesen die Datenbasis weiter unten.
+  // US-4.9/4.10 sowie US-4.8/4.11 lesen die Datenbasis weiter unten.
   async function prepareCheckStory(prefix, options = {}) {
     const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
     const client = `Prüfungen ${suffix}`
@@ -5187,71 +5187,6 @@ try {
     await ensureAdministrator(`${label} bereinigen`)
     await removeCheckStoryUsers(data,label)
   }
-  let us49Data
-  await step('US-4.9 eigenen Mandanten, Manager, Prüfer und zweites Prüfkonto anlegen',async()=>{ us49Data=await prepareCheckStory('US-4.9',{secondInspector:true}); return 'Eigener Mandant, zwei zugeordnete Prüfer und freigegebenes Profil Version 1' })
-  let us49CheckId
-  await step('US-4.9 Prüfung beginnen: Doppelklick ergibt genau ein PUT',async()=>{
-    await loginCheckInspector(us49Data,'inspector','inspectorPassword','US-4.9 Prüfer')
-    await navigateDirect(`${baseUrl}${us49Data.profilePath}`)
-    const begin=`[...document.querySelectorAll('.check-profile-card button')].find(button=>button.textContent.trim()===${JSON.stringify(`Mit ${us49Data.profile} beginnen`)})`
-    await waitExpression(`location.pathname===${JSON.stringify(us49Data.profilePath)}&&!!${begin}`,'Konkrete Beginnen-Aktion der freigegebenen Karte')
-    us49CheckId=await evaluate(`crypto.randomUUID()`); const before=checkCreateRequests.length
-    await send('Network.emulateNetworkConditions',{offline:false,latency:700,downloadThroughput:500000,uploadThroughput:500000,connectionType:'wifi'})
-    try { await doubleClick(begin,'US-4.9 Prüfung beginnen (Doppelklick)') } finally { await send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1,connectionType:'wifi'}).catch(()=>undefined) }
-    await waitExpression(`location.pathname.startsWith(${JSON.stringify(`${us49Data.clientPath}/checks/`)})&&!!document.querySelector('.check-overview__units')&&document.querySelector('h1')?.textContent.includes(${JSON.stringify(us49Data.profile)})`,'US-4.9 konkrete Prüfungsübersicht mit geladener Struktur')
-    const overview=await evaluate(`({path:location.pathname,heading:document.querySelector('h1')?.textContent.trim(),focus:document.activeElement===document.querySelector('h1')})`)
-    await require(overview.path.includes('/checks/')&&overview.heading.includes('Version 1')&&overview.focus,`US-4.9 Zieladresse, Profilüberschrift oder Fokus unerwartet: ${JSON.stringify(overview)}`)
-    us49CheckId=overview.path.split('/').at(-1)
-    await waitExpression(`document.activeElement===document.querySelector('h1')`,'US-4.9 Fokus nach Navigation auf h1')
-    await require(checkCreateRequests.length===before+1&&checkCreateRequests.at(-1)?.status===201,`Doppelklick erwartet genau ein PUT 201, erhielt ${checkCreateRequests.length-before}/${checkCreateRequests.at(-1)?.status}`)
-    const record=await evaluate(`fetch(${JSON.stringify(`${us49Data.api}/checks`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.checks.find(c=>c.check===${JSON.stringify(us49CheckId)}))`)
-    await require(record?.state==='OPEN'&&record.releaseNumber===1,`Prüfung hat unerwarteten Zustand oder Versionsstand: ${JSON.stringify(record)}`)
-    return 'Genau ein PUT 201; Prüfung Version 1/offen mit Ersteller; Übersicht und h1-Fokus'
-  })
-  await step('US-4.9 Listenumfang für Prüfer, Manager und fremden Prüfer prüfen',async()=>{
-    const mine=await evaluate(`fetch(${JSON.stringify(`${us49Data.api}/checks`)},{cache:'no-store'}).then(r=>r.json())`)
-    await require(mine.checks.length===1&&!('createdBy' in mine.checks[0]),`Prüferliste zeigt nicht ausschließlich eigene Prüfung: ${JSON.stringify(mine)}`)
-    await navigateDirect(`${baseUrl}${us49Data.listPath}`); await waitExpression(`location.pathname===${JSON.stringify(us49Data.listPath)}&&document.querySelector('.checks-list')?.innerText.includes('Offen')&&document.querySelector('.checks-list')?.innerText.includes('Version 1')`,'US-4.9 sichtbare Prüferliste mit Offen und Version 1')
-    await logout('US-4.9 ersten Prüfer abmelden'); await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'US-4.9 zweiten Prüfer anmelden'); loggedIn=false
-    await loginCheckInspector(us49Data,'secondInspector','secondPassword','US-4.9 zweiter Prüfer')
-    const other=await evaluate(`fetch(${JSON.stringify(`${us49Data.api}/checks`)},{cache:'no-store'}).then(r=>r.json())`)
-    await require(other.checks.length===0,`Zweiter Prüfer sieht fremde Prüfung in Liste: ${JSON.stringify(other)}`)
-    const foreignPath=`${us49Data.clientPath}/checks/${us49CheckId}`
-    await navigateDirect(`${baseUrl}${foreignPath}`); await waitExpression(`location.pathname===${JSON.stringify(foreignPath)}&&document.querySelector('[role=alert]')?.textContent.includes('Diese Prüfung existiert nicht oder ist nicht zugänglich.')`,'Fremde Prüfungsadresse zeigt nicht zugänglich')
-    await logout('US-4.9 zweiter Prüfer abmelden'); await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'US-4.9 Manager anmelden'); loggedIn=false
-    await fill('#username',us49Data.manager); await fill('#password',us49Data.managerPassword); await click(`document.querySelector('button[type=submit]')`,'US-4.9 Manager anmelden'); await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(us49Data.manager)})`,'US-4.9 Manager angemeldet'); loggedIn=true
-    const managerList=await evaluate(`fetch(${JSON.stringify(`${us49Data.api}/checks`)},{cache:'no-store'}).then(r=>r.json())`)
-    await require(managerList.checks.length===1&&managerList.checks[0].createdBy===us49Data.inspector&&managerList.checks[0].state==='OPEN'&&managerList.checks[0].releaseNumber===1,`Managerliste hat nicht Prüfung und Ersteller: ${JSON.stringify(managerList)}`)
-    await navigateDirect(`${baseUrl}${us49Data.listPath}`)
-    await waitExpression(`location.pathname===${JSON.stringify(us49Data.listPath)}&&!!document.querySelector('.checks-list')`,'US-4.9 Managerliste für 320 px')
-    await send('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:false})
-    try {
-      await waitExpression(`innerWidth===320&&document.querySelector('.checks-list')?.innerText.includes(${JSON.stringify(us49Data.inspector)})&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`,'US-4.9 Liste mit Ersteller bei 320 px')
-      await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),'Prüfungsliste erzeugt bei 320 px Seitenscroll')
-    } finally { await restoreWindowViewport() }
-    await ensureAdministrator('US-4.9 Konten bereinigen'); await removeCheckStoryUsers(us49Data,'US-4.9')
-    return 'Prüfer sieht nur eigene; zweiter Prüfer weder Liste noch Adresse; Manager sieht Ersteller/Zustand/Version; Daten entfernt'
-  })
-  let us410Data
-  await step('US-4.10 eigenen Mandanten mit Manager, Prüfer und Prüfung anlegen',async()=>{ us410Data=await prepareCheckStory('US-4.10'); return 'Eigener Mandant mit freigegebenem Prüfprofil Version 1 und zugeordnetem Prüfer' })
-  await step('US-4.10 Mandant mit Prüfung: Abbrechen und Escape ohne Wirkung',async()=>{
-    await loginCheckInspector(us410Data,'inspector','inspectorPassword','US-4.10 Prüfer')
-    await navigateDirect(`${baseUrl}${us410Data.profilePath}`); const begin=`[...document.querySelectorAll('.check-profile-card button')].find(button=>button.textContent.trim()===${JSON.stringify(`Mit ${us410Data.profile} beginnen`)})`; await waitExpression(`!!${begin}`,'US-4.10 Profilstart')
-    await click(begin,'US-4.10 Prüfung beginnen'); await waitExpression(`location.pathname.startsWith(${JSON.stringify(`${us410Data.clientPath}/checks/`)})&&!!document.querySelector('h1')`,'US-4.10 Prüfung angelegt');
-    await ensureAdministrator('US-4.10 Dialog öffnen'); await navigateDirect(`${baseUrl}/clients/${encodeURIComponent(us410Data.client)}/rename`)
-    const trigger=`button[aria-label=${JSON.stringify(`Mandant ‚${us410Data.client}‘ mit allen Daten löschen`)}]`; await waitExpression(`location.pathname===${JSON.stringify(`/clients/${encodeURIComponent(us410Data.client)}/rename`)}&&!!document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 konkrete Mandantenlöschaktion'); await click(`document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Löschdialog öffnen'); await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`,'US-4.10 sicherer Dialogfokus')
-    const description=await evaluate(`document.querySelector('dialog[open] p')?.textContent??''`); await require(description.includes('1 Prüfung'),`Dialog nennt nicht exakt „1 Prüfung“: ${description}`)
-    const before=clientDeleteRequests.length; await clickText('dialog[open] button','Abbrechen','US-4.10 Löschen abbrechen'); await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Abbruch erhält Mandant'); await require(clientDeleteRequests.length===before,'Abbrechen sendete Mandanten-DELETE')
-    await click(`document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Dialog für Escape erneut öffnen'); await waitExpression(`!!document.querySelector('dialog[open]')`,'US-4.10 Escape-Dialog geöffnet'); await pressEscape(); await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Escape erhält Mandant'); await require(clientDeleteRequests.length===before,'Escape sendete Mandanten-DELETE')
-    return 'Mandantendialog nennt 1 Prüfung; Abbrechen und Escape ohne DELETE'
-  })
-  await step('US-4.10 Mandant mit Prüfung löschen -> 204',async()=>{
-    const trigger=`button[aria-label=${JSON.stringify(`Mandant ‚${us410Data.client}‘ mit allen Daten löschen`)}]`
-    await waitExpression(`location.pathname===${JSON.stringify(`/clients/${encodeURIComponent(us410Data.client)}/rename`)}&&!!document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Löschaktion nach Escape')
-    await click(`document.querySelector(${JSON.stringify(trigger)})`,'US-4.10 Löschdialog erneut öffnen')
-    await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`,'US-4.10 Dialog vor Bestätigung'); const before=clientDeleteRequests.length; await click(`document.querySelector('dialog[open] button.button--danger')`,'US-4.10 Mandant endgültig löschen'); await waitExpression(`location.pathname==='/clients'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(us410Data.client)}))&&document.activeElement===document.querySelector('h1')`,'US-4.10 Mandant entfernt, Liste und h1-Fokus'); await require(clientDeleteRequests.length===before+1&&clientDeleteRequests.at(-1)?.status===204,`US-4.10 erwartet ein DELETE 204, erhielt ${clientDeleteRequests.length-before}/${clientDeleteRequests.at(-1)?.status}`); us45ClientCreated=false
-    await removeCheckStoryUsers(us410Data,'US-4.10'); return 'Ein Mandanten-DELETE 204; Mandant mit Prüfung entfernt, Konten bereinigt; Administrator auf /users'
-  })
   // US-4.17 benutzt ausschliesslich die feste Datenbasis basis (scripts/smoke/dataset.mjs), nicht Klinik Nord.
   // Voraussetzung: Datenbasis basis frisch eingespielt; Aufruf: --only "US-4.17" --login ben.
   // Pruefungen: luecken (320-px-Schritt liest sie vor dem Abschliessen, dann schliesst "Luecken abschliessen" sie ab),
@@ -5972,6 +5907,93 @@ try {
       await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Prüfungsübersicht hat bei 320 px Seitenscroll')
     } finally { await restoreWindowViewport() }
     return 'Zwei Prüfobjekte bei 320 px ohne Seitenscroll'
+  })
+
+  // US-4.9/4.10 folgen US-4.8/4.11 in Phase 3 und stehen vor US-4.12 bis US-4.16.
+  // Voraussetzung: frisch eingespielte Datenbasis basis; Aufruf: --only "US-4.9 " --login ben bzw. --only "US-4.10 " --login admin.
+  // US-4.9 verbraucht Pruefung Beginnen: danach hat ben dort eine Pruefung; ein zweiter Lauf braucht eine frische Basis.
+  // US-4.10 loescht ausschliesslich Pruefung Loeschen; beide Schritte navigieren selbst und erwarten keine vorherige Seite.
+  // Folgezustand: Pruefung Beginnen bleibt mit einer offenen Pruefung bestehen; Pruefung Loeschen ist entfernt.
+  const beginClientPath = '/my-clients/Pruefung%20Beginnen'
+  const beginProfilePath = `${beginClientPath}/checks/new`
+  const beginListPath = `${beginClientPath}/checks`
+  const beginChecksApi = '/api/clients/Pruefung%20Beginnen/checks'
+  const deleteClientPath = '/clients/Pruefung%20Loeschen'
+  const deleteRenamePath = `${deleteClientPath}/rename`
+  const deleteTrigger = `button[aria-label=${JSON.stringify('Mandant ‚Pruefung Loeschen‘ mit allen Daten löschen')}]`
+  let startedCheckId
+  await step('US-4.9 Prüfung beginnen: Doppelklick ergibt genau ein PUT', async () => {
+    await navigateDirect(`${baseUrl}${beginProfilePath}`)
+    const begin = `[...document.querySelectorAll('.check-profile-card button')].find(button=>button.textContent.trim()==='Mit Standard beginnen')`
+    await waitExpression(`location.pathname===${JSON.stringify(beginProfilePath)}&&!!${begin}`, 'Konkrete Beginnen-Aktion der freigegebenen Karte')
+    const before = checkCreateRequests.length
+    await send('Network.emulateNetworkConditions', { offline: false, latency: 700, downloadThroughput: 500000, uploadThroughput: 500000, connectionType: 'wifi' })
+    try { await doubleClick(begin, 'US-4.9 Prüfung beginnen (Doppelklick)') }
+    finally { await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, connectionType: 'wifi' }).catch(() => undefined) }
+    await waitExpression(`location.pathname.startsWith(${JSON.stringify(`${beginClientPath}/checks/`)})&&!!document.querySelector('.check-overview__units')&&document.querySelector('h1')?.textContent.includes('Standard')`, 'US-4.9 konkrete Prüfungsübersicht mit geladener Struktur')
+    const overview = await evaluate(`({path:location.pathname,heading:document.querySelector('h1')?.textContent.trim(),focus:document.activeElement===document.querySelector('h1')})`)
+    await require(overview.path.includes('/checks/') && overview.heading.includes('Version 1') && overview.focus, `US-4.9 Zieladresse, Profilüberschrift oder Fokus unerwartet: ${JSON.stringify(overview)}`)
+    startedCheckId = overview.path.split('/').at(-1)
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'US-4.9 Fokus nach Navigation auf h1')
+    await require(checkCreateRequests.length === before + 1 && checkCreateRequests.at(-1)?.status === 201, `Doppelklick erwartet genau ein PUT 201, erhielt ${checkCreateRequests.length - before}/${checkCreateRequests.at(-1)?.status}`)
+    const record = await evaluate(`fetch(${JSON.stringify(beginChecksApi)}, { cache: 'no-store' }).then(response=>response.json()).then(body=>body.checks.find(check=>check.check===${JSON.stringify(startedCheckId)}))`)
+    await require(record?.state === 'OPEN' && record.releaseNumber === 1, `Prüfung hat unerwarteten Zustand oder Versionsstand: ${JSON.stringify(record)}`)
+    return 'Genau ein PUT 201; Prüfung Version 1/offen; Übersicht und h1-Fokus'
+  })
+  await step('US-4.9 Listenumfang für Prüfer, Manager und fremden Prüfer prüfen', async () => {
+    const ownList = await evaluate(`fetch(${JSON.stringify(beginChecksApi)}, { cache: 'no-store' }).then(response=>response.json())`)
+    await require(ownList.checks.length === 1 && !('createdBy' in ownList.checks[0]), `Prüferliste zeigt nicht ausschließlich eigene Prüfung: ${JSON.stringify(ownList)}`)
+    await navigateDirect(`${baseUrl}${beginListPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(beginListPath)}&&document.querySelector('.checks-list')?.innerText.includes('Offen')&&document.querySelector('.checks-list')?.innerText.includes('Version 1')`, 'US-4.9 sichtbare Prüferliste mit Offen und Version 1')
+
+    await loginAs('cora', 'US-4.9 fremde Prüferin')
+    const foreignList = await evaluate(`fetch(${JSON.stringify(beginChecksApi)}, { cache: 'no-store' }).then(response=>response.json())`)
+    await require(foreignList.checks.length === 0, `Fremde Prüferin sieht Prüfung in Liste: ${JSON.stringify(foreignList)}`)
+    const foreignPath = `${beginClientPath}/checks/${startedCheckId}`
+    await navigateDirect(`${baseUrl}${foreignPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(foreignPath)}&&document.querySelector('[role=alert]')?.textContent.includes('Diese Prüfung existiert nicht oder ist nicht zugänglich.')`, 'Fremde Prüfungsadresse zeigt nicht zugänglich')
+
+    await loginAs('anna', 'US-4.9 Managerin')
+    const managerList = await evaluate(`fetch(${JSON.stringify(beginChecksApi)}, { cache: 'no-store' }).then(response=>response.json())`)
+    await require(managerList.checks.length === 1 && managerList.checks[0].createdBy === accounts.ben.username && managerList.checks[0].state === 'OPEN' && managerList.checks[0].releaseNumber === 1, `Managerliste hat nicht Prüfung und Ersteller: ${JSON.stringify(managerList)}`)
+    await navigateDirect(`${baseUrl}${beginListPath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(beginListPath)}&&!!document.querySelector('.checks-list')`, 'US-4.9 Managerliste für 320 px')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&document.querySelector('.checks-list')?.innerText.includes(${JSON.stringify(accounts.ben.username)})&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'US-4.9 Liste mit Ersteller bei 320 px')
+      await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Prüfungsliste erzeugt bei 320 px Seitenscroll')
+    } finally { await restoreWindowViewport() }
+    return 'Prüfer sieht nur eigene; cora weder Liste noch Adresse; Managerin sieht Ersteller/Zustand/Version; 320 px ohne Seitenscroll'
+  })
+
+  await step('US-4.10 Mandant mit Prüfung: Abbrechen und Escape ohne Wirkung', async () => {
+    await navigateDirect(`${baseUrl}${deleteRenamePath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(deleteRenamePath)}&&!!document.querySelector(${JSON.stringify(deleteTrigger)})`, 'US-4.10 konkrete Mandantenlöschaktion')
+    await click(`document.querySelector(${JSON.stringify(deleteTrigger)})`, 'US-4.10 Löschdialog öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`, 'US-4.10 sicherer Dialogfokus')
+    const description = await evaluate(`document.querySelector('dialog[open] p')?.textContent??''`)
+    await require(/(^|\D)1 Pr\u00fcfung(\D|$)/.test(description), `Dialog nennt nicht exakt „1 Prüfung“: ${description}`)
+    const before = clientDeleteRequests.length
+    await clickText('dialog[open] button', 'Abbrechen', 'US-4.10 Löschen abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(deleteTrigger)})`, 'US-4.10 Abbruch erhält Mandant')
+    await require(clientDeleteRequests.length === before, 'Abbrechen sendete Mandanten-DELETE')
+    await click(`document.querySelector(${JSON.stringify(deleteTrigger)})`, 'US-4.10 Dialog für Escape erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')`, 'US-4.10 Escape-Dialog geöffnet')
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(deleteTrigger)})`, 'US-4.10 Escape erhält Mandant')
+    await require(clientDeleteRequests.length === before, 'Escape sendete Mandanten-DELETE')
+    return 'Mandantendialog nennt exakt 1 Prüfung; Abbrechen und Escape ohne DELETE'
+  })
+  await step('US-4.10 Mandant mit Prüfung löschen -> 204', async () => {
+    await navigateDirect(`${baseUrl}${deleteRenamePath}`)
+    await waitExpression(`location.pathname===${JSON.stringify(deleteRenamePath)}&&!!document.querySelector(${JSON.stringify(deleteTrigger)})`, 'US-4.10 Löschaktion nach direkter Navigation')
+    await click(`document.querySelector(${JSON.stringify(deleteTrigger)})`, 'US-4.10 Löschdialog erneut öffnen')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`, 'US-4.10 Dialog vor Bestätigung')
+    const before = clientDeleteRequests.length
+    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-4.10 Mandant endgültig löschen')
+    await waitExpression(`location.pathname==='/clients'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes('Pruefung Loeschen'))&&document.activeElement===document.querySelector('h1')`, 'US-4.10 Mandant entfernt, Liste und h1-Fokus')
+    await require(clientDeleteRequests.length === before + 1 && clientDeleteRequests.at(-1)?.status === 204, `US-4.10 erwartet ein DELETE 204, erhielt ${clientDeleteRequests.length - before}/${clientDeleteRequests.at(-1)?.status}`)
+    return 'Genau ein DELETE 204; Mandant mit Prüfung entfernt, Administrator auf /clients'
   })
 
   // US-4.12 bis US-4.16 stehen nach den lesenden US-4.8/4.11-Schritten und vor „Aufräumen und Mandant löschen".

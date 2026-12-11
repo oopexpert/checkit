@@ -307,7 +307,7 @@ node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:38091 --only "US-3.5" -
 
 ## Rauchtest gegen die Datenbasis
 
-US-4.17 bis US-4.21 verwenden die feste Datenbasis `scripts/smoke/dataset.mjs` (Mandant **Abschluss**, Konten aus `seed-accounts.json`, Prüfungen mit festen IDs; die Anzahl wird aus dem Datensatz gelesen). Auch US-4.8 und US-4.11 lesen den Mandanten **Pruefung Anzeige** mit `ben`, `anna` und einer festen offenen Prüfung; beide Abschnitte verändern die Daten nicht. Thematische Definitionen liegen in `scripts/smoke/dataset/`: Konten, Schema, Abschluss, Prüfung, Erfassung und übrige Basis-Mandanten. `dataset.mjs` bleibt die kompatible Fassade für bestehende Importe und setzt die Mandanten in ihrer bisherigen Reihenfolge zusammen. Änderungen in allen `dataset/*.mjs`-Modulen fließen alphabetisch sortiert in den Snapshot-Hash ein; ein neues Thema erhält ein eigenes Modul und wird in der Fassade sowie deren Mandantenreihenfolge ergänzt. Für den Entwicklungsloop Datenbasis `basis` frisch einspielen und Backend starten; im bereits laufenden Dev-Setup:
+US-4.17 bis US-4.21 verwenden die feste Datenbasis `scripts/smoke/dataset.mjs` (Mandant **Abschluss**, Konten aus `seed-accounts.json`, Prüfungen mit festen IDs; die Anzahl wird aus dem Datensatz gelesen). US-4.8 und US-4.11 lesen den Mandanten **Pruefung Anzeige** mit `ben`, `anna` und einer festen offenen Prüfung; beide Abschnitte verändern die Daten nicht. US-4.9 liest **Pruefung Beginnen** (ben, cora; anfangs keine Prüfung) und hinterlässt nach dem Beginn genau eine Prüfung. US-4.10 liest **Pruefung Loeschen** mit genau einer offenen Prüfung und löscht diesen Mandanten. Diese beiden Abschnitte verbrauchen ihre Daten: vor jedem weiteren Lauf muss `basis` frisch eingespielt und das Backend neu gestartet werden. Thematische Definitionen liegen in `scripts/smoke/dataset/`: Konten, Schema, Abschluss, Prüfung, Erfassung und übrige Basis-Mandanten. `dataset.mjs` bleibt die kompatible Fassade für bestehende Importe und setzt die Mandanten in ihrer bisherigen Reihenfolge zusammen. Änderungen in allen `dataset/*.mjs`-Modulen fließen alphabetisch sortiert in den Snapshot-Hash ein; ein neues Thema erhält ein eigenes Modul und wird in der Fassade sowie deren Mandantenreihenfolge ergänzt. Für den Entwicklungsloop Datenbasis `basis` frisch einspielen und Backend starten; im bereits laufenden Dev-Setup:
 
 ```powershell
 powershell -NoProfile -File scripts\dev\db-up.ps1 -Fresh -Name basis
@@ -317,6 +317,24 @@ node scripts\smoke\smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.17" -
 ```
 
 Der Abschnitt läuft nur mit `--only "US-4.17"`; ohne `--only` gibt er einen Hinweis aus und überspringt die Schritte, da der Volllauf diese Datenbasis nicht hat. Die Prüfung `luecken` wird im Lauf abgeschlossen, ebenso `leer`, `doppelklick` und `parallel`; `komplett` und `abgeschlossen` bleiben unverändert. **Jeder zweite Lauf braucht die Basis erneut**, da ein abgeschlossener Check nicht wiederverwendbar ist: `db-up.ps1 -Fresh -Name basis`, danach `backend-up.ps1`. Folgezustand nach erfolgreichem Lauf: diese vier Prüfungen sind abgeschlossen. Nicht im Browser oder per API neue Testdaten anlegen.
+
+US-4.9 und US-4.10 verbrauchen jeweils eigene Datenbasisobjekte. US-4.9 hinterlässt eine Prüfung im Mandanten **Pruefung Beginnen**; US-4.10 löscht den Mandanten **Pruefung Loeschen**. Für jeden Lauf die Basis frisch einspielen, Backend neu starten und den Dev-Serverstatus prüfen (Vite wird bei DB-/Backend-Neustarts gelegentlich beendet; falls nötig `frontend-up.ps1`):
+
+```powershell
+powershell -NoProfile -File scripts\dev\db-up.ps1 -Fresh -Name basis
+powershell -NoProfile -File scripts\dev\backend-up.ps1
+powershell -NoProfile -File scripts\dev\frontend-up.ps1
+powershell -NoProfile -File scripts\dev\dev-status.ps1
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.9 " --login ben
+```
+
+Danach erneut `db-up.ps1 -Fresh -Name basis`, `backend-up.ps1`, bei Bedarf `frontend-up.ps1` und `dev-status.ps1` ausführen; US-4.10 startet als Administrator und navigiert selbst zur Umbenennen-Seite:
+
+```powershell
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.10 " --login admin
+```
+
+Ein weiterer Lauf von US-4.9 oder US-4.10 benötigt wieder eine frische Basis.
 
 US-4.18 ergänzt im selben Mandanten die abgeschlossenen Prüfungen `wiederoeffnen` und `bereitsOffen` (je drei fehlende Bewertungen). Nach dem Abschnitt sind beide offen: `wiederoeffnen` wird vom Manager geöffnet und von ben als Prüfer bearbeitet; `bereitsOffen` wird per Hintergrund-API geöffnet und der zweite Klick prüft den Konflikt. Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.18" --login anna`. Der Abschnitt prüft zusätzlich den Prüfer-Rechtsschutz, Doppelklick mit genau einem DELETE, die mobile Manageransicht und den Konflikt-/Fokuspfad. Der 404-Pfad bleibt im US-4.17-Abschnitt abgedeckt. Jeder weitere US-4.18-Lauf benötigt vorab eine frisch eingespielte Datenbasis (`db-up.ps1 -Fresh -Name basis`, danach `backend-up.ps1`); Vite läuft unverändert auf Port 5173. Keine Daten werden durch den Browserabschnitt angelegt.
 
@@ -351,7 +369,7 @@ Der Volllauf (un-isolated.ps1, ohne --only) läuft seit E4 Teil 2 in drei Phase
 | 0 Vortest | geschützte Route, falscher Login, Administrator-Login mit Startpasswort, Pflichtwechsel, Zugriffssperre, Feldfehler und erfolgreicher Wechsel auf Seed-Passwort | fest registrierte Einleitungsschritte | wenige Sekunden |
 | 1 Altlauf | noch nicht datenbasiert umgestellte Abschnitte mit eigenen Daten und Aufräumen; benötigt weiterhin eine leere Datenbank | alle übrigen | ca. 7 Minuten |
 | 2 Datenbasis | spielt den gültigen Abzug ein; falls nicht gültig, legt `seed.mjs` die Daten aus `dataset.mjs` über die Backend-API an und schreibt den Abzug neu | Datenbasis | Restore ca. 20 s; Seed ca. 80 s |
-| 3 Datenabschnitte | datenbasierte Abschnitte, Registrierung `DATA_SECTIONS` in `smoke.mjs` (Präfix und Startkonto); jeder Abschnitt startet auf einer frischen Seite und mit passendem Konto; direkt aufeinanderfolgende Abschnitte derselben Gruppe können die Anmeldung teilen | US-4.17, US-4.18, US-4.19, US-4.20, US-4.21, US-4.8, US-4.11 | ca. 2 Minuten |
+| 3 Datenabschnitte | datenbasierte Abschnitte, Registrierung `DATA_SECTIONS` in `smoke.mjs` (Präfix und Startkonto); jeder Abschnitt startet auf einer frischen Seite und mit passendem Konto; direkt aufeinanderfolgende Abschnitte derselben Gruppe können die Anmeldung teilen | US-4.17, US-4.18, US-4.19, US-4.20, US-4.21, US-4.8, US-4.11, US-4.9, US-4.10 | ca. 2 Minuten |
 
 Scheitert einer der Vortest-Schritte, bricht der Volllauf mit `ABBRUCH: Vortest Erstanmeldung fehlgeschlagen` sofort ab; Altlauf und Datenbasis starten nicht. Am Ende steht je ausgeführter Phase eine Zeile `PHASE <Name>: <n>/<m> OK, <s> s`, danach `Ergebnis: n/m Schritte OK` über alle Phasen.
 

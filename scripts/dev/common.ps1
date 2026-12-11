@@ -93,9 +93,11 @@ function Start-DevService([string]$kind, [int]$port, [string]$javaExe = '', [str
   $pidFile = Join-Path $script:DevDir "$kind.pid"
   if (Test-Path -LiteralPath $pidFile) { Remove-Item -LiteralPath $pidFile -Force }
   $launcher = Join-Path $PSScriptRoot 'launch.ps1'
-  $line = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcher`" -Kind $kind -Port $port"
+  $line = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$launcher`" -Kind $kind -Port $port"
   if ($kind -eq 'backend') { $line += " -JavaExe `"$javaExe`"" } else { $line += " -ApiTarget `"$apiTarget`"" }
-  $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $line; CurrentDirectory = $script:RepoRoot }
+  # ShowWindow = 0 (SW_HIDE): ohne Startinformation oeffnet WMI ein sichtbares Konsolenfenster fuer den Launcher.
+  $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+  $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $line; CurrentDirectory = $script:RepoRoot; ProcessStartupInformation = $startup }
   if ($result.ReturnValue -ne 0) { return 0 }
   $deadline = (Get-Date).AddSeconds(15)
   while (-not (Test-Path -LiteralPath $pidFile) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
