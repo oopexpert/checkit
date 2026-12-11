@@ -2,7 +2,7 @@
 
 > Folgestory zu US-4.4 (Rauchtest und Demo für Teil 1), schlank. Gilt als Skript-/Demo-Story: **nicht klein**, mindestens vier Gesamtläufe (je ca. 2 bis 8 Minuten, keine Wiederaufnahme ab Schritt) einplanen (AGENTS.md, Lehre E2 (4)). Der Volllauf verwendet die am 2026-12-11 beschlossene Datenbasis und läuft in drei Phasen.
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Must – jede Etappe liefert ein ausprobierbares Ergebnis mit Demo-Anleitung; der Auftraggeber soll Prüfungen selbst erfassen können.
 - **Abhängigkeiten:** US-4.8 bis US-4.20 (bestehende Abschnitte); Datenbasis `basis` mit Mandant `Abschluss`, Managerin `anna`, Prüfer `ben` und Profil `Standard`
@@ -35,12 +35,12 @@ Als Auftraggeber möchte ich eine Demo-Anleitung und einen grünen Gesamtlauf de
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| AC1 | T4 | Gesamtlauf `run-isolated.ps1`: `PHASE Altlauf`, `PHASE Datenbasis`, `PHASE Datenabschnitte`, Gesamtergebnis `Ergebnis: n/n` | ✖ offen |
-| AC2 | T4 | `US-4.21 Klicks bis zur fertigen Prüfung`: **7 Klicks = 2 beginnen und bis zum ersten Erfassungsbildschirm + 4 Prüfmerkmale + 1 abschließen**; anschließend API-DELETE durch anna (204) | ✔ Teillauf 2/2; Messwert im echten Browser bestätigt |
-| AC2 | T4 | `US-4.21 Zusammenfassung und Prüfung abschließen`; `US-4.21 Prüfung als Manager wieder öffnen`; `US-4.21 Prüfung mit Bestätigungsdialog löschen` | ✖ offen |
-| AC3, AC4 | – | README-Abschnitt und Zitate gegen `de.json`, Routen gegen `router.tsx`; manuelle Abnahme durch den Auftraggeber | n. p. (manuell) |
-| AC5 | T4 | Gegenprobe in Kopie (rot an einer erwarteten Assertion im Gesamtlauf); Datenbasis bleibt bis zum Verwerfen des Stacks bestehen | ✖ offen |
-| AC6 | – | Etappenprotokoll, `INDEX.md`, voller T3-Lauf einmal | n. p. (Dokument) |
+| AC1 | T4 | Gesamtlauf `run-isolated.ps1`: `PHASE Altlauf`, `PHASE Datenbasis`, `PHASE Datenabschnitte`, Gesamtergebnis `Ergebnis: n/n` | ✔ Lauf 4 (`volllauf-e4t2-4.txt`): `PHASE Vortest: 6/6`, `PHASE Altlauf: 226/226`, `PHASE Datenbasis: 1/1`, `PHASE Datenabschnitte: 29/29`, `Ergebnis: 262/262 Schritte OK; Laufzeit 507523 ms` (Läufe 1 bis 3 rot, Ursachen siehe Abschnitt „Befunde des Gesamtlaufs“) |
+| AC2 | T4 | `US-4.21 Klicks bis zur fertigen Prüfung`: **7 Klicks = 2 beginnen und bis zum ersten Erfassungsbildschirm + 4 Prüfmerkmale + 1 abschließen**; anschließend API-DELETE durch anna (204) | ✔ im Gesamtlauf 4 und im Teillauf; Messwert im echten Browser bestätigt |
+| AC2 | T4 | `US-4.21 Zusammenfassung und Prüfung abschließen`; `US-4.21 Prüfung als Manager wieder öffnen`; `US-4.21 Prüfung mit Bestätigungsdialog löschen` | ✔ mit Abweichung: Der Abschnitt US-4.21 besteht aus zwei Schritten (`Klicks bis zur fertigen Prüfung`, `Prüfung entfernen (Aufräumen)`). Der Abschluss über die Zusammenfassung gehört zum Klickschritt (API bestätigt `COMPLETED`, `missing 0`), die Prüfung wird danach als anna per API gelöscht (204). Wiederöffnen und Löschen mit Dialog sind im Browser in den Abschnitten US-4.18 und US-4.19 belegt (Gesamtlauf 4: Datenabschnitte 29/29), nicht doppelt in US-4.21 |
+| AC3, AC4 | – | README-Abschnitt und Zitate gegen `de.json`, Routen gegen `router.tsx`; manuelle Abnahme durch den Auftraggeber | ✔ Zitate vom Orchestrator maschinell gegen `de.json` abgeglichen (33 Zitate; die 10 nicht wörtlich gefundenen sind Platzhalter-/Pluralvarianten wie „Mit {{profile}} beginnen“ oder Browser-Begriffe „Netzwerk“/„Offline“); manuelle Abnahme durch den Auftraggeber steht aus |
+| AC5 | T4 | Gegenprobe in Kopie (rot an einer erwarteten Assertion im Gesamtlauf); Datenbasis bleibt bis zum Verwerfen des Stacks bestehen | ✔ Kopie mit verfälschtem Wortlaut „Geraet“ im Schritt `US-4.20 Neuladen`: rot an genau dieser Erwartung („Zeitlimit: Wiederhergestellter Wert 2 mit Gerätehinweis …“), Original unverändert (Wortlaut per Textsuche geprüft), Kopie gelöscht; Stack `checkitsmoke` mit `down -v` verworfen |
+| AC6 | – | Etappenprotokoll, `INDEX.md`, voller T3-Lauf einmal | siehe Etappenprotokoll (Abschnitt „Abschluss Welle 3“) |
 
 ## Annahmen und offene Fragen
 
@@ -53,17 +53,34 @@ Als Auftraggeber möchte ich eine Demo-Anleitung und einen grünen Gesamtlauf de
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-10 | Aus Story-Schnitt E4 Teil 2 |
+| In Arbeit | 2026-12-11 | Teilstand (Klick-Abschnitt, Demo-Anleitung) bis 13:18, Commit `d35f302`; Abschluss ab 13:19 in dieser Sitzung (Gesamtläufe, Diagnose, Korrekturen) |
+| Done | 2026-12-11 14:2x | Gesamtlauf 262/262, Gegenprobe rot an erwarteter Erwartung, Frontend-Fix mit Gegenprobe, Backend-Abschlusslauf siehe Etappenprotokoll |
+
+## Befunde des Gesamtlaufs (vier Läufe bis Grün)
+
+| Lauf | Ergebnis | Ursache (am Code und im Browser belegt) | Einordnung |
+|---|---|---|---|
+| 1 | abgebrochen nach ca. 6 min | `runProfileReleaseStep()` (Funktion ab Zeile 6235) enthielt wegen einer falsch gesetzten schließenden Klammer den Phase-2-Code. Das Einspielen des Abzugs lief deshalb direkt nach US-4.1 und ersetzte die Datenbank samt Sitzungen; US-4.2 bis US-4.8 verloren die Anmeldung | Skriptfehler aus Commit `86fb8c4` |
+| 2 | 258/262 | US-4.14, 4.15, 4.16 erwarteten am letzten Prüfmerkmal die Schaltfläche „Alle 3 erfüllt, weiter“; seit US-4.17 steht dort der Link „Weiter zur Zusammenfassung“. US-4.20 „Neuladen“ erwartete den Gerätehinweis, der im Produktions-Build nur wenige Millisekunden im DOM steht | zwei Skriptfehler (gewollte Verhaltensänderung bzw. Zeitabhängigkeit), Produkt ok |
+| 3 | 261/262 | `US-4.20 Prüfung während Offline-Eingabe abgeschlossen` rot; Wiederholung des 4.20-Abschnitts im Docker-Stack: 3 von 6 Läufen rot, jedes Mal ein anderer Schritt, in zwei Fällen kein PUT nach „Netz zurück“ | echter Produktfehler (siehe unten) und Rest des Neuladen-Zeitproblems |
+| 4 | 262/262 | nach Fix und Skriptkorrekturen; 4.20-Abschnitt danach 6 von 6 grün | Abnahme |
+
+**Echter Mangel im Browser gefunden (1):** `useCheckAutosave.enqueueSend` gab bei laufendem Durchlauf nur dessen Promise zurück. Traf das `online`-Ereignis (oder der Sitzungswechsel, „Jetzt senden“) auf einen Durchlauf, der danach mit Netzfehler endete, wurde die Wiederholung verschluckt und die lokalen Eingaben blieben liegen. Behoben: Folgedurchlauf nur nach Netzfehler (nicht nach 409/404/401, sonst würde der Status `completed`/`gone`/`sessionExpired` überschrieben). Regressionstest `localDraft.test.tsx` (rot auf altem Code: `pendingCount: expected 1 to be +0`; Gegenprobe rot an derselben Zeile; Frontend 778/778).
+
+**Skriptänderungen (`scripts/smoke/smoke.mjs`):** Phase-2-Klammer korrigiert; US-4.14/4.15/4.16 auf den Link „Weiter zur Zusammenfassung“ am letzten Prüfmerkmal umgestellt (Zusammenfassung statt Übersicht); US-4.20 „Neuladen“ verzögert das Mengen-PUT im Browser um 2 s, damit der Hinweis deterministisch sichtbar ist.
+
+**Offene Beobachtung (Backlog):** Am letzten Prüfmerkmal hat die Hauptaktion („Weiter zur Zusammenfassung“) keine Beschriftung mit Zahl wie „Alle 3 erfüllt“, führt aber primaryAction (Sammelspeichern) aus. Ob das gewollt ist, ist eine Produktfrage an den Auftraggeber (US-4.17).
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
-| Zeilen der Story-Datei | |
-| Eigene AC | |
-| Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
-| Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | |
-| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | Abschluss ab 13:19 (vorher Teilstand, Commit `d35f302`); Commit siehe `git log`; davon vier Gesamtläufe zu je ca. 8,5 min und ca. 17 Diagnoseläufe |
+| Zeilen der Story-Datei | ca. 90 |
+| Eigene AC | 6 |
+| Standardkriterien (Kennungen unter „Gilt“) | 2 |
+| Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | 1 Auftrag (Frontend-Entwickler: Fix der verschluckten Wiederholung mit Test und Gegenprobe); alles andere durch den Orchestrator |
+| Im Browser gefundene Mängel (Zahl, je ein Stichwort) | 1 echter (verschluckte `online`-Wiederholung, sporadisch: 3 von 6 Läufen); 3 Skriptfehler (Phase-2-Klammer, 4.14 bis 4.16 nach US-4.17, Gerätehinweis nach Neuladen) |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | 0 (der Komponententest zur verschluckten Wiederholung entstand erst nach dem Browserbefund) |
+| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | Volllauf 1 13:19 bis ca. 13:26 (mit Image-Build, abgebrochen), 2 13:26 bis ca. 13:35, 3 13:45 bis ca. 13:54, 4 14:09 bis 14:18; Diagnose und Korrektur Skript dazwischen; Frontend-Fix (ein Auftrag) ca. 15 min |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | 4 Volllaufversuche (1 abgebrochen, 258/262, 261/262, 262/262); 17 Teilläufe des 4.20-Abschnitts im Docker-Stack (Beleg: `docker-420*.txt`, `docker-loop-1..6.txt`, `docker-loopB-1..6.txt`); davon 1 Gegenprobe (Kopie, rot) |

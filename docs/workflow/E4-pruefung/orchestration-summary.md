@@ -87,3 +87,17 @@ US-4.20 (lokaler Speicher, wiederholbares Senden, 2026-12-11 02:07 bis 10:50 mit
 4. **Backlog aus den Reviews:** siehe jeweils Abschnitt "Review" in den Story-Dateien US-4.17 und US-4.20 (F6, F10 bis F15, B3 bis B9).
 
 **Stolpersteine (verifiziert, 2026-12-11):** (a) Start-Process aus der Werkzeug-Shell hängt (Handles); Dev-Skripte starten per WMI. Längere Läufe: abgekoppelt über Invoke-CimMethod Win32_Process Create mit Wrapper-Skript, Ausgabe in Datei, kurze Abfragen (Vorlagen: %TEMP%\opencode\run-data-only.ps1, un-restored.ps1). (b) Der Vite-Dev-Server (scripts\dev\frontend-up.ps1) war mehrfach nach Datenbank-/Backend-Neustarts weg: nach db-up.ps1 -Fresh/ackend-up.ps1 immer dev-status.ps1 prüfen (Symptom im Rauchtest: ERR_CONNECTION_REFUSED). (c) Nach einem Lauf der Datenabschnitte ist die Datenbasis verbraucht: vor dem nächsten Lauf db-up.ps1 -Fresh -Name basis + ackend-up.ps1. (d) smoke.mjs hat CRLF-Zeilenenden: Skriptänderungen per Node mit erhaltenem Zeilenende und ASCII-Ankern (Beleg: Entwickler beschädigte die Datei beim Wiederherstellen; Hilfsskripte %TEMP%\opencode\wire-*.mjs, move-*.mjs). (e) Entwicklerberichte am Beleg prüfen: zweimal wurden Umbauten still zurückgesetzt, ApiClient('http://127.0.0.1:38090' kam dadurch zweimal zurück (im Docker-Volllauf ist das Backend 38080: immer aseUrl). (f) Das Nutzungslimit des Modellanbieters wurde einmal erreicht (Aufträge mit "Payment Required"); danach lief es wieder.
+
+## Abschluss Welle 3 und E4 Teil 2 (2026-12-11, Orchestrator)
+
+**US-4.21 Done.** Volllaeufe 4 (Ausgabedateien in `%TEMP%\opencode\volllauf-e4t2*.txt`): Lauf 1 abgebrochen (Phase-2-Klammer, Commit 86fb8c4), Lauf 2 258/262, Lauf 3 261/262, **Lauf 4 262/262** (Vortest 6/6, Altlauf 226/226 in 440 s, Datenbasis 1/1 in 5 s, Datenabschnitte 29/29 in 58 s, 507 s gesamt). Der Docker-Einspielweg des Abzugs lief erstmals und funktioniert (5 s). Details und Ursachen: Abschnitt "Befunde des Gesamtlaufs" in US-4.21.
+
+**Im Browser gefundener Mangel (Produkt):** verschluckte `online`-Wiederholung in `useCheckAutosave` (sporadisch, 3 von 6 Docker-Laeufen; Vite-Dev-Server 0 von 3). Behoben in Commit 9c0596a mit Regressionstest und Gegenprobe (Frontend 778/778). Drei Skriptfehler: Phase-2-Klammer, US-4.14 bis 4.16 nach US-4.17, Geraetehinweis nach Neuladen. In Sandbox/Komponententests vorher gefunden: 0.
+
+**Gegenprobe AC5:** Kopie mit verfaelschtem Wortlaut, rot an genau dieser Erwartung; Original geprueft, Kopie geloescht.
+
+**Etappenende-Laeufe:** Frontend komplett 778/778 (Auftrag, Ausgabedatei `localdraft-full-tests.log`), Backend `mvn test` ohne Ausschluesse (Docker-ITs und Startup-Tests): 582 Tests, 0 Fehler, 1 Skipped (vorbestehend), 8:39 min (`backend-full-e4t2.txt`). Grund fuer Startup-Tests: Etappenende. Wellenzeit US-4.17 bis 4.21: 2026-12-10 bis 2026-12-11.
+
+**Aufraeumen:** Stack `checkitsmoke` mit `down -v` verworfen; die Instanz `checkit` des Auftraggebers wurde nicht angefasst, ihr Image `checkit-frontend:local` wurde aber neu gebaut (gilt projektuebergreifend; wirksam erst bei deren naechstem Neustart).
+
+**Offen:** Abnahme der nicht automatisierbaren Punkte durch den Auftraggeber (README, "Von Hand abzunehmen"); Produktfrage: Beschriftung der Hauptaktion am letzten Pruefmerkmal; Umstellung der Altlauf-Abschnitte auf die Datenbasis (eigene Stories, Analyse `umbau/analyse-a.md`); Backlog aus den Reviews US-4.17 und US-4.20.

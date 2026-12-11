@@ -5698,8 +5698,14 @@ try {
       await waitExpression(`navigator.onLine===true`, 'Netz vor Neuladen wieder verfügbar')
       await waitExpression(`document.body.innerText.includes('nur auf diesem Gerät gespeichert')&&document.querySelector('#capture-quantity')?.value==='2'`, 'Wiederhergestellter lokaler Wert vor Sendung')
     } finally { await setNetworkOffline(false) }
-    await send('Page.reload', { ignoreCache: true })
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&document.querySelector('#capture-quantity')?.value==='2'&&document.body.innerText.includes('nur auf diesem Gerät gespeichert')`, 'Konkreter wiederhergestellter Wert und Gerätehinweis', timeoutMs * 2)
+    // Im Produktions-Build ist das Senden nach dem Neuladen nach wenigen Millisekunden fertig; der Gerätehinweis stünde nur so lange im DOM
+    // (Beleg: Docker-Läufe 2026-12-11, in 2 von 6 Läufen nie sichtbar, Produkt war in Ordnung: PUT 200). Das Mengen-PUT wird deshalb im Browser
+    // um 2 s verzögert, damit der Zustand "lokal gespeichert, noch nicht gesendet" deterministisch beobachtbar ist.
+    const slowSend = await send('Page.addScriptToEvaluateOnNewDocument', { source: `const nativeFetch=window.fetch.bind(window);window.fetch=(input,init)=>{const url=String(input&&input.url?input.url:input);const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();return method==='PUT'&&url.endsWith('/quantity')?new Promise((resolve)=>setTimeout(resolve,2000)).then(()=>nativeFetch(input,init)):nativeFetch(input,init)}` })
+    try {
+      await send('Page.reload', { ignoreCache: true })
+      await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-quantity')?.value==='2'&&document.querySelector('.check-capture__local-hint')?.textContent.trim()==='nur auf diesem Gerät gespeichert'`, 'Wiederhergestellter Wert 2 mit Gerätehinweis "nur auf diesem Gerät gespeichert"', timeoutMs * 2)
+    } finally { await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: slowSend.identifier }) }
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Automatisches Senden nach Neuladen')
     const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('neuladen'))
@@ -6012,16 +6018,17 @@ try {
     await fill('#capture-quantity','3')
     await click(`document.querySelector('#capture-rating-0')`,'US-4.14 Menge ohne Standard speichern')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&document.querySelector('#capture-quantity')?.value==='3'`,'US-4.14 Menge ohne Standard gespeichert')
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim().startsWith('Alle 3 erfüllt,'))`,'US-4.14 typischer Sammelklick verfügbar')
+    // Zweites Prüfmerkmal ist das letzte: seit US-4.17 steht dort der Link „Weiter zur Zusammenfassung“ statt der Schaltfläche mit Zahl.
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&[...document.querySelectorAll('.check-capture__actions a')].some(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`,'US-4.14 typischer Sammelklick verfügbar')
     await settle()
     const before=checkEntryWriteRequests.filter((request)=>request.path.endsWith('/ratings')).length
-    await click(` [...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Alle 3 erfüllt,'))`,'US-4.14 ein typischer Sammelklick')
-    await waitExpression(`location.pathname.endsWith(${JSON.stringify(us414Data.checkId)})&&!!document.querySelector('.check-overview__progress')`,'US-4.14 nach zweitem Prüfmerkmal zur Übersicht')
+    await click(` [...document.querySelectorAll('.check-capture__actions a')].find(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`,'US-4.14 ein typischer Sammelklick')
+    await waitExpression(`location.pathname.endsWith(${JSON.stringify(`${us414Data.checkId}/summary`)})`,'US-4.14 nach letztem Prüfmerkmal zur Zusammenfassung')
     await settle()
     const bulkCount=checkEntryWriteRequests.filter((request)=>request.path.endsWith('/ratings')).length
     await require(bulkCount===before+1,`Typischer Fall braucht nicht genau einen Sammel-PUT: ${bulkCount-before}`)
     await cleanCaptureStory(us414Data,'US-4.14')
-    return 'Ein Klick auf „Alle 3 erfüllt, zur Übersicht“ und genau ein Sammel-PUT; eigener Mandant entfernt'
+    return 'Ein Klick auf „Weiter zur Zusammenfassung“ am letzten Prüfmerkmal und genau ein Sammel-PUT; eigener Mandant entfernt'
   })
   let us415Data
   await step('US-4.15 eigenen Mandanten und Prüfungsstruktur anlegen',async()=>{ us415Data=await startCaptureStory(await prepareCaptureStory('US-4.15'),'US-4.15'); return `Eigene offene Prüfung; Reihenfolge im Browser: ${us415Data.captureBrowserUnits.join(' → ')}` })
@@ -6054,7 +6061,7 @@ try {
     await fill('#capture-quantity','0')
     await click(`document.querySelector('#capture-rating-0')`,'US-4.15 Menge 0 speichern')
     await waitExpression(`document.body.innerText.includes('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.')&&document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`,'US-4.15 Menge-0-Hinweis und gespeicherter Status')
-    await require(await evaluate(`!document.querySelector('.check-capture__reason input[type=checkbox]')&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim().startsWith('Keine Gegenstände,'))`),'Menge 0 zeigt Kontrollfeld oder falsche Aktion')
+    await require(await evaluate(`!document.querySelector('.check-capture__reason input[type=checkbox]')&&[...document.querySelectorAll('.check-capture__actions a')].some(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`),'Menge 0 zeigt Kontrollfeld oder falsche Aktion')
     const summary=await evaluate(`fetch(${JSON.stringify(`${us415Data.api}/checks/${us415Data.checkId}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>({item:b.units.find(u=>u.name===${JSON.stringify(us415Data.captureUnits[1])}).items.find(i=>i.checkElementType===${JSON.stringify(us415Data.captureCheckType)}),summary:b.summary}))`)
     await require(summary.item.quantity===0&&summary.item.ratings.every(r=>r.state==='QUANTITY_ZERO')&&summary.summary.zeroQuantityItems===1,`Menge 0 nicht als begründet unbewertet gelesen: ${JSON.stringify(summary)}`)
     await send('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:false})
@@ -6085,7 +6092,9 @@ try {
     await fill('#capture-quantity','3')
     await click(`document.querySelector('#capture-rating-0')`,'US-4.16 Menge ohne Standard speichern')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`,'US-4.16 Standardlose Menge gespeichert')
-    await click(` [...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Alle 3 erfüllt,'))`,'US-4.16 WC 10 voll bewerten')
+    await click(` [...document.querySelectorAll('.check-capture__actions a')].find(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`,'US-4.16 WC 10 voll bewerten')
+    await waitExpression(`location.pathname.endsWith(${JSON.stringify(`${us416Data.checkId}/summary`)})`,'US-4.16 letztes Prüfmerkmal führt zur Zusammenfassung')
+    await navigateDirect(`${baseUrl}${us416Data.clientPath}/checks/${encodeURIComponent(us416Data.checkId)}`)
     await waitExpression(`location.pathname.endsWith(${JSON.stringify(us416Data.checkId)})&&document.querySelector('.check-overview__progress')?.textContent.includes('6 von 6 bewertet')`,'US-4.16 Fortschritt 6 von 6 in Übersicht')
     await waitExpression(`document.querySelector('.check-overview__all-done')?.textContent.includes('Alles bewertet')`,'US-4.16 Alles bewertet')
     return 'Fortschritt ohne Neuladen aktualisiert; Sprung zur offenen Bewertung mit h1-Fokus; 6/6 und Alles bewertet in Übersicht'
@@ -6391,6 +6400,7 @@ try {
     await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste als Folgezustand')
     return `Eigenständiger Versionstest-Mandant ${suffix} bleibt ohne Manager bestehen; Version 1, Doppelklick, Konflikt und Neuladen geprüft; security_admin auf /users`
   })
+  }
 
   // ---- Phase 2: Datenbasis einspielen oder bei ungueltigem Abzug per API erzeugen ----
   if (dataOnly && basisRestored) {
@@ -6438,7 +6448,6 @@ try {
     await loginForPartialRun(section.login)
   }
   for (const runDataStep of deferredDataSteps) await runDataStep()
-  }
 } catch (error) {
   if (error instanceof BrowserDeadError) {
     console.error(`ABBRUCH: ${error.message}; die restlichen Schritte wurden nicht ausgefuehrt (Lauf zaehlt als fehlgeschlagen).`)
