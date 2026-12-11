@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { ApiClient } from './lib/api.mjs'
 import { datasetHash, validateSnapshot } from './lib/snapshot.mjs'
-import { accounts, CHECK_IDS, INSPECTION_IDS } from './dataset.mjs'
+import { accounts, CAPTURE_IDS, CHECK_IDS, INSPECTION_IDS } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 function argument(name) {
@@ -41,7 +41,7 @@ const partialLoginAccount = argument('--login')
 const seedMode = true
 let dataPhase = false
 let inLoginPretest = false
-const DATA_SECTIONS = [{ prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.20 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.21 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.8 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.11 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.9 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.10 ', login: 'admin' }]
+const DATA_SECTIONS = [{ prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.20 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.21 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.8 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.11 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.9 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.10 ', login: 'admin' }, { prefix: 'US-4.12 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.13 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.14 ', login: 'ben', group: 'checks-ben' }]
 const DATA_PREFIXES = DATA_SECTIONS.map((section) => section.prefix)
 let activeDataSection
 let activeDataGroup
@@ -5996,109 +5996,102 @@ try {
     return 'Genau ein DELETE 204; Mandant mit Prüfung entfernt, Administrator auf /clients'
   })
 
-  // US-4.12 bis US-4.16 stehen nach den lesenden US-4.8/4.11-Schritten und vor „Aufräumen und Mandant löschen".
-  // Jeder Abschnitt erzeugt eigenen Mandanten, Manager, zwei Prüfer und Version 1 mit Zufallssuffix.
-  // Jeder Abschnitt bereinigt seine Daten selbst und endet als Administrator auf /users.
-  // Der Folgeschritt findet daher denselben Abzugszustand wie im Teillauf vor.
-  let us412Data
-  await step('US-4.12 eigenen Mandanten, Prüfer und Erfassungsstruktur anlegen',async()=>{ us412Data=await startCaptureStory(await prepareCaptureStory('US-4.12'),'US-4.12'); return `Eigene offene Prüfung; Reihenfolge im Browser: ${us412Data.captureBrowserUnits.join(' → ')}` })
-  await step('US-4.12 Menge und x per Browser-API speichern und zurücklesen',async()=>{
-    const unit=us412Data.captureUnits[0], quality=us412Data.captureQualityTypes[0]
-    const result=await evaluate(`(async()=>{
+  // US-4.12 bis US-4.14 stehen in Phase 3 direkt nach US-4.10/4.11.
+  // Voraussetzung: frisch eingespielte Datenbasis basis; Aufruf je Abschnitt: --only "US-4.12 " --login ben, --only "US-4.13 " --login ben oder --only "US-4.14 " --login ben.
+  // Position: nach US-4.21/4.11 in Phase 3. Alle drei Abschnitte verändern ihre eigene feste Prüfung in Erfassung und verbrauchen sie.
+  // Folgezustand: Prüfungen verändert; vor jedem erneuten Lauf basis frisch einspielen. Der Gruppenname checks-ben teilt die Anmeldung.
+  const captureClientPath = '/my-clients/Erfassung'
+  const captureCheckApi = (key) => `/api/clients/Erfassung/checks/${CAPTURE_IDS[key]}`
+  const captureItemPath = (key, unit = 'WC 2') => `${captureClientPath}/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/${encodeURIComponent(unit)}/items/Erfassung`
+
+  await step('US-4.12 Menge und x per Browser-API speichern und zurücklesen', async () => {
+    const result = await evaluate(`(async()=>{
       const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());
       const h={'Content-Type':'application/json','X-CSRF-Token':s.csrfToken};
-      const base=${JSON.stringify(`${us412Data.api}/checks/${us412Data.checkId}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(us412Data.captureCheckType)}`)};
+      const base=${JSON.stringify(`${captureCheckApi('api')}/units/WC%202/items/Erfassung`)};
       const quantity=await fetch(base+'/quantity',{method:'PUT',headers:h,body:JSON.stringify({quantity:3}),cache:'no-store'});
-      const rating=await fetch(base+'/ratings/'+encodeURIComponent(${JSON.stringify(quality)}),{method:'PUT',headers:h,body:JSON.stringify({value:1.5}),cache:'no-store'});
-      const stored=await fetch(${JSON.stringify(`${us412Data.api}/checks/${us412Data.checkId}`)},{cache:'no-store'}).then(r=>r.json());
-      const item=stored.units.find(u=>u.name===${JSON.stringify(unit)}).items.find(i=>i.checkElementType===${JSON.stringify(us412Data.captureCheckType)});
-      return {quantity:quantity.status,rating:rating.status,storedQuantity:item.quantity,value:item.ratings.find(r=>r.qualityElementType===${JSON.stringify(quality)}).value,state:stored.state};
+      const rating=await fetch(base+'/ratings/'+encodeURIComponent('Sichtbar'),{method:'PUT',headers:h,body:JSON.stringify({value:1.5}),cache:'no-store'});
+      const stored=await fetch(${JSON.stringify(captureCheckApi('api'))},{cache:'no-store'}).then(r=>r.json());
+      const item=stored.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung');
+      return {quantity:quantity.status,rating:rating.status,storedQuantity:item.quantity,value:item.ratings.find(r=>r.qualityElementType==='Sichtbar').value,state:stored.state};
     })()`)
-    await require(result.quantity===200&&result.rating===200&&result.storedQuantity===3&&result.value===1.5&&result.state==='OPEN',`US-4.12 Browser-API-Werte stimmen nicht: ${JSON.stringify(result)}`)
-    return 'Browser-API PUT Menge 3 und x 1,5, GET bestätigt persistierte Werte; abgeschlossene Prüfung hier nicht testbar, weil US-4.17 erst den Abschluss einführt'
+    await require(result.quantity===200&&result.rating===200&&result.storedQuantity===3&&result.value===1.5&&result.state==='OPEN', `US-4.12 Browser-API-Werte stimmen nicht: ${JSON.stringify(result)}`)
+    return 'Browser-API PUT Menge 3 und x 1,5, GET bestätigt persistierte Werte; Prüfung offen'
   })
-  await step('US-4.12 Testmandant und Konten entfernen',async()=>{ await cleanCaptureStory(us412Data,'US-4.12'); return 'Eigener Mandant und Konten entfernt; Administrator auf /users' })
-  let us413Data
-  await step('US-4.13 eigenen Mandanten, Prüfer und Erfassungsstruktur anlegen',async()=>{
-    us413Data=await startCaptureStory(await prepareCaptureStory('US-4.13'),'US-4.13')
-    return `Eigene freigegebene Version 1; Reihenfolge im Browser: ${us413Data.captureBrowserUnits.join(' → ')}`
-  })
-  await step('US-4.13 Dezimalkomma speichern und nach Neuladen behalten',async()=>{
-    const firstUnit=us413Data.captureUnits[0]
-    const path=us413Data.capturePath(firstUnit,us413Data.captureCheckType)
+
+  await step('US-4.13 Dezimalkomma speichern und nach Neuladen behalten', async () => {
+    const path = captureItemPath('dezimal')
     await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-quantity')?.value==='3'&&!!document.querySelector('#capture-rating-0')`,'US-4.13 konkrete Erfassungsfelder')
-    await require(await evaluate(`document.body.innerText.includes('Standardmenge 3')&&document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`),'Standardmenge oder Speicherstatus fehlt')
-    await fill('#capture-rating-0','1,5')
-    await click(`document.querySelector('#capture-quantity')`,'US-4.13 Feld verlassen und speichern')
-    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&document.querySelector('#capture-rating-0')?.value==='1,5'`,'US-4.13 Bewertung gespeichert')
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-quantity')?.value==='3'&&!!document.querySelector('#capture-rating-0')`, 'US-4.13 konkrete Erfassungsfelder')
+    await require(await evaluate(`document.body.innerText.includes('Standardmenge 3')&&document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`), 'Standardmenge oder Speicherstatus fehlt')
+    await fill('#capture-rating-0', '1,5')
+    await click(`document.querySelector('#capture-quantity')`, 'US-4.13 Feld verlassen und speichern')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&document.querySelector('#capture-rating-0')?.value==='1,5'`, 'US-4.13 Bewertung gespeichert')
     await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-rating-0')?.value==='1,5'`,'US-4.13 gespeicherter Wert nach Neuladen')
-    const value=await evaluate(`({quantity:document.querySelector('#capture-quantity')?.value,rating:document.querySelector('#capture-rating-0')?.value,status:document.querySelector('.check-capture__status')?.textContent.trim()})`)
-    await require(value.quantity==='3'&&value.rating==='1,5'&&value.status==='Gespeichert',`Erfassungswerte nach Neuladen falsch: ${JSON.stringify(value)}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-rating-0')?.value==='1,5'`, 'US-4.13 gespeicherter Wert nach Neuladen')
+    const value = await evaluate(`({quantity:document.querySelector('#capture-quantity')?.value,rating:document.querySelector('#capture-rating-0')?.value,status:document.querySelector('.check-capture__status')?.textContent.trim()})`)
+    await require(value.quantity === '3' && value.rating === '1,5' && value.status === 'Gespeichert', `Erfassungswerte nach Neuladen falsch: ${JSON.stringify(value)}`)
     return 'Menge 3 sichtbar; 1,5 gespeichert und nach Neuladen sichtbar; Status Gespeichert'
   })
-  await step('US-4.13 Wert über Menge: Wortlaut und tatsächlicher Feldfokus',async()=>{
-    const firstUnit=us413Data.captureUnits[0]
-    await fill('#capture-rating-0','4')
-    await click(`document.querySelector('#capture-quantity')`,'US-4.13 Wertfehler auslösen')
-    await waitExpression(`document.querySelector('#capture-rating-error-0')?.textContent.trim()==='Höchstens 3 möglich, die Menge ist 3.'&&document.activeElement===document.querySelector('#capture-rating-0')`,'US-4.13 exakter Mengenfehler und Fokus auf Bewertungsfeld')
-    await require(await evaluate(`document.querySelector('#capture-rating-0').getAttribute('aria-invalid')==='true'&&document.querySelector('#capture-rating-0').getAttribute('aria-describedby').includes('capture-rating-error-0')`),'Fehler ist nicht mit dem Bewertungsfeld verbunden')
-    await fill('#capture-rating-0','')
-    await click(`document.querySelector('#capture-quantity')`,'US-4.13 leeren und Rücknahme speichern')
-    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`,'US-4.13 Leeren gespeichert')
-    await navigateDirect(`${baseUrl}${us413Data.capturePath(firstUnit,us413Data.captureCheckType)}`)
-    const stored=await evaluate(`fetch(${JSON.stringify(`${us413Data.api}/checks/${us413Data.checkId}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name===${JSON.stringify(firstUnit)}).items.find(i=>i.checkElementType===${JSON.stringify(us413Data.captureCheckType)}))`)
-    await require(stored?.quantity===3&&stored.ratings[0]?.value===null,'Leeren hat die Bewertung nicht zurückgenommen oder die Menge verändert')
+  await step('US-4.13 Wert über Menge: Wortlaut und tatsächlicher Feldfokus', async () => {
+    const path = captureItemPath('dezimal')
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-rating-0')`, 'US-4.13 Erfassungsfelder vor Wertfehler')
+    await fill('#capture-rating-0', '4')
+    await click(`document.querySelector('#capture-quantity')`, 'US-4.13 Wertfehler auslösen')
+    await waitExpression(`document.querySelector('#capture-rating-error-0')?.textContent.trim()==='Höchstens 3 möglich, die Menge ist 3.'&&document.activeElement===document.querySelector('#capture-rating-0')`, 'US-4.13 exakter Mengenfehler und Fokus auf Bewertungsfeld')
+    await require(await evaluate(`document.querySelector('#capture-rating-0').getAttribute('aria-invalid')==='true'&&document.querySelector('#capture-rating-0').getAttribute('aria-describedby').includes('capture-rating-error-0')`), 'Fehler ist nicht mit dem Bewertungsfeld verbunden')
+    await fill('#capture-rating-0', '')
+    await click(`document.querySelector('#capture-quantity')`, 'US-4.13 leeren und Rücknahme speichern')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'US-4.13 Leeren gespeichert')
+    await navigateDirect(`${baseUrl}${path}`)
+    const stored = await evaluate(`fetch(${JSON.stringify(captureCheckApi('dezimal'))},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung'))`)
+    await require(stored?.quantity === 3 && stored.ratings[0]?.value === null, 'Leeren hat die Bewertung nicht zurückgenommen oder die Menge verändert')
     return 'Exakter Inline-Fehler, Fokus am Feld; Leeren entfernt Wert, Menge bleibt 3'
   })
-  await step('US-4.13 Erfassungsbildschirm bei 320 px ohne Seitenscroll',async()=>{
-    const path=us413Data.capturePath(us413Data.captureUnits[0],us413Data.captureCheckType)
+  await step('US-4.13 Erfassungsbildschirm bei 320 px ohne Seitenscroll', async () => {
+    const path = captureItemPath('dezimal')
     await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-rating-0')`,'US-4.13 konkrete Erfassungsseite bei 320 px')
-    await send('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:false})
-    try { await waitExpression(`innerWidth===320&&document.querySelector('#capture-rating-0')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`,'US-4.13 Erfassung bei 320 px'); await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),'Erfassung hat bei 320 px horizontalen Seitenscroll') }
-    finally { await restoreWindowViewport() }
-    await cleanCaptureStory(us413Data,'US-4.13')
-    return '320 px ohne horizontalen Seitenscroll; eigener Mandant und Konten entfernt; Administrator auf /users'
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-rating-0')`, 'US-4.13 konkrete Erfassungsseite bei 320 px')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&document.querySelector('#capture-rating-0')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'US-4.13 Erfassung bei 320 px')
+      await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Erfassung hat bei 320 px horizontalen Seitenscroll')
+    } finally { await restoreWindowViewport() }
+    return '320 px ohne horizontalen Seitenscroll'
   })
-  let us414Data
-  await step('US-4.14 eigenen Mandanten, Prüfer und Erfassungsstruktur anlegen',async()=>{ us414Data=await startCaptureStory(await prepareCaptureStory('US-4.14'),'US-4.14'); return `Eigene Prüfung; Reihenfolge im Browser: ${us414Data.captureBrowserUnits.join(' → ')}` })
-  await step('US-4.14 bestehender Wert bleibt, übrige zwei mit einem PUT erfassen',async()=>{
-    const firstUnit=us414Data.captureUnits[0], secondUnit=us414Data.captureUnits[1]
-    const setup=await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const h={'Content-Type':'application/json','X-CSRF-Token':s.csrfToken};const base=${JSON.stringify(`${us414Data.api}/checks/${us414Data.checkId}/units/${encodeURIComponent(firstUnit)}/items/${encodeURIComponent(us414Data.captureCheckType)}`)};const q=await fetch(base+'/quantity',{method:'PUT',headers:h,body:JSON.stringify({quantity:3}),cache:'no-store'});const v=await fetch(base+'/ratings/'+encodeURIComponent(${JSON.stringify(us414Data.captureQualityTypes[0])}),{method:'PUT',headers:h,body:JSON.stringify({value:1}),cache:'no-store'});return [q.status,v.status]})()`)
-    await require(setup[0]===200&&setup[1]===200,`US-4.14 vorhandenen Wert einrichten: ${JSON.stringify(setup)}`)
-    const path=us414Data.capturePath(firstUnit,us414Data.captureCheckType)
+
+  await step('US-4.14 vorhandener Wert bleibt, übrige zwei mit einem PUT erfassen', async () => {
+    const path = captureItemPath('sammelBestand')
     await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim().startsWith('Übrige 2 erfüllt,'))`,'US-4.14 bestehender Wert zeigt Übrige 2 erfüllt')
-    const before=checkEntryWriteRequests.length
-    await click(` [...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Übrige 2 erfüllt,'))`,'US-4.14 übrige Werte per Sammelklick')
-    await waitExpression(`location.pathname===${JSON.stringify(us414Data.capturePath(secondUnit,us414Data.captureCheckType))}&&!!document.querySelector('#capture-quantity')`,'US-4.14 vom ersten Prüfmerkmal zum zweiten')
-    await require(checkEntryWriteRequests.length===before+1&&checkEntryWriteRequests.at(-1)?.path.endsWith('/ratings'),`Erwartet genau ein Sammel-PUT, erhalten ${checkEntryWriteRequests.length-before}`)
-    const stored=await evaluate(`fetch(${JSON.stringify(`${us414Data.api}/checks/${us414Data.checkId}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name===${JSON.stringify(firstUnit)}).items.find(i=>i.checkElementType===${JSON.stringify(us414Data.captureCheckType)}))`)
-    const savedValues=Object.fromEntries(stored.ratings.map((rating)=>[rating.qualityElementType,rating.value]))
-    await require(savedValues[us414Data.captureQualityTypes[0]]===1&&us414Data.captureQualityTypes.slice(1).every((name)=>savedValues[name]===3),`Sammelklick überschrieb Bestand oder ließ Felder offen: ${JSON.stringify(savedValues)}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim().startsWith('Übrige 2 erfüllt,'))`, 'US-4.14 vorhandener Wert zeigt Übrige 2 erfüllt')
+    const before = checkEntryWriteRequests.length
+    await click(` [...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Übrige 2 erfüllt,'))`, 'US-4.14 übrige Werte per Sammelklick')
+    const nextPath = captureItemPath('sammelBestand', 'WC 10')
+    await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')`, 'US-4.14 vom ersten Prüfmerkmal zum zweiten')
+    await require(checkEntryWriteRequests.length === before + 1 && checkEntryWriteRequests.at(-1)?.path.endsWith('/ratings'), `Erwartet genau ein Sammel-PUT, erhalten ${checkEntryWriteRequests.length - before}`)
+    const stored = await evaluate(`fetch(${JSON.stringify(captureCheckApi('sammelBestand'))},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung'))`)
+    const savedValues = Object.fromEntries(stored.ratings.map((rating) => [rating.qualityElementType, rating.value]))
+    await require(savedValues.Sichtbar === 1 && ['Geruch', 'Vollständig'].every((name) => savedValues[name] === 3), `Sammelklick überschrieb Bestand oder ließ Felder offen: ${JSON.stringify(savedValues)}`)
     return 'Übrige 2; ein Sammel-PUT; vorhandener 1 bleibt, übrige Werte 3'
   })
-  await step('US-4.14 typischer Fall: genau ein Klick pro Prüfmerkmal',async()=>{
-    const firstUnit=us414Data.captureUnits[0], secondUnit=us414Data.captureUnits[1]
-    const path=us414Data.capturePath(secondUnit,us414Data.captureCheckType)
+  await step('US-4.14 typischer Fall: genau ein Klick pro Prüfmerkmal', async () => {
+    const path = captureItemPath('sammelTypisch', 'WC 10')
     await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')`,'US-4.14 typischer Fall auf zweitem Prüfmerkmal')
-    await fill('#capture-quantity','3')
-    await click(`document.querySelector('#capture-rating-0')`,'US-4.14 Menge ohne Standard speichern')
-    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&document.querySelector('#capture-quantity')?.value==='3'`,'US-4.14 Menge ohne Standard gespeichert')
-    // Zweites Prüfmerkmal ist das letzte: seit US-4.17 steht dort der Link „Weiter zur Zusammenfassung“ statt der Schaltfläche mit Zahl.
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&[...document.querySelectorAll('.check-capture__actions a')].some(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`,'US-4.14 typischer Sammelklick verfügbar')
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')`, 'US-4.14 typischer Fall auf zweitem Prüfmerkmal')
+    await fill('#capture-quantity', '3')
+    await click(`document.querySelector('#capture-rating-0')`, 'US-4.14 Menge ohne Standard speichern')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&document.querySelector('#capture-quantity')?.value==='3'`, 'US-4.14 Menge ohne Standard gespeichert')
+    // Letztes Prüfmerkmal: seit US-4.17 steht hier der Link „Weiter zur Zusammenfassung“.
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&[...document.querySelectorAll('.check-capture__actions a')].some(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.14 typischer Sammelklick verfügbar')
     await settle()
-    const before=checkEntryWriteRequests.filter((request)=>request.path.endsWith('/ratings')).length
-    await click(` [...document.querySelectorAll('.check-capture__actions a')].find(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`,'US-4.14 ein typischer Sammelklick')
-    await waitExpression(`location.pathname.endsWith(${JSON.stringify(`${us414Data.checkId}/summary`)})`,'US-4.14 nach letztem Prüfmerkmal zur Zusammenfassung')
+    const before = checkEntryWriteRequests.filter((request) => request.path.endsWith('/ratings')).length
+    await click(` [...document.querySelectorAll('.check-capture__actions a')].find(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.14 ein typischer Sammelklick')
+    await waitExpression(`location.pathname.endsWith(${JSON.stringify(`${CAPTURE_IDS.sammelTypisch}/summary`)})`, 'US-4.14 nach letztem Prüfmerkmal zur Zusammenfassung')
     await settle()
-    const bulkCount=checkEntryWriteRequests.filter((request)=>request.path.endsWith('/ratings')).length
-    await require(bulkCount===before+1,`Typischer Fall braucht nicht genau einen Sammel-PUT: ${bulkCount-before}`)
-    await cleanCaptureStory(us414Data,'US-4.14')
-    return 'Ein Klick auf „Weiter zur Zusammenfassung“ am letzten Prüfmerkmal und genau ein Sammel-PUT; eigener Mandant entfernt'
+    const bulkCount = checkEntryWriteRequests.filter((request) => request.path.endsWith('/ratings')).length
+    await require(bulkCount === before + 1, `Typischer Fall braucht nicht genau einen Sammel-PUT: ${bulkCount - before}`)
+    return 'Ein Klick auf „Weiter zur Zusammenfassung“ am letzten Prüfmerkmal und genau ein Sammel-PUT'
   })
   let us415Data
   await step('US-4.15 eigenen Mandanten und Prüfungsstruktur anlegen',async()=>{ us415Data=await startCaptureStory(await prepareCaptureStory('US-4.15'),'US-4.15'); return `Eigene offene Prüfung; Reihenfolge im Browser: ${us415Data.captureBrowserUnits.join(' → ')}` })
