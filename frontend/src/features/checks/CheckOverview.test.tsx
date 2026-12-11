@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import type { CheckStructure } from '../../api/checks';
 import { renderWithI18n } from '../../test/render';
@@ -177,5 +177,50 @@ describe('CheckOverview', () => {
     expect(screen.getByText('1 Prüfmerkmal begründet nicht bewertet')).toBeInTheDocument();
     expect(screen.getByText('1 Prüfmerkmal mit Menge 0')).toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('Prüfer sieht bei abgeschlossener Prüfung keine Wiederöffnen-Aktion', async () => {
+    renderOverview(async () => ({ ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z' }));
+    await screen.findByText('Abgeschlossen am 10.12.2026, 13:00');
+    expect(screen.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
+  });
+
+  it('Wieder öffnen: Doppelklick, 503-Fokus, bereits offen und 404', async () => {
+    const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z' };
+    let reopenCalls = 0;
+    let nextError: unknown;
+    const reopen = vi.fn(async () => {
+      reopenCalls += 1;
+      if (nextError) throw nextError;
+      return structure;
+    });
+    const view = renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role: 'MANAGER', load: async () => completedData, reopen }} /></MemoryRouter>);
+    await screen.findByText('Abgeschlossen am 10.12.2026, 13:00');
+    const button = screen.getByRole('button', { name: 'Wieder öffnen' });
+    await userEvent.dblClick(button);
+    await screen.findByText('Offen', { selector: 'dd' });
+    expect(reopenCalls).toBe(1);
+    const heading = screen.getByRole('heading', { level: 1, name: 'Standard – Version 3' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.queryByRole('status', { name: /wieder geöffnet/i })).not.toBeInTheDocument();
+    view.unmount();
+
+    let attempt = 0;
+    const failed = renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role: 'MANAGER',
+      load: async () => completedData, reopen: async () => { attempt += 1; throw new ApiError(attempt === 1 ? 503 : 409, attempt === 1 ? 'SERVICE_UNAVAILABLE' : 'CHECK_NOT_COMPLETED'); } }} /></MemoryRouter>);
+    await screen.findByRole('button', { name: 'Wieder öffnen' });
+    const action = screen.getByRole('button', { name: 'Wieder öffnen' });
+    await userEvent.click(action);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen.');
+    await waitFor(() => expect(action).toHaveFocus());
+    await userEvent.click(action);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Diese Prüfung ist bereits offen.');
+    await waitFor(() => expect(screen.getByText('Abgeschlossen am 10.12.2026, 13:00')).toBeInTheDocument());
+    failed.unmount();
+
+    renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role: 'MANAGER',
+      load: async () => completedData, reopen: async () => { throw new ApiError(404, 'CHECK_NOT_FOUND'); } }} /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Wieder öffnen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Diese Prüfung existiert nicht oder ist nicht zugänglich.');
   });
 });

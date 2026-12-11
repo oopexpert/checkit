@@ -12,6 +12,7 @@ import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
 import de.oopexpert.checkit.domain.Check;
 import de.oopexpert.checkit.domain.CheckCompletedException;
+import de.oopexpert.checkit.domain.CheckNotCompletedException;
 import de.oopexpert.checkit.domain.CheckEntry;
 import de.oopexpert.checkit.domain.CheckEntryKey;
 import de.oopexpert.checkit.domain.CheckScope;
@@ -125,6 +126,64 @@ class CheckLifecycleServiceTest {
                 () -> service(admin, authentication("security_admin", true), repository, calls)
                         .complete("Klinik", ID.toString())).code());
         assertEquals(List.of("permission"), calls);
+    }
+
+    @Test
+    void reopenKeepsValuesAndClearsCompletion() {
+        Check[] state = {new Check(ID, "Profil", 1, Instant.EPOCH, "anna", CheckState.COMPLETED, Instant.parse("2026-12-10T12:00:00Z"))};
+        var calls = new ArrayList<String>();
+        CheckRepositoryPort repository = new CheckRepositoryPort() {
+            @Override public Check reopen(CheckScope scope, UUID id) {
+                assertEquals(new CheckScope(1, null), scope);
+                calls.add("reopen");
+                state[0] = new Check(ID, state[0].profile(), state[0].releaseNumber(), state[0].createdAt(),
+                        state[0].createdBy(), CheckState.OPEN, null);
+                return state[0];
+            }
+            @Override public Optional<Check> find(CheckScope scope, UUID id) { return Optional.of(state[0]); }
+        };
+        var service = service(member(ClientRole.MANAGER, calls), authentication("manager", false), repository, calls);
+        service.reopen("Klinik", ID.toString());
+        assertEquals(CheckState.OPEN, state[0].state());
+        assertEquals(null, state[0].completedAt());
+        assertEquals("anna", state[0].createdBy());
+        assertEquals(Instant.EPOCH, state[0].createdAt());
+        assertEquals(List.of("permission", "reopen", "permission", "summary"), calls);
+    }
+
+    @Test
+    void reopenOfOpenCheckIsRefused() {
+        CheckRepositoryPort repository = new CheckRepositoryPort() {
+            @Override public Check reopen(CheckScope scope, UUID id) { throw new CheckNotCompletedException(); }
+        };
+        var service = service(member(ClientRole.MANAGER, new ArrayList<>()), authentication("manager", false), repository, new ArrayList<>());
+        assertThrows(CheckNotCompletedException.class, () -> service.reopen("Klinik", ID.toString()));
+    }
+
+    @Test
+    void reopenChecksManagerPermissionBeforeParsingIdOrLookingUp() {
+        List<String> calls = new ArrayList<>();
+        ClientContextResolver denied = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forManager(String name) { calls.add("permission"); throw new AccessDeniedException(); }
+        };
+        CheckRepositoryPort repository = new CheckRepositoryPort() {
+            @Override public Check reopen(CheckScope scope, UUID id) { calls.add("reopen"); return null; }
+        };
+        assertThrows(AccessDeniedException.class, () -> service(denied, authentication("inspector", false), repository, calls)
+                .reopen("Klinik", "bad"));
+        assertEquals(List.of("permission"), calls);
+
+        var inspector = service(member(ClientRole.INSPECTOR, calls), authentication("anna", false), repository, calls);
+        assertThrows(AccessDeniedException.class, () -> inspector.reopen("Klinik", ID.toString()));
+        var administrator = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forManager(String name) { calls.add("admin-permission"); throw new AccessDeniedException(); }
+        };
+        assertThrows(AccessDeniedException.class, () -> service(administrator, authentication("security_admin", true), repository, calls)
+                .reopen("Klinik", ID.toString()));
+        assertEquals(List.of("permission", "permission", "admin-permission"), calls);
+
+        var allowed = service(member(ClientRole.MANAGER, calls), authentication("manager", false), repository, calls);
+        assertEquals("CHECK_NOT_FOUND", assertThrows(NotFoundException.class, () -> allowed.reopen("Klinik", "bad")).code());
     }
 
     private static CheckLifecycleService service(ClientContextResolver contexts, AuthenticationPort authentication,

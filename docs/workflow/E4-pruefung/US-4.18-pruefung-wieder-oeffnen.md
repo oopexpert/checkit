@@ -2,7 +2,7 @@
 
 > Folgestory zu US-4.17, schlank. Entscheidungen F-E4-6 (Prüfer öffnet nie wieder), Roadmap O5.
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Prüfung durchführen, Teil 2
 - **Priorität:** Should – korrigiert versehentliche Abschlüsse; ohne sie bliebe nur Löschen.
 - **Abhängigkeiten:** US-4.17
@@ -35,13 +35,13 @@ Keine Gegenprobe, kein T3 (Zustandswechsel mit gleicher SQL-Art wie US-4.17).
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T1, T2 | `CheckServiceTest.reopenChecksPermissionBeforeLookup`; `CheckHttpSliceTest.reopenRequiresManagerBeforeAnyEffectsAndCsrf` (Prüfer 403 auch eigene, Administrator 403, Fremder 404; Routenzeile) | ✖ offen |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER, S-NICHT-MEHR-VORHANDEN | T1 (Frontend) | `CheckOverviewPage.test › Wieder öffnen: Doppelklick, 503, Fokus, 404` | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers reopen action`; Rauchtest „US-4.18 320 px“ | ✖ offen |
-| AC1 | T1, T2, T1 (Frontend), T4 | `CheckServiceTest.reopenKeepsValuesAndClearsCompletion`; `CheckHttpSliceTest.reopenReturnsOpenCheck`; Rauchtest „US-4.18 Manager öffnet wieder, Prüfer bearbeitet weiter“ | ✖ offen |
-| AC2 | T2, T1 (Frontend), T4 | `CheckHttpSliceTest.reopenRequiresManagerBeforeAnyEffectsAndCsrf`; `CheckOverviewPage.test › Prüfer sieht keine Aktion`; Rauchtest „US-4.18 Prüfer ohne Aktion“ | ✖ offen |
-| AC3 | T1, T2, T1 (Frontend) | `CheckServiceTest.reopenOfOpenCheckIsRefused`; `CheckHttpSliceTest.reopenOfOpenReturns409`; `CheckOverviewPage.test › bereits offen` | ✖ offen |
-| AC4 | T1 (Frontend), T4 | Rauchtest „US-4.18 Manager öffnet wieder, Prüfer bearbeitet weiter“ (Prüfer meldet sich an, Liste zeigt „Offen“) | ✖ offen |
+| S-AUTH, S-CSRF | T1, T2 | `CheckLifecycleServiceTest.reopenChecksManagerPermissionBeforeParsingIdOrLookingUp`; `CheckHttpSliceTest.reopenRouteRequiresManagerAndReturnsOpenCheck` (Prüfer 403 auch eigene, Administrator 403, Fremder 404; Routenzeile; CSRF zentral) | ✔ grün |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER, S-NICHT-MEHR-VORHANDEN | T1 (Frontend) | `CheckOverview.test › Wieder öffnen: Doppelklick, 503-Fokus, bereits offen und 404` | ✔ grün |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test`; axe in `registry.test.tsx › covers reopen visibility and completed manager action with axe`; Rauchtest „US-4.18 Manager sieht Aktion bei 320 px“ | ✔ grün |
+| AC1 | T1, T2, T1 (Frontend), T4 | `CheckLifecycleServiceTest.reopenKeepsValuesAndClearsCompletion`; `CheckHttpSliceTest.reopenRouteRequiresManagerAndReturnsOpenCheck`; Rauchtest „US-4.18 Manager öffnet wieder mit Doppelklick-Schutz“, „Prüfer arbeitet an wieder geöffneter Prüfung weiter“ | ✔ grün |
+| AC2 | T2, T1 (Frontend), T4 | `CheckHttpSliceTest.reopenRouteRequiresManagerAndReturnsOpenCheck`; `CheckOverview.test › Prüfer sieht bei abgeschlossener Prüfung keine Wiederöffnen-Aktion`; Rauchtest „US-4.18 Prüfer ohne Aktion und API-Rechtsschutz“ | ✔ grün |
+| AC3 | T1, T2, T1 (Frontend), T4 | `CheckLifecycleServiceTest.reopenOfOpenCheckIsRefused`; `CheckHttpSliceTest.reopenRouteRequiresManagerAndReturnsOpenCheck`; `CheckOverview.test › Wieder öffnen: Doppelklick, 503-Fokus, bereits offen und 404`; Rauchtest „US-4.18 zweites Fenster meldet bereits offen und aktualisiert“ | ✔ grün |
+| AC4 | T4 | Rauchtest „US-4.18 Prüfer arbeitet an wieder geöffneter Prüfung weiter“ (Prüfer meldet sich an, Liste zeigt „Offen“, Felder bearbeitbar) | ✔ grün |
 
 ## Annahmen und offene Fragen
 
@@ -53,17 +53,19 @@ Keine Gegenprobe, kein T3 (Zustandswechsel mit gleicher SQL-Art wie US-4.17).
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-10 | Aus Story-Schnitt E4 Teil 2 |
+| In Arbeit | 2026-12-11 01:12 | Ein Auftrag Backend und Frontend (bis 01:22), danach Datenbasis und Rauchtest-Abschnitt (bis 01:29) |
+| Done | 2026-12-11 | Tests grün, Rauchtest-Teillauf 5/5, kein Review (Größe klein) |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
-| Zeilen der Story-Datei | |
-| Eigene AC | |
-| Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
-| Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | |
-| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | |
-| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | Beginn 2026-12-11 01:12:44; Commit siehe `git log` (ca. 20 Minuten, keine Unterbrechung) |
+| Zeilen der Story-Datei | ca. 70 |
+| Eigene AC | 4 |
+| Standardkriterien (Kennungen unter „Gilt“) | 8 |
+| Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | 2 Aufträge (Backend und Frontend gemeinsam; Datenbasis und Rauchtest) |
+| Im Browser gefundene Mängel (Zahl, je ein Stichwort) | 0 |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl; „0“ ausdrücklich nennen) | 3 (Rekorder-Erwartung im Dienst-Test, mehrdeutige Textabfrage, fehlende `reopenCheck`-Exporte in bestehenden Test-Mocks) |
+| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf) | Backend und Frontend gemeinsam 01:13 bis 01:22 (Dateizeiten), Datenbasis und Rauchtest bis 01:28; Volllauf der Welle steht aus |
+| Laufzahlen: Rauchtest-Teilläufe, Volllauf (Welle statt Story) | 2 Teilläufe US-4.18 (`us418-1.txt` 5/5, `us418-2.txt` 5/5, je ca. 17 s) plus 1 Gegenlauf US-4.17 (9/9); Datenbasis neu aufgebaut (142 API-Aufrufe, 74 s); Volllauf am Wellenende |

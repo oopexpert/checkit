@@ -125,6 +125,7 @@ export const checkOverviewScenarios = [
   scenario('structure', 'Mehrere Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
   scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { total: 3, rated: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: overviewBase.summary.missingRatings.slice(1) }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], ratings: [{ qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }, overviewBase.units[1]] })),
   scenario('done', 'Abgeschlossen bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt, summary: { total: 3, rated: 3, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: overviewBase.units.map((unit) => ({ ...unit, items: unit.items.map((item) => ({ ...item, quantity: 2, ratings: item.ratings.map((rating) => ({ ...rating, value: 2, state: 'RATED' })) })) })) })),
+  scenario('completed-manager', 'Manager kann abgeschlossene Prüfung wieder öffnen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt })),
   scenario('many', 'Viele Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, counts: { units: 30, items: 30, ratings: 30 }, summary: { total: 30, rated: 0, missing: 30, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: Array.from({ length: 30 }, (_, index) => ({ name: `Prüfobjekt ${index + 1}`, category: 'Bereich', items: [{ ...overviewBase.units[0].items[0], ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] })) })),
   scenario('manager', 'Manager sieht Ersteller', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, createdBy: 'anna' })),
   scenario('empty', 'Keine Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: [] })),
@@ -642,7 +643,8 @@ export const registry: SandboxEntry[] = [
     const backend = control.checkBackend ?? fallbackCheckBackend;
     const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'client-not-found' ? 'not-found' : 'member';
     const deps: CheckOverviewDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', membership,
-      role: s.id === 'manager' ? 'MANAGER' : 'INSPECTOR', load: (client, check) => backend.getStructure(client, check) };
+      role: s.id === 'manager' || s.id === 'completed-manager' ? 'MANAGER' : 'INSPECTOR', load: (client, check) => backend.getStructure(client, check),
+      reopen: (client, check) => backend.reopen(client, check) };
     return <CheckOverview deps={deps} />;
   } },
   { id: 'check-summary', title: 'Prüfung abschließen', scenarios: checkSummaryScenarios, render: (s, control) => {

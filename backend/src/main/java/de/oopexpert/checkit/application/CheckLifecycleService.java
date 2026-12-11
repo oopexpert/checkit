@@ -3,6 +3,7 @@ package de.oopexpert.checkit.application;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckRepositoryPort;
 import de.oopexpert.checkit.domain.CheckScope;
+import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.ClientRef;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.NotFoundException;
@@ -30,6 +31,14 @@ public class CheckLifecycleService {
         String actor = authentication.currentUser().username();
         CheckScope scope = new CheckScope(client.id(), client.role() == ClientRole.MANAGER ? null : actor);
         checks.complete(scope, checkId);
+        return entries.get(clientName, rawCheckId);
+    }
+
+    public CheckEntryService.View reopen(String clientName, String rawCheckId) {
+        ClientRef client = contexts.forManager(clientName);
+        if (client.role() != ClientRole.MANAGER) throw new AccessDeniedException();
+        UUID checkId = parseCheckId(rawCheckId);
+        checks.reopen(new CheckScope(client.id(), null), checkId);
         return entries.get(clientName, rawCheckId);
     }
 

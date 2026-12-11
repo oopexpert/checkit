@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from './client';
+import { deleteJson, getJson, postJson, putJson } from './client';
 import { clientPath } from './clients';
 
 export interface CheckRecord {
@@ -67,6 +67,10 @@ export function fetchCheckStructure(client: string, check: string): Promise<Chec
 
 export function completeCheck(client: string, check: string): Promise<CheckStructure> {
   return postJson(clientPath(client, 'checks', check, 'completion'), undefined);
+}
+
+export function reopenCheck(client: string, check: string): Promise<CheckStructure> {
+  return deleteJson(clientPath(client, 'checks', check, 'completion'));
 }
 
 export interface CheckItemUpdate {

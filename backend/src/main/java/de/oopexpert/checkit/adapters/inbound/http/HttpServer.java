@@ -281,6 +281,7 @@ public class HttpServer {
         apiAccess.get(config.routes, CheckController.PATH, checkController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckController.PATH + "/{check}", checkController::get, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CheckController.PATH + "/{check}/completion", checkController::complete, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, CheckController.PATH + "/{check}/completion", checkController::reopen, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/quantity",
                 checkController::putQuantity, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/ratings/{quality}",

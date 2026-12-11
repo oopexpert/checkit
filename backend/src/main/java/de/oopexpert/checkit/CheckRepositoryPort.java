@@ -26,4 +26,7 @@ public class CheckRepositoryPort {
     /** Completes an open visible check; a repeated completion is rejected with CHECK_COMPLETED. */
     public Check complete(CheckScope scope, UUID checkId) { throw new UnsupportedOperationException(); }
 
+    /** Reopens a completed visible check; an open check is rejected with CHECK_NOT_COMPLETED. */
+    public Check reopen(CheckScope scope, UUID checkId) { throw new UnsupportedOperationException(); }
+
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { completeCheck, createCheck, fetchChecks, fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason } from './checks';
+import { completeCheck, createCheck, fetchChecks, fetchCheckStructure, reopenCheck, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason } from './checks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -97,5 +97,23 @@ describe('checks API', () => {
     await expect(completeCheck('Demo', 'a1b2')).rejects.toMatchObject({ status: 409, code: 'CHECK_COMPLETED' } satisfies Partial<ApiError>);
     await expect(completeCheck('Demo', 'missing')).rejects.toMatchObject({ status: 404, code: 'CHECK_NOT_FOUND' } satisfies Partial<ApiError>);
     await expect(completeCheck('Demo', 'admin')).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' } satisfies Partial<ApiError>);
+  });
+
+  it('Wiederöffnen: DELETE ohne Body mit CSRF und exakte Backend-Fehlercodes', async () => {
+    const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
+      units: [], summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, counts: { units: 0, items: 0, ratings: 0 } };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 409, code: 'CHECK_NOT_COMPLETED', requestId: 'req-7' }), { status: 409 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CHECK_NOT_FOUND', requestId: 'req-8' }), { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 403, code: 'FORBIDDEN', requestId: 'req-9' }), { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(reopenCheck('Ähre & Co', 'a1b2')).resolves.toEqual(body);
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/a1b2/completion');
+    expect(fetchMock.mock.calls[1][1]).toEqual(expect.objectContaining({ method: 'DELETE', body: undefined, headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf' }) }));
+    await expect(reopenCheck('Demo', 'a1b2')).rejects.toMatchObject({ status: 409, code: 'CHECK_NOT_COMPLETED' } satisfies Partial<ApiError>);
+    await expect(reopenCheck('Demo', 'missing')).rejects.toMatchObject({ status: 404, code: 'CHECK_NOT_FOUND' } satisfies Partial<ApiError>);
+    await expect(reopenCheck('Demo', 'admin')).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' } satisfies Partial<ApiError>);
   });
 });

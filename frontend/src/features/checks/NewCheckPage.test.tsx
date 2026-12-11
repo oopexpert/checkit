@@ -13,7 +13,7 @@ import { CheckOverviewPlaceholder } from './CheckOverviewPlaceholder';
 
 vi.mock('../../api/checkableProfiles', () => ({ fetchCheckableProfiles: vi.fn() }));
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
-vi.mock('../../api/checks', () => ({ createCheck: vi.fn(), fetchCheckStructure: vi.fn() }));
+vi.mock('../../api/checks', () => ({ createCheck: vi.fn(), fetchCheckStructure: vi.fn(), reopenCheck: vi.fn() }));
 
 const releasedAt = '2026-12-10T12:00:00Z';
 

@@ -4,6 +4,7 @@ import de.oopexpert.checkit.CheckRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.Check;
 import de.oopexpert.checkit.domain.CheckCompletedException;
+import de.oopexpert.checkit.domain.CheckNotCompletedException;
 import de.oopexpert.checkit.domain.CheckIdInUseException;
 import de.oopexpert.checkit.domain.CheckScope;
 import de.oopexpert.checkit.domain.CheckState;
@@ -71,6 +72,41 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
         } catch (SQLException failure) {
             throw persistenceFailure(failure);
         }
+    }
+
+    @Override
+    public Check reopen(CheckScope scope, UUID checkId) {
+        try {
+            return Transactions.run(dataSource, connection -> reopen(connection, scope, checkId));
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    private static Check reopen(Connection connection, CheckScope scope, UUID checkId) throws SQLException {
+        String lock = "SELECT id,state FROM check_record WHERE client_id=? AND public_id=? "
+                + "AND (?::varchar IS NULL OR created_by=?) FOR UPDATE";
+        String state;
+        try (var statement = connection.prepareStatement(lock)) {
+            statement.setLong(1, scope.clientId());
+            statement.setObject(2, checkId);
+            statement.setString(3, scope.owner());
+            statement.setString(4, scope.owner());
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) throw new NotFoundException("CHECK_NOT_FOUND");
+                state = rows.getString("state");
+            }
+        }
+        if (!"COMPLETED".equals(state)) throw new CheckNotCompletedException();
+        try (var statement = connection.prepareStatement("UPDATE check_record SET state='OPEN',completed_at=NULL "
+                + "WHERE client_id=? AND public_id=? AND (?::varchar IS NULL OR created_by=?)")) {
+            statement.setLong(1, scope.clientId());
+            statement.setObject(2, checkId);
+            statement.setString(3, scope.owner());
+            statement.setString(4, scope.owner());
+            if (statement.executeUpdate() != 1) throw new NotFoundException("CHECK_NOT_FOUND");
+        }
+        return find(connection, scope, checkId).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
     }
 
     private static Check complete(Connection connection, CheckScope scope, UUID checkId) throws SQLException {

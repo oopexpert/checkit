@@ -115,6 +115,7 @@ const qualityElementCreateRequests = []
 const qualityElementDeleteRequests = []
 const checkCreateRequests = []
 const checkCompletionRequests = []
+const checkReopenRequests = []
 const checkEntryWriteRequests = []
 let userName
 let loggedIn = false
@@ -289,6 +290,10 @@ async function connectToPage() {
         && /\/checks\/[0-9a-f-]+\/completion$/i.test(new URL(data.params.request.url).pathname)) {
         checkCompletionRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
       }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+        && /\/checks\/[0-9a-f-]+\/completion$/i.test(new URL(data.params.request.url).pathname)) {
+        checkReopenRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
+      }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
         && /\/checks\/[0-9a-f-]+\/units\/[^/]+\/items\/[^/]+\/(quantity|ratings(?:\/[^/]+)?|reason)$/.test(new URL(data.params.request.url).pathname)) {
         checkEntryWriteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
@@ -313,6 +318,8 @@ async function connectToPage() {
         if (checkCreate && response) checkCreate.status = response.status
         const checkCompletion = checkCompletionRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (checkCompletion && response) checkCompletion.status = response.status
+        const checkReopen = checkReopenRequests.findLast((request) => request.requestId === data.params?.requestId)
+        if (checkReopen && response) checkReopen.status = response.status
         const checkEntryWrite = checkEntryWriteRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (checkEntryWrite && response) checkEntryWrite.status = response.status
         if (response && (response.status >= 400 || response.url.includes('/api/'))) {
@@ -562,7 +569,7 @@ async function pressKey(key, code, windowsVirtualKeyCode) {
 async function step(name, action) {
   if (onlyPrefix && !name.startsWith(onlyPrefix)) return
   // Abschnitte gegen die feste Datenbasis (ab US-4.17) laufen nur als Teillauf mit --only; der Volllauf hat diese Daten nicht.
-  if (!onlyPrefix && name.startsWith('US-4.17 ')) return
+  if (!onlyPrefix && (name.startsWith('US-4.17 ') || name.startsWith('US-4.18 '))) return
   const start = Date.now()
   try {
     const detail = await action()
@@ -5313,6 +5320,95 @@ try {
     await navigateDirect(`${baseUrl}${missingPath}`)
     await waitExpression(`location.pathname===${JSON.stringify(missingPath)}&&document.querySelector('[role=alert]')?.textContent.trim()==='Diese Prüfung existiert nicht mehr.'&&[...document.querySelectorAll('a')].some((link)=>link.textContent.trim()==='Zur Prüfungsliste')`, '404 Nicht-mehr-vorhanden-Seite mit Link zur Prüfungsliste')
     return 'CHECK_NOT_FOUND zeigt „Diese Prüfung existiert nicht mehr.“ und Link zur Prüfungsliste'
+  })
+
+  // US-4.18 verwendet ausschliesslich Datenbasis basis (Mandant Abschluss, Konten anna/ben).
+  // Voraussetzung: Datenbasis basis frisch eingespielt; Aufruf: --only "US-4.18" --login anna.
+  // Pruefungen: abgeschlossen (nur lesen), wiederoeffnen (Manager-Doppelklick, danach ben), bereitsOffen (zweites Fenster).
+  // Folgezustand: wiederoeffnen und bereitsOffen offen, alle anderen unveraendert; fuer einen weiteren Lauf basis neu einspielen.
+  // Der 404-Pfad ist durch US-4.17 abgedeckt. Ohne --only ueberspringt step() die Schritte, weil der Volllauf basis nicht hat.
+  if (!onlyPrefix) console.log('HINWEIS US-4.18 uebersprungen: benoetigt Datenbasis basis und --only "US-4.18".')
+  const reopenPath = (key) => completionPath(key)
+
+  await step('US-4.18 Prüfer ohne Aktion und API-Rechtsschutz', async () => {
+    await inspectLogin('ben', 'US-4.18 Prüfer ben')
+    await navigateDirect(`${baseUrl}${checkUrl('abgeschlossen', '')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('abgeschlossen', ''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Konkrete abgeschlossene Prüfungsansicht')
+    await require(await evaluate(`![...document.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Wieder öffnen')`), 'Prüfer sieht unerwartet die Aktion „Wieder öffnen“')
+    const benApi = new ApiClient('http://127.0.0.1:38090', 'ben')
+    await benApi.login(accounts.ben.username, accounts.ben.password)
+    const rejected = await benApi.request('DELETE', reopenPath('abgeschlossen'), undefined, [403])
+    await require(rejected?.code === 'FORBIDDEN', `Prüfer-API muss FORBIDDEN liefern, erhalten: ${JSON.stringify(rejected)}`)
+    const unchanged = await benApi.get(`/api/clients/Abschluss/checks/${CHECK_IDS.abgeschlossen}`)
+    await require(unchanged.state === 'COMPLETED', `Prüfung wurde nach verbotener Aktion verändert: ${unchanged.state}`)
+    return 'Kein Wiederöffnen-Button; DELETE mit CSRF 403 FORBIDDEN, Prüfung bleibt COMPLETED'
+  })
+
+  await step('US-4.18 Manager sieht Aktion bei 320 px', async () => {
+    await inspectLogin('anna', 'US-4.18 Managerin anna')
+    await navigateDirect(`${baseUrl}${checkUrl('abgeschlossen', '')}`)
+    const reopenButton = `[...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Wieder öffnen')`
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('abgeschlossen', ''))}&&!!${reopenButton}`, 'Wiederöffnen-Aktion der Managerin')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&!!${reopenButton}&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Manageraktion bei 320 px ohne Seitenscroll')
+      await require(await evaluate(`(()=>{const e=${reopenButton};const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=0&&r.right<=document.documentElement.clientWidth})()`), 'Wiederöffnen-Aktion ist bei 320 px nicht sichtbar')
+    } finally { await restoreWindowViewport() }
+    return 'Wieder öffnen sichtbar und nicht betätigt; 320 px ohne horizontalen Seitenscroll'
+  })
+
+  await step('US-4.18 Manager öffnet wieder mit Doppelklick-Schutz', async () => {
+    await navigateDirect(`${baseUrl}${checkUrl('wiederoeffnen', '')}`)
+    const reopenButton = `[...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Wieder öffnen')`
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('wiederoeffnen', ''))}&&!!${reopenButton}`, 'Wiederöffnen-Schaltfläche vor Doppelklick')
+    const api = new ApiClient('http://127.0.0.1:38090', 'anna')
+    await api.login(accounts.anna.username, accounts.anna.password)
+    const beforeDetail = await api.get(`/api/clients/Abschluss/checks/${CHECK_IDS.wiederoeffnen}`)
+    const before = checkReopenRequests.length
+    await doubleClick(reopenButton, 'Wieder öffnen doppelklicken')
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('wiederoeffnen', ''))}&&!!document.querySelector('.check-overview__progress')&&!!document.querySelector('.check-overview__continue')`, 'Bearbeitbare Übersicht nach Wiederöffnen')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Wiederöffnen auf Hauptüberschrift')
+    await until(() => checkReopenRequests.length >= before + 1, 'Wiederöffnungsanfrage im Netzwerkmitschnitt')
+    await pause(500)
+    const requests = checkReopenRequests.slice(before).filter((request) => request.path === reopenPath('wiederoeffnen'))
+    await require(requests.length === 1 && requests[0]?.status === 200, `Doppelklick muss genau ein DELETE mit 200 senden: ${JSON.stringify(requests)}`)
+    await require(await evaluate(`!!document.querySelector('.check-overview__progress')&&!!document.querySelector('.check-overview__continue')&&!document.querySelector('.check-overview__completed-at')&&!document.querySelector('[role=alert]')`), 'Offener Zustand, Erfassungsaktionen oder unerwartete Erfolgsmeldung nicht korrekt')
+    const detail = await api.get(`/api/clients/Abschluss/checks/${CHECK_IDS.wiederoeffnen}`)
+    await require(detail.state === 'OPEN' && detail.summary.missing === 3 && !detail.completedAt, `Wiederöffnen änderte Daten oder Abschlusszeitpunkt unerwartet: ${JSON.stringify({ state: detail.state, missing: detail.summary.missing, completedAt: detail.completedAt })}`)
+    const values = (value) => value.units.map((unit) => ({ name: unit.name, items: unit.items.map((item) => ({ checkElementType: item.checkElementType, quantity: item.quantity, reason: item.reason, ratings: item.ratings.map((rating) => ({ qualityElementType: rating.qualityElementType, value: rating.value, state: rating.state })) })) }))
+    await require(JSON.stringify(values(detail)) === JSON.stringify(values(beforeDetail)), 'Menge, Bewertungen oder Begründungen wurden beim Wiederöffnen verändert')
+    return 'Genau ein DELETE (200); offen/bearbeitbar mit 3 Lücken, Mengen/Bewertungen/Begründungen erhalten, completedAt fehlt; h1 fokussiert, keine Erfolgsmeldung'
+  })
+
+  await step('US-4.18 Prüfer arbeitet an wieder geöffneter Prüfung weiter', async () => {
+    await inspectLogin('ben', 'US-4.18 Prüfer ben setzt Arbeit fort')
+    await navigateDirect(`${baseUrl}${checkBase}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkBase)}&&!![...document.querySelectorAll('.checks-list a')].find((link)=>link.getAttribute('href')?.endsWith(${JSON.stringify(CHECK_IDS.wiederoeffnen)}))`, 'Prüfung in Prüferliste')
+    const row = await evaluate(`(()=>{const link=[...document.querySelectorAll('.checks-list a')].find((entry)=>entry.getAttribute('href')?.endsWith(${JSON.stringify(CHECK_IDS.wiederoeffnen)}));return link?.innerText??''})()`)
+    await require(row.includes('Offen'), `Prüfung in der Liste nicht offen: ${row}`)
+    const capture = `${checkUrl('wiederoeffnen', '')}/units/WC%202/items/Sauberkeit`
+    await navigateDirect(`${baseUrl}${capture}`)
+    await waitExpression(`location.pathname===${JSON.stringify(capture)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Erfassungsfelder der wieder geöffneten Prüfung')
+    await require(await evaluate(`!document.querySelector('#capture-quantity').readOnly&&!document.querySelector('#capture-rating-0').readOnly`), 'Erfassungsfelder sind nicht bearbeitbar')
+    return 'Ben sieht „Offen“ in der Liste und bearbeitbare Menge/Bewertung'
+  })
+
+  await step('US-4.18 zweites Fenster meldet bereits offen und aktualisiert', async () => {
+    await inspectLogin('anna', 'US-4.18 Managerin anna zweites Fenster')
+    await navigateDirect(`${baseUrl}${checkUrl('bereitsOffen', '')}`)
+    const reopenButton = `[...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Wieder öffnen')`
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('bereitsOffen', ''))}&&!!${reopenButton}`, 'Abgeschlossene Ansicht im zweiten Fenster')
+    const otherWindow = new ApiClient('http://127.0.0.1:38090', 'anna')
+    await otherWindow.login(accounts.anna.username, accounts.anna.password)
+    await otherWindow.delete(reopenPath('bereitsOffen'), [200])
+    const before = checkReopenRequests.length
+    await click(reopenButton, 'Wieder öffnen nach Änderung im zweiten Fenster')
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('bereitsOffen', ''))}&&!!document.querySelector('.check-overview__progress')&&!!document.querySelector('.check-overview__continue')`, 'Nach Konflikt neu geladene bearbeitbare Ansicht')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Konflikt auf das tatsächlich fokussierte Element h1')
+    await require(await evaluate(`document.body.innerText.includes('Diese Prüfung ist bereits offen.')&&!document.querySelector('.check-overview__completed-at')`), 'CHECK_NOT_COMPLETED-Meldung oder geladener offener Zustand fehlt')
+    const requests = checkReopenRequests.slice(before).filter((request) => request.path === reopenPath('bereitsOffen'))
+    await require(requests.length === 1 && requests[0]?.status === 409, `Erwartet genau ein Konflikt-DELETE mit 409: ${JSON.stringify(requests)}`)
+    return 'Hintergrund-DELETE 200; Klick ergibt genau ein DELETE 409, Meldung „Diese Prüfung ist bereits offen.“, neu geladen/bearbeitbar, Fokus auf h1'
   })
 
   // US-4.12 bis US-4.16 stehen nach US-4.11 und vor „Aufräumen und Mandant löschen“.

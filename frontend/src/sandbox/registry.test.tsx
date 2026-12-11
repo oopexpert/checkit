@@ -64,6 +64,27 @@ describe('Sandbox registry', () => {
     }
   }, 20000);
 
+  it('covers reopen visibility and completed manager action with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'check-overview')!;
+    for (const id of ['completed-manager', 'done']) {
+      const scenario = entry.scenarios.find((candidate) => candidate.id === id)!;
+      const checkBackend = new FakeCheckBackend();
+      scenario.setup({ backend: new FakeCategoryBackend(), profileBackend: new FakeProfileBackend(), checkBackend,
+        client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined, clearMarker: () => undefined,
+        useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const control = { backend: new FakeCategoryBackend(), profileBackend: new FakeProfileBackend(), checkBackend, client: 'Demo',
+        log: () => undefined, go: () => undefined, initialMarker: undefined, clearMarker: () => undefined,
+        useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: ['/'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByText('Abgeschlossen am 10.12.2026, 13:00');
+      if (id === 'completed-manager') expect(view.getByRole('button', { name: 'Wieder öffnen' })).toBeInTheDocument();
+      else expect(view.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
+      expect(await runAxe(view.container)).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  });
+
   it('covers new-check page states with axe (cards, empty, loading, error)', async () => {
     const entry = registry.find(({ id }) => id === 'new-check');
     expect(entry).toBeDefined();

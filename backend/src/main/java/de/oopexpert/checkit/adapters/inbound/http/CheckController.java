@@ -37,6 +37,12 @@ public class CheckController {
         respond(context, view);
     }
 
+    public void reopen(Context context) {
+        CheckEntryService.View view = lifecycle.reopen(context.pathParam("client"), context.pathParam("check"));
+        context.status(200);
+        respond(context, view);
+    }
+
     private void respond(Context context, CheckEntryService.View view) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("check", view.check().id().toString());

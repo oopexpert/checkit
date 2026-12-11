@@ -18,6 +18,7 @@ export class FakeCheckBackend {
   readonly ratingsCalls: Array<{ client: string; check: string; unit: string; item: string; values: Record<string, number> }> = [];
   readonly reasonCalls: Array<{ client: string; check: string; unit: string; item: string; reason: string | null }> = [];
   readonly completionCalls: Array<{ client: string; check: string }> = [];
+  readonly reopenCalls: Array<{ client: string; check: string }> = [];
 
   replace(profiles: CheckableProfile[]): void { this.profiles = profiles.map((profile) => ({ ...profile })); }
   failWith(status: number): void { this.failure = status; }
@@ -58,6 +59,20 @@ export class FakeCheckBackend {
     this.structures.set(check, completed);
     this.checks = this.checks.map((record) => record.check === check ? { ...record, state: 'COMPLETED', completedAt: completed.completedAt } : record);
     return structuredClone(completed);
+  }
+
+  async reopen(client: string, check: string): Promise<CheckStructure> {
+    this.reopenCalls.push({ client, check });
+    if (this.delayMs > 0) await new Promise((resolve) => window.setTimeout(resolve, this.delayMs));
+    if (this.checkFailure) throw new ApiError(this.checkFailure.status, this.checkFailure.code);
+    const structure = this.structures.get(check);
+    if (!structure) throw new ApiError(404, 'CHECK_NOT_FOUND');
+    if (structure.state === 'OPEN') throw new ApiError(409, 'CHECK_NOT_COMPLETED');
+    const { completedAt: _completedAt, ...rest } = structure;
+    const reopened = { ...rest, state: 'OPEN' as const };
+    this.structures.set(check, reopened);
+    this.checks = this.checks.map((record) => record.check === check ? { ...record, state: 'OPEN', completedAt: undefined } : record);
+    return structuredClone(reopened);
   }
 
   async createCheck(client: string, id: string, profile: string): Promise<CheckRecord> {

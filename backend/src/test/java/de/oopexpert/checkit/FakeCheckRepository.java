@@ -3,6 +3,7 @@ package de.oopexpert.checkit;
 import de.oopexpert.checkit.domain.Check;
 import de.oopexpert.checkit.domain.CheckIdInUseException;
 import de.oopexpert.checkit.domain.CheckCompletedException;
+import de.oopexpert.checkit.domain.CheckNotCompletedException;
 import de.oopexpert.checkit.domain.CheckScope;
 import de.oopexpert.checkit.domain.CheckState;
 import de.oopexpert.checkit.domain.CheckPutResult;
@@ -94,6 +95,17 @@ public class FakeCheckRepository extends CheckRepositoryPort {
                 entry.check().createdAt(), entry.check().createdBy(), CheckState.COMPLETED, Instant.now());
         checks.put(checkId, new Entry(entry.clientId(), entry.profileId(), completed));
         return completed;
+    }
+
+    @Override
+    public Check reopen(CheckScope scope, UUID checkId) {
+        recordedCalls.add("reopen:" + scope.clientId() + ":" + checkId);
+        Entry entry = visible(scope, checkId).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
+        if (entry.check().state() != CheckState.COMPLETED) throw new CheckNotCompletedException();
+        Check reopened = new Check(entry.check().id(), entry.check().profile(), entry.check().releaseNumber(),
+                entry.check().createdAt(), entry.check().createdBy(), CheckState.OPEN, null);
+        checks.put(checkId, new Entry(entry.clientId(), entry.profileId(), reopened));
+        return reopened;
     }
 
     private Optional<Entry> visible(CheckScope scope, UUID checkId) {

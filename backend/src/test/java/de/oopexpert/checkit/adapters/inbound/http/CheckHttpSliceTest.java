@@ -210,6 +210,31 @@ class CheckHttpSliceTest {
     }
 
     @Test
+    void reopenRouteRequiresManagerAndReturnsOpenCheck() {
+        UUID id = UUID.randomUUID();
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        assertEquals(201, login("anna").put(BASE + "/" + id, request("Müller & Küche")).statusCode());
+        String completion = BASE + "/" + id + "/completion";
+        assertEquals(200, login("anna").post(completion, null).statusCode());
+        var deniedInspector = login("anna").delete(completion);
+        assertProblem(deniedInspector, 403, "FORBIDDEN");
+        assertProblem(login("security_admin").delete(completion), 403, "FORBIDDEN");
+
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.MANAGER));
+        assertProblem(login("ben").delete(completion), 404, "CLIENT_NOT_FOUND");
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        var reopened = login("manager").delete(completion);
+        assertEquals(200, reopened.statusCode(), reopened.body());
+        JsonNode body = json(reopened.body());
+        assertEquals("OPEN", body.path("state").asText());
+        assertFalse(body.has("completedAt"));
+        assertEquals("anna", body.path("createdBy").asText());
+        assertProblem(login("manager").delete(completion), 409, "CHECK_NOT_COMPLETED");
+        assertEquals("COMPLETED", json(login("manager").post(completion, null).body()).path("state").asText());
+    }
+
+    @Test
     void structureRouteRejectsNonUuidWithCheckNotFound() {
         assertProblem(login("inspector").get(BASE + "/not-a-uuid"), 404, "CHECK_NOT_FOUND");
     }

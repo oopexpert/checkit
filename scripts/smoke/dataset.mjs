@@ -44,6 +44,8 @@ export const CHECK_IDS = {
   abgeschlossen: 'a4c10000-0000-4000-8000-000000000004',
   parallel: 'a4c10000-0000-4000-8000-000000000005',
   doppelklick: 'a4c10000-0000-4000-8000-000000000006',
+  wiederoeffnen: 'a4c10000-0000-4000-8000-000000000007',
+  bereitsOffen: 'a4c10000-0000-4000-8000-000000000008',
 }
 
 const WC2 = 'WC 2'
@@ -82,6 +84,8 @@ export const abschlussChecks = [
   { key: 'abgeschlossen', id: CHECK_IDS.abgeschlossen, purpose: 'abgeschlossen mit Luecken', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3 } },
   { key: 'parallel', id: CHECK_IDS.parallel, purpose: 'offen, fuer das zweite Fenster', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0 } },
   { key: 'doppelklick', id: CHECK_IDS.doppelklick, purpose: 'offen, fuer Doppelklick und Fehlerpfad', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0 } },
+  { key: 'wiederoeffnen', id: CHECK_IDS.wiederoeffnen, purpose: 'abgeschlossen, fuer Wiedereroeffnen mit Doppelklick-Schutz', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3 } },
+  { key: 'bereitsOffen', id: CHECK_IDS.bereitsOffen, purpose: 'abgeschlossen, fuer Konflikt im zweiten Fenster', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3 } },
 ]
 
 // ---------------------------------------------------------------------------------------------------------
