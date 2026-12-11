@@ -29,4 +29,7 @@ public class CheckRepositoryPort {
     /** Reopens a completed visible check; an open check is rejected with CHECK_NOT_COMPLETED. */
     public Check reopen(CheckScope scope, UUID checkId) { throw new UnsupportedOperationException(); }
 
+    /** Deletes a visible check and its entries; completed checks require explicit permission. */
+    public void delete(CheckScope scope, UUID checkId, boolean mayDeleteCompleted) { throw new UnsupportedOperationException(); }
+
 }

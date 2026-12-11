@@ -1,12 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import type { CheckStructure } from '../../api/checks';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
 import { CheckOverview, type CheckOverviewDeps } from './CheckOverviewPlaceholder';
+import { Checks } from './ChecksPage';
 
 const structure: CheckStructure = {
   check: 'internal-check', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
@@ -16,12 +17,19 @@ const structure: CheckStructure = {
     { name: 'Flur EG', category: 'Flur', items: [{ checkElementType: 'Boden', unit: 'm²', defaultQuantity: null, quantity: null, reason: null,
       ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'MISSING' }] }] },
   ],
-  summary: { total: 3, rated: 0, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [
+  summary: { total: 3, rated: 0, recorded: 12, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' },
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'geleert' },
     { unit: 'Flur EG', checkElementType: 'Boden', qualityElementType: 'sichtbar sauber' },
   ] }, counts: { units: 2, items: 2, ratings: 3 },
 };
+
+afterEach(() => vi.restoreAllMocks());
+
+function dialogMocks() {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+}
 
 function renderOverview(load: CheckOverviewDeps['load'], role: CheckOverviewDeps['role'] = 'INSPECTOR') {
   return renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role, load }} /></MemoryRouter>);
@@ -117,7 +125,7 @@ describe('CheckOverview', () => {
         ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'MISSING' }] }],
     }));
     const view = renderOverview(async () => ({ ...structure, units, counts: { units: 200, items: 200, ratings: 200 },
-      summary: { total: 200, rated: 0, missing: 200, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
+      summary: { total: 200, rated: 0, recorded: 0, missing: 200, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
     expect(await screen.findByText(/200 Prüfobjekte/)).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(200);
     expect(screen.getAllByText(/sichtbar sauber: fehlend/u)).toHaveLength(200);
@@ -128,13 +136,13 @@ describe('CheckOverview', () => {
   });
 
   it('zeigt 0 von 0, beendet Fortsetzen bei vollständig erledigten Daten und zählt begründete/Menge-0 Zustände', async () => {
-    const empty = renderOverview(async () => ({ ...structure, units: [], counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
+    const empty = renderOverview(async () => ({ ...structure, units: [], counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, recorded: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
     expect(await screen.findByText('0 von 0 bewertet')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
     expect(screen.getByText('Alles bewertet')).toBeInTheDocument();
     empty.unmount();
 
-    const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z', summary: { total: 3, rated: 3, missing: 0, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, units: [
+    const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z', summary: { total: 3, rated: 3, recorded: 3, missing: 0, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, units: [
       { ...structure.units[0], items: [{ ...structure.units[0].items[0], quantity: 0, reason: null, ratings: [
         { qualityElementType: 'bestückt', value: null, state: 'QUANTITY_ZERO' }, { qualityElementType: 'geleert', value: null, state: 'QUANTITY_ZERO' },
       ] }] },
@@ -222,5 +230,97 @@ describe('CheckOverview', () => {
       load: async () => completedData, reopen: async () => { throw new ApiError(404, 'CHECK_NOT_FOUND'); } }} /></MemoryRouter>);
     await userEvent.click(await screen.findByRole('button', { name: 'Wieder öffnen' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Diese Prüfung existiert nicht oder ist nicht zugänglich.');
+  });
+
+  it('Prüfungsdialog: Zahl, Einzahl, ohne Bewertungen, Fokus auf Abbrechen, Escape und Fokusrückgabe', async () => {
+    dialogMocks();
+    const user = userEvent.setup();
+    const view = renderOverview(async () => structure);
+    const trigger = await screen.findByRole('button', { name: 'Prüfung ‚Standard‘ löschen' });
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Prüfung löschen?' });
+    expect(dialog).toHaveTextContent('Die Prüfung ‚Standard‘ vom 10.12.2026 mit 12 erfassten Bewertungen wird endgültig gelöscht.');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus());
+    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(dialog).not.toHaveAttribute('open');
+    view.unmount();
+
+    for (const [recorded, expected] of [[1, 'mit 1 erfassten Bewertung'], [0, 'ohne erfasste Bewertungen']] as const) {
+      const countView = renderOverview(async () => ({ ...structure, summary: { ...structure.summary, recorded } }));
+      await user.click(await screen.findByRole('button', { name: 'Prüfung ‚Standard‘ löschen' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent(expected);
+      await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() => expect(countView.container.querySelector('dialog')).not.toHaveAttribute('open'));
+      countView.unmount();
+    }
+  });
+
+  it('Aktion nach Rolle und Zustand: Manager immer, Prüfer nur bei offener Prüfung', async () => {
+    const completed = { ...structure, state: 'COMPLETED' as const, completedAt: '2026-12-10T12:00:00Z' };
+    const managerOpen = renderOverview(async () => structure, 'MANAGER');
+    expect(await screen.findByRole('button', { name: 'Prüfung ‚Standard‘ löschen' })).toBeInTheDocument();
+    managerOpen.unmount();
+    const managerDone = renderOverview(async () => completed, 'MANAGER');
+    expect(await screen.findByRole('button', { name: 'Prüfung ‚Standard‘ löschen' })).toBeInTheDocument();
+    managerDone.unmount();
+    const inspectorOpen = renderOverview(async () => structure, 'INSPECTOR');
+    expect(await screen.findByRole('button', { name: 'Prüfung ‚Standard‘ löschen' })).toBeInTheDocument();
+    inspectorOpen.unmount();
+    renderOverview(async () => completed, 'INSPECTOR');
+    await screen.findByText(/Abgeschlossen am/u);
+    expect(screen.queryByRole('button', { name: 'Prüfung ‚Standard‘ löschen' })).not.toBeInTheDocument();
+  });
+
+  it('Fokus auf Liste und Hinweiszeile nach erfolgreichem Löschen', async () => {
+    dialogMocks();
+    const router = createMemoryRouter([
+      { path: '/my-clients/Acme/checks/private-id', element: <CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role: 'INSPECTOR', load: async () => structure, remove: vi.fn(async () => undefined) }} /> },
+      { path: '/my-clients/Acme/checks', element: <Checks deps={{ client: 'Acme', canonicalClient: 'Acme', membership: 'member', role: 'INSPECTOR', load: async () => ({ checks: [] }) }} /> },
+    ], { initialEntries: ['/my-clients/Acme/checks/private-id'] });
+    const view = renderWithI18n(<RouterProvider router={router} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Prüfung ‚Standard‘ löschen' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Prüfung löschen' }));
+    const heading = await screen.findByRole('heading', { name: 'Prüfungen' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByText('Prüfung vom 10.12.2026 gelöscht')).toHaveAttribute('role', 'status');
+    expect(router.state.location.pathname).toBe('/my-clients/Acme/checks');
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount(); router.dispose();
+  });
+
+  it('404 hält Dialog offen mit Listenlink; 503 bleibt wiederholbar und fokussiert Aktion', async () => {
+    dialogMocks();
+    let attempt = 0;
+    const remove = vi.fn(async () => { attempt += 1; throw new ApiError(attempt === 1 ? 404 : 503, attempt === 1 ? 'CHECK_NOT_FOUND' : 'SERVICE_UNAVAILABLE'); });
+    const view = renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role: 'INSPECTOR', load: async () => structure, remove }} /></MemoryRouter>);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Prüfung ‚Standard‘ löschen' }));
+    const dialog = screen.getByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Prüfung löschen' });
+    await user.click(confirm);
+    expect(await within(dialog).findByText('Diese Prüfung existiert nicht mehr.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Zur Prüfungsliste' })).toHaveAttribute('href', '/my-clients/Acme/checks');
+    await user.click(confirm);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen.');
+    await waitFor(() => expect(confirm).toHaveFocus());
+    expect(dialog).toHaveAttribute('open');
+    expect(remove).toHaveBeenCalledTimes(2);
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('Doppelklick sendet beim Löschen genau eine Anfrage', async () => {
+    dialogMocks();
+    let finish!: () => void;
+    const remove = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const view = renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role: 'INSPECTOR', load: async () => structure, remove }} /></MemoryRouter>);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Prüfung ‚Standard‘ löschen' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Prüfung löschen' }));
+    expect(remove).toHaveBeenCalledOnce();
+    finish();
+    await waitFor(() => expect(view.container.querySelector('dialog')).not.toHaveAttribute('open'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    view.unmount();
   });
 });

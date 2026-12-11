@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { completeCheck, createCheck, fetchChecks, fetchCheckStructure, reopenCheck, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason } from './checks';
+import { completeCheck, createCheck, deleteCheck, fetchChecks, fetchCheckStructure, reopenCheck, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason } from './checks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -38,7 +38,7 @@ describe('checks API', () => {
     const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
       units: [{ name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 2,
         quantity: null, reason: null, ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] }],
-      summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [{ unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] }, counts: { units: 1, items: 1, ratings: 1 } };
+       summary: { total: 1, rated: 0, recorded: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [{ unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] }, counts: { units: 1, items: 1, ratings: 1 } };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CHECK_NOT_FOUND', requestId: 'req-2' }), { status: 404 }));
@@ -81,7 +81,7 @@ describe('checks API', () => {
 
   it('Abschluss: exakte Codes und POST ohne Body mit CSRF', async () => {
     const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'COMPLETED',
-      completedAt: '2026-12-10T13:00:00Z', units: [], summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0,
+      completedAt: '2026-12-10T13:00:00Z', units: [], summary: { total: 1, rated: 0, recorded: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0,
         missingRatings: [{ unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] },
       counts: { units: 1, items: 1, ratings: 1 } };
     const fetchMock = vi.fn()
@@ -101,7 +101,7 @@ describe('checks API', () => {
 
   it('Wiederöffnen: DELETE ohne Body mit CSRF und exakte Backend-Fehlercodes', async () => {
     const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
-      units: [], summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, counts: { units: 0, items: 0, ratings: 0 } };
+      units: [], summary: { total: 0, rated: 0, recorded: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, counts: { units: 0, items: 0, ratings: 0 } };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }))
@@ -115,5 +115,19 @@ describe('checks API', () => {
     await expect(reopenCheck('Demo', 'a1b2')).rejects.toMatchObject({ status: 409, code: 'CHECK_NOT_COMPLETED' } satisfies Partial<ApiError>);
     await expect(reopenCheck('Demo', 'missing')).rejects.toMatchObject({ status: 404, code: 'CHECK_NOT_FOUND' } satisfies Partial<ApiError>);
     await expect(reopenCheck('Demo', 'admin')).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' } satisfies Partial<ApiError>);
+  });
+
+  it('löscht Prüfung mit DELETE, CSRF und 204; bildet FORBIDDEN und CHECK_NOT_FOUND ab', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 403, code: 'FORBIDDEN', requestId: 'req-10' }), { status: 403 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CHECK_NOT_FOUND', requestId: 'req-11' }), { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(deleteCheck('Ähre & Co', 'a1b2')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/%C3%84hre%20%26%20Co/checks/a1b2');
+    expect(fetchMock.mock.calls[1][1]).toEqual(expect.objectContaining({ method: 'DELETE', body: undefined, headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf' }) }));
+    await expect(deleteCheck('Demo', 'completed')).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' } satisfies Partial<ApiError>);
+    await expect(deleteCheck('Demo', 'missing')).rejects.toMatchObject({ status: 404, code: 'CHECK_NOT_FOUND' } satisfies Partial<ApiError>);
   });
 });

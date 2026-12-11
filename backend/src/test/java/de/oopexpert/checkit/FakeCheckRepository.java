@@ -4,6 +4,7 @@ import de.oopexpert.checkit.domain.Check;
 import de.oopexpert.checkit.domain.CheckIdInUseException;
 import de.oopexpert.checkit.domain.CheckCompletedException;
 import de.oopexpert.checkit.domain.CheckNotCompletedException;
+import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.CheckScope;
 import de.oopexpert.checkit.domain.CheckState;
 import de.oopexpert.checkit.domain.CheckPutResult;
@@ -106,6 +107,14 @@ public class FakeCheckRepository extends CheckRepositoryPort {
                 entry.check().createdAt(), entry.check().createdBy(), CheckState.OPEN, null);
         checks.put(checkId, new Entry(entry.clientId(), entry.profileId(), reopened));
         return reopened;
+    }
+
+    @Override
+    public void delete(CheckScope scope, UUID checkId, boolean mayDeleteCompleted) {
+        recordedCalls.add("delete:" + scope.clientId() + ":" + checkId);
+        Entry entry = visible(scope, checkId).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
+        if (entry.check().state() == CheckState.COMPLETED && !mayDeleteCompleted) throw new AccessDeniedException();
+        checks.remove(checkId);
     }
 
     private Optional<Entry> visible(CheckScope scope, UUID checkId) {

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { ApiError } from '../api/client';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ErrorNotice } from './ErrorNotice';
@@ -32,11 +33,12 @@ export interface DeleteEntityActionProps {
   staleByCode?: Record<string, string>;
   compact?: boolean;
   focusTargetAfterDelete?: () => HTMLElement | null;
+  notFoundLink?: { to: string; label: string };
 }
 
 type DeleteError = { kind: 'notFound' } | { kind: 'stale'; messageKey: string } | { kind: 'blocked'; error: ApiError } | { kind: 'other'; code: string };
 
-export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, inUseByKind, countConflict, staleByCode, compact = false, focusTargetAfterDelete }: DeleteEntityActionProps) {
+export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, inUseByKind, countConflict, staleByCode, compact = false, focusTargetAfterDelete, notFoundLink }: DeleteEntityActionProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const [open, setOpen] = useState(false);
@@ -120,7 +122,7 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
     : inUse?.hint;
 
   const errorContent = resolvedError?.kind === 'notFound'
-      ? <div className="confirm-dialog__error" role="alert"><p>{translate(labels.notFound)}</p></div>
+      ? <div className="confirm-dialog__error" role="alert"><p>{translate(labels.notFound)}</p>{notFoundLink && <Link to={notFoundLink.to}>{translate(notFoundLink.label)}</Link>}</div>
       : resolvedError?.kind === 'stale'
         ? <div className="confirm-dialog__error" role="alert"><p>{translate(resolvedError.messageKey)}</p></div>
         : resolvedError?.kind === 'blocked' && countConflict && resolvedError.error.counts

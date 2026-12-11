@@ -139,8 +139,9 @@ async function verifyChecks(client, sessions) {
   const inspector = sessions[client.inspectors[0]]
   for (const check of client.checks) {
     const view = await inspector.get(`/api/clients/${enc(client.name)}/checks/${check.id}`)
-    if (view.state !== check.expect.state || view.summary.missing !== check.expect.missing) {
-      throw new Error(`Pruefung ${check.key}: erwartet ${check.expect.state}/missing ${check.expect.missing}, erhalten ${view.state}/missing ${view.summary.missing}`)
+    if (view.state !== check.expect.state || view.summary.missing !== check.expect.missing
+      || (check.expect.recorded !== undefined && view.summary.recorded !== check.expect.recorded)) {
+      throw new Error(`Pruefung ${check.key}: erwartet ${check.expect.state}/missing ${check.expect.missing}/recorded ${check.expect.recorded ?? 'beliebig'}, erhalten ${view.state}/missing ${view.summary.missing}/recorded ${view.summary.recorded}`)
     }
   }
   line(`Mandant ${client.name}: ${client.checks.length} Pruefungen gegen Erwartung geprueft`)

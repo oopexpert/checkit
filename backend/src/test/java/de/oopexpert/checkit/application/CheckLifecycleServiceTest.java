@@ -186,6 +186,81 @@ class CheckLifecycleServiceTest {
         assertEquals("CHECK_NOT_FOUND", assertThrows(NotFoundException.class, () -> allowed.reopen("Klinik", "bad")).code());
     }
 
+    @Test
+    void deleteChecksPermissionAndOwnershipBeforeLookup() {
+        List<String> calls = new ArrayList<>();
+        ClientContextResolver denied = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forMember(String name) { calls.add("permission"); throw new NotFoundException("CLIENT_NOT_FOUND"); }
+        };
+        CheckRepositoryPort repository = new CheckRepositoryPort() {
+            @Override public void delete(CheckScope scope, UUID id, boolean mayDeleteCompleted) { calls.add("delete"); }
+        };
+        assertEquals("CLIENT_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service(denied, authentication("anna", false), repository, calls).delete("Klinik", "bad")).code());
+        assertEquals(List.of("permission"), calls);
+
+        ClientContextResolver admin = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forMember(String name) { calls.add("admin"); throw new AccessDeniedException(); }
+        };
+        assertEquals("FORBIDDEN", assertThrows(AccessDeniedException.class,
+                () -> service(admin, authentication("security_admin", true), repository, calls).delete("Klinik", ID.toString())).code());
+        assertEquals(List.of("permission", "admin"), calls);
+    }
+
+    @Test
+    void inspectorDeletesOwnOpenCheckOnly() {
+        var calls = new ArrayList<String>();
+        CheckRepositoryPort repository = new CheckRepositoryPort() {
+            @Override public void delete(CheckScope scope, UUID id, boolean mayDeleteCompleted) {
+                assertEquals(new CheckScope(1, "anna"), scope);
+                assertEquals(false, mayDeleteCompleted);
+                calls.add("delete");
+            }
+        };
+        service(member(ClientRole.INSPECTOR, calls), authentication("anna", false), repository, calls).delete("Klinik", ID.toString());
+        assertEquals(List.of("permission", "delete"), calls);
+    }
+
+    @Test
+    void inspectorCannotDeleteCompletedCheck() {
+        var calls = new ArrayList<String>();
+        CheckRepositoryPort repository = new CheckRepositoryPort() {
+            @Override public void delete(CheckScope scope, UUID id, boolean mayDeleteCompleted) {
+                if (!mayDeleteCompleted) throw new AccessDeniedException();
+            }
+        };
+        assertEquals("FORBIDDEN", assertThrows(AccessDeniedException.class,
+                () -> service(member(ClientRole.INSPECTOR, calls), authentication("anna", false), repository, calls)
+                        .delete("Klinik", ID.toString())).code());
+    }
+
+    @Test
+    void managerDeletesAnyCheck() {
+        var calls = new ArrayList<String>();
+        CheckRepositoryPort repository = new CheckRepositoryPort() {
+            @Override public void delete(CheckScope scope, UUID id, boolean mayDeleteCompleted) {
+                assertEquals(new CheckScope(1, null), scope);
+                assertEquals(true, mayDeleteCompleted);
+                calls.add("delete");
+            }
+        };
+        service(member(ClientRole.MANAGER, calls), authentication("manager", false), repository, calls).delete("Klinik", ID.toString());
+        assertEquals(List.of("permission", "delete"), calls);
+    }
+
+    @Test
+    void deleteOfMissingCheckIsNotFoundAndNonUuidIsNotFound() {
+        var calls = new ArrayList<String>();
+        CheckRepositoryPort repository = new CheckRepositoryPort() {
+            @Override public void delete(CheckScope scope, UUID id, boolean mayDeleteCompleted) {
+                throw new NotFoundException("CHECK_NOT_FOUND");
+            }
+        };
+        var service = service(member(ClientRole.INSPECTOR, calls), authentication("anna", false), repository, calls);
+        assertEquals("CHECK_NOT_FOUND", assertThrows(NotFoundException.class, () -> service.delete("Klinik", ID.toString())).code());
+        assertEquals("CHECK_NOT_FOUND", assertThrows(NotFoundException.class, () -> service.delete("Klinik", "bad")).code());
+    }
+
     private static CheckLifecycleService service(ClientContextResolver contexts, AuthenticationPort authentication,
             CheckRepositoryPort checks, List<String> calls) {
         return service(contexts, authentication, checks, calls, new RequiredRatingSource(List.of(), List.of(), List.of(), List.of()));

@@ -78,6 +78,7 @@ class CheckEntryHttpSliceTest {
         assertEquals("3", stored.path("quantity").asText());
         assertEquals("2", stored.path("ratings").get(0).path("value").asText());
         assertEquals(1, structure.path("summary").path("rated").asInt());
+        assertEquals(1, structure.path("summary").path("recorded").asInt());
         assertEquals(0, structure.path("summary").path("missing").asInt());
 
         var clear = client.put(ratingPath(), "{\"value\":null}");

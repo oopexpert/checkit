@@ -42,6 +42,14 @@ public class CheckLifecycleService {
         return entries.get(clientName, rawCheckId);
     }
 
+    public void delete(String clientName, String rawCheckId) {
+        ClientRef client = contexts.forMember(clientName);
+        UUID checkId = parseCheckId(rawCheckId);
+        String actor = authentication.currentUser().username();
+        boolean manager = client.role() == ClientRole.MANAGER;
+        checks.delete(new CheckScope(client.id(), manager ? null : actor), checkId, manager);
+    }
+
     private static UUID parseCheckId(String rawCheckId) {
         try {
             UUID id = UUID.fromString(rawCheckId);

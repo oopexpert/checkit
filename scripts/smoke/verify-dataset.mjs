@@ -31,8 +31,9 @@ if (ben) {
   check(list.checks.length === abschlussChecks.length, `Mandant ${abschluss.name}: ${list.checks.length} von ${abschlussChecks.length} Pruefungen`)
   for (const entry of abschlussChecks) {
     const view = await ben.get(`${base}/${entry.id}`)
-    check(view.state === entry.expect.state && view.summary.missing === entry.expect.missing,
-      `${entry.key}: state ${view.state} (erwartet ${entry.expect.state}), missing ${view.summary.missing} (erwartet ${entry.expect.missing})`)
+    const recordedMatches = entry.expect.recorded === undefined || view.summary.recorded === entry.expect.recorded
+    check(view.state === entry.expect.state && view.summary.missing === entry.expect.missing && recordedMatches,
+      `${entry.key}: state ${view.state} (erwartet ${entry.expect.state}), missing ${view.summary.missing} (erwartet ${entry.expect.missing}), recorded ${view.summary.recorded}${entry.expect.recorded === undefined ? '' : ` (erwartet ${entry.expect.recorded})`}`)
   }
 }
 console.log(`Ergebnis: ${failures === 0 ? 'Datenbasis in Ordnung' : `${failures} Abweichung(en)`}, ${Date.now() - started} ms`)

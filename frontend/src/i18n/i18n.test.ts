@@ -196,6 +196,15 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.capture.nextMissing).toBe('Nächste offene Bewertung');
   });
 
+  it('enthält die Bestätigung und Rückmeldung zum Löschen einer Prüfung mit korrekter Einzahl und Nullzahl', () => {
+    expect(de.checks.delete.title).toBe('Prüfung löschen?');
+    expect(de.checks.delete.descriptionWithCount_one).toBe('Die Prüfung ‚{{profile}}‘ vom {{date}} mit {{count}} erfassten Bewertung wird endgültig gelöscht.');
+    expect(de.checks.delete.descriptionWithCount_other).toBe('Die Prüfung ‚{{profile}}‘ vom {{date}} mit {{count}} erfassten Bewertungen wird endgültig gelöscht.');
+    expect(de.checks.delete.descriptionEmpty).toBe('Die Prüfung ‚{{profile}}‘ vom {{date}} ohne erfasste Bewertungen wird endgültig gelöscht.');
+    expect(de.checks.delete.notFound).toBe('Diese Prüfung existiert nicht mehr.');
+    expect(de.checks.deleted).toBe('Prüfung vom {{date}} gelöscht');
+  });
+
   it('enthält Einzahl und Mehrzahl für Prüfungsabschluss', () => {
     expect(de.checks.summary.noMissing).toBe('Es fehlen keine Bewertungen.');
     expect(de.checks.summary.missing_one).toBe('{{count}} Bewertung fehlt.');

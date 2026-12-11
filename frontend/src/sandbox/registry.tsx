@@ -108,7 +108,7 @@ export const checksScenarios = [
 ];
 const overviewBase = {
   check: 'demo-check', profile: 'Standard', releaseNumber: 3, createdAt: releasedAt, state: 'OPEN' as const,
-  summary: { total: 3, rated: 0, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [
+  summary: { total: 3, rated: 0, recorded: 12, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' },
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'geleert' },
     { unit: 'Flur EG', checkElementType: 'Boden', qualityElementType: 'sichtbar sauber' },
@@ -123,25 +123,34 @@ const overviewBase = {
 };
 export const checkOverviewScenarios = [
   scenario('structure', 'Mehrere Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
-  scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { total: 3, rated: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: overviewBase.summary.missingRatings.slice(1) }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], ratings: [{ qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }, overviewBase.units[1]] })),
-  scenario('done', 'Abgeschlossen bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt, summary: { total: 3, rated: 3, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: overviewBase.units.map((unit) => ({ ...unit, items: unit.items.map((item) => ({ ...item, quantity: 2, ratings: item.ratings.map((rating) => ({ ...rating, value: 2, state: 'RATED' })) })) })) })),
+  scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { ...overviewBase.summary, rated: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: overviewBase.summary.missingRatings.slice(1) }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], ratings: [{ qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }, overviewBase.units[1]] })),
+  scenario('done', 'Abgeschlossen bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt, summary: { ...overviewBase.summary, total: 3, rated: 3, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: overviewBase.units.map((unit) => ({ ...unit, items: unit.items.map((item) => ({ ...item, quantity: 2, ratings: item.ratings.map((rating) => ({ ...rating, value: 2, state: 'RATED' })) })) })) })),
   scenario('completed-manager', 'Manager kann abgeschlossene Prüfung wieder öffnen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt })),
-  scenario('many', 'Viele Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, counts: { units: 30, items: 30, ratings: 30 }, summary: { total: 30, rated: 0, missing: 30, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: Array.from({ length: 30 }, (_, index) => ({ name: `Prüfobjekt ${index + 1}`, category: 'Bereich', items: [{ ...overviewBase.units[0].items[0], ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] })) })),
+  scenario('many', 'Viele Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, counts: { units: 30, items: 30, ratings: 30 }, summary: { ...overviewBase.summary, total: 30, rated: 0, recorded: 0, missing: 30, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: Array.from({ length: 30 }, (_, index) => ({ name: `Prüfobjekt ${index + 1}`, category: 'Bereich', items: [{ ...overviewBase.units[0].items[0], ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] })) })),
   scenario('manager', 'Manager sieht Ersteller', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, createdBy: 'anna' })),
-  scenario('empty', 'Keine Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: [] })),
+  scenario('empty', 'Keine Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, counts: { units: 0, items: 0, ratings: 0 }, summary: { ...overviewBase.summary, total: 0, rated: 0, recorded: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: [] })),
   scenario('long', 'Lange Namen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], name: 'Prüfobjekt '.repeat(9), items: [{ ...overviewBase.units[0].items[0], checkElementType: 'Prüfmerkmal '.repeat(9) }] }] })),
   scenario('check-not-found', 'Prüfung nicht vorhanden', ({ checkBackend }) => checkBackend?.failCheckWith(404, 'CHECK_NOT_FOUND')),
   scenario('server-error', 'Serverfehler', ({ checkBackend }) => checkBackend?.failCheckWith(503, 'SERVICE_UNAVAILABLE')),
   scenario('forbidden', 'Keine Berechtigung'),
   scenario('client-not-found', 'Mandant nicht gefunden'),
   scenario('slow', 'Laden', ({ checkBackend }) => { if (checkBackend) checkBackend.delayMs = 1200; checkBackend?.replaceStructure('demo-check', overviewBase); }),
+  scenario('delete-dialog', 'Löschen mit 12 Bewertungen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
+  scenario('delete-dialog-manager', 'Manager löscht offene Prüfung', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
+  scenario('delete-one', 'Löschen mit einer Bewertung', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { ...overviewBase.summary, recorded: 1 } })),
+  scenario('delete-empty', 'Löschen ohne Bewertungen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { ...overviewBase.summary, recorded: 0 } })),
+  scenario('delete-completed-inspector', 'Prüfer ohne Aktion bei abgeschlossener Prüfung', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt })),
+  scenario('delete-completed-manager', 'Manager löscht abgeschlossene Prüfung', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt })),
+  scenario('delete-404', 'Löschen: Prüfung nicht vorhanden', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failDeleteWith(404, 'CHECK_NOT_FOUND'); }),
+  scenario('delete-forbidden', 'Löschen: keine Berechtigung', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failDeleteWith(403, 'FORBIDDEN'); }),
+  scenario('delete-503', 'Löschen: Serverfehler', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failDeleteWith(503, 'SERVICE_UNAVAILABLE'); }),
 ];
 export const checkCaptureScenarios = [
   scenario('empty', 'Leer', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], defaultQuantity: null }] }] })),
   scenario('standard', 'Standardmenge', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
   scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [{ qualityElementType: 'bestückt', value: 1, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }] })),
   scenario('reason-set', 'Begründung gespeichert', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, reason: 'Tür verschlossen', ratings: [{ qualityElementType: 'bestückt', value: null, state: 'REASONED' }, { qualityElementType: 'geleert', value: null, state: 'REASONED' }] }] }] })),
-  scenario('reasoned', 'Begründet nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { total: 3, rated: 1, missing: 0, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 0, reason: 'Tür verschlossen', ratings: [{ qualityElementType: 'bestückt', value: null, state: 'QUANTITY_ZERO' }, { qualityElementType: 'geleert', value: null, state: 'QUANTITY_ZERO' }] }] }] })),
+  scenario('reasoned', 'Begründet nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { ...overviewBase.summary, total: 3, rated: 1, missing: 0, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 0, reason: 'Tür verschlossen', ratings: [{ qualityElementType: 'bestückt', value: null, state: 'QUANTITY_ZERO' }, { qualityElementType: 'geleert', value: null, state: 'QUANTITY_ZERO' }] }] }] })),
   scenario('above-quantity', 'Wert über Menge', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
   scenario('below-values', 'Menge unter Bewertung', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [{ qualityElementType: 'bestückt', value: 3, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }] })),
   scenario('completed', 'Abgeschlossen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED' })),
@@ -153,10 +162,10 @@ export const checkCaptureScenarios = [
 ];
 export const checkSummaryScenarios = [
   scenario('no-missing', 'Ohne Lücken', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
-    ...overviewBase, summary: { ...overviewBase.summary, rated: 3, missing: 0, missingRatings: [] },
+     ...overviewBase, summary: { ...overviewBase.summary, rated: 3, recorded: 3, missing: 0, missingRatings: [] },
   })),
   scenario('with-missing', 'Mit Lücken', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
-    ...overviewBase, summary: { ...overviewBase.summary, missing: 4, reasonedItems: 2, zeroQuantityItems: 1,
+     ...overviewBase, summary: { ...overviewBase.summary, missing: 4, reasonedItems: 2, zeroQuantityItems: 1,
       missingRatings: Array.from({ length: 4 }, (_, index) => ({ unit: index < 3 ? 'WC 2' : 'Flur EG', checkElementType: index < 3 ? 'Mülleimer' : 'Boden', qualityElementType: `Merkmal ${index + 1}` })) },
   })),
 ];
@@ -643,8 +652,8 @@ export const registry: SandboxEntry[] = [
     const backend = control.checkBackend ?? fallbackCheckBackend;
     const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'client-not-found' ? 'not-found' : 'member';
     const deps: CheckOverviewDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', membership,
-      role: s.id === 'manager' || s.id === 'completed-manager' ? 'MANAGER' : 'INSPECTOR', load: (client, check) => backend.getStructure(client, check),
-      reopen: (client, check) => backend.reopen(client, check) };
+      role: ['manager', 'completed-manager', 'delete-dialog-manager', 'delete-completed-manager'].includes(s.id) ? 'MANAGER' : 'INSPECTOR', load: (client, check) => backend.getStructure(client, check),
+      reopen: (client, check) => backend.reopen(client, check), remove: (client, check) => backend.delete(client, check) };
     return <CheckOverview deps={deps} />;
   } },
   { id: 'check-summary', title: 'Prüfung abschließen', scenarios: checkSummaryScenarios, render: (s, control) => {

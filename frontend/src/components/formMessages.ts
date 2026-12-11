@@ -42,6 +42,7 @@ export const checkElementFieldErrorOverrides: Record<string, string> = {
 
 const apiMessageKeys: Record<string, string> = {
   CSRF_INVALID: 'errors.action.CSRF_INVALID',
+  FORBIDDEN: 'errors.forbidden.explanation',
   SERVICE_UNAVAILABLE: 'errors.action.GENERIC',
   BACKEND_UNREACHABLE: 'errors.action.GENERIC',
   CLIENT_ALREADY_EXISTS: 'clients.errors.nameTaken',

@@ -11,7 +11,7 @@ import { CheckOverview } from './CheckOverviewPlaceholder';
 
 const sheet: CheckStructure = {
   check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
-  summary: { total: 3, rated: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 3 },
+  summary: { total: 3, rated: 1, recorded: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 3 },
   units: [
     { name: 'WC 1', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 3, quantity: null, reason: null,
       ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] },
@@ -229,6 +229,17 @@ describe('CheckCapture', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Zur Ansicht der Prüfung' }));
     expect(saveQuantity).toHaveBeenCalledTimes(1);
     expect(saveRating).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('meldet beim Speichern eine inzwischen gelöschte Prüfung mit Rückweg zur Liste', async () => {
+    const saveQuantity = vi.fn(async () => { throw new ApiError(404, 'CHECK_NOT_FOUND'); });
+    const view = renderCapture({ saveQuantity });
+    const quantity = await screen.findByRole('textbox', { name: 'Menge (Stück)' });
+    await userEvent.clear(quantity); await userEvent.type(quantity, '4'); fireEvent.blur(quantity);
+    expect(await screen.findByText('Diese Prüfung existiert nicht mehr.')).toHaveAttribute('role', 'alert');
+    expect(screen.getByRole('link', { name: 'Zur Prüfungsliste' })).toHaveAttribute('href', '/my-clients/Demo/checks');
+    expect(saveQuantity).toHaveBeenCalledOnce();
     view.unmount();
   });
 

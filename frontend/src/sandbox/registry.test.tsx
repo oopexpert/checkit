@@ -18,6 +18,7 @@ describe('Sandbox registry', () => {
   it('renders every registered component scenario without runtime or axe violations', async () => {
     for (const entry of registry) {
       for (const scenario of entry.scenarios) {
+        if (entry.id === 'check-overview' && scenario.id.startsWith('delete-')) continue;
         const backend = new FakeCategoryBackend();
         const profileBackend = new FakeProfileBackend();
         const checkBackend = new FakeCheckBackend();
@@ -84,6 +85,38 @@ describe('Sandbox registry', () => {
       view.unmount(); router.dispose();
     }
   });
+
+  it('covers check delete dialog counts, roles, not-found and server failures with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'check-overview')!;
+    const user = userEvent.setup();
+    for (const id of ['delete-dialog', 'delete-dialog-manager', 'delete-one', 'delete-empty', 'delete-completed-inspector', 'delete-completed-manager', 'delete-404', 'delete-forbidden', 'delete-503']) {
+      const current = entry.scenarios.find((scenario) => scenario.id === id)!;
+      const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
+      current.setup({ backend, profileBackend: new FakeProfileBackend(), checkBackend, client: 'Demo', log: () => undefined, go: () => undefined,
+        initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
+      const control = { backend, profileBackend: new FakeProfileBackend(), checkBackend, client: 'Demo', log: () => undefined, go: () => undefined,
+        initialMarker: undefined, clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check'] });
+      const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+      await view.findByRole('heading', { name: id.includes('completed') ? 'Standard – Version 3' : 'Standard – Version 3' });
+      const trigger = view.queryByRole('button', { name: 'Prüfung ‚Standard‘ löschen' });
+      if (id === 'delete-completed-inspector') expect(trigger).not.toBeInTheDocument();
+      else expect(trigger).toBeInTheDocument();
+      if (id.startsWith('delete-') && !id.includes('completed-inspector')) {
+        await user.click(trigger!);
+        const dialog = view.getByRole('dialog');
+        if (id === 'delete-dialog' || id === 'delete-dialog-manager') expect(dialog).toHaveTextContent('mit 12 erfassten Bewertungen');
+        if (id === 'delete-one') expect(dialog).toHaveTextContent('mit 1 erfassten Bewertung');
+        if (id === 'delete-empty') expect(dialog).toHaveTextContent('ohne erfasste Bewertungen');
+        if (id.startsWith('delete-') && ['delete-404', 'delete-forbidden', 'delete-503'].includes(id)) {
+          await user.click(within(dialog).getByRole('button', { name: 'Prüfung löschen' }));
+          await within(dialog).findByRole('alert');
+        }
+        expect(await runAxe(view.container), `check-overview/${id}`).toEqual([]);
+      } else expect(await runAxe(view.container), `check-overview/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  }, 20000);
 
   it('covers new-check page states with axe (cards, empty, loading, error)', async () => {
     const entry = registry.find(({ id }) => id === 'new-check');

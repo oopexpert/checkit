@@ -107,6 +107,7 @@ public class CheckEntryService {
         RequiredRatings required = RequiredRatings.compute(source.load(access.client().id(), access.id(), access.scope().owner()));
         List<UnitView> units = new ArrayList<>();
         int rated = 0;
+        int recorded = 0;
         int missing = 0;
         int reasonedItems = 0;
         int zeroQuantityItems = 0;
@@ -124,6 +125,7 @@ public class CheckEntryService {
                 if (view.reason() != null && view.ratings().stream().anyMatch(rating -> rating.state().equals("REASONED"))) reasonedItems++;
                 if (view.quantity() != null && view.quantity().signum() == 0) zeroQuantityItems++;
                 for (var rating : view.ratings()) {
+                    if (rating.value() != null) recorded++;
                     if (rating.state().equals("RATED") || rating.state().equals("QUANTITY_ZERO") || rating.state().equals("REASONED")) rated++;
                     if (rating.state().equals("MISSING")) {
                         missing++;
@@ -135,7 +137,7 @@ public class CheckEntryService {
             units.add(new UnitView(unit, category, itemViews));
         }
         return new View(access.check(), access.client().role(), units,
-                new Summary(required.ratings().size(), rated, missing, reasonedItems, zeroQuantityItems, missingRatings));
+                new Summary(required.ratings().size(), rated, recorded, missing, reasonedItems, zeroQuantityItems, missingRatings));
     }
 
     private ItemView item(Access access, String unit, String item) {
@@ -214,7 +216,7 @@ public class CheckEntryService {
             String reason, List<RatingView> ratings) { public ItemView { ratings = List.copyOf(ratings); } }
     public record RatingView(String qualityElementType, BigDecimal value, String state) { }
     public record MissingRating(String unit, String checkElementType, String qualityElementType) { }
-    public record Summary(int total, int rated, int missing, int reasonedItems, int zeroQuantityItems,
+    public record Summary(int total, int rated, int recorded, int missing, int reasonedItems, int zeroQuantityItems,
             List<MissingRating> missingRatings) {
         public Summary { missingRatings = List.copyOf(missingRatings); }
     }

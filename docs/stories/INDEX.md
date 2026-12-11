@@ -79,7 +79,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-4.16 | Fortschrittsbalken, „Nächste offene Bewertung“, Fortsetzen an der letzten Position | E4 Prüfung durchführen, Teil 2 | Done | [US-4.16](../workflow/E4-pruefung/US-4.16-fortschritt-sprung.md) |
 | US-4.17 | Prüfung abschließen mit Hinweis; abgeschlossene Prüfung nur lesbar | E4 Prüfung durchführen, Teil 2 | Done | [US-4.17](../workflow/E4-pruefung/US-4.17-pruefung-abschliessen.md) |
 | US-4.18 | Manager öffnet eine abgeschlossene Prüfung wieder | E4 Prüfung durchführen, Teil 2 | Done | [US-4.18](../workflow/E4-pruefung/US-4.18-pruefung-wieder-oeffnen.md) |
-| US-4.19 | Prüfung löschen (Prüfer eigene offene, Manager jede) mit Rückfrage und Zahl | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.19](../workflow/E4-pruefung/US-4.19-pruefung-loeschen.md) |
+| US-4.19 | Prüfung löschen (Prüfer eigene offene, Manager jede) mit Rückfrage und Zahl | E4 Prüfung durchführen, Teil 2 | Done | [US-4.19](../workflow/E4-pruefung/US-4.19-pruefung-loeschen.md) |
 | US-4.20 | Lokaler Entwurf im Browser (IndexedDB), wiederholbares Senden, Sitzungsablauf ohne Datenverlust | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.20](../workflow/E4-pruefung/US-4.20-lokaler-entwurf-wiederholbares-senden.md) |
 | US-4.21 | Gesamtlauf, Demo-Anleitung und Abnahme E4 Teil 2 | E4 Prüfung durchführen, Teil 2 | Ready | [US-4.21](../workflow/E4-pruefung/US-4.21-rauchtest-demo-pruefung.md) |
 

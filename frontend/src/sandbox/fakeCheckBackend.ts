@@ -9,6 +9,7 @@ export class FakeCheckBackend {
   private failure?: number;
   private checkFailure?: { status: number; code: string };
   private entryFailure?: { status: number; code: string };
+  private deleteFailure?: { status: number; code: string };
   private completeBeforeNextEntry = false;
   private checks: CheckRecord[] = [];
   private structures = new Map<string, CheckStructure>();
@@ -19,6 +20,7 @@ export class FakeCheckBackend {
   readonly reasonCalls: Array<{ client: string; check: string; unit: string; item: string; reason: string | null }> = [];
   readonly completionCalls: Array<{ client: string; check: string }> = [];
   readonly reopenCalls: Array<{ client: string; check: string }> = [];
+  readonly deleteCalls: Array<{ client: string; check: string }> = [];
 
   replace(profiles: CheckableProfile[]): void { this.profiles = profiles.map((profile) => ({ ...profile })); }
   failWith(status: number): void { this.failure = status; }
@@ -26,6 +28,7 @@ export class FakeCheckBackend {
   replaceStructure(check: string, structure: CheckStructure): void { this.structures.set(check, structuredClone(structure)); }
   failCheckWith(status: number, code: string): void { this.checkFailure = { status, code }; }
   failEntryWith(status: number, code: string): void { this.entryFailure = { status, code }; }
+  failDeleteWith(status: number, code: string): void { this.deleteFailure = { status, code }; }
   completeBeforeNextEntryWrite(): void { this.completeBeforeNextEntry = true; }
 
   async listCheckable(_client: string): Promise<{ profiles: CheckableProfile[] }> {
@@ -73,6 +76,15 @@ export class FakeCheckBackend {
     this.structures.set(check, reopened);
     this.checks = this.checks.map((record) => record.check === check ? { ...record, state: 'OPEN', completedAt: undefined } : record);
     return structuredClone(reopened);
+  }
+
+  async delete(client: string, check: string): Promise<void> {
+    this.deleteCalls.push({ client, check });
+    if (this.delayMs > 0) await new Promise((resolve) => window.setTimeout(resolve, this.delayMs));
+    if (this.deleteFailure) throw new ApiError(this.deleteFailure.status, this.deleteFailure.code);
+    if (!this.structures.has(check)) throw new ApiError(404, 'CHECK_NOT_FOUND');
+    this.structures.delete(check);
+    this.checks = this.checks.filter((record) => record.check !== check);
   }
 
   async createCheck(client: string, id: string, profile: string): Promise<CheckRecord> {

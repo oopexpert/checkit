@@ -116,6 +116,7 @@ const qualityElementDeleteRequests = []
 const checkCreateRequests = []
 const checkCompletionRequests = []
 const checkReopenRequests = []
+const checkDeleteRequests = []
 const checkEntryWriteRequests = []
 let userName
 let loggedIn = false
@@ -294,6 +295,10 @@ async function connectToPage() {
         && /\/checks\/[0-9a-f-]+\/completion$/i.test(new URL(data.params.request.url).pathname)) {
         checkReopenRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
       }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+        && /^\/api\/clients\/[^/]+\/checks\/[0-9a-f-]+$/i.test(new URL(data.params.request.url).pathname)) {
+        checkDeleteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
+      }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
         && /\/checks\/[0-9a-f-]+\/units\/[^/]+\/items\/[^/]+\/(quantity|ratings(?:\/[^/]+)?|reason)$/.test(new URL(data.params.request.url).pathname)) {
         checkEntryWriteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
@@ -320,6 +325,8 @@ async function connectToPage() {
         if (checkCompletion && response) checkCompletion.status = response.status
         const checkReopen = checkReopenRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (checkReopen && response) checkReopen.status = response.status
+        const checkDelete = checkDeleteRequests.findLast((request) => request.requestId === data.params?.requestId)
+        if (checkDelete && response) checkDelete.status = response.status
         const checkEntryWrite = checkEntryWriteRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (checkEntryWrite && response) checkEntryWrite.status = response.status
         if (response && (response.status >= 400 || response.url.includes('/api/'))) {
@@ -569,7 +576,7 @@ async function pressKey(key, code, windowsVirtualKeyCode) {
 async function step(name, action) {
   if (onlyPrefix && !name.startsWith(onlyPrefix)) return
   // Abschnitte gegen die feste Datenbasis (ab US-4.17) laufen nur als Teillauf mit --only; der Volllauf hat diese Daten nicht.
-  if (!onlyPrefix && (name.startsWith('US-4.17 ') || name.startsWith('US-4.18 '))) return
+  if (!onlyPrefix && (name.startsWith('US-4.17 ') || name.startsWith('US-4.18 ') || name.startsWith('US-4.19 '))) return
   const start = Date.now()
   try {
     const detail = await action()
@@ -5409,6 +5416,124 @@ try {
     const requests = checkReopenRequests.slice(before).filter((request) => request.path === reopenPath('bereitsOffen'))
     await require(requests.length === 1 && requests[0]?.status === 409, `Erwartet genau ein Konflikt-DELETE mit 409: ${JSON.stringify(requests)}`)
     return 'Hintergrund-DELETE 200; Klick ergibt genau ein DELETE 409, Meldung „Diese Prüfung ist bereits offen.“, neu geladen/bearbeitbar, Fokus auf h1'
+  })
+
+  // US-4.19 verwendet ausschliesslich die feste Datenbasis basis (Mandant Abschluss, Konten anna/ben).
+  // Voraussetzung: Datenbasis basis frisch eingespielt; Aufruf: --only "US-4.19" --login ben.
+  // Pruefungen: abgeschlossen (nur lesen), loeschenPruefer (Abbruch/Escape, dann loeschen),
+  // loeschenManager (anna loescht), schonGeloescht (anna loescht im zweiten Fenster).
+  // Folgezustand: loeschenPruefer, loeschenManager und schonGeloescht geloescht; alle anderen unveraendert.
+  // Ohne --only werden die Schritte in step() uebersprungen; der Volllauf hat diese Datenbasis nicht.
+  if (!onlyPrefix) console.log('HINWEIS US-4.19 uebersprungen: benoetigt Datenbasis basis und --only "US-4.19".')
+  const checkDeletePath = (key) => `/api/clients/Abschluss/checks/${CHECK_IDS[key]}`
+  const deleteAction = `[...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Prüfung löschen')`
+  const openDeleteDialog = async (key, label) => {
+    await navigateDirect(`${baseUrl}${checkUrl(key, '')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl(key, ''))}&&!!${deleteAction}`, `${label}: konkrete Prüfungsansicht und Löschaktion`)
+    await click(deleteAction, `${label}: Prüfung löschen öffnen`)
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open]')?.innerText.includes('12 erfassten Bewertungen')`, `${label}: Dialog mit 12 Bewertungen`)
+  }
+
+  await step('US-4.19 Prüfer ohne Aktion und API-Rechtsschutz', async () => {
+    await inspectLogin('ben', 'US-4.19 Prüfer ben')
+    await navigateDirect(`${baseUrl}${checkUrl('abgeschlossen', '')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(checkUrl('abgeschlossen', ''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Konkrete abgeschlossene Prüfungsansicht')
+    await require(await evaluate(`![...document.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Prüfung löschen')`), 'Prüfer sieht unerwartet die Aktion „Prüfung löschen“')
+    const benApi = new ApiClient('http://127.0.0.1:38090', 'ben')
+    await benApi.login(accounts.ben.username, accounts.ben.password)
+    const rejected = await benApi.request('DELETE', checkDeletePath('abgeschlossen'), undefined, [403])
+    await require(rejected?.code === 'FORBIDDEN', `Prüfer-API muss FORBIDDEN liefern, erhalten: ${JSON.stringify(rejected)}`)
+    const unchanged = await benApi.get(checkDeletePath('abgeschlossen'))
+    await require(unchanged.state === 'COMPLETED', `Prüfung wurde nach verbotener Aktion verändert: ${unchanged.state}`)
+    const missing = await benApi.request('DELETE', `${checkDeletePath('abgeschlossen').replace(CHECK_IDS.abgeschlossen, 'a4c10000-0000-4000-8000-000000000099')}`, undefined, [404])
+    await require(missing?.code === 'CHECK_NOT_FOUND', `Unbekannte Prüfung muss CHECK_NOT_FOUND liefern: ${JSON.stringify(missing)}`)
+    return 'Kein Löschbutton; DELETE mit CSRF 403 FORBIDDEN, bleibt COMPLETED; unbekannte UUID 404 CHECK_NOT_FOUND'
+  })
+
+  await step('US-4.19 Dialog abbrechen und Escape', async () => {
+    await inspectLogin('ben', 'US-4.19 Prüfer ben für Abbruch')
+    await openDeleteDialog('loeschenPruefer', 'Prüfer')
+    const dialog = `document.querySelector('dialog[open]')`
+    await require(await evaluate(`${dialog}.innerText.includes('Die Prüfung')&&${dialog}.innerText.includes('Standard')&&${dialog}.innerText.includes('12 erfassten Bewertungen')&&!${dialog}.innerText.includes(${JSON.stringify(CHECK_IDS.loeschenPruefer)})`), 'Dialog nennt Profil, Datum/Bewertungszahl nicht oder zeigt technische ID')
+    const cancel = `${dialog} && [...${dialog}.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Abbrechen')`
+    await waitExpression(`document.activeElement===(${cancel})`, 'Anfangsfokus auf Abbrechen')
+    await pressEscape()
+    await waitExpression(`!document.querySelector('dialog[open]')&&document.activeElement===${deleteAction}`, 'Escape schliesst Dialog und stellt Fokus auf Auslöser wieder her')
+    await openDeleteDialog('loeschenPruefer', 'Prüfer erneut')
+    await clickText('dialog[open] button', 'Abbrechen')
+    await waitExpression(`!document.querySelector('dialog[open]')&&document.activeElement===${deleteAction}`, 'Abbrechen schliesst Dialog und stellt Fokus wieder her')
+    const api = new ApiClient('http://127.0.0.1:38090', 'ben')
+    await api.login(accounts.ben.username, accounts.ben.password)
+    const stillThere = await api.get(checkDeletePath('loeschenPruefer'))
+    await require(stillThere.state === 'OPEN' && stillThere.summary.recorded === 12, `Abbruch änderte Prüfung: ${JSON.stringify({ state: stillThere.state, recorded: stillThere.summary.recorded })}`)
+    return 'Escape und Abbrechen ohne Wirkung, Rückfokus auf Auslöser; GET bestätigt offene Prüfung mit 12 Bewertungen'
+  })
+
+  await step('US-4.19 Dialog bei 320 px', async () => {
+    await openDeleteDialog('loeschenPruefer', '320 px')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&document.documentElement.scrollWidth<=document.documentElement.clientWidth&&document.querySelectorAll('dialog[open] button').length>=2`, 'Dialog und Aktionen bei 320 px ohne Seitenscroll')
+      await require(await evaluate(`[...document.querySelectorAll('dialog[open] button')].filter(button=>button.getBoundingClientRect().width>0&&button.getBoundingClientRect().height>0&&button.getBoundingClientRect().left>=0&&button.getBoundingClientRect().right<=document.documentElement.clientWidth).length>=2`), 'Dialogbuttons sind bei 320 px nicht beide sichtbar')
+    } finally {
+      await pressEscape()
+      await waitExpression(`!document.querySelector('dialog[open]')`, 'Dialog per Escape schliessen')
+      await restoreWindowViewport()
+    }
+    return 'Dialogbuttons sichtbar; kein horizontaler Seitenscroll; Escape schliesst Dialog'
+  })
+
+  await step('US-4.19 Prüfer löscht eigene offene Prüfung mit Doppelklick', async () => {
+    await openDeleteDialog('loeschenPruefer', 'Prüfer')
+    const dialog = `document.querySelector('dialog[open]')`
+    const confirm = `${dialog} && [...${dialog}.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Prüfung löschen')`
+    const before = checkDeleteRequests.length
+    await doubleClick(confirm, 'Prüfung löschen doppelklicken')
+    await waitExpression(`location.pathname===${JSON.stringify(checkBase)}&&!!document.querySelector('.checks-list')`, 'Prüfungsliste nach Löschen')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Löschen auf Listenüberschrift')
+    await waitExpression(`!!document.querySelector('[role=status]')&&/^Prüfung vom \\d{2}\\.\\d{2}\\.\\d{4} gelöscht$/.test(document.querySelector('[role=status]').textContent.trim())`, 'Hinweiszeile mit Löschdatum')
+    await until(() => checkDeleteRequests.length >= before + 1, 'Löschanfrage im Netzwerkmitschnitt')
+    await pause(500)
+    const requests = checkDeleteRequests.slice(before).filter((request) => request.path === checkDeletePath('loeschenPruefer'))
+    await require(requests.length === 1 && requests[0]?.status === 204, `Doppelklick muss genau ein DELETE mit 204 senden: ${JSON.stringify(requests)}`)
+    await require(await evaluate(`![...document.querySelectorAll('.checks-list a')].some(link=>link.getAttribute('href')?.endsWith(${JSON.stringify(CHECK_IDS.loeschenPruefer)}))`), 'Gelöschte Prüfung steht noch in der Liste')
+    const api = new ApiClient('http://127.0.0.1:38090', 'ben')
+    await api.login(accounts.ben.username, accounts.ben.password)
+    const missing = await api.request('GET', checkDeletePath('loeschenPruefer'), undefined, [404])
+    await require(missing?.code === 'CHECK_NOT_FOUND', `GET nach Löschen muss CHECK_NOT_FOUND liefern: ${JSON.stringify(missing)}`)
+    return 'Genau ein DELETE 204; Liste, Hinweis mit Datum und h1-Fokus; GET 404 CHECK_NOT_FOUND'
+  })
+
+  await step('US-4.19 Manager löscht abgeschlossene Prüfung', async () => {
+    await inspectLogin('anna', 'US-4.19 Managerin anna')
+    await openDeleteDialog('loeschenManager', 'Managerin')
+    const dialog = `document.querySelector('dialog[open]')`
+    await require(await evaluate(`${dialog}.innerText.includes('12 erfassten Bewertungen')`), 'Managerdialog nennt nicht 12 Bewertungen')
+    await clickText('dialog[open] button', 'Prüfung löschen')
+    await waitExpression(`location.pathname===${JSON.stringify(checkBase)}&&!!document.querySelector('.checks-list')`, 'Prüfungsliste nach Managerlöschung')
+    await waitExpression(`!!document.querySelector('[role=status]')&&/^Prüfung vom \\d{2}\\.\\d{2}\\.\\d{4} gelöscht$/.test(document.querySelector('[role=status]').textContent.trim())`, 'Manager-Löschhinweis mit Datum')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Managerlöschung auf Listenüberschrift')
+    const api = new ApiClient('http://127.0.0.1:38090', 'anna')
+    await api.login(accounts.anna.username, accounts.anna.password)
+    const missing = await api.request('GET', checkDeletePath('loeschenManager'), undefined, [404])
+    await require(missing?.code === 'CHECK_NOT_FOUND', `Managerlöschung muss GET 404 CHECK_NOT_FOUND ergeben: ${JSON.stringify(missing)}`)
+    return 'Manager bestätigt Löschung der abgeschlossenen Prüfung; Liste mit Hinweis und h1-Fokus, GET 404'
+  })
+
+  await step('US-4.19 zweites Fenster: Prüfung bereits gelöscht', async () => {
+    await inspectLogin('ben', 'US-4.19 Prüfer ben im ersten Fenster')
+    await openDeleteDialog('schonGeloescht', 'Zweites Fenster')
+    const anna = new ApiClient('http://127.0.0.1:38090', 'anna')
+    await anna.login(accounts.anna.username, accounts.anna.password)
+    await anna.delete(checkDeletePath('schonGeloescht'), [204])
+    const before = checkDeleteRequests.length
+    const confirm = ` [...document.querySelectorAll('dialog[open] button')].find((button)=>button.textContent.trim()==='Prüfung löschen')`
+    await click(confirm, 'Bestätigen nach Löschung im zweiten Fenster')
+    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open]').innerText.includes('Diese Prüfung existiert nicht mehr.')&&!!document.querySelector('dialog[open] a')`, '404-Meldung und Listenlink im offenen Dialog')
+    await waitExpression(`document.activeElement=== [...document.querySelectorAll('dialog[open] button')].find((button)=>button.textContent.trim()==='Prüfung löschen')`, 'Fokus auf tatsächlich fokussierter Bestätigung')
+    await require(checkDeleteRequests.length === before + 1 && checkDeleteRequests.at(-1)?.path === checkDeletePath('schonGeloescht') && checkDeleteRequests.at(-1)?.status === 404,
+      `Erwartet ein DELETE 404 nach Hintergrundlöschung: ${JSON.stringify(checkDeleteRequests.slice(before))}`)
+    return 'Anna löscht per API (204); Ben erhält DELETE 404, Dialog bleibt mit Listenlink offen und Fokus auf Bestätigung'
   })
 
   // US-4.12 bis US-4.16 stehen nach US-4.11 und vor „Aufräumen und Mandant löschen“.

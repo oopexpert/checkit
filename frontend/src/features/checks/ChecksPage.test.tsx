@@ -10,7 +10,7 @@ import { runAxe } from '../../test/axe';
 import { ChecksPage } from './ChecksPage';
 
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
-vi.mock('../../api/checks', () => ({ fetchChecks: vi.fn(), fetchCheckStructure: vi.fn(), reopenCheck: vi.fn() }));
+vi.mock('../../api/checks', () => ({ deleteCheck: vi.fn(), fetchChecks: vi.fn(), fetchCheckStructure: vi.fn(), reopenCheck: vi.fn() }));
 
 function renderPage() {
   const router = createMemoryRouter([
@@ -65,7 +65,7 @@ describe('ChecksPage', () => {
       { check: 'newer', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' },
     ] });
     vi.mocked(fetchCheckStructure).mockResolvedValue({ check: 'newer', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
-      summary: { total: 1, rated: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [{ unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] }, counts: { units: 1, items: 1, ratings: 1 },
+      summary: { total: 1, rated: 0, recorded: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [{ unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] }, counts: { units: 1, items: 1, ratings: 1 },
       units: [{ name: 'WC 1', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: '', defaultQuantity: 1, quantity: null, reason: null,
         ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] }] } satisfies CheckStructure);
     const inspector = renderPage();
@@ -132,5 +132,18 @@ describe('ChecksPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
     expect(router.state.location.search).toBe('');
     expect(await screen.findByText('2 Prüfungen')).toBeInTheDocument();
+  });
+
+  it('zeigt die Lösch-Hinweiszeile aus Router-State bei der Liste als Status', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Acme', role: 'INSPECTOR' });
+    vi.mocked(fetchChecks).mockResolvedValue({ checks: [] });
+    const router = createMemoryRouter([{ path: '/my-clients/:client/checks', element: <ChecksPage /> }], {
+      initialEntries: [{ pathname: '/my-clients/Acme/checks', state: { deletedCheckDate: '10.12.2026' } }],
+    });
+    const view = renderWithI18n(<RouterProvider router={router} />);
+    expect(await screen.findByText('Prüfung vom 10.12.2026 gelöscht')).toHaveAttribute('role', 'status');
+    expect(router.state.location.state).toEqual({ deletedCheckDate: '10.12.2026' });
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount(); router.dispose();
   });
 });

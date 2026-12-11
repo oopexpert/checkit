@@ -39,6 +39,9 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
   const [resumeTargets, setResumeTargets] = useState<Record<string, { unit: string; item: string } | null>>({});
   const [failed, setFailed] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
+  const deletedCheckDate = typeof location.state === 'object' && location.state !== null && 'deletedCheckDate' in location.state
+    ? String(location.state.deletedCheckDate) : undefined;
+  const [deletionMarker] = useState(deletedCheckDate);
   const load = useRef(deps.load ?? fetchChecks);
   load.current = deps.load ?? fetchChecks;
   const loadStructure = useRef(deps.loadStructure ?? fetchCheckStructure);
@@ -84,6 +87,7 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
     <p className="category-context">{clientName}</p>
     <PageHeading focusOnMount focusKey={clientName}>{t('checks.heading')}</PageHeading>
     <div className="clients-actions"><Link className="button users-create-link" to={`${clientPath}/checks/new`}>{t('checks.newAction')}</Link></div>
+    {deletionMarker && <p role="status" aria-live="polite">{t('checks.deleted', { date: deletionMarker })}</p>}
     <section className="categories-results">
       {checks === undefined && !failed && <p className="status-loading" role="status" aria-live="polite">{t('checks.loading')}</p>}
       {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('checks.retry')}</button></div>}

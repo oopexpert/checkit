@@ -63,6 +63,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [detail, setDetail] = useState<CheckStructure>();
   const [failedLoad, setFailedLoad] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [checkNotFound, setCheckNotFound] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
   const [quantityText, setQuantityText] = useState('');
   const [ratingTexts, setRatingTexts] = useState<Record<string, string>>({});
@@ -89,7 +90,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   useEffect(() => {
     if (membership !== 'member') return;
     let active = true;
-    setDetail(undefined); setFailedLoad(false); setNotFound(false);
+    setDetail(undefined); setFailedLoad(false); setNotFound(false); setCheckNotFound(false);
     void load.current(clientName, check).then((result) => {
       if (!active) return;
       if (result.state === 'COMPLETED') {
@@ -99,7 +100,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       setDetail(result);
     }).catch((error: unknown) => {
       if (!active) return;
-      if (error instanceof ApiError && error.status === 404 && ['CHECK_NOT_FOUND', 'CHECK_ITEM_NOT_FOUND'].includes(error.code)) setNotFound(true);
+      if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') { setNotFound(true); setCheckNotFound(true); }
+      else if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_ITEM_NOT_FOUND') setNotFound(true);
       else if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setFailedLoad(true);
       else setFailedLoad(true);
     });
@@ -149,6 +151,11 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         setErrors({});
         setReasonError('');
         setActionError('');
+      } else if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') {
+        setNotFound(true); setCheckNotFound(true);
+        setSaveState('failed');
+        setRetrySave(undefined);
+        window.requestAnimationFrame(() => actionRef.current?.focus());
       } else if (error instanceof ApiError && error.status === 422) {
         const code = error.fieldErrors[0]?.code ?? error.code;
         const field = errorField === 'reason' ? 'reason' : code === 'QUANTITY_BELOW_VALUES' || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
@@ -299,7 +306,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   if (membership === 'not-found') return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
   if (membership !== 'member') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
-  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t('checks.capture.itemNotFound')}</p><Link to={overviewPath}>{t('checks.capture.overview')}</Link></section>;
+  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t(checkNotFound ? 'checks.capture.checkNotFound' : 'checks.capture.itemNotFound')}</p><Link to={checkNotFound ? basePath : overviewPath}>{t(checkNotFound ? 'checks.delete.backToList' : 'checks.capture.overview')}</Link></section>;
 
   return <section className="page check-capture">
     <Link to={overviewPath}>{t('checks.capture.overview')}</Link>
@@ -401,6 +408,7 @@ function applyItemUpdate(structure: CheckStructure, unitName: string, updatedIte
       ...structure.summary,
       total: ratings.length,
       rated: ratings.filter((rating) => rating.state === 'RATED' || rating.state === 'REASONED' || rating.state === 'QUANTITY_ZERO').length,
+      recorded: ratings.filter((rating) => rating.value !== null).length,
       missing: ratings.filter((rating) => rating.state === 'MISSING').length,
       reasonedItems: items.filter((item) => item.ratings.some((rating) => rating.state === 'REASONED')).length,
       zeroQuantityItems: items.filter((item) => item.quantity === 0).length,

@@ -43,6 +43,11 @@ public class CheckController {
         respond(context, view);
     }
 
+    public void delete(Context context) {
+        lifecycle.delete(context.pathParam("client"), context.pathParam("check"));
+        context.status(204);
+    }
+
     private void respond(Context context, CheckEntryService.View view) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("check", view.check().id().toString());
@@ -65,7 +70,7 @@ public class CheckController {
                     }).toList());
                     return itemView;
                 }).toList())).toList());
-        response.put("summary", Map.of("total", view.summary().total(), "rated", view.summary().rated(), "missing", view.summary().missing(),
+        response.put("summary", Map.of("total", view.summary().total(), "rated", view.summary().rated(), "recorded", view.summary().recorded(), "missing", view.summary().missing(),
                 "reasonedItems", view.summary().reasonedItems(), "zeroQuantityItems", view.summary().zeroQuantityItems(),
                 "missingRatings", view.summary().missingRatings().stream().map(missing -> Map.of("unit", missing.unit(),
                         "checkElementType", missing.checkElementType(), "qualityElementType", missing.qualityElementType())).toList()));

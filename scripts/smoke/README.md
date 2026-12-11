@@ -307,7 +307,7 @@ node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:38091 --only "US-3.5" -
 
 ## Rauchtest gegen die Datenbasis
 
-US-4.17 und US-4.18 verwenden die feste Datenbasis `scripts/smoke/dataset.mjs` (Mandant **Abschluss**, Konten aus `seed-accounts.json`, Prüfungen mit festen IDs; die Anzahl wird aus dem Datensatz gelesen). Für den Entwicklungsloop Datenbasis `basis` frisch einspielen und Backend starten; im bereits laufenden Dev-Setup:
+US-4.17 bis US-4.19 verwenden die feste Datenbasis `scripts/smoke/dataset.mjs` (Mandant **Abschluss**, Konten aus `seed-accounts.json`, Prüfungen mit festen IDs; die Anzahl wird aus dem Datensatz gelesen). Für den Entwicklungsloop Datenbasis `basis` frisch einspielen und Backend starten; im bereits laufenden Dev-Setup:
 
 ```powershell
 powershell -NoProfile -File scripts\dev\db-up.ps1 -Fresh -Name basis
@@ -319,6 +319,8 @@ node scripts\smoke\smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.17" -
 Der Abschnitt läuft nur mit `--only "US-4.17"`; ohne `--only` gibt er einen Hinweis aus und überspringt die Schritte, da der Volllauf diese Datenbasis nicht hat. Die Prüfung `luecken` wird im Lauf abgeschlossen, ebenso `leer`, `doppelklick` und `parallel`; `komplett` und `abgeschlossen` bleiben unverändert. **Jeder zweite Lauf braucht die Basis erneut**, da ein abgeschlossener Check nicht wiederverwendbar ist: `db-up.ps1 -Fresh -Name basis`, danach `backend-up.ps1`. Folgezustand nach erfolgreichem Lauf: diese vier Prüfungen sind abgeschlossen. Nicht im Browser oder per API neue Testdaten anlegen.
 
 US-4.18 ergänzt im selben Mandanten die abgeschlossenen Prüfungen `wiederoeffnen` und `bereitsOffen` (je drei fehlende Bewertungen). Nach dem Abschnitt sind beide offen: `wiederoeffnen` wird vom Manager geöffnet und von ben als Prüfer bearbeitet; `bereitsOffen` wird per Hintergrund-API geöffnet und der zweite Klick prüft den Konflikt. Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.18" --login anna`. Der Abschnitt prüft zusätzlich den Prüfer-Rechtsschutz, Doppelklick mit genau einem DELETE, die mobile Manageransicht und den Konflikt-/Fokuspfad. Der 404-Pfad bleibt im US-4.17-Abschnitt abgedeckt. Jeder weitere US-4.18-Lauf benötigt vorab eine frisch eingespielte Datenbasis (`db-up.ps1 -Fresh -Name basis`, danach `backend-up.ps1`); Vite läuft unverändert auf Port 5173. Keine Daten werden durch den Browserabschnitt angelegt.
+
+US-4.19 ergänzt `loeschenPruefer` und `schonGeloescht` als offene Prüfungen mit 12 gespeicherten Bewertungen sowie `loeschenManager` als abgeschlossene Prüfung mit 12 Bewertungen. Der Abschnitt prüft Rechte, gezielte Dialoginhalte, Abbrechen/Escape, 320 px, genau eine DELETE-Anfrage, Hinweiszeile und den 404-Fall im zweiten Fenster. Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.19" --login ben`. Folgezustand: alle drei Prüfungen gelöscht, übrige Daten unverändert. Jeder weitere Lauf braucht eine frisch eingespielte Datenbasis (`db-up.ps1 -Fresh -Name basis`, danach Backendstart); der Volllauf überspringt diesen Datenbasisabschnitt.
 
 Ausführung des Abschnitts und Datenbasis-Prüfung erfolgen gegen `http://127.0.0.1:5173` und das lokale Backend auf Port 38090. Der vollständige Volllauf wird später separat auf die Datenbasis umgestellt; dieser Abschnitt ist dafür kein Ersatz.
 

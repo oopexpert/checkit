@@ -20,6 +20,7 @@ export interface MissingRating {
 export interface CheckSummary {
   total: number;
   rated: number;
+  recorded: number;
   missing: number;
   reasonedItems: number;
   zeroQuantityItems: number;
@@ -71,6 +72,10 @@ export function completeCheck(client: string, check: string): Promise<CheckStruc
 
 export function reopenCheck(client: string, check: string): Promise<CheckStructure> {
   return deleteJson(clientPath(client, 'checks', check, 'completion'));
+}
+
+export function deleteCheck(clientName: string, checkId: string): Promise<void> {
+  return deleteJson<void>(clientPath(clientName, 'checks', checkId));
 }
 
 export interface CheckItemUpdate {

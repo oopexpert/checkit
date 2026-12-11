@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { fetchCheckStructure, reopenCheck, type CheckStructure } from '../../api/checks';
+import { deleteCheck, fetchCheckStructure, reopenCheck, type CheckStructure } from '../../api/checks';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
-import { formatDateTime } from '../../lib/formatDate';
+import { formatDate, formatDateTime } from '../../lib/formatDate';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
 import { countDoneRatings, findFirstMissingItem } from './checkProgress';
@@ -21,17 +22,19 @@ export interface CheckOverviewDeps {
   role?: 'MANAGER' | 'INSPECTOR';
   load?(client: string, check: string): Promise<CheckStructure>;
   reopen?(client: string, check: string): Promise<CheckStructure>;
+  remove?(client: string, check: string): Promise<void>;
 }
 
 export function CheckOverviewPlaceholder() {
   const { routeClient, canonicalClient, membership, role } = useMemberClient();
   const { check = '' } = useParams();
-  return <CheckOverview deps={{ client: routeClient, canonicalClient, check, membership, role, load: fetchCheckStructure, reopen: reopenCheck }} />;
+  return <CheckOverview deps={{ client: routeClient, canonicalClient, check, membership, role, load: fetchCheckStructure, reopen: reopenCheck, remove: deleteCheck }} />;
 }
 
 /** Read-only structure overview for one check. */
 export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const { client, canonicalClient, check, membership } = deps;
   const clientName = canonicalClient || client;
   const [detail, setDetail] = useState<CheckStructure>();
@@ -69,6 +72,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
 
   useDocumentTitle('checks.overview.documentTitle', { profile: detail?.profile ?? '', number: detail?.releaseNumber ?? '', client: clientName });
   const listPath = `/my-clients/${encodeURIComponent(clientName)}/checks`;
+  const deletionDate = detail ? formatDate(detail.createdAt, i18n.resolvedLanguage) : '';
   const capturePath = (unit: string, item: string) => `${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(item)}`;
   const searchTerms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const visibleUnits = useMemo(() => detail?.units.filter((unit) => {
@@ -163,6 +167,17 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
         {detail.state === 'OPEN' && (firstMissing
           ? <Link className="button check-overview__continue" to={capturePath(firstMissing.unit.name, firstMissing.item.checkElementType)}>{t('checks.overview.continue', { unit: firstMissing.unit.name })}</Link>
           : <p className="check-overview__all-done" role="status">{t('checks.overview.allDone')}</p>)}
+        {(deps.role === 'MANAGER' || (deps.role === 'INSPECTOR' && detail.state === 'OPEN')) && <DeleteEntityAction
+          name={detail.profile}
+          labels={{ action: 'checks.delete.action', accessible: 'checks.delete.accessible', title: 'checks.delete.title', cancel: 'checks.delete.cancel',
+            confirm: 'checks.delete.confirm', pending: 'checks.delete.pending', notFound: 'checks.delete.notFound' }}
+          description={t(detail.summary.recorded === 0 ? 'checks.delete.descriptionEmpty' : 'checks.delete.descriptionWithCount', {
+            profile: detail.profile, date: deletionDate, count: detail.summary.recorded,
+          })}
+          remove={() => (deps.remove ?? deleteCheck)(clientName, check)}
+          onDeleted={() => navigate(listPath, { state: { deletedCheckDate: deletionDate } })}
+          onGone={() => navigate(listPath)}
+          notFoundLink={{ to: listPath, label: 'checks.delete.backToList' }} compact />}
         {detail.units.length === 0
           ? <p className="check-overview__empty">{t('checks.overview.empty')}</p>
           : visibleUnits.length === 0

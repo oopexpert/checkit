@@ -12,7 +12,7 @@ import { PageHeading } from '../../components/PageHeading';
 const sample: CheckStructure = {
   check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
   units: [], counts: { units: 1, items: 1, ratings: 4 },
-  summary: { total: 4, rated: 0, missing: 4, reasonedItems: 2, zeroQuantityItems: 1, missingRatings: [
+  summary: { total: 4, rated: 0, recorded: 0, missing: 4, reasonedItems: 2, zeroQuantityItems: 1, missingRatings: [
     { unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' },
     { unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'geleert' },
     { unit: 'WC 1', checkElementType: 'Boden', qualityElementType: 'sauber' },

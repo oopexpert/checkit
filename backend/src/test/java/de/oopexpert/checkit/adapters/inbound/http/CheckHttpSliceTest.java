@@ -154,6 +154,7 @@ class CheckHttpSliceTest {
         assertEquals(200, response.statusCode(), response.body());
         JsonNode body = json(response.body());
         assertEquals(Set.of("check", "profile", "releaseNumber", "createdAt", "state", "units", "summary", "counts"), fields(body));
+        assertEquals(0, body.path("summary").path("recorded").asInt());
         assertEquals(3, body.path("summary").path("missingRatings").size());
         assertEquals(Set.of("unit", "checkElementType", "qualityElementType"), fields(body.path("summary").path("missingRatings").get(0)));
         assertEquals("WC 2", body.path("summary").path("missingRatings").get(0).path("unit").asText());
@@ -237,6 +238,46 @@ class CheckHttpSliceTest {
     @Test
     void structureRouteRejectsNonUuidWithCheckNotFound() {
         assertProblem(login("inspector").get(BASE + "/not-a-uuid"), 404, "CHECK_NOT_FOUND");
+    }
+
+    @Test
+    void deleteRequiresMembershipOwnershipAndStateAndReturnsNoContent() {
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        UUID annaId = UUID.randomUUID();
+        UUID benId = UUID.randomUUID();
+        UUID openId = UUID.randomUUID();
+        assertEquals(201, login("anna").put(BASE + "/" + annaId, request("Müller & Küche")).statusCode());
+        assertEquals(201, login("ben").put(BASE + "/" + benId, request("Müller & Küche")).statusCode());
+        assertEquals(201, login("anna").put(BASE + "/" + openId, request("Müller & Küche")).statusCode());
+        String annaPath = BASE + "/" + annaId;
+        String benPath = BASE + "/" + benId;
+        String openPath = BASE + "/" + openId;
+        assertProblem(login("security_admin").delete(annaPath), 403, "FORBIDDEN");
+        assertProblem(login("anna").delete(benPath), 404, "CHECK_NOT_FOUND");
+        app.releaseRequiredRatingSource().setSnapshot(1, openId, new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit("WC", "Sanitär")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Boden", "Stück")),
+                List.of(new RequiredRatingSource.QualityElement("Sanitär", "Boden", "sauber")),
+                List.of(new RequiredRatingSource.CheckElement("WC", "Boden", java.math.BigDecimal.TEN))));
+        SliceHttpClient owner = login("anna");
+        assertEquals(200, owner.put(BASE + "/" + openId + "/units/WC/items/Boden/quantity", "{\"quantity\":2}").statusCode());
+        assertEquals(200, owner.put(BASE + "/" + openId + "/units/WC/items/Boden/ratings/sauber", "{\"value\":1}").statusCode());
+        JsonNode summary = json(owner.get(openPath).body()).path("summary");
+        assertEquals(1, summary.path("recorded").asInt());
+        assertEquals(1, summary.path("rated").asInt());
+        assertEquals(204, owner.delete(openPath).statusCode());
+        assertProblem(owner.get(openPath), 404, "CHECK_NOT_FOUND");
+
+        assertEquals(200, login("anna").post(annaPath + "/completion", null).statusCode());
+        assertProblem(login("anna").delete(annaPath), 403, "FORBIDDEN");
+
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        assertEquals(204, login("manager").delete(annaPath).statusCode());
+        assertEquals(404, login("manager").get(annaPath).statusCode());
+        assertProblem(login("manager").delete(annaPath), 404, "CHECK_NOT_FOUND");
+
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.INSPECTOR));
+        assertProblem(login("anna").delete(benPath), 404, "CLIENT_NOT_FOUND");
     }
 
     private static String request(String profile) { return JSON.createObjectNode().put("profile", profile).toString(); }

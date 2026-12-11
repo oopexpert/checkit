@@ -46,6 +46,9 @@ export const CHECK_IDS = {
   doppelklick: 'a4c10000-0000-4000-8000-000000000006',
   wiederoeffnen: 'a4c10000-0000-4000-8000-000000000007',
   bereitsOffen: 'a4c10000-0000-4000-8000-000000000008',
+  loeschenPruefer: 'a4c10000-0000-4000-8000-000000000009',
+  loeschenManager: 'a4c10000-0000-4000-8000-00000000000a',
+  schonGeloescht: 'a4c10000-0000-4000-8000-00000000000b',
 }
 
 const WC2 = 'WC 2'
@@ -86,6 +89,9 @@ export const abschlussChecks = [
   { key: 'doppelklick', id: CHECK_IDS.doppelklick, purpose: 'offen, fuer Doppelklick und Fehlerpfad', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0 } },
   { key: 'wiederoeffnen', id: CHECK_IDS.wiederoeffnen, purpose: 'abgeschlossen, fuer Wiedereroeffnen mit Doppelklick-Schutz', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3 } },
   { key: 'bereitsOffen', id: CHECK_IDS.bereitsOffen, purpose: 'abgeschlossen, fuer Konflikt im zweiten Fenster', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3 } },
+  { key: 'loeschenPruefer', id: CHECK_IDS.loeschenPruefer, purpose: 'offen, fuer Prueferloeschung mit Abbruch', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0, recorded: 12 } },
+  { key: 'loeschenManager', id: CHECK_IDS.loeschenManager, purpose: 'abgeschlossen, fuer Managerloeschung', entries: allRated, complete: true, expect: { state: 'COMPLETED', missing: 0, recorded: 12 } },
+  { key: 'schonGeloescht', id: CHECK_IDS.schonGeloescht, purpose: 'offen, fuer Loeschung im zweiten Fenster', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0, recorded: 12 } },
 ]
 
 // ---------------------------------------------------------------------------------------------------------

@@ -6,6 +6,7 @@ import de.oopexpert.checkit.domain.Check;
 import de.oopexpert.checkit.domain.CheckCompletedException;
 import de.oopexpert.checkit.domain.CheckNotCompletedException;
 import de.oopexpert.checkit.domain.CheckIdInUseException;
+import de.oopexpert.checkit.domain.AccessDeniedException;
 import de.oopexpert.checkit.domain.CheckScope;
 import de.oopexpert.checkit.domain.CheckState;
 import de.oopexpert.checkit.domain.CheckPutResult;
@@ -80,6 +81,63 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
             return Transactions.run(dataSource, connection -> reopen(connection, scope, checkId));
         } catch (SQLException failure) {
             throw persistenceFailure(failure);
+        }
+    }
+
+    @Override
+    public void delete(CheckScope scope, UUID checkId, boolean mayDeleteCompleted) {
+        try {
+            Transactions.run(dataSource, connection -> {
+                delete(connection, scope, checkId, mayDeleteCompleted);
+                return null;
+            });
+        } catch (SQLException failure) {
+            throw persistenceFailure(failure);
+        }
+    }
+
+    private static void delete(Connection connection, CheckScope scope, UUID checkId, boolean mayDeleteCompleted)
+            throws SQLException {
+        long id;
+        String state;
+        String lock = "SELECT id,state FROM check_record WHERE client_id=? AND public_id=? "
+                + "AND (?::varchar IS NULL OR created_by=?) FOR UPDATE";
+        try (var statement = connection.prepareStatement(lock)) {
+            statement.setLong(1, scope.clientId());
+            statement.setObject(2, checkId);
+            statement.setString(3, scope.owner());
+            statement.setString(4, scope.owner());
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) throw new NotFoundException("CHECK_NOT_FOUND");
+                id = rows.getLong("id");
+                state = rows.getString("state");
+            }
+        }
+        if ("COMPLETED".equals(state) && !mayDeleteCompleted) throw new AccessDeniedException();
+        deleteCheckRatings(connection, id, scope.clientId());
+        deleteCheckItems(connection, id, scope.clientId());
+        deleteCheckRecord(connection, id, scope.clientId());
+    }
+
+    static int deleteCheckRatings(Connection connection, long checkId, long clientId) throws SQLException {
+        return deleteCheckChild(connection, "DELETE FROM check_rating r USING check_record cr "
+                + "WHERE r.check_id=? AND cr.id=r.check_id AND cr.client_id=?", checkId, clientId);
+    }
+
+    static int deleteCheckItems(Connection connection, long checkId, long clientId) throws SQLException {
+        return deleteCheckChild(connection, "DELETE FROM check_item i USING check_record cr "
+                + "WHERE i.check_id=? AND cr.id=i.check_id AND cr.client_id=?", checkId, clientId);
+    }
+
+    static int deleteCheckRecord(Connection connection, long checkId, long clientId) throws SQLException {
+        return deleteCheckChild(connection, "DELETE FROM check_record WHERE id=? AND client_id=?", checkId, clientId);
+    }
+
+    private static int deleteCheckChild(Connection connection, String sql, long checkId, long clientId) throws SQLException {
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, checkId);
+            statement.setLong(2, clientId);
+            return statement.executeUpdate();
         }
     }
 
