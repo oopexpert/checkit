@@ -11,7 +11,9 @@
   4. gibt die Prozess-ID aus und kehrt SOFORT zurueck (nicht blockierend).
 
   Fortschritt in kurzen Abfragen lesen, z. B.:  Get-Content <Out> -Encoding UTF8 | Select-Object -Last 3
-  Ein Lauf ist fertig, wenn die Zeile "Ergebnis:" erscheint (ca. 160 s). Danach das Projekt entfernen:
+  Ein Lauf ist fertig, wenn die Zeile "Ergebnis:" erscheint. Der Volllauf hat vier Phasen (Vortest, Altlauf ca. 7 Minuten,
+  Datenbasis Restore ca. 20 s oder API-Seed ca. 80 s, datenbasierte Abschnitte ca. 2 Minuten; je Phase eine Zeile "PHASE ...");
+  nach 14 Minuten ohne "Ergebnis:" abbrechen (scripts/smoke/README.md, Abschnitt "Volllauf in vier Phasen"). Danach Projekt entfernen:
   docker compose -p checkitsmoke down -v   (mit denselben CHECKIT_*-Variablen, siehe unten).
 
   Das Startpasswort wird aus .env gelesen und nie ausgegeben. Der Image-Name checkit-frontend:local ist
@@ -40,13 +42,15 @@ param(
   [switch]$Build,
   [string]$Dir = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
   [string]$Project = 'checkitsmoke',
-  [string]$Snapshot = ''
+  [string]$Snapshot = '',
+  [string]$Basis = 'basis'
 )
 $ErrorActionPreference = 'Continue'
 if ($Project -eq 'checkit') { throw 'Das Projekt "checkit" ist die eigene Instanz und wird hier nie angefasst.' }
 Set-Location -LiteralPath $Dir
 $env:CHECKIT_DB_PORT = '58441'; $env:CHECKIT_BACKEND_PORT = '38080'; $env:CHECKIT_FRONTEND_PORT = '38081'
 $env:CHECKIT_ALLOWED_ORIGINS = 'http://localhost:38081,http://127.0.0.1:38081'
+if (-not $Basis -or $Basis -notmatch '^[a-zA-Z0-9_-]+$') { throw 'Ungueltiger Basisname.' }
 docker compose -p $Project down -v 2>&1 | Out-Null
 if ($Build) { docker compose -p $Project up -d --build 2>&1 | Out-Null } else { docker compose -p $Project up -d 2>&1 | Out-Null }
 $deadline = (Get-Date).AddMinutes(8)
@@ -54,7 +58,7 @@ do { Start-Sleep 4; $s = docker compose -p $Project ps --format "{{.Name}} {{.He
 if ($ok -lt 3) { 'STACK NICHT BEREIT' | Out-File $Out -Encoding UTF8; exit 1 }
 if (Test-Path $Out) { Remove-Item $Out -Force }
 $env:SMOKE_ADMIN_START_PASSWORD = ((Get-Content (Join-Path $Dir '.env') | Where-Object { $_ -like 'SECURITY_ADMIN_PASSWORD=*' }) -replace '^[^=]*=', '')
-$smokeArgs = @('scripts/smoke/smoke.mjs', '--base-url', 'http://127.0.0.1:38081')
+$smokeArgs = @('scripts/smoke/smoke.mjs', '--base-url', 'http://127.0.0.1:38081', '--basis', $Basis)
 if ($Snapshot) { $smokeArgs += @('--snapshot-dir', (Join-Path $Dir 'scripts\smoke\snapshots'), '--snapshot-name', $Snapshot, '--compose-project', $Project) }
 $p = Start-Process node -ArgumentList $smokeArgs -NoNewWindow -PassThru -RedirectStandardOutput $Out -RedirectStandardError "$Out.err"
 Remove-Item Env:\SMOKE_ADMIN_START_PASSWORD

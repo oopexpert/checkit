@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { ApiClient } from './lib/api.mjs'
+import { datasetHash, validateSnapshot } from './lib/snapshot.mjs'
 import { accounts, CHECK_IDS } from './dataset.mjs'
 
 const args = process.argv.slice(2)
@@ -26,9 +27,33 @@ function argument(name) {
 const snapshotDir = argument('--snapshot-dir')
 const snapshotName = argument('--snapshot-name') ?? 'vor-aufraeumen'
 const composeProject = argument('--compose-project') ?? 'checkitsmoke'
+const basisName = argument('--basis') ?? 'basis'
+const basisRestored = args.includes('--basis-restored')
+const legacyOnly = args.includes('--legacy-only')
+const dataOnly = args.includes('--data-only')
+const adminChanged = args.includes('--admin-changed')
+if (!/^[a-zA-Z0-9_-]+$/.test(basisName)) {
+  console.error('FAIL Konfiguration: --basis erlaubt nur Buchstaben, Zahlen, Bindestrich und Unterstrich.')
+  process.exit(2)
+}
 const onlyPrefix = argument('--only')
 const loginAs = argument('--login')
-const seedMode = args.includes('--seed') || Boolean(snapshotDir) || Boolean(onlyPrefix)
+const seedMode = true
+let dataPhase = false
+let inLoginPretest = false
+const DATA_SECTIONS = [{ prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben' }, { prefix: 'US-4.20 ', login: 'ben' }]
+const DATA_PREFIXES = DATA_SECTIONS.map((section) => section.prefix)
+let activeDataSection
+let prepareDataSection = async () => {}
+const deferredDataSteps = []
+const PRETEST_STEPS = [
+  'Geschuetzte Seite ohne Anmeldung -> Login',
+  'Anmeldefehler: Eingabefelder bleiben bedienbar und Fokus bleibt im Formular',
+  'Administrator anmelden -> Passwortwechsel mit Titel, h1 und Fokus',
+  '/users waehrend Pflichtwechsel gesperrt',
+  'Zu kurzes Passwort -> Feldfehler und Fokus auf erstes ungueltiges Feld',
+  'Passwort aendern -> Startseite',
+]
 const positional = args.find((value, index) => !value.startsWith('--') && !(index > 0 && args[index - 1].startsWith('--') && !['--seed'].includes(args[index - 1])))
 const baseUrl = (argument('--base-url') ?? positional ?? process.env.BASE_URL ?? 'http://127.0.0.1:18081').replace(/\/$/, '')
 const seed = seedMode ? JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'seed-accounts.json'), 'utf8')) : undefined
@@ -574,15 +599,27 @@ async function pressKey(key, code, windowsVirtualKeyCode) {
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode })
 }
 async function step(name, action) {
+  const dataStep = DATA_PREFIXES.some((prefix) => name.startsWith(prefix))
   if (onlyPrefix && !name.startsWith(onlyPrefix)) return
-  // Abschnitte gegen die feste Datenbasis (ab US-4.17) laufen nur als Teillauf mit --only; der Volllauf hat diese Daten nicht.
-  if (!onlyPrefix && (name.startsWith('US-4.17 ') || name.startsWith('US-4.18 ') || name.startsWith('US-4.19 ') || name.startsWith('US-4.20 '))) return
+  if (!onlyPrefix) {
+    if (legacyOnly && (dataStep || name.startsWith('Datenbasis'))) return
+    if (dataOnly && !dataStep && !name.startsWith('Datenbasis')) return
+    if (dataStep && !dataPhase) {
+      deferredDataSteps.push(() => step(name, action))
+      return
+    }
+  }
   const start = Date.now()
   try {
+    if (dataStep && !onlyPrefix) {
+      const section = DATA_SECTIONS.find((candidate) => name.startsWith(candidate.prefix))
+      if (section !== activeDataSection) { activeDataSection = section; await prepareDataSection(section) }
+    }
     const detail = await action()
     const entry = { name, ok: true, ms: Date.now() - start }
     completed.push(entry)
     console.log(`OK   ${name} (${entry.ms} ms)${detail ? ` — ${detail}` : ''}`)
+    if (PRETEST_STEPS.includes(name) && name === PRETEST_STEPS.at(-1)) inLoginPretest = false
   } catch (error) {
     const reason = safeDiagnosticText(error?.message ?? error, 220)
     try {
@@ -597,9 +634,12 @@ async function step(name, action) {
     const entry = { name, ok: false, ms: Date.now() - start, reason: `${reason} — ${diagnostic}` }
     completed.push(entry)
     console.log(`FAIL ${name} (${entry.ms} ms) — ${entry.reason}`)
+    if (inLoginPretest) throw new LoginPretestError()
     if (browserDead) throw new BrowserDeadError()
   }
 }
+
+class LoginPretestError extends Error { constructor() { super('Vortest Erstanmeldung fehlgeschlagen') } }
 
 async function startBrowser() {
   profile = await mkdtemp(join(tmpdir(), 'checkit-smoke-'))
@@ -618,7 +658,32 @@ async function startBrowser() {
 }
 
 function docker(...dockerArgs) {
-  return execFileSync('docker', dockerArgs, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  return execFileSync('docker', dockerArgs, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 })
+}
+
+function restoreBasisSnapshot(name) {
+  const db = `${composeProject}-db-1`
+  const backend = `${composeProject}-backend-1`
+  const dump = join(dirname(fileURLToPath(import.meta.url)), 'snapshots', `${name}.dump`)
+  docker('compose', '-p', composeProject, 'stop', 'backend')
+  let restoreError
+  try {
+    docker('cp', dump, `${db}:/tmp/checkit-basis.dump`)
+    docker('exec', db, 'sh', '-c', 'dropdb --if-exists --force -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB" && pg_restore --clean --if-exists --no-owner --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB" /tmp/checkit-basis.dump')
+    docker('exec', db, 'rm', '-f', '/tmp/checkit-basis.dump')
+  } catch (error) { restoreError = error }
+  finally {
+    try { docker('compose', '-p', composeProject, 'start', 'backend') } catch (error) { restoreError ??= error }
+  }
+  if (restoreError) throw new Error(`Abzug ${name} konnte nicht eingespielt werden: ${String(restoreError.stderr ?? restoreError.message).slice(0, 400)}`)
+  const deadline = Date.now() + 120000
+  while (Date.now() < deadline) {
+    try {
+      execFileSync('node', ['-e', `fetch(${JSON.stringify(`${baseUrl}/api/health`)}).then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))`], { stdio: 'ignore', timeout: 5000 })
+      return `Abzug ${name} eingespielt; ${backend} bereit`
+    } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000) }
+  }
+  throw new Error(`Backend ${backend} nach Abzugseinspielen nicht innerhalb von 120 s gesund`)
 }
 
 // Sichert die Datenbank des Stacks (pg_dump im DB-Container, Datei per docker cp, keine Pipe wegen Binaerdaten).
@@ -644,6 +709,7 @@ function createSnapshot() {
     commit,
     uncommittedChanges,
     flywayVersion,
+    datasetHash: datasetHash(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')),
     accounts: { admin: seed.admin.username, manager: seed.anna.username, inspector: seed.ben.username },
     demoClient: demoClientName,
     zustand: 'Abzug unmittelbar vor "Aufräumen und Mandant löschen": Klinik Nord mit anna, ben, Sanitär, Sauberkeit und WC; Passwörter siehe seed-accounts.json',
@@ -788,6 +854,7 @@ try {
   deletionOtherManagerName = `rauchtest-inhalt-${randomBytes(4).toString('hex')}`
   await startBrowser()
   if (onlyPrefix && loginAs) await loginForPartialRun(loginAs)
+  inLoginPretest = !onlyPrefix && !dataOnly // Vortest Erstanmeldung: Fail-fast in jedem Lauf mit Altlauf
 
   await step('Geschuetzte Seite ohne Anmeldung -> Login', async () => {
     await navigateDirect(`${baseUrl}/users`)
@@ -5200,7 +5267,6 @@ try {
   // parallel (hintergruendig anna-Abschluss). Folgezustand: luecken, leer, doppelklick und parallel abgeschlossen;
   // danach Datenbasis mit db-up.ps1 -Fresh -Name basis neu einspielen und Backend neu starten.
   // Ohne --only werden die Schritte in step() uebersprungen; der Volllauf hat diese Datenbasis nicht.
-  if (!onlyPrefix) console.log('HINWEIS US-4.17 uebersprungen: benoetigt Datenbasis basis und --only "US-4.17".')
   const checkBase = `/my-clients/Abschluss/checks`
   const checkUrl = (key, suffix = '/summary') => `${checkBase}/${CHECK_IDS[key]}${suffix}`
   const completionPath = (key) => `/api/clients/Abschluss/checks/${CHECK_IDS[key]}/completion`
@@ -5334,7 +5400,6 @@ try {
   // Pruefungen: abgeschlossen (nur lesen), wiederoeffnen (Manager-Doppelklick, danach ben), bereitsOffen (zweites Fenster).
   // Folgezustand: wiederoeffnen und bereitsOffen offen, alle anderen unveraendert; fuer einen weiteren Lauf basis neu einspielen.
   // Der 404-Pfad ist durch US-4.17 abgedeckt. Ohne --only ueberspringt step() die Schritte, weil der Volllauf basis nicht hat.
-  if (!onlyPrefix) console.log('HINWEIS US-4.18 uebersprungen: benoetigt Datenbasis basis und --only "US-4.18".')
   const reopenPath = (key) => completionPath(key)
 
   await step('US-4.18 Prüfer ohne Aktion und API-Rechtsschutz', async () => {
@@ -5424,7 +5489,6 @@ try {
   // loeschenManager (anna loescht), schonGeloescht (anna loescht im zweiten Fenster).
   // Folgezustand: loeschenPruefer, loeschenManager und schonGeloescht geloescht; alle anderen unveraendert.
   // Ohne --only werden die Schritte in step() uebersprungen; der Volllauf hat diese Datenbasis nicht.
-  if (!onlyPrefix) console.log('HINWEIS US-4.19 uebersprungen: benoetigt Datenbasis basis und --only "US-4.19".')
   const checkDeletePath = (key) => `/api/clients/Abschluss/checks/${CHECK_IDS[key]}`
   const deleteAction = `[...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Prüfung löschen')`
   const openDeleteDialog = async (key, label) => {
@@ -5542,7 +5606,6 @@ try {
   // abgelehnt (Mengenfehler bleibt lokal), ohneSpeicher (keine Persistenz), abschlussOffline (abgeschlossen).
   // Folgezustand: alle sechs Prüfungen verändert; vor jedem weiteren Lauf Datenbasis basis neu einspielen.
   // Ohne --only überspringt step() die Datenbasis-Schritte, da der Volllauf sie nicht enthält.
-  if (!onlyPrefix) console.log('HINWEIS US-4.20 übersprungen: benötigt Datenbasis basis und --only "US-4.20".')
   const captureUrl = (key, unit = 'WC 2', item = 'Sauberkeit') => `${checkUrl(key, '')}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(item)}`
   const captureApi = (key) => `/api/clients/Abschluss/checks/${CHECK_IDS[key]}`
   const setNetworkOffline = async (offline) => {
@@ -5773,7 +5836,8 @@ try {
     return `Anna schloss per ApiClient im Hintergrund ab; genau 3 Eingaben verworfen, Anzeige lesend, IndexedDB bereinigt; Browserbeleg ${JSON.stringify(focusEvidence)}`
   })
 
-  // US-4.12 bis US-4.16 stehen nach US-4.11 und vor „Aufräumen und Mandant löschen“.
+
+  // US-4.12 bis US-4.16 stehen nach US-4.11 und vor „Aufräumen und Mandant löschen".
   // Jeder Abschnitt erzeugt eigenen Mandanten, Manager, zwei Prüfer und Version 1 mit Zufallssuffix.
   // Jeder Abschnitt bereinigt seine Daten selbst und endet als Administrator auf /users.
   // Der Folgeschritt findet daher denselben Abzugszustand wie im Teillauf vor.
@@ -6244,11 +6308,60 @@ try {
     await waitExpression(`location.pathname === '/users' && !!document.querySelector('table')`, 'Benutzerliste als Folgezustand')
     return `Eigenständiger Versionstest-Mandant ${suffix} bleibt ohne Manager bestehen; Version 1, Doppelklick, Konflikt und Neuladen geprüft; security_admin auf /users`
   })
+
+  // ---- Phase 2: Datenbasis einspielen oder bei ungueltigem Abzug per API erzeugen ----
+  if (dataOnly && basisRestored) {
+    await step('Datenbasis: eingespielten Abzug verifizieren', async () => {
+      try {
+        const output = execFileSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'verify-dataset.mjs')], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'], env: process.env })
+        dataPhase = true
+        return output.trim().split(/\r?\n/).at(-1)
+      } catch (error) {
+        const tail = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join(' | ')
+        throw new Error(`verify-dataset.mjs fehlgeschlagen: ${tail}`)
+      }
+    })
+  } else {
+    await step('Datenbasis: Abzug einspielen oder per Backend-API anlegen (seed.mjs)', async () => {
+      const dir = join(dirname(fileURLToPath(import.meta.url)), 'snapshots')
+      const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+      const snapshot = dataOnly ? { valid: false, reason: 'Dev-Modus verwendet den Seedweg' } : validateSnapshot({ dir, name: basisName, repoRoot: root })
+      if (snapshot.valid) {
+        const detail = restoreBasisSnapshot(basisName)
+        dataPhase = true
+        return detail
+      }
+      const seedArgs = [join(dirname(fileURLToPath(import.meta.url)), 'seed.mjs'), '--api', baseUrl, '--dump', basisName, '--container', dataOnly ? 'checkitdev-db-1' : `${composeProject}-db-1`]
+      if (!dataOnly || adminChanged) seedArgs.push('--admin-changed')
+      try {
+        const output = execFileSync('node', seedArgs, { encoding: 'utf8', timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'], env: process.env })
+        dataPhase = true
+        return output.trim().split(/\r?\n/).at(-1)
+      } catch (error) {
+        const tail = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim().split(/\r?\n/).slice(-6).join(' | ')
+        throw new Error(`seed.mjs fehlgeschlagen (Snapshot ${snapshot.reason}): ${tail}`.slice(0, 600))
+      }
+    })
+  }
+  prepareDataSection = async (section) => {
+    await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }).catch(() => undefined)
+    await restoreWindowViewport()
+    await navigateDirect(`${baseUrl}/`)
+    // Auth-Zustand abwarten: sonst ist .app-account noch nicht gerendert und /login leitet spaeter auf / um (Beleg: Probelauf 2026-12-11)
+    await waitExpression(`!!document.querySelector('.app-account')||(location.pathname==='/login'&&!!document.querySelector('#username'))`, `${section.prefix.trim()}: Startzustand Authentifizierung`)
+    if (await evaluate(`!!document.querySelector('.app-account')`)) await logout(`${section.prefix.trim()}: Startzustand abmelden`)
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, `${section.prefix.trim()}: Startzustand Login`)
+    loggedIn = false
+    await loginForPartialRun(section.login)
+  }
+  for (const runDataStep of deferredDataSteps) await runDataStep()
   }
 } catch (error) {
   if (error instanceof BrowserDeadError) {
     console.error(`ABBRUCH: ${error.message}; die restlichen Schritte wurden nicht ausgefuehrt (Lauf zaehlt als fehlgeschlagen).`)
     completed.push({ name: 'Abbruch: Browser antwortet nicht mehr', ok: false, ms: 0 })
+  } else if (error instanceof LoginPretestError) {
+    console.error('ABBRUCH: Vortest Erstanmeldung fehlgeschlagen; Altlauf und Datenbasis wurden nicht ausgefuehrt.')
   } else {
     console.error(`FAIL Start/Verbindung - ${String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 240)}`)
     completed.push({ name: 'Start/Verbindung', ok: false, ms: 0 })
@@ -6269,6 +6382,13 @@ try {
   if (profile) await rm(profile, { recursive: true, force: true }).catch(() => {})
 }
 
+const phaseOf = (name) => PRETEST_STEPS.includes(name) ? 'Vortest'
+  : name.startsWith('Datenbasis') ? 'Datenbasis'
+    : DATA_PREFIXES.some((prefix) => name.startsWith(prefix)) ? 'Datenabschnitte' : 'Altlauf'
+for (const label of ['Vortest', 'Altlauf', 'Datenbasis', 'Datenabschnitte']) {
+  const phase = completed.filter((entry) => phaseOf(entry.name) === label)
+  if (phase.length && !onlyPrefix) console.log(`PHASE ${label}: ${phase.filter((entry) => entry.ok).length}/${phase.length} OK, ${Math.round(phase.reduce((sum, entry) => sum + entry.ms, 0) / 1000)} s`)
+}
 const failed = completed.filter((entry) => !entry.ok)
 console.log(`Ergebnis: ${completed.length - failed.length}/${completed.length} Schritte OK; Laufzeit ${completed.reduce((sum, entry) => sum + entry.ms, 0)} ms.`)
 if (failed.length) process.exitCode = 1

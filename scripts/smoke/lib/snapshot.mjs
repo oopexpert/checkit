@@ -1,8 +1,45 @@
 // Datenbankabzug fuer die Datenbasis (gleiche Logik wie createSnapshot() in smoke.mjs):
 // pg_dump im DB-Container, Datei per docker cp (keine Pipe wegen Binaerdaten), Metadaten ohne Passwoerter.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
+
+const sourceFiles = ['scripts/smoke/dataset.mjs', 'scripts/smoke/seed.mjs', 'scripts/smoke/seed-accounts.json']
+
+export function datasetHash(repoRoot) {
+  const hash = createHash('sha256')
+  for (const relativePath of sourceFiles) {
+    hash.update(relativePath)
+    hash.update('\0')
+    hash.update(readFileSync(join(repoRoot, relativePath)))
+    hash.update('\0')
+  }
+  return hash.digest('hex')
+}
+
+function codeFlywayVersion(repoRoot) {
+  const migrationDir = join(repoRoot, 'backend/src/main/resources/db/migration')
+  const names = readdirSync(migrationDir)
+  const versions = names.map((name) => /^V(\d+)__.+\.sql$/.exec(name)?.[1]).filter(Boolean).map(Number)
+  if (!versions.length) throw new Error(`Keine Flyway-Migrationen in ${migrationDir}`)
+  return Math.max(...versions)
+}
+
+export function validateSnapshot({ dir, name, repoRoot }) {
+  const metadataPath = join(resolve(dir), `${name}.json`)
+  const dumpPath = join(resolve(dir), `${name}.dump`)
+  if (!existsSync(metadataPath) || !existsSync(dumpPath)) return { valid: false, reason: 'Abzug oder Metadaten fehlen' }
+  let metadata
+  try { metadata = JSON.parse(readFileSync(metadataPath, 'utf8')) } catch { return { valid: false, reason: 'Metadaten sind ungueltig' } }
+  if (metadata.datasetHash !== datasetHash(repoRoot)) return { valid: false, reason: 'datasetHash stimmt nicht' }
+  const snapshotVersion = Number(metadata.flywayVersion)
+  const currentVersion = codeFlywayVersion(repoRoot)
+  if (!Number.isInteger(snapshotVersion) || snapshotVersion < 1 || snapshotVersion > currentVersion) {
+    return { valid: false, reason: `Flyway-Stand ${metadata.flywayVersion ?? 'unbekannt'} ist ungueltig (Code-Stand ${currentVersion})` }
+  }
+  return { valid: true, reason: `Hash stimmt, Flyway V${snapshotVersion} <= Code V${currentVersion}`, metadata }
+}
 
 function docker(...args) {
   return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 })
@@ -34,6 +71,7 @@ export function createSnapshot({ container, dir, name, accounts, demoClient, zus
     commit,
     uncommittedChanges,
     flywayVersion,
+    datasetHash: datasetHash(repoRoot),
     accounts,
     demoClient,
     zustand,

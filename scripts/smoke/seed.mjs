@@ -18,6 +18,8 @@ const apiBase = option('--api') ?? 'http://127.0.0.1:38090'
 const dumpName = option('--dump')
 const snapshotDir = option('--snapshot-dir') ?? resolve(here, 'snapshots')
 const dbContainer = option('--container') ?? 'checkitdev-db-1'
+if (dumpName && !/^[a-zA-Z0-9_-]+$/.test(dumpName)) throw new Error('--dump erlaubt nur Buchstaben, Zahlen, Bindestrich und Unterstrich.')
+const adminChanged = args.includes('--admin-changed')
 const startPassword = process.env.SMOKE_ADMIN_START_PASSWORD
 
 const started = Date.now()
@@ -30,18 +32,23 @@ function totalCalls() { return clientsInUse.reduce((sum, client) => sum + client
 function newClient(label) { const client = new ApiClient(apiBase, label); clientsInUse.push(client); return client }
 
 async function main() {
-  if (!startPassword) throw new Error('Umgebungsvariable SMOKE_ADMIN_START_PASSWORD fehlt (Startpasswort des Administrators).')
+  if (!adminChanged && !startPassword) throw new Error('Umgebungsvariable SMOKE_ADMIN_START_PASSWORD fehlt (Startpasswort des Administrators).')
   const health = await fetch(`${apiBase}/api/health`, { signal: AbortSignal.timeout(5000) }).catch(() => null)
   if (health?.status !== 200) throw new Error(`Backend ${apiBase} nicht erreichbar (/api/health liefert ${health?.status ?? 'keine Antwort'}).`)
 
-  // 1. Administrator: erster Login erzwingt den Passwortwechsel.
+  // 1. Administrator: erster Login erzwingt den Passwortwechsel, ausser Phase 1 hat ihn bereits gewechselt.
   const admin = newClient(accounts.admin.username)
-  const adminUser = await admin.login(accounts.admin.username, startPassword)
-  if (adminUser.passwordChangeRequired !== true) throw new Error('Administrator verlangt keinen Passwortwechsel: Datenbank ist nicht leer (Abbruch).')
-  await admin.changePassword(startPassword, accounts.admin.password)
+  if (adminChanged) {
+    const adminUser = await admin.login(accounts.admin.username, accounts.admin.password)
+    if (adminUser.passwordChangeRequired !== false) throw new Error('Administrator verlangt weiter einen Passwortwechsel: Phase 1 hat nicht wie erwartet geendet.')
+  } else {
+    const adminUser = await admin.login(accounts.admin.username, startPassword)
+    if (adminUser.passwordChangeRequired !== true) throw new Error('Administrator verlangt keinen Passwortwechsel: Datenbank ist nicht leer (Abbruch).')
+    await admin.changePassword(startPassword, accounts.admin.password)
+  }
   const adminAfter = await admin.login(accounts.admin.username, accounts.admin.password)
   if (adminAfter.passwordChangeRequired !== false) throw new Error('Administrator verlangt nach dem Wechsel weiter einen Passwortwechsel.')
-  line(`Administrator ${accounts.admin.username}: Passwort gewechselt, angemeldet`)
+  line(`Administrator ${accounts.admin.username}: ${adminChanged ? 'Seed-Passwort bestaetigt' : 'Passwort gewechselt'}, angemeldet`)
 
   // 2. Benutzer anlegen (Initialpasswort zufaellig) und deren Passwort auf den festen Dummy-Wert wechseln.
   const sessions = {}

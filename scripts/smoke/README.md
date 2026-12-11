@@ -329,3 +329,27 @@ Ausführung des Abschnitts und Datenbasis-Prüfung erfolgen gegen `http://127.0.
 **Grenzen:** Ein Teillauf kann gruen sein, obwohl der Gesamtlauf rot waere (der Abzug kennt Aenderungen an frueheren Schritten nicht). Er beschleunigt die Entwicklung, ersetzt aber nicht den Volllauf je Welle auf frischem Stack; dieser erzeugt den Abzug neu. Ungueltig wird ein Abzug bei Versionssprung der Sicherheitsbibliothek (`sec_*` migriert sie selbst) oder wenn eine Story das Verhalten frueherer Schritte aendert; dann neu erzeugen. Die Dummy-Passwoerter gelten nur fuer lokale Entwicklungsstacks.
 
 Belege (2026-12-09): Volllauf mit Abzug 136/136 OK; Restore + Teillauf gruen; Gegenproben: ein defekter Abzug (Zufallsbytes) -> `pg_restore`-Meldung, Exit 1; ein Abzug mit manipulierter Flyway-Pruefsumme -> Abbruch nach 16 s mit `FlywayValidateException`, Exit 1.
+
+## Volllauf in vier Phasen (Vortest, Altlauf, Datenbasis, datenbasierte Abschnitte)
+
+Der Volllauf (un-isolated.ps1, ohne --only) läuft seit E4 Teil 2 in drei Phasen. Grundlage ist die Entscheidung des Auftraggebers vom 2026-12-11 (Variante A, stufenweise Umstellung auf die stabile Datenbasis).
+
+| Phase | Inhalt | Schritte mit Präfix | Dauer (Richtwert) |
+|---|---|---|---|
+| 0 Vortest | geschützte Route, falscher Login, Administrator-Login mit Startpasswort, Pflichtwechsel, Zugriffssperre, Feldfehler und erfolgreicher Wechsel auf Seed-Passwort | fest registrierte Einleitungsschritte | wenige Sekunden |
+| 1 Altlauf | übrige bisherige Abschnitte (E1 bis US-4.16) mit eigenen Daten und Aufräumen; benötigt weiterhin eine leere Datenbank | alle übrigen | ca. 7 Minuten |
+| 2 Datenbasis | spielt den gültigen Abzug ein; falls nicht gültig, legt `seed.mjs` die Daten aus `dataset.mjs` über die Backend-API an und schreibt den Abzug neu | Datenbasis | Restore ca. 20 s; Seed ca. 80 s |
+| 3 Datenabschnitte | datenbasierte Abschnitte, Registrierung `DATA_SECTIONS` in `smoke.mjs` (Präfix und Startkonto); jeder Abschnitt startet mit frischer Seite, abgemeldet und mit eigenem Konto | US-4.17, US-4.18, US-4.19, US-4.20 | ca. 2 Minuten |
+
+Scheitert einer der Vortest-Schritte, bricht der Volllauf mit `ABBRUCH: Vortest Erstanmeldung fehlgeschlagen` sofort ab; Altlauf und Datenbasis starten nicht. Am Ende steht je ausgeführter Phase eine Zeile `PHASE <Name>: <n>/<m> OK, <s> s`, danach `Ergebnis: n/m Schritte OK` über alle Phasen.
+
+**Gültigkeit und Auswahl des Abzugs:** `--basis <Name>` wählt `scripts/smoke/snapshots/<Name>.dump` und die benachbarte JSON-Metadatei (Standard `basis`). Beide Dateien müssen vorhanden sein. Das Metadatenfeld `datasetHash` muss dem SHA-256-Hash über Inhalt und Pfad der Dateien `dataset.mjs`, `seed.mjs` und `seed-accounts.json` im aktuellen Quellstand entsprechen. `flywayVersion` muss eine gültige positive Versionsnummer sein und darf nicht höher als die höchste Migration unter `backend/src/main/resources/db/migration` sein. Ein älterer Stand ist zulässig: Flyway migriert beim Backendstart vorwärts. Ein fehlender oder ungültiger Abzug wird im Volllauf durch den API-Seed ersetzt und anschließend neu geschrieben. Der Hash schützt vor veralteten Testdaten und Konten; er ist keine Integritätsprüfung des binären Dumps.
+
+**Schalter für Entwicklerproben (ohne Docker, Dev-Umgebung):**
+- `--legacy-only`: nur Phase 1 (Altlauf; überspringt den Vortest).
+- `--data-only`: nur Phase 2 und 3; der Vortest bleibt aus, weil der Seed-Administrator im Dev-Modus bereits mit Start- oder Seed-Passwort genutzt wird. Die Datenbasis wird per API angelegt und `basis` neu geschrieben; Voraussetzung: leere Datenbank, laufendes Backend und `SMOKE_ADMIN_START_PASSWORD` aus der lokalen `.env` (nie ausgeben). Mit `--admin-changed` hat der Administrator das Seed-Passwort bereits.
+- `--data-only --basis-restored`: der Aufrufer hat den Abzug bereits eingespielt und Backend gestartet; Phase 2 prüft nur noch mit `verify-dataset.mjs`, dass Konten, Rechte und Prüfungen vorhanden sind, und legt keinen neuen Abzug an. Dev-Vorbereitung: `scripts\dev\db-up.ps1 -Fresh -Name basis`, danach `scripts\dev\backend-up.ps1`.
+- `--basis <Name>`: Snapshotname für den Volllauf (Standard `basis`). Im Volllauf wird bei gültigem Abzug das Backend gestoppt, die Datenbank geleert und der Dump wiederhergestellt; anschließend startet das Backend und `/api/health` muss innerhalb von 120 s HTTP 200 liefern.
+- `--only "<Präfix>" --login <Konto>`: wie bisher, gegen die eingespielte Datenbasis; im Teillauf läuft keine Phase 2 und kein Startzustand.
+
+Der Altlauf benötigt bis zu seiner vollständigen Umstellung weiterhin eine leere Datenbank. Sobald alle alten Abschnitte umgestellt sind, kann die Reihenfolge zu Vortest, Abzugseinspielen und datenbasierten Abschnitten geändert werden; dann entfällt der Altlauf vor Phase 2. Ein umgestellter Abschnitt zieht von Phase 1 nach Phase 3 (Eintrag in `DATA_SECTIONS`, Objekte in `dataset.mjs`).
