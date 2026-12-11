@@ -61,3 +61,7 @@ Alle Stories ändern `scripts/smoke/smoke.mjs` und `dataset.mjs`: **strikt nache
 ## 6. Abbruchkriterium
 
 Liegt der Volllauf nach Welle 1 nicht mindestens 60 s unter 507 s, hält der Orchestrator an und bewertet Welle 2 neu (Abbruchregel in AGENTS.md).
+
+## 7. Ergebnis Welle 1 (US-4.22 bis US-4.26, 2026-12-11)
+
+Volllauf auf frischem Docker-Stack beim ersten Versuch: 254/254, 390 s statt 507 s (-117 s, -23 %); Altlauf 294 s statt 440 s, Datenabschnitte 84 s statt 58 s. Geschaetzt waren ca. 155 s Gewinn (Summe der Stories), gemessen 117 s: die Datenabschnitte sind durch 19 zusaetzliche Schritte um 26 s gewachsen und ein Teil der Ersparnis liegt im Altlauf-Rest. Abbruchkriterium (mind. 60 s) erfuellt, Welle 2 (US-4.27, 4.28) wird umgesetzt. Ausfuehrungszeit Welle 1: 16:40 bis 19:51 (ca. 3 h 10 min fuer fuenf Stories, davon ca. 30 min Diagnose von Skriptfehlern aus Teil A).
