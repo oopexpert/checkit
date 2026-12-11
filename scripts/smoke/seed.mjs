@@ -93,19 +93,21 @@ async function seedClient(client, admin, sessions) {
 
 async function seedStructure(client, manager, api) {
   const s = client.structure
-  await manager.post(`${api}/categories`, { name: s.category })
-  line(`Mandant ${client.name}: Kategorie ${s.category}`)
-  for (const type of s.checkElementTypes) {
-    await manager.post(`${api}/check-element-types`, { name: type.name, unit: type.unit })
-    await manager.post(`${api}/categories/${enc(s.category)}/check-element-types`, { checkElementType: type.name, importance: type.importance })
-    line(`Mandant ${client.name}: Pruefmerkmaltyp ${type.name} (${type.unit}) der Kategorie zugeordnet`)
-  }
-  for (const unit of s.unitsUnderTest) {
-    await manager.post(`${api}/units-under-test`, { name: unit.name, category: s.category })
-    for (const element of unit.elements) {
-      await manager.post(`${api}/units-under-test/${enc(unit.name)}/check-elements`, { checkElementType: element.type, defaultQuantity: element.defaultQuantity })
+  if (s.category) {
+    await manager.post(`${api}/categories`, { name: s.category })
+    line(`Mandant ${client.name}: Kategorie ${s.category}`)
+    for (const type of s.checkElementTypes ?? []) {
+      await manager.post(`${api}/check-element-types`, { name: type.name, unit: type.unit })
+      await manager.post(`${api}/categories/${enc(s.category)}/check-element-types`, { checkElementType: type.name, importance: type.importance })
+      line(`Mandant ${client.name}: Pruefmerkmaltyp ${type.name} (${type.unit}) der Kategorie zugeordnet`)
     }
-    line(`Mandant ${client.name}: Pruefobjekt ${unit.name} mit ${unit.elements.length} Pruefmerkmalen`)
+    for (const unit of s.unitsUnderTest ?? []) {
+      await manager.post(`${api}/units-under-test`, { name: unit.name, category: s.category })
+      for (const element of unit.elements) {
+        await manager.post(`${api}/units-under-test/${enc(unit.name)}/check-elements`, { checkElementType: element.type, defaultQuantity: element.defaultQuantity })
+      }
+      line(`Mandant ${client.name}: Pruefobjekt ${unit.name} mit ${unit.elements.length} Pruefmerkmalen`)
+    }
   }
   const profiles = s.profiles ?? [{
     name: s.profile,
@@ -118,16 +120,21 @@ async function seedStructure(client, manager, api) {
     await manager.post(`${api}/profiles`, { name: profile.name })
     for (const name of profile.qualityElementTypes) await manager.post(`${profilePath}/quality-element-types`, { name })
     if (profile.qualityElements) {
-      for (const type of s.checkElementTypes) {
+      for (const type of s.checkElementTypes ?? []) {
         for (const quality of profile.qualityElementTypes) {
           await manager.post(`${profilePath}/quality-elements`, { category: s.category, checkElementType: type.name, qualityElementType: quality })
         }
       }
     }
     line(`Mandant ${client.name}: Profil ${profile.name} mit ${profile.qualityElementTypes.length} Qualitaetsmerkmaltypen und ${profile.qualityElements ? s.checkElementTypes.length * profile.qualityElementTypes.length : 0} Qualitaetsmerkmalen`)
-    if (profile.release) {
+    const releaseCount = profile.release ? (profile.releaseCount ?? 1) : 0
+    for (let releaseNumber = 1; releaseNumber <= releaseCount; releaseNumber++) {
+      if (releaseNumber > 1) {
+        await manager.post(`${profilePath}/quality-element-types`, { name: `Seed Version ${releaseNumber}` })
+      }
       const status = await manager.get(`${profilePath}/release`)
       const released = await manager.post(`${profilePath}/releases`, { changeToken: status.changeToken })
+      if (released.releaseNumber !== releaseNumber) throw new Error(`Mandant ${client.name}, Profil ${profile.name}: erwartete Version ${releaseNumber}, erhalten ${released.releaseNumber}`)
       line(`Mandant ${client.name}: Profil ${profile.name} freigegeben (Version ${released.releaseNumber})`)
     }
   }

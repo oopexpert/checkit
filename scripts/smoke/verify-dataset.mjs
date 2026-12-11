@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, userKeys } from './dataset.mjs'
+import { accounts, clients, FREIGABE, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -41,8 +41,9 @@ for (const dataClient of clients) {
           const details = await manager.get(path)
           check(details.version === 0, `Mandant ${dataClient.name}, Profil ${profile.name}: Schema-Version ${details.version} (erwartet 0)`)
           const status = await manager.get(`${path}/release`)
-          check(profile.release ? status.currentRelease?.releaseNumber === 1 : status.currentRelease === null,
-            `Mandant ${dataClient.name}, Profil ${profile.name}: ${profile.release ? `Freigabe Version ${status.currentRelease?.releaseNumber}` : 'Entwurf ohne Freigabe'}`)
+          const releaseNumber = profile.release ? (profile.releaseCount ?? 1) : 0
+          check(profile.release ? status.currentRelease?.releaseNumber === releaseNumber : status.currentRelease === null,
+            `Mandant ${dataClient.name}, Profil ${profile.name}: ${profile.release ? `Freigabe Version ${status.currentRelease?.releaseNumber} (erwartet ${releaseNumber})` : 'Entwurf ohne Freigabe'}`)
         }
       }
     }
@@ -75,6 +76,16 @@ for (const dataClient of clients) {
     check(list.checks.length === expected,
       `Mandant ${dataClient.name}: ${list.checks.length} von ${expected} Pruefungen fuer ${key}`)
   }
+}
+for (const key of ['freigabeErst', 'freigabeAendern', 'freigabeLoeschen', 'freigabeProfile', 'freigabeFremd', 'allesLoeschen']) {
+  const dataClient = clients.find((client) => client.key === key)
+  check(Boolean(dataClient), `Mandant ${key} vorhanden`)
+  if (!dataClient) continue
+  check(dataClient.managers.length > 0 && dataClient.managers.every((manager) => userKeys.includes(manager)),
+    `Mandant ${dataClient.name}: Managerrollen ${dataClient.managers.join(', ')}`)
+  if (key === 'freigabeAendern') check(dataClient.managers.includes('anna') && dataClient.managers.includes('cora'), 'Freigabe Aendern: anna und cora sind Managerinnen')
+  if (key === 'freigabeFremd') check(dataClient.managers.length === 1 && dataClient.managers[0] === 'cora', 'Freigabe Fremd: cora ist Managerin')
+  if (key === 'freigabeProfile') check(dataClient.inspectors.includes('ben'), 'Freigabe Profile: ben ist Pruefer')
 }
 console.log(`Ergebnis: ${failures === 0 ? 'Datenbasis in Ordnung' : `${failures} Abweichung(en)`}, ${Date.now() - started} ms`)
 process.exit(failures === 0 ? 0 : 1)

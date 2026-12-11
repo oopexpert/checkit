@@ -11,17 +11,20 @@ export {
 export { CHECK_IDS, abschlussChecks } from './dataset/abschluss.mjs'
 export { INSPECTION_IDS } from './dataset/pruefung.mjs'
 export { CAPTURE_IDS } from './dataset/erfassung.mjs'
+export { FREIGABE } from './dataset/freigabe.mjs'
 
 import { clients as basisClients } from './dataset/basis.mjs'
 import { clients as abschlussClients } from './dataset/abschluss.mjs'
 import { clients as inspectionClients } from './dataset/pruefung.mjs'
 import { clients as captureClients } from './dataset/erfassung.mjs'
+import { clients as releaseClients } from './dataset/freigabe.mjs'
 
 export const clients = [
   ...basisClients,
   ...abschlussClients,
   ...inspectionClients,
   ...captureClients,
+  ...releaseClients,
 ]
 
 /** Mandantennamen nach Schluessel (fuer den Rauchtest). */
