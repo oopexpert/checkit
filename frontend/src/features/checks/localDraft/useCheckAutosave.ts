@@ -40,6 +40,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
   const [unacceptedCount, setUnacceptedCount] = useState(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const activeSend = useRef<Promise<unknown> | undefined>(undefined);
+  const retryAfterNetworkFailure = useRef(false);
   const rejected = useRef(new Set<string>());
   const groupedRatings = useRef(new Set<string>());
   const current = useRef(deps);
@@ -138,10 +139,19 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
   }, []);
 
   const enqueueSend = useCallback(() => {
-    if (activeSend.current) return activeSend.current;
+    if (activeSend.current) { retryAfterNetworkFailure.current = true; return activeSend.current; }
     const operation = queue.current.then(sendPending, sendPending);
-    const settled = operation.finally(() => {
+    let settled: Promise<unknown>;
+    settled = operation.then((response) => {
       if (activeSend.current === settled) activeSend.current = undefined;
+      retryAfterNetworkFailure.current = false;
+      return response;
+    }, (error) => {
+      if (activeSend.current === settled) activeSend.current = undefined;
+      const shouldRetry = retryAfterNetworkFailure.current && isNetworkError(error);
+      retryAfterNetworkFailure.current = false;
+      if (shouldRetry) void enqueueSend().catch(() => undefined);
+      throw error;
     });
     activeSend.current = settled;
     queue.current = settled.catch(() => undefined);
@@ -236,4 +246,10 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
 function markPersisted(error: unknown, persisted: boolean): unknown {
   if (error && typeof error === 'object') Object.assign(error, { persisted });
   return error;
+}
+
+function isNetworkError(error: unknown): boolean {
+  return error instanceof TypeError || (error instanceof ApiError && (
+    error.status === 0 || error.status === 503 || error.code === 'BACKEND_UNREACHABLE'
+  ));
 }

@@ -95,6 +95,47 @@ describe('localDraft', () => {
     expect(result.current.status).toBe('saved');
   });
 
+  it('online-Ereignis während eines Sendens wiederholt nach Netzfehler', async () => {
+    const store = new MemoryDraftStore();
+    let failFirst!: (error: Error) => void;
+    const send = vi.fn()
+      .mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { failFirst = reject; }))
+      .mockResolvedValue(undefined);
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send }));
+    let saving!: Promise<unknown>;
+    act(() => { saving = result.current.persistAndSend(valueDraft); });
+    await waitFor(() => expect(send).toHaveBeenCalledOnce());
+
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await act(async () => {
+      failFirst(new ApiError(0, 'BACKEND_UNREACHABLE'));
+      await expect(saving).rejects.toMatchObject({ code: 'BACKEND_UNREACHABLE' });
+    });
+
+    await waitFor(() => expect(result.current.pendingCount).toBe(0));
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.current.status).toBe('saved');
+  });
+
+  it('online-Ereignis während eines Sendens überschreibt CHECK_COMPLETED nicht', async () => {
+    const store = new MemoryDraftStore();
+    let failFirst!: (error: Error) => void;
+    const send = vi.fn(() => new Promise<void>((_resolve, reject) => { failFirst = reject; }));
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send }));
+    let saving!: Promise<unknown>;
+    act(() => { saving = result.current.persistAndSend(valueDraft); });
+    await waitFor(() => expect(send).toHaveBeenCalledOnce());
+
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await act(async () => {
+      failFirst(new ApiError(409, 'CHECK_COMPLETED'));
+      await expect(saving).rejects.toMatchObject({ code: 'CHECK_COMPLETED' });
+    });
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(result.current.status).toBe('completed');
+  });
+
   it('bewahrt einen während des Sendens neu eingegebenen Stand', async () => {
     const store = new MemoryDraftStore();
     let finishOld!: () => void;
