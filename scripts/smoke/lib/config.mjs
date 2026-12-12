@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 
 
 
+export const SMOKE_DIR = dirname(dirname(fileURLToPath(import.meta.url)))
+
 export const args = process.argv.slice(2)
 
 export function argument(name) {
@@ -65,7 +67,7 @@ export const positional = args.find((value, index) => !value.startsWith('--') &&
 
 export const baseUrl = (argument('--base-url') ?? positional ?? process.env.BASE_URL ?? 'http://127.0.0.1:18081').replace(/\/$/, '')
 
-export const seed = seedMode ? JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'seed-accounts.json'), 'utf8')) : undefined
+export const seed = seedMode ? JSON.parse(readFileSync(join(SMOKE_DIR, 'seed-accounts.json'), 'utf8')) : undefined
 
 export const startPassword = process.env.SMOKE_ADMIN_START_PASSWORD
 

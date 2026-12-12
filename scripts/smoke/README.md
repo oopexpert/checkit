@@ -1,5 +1,12 @@
 # Browser-Rauchtest
 
+## Skriptstruktur (US-4.29)
+
+- `smoke.mjs` ist der Einstieg: Er baut die gemeinsamen Konstanten `K` und den Kontext `ctx` auf, ruft die Abschnitte auf und beendet Browser/Profil im `finally`-Block.
+- `lib/` enthaelt Zustand (`state.mjs`, Objekt `S`), Konfiguration (`config.mjs`), Browser/CDP (`browser.mjs`), UI-Aktionen (`ui.mjs`), Anmeldung/Kontoverwaltung (`auth.mjs`), Schritte und Ergebnisformat (`step.mjs`), Datenbasis/Bereinigung (`data.mjs`), API (`api.mjs`) und Snapshot-Funktionen (`snapshot.mjs`).
+- `sections/` enthaelt die zwoelf Abschnitte der Ablaufreihenfolge. Jede Datei exportiert `run(ctx)`; Schritt-Namen und Reihenfolge bleiben dort definiert.
+- Abschnittsuebergreifende Werte werden ueber `K` geteilt; `S` ist der veraenderliche Laufzustand und liegt zentral in `lib/state.mjs`.
+
 Der Rauchtest prueft die zentrale Reise in CheckIt in einem echten Headless-Chrome/Edge. Mausaktionen werden als DevTools-Eingabeereignisse gesendet, nicht ueber `element.click()`. Der Lauf prueft Navigation, Authentifizierung, Feldfehler und Fokus, Benutzerverwaltung, Passwort-Reset und Loeschdialog sowie die Demo-Reisen E2 und E3 (Etappe E4 Teil 1, Versionierung: Abschnitt „US-4.1 bis US-4.4“ weiter unten). Der Lauf umfasst 185 Schritte (Stand E3), mit Snapshot-Schritt 186; die Zahl nach den Abschnitten US-4.x steht erst nach dem Gesamtlauf fest (`195`); die Gesamtreise dauert etwa 220 bis 250 Sekunden (Stand E3).
 
 ## Voraussetzungen
