@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../api/client';
 import { IndexedDbDraftStore, MemoryDraftStore, type LocalDraft } from './LocalDraftStore';
-import { useCheckAutosave } from './useCheckAutosave';
+import { AUTOSAVE_RETRY_DELAYS_MS, useCheckAutosave } from './useCheckAutosave';
 
 const context = { client: 'Mandant', check: 'check-1', username: 'anna' };
 const valueDraft = { unit: 'WC 1', item: 'Mülleimer', quality: 'sauber', kind: 'rating' as const, value: 2 };
@@ -13,7 +13,20 @@ function makeDraft(overrides: Partial<LocalDraft> = {}): LocalDraft {
 }
 
 describe('localDraft', () => {
-  afterEach(() => { vi.restoreAllMocks(); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  function fakeVisibility(initial: DocumentVisibilityState = 'visible') {
+    let visibility = initial;
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    return (next: DocumentVisibilityState) => {
+      visibility = next;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  }
+
+  async function advanceTime(milliseconds: number) {
+    await act(async () => { await vi.advanceTimersByTimeAsync(milliseconds); });
+  }
 
   it('erst lokal dann senden', async () => {
     const store = new MemoryDraftStore();
@@ -268,5 +281,170 @@ describe('localDraft', () => {
     await store.put({ ...original, value: 4, enteredAt: 2 });
     expect(await store.removeIfUnchanged(original)).toBe(false);
     expect(await store.listByCheck(context.client, context.check, context.username)).toEqual([{ ...original, value: 4, enteredAt: 2 }]);
+  });
+
+  it('AC1: sendet nach einem Netzfehler automatisch ohne Klick und leert den offenen Stand', async () => {
+    vi.useFakeTimers();
+    fakeVisibility();
+    const store = new MemoryDraftStore();
+    const send = vi.fn().mockRejectedValueOnce(new ApiError(0, 'BACKEND_UNREACHABLE')).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send }));
+
+    await act(async () => { await expect(result.current.persistAndSend(valueDraft)).rejects.toMatchObject({ code: 'BACKEND_UNREACHABLE' }); });
+    expect(result.current.pendingCount).toBe(1);
+    await advanceTime(AUTOSAVE_RETRY_DELAYS_MS[0]);
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.current.status).toBe('saved');
+    expect(result.current.pendingCount).toBe(0);
+    expect(result.current.localDrafts).toEqual([]);
+    expect(await store.listByCheck(context.client, context.check, context.username)).toEqual([]);
+  });
+
+  it('AC2: verwendet die Abstände 5, 10 und anschließend wieder 30 Sekunden', async () => {
+    vi.useFakeTimers();
+    fakeVisibility();
+    const store = new MemoryDraftStore();
+    const send = vi.fn().mockRejectedValue(new ApiError(0, 'BACKEND_UNREACHABLE'));
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send }));
+    await act(async () => { await expect(result.current.persistAndSend(valueDraft)).rejects.toBeDefined(); });
+    expect(send).toHaveBeenCalledTimes(1);
+
+    await advanceTime(4_999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await advanceTime(1);
+    expect(send).toHaveBeenCalledTimes(2);
+    await advanceTime(9_999);
+    expect(send).toHaveBeenCalledTimes(2);
+    await advanceTime(1);
+    expect(send).toHaveBeenCalledTimes(3);
+    await advanceTime(29_999);
+    expect(send).toHaveBeenCalledTimes(3);
+    await advanceTime(1);
+    expect(send).toHaveBeenCalledTimes(4);
+    await advanceTime(30_000);
+    expect(send).toHaveBeenCalledTimes(5);
+  });
+
+  it('AC3: Zeit-, Online- und Sichtbarkeitsversuche laufen nicht parallel zu sendNow', async () => {
+    vi.useFakeTimers();
+    const changeVisibility = fakeVisibility();
+    const store = new MemoryDraftStore();
+    let finish!: () => void;
+    let successfulSends = 0;
+    const send = vi.fn()
+      .mockRejectedValueOnce(new ApiError(0, 'BACKEND_UNREACHABLE'))
+      .mockImplementation(() => new Promise<void>((resolve) => {
+        finish = () => { successfulSends += 1; resolve(); };
+      }));
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send }));
+    await act(async () => { await expect(result.current.persistAndSend(valueDraft)).rejects.toMatchObject({ code: 'BACKEND_UNREACHABLE' }); });
+
+    let manualSend!: Promise<void>;
+    act(() => { manualSend = result.current.sendNow(); });
+    await act(async () => { await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2)); });
+
+    await advanceTime(AUTOSAVE_RETRY_DELAYS_MS[0]);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    act(() => { changeVisibility('hidden'); changeVisibility('visible'); });
+    expect(send).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      finish();
+      await manualSend;
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(successfulSends).toBe(1);
+    expect(result.current.pendingCount).toBe(0);
+  });
+
+  it('AC4: stoppt nach Sitzungsablauf und beim Unmount; erledigte oder gelöschte Prüfungen bleiben terminal', async () => {
+    vi.useFakeTimers();
+    fakeVisibility();
+    const sessionStore = new MemoryDraftStore();
+    const sessionSend = vi.fn().mockRejectedValue(new ApiError(401, 'SESSION_EXPIRED'));
+    const session = renderHook(() => useCheckAutosave({ ...context, store: sessionStore, send: sessionSend }));
+    await act(async () => { await expect(session.result.current.persistAndSend(valueDraft)).rejects.toMatchObject({ code: 'SESSION_EXPIRED' }); });
+    await advanceTime(60_000);
+    expect(sessionSend).toHaveBeenCalledOnce();
+    expect(session.result.current.pendingCount).toBe(1);
+    session.unmount();
+    await advanceTime(60_000);
+    expect(sessionSend).toHaveBeenCalledOnce();
+
+    for (const [error, terminalStatus] of [
+      [new ApiError(409, 'CHECK_COMPLETED'), 'completed'],
+      [new ApiError(404, 'CHECK_NOT_FOUND'), 'gone'],
+    ] as const) {
+      const store = new MemoryDraftStore();
+      const send = vi.fn().mockRejectedValue(error);
+      const hook = renderHook(() => useCheckAutosave({ ...context, store, send }));
+      await act(async () => { await expect(hook.result.current.persistAndSend(valueDraft)).rejects.toBeDefined(); });
+      expect(hook.result.current.status).toBe(terminalStatus);
+      await advanceTime(60_000);
+      expect(send).toHaveBeenCalledOnce();
+      hook.unmount();
+    }
+  });
+
+  it('AC5: versucht beim Wechsel zurück auf sichtbar sofort erneut zu senden', async () => {
+    vi.useFakeTimers();
+    const changeVisibility = fakeVisibility();
+    const store = new MemoryDraftStore();
+    const send = vi.fn().mockRejectedValueOnce(new ApiError(0, 'BACKEND_UNREACHABLE')).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send }));
+    await act(async () => { await expect(result.current.persistAndSend(valueDraft)).rejects.toBeDefined(); });
+    act(() => { changeVisibility('hidden'); });
+    act(() => { changeVisibility('visible'); });
+
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.current.pendingCount).toBe(0);
+  });
+
+  it('AC6: pausiert Zeitversuche im Hintergrund, bis die Seite wieder sichtbar ist', async () => {
+    vi.useFakeTimers();
+    const changeVisibility = fakeVisibility();
+    const store = new MemoryDraftStore();
+    const send = vi.fn().mockRejectedValue(new TypeError('network failed'));
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send }));
+    await act(async () => { await expect(result.current.persistAndSend(valueDraft)).rejects.toBeInstanceOf(TypeError); });
+    act(() => { changeVisibility('hidden'); });
+    await advanceTime(60_000);
+    expect(send).toHaveBeenCalledOnce();
+
+    act(() => { changeVisibility('visible'); });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('AC7: entfernt nach erfolgreichem Senden lokale Hinweise und den ausstehenden Zähler', async () => {
+    vi.useFakeTimers();
+    fakeVisibility();
+    const store = new MemoryDraftStore();
+    const send = vi.fn().mockRejectedValueOnce(new ApiError(0, 'BACKEND_UNREACHABLE')).mockResolvedValue(undefined);
+    let initialSend!: Promise<unknown>;
+    function DraftHintHarness() {
+      const autosave = useCheckAutosave({ ...context, store, send });
+      return <>
+        <button onClick={() => { initialSend = autosave.persistAndSend(valueDraft); }}>Eingabe speichern</button>
+        <output data-testid="pending-count">{autosave.pendingCount}</output>
+        {autosave.localDrafts.length > 0 && <p>nur auf diesem Gerät gespeichert</p>}
+      </>;
+    }
+    render(<DraftHintHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eingabe speichern' }));
+    await act(async () => { await expect(initialSend).rejects.toMatchObject({ code: 'BACKEND_UNREACHABLE' }); });
+    expect(screen.getByText('nur auf diesem Gerät gespeichert')).toBeInTheDocument();
+    expect(screen.getByTestId('pending-count')).toHaveTextContent('1');
+    await advanceTime(AUTOSAVE_RETRY_DELAYS_MS[0]);
+
+    expect(screen.queryByText('nur auf diesem Gerät gespeichert')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pending-count')).toHaveTextContent('0');
   });
 });

@@ -5,6 +5,8 @@ import { createDraftStore, draftId, type LocalDraft, type LocalDraftStore, Memor
 export type DraftFieldState = 'idle' | 'local' | 'sending' | 'saved' | { rejected: string };
 export type AutosaveStatus = 'saving' | 'saved' | 'offline' | 'sessionExpired' | 'completed' | 'gone';
 
+export const AUTOSAVE_RETRY_DELAYS_MS = [5_000, 10_000, 30_000] as const;
+
 export interface AutosaveDependencies {
   client: string;
   check: string;
@@ -41,10 +43,15 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const activeSend = useRef<Promise<unknown> | undefined>(undefined);
   const retryAfterNetworkFailure = useRef(false);
+  const retryDelayIndex = useRef(0);
   const rejected = useRef(new Set<string>());
   const groupedRatings = useRef(new Set<string>());
   const current = useRef(deps);
   current.current = deps;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  const pendingCountRef = useRef(localDrafts.length);
+  pendingCountRef.current = localDrafts.length;
   const fallback = useRef(new MemoryDraftStore());
   const defaultStore = useRef<Promise<LocalDraftStore> | undefined>(undefined);
   if (!defaultStore.current) defaultStore.current = createDraftStore().then((store) => store ?? fallback.current).catch(() => fallback.current);
@@ -133,6 +140,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
     const remaining = await store.listByCheck(client, check, username);
     setLocalDrafts(remaining);
     setStatus(networkFailure ? 'offline' : remaining.some((entry) => !rejected.current.has(entry.id)) ? 'saving' : 'saved');
+    if (!networkFailure && remaining.length === 0) retryDelayIndex.current = 0;
     if (networkFailure) throw markPersisted(networkError, true);
     if (validationFailure) throw markPersisted(validationFailure, true);
     return responseCount === 1 ? response : undefined;
@@ -234,11 +242,54 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
   }, [deps.client, deps.check, deps.username, deps.store, enqueueSend]);
 
   useEffect(() => {
-    const retry = () => { rejected.current.clear(); void enqueueSend().catch(() => undefined); };
+    const retry = () => {
+      rejected.current.clear();
+      void enqueueSend().catch(() => undefined);
+    };
     window.addEventListener('online', retry);
     window.addEventListener('checkit:session-changed', retry);
     return () => { window.removeEventListener('online', retry); window.removeEventListener('checkit:session-changed', retry); };
   }, [enqueueSend]);
+
+  useEffect(() => {
+    const terminal = status === 'sessionExpired' || status === 'completed' || status === 'gone';
+    if (localDrafts.length === 0 || status !== 'offline' || terminal) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const clearTimer = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    };
+    const schedule = () => {
+      clearTimer();
+      if (document.visibilityState !== 'visible' || statusRef.current !== 'offline' || pendingCountRef.current === 0) return;
+      const delay = AUTOSAVE_RETRY_DELAYS_MS[Math.min(retryDelayIndex.current, AUTOSAVE_RETRY_DELAYS_MS.length - 1)];
+      timer = setTimeout(() => {
+        timer = undefined;
+        if (document.visibilityState !== 'visible' || statusRef.current !== 'offline' || pendingCountRef.current === 0) return;
+        retryDelayIndex.current = Math.min(retryDelayIndex.current + 1, AUTOSAVE_RETRY_DELAYS_MS.length - 1);
+        void enqueueSend().catch(() => undefined).finally(schedule);
+      }, delay);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') {
+        clearTimer();
+        return;
+      }
+      if (statusRef.current === 'offline' && pendingCountRef.current > 0) {
+        retryDelayIndex.current = 0;
+        void enqueueSend().catch(() => undefined);
+      }
+      schedule();
+    };
+
+    schedule();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearTimer();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [localDrafts.length, status, enqueueSend]);
 
   return { fields, pendingCount: localDrafts.length, status, localDrafts, persistentAvailable, unacceptedCount, persistAndSend, persistManyAndSend, sendNow: async () => { rejected.current.clear(); await enqueueSend(); } };
 }
