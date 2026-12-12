@@ -76,7 +76,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
     for (let pass = 0; pass < 20; pass += 1) {
       const drafts = await store.listByCheck(client, check, username);
       setLocalDrafts(drafts);
-      drafts.sort((a, b) => Number(a.kind !== 'quantity') - Number(b.kind !== 'quantity') || a.enteredAt - b.enteredAt);
+      drafts.sort((a, b) => draftOrder(a, b, drafts));
       const processed = new Set<string>();
       let madeProgress = false;
       for (const draft of drafts) {
@@ -303,4 +303,18 @@ function isNetworkError(error: unknown): boolean {
   return error instanceof TypeError || (error instanceof ApiError && (
     error.status === 0 || error.status === 503 || error.code === 'BACKEND_UNREACHABLE'
   ));
+}
+
+function draftOrder(a: LocalDraft, b: LocalDraft, drafts: LocalDraft[]): number {
+  const effectiveTime = (draft: LocalDraft) => {
+    if (draft.kind !== 'quantity') return draft.enteredAt;
+    const earliestRating = drafts.filter((entry) => entry.unit === draft.unit && entry.item === draft.item
+      && entry.kind === 'rating')
+      .reduce((earliest, entry) => Math.min(earliest, entry.enteredAt), Number.POSITIVE_INFINITY);
+    return Math.min(draft.enteredAt, earliestRating);
+  };
+  return effectiveTime(a) - effectiveTime(b)
+    || Number(b.kind === 'quantity' && a.unit === b.unit && a.item === b.item)
+      - Number(a.kind === 'quantity' && a.unit === b.unit && a.item === b.item)
+    || a.enteredAt - b.enteredAt;
 }

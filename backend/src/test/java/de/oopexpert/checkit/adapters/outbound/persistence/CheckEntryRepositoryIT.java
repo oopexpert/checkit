@@ -28,7 +28,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Integrationsrisiko: echte PostgreSQL-Composite-FKs, tenant/owner SQL-Filter und FOR UPDATE-Serialisierung gegenueberliegender Schreibvorgaenge. */
+/** Integrationsrisiko: PostgreSQL-Constraints, Composite-FKs, tenant/owner SQL-Filter und FOR UPDATE-Serialisierung. */
 @Tag("integration")
 class CheckEntryRepositoryIT {
     private static TestDatabase database;
@@ -122,6 +122,59 @@ class CheckEntryRepositoryIT {
         entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ZERO);
         assertEquals(0, count("check_rating", fixture.checkRowId()), "Menge null entfernt Null-Bewertungen vor der Item-Zeile");
         assertEquals(1, count("check_item", fixture.checkRowId()), "Menge null bleibt als gespeicherte Menge erhalten");
+
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), BigDecimal.ONE);
+        assertEquals(BigDecimal.ONE, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
+                .ratings().get(fixture.secondQualityId()), "Wert ist vor dem Setzen der Zeilenbegründung gespeichert");
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund A");
+        CheckEntry reasonedAfterValue = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
+        assertEquals("Grund A", reasonedAfterValue.notRated().get(fixture.secondQualityId()), "Begründung ersetzt den Wert");
+        assertTrue(!reasonedAfterValue.ratings().containsKey(fixture.secondQualityId()));
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), null);
+        CheckEntry clearedReason = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
+        assertTrue(!clearedReason.notRated().containsKey(fixture.secondQualityId()), "Begründung wird zurückgenommen");
+        assertTrue(!clearedReason.ratings().containsKey(fixture.secondQualityId()), "Wert kommt nach dem Zurücknehmen nicht zurück");
+        entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), BigDecimal.ONE);
+        assertEquals(BigDecimal.ONE, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
+                .ratings().get(fixture.secondQualityId()), "Wert wird nach dem Zurücknehmen neu gesetzt");
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund A");
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund B");
+        assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
+                .notRated().get(fixture.secondQualityId()), "geänderte Begründung wird aktualisiert");
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ZERO);
+        assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
+                .notRated().get(fixture.secondQualityId()), "Menge 0 lässt die Zeilenbegründung stehen");
+
+        var emptyRating = new java.util.LinkedHashMap<Long, BigDecimal>();
+        emptyRating.put(fixture.secondQualityId(), null);
+        entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), emptyRating);
+        assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
+                .notRated().get(fixture.secondQualityId()), "Begründung bleibt nach Sammel-PUT mit null");
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund B");
+        entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(),
+                java.util.Map.of(fixture.secondQualityId(), BigDecimal.ZERO));
+        assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
+                .notRated().get(fixture.secondQualityId()), "Begründung bleibt nach Sammel-PUT mit 0");
+
+        assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), BigDecimal.ONE, "direct SQL reason"),
+                "Constraint verletzt (23514): Wert und Begründung dürfen nicht gleichzeitig gesetzt sein");
+        assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), null, null),
+                "Constraint verletzt (23514): Wert und Begründung dürfen nicht gleichzeitig leer sein");
+        assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), null, "   "),
+                "Constraint verletzt (23514): Begründung darf nicht leer sein");
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "not applicable");
+        CheckEntry reasoned = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
+        assertEquals("not applicable", reasoned.notRated().get(fixture.secondQualityId()));
+        assertTrue(!reasoned.ratings().containsKey(fixture.secondQualityId()));
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), BigDecimal.ONE);
+        CheckEntry ratedAgain = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
+        assertEquals(BigDecimal.ONE, ratedAgain.ratings().get(fixture.secondQualityId()));
+        assertTrue(!ratedAgain.notRated().containsKey(fixture.secondQualityId()));
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), null);
+        assertEquals(BigDecimal.ONE, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
+                .ratings().get(fixture.secondQualityId()), "Begründung leeren löscht keinen Wert");
 
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
                 "INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quantity) "
@@ -344,6 +397,20 @@ class CheckEntryRepositoryIT {
             statement.setLong(1,checkId); try(var rows=statement.executeQuery()) { rows.next(); return rows.getInt(1); }
         }
     }
+    private static void assertConstraintViolation(SqlAction action, String message) throws Exception {
+        SQLException failure = assertThrows(SQLException.class, action::run, message);
+        assertEquals("23514", failure.getSQLState(), message);
+    }
+    private static void insertRawRating(Fixture fixture, long qualityId, BigDecimal value, String reason) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value,reason) "
+                        + "SELECT id,profile_release_id,schema_release_id,?,?,?,?,? FROM check_record WHERE id=?")) {
+            statement.setLong(1, fixture.unitId()); statement.setLong(2, fixture.assignmentId()); statement.setLong(3, qualityId);
+            statement.setBigDecimal(4, value); statement.setString(5, reason); statement.setLong(6, fixture.checkRowId());
+            statement.executeUpdate();
+        }
+    }
+    @FunctionalInterface private interface SqlAction { void run() throws SQLException; }
     private static DataSourcePort source() { return new DataSourcePort() { @Override public DataSource dataSource() { return pool; } }; }
     private static JdbcCheckRepository repository() { return new JdbcCheckRepository(source()); }
     private record Fixture(long clientId,long otherClientId,long checkRowId,UUID publicId,long unitId,long otherUnitId,long assignmentId,long otherAssignmentId,

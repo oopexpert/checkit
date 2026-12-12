@@ -287,6 +287,8 @@ public class HttpServer {
                 checkController::putQuantity, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/ratings/{quality}",
                 checkController::putRating, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/ratings/{quality}/reason",
+                checkController::putRatingReason, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/ratings",
                 checkController::putRatings, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/reason",

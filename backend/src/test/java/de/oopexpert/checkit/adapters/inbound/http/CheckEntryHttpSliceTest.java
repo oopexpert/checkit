@@ -10,6 +10,8 @@ import de.oopexpert.checkit.domain.ClientName;
 import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.ProfileRelease;
 import de.oopexpert.checkit.domain.RequiredRatingSource;
+import de.oopexpert.checkit.domain.CheckScope;
+import de.oopexpert.checkit.domain.CheckState;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.math.BigDecimal;
@@ -85,6 +87,80 @@ class CheckEntryHttpSliceTest {
         assertEquals(200, clear.statusCode(), clear.body());
         assertTrue(json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0)
                 .path("ratings").get(0).path("value").isNull());
+    }
+
+    @Test
+    void ratingReasonIsIdempotentAndUpdatesReadModelAndSummary() throws Exception {
+        SliceHttpClient client = login();
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
+
+        var reason = client.put(ratingReasonPath(), "{\"reason\":\"  nicht sichtbar  \"}");
+        assertEquals(200, reason.statusCode(), reason.body());
+        JsonNode reasonedRating = json(reason.body()).path("item").path("ratings").get(0);
+        assertTrue(reasonedRating.path("value").isNull());
+        assertEquals("REASONED", reasonedRating.path("state").asText());
+        assertEquals("nicht sichtbar", reasonedRating.path("reason").asText());
+        assertEquals("RATING", reasonedRating.path("reasonLevel").asText());
+
+        var repeated = client.put(ratingReasonPath(), "{\"reason\":\"nicht sichtbar\"}");
+        assertEquals(200, repeated.statusCode(), repeated.body());
+        assertEquals(reasonedRating, json(repeated.body()).path("item").path("ratings").get(0));
+
+        JsonNode summary = json(client.get(BASE + "/" + check).body()).path("summary");
+        assertEquals(1, summary.path("total").asInt());
+        assertEquals(1, summary.path("rated").asInt());
+        assertEquals(0, summary.path("recorded").asInt());
+        assertEquals(0, summary.path("missing").asInt());
+        assertEquals(0, summary.path("missingRatings").size());
+        assertEquals(1, summary.path("notRatedRatings").asInt());
+
+        assertEquals(200, client.put(ratingPath(), "{\"value\":null}").statusCode(),
+                "einen Wert leeren lässt die Zeilenbegründung bestehen");
+        JsonNode retainedReason = json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0)
+                .path("ratings").get(0);
+        assertEquals("nicht sichtbar", retainedReason.path("reason").asText());
+        assertEquals("RATING", retainedReason.path("reasonLevel").asText());
+
+        assertEquals(200, client.put(ratingPath(), "{\"value\":1}").statusCode());
+        JsonNode replaced = json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0)
+                .path("ratings").get(0);
+        assertEquals("RATED", replaced.path("state").asText());
+        assertTrue(replaced.path("reason").isNull());
+        assertTrue(replaced.path("reasonLevel").isNull());
+    }
+
+    @Test
+    void ratingReasonMapsValidationMissingObjectsAccessAndCompletedCheck() throws Exception {
+        SliceHttpClient owner = login();
+        var blank = owner.put(ratingReasonPath(), "{\"reason\":\"   \"}");
+        assertEquals(422, blank.statusCode(), blank.body());
+        assertEquals("VALIDATION_FAILED", json(blank.body()).path("code").asText());
+        assertEquals("REASON_REQUIRED", json(blank.body())
+                .path("fieldErrors").get(0).path("code").asText());
+        var tooLong = owner.put(ratingReasonPath(), "{\"reason\":\"" + "x".repeat(501) + "\"}");
+        assertEquals(422, tooLong.statusCode(), tooLong.body());
+        assertEquals("REASON_TOO_LONG", json(tooLong.body()).path("fieldErrors").get(0).path("code").asText());
+
+        var missingQuality = owner.put(path() + "/ratings/unknown/reason", "{\"reason\":\"Grund\"}");
+        assertEquals(404, missingQuality.statusCode(), missingQuality.body());
+        assertEquals("CHECK_ITEM_NOT_FOUND", json(missingQuality.body()).path("code").asText());
+        var missingCheck = owner.put(BASE + "/" + UUID.randomUUID() + "/units/" + encode(UNIT) + "/items/"
+                + encode(ITEM) + "/ratings/" + encode(QUALITY) + "/reason", "{\"reason\":\"Grund\"}");
+        assertEquals(404, missingCheck.statusCode(), missingCheck.body());
+        assertEquals("CHECK_NOT_FOUND", json(missingCheck.body()).path("code").asText());
+
+        assertEquals(403, loginAs("security_admin").put(ratingReasonPath(), "{\"reason\":\"Grund\"}").statusCode());
+        assertEquals(201, loginAs("ben").put(BASE + "/" + UUID.randomUUID(), "{\"profile\":\"Profil\"}").statusCode());
+        assertEquals(404, loginAs("ben").put(ratingReasonPath(), "{\"reason\":\"Grund\"}").statusCode());
+
+        var completedCheck = app.checkRepository().complete(new CheckScope(1, "anna"), check);
+        assertEquals(CheckState.COMPLETED, completedCheck.state(), "der Fake muss die Prüfung tatsächlich abschließen");
+        var completed = owner.put(ratingReasonPath(), "{\"reason\":\"Grund\"}");
+        assertEquals(409, completed.statusCode(), completed.body());
+        assertEquals("CHECK_COMPLETED", json(completed.body()).path("code").asText());
+        assertTrue(app.checkEntryRepository().calls().stream().noneMatch(call -> call.startsWith("putRatingReason:")),
+                "die Sperre muss vor dem Repository-Schreiben greifen");
     }
 
     @Test
@@ -172,6 +248,7 @@ class CheckEntryHttpSliceTest {
 
     private String quantityPath() { return path() + "/quantity"; }
     private String ratingPath() { return path() + "/ratings/" + encode(QUALITY); }
+    private String ratingReasonPath() { return ratingPath() + "/reason"; }
     private String path() { return BASE + "/" + check + "/units/" + encode(UNIT) + "/items/" + encode(ITEM); }
     private static String encode(String segment) {
         return java.net.URLEncoder.encode(segment, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");

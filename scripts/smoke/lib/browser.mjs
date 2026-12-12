@@ -248,7 +248,7 @@ export async function connectToPage() {
         checkDeleteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
       }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
-        && /\/checks\/[0-9a-f-]+\/units\/[^/]+\/items\/[^/]+\/(quantity|ratings(?:\/[^/]+)?|reason)$/.test(new URL(data.params.request.url).pathname)) {
+        && /\/checks\/[0-9a-f-]+\/units\/[^/]+\/items\/[^/]+\/(quantity|ratings(?:\/[^/]+)?(?:\/reason)?|reason)$/.test(new URL(data.params.request.url).pathname)) {
         checkEntryWriteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, startedAt: Date.now(), completedAt: undefined, status: undefined })
       }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'

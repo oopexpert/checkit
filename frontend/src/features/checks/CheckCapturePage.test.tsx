@@ -13,12 +13,12 @@ import { MemoryDraftStore } from './localDraft/LocalDraftStore';
 
 const sheet: CheckStructure = {
   check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
-  summary: { total: 3, rated: 1, recorded: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 3 },
+  summary: { total: 3, rated: 1, recorded: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, notRatedRatings: 0, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 3 },
   units: [
     { name: 'WC 1', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 3, quantity: null, reason: null,
-      ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] },
+      ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING', reason: null, reasonLevel: null }, { qualityElementType: 'geleert', value: null, state: 'MISSING', reason: null, reasonLevel: null }] }] },
     { name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: null, quantity: 2, reason: null,
-      ratings: [{ qualityElementType: 'sauber', value: 1, state: 'RATED' }] }] },
+       ratings: [{ qualityElementType: 'sauber', value: 1, state: 'RATED', reason: null, reasonLevel: null }] }] },
   ],
 };
 
@@ -48,6 +48,99 @@ describe('CheckCapture', () => {
     expect(await runAxe(view.container)).toEqual([]);
   });
 
+  it('Zeilenmodus, Pflichtbegründung, Sperre und Rückwechsel fokussieren den Umschalter', async () => {
+    const saveRatingReason = vi.fn(async (_client: string, _check: string, _unit: string, _item: string,
+      _quality: string, reason: string | null) => ({ item: { ...sheet.units[0].items[0], ratings: [
+        { qualityElementType: 'bestückt', value: null, state: reason ? 'REASONED' : 'MISSING',
+          reason, reasonLevel: reason ? 'RATING' : null }, sheet.units[0].items[0].ratings[1],
+      ] } }));
+    const view = renderCapture({ saveRatingReason });
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    const selectReason = screen.getByRole('button', { name: 'bestückt: nicht bewertet' });
+    await userEvent.click(selectReason);
+    expect(selectReason).toHaveFocus();
+    const value = screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    expect(value).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Alles ok' })[0]).toBeDisabled();
+    const reason = screen.getByRole('textbox', { name: 'Begründung für bestückt' });
+    await userEvent.click(reason);
+    await userEvent.tab();
+    expect(await screen.findByText('Begründung eintragen.')).toBeInTheDocument();
+    expect(saveRatingReason).not.toHaveBeenCalled();
+    await userEvent.type(reason, 'Nicht zugänglich');
+    fireEvent.blur(reason);
+    await waitFor(() => expect(saveRatingReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', 'Nicht zugänglich'));
+    expect(await screen.findByText('Begründet nicht bewertet: Nicht zugänglich')).toBeInTheDocument();
+    const updatedRating: CheckStructure['units'][number]['items'][number]['ratings'][number] = {
+      qualityElementType: 'bestückt', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' };
+    const reload = vi.fn(async (_client: string, _check: string): Promise<CheckStructure> => ({ ...structuredClone(sheet), units: [{ ...sheet.units[0], items: [{
+      ...sheet.units[0].items[0], ratings: [updatedRating, sheet.units[0].items[0].ratings[1]],
+    }] }, sheet.units[1]] }));
+    view.unmount();
+    const nextView = renderCapture({ load: reload, saveRatingReason });
+    await screen.findByRole('button', { name: 'bestückt: nicht bewertet' });
+    const rated = screen.getByRole('button', { name: 'bestückt: bewertet' });
+    await userEvent.click(rated);
+    await waitFor(() => expect(saveRatingReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', null));
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('');
+    expect(await runAxe(nextView.container)).toEqual([]);
+  });
+
+  it('Alles ok setzt nur den Zeilenwert und fordert bei fehlender Menge diese am Mengenfeld an', async () => {
+    const saveRating = vi.fn(async () => undefined);
+    const view = renderCapture({ saveRating });
+    expect(await screen.findAllByRole('button', { name: 'Alles ok' })).toHaveLength(2);
+    await userEvent.click(view.container.querySelector('[data-quality="bestückt"] .check-capture__everything-ok') as HTMLButtonElement);
+    await waitFor(() => expect(saveRating).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', 3));
+    expect(view.deps.saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 3);
+
+    view.unmount();
+    const missingQuantity = renderCapture({
+      load: vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].defaultQuantity = null; return data; }),
+    });
+    expect(await screen.findAllByRole('button', { name: 'Alles ok' })).toHaveLength(2);
+    await userEvent.click(missingQuantity.container.querySelector('[data-quality="bestückt"] .check-capture__everything-ok') as HTMLButtonElement);
+    expect(await screen.findByText('Menge eintragen')).toBeInTheDocument();
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveFocus();
+    expect(missingQuantity.deps.saveRating).not.toHaveBeenCalled();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('speichert eine Zeilenbegründung als abgelehnten Entwurf, der mit Feldfehler erhalten bleibt', async () => {
+    const store = new MemoryDraftStore();
+    const saveRatingReason = vi.fn(async () => { throw new ApiError(422, 'VALIDATION_FAILED',
+      [{ field: 'reason', code: 'REASON_REQUIRED' }]); });
+    const view = renderCapture({ username: 'anna', draftStore: store, saveRatingReason });
+    const toggle = await screen.findByRole('button', { name: 'bestückt: nicht bewertet' });
+    await userEvent.click(toggle);
+    const field = screen.getByRole('textbox', { name: 'Begründung für bestückt' });
+    await userEvent.type(field, 'Unerreichbar');
+    fireEvent.blur(field);
+    expect(await screen.findByText('Begründung eintragen.')).toBeInTheDocument();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveFocus();
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toMatchObject([
+      { kind: 'ratingReason', quality: 'bestückt', value: 'Unerreichbar' },
+    ]);
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('stellt eine lokal gespeicherte Zeilenbegründung wieder her und sendet den Typ mit der API-Antwort', async () => {
+    const store = new MemoryDraftStore();
+    await store.put({ id: 'local-rating-reason', client: 'Demo', check: 'private-check', username: 'anna',
+      unit: 'WC 1', item: 'Mülleimer', quality: 'bestückt', kind: 'ratingReason', value: 'Nicht zugänglich', enteredAt: 4 });
+    const saveRatingReason = vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE'));
+    renderCapture({ username: 'anna', draftStore: store, saveRatingReason });
+    const reason = await screen.findByRole('textbox', { name: 'Begründung für bestückt' });
+    await waitFor(() => expect(reason).toHaveValue('Nicht zugänglich'));
+    expect(await screen.findByText('nur auf diesem Gerät gespeichert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'bestückt: nicht bewertet' })).toHaveAttribute('aria-pressed', 'true');
+    const draft = await store.listByCheck('Demo', 'private-check', 'anna');
+    expect(draft).toHaveLength(1);
+    expect(draft[0]).toMatchObject({ kind: 'ratingReason', quality: 'bestückt', value: 'Nicht zugänglich' });
+  });
+
   it('sammelt leere Bewertungen in einem PUT, speichert zuerst die Standardmenge und wechselt weiter', async () => {
     const saveQuantity = vi.fn(async () => undefined);
     const saveRatings = vi.fn(async () => undefined);
@@ -63,7 +156,7 @@ describe('CheckCapture', () => {
 
   it('meldet fehlende Menge am Feld und belässt Sammelklick sowie Fokus dort', async () => {
     const view = renderCapture({ load: vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].defaultQuantity = null; return data; }) });
-    const button = await screen.findByRole('button', { name: /Alle/u });
+    const button = await screen.findByRole('button', { name: 'Alle 2 erfüllt, weiter' });
     await userEvent.click(button);
     const quantity = screen.getByLabelText('Menge (Stück)');
     expect(await screen.findByText('Menge eintragen')).toBeInTheDocument();
@@ -76,13 +169,14 @@ describe('CheckCapture', () => {
     const saveReason = vi.fn(async () => ({ item: { ...sheet.units[0].items[0], reason: 'Tür verschlossen', ratings: sheet.units[0].items[0].ratings.map((rating) => ({ ...rating, state: 'REASONED' })) } }));
     const view = renderCapture({ saveReason });
     await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Nicht bewertet' }));
-    const reason = await screen.findByRole('textbox', { name: 'Begründung' });
+    await userEvent.click(screen.getByRole('button', { name: 'bestückt: nicht bewertet' }));
+    const reason = await screen.findByRole('textbox', { name: 'Begründung für bestückt' });
     await userEvent.type(reason, 'Tür verschlossen');
-    await userEvent.tab();
-    await waitFor(() => expect(saveReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'Tür verschlossen'));
-    expect(screen.getByText('Begründet nicht bewertet: Tür verschlossen')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Doch bewerten' })).toBeInTheDocument();
+    fireEvent.blur(reason);
+    await waitFor(() => expect(saveReason).not.toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('Begründet nicht bewertet: Tür verschlossen')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Doch bewerten' })).not.toBeInTheDocument();
+    expect(saveReason).not.toHaveBeenCalled();
     expect(await runAxe(view.container)).toEqual([]);
   });
 
@@ -111,9 +205,9 @@ describe('CheckCapture', () => {
   it('verlangt eine nicht leere Begründung, bevor der Bildschirm verlassen wird', async () => {
     const view = renderCapture();
     await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Nicht bewertet' }));
-    const reason = await screen.findByRole('textbox', { name: 'Begründung' });
-    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await userEvent.click(screen.getByRole('button', { name: 'bestückt: nicht bewertet' }));
+    const reason = await screen.findByRole('textbox', { name: 'Begründung für bestückt' });
+    await userEvent.click(screen.getByRole('button', { name: 'Alle 3 erfüllt, weiter' }));
     expect(await screen.findByText('Begründung eintragen.')).toBeInTheDocument();
     await waitFor(() => expect(reason).toHaveFocus());
     expect(view.deps.saveRating).not.toHaveBeenCalled();
@@ -126,7 +220,8 @@ describe('CheckCapture', () => {
     const quantity = await screen.findByLabelText('Menge (Stück)');
     await userEvent.type(quantity, '0');
     expect(await screen.findByText('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Nicht bewertet' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /: nicht bewertet$/u })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /: nicht bewertet$/u })).toHaveLength(2);
     await userEvent.click(screen.getByRole('button', { name: 'Keine Gegenstände, weiter' }));
     expect(saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 0);
     expect(saveRatings).not.toHaveBeenCalled();
@@ -171,6 +266,8 @@ describe('CheckCapture', () => {
     await user.type(rating, '4');
     await user.tab();
     expect(await screen.findByText('Höchstens 3 möglich, die Menge ist 3.')).toBeInTheDocument();
+    expect(document.getElementById('capture-rating-error-0')).toHaveTextContent('Höchstens 3 möglich, die Menge ist 3.');
+    expect(rating).toHaveAttribute('aria-describedby', expect.stringContaining('capture-rating-error-0'));
     await waitFor(() => expect(rating).toHaveFocus());
     expect(view.deps.saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 3);
     expect(view.deps.saveRating).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', 4);
@@ -305,7 +402,15 @@ describe('CheckCapture', () => {
   it('macht nach CHECK_COMPLETED lesend, erhält Eingaben, fokussiert die Überschrift und sendet nichts mehr', async () => {
     const saveQuantity = vi.fn(async () => { throw new ApiError(409, 'CHECK_COMPLETED'); });
     const saveRating = vi.fn(async () => { throw new ApiError(409, 'CHECK_COMPLETED'); });
-    const view = renderCapture({ saveQuantity, saveRating });
+    const load = vi.fn(async () => {
+      const data = structuredClone(sheet);
+      data.units[0].items[0].ratings = [
+        { qualityElementType: 'bestückt', value: 2, state: 'RATED', reason: null, reasonLevel: null },
+        { qualityElementType: 'geleert', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' },
+      ];
+      return data;
+    });
+    const view = renderCapture({ load, saveQuantity, saveRating });
     const quantity = await screen.findByRole('textbox', { name: 'Menge (Stück)' });
     await userEvent.clear(quantity);
     await userEvent.type(quantity, '4');
@@ -316,8 +421,15 @@ describe('CheckCapture', () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(quantity).toHaveAttribute('readonly');
     expect(quantity).toHaveValue('4');
-    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 4' })).toHaveAttribute('readonly');
-    expect(screen.queryByRole('checkbox', { name: 'Nicht bewertet' })).not.toBeInTheDocument();
+    const rating = screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 4' });
+    expect(rating).toHaveAttribute('readonly');
+    expect(rating).not.toBeDisabled();
+    expect(rating).toHaveValue('2');
+    const reason = screen.getByRole('textbox', { name: 'Begründung für geleert' });
+    expect(reason).toHaveAttribute('readonly');
+    expect(reason).not.toBeDisabled();
+    expect(reason).toHaveValue('Nicht zugänglich');
+    expect(screen.getByRole('button', { name: 'bestückt: nicht bewertet' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('link', { name: 'Zur Ansicht der Prüfung' })).toHaveAttribute('href', '/my-clients/Demo/checks/private-check');
     expect(screen.queryByRole('button', { name: 'Weiter' })).not.toBeInTheDocument();
 
@@ -511,8 +623,9 @@ describe('CheckCapture', () => {
     const label = row.querySelector('label')!;
     expect(row.firstElementChild).toBe(label);
     expect(label.parentElement).toBe(row);
-    expect(elements.indexOf(label)).toBeLessThan(elements.indexOf(error));
-    expect(elements.indexOf(error)).toBeLessThan(elements.indexOf(field.closest('.check-capture__rating-input')!));
+    expect(row.contains(error)).toBe(true);
+    expect(row.querySelector('.check-capture__rating-controls')).toBeInTheDocument();
+    expect(error.compareDocumentPosition(field.closest('.check-capture__rating-input')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(elements.indexOf(field.closest('.check-capture__rating-input')!)).toBeLessThan(elements.indexOf(screen.getByText('4 von 3 erfüllt')));
     expect(screen.getByText('4 von 3 erfüllt')).toHaveClass('check-capture__hint');
     expect(await runAxe(view.container)).toEqual([]);

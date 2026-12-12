@@ -9,6 +9,7 @@ import de.oopexpert.checkit.CheckRepositoryPort;
 import de.oopexpert.checkit.ReleaseRequiredRatingSourcePort;
 import de.oopexpert.checkit.domain.AuthenticatedUser;
 import de.oopexpert.checkit.domain.Check;
+import de.oopexpert.checkit.domain.CheckCompletedException;
 import de.oopexpert.checkit.domain.CheckEntry;
 import de.oopexpert.checkit.domain.CheckEntryKey;
 import de.oopexpert.checkit.domain.CheckScope;
@@ -18,6 +19,7 @@ import de.oopexpert.checkit.domain.ClientRole;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.RequiredRatingSource;
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,6 +41,29 @@ class CheckEntryServiceTest {
         CheckEntryService service = service(contexts, checks, calls);
         assertEquals("CLIENT_NOT_FOUND", assertThrows(NotFoundException.class,
                 () -> service.setQuantity("fremd", ID.toString(), "WC 1", "Mülleimer", 2)).code());
+        assertEquals(List.of("permission"), calls);
+    }
+
+    @Test
+    void ratingReasonChecksPermissionBeforeLoadingOrResolvingStructure() {
+        var calls = new java.util.ArrayList<String>();
+        ClientContextResolver contexts = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forMember(String name) {
+                calls.add("permission");
+                throw new NotFoundException("CLIENT_NOT_FOUND");
+            }
+        };
+        CheckRepositoryPort checks = new CheckRepositoryPort() {
+            @Override public Optional<Check> find(CheckScope scope, UUID id) {
+                calls.add("check");
+                return Optional.empty();
+            }
+        };
+
+        var failure = assertThrows(NotFoundException.class, () -> service(contexts, checks, calls)
+                .setRatingReason("fremd", ID.toString(), "WC 1", "Mülleimer", "bestückt", "Grund"));
+
+        assertEquals("CLIENT_NOT_FOUND", failure.code());
         assertEquals(List.of("permission"), calls);
     }
 
@@ -67,6 +92,49 @@ class CheckEntryServiceTest {
                 () -> service(member(calls), checks, calls).setQuantity("Klinik", ID.toString(), "WC 1", "Mülleimer", 1));
         assertEquals("CHECK_COMPLETED", failure.getMessage());
         assertEquals(List.of("permission", "check"), calls);
+    }
+
+    @Test
+    void ratingReasonRejectsCompletedCheckBeforeRepositoryWrite() {
+        var calls = new java.util.ArrayList<String>();
+        ClientContextResolver contexts = member(calls);
+        CheckRepositoryPort checks = new CheckRepositoryPort() {
+            @Override public Optional<Check> find(CheckScope scope, UUID id) {
+                calls.add("check");
+                return Optional.of(new Check(ID, "Profil", 1, Instant.EPOCH, "anna", CheckState.COMPLETED));
+            }
+        };
+        CheckEntryRepositoryPort entries = new CheckEntryRepositoryPort() {
+            @Override public CheckEntryKey resolve(CheckScope scope, UUID id, String unit, String item, String quality) {
+                calls.add("resolve");
+                return new CheckEntryKey(1, 2, 3);
+            }
+            @Override public CheckEntry putRatingReason(CheckScope scope, UUID id, long unit, long item, long quality,
+                    String reason) {
+                calls.add("putRatingReason");
+                return new CheckEntry(null, null, Map.of(), Map.of(quality, reason));
+            }
+            @Override public CheckEntry find(CheckScope scope, UUID id, long unit, long item) {
+                calls.add("find");
+                return new CheckEntry(null, null, Map.of(), Map.of(3L, "Grund"));
+            }
+        };
+        ReleaseRequiredRatingSourcePort source = new ReleaseRequiredRatingSourcePort() {
+            @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
+                calls.add("source");
+                return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Sanitär")),
+                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer", "Stück")),
+                        List.of(new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer", "bestückt")),
+                        List.of(new RequiredRatingSource.CheckElement("WC 1", "Mülleimer", BigDecimal.ONE)));
+            }
+        };
+        var service = new CheckEntryService(contexts, authentication("anna"), checks, source, entries);
+
+        var failure = assertThrows(CheckCompletedException.class, () -> service.setRatingReason(
+                "Klinik", ID.toString(), "WC 1", "Mülleimer", "bestückt", "Grund"));
+
+        assertEquals("CHECK_COMPLETED", failure.getMessage());
+        assertEquals(List.of("permission", "check"), calls, "keine Struktur- oder Repository-Schreibzugriffe");
     }
 
     @Test
@@ -121,6 +189,45 @@ class CheckEntryServiceTest {
         assertEquals(new CheckEntryService.MissingRating("WC 10", "Ähre", "sauber"),
                 view.summary().missingRatings().getLast());
         assertEquals(List.of("anna"), sourceCalls);
+    }
+
+    @Test
+    void summaryCountsReasonedRatingsAsDoneButNotRecordedOrMissing() {
+        ClientContextResolver contexts = member(new java.util.ArrayList<>());
+        CheckRepositoryPort checks = new CheckRepositoryPort() {
+            @Override public Optional<Check> find(CheckScope scope, UUID id) {
+                return Optional.of(new Check(ID, "Profil", 1, Instant.EPOCH, "anna", CheckState.OPEN));
+            }
+        };
+        ReleaseRequiredRatingSourcePort source = new ReleaseRequiredRatingSourcePort() {
+            @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
+                return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Sanitär")),
+                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer", "Stück")),
+                        List.of(new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer", "bestückt")),
+                        List.of(new RequiredRatingSource.CheckElement("WC 1", "Mülleimer", new BigDecimal("3"))));
+            }
+        };
+        CheckEntryRepositoryPort entries = new CheckEntryRepositoryPort() {
+            @Override public CheckEntryKey resolve(CheckScope scope, UUID id, String unit, String item, String quality) {
+                return new CheckEntryKey(1, 2, 3);
+            }
+            @Override public CheckEntry find(CheckScope scope, UUID id, long unit, long item) {
+                return new CheckEntry(null, null, Map.of(), Map.of(3L, "nicht erforderlich"));
+            }
+        };
+
+        var view = new CheckEntryService(contexts, authentication("anna"), checks, source, entries).get("Klinik", ID.toString());
+
+        var rating = view.units().getFirst().items().getFirst().ratings().getFirst();
+        assertEquals("REASONED", rating.state());
+        assertEquals("nicht erforderlich", rating.reason());
+        assertEquals("RATING", rating.reasonLevel());
+        assertEquals(1, view.summary().total());
+        assertEquals(1, view.summary().rated());
+        assertEquals(0, view.summary().recorded());
+        assertEquals(0, view.summary().missing());
+        assertEquals(0, view.summary().missingRatings().size());
+        assertEquals(1, view.summary().notRatedRatings());
     }
 
     private static CheckEntryService service(ClientContextResolver contexts, CheckRepositoryPort checks, List<String> calls) {

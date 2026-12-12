@@ -40,6 +40,7 @@ class FlywayMigrationsIT {
     private static final String V17 = "17:check element default quantity:true";
     private static final String V18 = "18:check record:true";
     private static final String V19 = "19:check item rating:true";
+    private static final String V20 = "20:check rating reason:true";
 
     @Test
     void firstStartAppliesV1AndSecondStartAppliesNothing() throws SQLException {
@@ -47,13 +48,13 @@ class FlywayMigrationsIT {
         assertEquals(List.of(), publicTables(database));
 
         try (TestApplication first = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19), history(database));
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20), history(database));
             assertRenamedDefaultQuantityColumnsAndValues(database);
             assertEquals(List.of("schema.origin=checkit"), metadata(database));
         }
 
         try (TestApplication second = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19), history(database), "Migrationen werden nicht erneut angewandt");
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20), history(database), "Migrationen werden nicht erneut angewandt");
             assertEquals(List.of("schema.origin=checkit"), metadata(database), "keine doppelte Zeile");
         }
         assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "authority_ref", "client", "check_schema",

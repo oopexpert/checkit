@@ -109,7 +109,7 @@ export const checksScenarios = [
 ];
 const overviewBase = {
   check: 'demo-check', profile: 'Standard', releaseNumber: 3, createdAt: releasedAt, state: 'OPEN' as const,
-  summary: { total: 3, rated: 0, recorded: 12, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [
+  summary: { total: 3, rated: 0, recorded: 12, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, notRatedRatings: 0, missingRatings: [
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' },
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'geleert' },
     { unit: 'Flur EG', checkElementType: 'Boden', qualityElementType: 'sichtbar sauber' },
@@ -158,6 +158,18 @@ export const checkCaptureScenarios = [
   scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [{ qualityElementType: 'bestückt', value: 1, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }] })),
   scenario('reason-set', 'Begründung gespeichert', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, reason: 'Tür verschlossen', ratings: [{ qualityElementType: 'bestückt', value: null, state: 'REASONED' }, { qualityElementType: 'geleert', value: null, state: 'REASONED' }] }] }] })),
   scenario('reasoned', 'Begründet nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { ...overviewBase.summary, total: 3, rated: 1, missing: 0, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 0, reason: 'Tür verschlossen', ratings: [{ qualityElementType: 'bestückt', value: null, state: 'QUANTITY_ZERO' }, { qualityElementType: 'geleert', value: null, state: 'QUANTITY_ZERO' }] }] }] })),
+  scenario('rating-not-rated', 'Zeile begründet nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
+    ...overviewBase, summary: { ...overviewBase.summary, rated: 1, missing: 2, notRatedRatings: 1 },
+    units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [
+      { qualityElementType: 'bestückt', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' },
+      { qualityElementType: 'geleert', value: null, state: 'MISSING', reason: null, reasonLevel: null },
+    ] }] }, overviewBase.units[1]],
+  })),
+  scenario('rating-reason-required', 'Begründung fehlt', ({ checkBackend }) => {
+    checkBackend?.replaceStructure('demo-check', overviewBase);
+    checkBackend?.failRatingReasonWith(422, 'REASON_REQUIRED');
+  }),
+  scenario('rating-everything-ok', 'Alles ok', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
   scenario('above-quantity', 'Wert über Menge', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
   scenario('below-values', 'Menge unter Bewertung', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [{ qualityElementType: 'bestückt', value: 3, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }] })),
   scenario('completed', 'Abgeschlossen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED' })),
@@ -695,7 +707,8 @@ export const registry: SandboxEntry[] = [
       const deps: CheckCaptureDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', unit: 'WC 2', item: 'Mülleimer', membership,
        username: s.id === 'no-local-storage' ? undefined : 'sandbox', draftStore, persistentDrafts: s.id !== 'no-local-storage',
       load: (client, check) => backend.getStructure(client, check), saveQuantity: (client, check, unit, item, quantity) => backend.saveQuantity(client, check, unit, item, quantity),
-       saveRating: (client, check, unit, item, quality, value) => backend.saveRating(client, check, unit, item, quality, value),
+        saveRating: (client, check, unit, item, quality, value) => backend.saveRating(client, check, unit, item, quality, value),
+        saveRatingReason: (client, check, unit, item, quality, reason) => backend.saveRatingReason(client, check, unit, item, quality, reason),
        saveRatings: (client, check, unit, item, values) => backend.saveRatings(client, check, unit, item, values),
        saveReason: (client, check, unit, item, reason) => backend.saveReason(client, check, unit, item, reason) };
      return <CheckCaptureScenarioView deps={deps} directCompleted={s.id === 'direct-completed' || s.id === 'completed'} />;

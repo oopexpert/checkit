@@ -9,6 +9,7 @@ export class FakeCheckBackend {
   private failure?: number;
   private checkFailure?: { status: number; code: string };
   private entryFailure?: { status: number; code: string };
+  private ratingReasonFailure?: { status: number; fieldCode: string };
   private entryFailureCount = 1;
   private deleteFailure?: { status: number; code: string };
   private completeBeforeNextEntry = false;
@@ -19,6 +20,7 @@ export class FakeCheckBackend {
   readonly ratingCalls: Array<{ client: string; check: string; unit: string; item: string; quality: string; value: number | null }> = [];
   readonly ratingsCalls: Array<{ client: string; check: string; unit: string; item: string; values: Record<string, number> }> = [];
   readonly reasonCalls: Array<{ client: string; check: string; unit: string; item: string; reason: string | null }> = [];
+  readonly ratingReasonCalls: Array<{ client: string; check: string; unit: string; item: string; quality: string; reason: string | null }> = [];
   readonly completionCalls: Array<{ client: string; check: string }> = [];
   readonly reopenCalls: Array<{ client: string; check: string }> = [];
   readonly deleteCalls: Array<{ client: string; check: string }> = [];
@@ -29,6 +31,7 @@ export class FakeCheckBackend {
   replaceStructure(check: string, structure: CheckStructure): void { this.structures.set(check, structuredClone(structure)); }
   failCheckWith(status: number, code: string): void { this.checkFailure = { status, code }; }
   failEntryWith(status: number, code: string, count = 1): void { this.entryFailure = { status, code }; this.entryFailureCount = count; }
+  failRatingReasonWith(status: number, fieldCode: string): void { this.ratingReasonFailure = { status, fieldCode }; }
   failDeleteWith(status: number, code: string): void { this.deleteFailure = { status, code }; }
   completeBeforeNextEntryWrite(): void { this.completeBeforeNextEntry = true; }
 
@@ -108,7 +111,8 @@ export class FakeCheckBackend {
     this.ratingCalls.push({ client, check, unit, item, quality, value });
     return this.updateItem(check, unit, item, (target) => {
       const rating = target.ratings.find((entry) => entry.qualityElementType === quality);
-      if (rating) { rating.value = value; rating.state = value === null ? 'MISSING' : 'RATED'; }
+      if (rating) { rating.value = value; rating.reason = null; rating.reasonLevel = null;
+        rating.state = value === null ? (target.quantity === 0 ? 'QUANTITY_ZERO' : target.reason ? 'REASONED' : 'MISSING') : 'RATED'; }
     });
   }
 
@@ -117,7 +121,7 @@ export class FakeCheckBackend {
     return this.updateItem(check, unit, item, (target) => {
       for (const [quality, value] of Object.entries(values)) {
         const rating = target.ratings.find((entry) => entry.qualityElementType === quality);
-        if (rating && rating.value === null) { rating.value = value; rating.state = 'RATED'; }
+        if (rating && rating.value === null && rating.reasonLevel !== 'RATING') { rating.value = value; rating.reason = null; rating.reasonLevel = null; rating.state = 'RATED'; }
       }
     });
   }
@@ -126,7 +130,28 @@ export class FakeCheckBackend {
     this.reasonCalls.push({ client, check, unit, item, reason });
     return this.updateItem(check, unit, item, (target) => {
       target.reason = reason;
-      target.ratings = target.ratings.map((rating) => ({ ...rating, state: rating.value !== null ? 'RATED' : target.quantity === 0 ? 'QUANTITY_ZERO' : reason ? 'REASONED' : 'MISSING' }));
+      target.ratings = target.ratings.map((rating) => ({ ...rating, reason: reason ? reason : null,
+        reasonLevel: reason ? 'ITEM' : null,
+        state: rating.value !== null ? 'RATED' : target.quantity === 0 ? 'QUANTITY_ZERO' : reason ? 'REASONED' : 'MISSING' }));
+    });
+  }
+
+  async saveRatingReason(client: string, check: string, unit: string, item: string, quality: string, reason: string | null): Promise<{ item: CheckItemUpdate }> {
+    this.ratingReasonCalls.push({ client, check, unit, item, quality, reason });
+    if (this.ratingReasonFailure) {
+      const { status, fieldCode } = this.ratingReasonFailure;
+      this.ratingReasonFailure = undefined;
+      throw new ApiError(status, 'VALIDATION_FAILED', [{ field: 'reason', code: fieldCode }]);
+    }
+    if (reason !== null && !reason.trim()) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'reason', code: 'REASON_REQUIRED' }]);
+    if (reason !== null && reason.trim().length > 500) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'reason', code: 'REASON_TOO_LONG' }]);
+    return this.updateItem(check, unit, item, (target) => {
+      const rating = target.ratings.find((entry) => entry.qualityElementType === quality);
+      if (!rating) return;
+      rating.reason = reason?.trim() ?? null;
+      rating.reasonLevel = reason === null ? null : 'RATING';
+      rating.value = null;
+      rating.state = reason !== null ? 'REASONED' : target.reason ? 'REASONED' : target.quantity === 0 ? 'QUANTITY_ZERO' : 'MISSING';
     });
   }
 

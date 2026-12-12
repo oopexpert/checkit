@@ -68,6 +68,15 @@ public class CheckEntryService {
         return item(access, unit, item);
     }
 
+    public ItemView setRatingReason(String clientName, String checkId, String unit, String item, String quality, String reason) {
+        Access access = access(clientName, checkId, true);
+        requireRequiredItem(access, unit, item, quality);
+        CheckEntryKey key = resolve(access, unit, item, quality);
+        String normalized = CheckItemRules.normalizeRatingReason(reason);
+        entries.putRatingReason(access.scope(), access.id(), key.unitId(), key.assignmentId(), key.qualityId(), normalized);
+        return item(access, unit, item);
+    }
+
     public ItemView setReason(String clientName, String checkId, String unit, String item, String reason) {
         Access access = access(clientName, checkId, true);
         requireRequiredItem(access, unit, item, null);
@@ -111,6 +120,7 @@ public class CheckEntryService {
         int missing = 0;
         int reasonedItems = 0;
         int zeroQuantityItems = 0;
+        int notRatedRatings = 0;
         List<MissingRating> missingRatings = new ArrayList<>();
         List<String> unitNames = required.ratings().stream().map(RequiredRatings.RequiredRating::unitUnderTest).distinct()
                 .sorted(NaturalNameOrder.comparator()).toList();
@@ -122,11 +132,14 @@ public class CheckEntryService {
             for (var item : byItem.keySet().stream().sorted(NaturalNameOrder.comparator()).toList()) {
                 ItemView view = item(access, required, unit, item);
                 itemViews.add(view);
-                if (view.reason() != null && view.ratings().stream().anyMatch(rating -> rating.state().equals("REASONED"))) reasonedItems++;
+                if (view.reason() != null && view.ratings().stream().anyMatch(rating -> "ITEM".equals(rating.reasonLevel()))) {
+                    reasonedItems++;
+                }
                 if (view.quantity() != null && view.quantity().signum() == 0) zeroQuantityItems++;
                 for (var rating : view.ratings()) {
                     if (rating.value() != null) recorded++;
                     if (rating.state().equals("RATED") || rating.state().equals("QUANTITY_ZERO") || rating.state().equals("REASONED")) rated++;
+                    if ("RATING".equals(rating.reasonLevel())) notRatedRatings++;
                     if (rating.state().equals("MISSING")) {
                         missing++;
                         missingRatings.add(new MissingRating(unit, item, rating.qualityElementType()));
@@ -137,7 +150,8 @@ public class CheckEntryService {
             units.add(new UnitView(unit, category, itemViews));
         }
         return new View(access.check(), access.client().role(), units,
-                new Summary(required.ratings().size(), rated, recorded, missing, reasonedItems, zeroQuantityItems, missingRatings));
+                new Summary(required.ratings().size(), rated, recorded, missing, reasonedItems, zeroQuantityItems,
+                        notRatedRatings, missingRatings));
     }
 
     private ItemView item(Access access, String unit, String item) {
@@ -157,7 +171,10 @@ public class CheckEntryService {
             CheckEntryKey key = resolve(access, unit, item, rating.qualityElementType());
             CheckEntry entry = entries.find(access.scope(), access.id(), key.unitId(), key.assignmentId());
             String state = RatingStates.state(entry, key.qualityId());
-            ratingViews.add(new RatingView(rating.qualityElementType(), entry.ratings().get(key.qualityId()), state));
+            String reason = entry.notRated().get(key.qualityId());
+            if (reason == null && state.equals("REASONED")) reason = itemEntry.reason();
+            ratingViews.add(new RatingView(rating.qualityElementType(), entry.ratings().get(key.qualityId()), state,
+                    reason, RatingStates.reasonLevel(entry, key.qualityId())));
         }
         return new ItemView(item, ratings.getFirst().unit(), ratings.getFirst().defaultQuantity(), itemEntry.quantity(),
                 itemEntry.reason(), ratingViews);
@@ -214,10 +231,10 @@ public class CheckEntryService {
     public record UnitView(String name, String category, List<ItemView> items) { public UnitView { items = List.copyOf(items); } }
     public record ItemView(String checkElementType, String unit, BigDecimal defaultQuantity, BigDecimal quantity,
             String reason, List<RatingView> ratings) { public ItemView { ratings = List.copyOf(ratings); } }
-    public record RatingView(String qualityElementType, BigDecimal value, String state) { }
+    public record RatingView(String qualityElementType, BigDecimal value, String state, String reason, String reasonLevel) { }
     public record MissingRating(String unit, String checkElementType, String qualityElementType) { }
     public record Summary(int total, int rated, int recorded, int missing, int reasonedItems, int zeroQuantityItems,
-            List<MissingRating> missingRatings) {
+            int notRatedRatings, List<MissingRating> missingRatings) {
         public Summary { missingRatings = List.copyOf(missingRatings); }
     }
 }

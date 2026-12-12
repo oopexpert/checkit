@@ -1,4 +1,4 @@
-export type DraftKind = 'quantity' | 'rating' | 'ratings' | 'reason';
+export type DraftKind = 'quantity' | 'rating' | 'ratings' | 'reason' | 'ratingReason';
 
 export interface LocalDraft {
   id: string;

@@ -24,6 +24,7 @@ export interface CheckSummary {
   missing: number;
   reasonedItems: number;
   zeroQuantityItems: number;
+  notRatedRatings?: number;
   missingRatings: MissingRating[];
 }
 
@@ -31,6 +32,8 @@ export interface CheckStructureRating {
   qualityElementType: string;
   value: number | null;
   state: string;
+  reason?: string | null;
+  reasonLevel?: 'RATING' | 'ITEM' | 'UNIT' | null;
 }
 
 export interface CheckStructureItem {
@@ -97,6 +100,10 @@ export function updateCheckQuantity(client: string, check: string, unit: string,
 
 export function updateCheckRating(client: string, check: string, unit: string, item: string, quality: string, value: number | null): Promise<{ item: CheckItemUpdate }> {
   return putJson(`${itemPath(client, check, unit, item)}/ratings/${encodeURIComponent(quality)}`, { value });
+}
+
+export function updateCheckRatingReason(client: string, check: string, unit: string, item: string, quality: string, reason: string | null): Promise<{ item: CheckItemUpdate }> {
+  return putJson(`${itemPath(client, check, unit, item)}/ratings/${encodeURIComponent(quality)}/reason`, { reason });
 }
 
 export function updateCheckRatings(client: string, check: string, unit: string, item: string, values: Record<string, number>): Promise<{ item: CheckItemUpdate }> {

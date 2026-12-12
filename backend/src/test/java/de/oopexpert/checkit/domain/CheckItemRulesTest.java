@@ -48,8 +48,71 @@ class CheckItemRulesTest {
         assertTrue(zero.ratings().isEmpty());
         assertEquals("QUANTITY_ZERO", RatingStates.state(zero, 1));
         assertEquals("MISSING", RatingStates.state(new CheckEntry(null, null, Map.of()), 1));
-        assertEquals("REASONED", RatingStates.state(CheckItemRules.setReason(new CheckEntry(null, null, Map.of()), "nicht vorhanden"), 1));
+        CheckEntry itemReason = CheckItemRules.setReason(zero, "nicht vorhanden");
+        assertEquals("QUANTITY_ZERO", RatingStates.state(itemReason, 1));
+        assertEquals(null, RatingStates.reasonLevel(itemReason, 1));
         assertEquals(null, CheckItemRules.setReason(zero, null).reason());
+    }
+
+    @Test
+    void ratingReasonAndValueReplaceOnlyTheirOwnFacetAndLastNonEmptyWriterWins() {
+        CheckEntry initial = CheckItemRules.setRating(
+                CheckItemRules.setQuantity(new CheckEntry(null, null, Map.of()), 3), 4, 2);
+        CheckEntry reasoned = CheckItemRules.setRatingReason(initial, 4, "  nicht sichtbar  ");
+        assertTrue(reasoned.ratings().isEmpty());
+        assertEquals(Map.of(4L, "nicht sichtbar"), reasoned.notRated());
+        assertEquals("REASONED", RatingStates.state(reasoned, 4));
+        assertEquals("RATING", RatingStates.reasonLevel(reasoned, 4));
+        assertEquals(reasoned, CheckItemRules.setRatingReason(reasoned, 4, "nicht sichtbar"));
+        assertEquals(reasoned, CheckItemRules.setRating(reasoned, 4, null), "Wert leeren berührt die Begründungsfacette nicht");
+
+        CheckEntry ratedAgain = CheckItemRules.setRating(reasoned, 4, 1);
+        assertEquals(new BigDecimal("1"), ratedAgain.ratings().get(4L));
+        assertTrue(ratedAgain.notRated().isEmpty());
+        CheckEntry clearedRating = CheckItemRules.setRating(ratedAgain, 4, null);
+        assertTrue(clearedRating.ratings().isEmpty());
+        assertTrue(clearedRating.notRated().isEmpty());
+    }
+
+    @Test
+    void ratingReasonValidationAndClearDoNotCountAsValues() {
+        CheckEntry empty = new CheckEntry(null, null, Map.of());
+        assertError(() -> CheckItemRules.setRatingReason(empty, 4, "  "), "REASON_REQUIRED");
+        assertError(() -> CheckItemRules.setRatingReason(empty, 4, "x".repeat(501)), "REASON_TOO_LONG");
+        CheckEntry reasoned = CheckItemRules.setRatingReason(empty, 4, "valid");
+        CheckEntry withSmallerQuantity = CheckItemRules.setQuantity(reasoned, 0);
+        assertEquals(Map.of(4L, "valid"), withSmallerQuantity.notRated());
+        assertEquals("REASONED", RatingStates.state(withSmallerQuantity, 4));
+        assertEquals("RATING", RatingStates.reasonLevel(withSmallerQuantity, 4));
+        assertEquals("MISSING", RatingStates.state(CheckItemRules.setRatingReason(reasoned, 4, null), 4));
+    }
+
+    @Test
+    void reasonedRatingDoesNotAffectQuantityValidation() {
+        CheckEntry reasoned = CheckItemRules.setRatingReason(new CheckEntry(null, null, Map.of()), 4, "not applicable");
+        CheckEntry quantity = CheckItemRules.setQuantity(reasoned, 0);
+        assertEquals("REASONED", RatingStates.state(quantity, 4));
+        assertEquals("RATING", RatingStates.reasonLevel(quantity, 4));
+    }
+
+    @Test
+    void zeroOfZeroKeepsExistingRatingReason() {
+        CheckEntry zero = CheckItemRules.setQuantity(new CheckEntry(null, null, Map.of()), 0);
+        CheckEntry reasoned = CheckItemRules.setRatingReason(zero, 4, "not applicable");
+
+        CheckEntry updated = CheckItemRules.setRating(reasoned, 4, 0);
+
+        assertEquals(Map.of(4L, "not applicable"), updated.notRated());
+        assertEquals("REASONED", RatingStates.state(updated, 4));
+        assertEquals("RATING", RatingStates.reasonLevel(updated, 4));
+    }
+
+    @Test
+    void ratingReasonTakesPrecedenceOverItemReason() {
+        CheckEntry entry = new CheckEntry(null, "Prüfmerkmal-Grund", Map.of(), Map.of(4L, "Zeilen-Grund"));
+
+        assertEquals("REASONED", RatingStates.state(entry, 4));
+        assertEquals("RATING", RatingStates.reasonLevel(entry, 4));
     }
 
     private static void assertError(Runnable action, String code) {

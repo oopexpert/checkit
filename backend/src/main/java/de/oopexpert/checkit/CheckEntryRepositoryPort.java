@@ -21,6 +21,10 @@ public class CheckEntryRepositoryPort {
         throw new UnsupportedOperationException();
     }
 
+    public CheckEntry putRatingReason(CheckScope scope, UUID checkId, long unitId, long assignmentId, long qualityId, String reason) {
+        throw new UnsupportedOperationException();
+    }
+
     public CheckEntry putRatings(CheckScope scope, UUID checkId, long unitId, long assignmentId, Map<Long, BigDecimal> values) {
         throw new UnsupportedOperationException();
     }

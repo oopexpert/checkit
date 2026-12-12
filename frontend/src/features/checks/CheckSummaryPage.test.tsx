@@ -12,7 +12,7 @@ import { PageHeading } from '../../components/PageHeading';
 const sample: CheckStructure = {
   check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
   units: [], counts: { units: 1, items: 1, ratings: 4 },
-  summary: { total: 4, rated: 0, recorded: 0, missing: 4, reasonedItems: 2, zeroQuantityItems: 1, missingRatings: [
+  summary: { total: 4, rated: 0, recorded: 0, missing: 4, reasonedItems: 2, zeroQuantityItems: 1, notRatedRatings: 0, missingRatings: [
     { unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' },
     { unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'geleert' },
     { unit: 'WC 1', checkElementType: 'Boden', qualityElementType: 'sauber' },
@@ -41,6 +41,13 @@ describe('CheckSummary', () => {
     expect(screen.getByRole('link', { name: 'Fehlende ausfüllen' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-check/units/WC%201/items/M%C3%BClleimer');
     expect(view.container.textContent).not.toContain('private-check');
     expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('zeigt begründet nicht bewertete Zeilen getrennt von fehlenden Bewertungen', async () => {
+    renderPage({ load: async () => ({ ...sample, summary: { ...sample.summary, missing: 2, notRatedRatings: 2,
+      missingRatings: sample.summary.missingRatings.slice(0, 2) } }) });
+    await screen.findByText('2 Bewertungen fehlen.');
+    expect(screen.getByText('2 Zeilen wurden begründet nicht bewertet.')).toBeInTheDocument();
   });
 
   it('sendet bei Doppelklick nur einmal und fokussiert nach Abschluss die Überschrift', async () => {

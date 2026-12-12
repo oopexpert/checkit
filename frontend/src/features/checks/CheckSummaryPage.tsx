@@ -109,6 +109,7 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
           </li>)}
         </ul>}
         {detail.summary.reasonedItems > 0 && <p>{t('checks.summary.reasoned', { count: detail.summary.reasonedItems })}</p>}
+        {(detail.summary.notRatedRatings ?? 0) > 0 && <p>{t('checks.summary.reasonedRatings', { count: detail.summary.notRatedRatings ?? 0 })}</p>}
         {detail.summary.zeroQuantityItems > 0 && <p>{t('checks.summary.zero', { count: detail.summary.zeroQuantityItems })}</p>}
         <p>{deps.role === 'MANAGER' ? t('checks.summary.managerHint') : t('checks.summary.inspectorHint')}</p>
         {alreadyCompleted && <p role="alert">{t('checks.summary.errors.CHECK_COMPLETED')} <Link to={overviewPath}>{t('checks.summary.viewCheck')}</Link></p>}

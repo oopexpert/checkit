@@ -20,7 +20,7 @@ public final class CheckItemRules {
         }
         Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
         if (quantity != null && quantity.signum() == 0) ratings.values().removeIf(value -> value.signum() == 0);
-        return new CheckEntry(quantity, current.reason(), ratings);
+        return new CheckEntry(quantity, current.reason(), ratings, current.notRated());
     }
 
     public static CheckEntry setRating(CheckEntry current, long qualityId, Number raw) {
@@ -28,20 +28,46 @@ public final class CheckItemRules {
         if (value == null) {
             Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
             ratings.remove(qualityId);
-            return new CheckEntry(current.quantity(), current.reason(), ratings);
+            return new CheckEntry(current.quantity(), current.reason(), ratings, current.notRated());
         }
         if (current.quantity() == null) invalid("quantity", "QUANTITY_REQUIRED");
         if (value.compareTo(current.quantity()) > 0) invalid("value", "VALUE_ABOVE_QUANTITY");
         Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
-        if (current.quantity().signum() != 0 || value.signum() != 0) ratings.put(qualityId, value);
-        else ratings.remove(qualityId);
-        return new CheckEntry(current.quantity(), current.reason(), ratings);
+        Map<Long, String> notRated = new HashMap<>(current.notRated());
+        if (current.quantity().signum() != 0 || value.signum() != 0) {
+            ratings.put(qualityId, value);
+            notRated.remove(qualityId);
+        } else {
+            ratings.remove(qualityId);
+        }
+        return new CheckEntry(current.quantity(), current.reason(), ratings, notRated);
     }
 
     public static CheckEntry setReason(CheckEntry current, String reason) {
         String normalized = reason == null || reason.isBlank() ? null : reason.trim();
         if (normalized != null && normalized.length() > 500) invalid("reason", "REASON_TOO_LONG");
-        return new CheckEntry(current.quantity(), normalized, current.ratings());
+        return new CheckEntry(current.quantity(), normalized, current.ratings(), current.notRated());
+    }
+
+    public static CheckEntry setRatingReason(CheckEntry current, long qualityId, String reason) {
+        String normalized = normalizeRatingReason(reason);
+        Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
+        Map<Long, String> notRated = new HashMap<>(current.notRated());
+        if (normalized == null) {
+            notRated.remove(qualityId);
+        } else {
+            ratings.remove(qualityId);
+            notRated.put(qualityId, normalized);
+        }
+        return new CheckEntry(current.quantity(), current.reason(), ratings, notRated);
+    }
+
+    public static String normalizeRatingReason(String reason) {
+        if (reason == null) return null;
+        String normalized = reason.trim();
+        if (normalized.isEmpty()) invalid("reason", "REASON_REQUIRED");
+        if (normalized.length() > 500) invalid("reason", "REASON_TOO_LONG");
+        return normalized;
     }
 
     private static BigDecimal decimal(Number raw, String field) {

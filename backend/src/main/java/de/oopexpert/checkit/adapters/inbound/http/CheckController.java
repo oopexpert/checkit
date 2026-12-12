@@ -66,12 +66,14 @@ public class CheckController {
                     itemView.put("ratings", item.ratings().stream().map(rating -> {
                         Map<String, Object> ratingView = new LinkedHashMap<>();
                         ratingView.put("qualityElementType", rating.qualityElementType()); ratingView.put("value", rating.value());
-                        ratingView.put("state", rating.state()); return ratingView;
+                        ratingView.put("state", rating.state()); ratingView.put("reason", rating.reason());
+                        ratingView.put("reasonLevel", rating.reasonLevel()); return ratingView;
                     }).toList());
                     return itemView;
                 }).toList())).toList());
         response.put("summary", Map.of("total", view.summary().total(), "rated", view.summary().rated(), "recorded", view.summary().recorded(), "missing", view.summary().missing(),
                 "reasonedItems", view.summary().reasonedItems(), "zeroQuantityItems", view.summary().zeroQuantityItems(),
+                "notRatedRatings", view.summary().notRatedRatings(),
                 "missingRatings", view.summary().missingRatings().stream().map(missing -> Map.of("unit", missing.unit(),
                         "checkElementType", missing.checkElementType(), "qualityElementType", missing.qualityElementType())).toList()));
         response.put("counts", Map.of("units", view.units().size(), "items", view.units().stream().mapToInt(unit -> unit.items().size()).sum(),
@@ -92,6 +94,14 @@ public class CheckController {
         RatingRequest request = json.read(context, RatingRequest.class);
         var result = entries.setRating(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
                 context.pathParam("item"), context.pathParam("quality"), JsonSupport.numberOrNaN(request.value()));
+        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+    }
+
+    public void putRatingReason(Context context) {
+        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        ReasonRequest request = json.read(context, ReasonRequest.class);
+        var result = entries.setRatingReason(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
+                context.pathParam("item"), context.pathParam("quality"), request.reason());
         context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
     }
 
@@ -123,7 +133,8 @@ public class CheckController {
         response.put("defaultQuantity", item.defaultQuantity()); response.put("quantity", item.quantity()); response.put("reason", item.reason());
         response.put("ratings", item.ratings().stream().map(rating -> {
             Map<String, Object> value = new LinkedHashMap<>(); value.put("qualityElementType", rating.qualityElementType());
-            value.put("value", rating.value()); value.put("state", rating.state()); return value;
+            value.put("value", rating.value()); value.put("state", rating.state()); value.put("reason", rating.reason());
+            value.put("reasonLevel", rating.reasonLevel()); return value;
         }).toList());
         return response;
     }

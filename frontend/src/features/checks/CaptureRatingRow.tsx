@@ -1,0 +1,80 @@
+import type { CheckStructureRating } from '../../api/checks';
+
+export interface CaptureRatingRowProps {
+  rating: CheckStructureRating;
+  index: number;
+  quantityText: string;
+  valueText: string;
+  reasonText: string;
+  reasonError: string;
+  valueError: string;
+  local: boolean;
+  readOnly: boolean;
+  busy: boolean;
+  evaluated: boolean;
+  valueRef(element: HTMLInputElement | null): void;
+  reasonRef(element: HTMLTextAreaElement | null): void;
+  onValueChange(value: string): void;
+  onValueBlur(): void;
+  onValueEnter(): void;
+  onValueEscape(): void;
+  onReasonChange(value: string): void;
+  onReasonBlur(): void;
+  onModeChange(evaluated: boolean): void;
+  onEverythingOk(): void;
+  text(key: string, params?: Record<string, string | number>): string;
+  error?: string;
+}
+
+export function CaptureRatingRow(props: CaptureRatingRowProps) {
+  const { rating, index, quantityText, valueText, reasonText, reasonError, valueError, local, readOnly, busy, evaluated,
+    valueRef, reasonRef, onValueChange, onValueBlur, onValueEnter, onValueEscape, onReasonChange, onReasonBlur, onModeChange,
+    onEverythingOk, text } = props;
+  const quality = rating.qualityElementType;
+  const id = `capture-rating-${index}`;
+  const errorId = `capture-rating-error-${index}`;
+  const hintId = `capture-rating-hint-${index}`;
+  const reasonId = `${id}-reason`;
+  const reasonErrorId = `${id}-reason-error`;
+  const reasoned = !evaluated;
+  return <div className="check-capture__rating" data-quality={quality}>
+    <label htmlFor={id}>{quality}</label>
+    {local && <p className="check-capture__local-hint">{text('checks.capture.localValue')}</p>}
+    <div className="check-capture__rating-controls">
+      <div role="group" aria-label={text('checks.capture.ratingGroup', { quality })} className="check-capture__rating-mode">
+        <button type="button" className="button button--secondary" aria-pressed={!reasoned} aria-disabled={readOnly || busy}
+          aria-label={text('checks.capture.evaluatedFor', { quality })}
+          onClick={() => { if (!readOnly && !busy) onModeChange(true); }}>{text('checks.capture.evaluated')}</button>
+        <button type="button" className="button button--secondary" aria-pressed={reasoned} aria-disabled={readOnly || busy}
+          aria-label={text('checks.capture.notEvaluatedFor', { quality })}
+          onClick={() => { if (!readOnly && !busy) onModeChange(false); }}>{text('checks.capture.notEvaluated')}</button>
+      </div>
+      <p id={errorId} className="check-capture__error check-capture__rating-error" aria-live="polite">{reasoned ? '' : valueError}</p>
+      <div className="check-capture__rating-input">
+        <input ref={valueRef} id={id} type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off"
+          value={reasoned ? '' : valueText} readOnly={readOnly} disabled={reasoned}
+          aria-label={text('checks.capture.ratingLabel', { quality, quantity: quantityText || '0' })}
+          aria-invalid={Boolean(reasoned ? reasonError : valueError)} aria-describedby={`${hintId}${!reasoned && valueError ? ` ${errorId}` : ''}`}
+          onChange={(event) => onValueChange(event.target.value)} onBlur={onValueBlur}
+          onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: 'center' })}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') { event.preventDefault(); onValueEnter(); }
+            if (event.key === 'Escape') onValueEscape();
+          }} />
+        <span>{text('checks.capture.ofQuantity', { quantity: quantityText || '0' })}</span>
+      </div>
+      <button type="button" className="button button--secondary check-capture__everything-ok" disabled={readOnly || reasoned}
+        onClick={onEverythingOk}>{text('checks.capture.everythingOk')}</button>
+    </div>
+    <p id={hintId} className="check-capture__hint">{reasoned ? text('checks.capture.reasonedRow', { reason: reasonText })
+      : text('checks.capture.ratingProgress', { value: valueText || '0', quantity: quantityText || '0' })}</p>
+    {reasoned && <div className="check-capture__rating-reason">
+      <label htmlFor={reasonId}>{text('checks.capture.ratingReasonLabel', { quality })}</label>
+      <textarea ref={reasonRef} id={reasonId} maxLength={500} value={reasonText} required readOnly={readOnly}
+        aria-invalid={Boolean(reasonError)} aria-describedby={`${id}-reason-hint${reasonError ? ` ${reasonErrorId}` : ''}`}
+        onChange={(event) => onReasonChange(event.target.value)} onBlur={onReasonBlur} />
+      <p id={`${id}-reason-hint`} className="check-capture__hint">{text('checks.capture.reasonCount', { count: reasonText.length })}</p>
+      <p id={reasonErrorId} className="check-capture__error" aria-live="polite">{reasonError || props.error}</p>
+    </div>}
+  </div>;
+}

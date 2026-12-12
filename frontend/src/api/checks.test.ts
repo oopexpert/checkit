@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { completeCheck, createCheck, deleteCheck, fetchChecks, fetchCheckStructure, reopenCheck, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason } from './checks';
+import { completeCheck, createCheck, deleteCheck, fetchChecks, fetchCheckStructure, reopenCheck, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason } from './checks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -77,6 +77,22 @@ describe('checks API', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ values: { bestückt: 3, geleert: 3 } });
     expect(fetchMock.mock.calls[2][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%201/items/M%C3%BClleimer/reason');
     expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ reason: 'Tür verschlossen' });
+  });
+
+  it('sendet die Zeilenbegründung mit null zum Zurücknehmen an die echte Route', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ item: { ratings: [{ qualityElementType: 'Sauberkeit', value: null,
+        state: 'REASONED', reason: 'nicht zugänglich', reasonLevel: 'RATING' }] } }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await updateCheckRatingReason('Demo', 'check-1', 'WC 2', 'Boden', 'Sauberkeit', 'nicht zugänglich');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%202/items/Boden/ratings/Sauberkeit/reason');
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ reason: 'nicht zugänglich' });
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ item: {} }), { status: 200 }));
+    await updateCheckRatingReason('Demo', 'check-1', 'WC 2', 'Boden', 'Sauberkeit', null);
+    expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({ reason: null });
   });
 
   it('Abschluss: exakte Codes und POST ohne Body mit CSRF', async () => {

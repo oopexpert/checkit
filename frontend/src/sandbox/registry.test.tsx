@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { I18nextProvider } from 'react-i18next';
@@ -148,7 +148,7 @@ describe('Sandbox registry', () => {
 
   it('covers capture screen states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-capture')!;
-    for (const id of ['empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
+    for (const id of ['empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'rating-not-rated', 'rating-reason-required', 'rating-everything-ok', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
       const current = entry.scenarios.find((scenario) => scenario.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       const draftStore = new MemoryDraftStore();
@@ -192,14 +192,38 @@ describe('Sandbox registry', () => {
           expect(view.getByRole('textbox', { name: 'bestückt, erfüllt, von 2' })).toHaveValue('1');
         }
         if (id === 'local-hint') await view.findByText('nur auf diesem Gerät gespeichert');
-        if (id === 'row-error') {
+         if (id === 'row-error') {
           const rating = view.getByRole('textbox', { name: 'bestückt, erfüllt, von 2' });
           await userEvent.type(rating, '3');
           await userEvent.tab();
           await view.findByText('Höchstens 2 möglich, die Menge ist 2.', { selector: '#capture-rating-error-0' });
           expect(rating.closest('.check-capture__rating')?.firstElementChild).toHaveTextContent('bestückt');
           expect(rating.closest('.check-capture__rating')?.querySelector('.check-capture__error')).toHaveTextContent('Höchstens 2 möglich, die Menge ist 2.');
-        }
+         }
+         if (id === 'rating-not-rated') {
+           const row = view.container.querySelector('[data-quality="bestückt"]')!;
+           expect(view.getByRole('button', { name: 'bestückt: nicht bewertet' })).toHaveAttribute('aria-pressed', 'true');
+           expect(row.querySelector('input')).toBeDisabled();
+           expect(view.container.querySelector('[data-quality="bestückt"] .check-capture__everything-ok')).toBeDisabled();
+           expect(view.getByRole('textbox', { name: 'Begründung für bestückt' })).toHaveValue('Nicht zugänglich');
+         }
+         if (id === 'rating-reason-required') {
+           const reasoned = view.getByRole('button', { name: 'bestückt: nicht bewertet' });
+           await userEvent.click(reasoned);
+           const field = view.getByRole('textbox', { name: 'Begründung für bestückt' });
+           await userEvent.type(field, 'Nicht zugänglich');
+           fireEvent.blur(field);
+           await view.findByText('Begründung eintragen.');
+           expect(field).toHaveAttribute('aria-invalid', 'true');
+           expect(checkBackend.ratingReasonCalls).toHaveLength(1);
+         }
+         if (id === 'rating-everything-ok') {
+           const row = view.container.querySelector('[data-quality="bestückt"]')!;
+            await userEvent.click(row.querySelector('.check-capture__everything-ok') as HTMLButtonElement);
+           await waitFor(() => expect(checkBackend.ratingCalls).toHaveLength(1));
+           expect(checkBackend.ratingCalls[0]).toMatchObject({ quality: 'bestückt', value: 2 });
+           expect(row.querySelector('[aria-pressed="true"]')).toHaveTextContent('bewertet');
+         }
         if (id === 'toast-success') {
           const rating = view.getByRole('textbox', { name: 'bestückt, erfüllt, von 2' });
           await userEvent.type(rating, '1');

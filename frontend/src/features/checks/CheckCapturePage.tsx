@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatings, updateCheckReason, type CheckItemUpdate, type CheckStructure, type CheckStructureItem } from '../../api/checks';
+import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason, type CheckItemUpdate, type CheckStructure, type CheckStructureItem, type CheckStructureRating } from '../../api/checks';
 import { useOptionalAuth } from '../../auth/AuthProvider';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -12,6 +12,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
 import { SaveToast } from './SaveToast';
 import { useSaveToast } from './useSaveToast';
+import { CaptureRatingRow } from './CaptureRatingRow';
 import { formatQuantity } from '../../lib/quantity';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
@@ -31,6 +32,7 @@ export interface CheckCaptureDeps {
   saveRating?(client: string, check: string, unit: string, item: string, quality: string, value: number | null): Promise<unknown>;
   saveRatings?(client: string, check: string, unit: string, item: string, values: Record<string, number>): Promise<unknown>;
   saveReason?(client: string, check: string, unit: string, item: string, reason: string | null): Promise<unknown>;
+  saveRatingReason?(client: string, check: string, unit: string, item: string, quality: string, reason: string | null): Promise<unknown>;
   username?: string;
   draftStore?: LocalDraftStore;
   persistentDrafts?: boolean;
@@ -40,7 +42,8 @@ export function CheckCapturePage() {
   const { routeClient, canonicalClient, membership } = useMemberClient();
   const { check = '', unit = '', item = '' } = useParams();
   return <CheckCapture deps={{ client: routeClient, canonicalClient, check, unit, item, membership,
-    load: fetchCheckStructure, saveQuantity: updateCheckQuantity, saveRating: updateCheckRating }} />;
+    load: fetchCheckStructure, saveQuantity: updateCheckQuantity, saveRating: updateCheckRating,
+    saveRatingReason: updateCheckRatingReason }} />;
 }
 
 type FieldErrors = Record<string, string>;
@@ -105,6 +108,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [loadKey, setLoadKey] = useState(0);
   const [quantityText, setQuantityText] = useState('');
   const [ratingTexts, setRatingTexts] = useState<Record<string, string>>({});
+  const [ratingModes, setRatingModes] = useState<Record<string, boolean>>({});
+  const [ratingReasonTexts, setRatingReasonTexts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [completedConflict, setCompletedConflict] = useState(false);
@@ -125,6 +130,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const actionRef = useRef<HTMLElement>(null);
   const { pending: actionPending, submit } = useSubmit(actionRef);
   const ratingRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const ratingReasonRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const load = useRef(deps.load ?? fetchCheckStructure);
   load.current = deps.load ?? fetchCheckStructure;
 
@@ -176,6 +182,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity));
     quantitySaved.current = current.item.quantity !== null;
     setRatingTexts(Object.fromEntries(current.item.ratings.map((rating) => [rating.qualityElementType, rating.value === null ? '' : formatQuantity(rating.value)])));
+    setRatingModes({});
+    setRatingReasonTexts(Object.fromEntries(current.item.ratings.filter((rating) => rating.reasonLevel === 'RATING')
+      .map((rating) => [rating.qualityElementType, rating.reason ?? ''])));
     setReasonText(current.item.reason ?? ''); setReasonSelected(false); setReasonError('');
     setActionError('');
     setErrors({}); setQuantityDirty(false); setSaveState('saved'); setRetrySave(undefined);
@@ -206,6 +215,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       const state = autosave.fields[field];
       if (typeof state === 'object' && 'rejected' in state) {
         restoredErrors[rating.qualityElementType] = validationMessage(state.rejected, current.item, quantityText, t);
+      }
+      const reasonField = `${current.unit.name}/${current.item.checkElementType}/ratingReason/${rating.qualityElementType}`;
+      const reasonState = autosave.fields[reasonField];
+      if (typeof reasonState === 'object' && 'rejected' in reasonState) {
+        restoredErrors[ratingReasonErrorKey(rating.qualityElementType)] = reasonState.rejected === 'REASON_TOO_LONG'
+          ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired');
       }
     }
     if (Object.keys(restoredErrors).length) setErrors((previous) => ({ ...previous, ...restoredErrors }));
@@ -242,9 +257,14 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         setSaveState('saved');
         const code = error.fieldErrors[0]?.code ?? error.code;
         const field = errorField === 'reason' ? 'reason' : code === 'QUANTITY_BELOW_VALUES' || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
-        const message = field === 'reason' ? code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired') : validationMessage(code, current?.item, quantityText, t);
+        const isRatingReason = field.startsWith('ratingReason:');
+        const message = field === 'reason' || isRatingReason
+          ? code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired')
+          : validationMessage(code, current?.item, quantityText, t);
         setErrors((previousErrors) => ({ ...previousErrors, [field]: message }));
-        window.requestAnimationFrame(() => (field === 'quantity' ? quantityRef.current : field === 'reason' ? reasonRef.current : ratingRefs.current[errorField])?.focus());
+        window.requestAnimationFrame(() => (field === 'quantity' ? quantityRef.current : field === 'reason' ? reasonRef.current
+          : errorField.startsWith('ratingReason:') ? ratingReasonRefs.current[errorField.slice('ratingReason:'.length)]
+            : ratingRefs.current[errorField])?.focus());
       } else {
         if (hasDraftOwner && (error as { persisted?: boolean } | null)?.persisted === true && error instanceof ApiError && (error.code === 'SESSION_EXPIRED' || error.code === 'NOT_AUTHENTICATED' || error.code === 'BACKEND_UNREACHABLE' || error.status === 503)) {
           setSaveState('saved');
@@ -258,7 +278,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         }
         setSaveState('failed');
         setRetrySave(() => action);
-        window.requestAnimationFrame(() => (errorField === 'reason' ? reasonRef.current : ratingRefs.current[errorField])?.focus());
+        window.requestAnimationFrame(() => (errorField === 'reason' ? reasonRef.current
+          : errorField.startsWith('ratingReason:') ? ratingReasonRefs.current[errorField.slice('ratingReason:'.length)]
+            : ratingRefs.current[errorField])?.focus());
       }
       return false;
     } finally { busy.current = false; }
@@ -277,14 +299,19 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     return saved;
   };
 
-  const commitRating = async (quality: string) => {
+  const commitRating = async (quality: string, valueText?: string) => {
     if (!current || readOnly || completedConflictRef.current) return true;
-    const parsed = parseValue(ratingTexts[quality] ?? '');
+    const existingRating = current.item.ratings.find((rating) => rating.qualityElementType === quality);
+    if (ratingIsReasoned(quality, current.item.ratings, ratingModes)) {
+      setRatingTexts((values) => ({ ...values, [quality]: '' }));
+      return true;
+    }
+    const parsed = parseValue(valueText ?? ratingTexts[quality] ?? '');
     if (isInputIssue(parsed)) {
       setErrors((previousErrors) => ({ ...previousErrors, [quality]: validationMessage(parsed, current.item, ratingTexts[quality] ?? '', t) }));
       ratingRefs.current[quality]?.focus(); return false;
     }
-    const existing = current.item.ratings.find((rating) => rating.qualityElementType === quality)?.value ?? null;
+    const existing = existingRating?.value ?? null;
     if (parsed === existing && !quantityDirty) return true;
     if (quantityValue === null && parsed !== null && current.item.quantity === null && current.item.defaultQuantity === null) {
       setErrors((previousErrors) => ({ ...previousErrors, quantity: t('checks.capture.quantityRequired') }));
@@ -305,9 +332,90 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     return save(action, quality);
   };
 
+  const setRatingMode = async (rating: CheckStructureRating, evaluated: boolean) => {
+    if (!current || readOnly || completedConflictRef.current || saveState === 'saving') return;
+    const quality = rating.qualityElementType;
+    const storedReason = rating.reasonLevel === 'RATING' ? rating.reason ?? '' : '';
+    const localReason = autosave.localDrafts.find((draft) => draft.unit === current.unit.name
+      && draft.item === current.item.checkElementType && draft.kind === 'ratingReason' && draft.quality === quality);
+    const activeReason = localReason ? localReason.value as string | null : storedReason || null;
+    setRatingModes((previous) => ({ ...previous, [quality]: evaluated }));
+    setRatingReasonTexts((previous) => previous[quality] === undefined
+      ? { ...previous, [quality]: activeReason ?? '' } : previous);
+    setErrors((previous) => ({ ...previous, [ratingReasonErrorKey(quality)]: '' }));
+    if (!evaluated) {
+      setRatingTexts((previous) => ({ ...previous, [quality]: '' }));
+      setRatingReasonTexts((previous) => ({ ...previous, [quality]: activeReason ?? '' }));
+      return;
+    }
+    if (rating.reasonLevel !== 'RATING' && !localReason) {
+      setRatingReasonTexts((previous) => ({ ...previous, [quality]: '' }));
+      setRatingTexts((previous) => ({ ...previous, [quality]: rating.value === null ? '' : formatQuantity(rating.value) }));
+      return;
+    }
+    setRatingReasonTexts((previous) => ({ ...previous, [quality]: '' }));
+    await saveRatingReason(quality, null);
+  };
+
+  const saveRatingReason = async (quality: string, reason: string | null, focusInvalid = true) => {
+    if (!current || readOnly || completedConflictRef.current) return false;
+    const stored = current.item.ratings.find((rating) => rating.qualityElementType === quality);
+    if (reason !== null && stored?.reasonLevel === 'RATING' && stored.reason === reason.trim()
+      && !autosave.localDrafts.some((draft) => draft.kind === 'ratingReason' && draft.unit === current.unit.name
+        && draft.item === current.item.checkElementType && draft.quality === quality)) return true;
+    const errorKey = ratingReasonErrorKey(quality);
+    if (reason !== null && !reason.trim()) {
+      setErrors((previous) => ({ ...previous, [errorKey]: t('checks.capture.reasonRequired') }));
+      if (focusInvalid) ratingReasonRefs.current[quality]?.focus();
+      return true;
+    }
+    if (reason !== null && reason.trim().length > 500) {
+      setErrors((previous) => ({ ...previous, [errorKey]: t('checks.capture.reasonTooLong') }));
+      if (focusInvalid) ratingReasonRefs.current[quality]?.focus();
+      return true;
+    }
+    const saved = await save(() => saveDraft({ unit: current.unit.name, item: current.item.checkElementType,
+      quality, kind: 'ratingReason', value: reason?.trim() ?? null }), `ratingReason:${quality}`);
+    if (saved) {
+      setRatingReasonTexts((previous) => ({ ...previous, [quality]: reason?.trim() ?? '' }));
+      setRatingModes((previous) => ({ ...previous, [quality]: reason === null }));
+      setRatingTexts((previous) => ({ ...previous, [quality]: '' }));
+      setErrors((previous) => ({ ...previous, [errorKey]: '' }));
+    }
+    return saved;
+  };
+
+  const fillRating = async (quality: string) => {
+    if (!current || readOnly || saveState === 'saving' || ratingIsReasoned(quality, current.item.ratings, ratingModes)) return;
+    if (isInputIssue(quantityValue)) {
+      setErrors((previous) => ({ ...previous, quantity: validationMessage(quantityValue, current.item, quantityText, t) }));
+      quantityRef.current?.focus();
+      return;
+    }
+    if (quantityValue === null && current.item.quantity === null && current.item.defaultQuantity === null) {
+      setErrors((previous) => ({ ...previous, quantity: t('checks.capture.quantityRequired') }));
+      quantityRef.current?.focus();
+      return;
+    }
+    const quantity = quantityValue ?? current.item.quantity ?? current.item.defaultQuantity;
+    if (quantity === null) return;
+    setRatingTexts((previous) => ({ ...previous, [quality]: formatQuantity(quantity) }));
+    await commitRating(quality, formatQuantity(quantity));
+  };
+
   const goTo = async (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
     if (completedConflictRef.current) return;
     if (!readOnly) {
+      for (const rating of current?.item.ratings ?? []) {
+        if (!current || !ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)) continue;
+        const reason = ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? '';
+        if (!reason.trim()) {
+          setErrors((previous) => ({ ...previous, [ratingReasonErrorKey(rating.qualityElementType)]: t('checks.capture.reasonRequired') }));
+          ratingReasonRefs.current[rating.qualityElementType]?.focus();
+          return;
+        }
+        if (!await saveRatingReason(rating.qualityElementType, reason, false)) return;
+      }
       if (!await commitQuantity()) return;
       for (const rating of current?.item.ratings ?? []) if (!await commitRating(rating.qualityElementType)) return;
     }
@@ -337,9 +445,27 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     if (!current || readOnly || completedConflictRef.current) { await goTo(next); return; }
     await submit(async () => {
       setActionError('');
-      if (quantityValue === null && current.item.quantity === null && current.item.defaultQuantity === null) {
-        setErrors((previousErrors) => ({ ...previousErrors, quantity: t('checks.capture.quantityRequired') }));
-        quantityRef.current?.focus(); return;
+      for (const rating of current.item.ratings) {
+        if (ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)
+          && !(ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? '').trim()) {
+          setErrors((previous) => ({ ...previous, [ratingReasonErrorKey(rating.qualityElementType)]: t('checks.capture.reasonRequired') }));
+          ratingReasonRefs.current[rating.qualityElementType]?.focus();
+          return;
+        }
+        if (ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)
+          && !await saveRatingReason(rating.qualityElementType,
+            ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? '', false)) return;
+      }
+      if (current.item.ratings.every((rating) => ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes))) {
+        navigateTo(next);
+        return;
+      }
+      const needsQuantity = current.item.ratings.some((rating) => !ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes));
+      if (needsQuantity && (isInputIssue(quantityValue) || quantityValue === null && current.item.quantity === null && current.item.defaultQuantity === null)) {
+        setErrors((previousErrors) => ({ ...previousErrors, quantity: isInputIssue(quantityValue)
+          ? validationMessage(quantityValue, current.item, quantityText, t) : t('checks.capture.quantityRequired') }));
+        quantityRef.current?.focus();
+        return;
       }
       if (isInputIssue(quantityValue)) {
         setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t) }));
@@ -367,8 +493,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
          }
         quantitySaved.current = true; setQuantityDirty(false);
       }
-      const emptyRatings = current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim());
-      for (const rating of current.item.ratings.filter((entry) => !emptyRatings.includes(entry))) {
+      const evaluatedRatings = current.item.ratings.filter((rating) => !ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes));
+      const emptyRatings = evaluatedRatings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim());
+      for (const rating of evaluatedRatings.filter((entry) => !emptyRatings.includes(entry))) {
         if (!await commitRating(rating.qualityElementType)) return;
       }
       if (emptyRatings.length) {
@@ -442,23 +569,31 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           {(quantityValue === 0 || current.item.quantity === 0) && <p className="check-capture__hint">{t('checks.capture.quantityZeroHint')}</p>}
         </div>
         <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.fulfilled')}</p>
-           {current.item.ratings.map((rating, index) => <div className="check-capture__rating" key={rating.qualityElementType}>
-             <label htmlFor={`capture-rating-${index}`}>{rating.qualityElementType}</label>
-             {hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType) && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
-             <p id={`capture-rating-error-${index}`} className="check-capture__error" aria-live="polite">{errors[rating.qualityElementType]}</p>
-             <div className="check-capture__rating-input">
-             <input ref={(element) => { ratingRefs.current[rating.qualityElementType] = element; }} id={`capture-rating-${index}`} type="text" inputMode="decimal" enterKeyHint={index === current.item.ratings.length - 1 ? 'done' : 'next'} autoComplete="off"
-              value={ratingTexts[rating.qualityElementType] ?? ''} readOnly={readOnly} aria-label={t('checks.capture.ratingLabel', { quality: rating.qualityElementType, quantity: quantityText || '0' })}
-              aria-invalid={Boolean(errors[rating.qualityElementType])} aria-describedby={`capture-rating-hint-${index}${errors[rating.qualityElementType] ? ` capture-rating-error-${index}` : ''}`}
-              onChange={(event) => { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: event.target.value })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); }}
-               onFocus={(event) => { event.currentTarget.scrollIntoView?.({ block: 'center' }); }} onBlur={() => { void commitRating(rating.qualityElementType); }}
-               onKeyDown={(event) => { const nextQuality = current.item.ratings[index + 1]?.qualityElementType; void onEnter(event, nextQuality ? ratingRefs.current[nextQuality] : null, rating.qualityElementType); if (event.key === 'Escape') { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: rating.value === null ? '' : formatQuantity(rating.value) })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); } }} />
-             <span>{t('checks.capture.ofQuantity', { quantity: quantityText || '0' })}</span>
-             </div>
-             <p id={`capture-rating-hint-${index}`} className="check-capture__hint">{t('checks.capture.ratingProgress', { value: ratingTexts[rating.qualityElementType] || '0', quantity: quantityText || '0' })}</p>
-           </div>)}
+            {current.item.ratings.map((rating, index) => <CaptureRatingRow key={rating.qualityElementType} rating={rating} index={index}
+              quantityText={quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
+              reasonText={ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? ''}
+              reasonError={errors[ratingReasonErrorKey(rating.qualityElementType)] ?? errors.reason ?? ''}
+              valueError={errors[rating.qualityElementType] ?? ''}
+              error={saveState === 'failed' ? t('checks.capture.status.failed') : ''}
+              local={hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType)
+                || hasLocalRatingReason(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType)}
+               readOnly={readOnly} busy={saveState === 'saving'} evaluated={!ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)}
+              valueRef={(element) => { ratingRefs.current[rating.qualityElementType] = element; }}
+              reasonRef={(element) => { ratingReasonRefs.current[rating.qualityElementType] = element; }}
+              onValueChange={(value) => { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: value })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); }}
+              onValueBlur={() => { void commitRating(rating.qualityElementType); }}
+              onValueEnter={() => { const nextQuality = current.item.ratings[index + 1]?.qualityElementType; if (nextQuality) ratingRefs.current[nextQuality]?.focus(); else navigateTo(next); }}
+              onValueEscape={() => { const latest = current.item.ratings.find((entry) => entry.qualityElementType === rating.qualityElementType);
+                setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: latest?.value === null || latest?.value === undefined ? '' : formatQuantity(latest.value) }));
+                setErrors((previous) => ({ ...previous, [rating.qualityElementType]: '' })); }}
+              onReasonChange={(value) => { setRatingReasonTexts((values) => ({ ...values, [rating.qualityElementType]: value })); setErrors((prev) => ({ ...prev, [ratingReasonErrorKey(rating.qualityElementType)]: '' })); }}
+              onReasonBlur={() => { void saveRatingReason(rating.qualityElementType, ratingReasonTexts[rating.qualityElementType] ?? ''); }}
+              onModeChange={(evaluated) => { void setRatingMode(rating, evaluated); }}
+              onEverythingOk={() => { void fillRating(rating.qualityElementType); }}
+              text={(key, params) => String(t(key, params as never))} />)}
         </div>
-        {!readOnly && quantityValue !== 0 && current.item.quantity !== 0 && <div className="check-capture__reason">
+         {!readOnly && quantityValue !== 0 && current.item.quantity !== 0
+           && !current.item.ratings.some((rating) => rating.reasonLevel === 'RATING') && <div className="check-capture__reason">
           {current.item.reason && !reasonSelected
             ? <p>{t('checks.capture.reasonSaved', { reason: current.item.reason })} <button type="button" className="button button--secondary" onClick={() => { void saveReason(null); }}>{t('checks.capture.rateAnyway')}</button></p>
             : <>
@@ -523,8 +658,9 @@ function applyItemUpdate(structure: CheckStructure, unitName: string, updatedIte
       rated: ratings.filter((rating) => rating.state === 'RATED' || rating.state === 'REASONED' || rating.state === 'QUANTITY_ZERO').length,
       recorded: ratings.filter((rating) => rating.value !== null).length,
       missing: ratings.filter((rating) => rating.state === 'MISSING').length,
-      reasonedItems: items.filter((item) => item.ratings.some((rating) => rating.state === 'REASONED')).length,
+      reasonedItems: items.filter((item) => item.reason !== null || item.ratings.some((rating) => rating.reasonLevel === 'ITEM')).length,
       zeroQuantityItems: items.filter((item) => item.quantity === 0).length,
+      notRatedRatings: ratings.filter((rating) => rating.reasonLevel === 'RATING').length,
     },
     counts: { units: units.length, items: items.length, ratings: ratings.length },
   };
@@ -547,15 +683,17 @@ function statusMessage({ t, completedConflict, count, autosaveStatus, pendingCou
 async function sendDraft(deps: CheckCaptureDeps, client: string, check: string, draft: LocalDraft): Promise<unknown> {
   if (draft.kind === 'quantity') return (deps.saveQuantity ?? updateCheckQuantity)(client, check, draft.unit, draft.item, draft.value as number | null);
   if (draft.kind === 'reason') return (deps.saveReason ?? updateCheckReason)(client, check, draft.unit, draft.item, draft.value as string | null);
+  if (draft.kind === 'ratingReason') return (deps.saveRatingReason ?? updateCheckRatingReason)(client, check, draft.unit, draft.item, draft.quality ?? '', draft.value as string | null);
   if (draft.kind === 'ratings') return (deps.saveRatings ?? updateCheckRatings)(client, check, draft.unit, draft.item, draft.value as Record<string, number>);
   return (deps.saveRating ?? updateCheckRating)(client, check, draft.unit, draft.item, draft.quality ?? '', draft.value as number | null);
 }
 
 function applyLocalDrafts(structure: CheckStructure, drafts: LocalDraft[]): CheckStructure {
+  const orderedDrafts = [...drafts].sort((a, b) => draftOrder(a, b, drafts));
   const units = structure.units.map((unit) => ({
     ...unit,
     items: unit.items.map((item) => {
-      const matching = drafts.filter((draft) => draft.unit === unit.name && draft.item === item.checkElementType);
+      const matching = orderedDrafts.filter((draft) => draft.unit === unit.name && draft.item === item.checkElementType);
       if (!matching.length) return item;
       const quantity = matching.find((draft) => draft.kind === 'quantity');
       const reason = matching.find((draft) => draft.kind === 'reason');
@@ -563,9 +701,16 @@ function applyLocalDrafts(structure: CheckStructure, drafts: LocalDraft[]): Chec
         const batch = matching.find((entry) => entry.kind === 'ratings');
         const batchValues = batch?.value && typeof batch.value === 'object' ? batch.value : undefined;
         const batchValue = batchValues?.[rating.qualityElementType];
-        const draft = matching.find((entry) => entry.kind === 'rating' && entry.quality === rating.qualityElementType);
         if (batch && batchValue !== undefined) return { ...rating, value: batchValue, state: batchValue === null ? 'MISSING' : 'RATED' };
-        return draft ? { ...rating, value: draft.value as number | null, state: draft.value === null ? 'MISSING' : 'RATED' } : rating;
+        const latestDraft = matching.filter((entry) => (entry.kind === 'rating' || entry.kind === 'ratingReason')
+          && entry.quality === rating.qualityElementType)
+          .reduce<LocalDraft | undefined>((latest, entry) => !latest || entry.enteredAt > latest.enteredAt ? entry : latest, undefined);
+        if (!latestDraft) return rating;
+        if (latestDraft.kind === 'ratingReason') return latestDraft.value
+          ? { ...rating, value: null, reason: latestDraft.value as string, reasonLevel: 'RATING' as const, state: 'REASONED' }
+          : { ...rating, value: null, reason: null, reasonLevel: null, state: item.quantity === 0 ? 'QUANTITY_ZERO' : item.reason ? 'REASONED' : 'MISSING' };
+        return { ...rating, value: latestDraft.value as number | null,
+          reason: null, reasonLevel: null, state: latestDraft.value === null ? 'MISSING' : 'RATED' };
       });
       return { ...item, ...(quantity ? { quantity: quantity.value as number | null } : {}), ...(reason ? { reason: reason.value as string | null } : {}), ratings };
     }),
@@ -579,6 +724,31 @@ function hasLocalDraft(drafts: LocalDraft[], unit: string, item: string, kind: L
 
 function hasLocalRating(drafts: LocalDraft[], unit: string, item: string, quality: string): boolean {
   return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.kind === 'rating' && draft.quality === quality);
+}
+
+function hasLocalRatingReason(drafts: LocalDraft[], unit: string, item: string, quality: string): boolean {
+  return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.kind === 'ratingReason' && draft.quality === quality);
+}
+
+function ratingReasonErrorKey(quality: string): string { return `ratingReason:${quality}`; }
+
+function ratingIsReasoned(quality: string, ratings: CheckStructureRating[], modes: Record<string, boolean>): boolean {
+  return modes[quality] === false || modes[quality] === undefined
+    && ratings.find((rating) => rating.qualityElementType === quality)?.reasonLevel === 'RATING';
+}
+
+function draftOrder(a: LocalDraft, b: LocalDraft, drafts: LocalDraft[]): number {
+  const effectiveTime = (draft: LocalDraft) => {
+    if (draft.kind !== 'quantity') return draft.enteredAt;
+    const earliestRating = drafts.filter((entry) => entry.unit === draft.unit && entry.item === draft.item
+      && entry.kind === 'rating')
+      .reduce((earliest, entry) => Math.min(earliest, entry.enteredAt), Number.POSITIVE_INFINITY);
+    return Math.min(draft.enteredAt, earliestRating);
+  };
+  return effectiveTime(a) - effectiveTime(b)
+    || Number(b.kind === 'quantity' && a.unit === b.unit && a.item === b.item)
+      - Number(a.kind === 'quantity' && a.unit === b.unit && a.item === b.item)
+    || a.enteredAt - b.enteredAt;
 }
 
 function ratingWithGreatestValue(item: CheckStructureItem | undefined): { value: number; quality: string } {

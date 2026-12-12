@@ -58,6 +58,12 @@ public class FakeCheckEntryRepository extends CheckEntryRepositoryPort {
         return mutate(scope, id, unit, item, state -> CheckItemRules.setRating(state, quality, value));
     }
 
+    @Override public CheckEntry putRatingReason(CheckScope scope, UUID id, long unit, long item, long quality, String reason) {
+        recordedCalls.add("putRatingReason:" + id);
+        visible(scope, id, true);
+        return mutate(scope, id, unit, item, state -> CheckItemRules.setRatingReason(state, quality, reason));
+    }
+
     @Override public CheckEntry putRatings(CheckScope scope, UUID id, long unit, long item, Map<Long, BigDecimal> values) {
         recordedCalls.add("putRatings:" + id);
         visible(scope, id, true);

@@ -2,7 +2,7 @@
 
 > Vermerk aus der manuellen Abnahme von E4 (Auftraggeber, 2026-12-12, beim Durchgehen der Erfassungsseite). Noch nicht geschnitten oder geplant; Status Draft. Die Fassung wurde vom Auftraggeber im selben Gespräch mehrfach korrigiert; maßgeblich ist der Abschnitt "Verhalten" mit den Entscheidungen. Fachliche Änderung am Datenmodell, daher keine Größe `klein`.
 
-- **Status:** Draft
+- **Status:** In Progress (Teil a Done, b und c offen)
 - **Etappe:** E4 Prüfung durchführen, Nachlauf (Erfassung)
 - **Priorität:** Should bis Must - der Fachfall "Wiederverschmutzung auf Baustellen darf nicht zulasten der Reinigung gewertet werden" ist ohne begründetes "Nicht bewertet" auf Ebene Prüfmerkmal und Prüfobjekt nur über Umwege abbildbar (zu bestätigen).
 - **Abhängigkeiten:** US-4.15 (Nicht bewertet mit Begründung), US-4.14 (Sammelklick), US-4.13 (Eingabe x von y), US-4.17 (Zusammenfassung und fehlende Bewertungen)
@@ -89,6 +89,19 @@ Vermutete Ursache (am Code gelesen, nicht im Browser belegt): `frontend/src/styl
 5. **Wirkung auf die Auswertung (E5):** "Begründet nicht bewertet" wird aus der Wertung genommen und nicht als 0 gezählt. Annahme; die Formel (O6) wird in E5 festgelegt.
 6. **Glossar:** "Begründet nicht bewertet" (Zeile, Prüfmerkmal, Prüfobjekt) im Glossar `strategy.md` ergänzen.
 
+## Stand der Teilstories (Orchestrator, 2026-12-12)
+
+Technisches Design: [design-us-4.30.md](design-us-4.30.md) (Architekt; keine offenen Fragen, sieben Annahmen in Abschnitt 9). Schnitt a, b, c wie im Design (Migrationen V20, V21, V22).
+
+| Teil | Inhalt | Status |
+|---|---|---|
+| **a Zeile** | Migration V20 (`check_rating.value` nullable, `reason`, CHECK Wert XOR Begründung), Regeln, Route `PUT .../ratings/{quality}/reason`, `summary.notRatedRatings`; Frontend `CaptureRatingRow` (Umschalter bewertet/nicht bewertet, Begründung, "Alles ok", lokaler Entwurf `ratingReason`); Rauchtest-Abschnitt `US-4.30a` (6 Schritte) | Done (siehe unten) |
+| b Prüfmerkmal | V21, Vorrang Prüfmerkmal vor Zeile, Schaltfläche statt Checkbox, 409 `ITEM_NOT_RATED` | offen |
+| c Prüfobjekt | V22 `check_unit_exclusion`, Dialog, Übersicht "Wieder in die Wertung nehmen", 409 `UNIT_EXCLUDED` | offen |
+
+**Teil a, Belege:** Backend Unit-Suite 486 grün (`us430a-repair-unit-final-03.txt`), `CheckEntryRepositoryIT` 3/3 und `FlywayMigrationsIT` 1/1; Frontend 802 grün; Review (unabhängig, eine Runde): 0 kritisch/hoch, 4 mittel (M1 Verhaltensänderung im Zustand bei Menge 0 plus Prüfmerkmal-Begründung zurückgenommen, M2 bis M4 Tests, die ihren Schutz nicht bewiesen) alle behoben, N4 behoben. Gegenproben: Domäne (Wert wird entfernt, `expected: <true> but was: <false>`), XOR-CHECK direkt per SQL (`Expected java.sql.SQLException to be thrown, but nothing was thrown`), Abschluss-Sperre der neuen Route (Dienst: `Expected ... CheckCompletedException to be thrown`; Slice: `expected: <409> but was: <200>`; die erste Fassung rief `access(..., false)` auf und hatte KEINE Sperre: vom Orchestrator am Code gefunden, weil die Gegenprobe nicht rot wurde), Zähler `notRatedRatings` (`expected: <1> but was: <0>`), M3 (`expected: <Grund B> but was: <null>`) und M2 (`expected: <{4=not applicable}> but was: <{}>`), Frontend Sperre/Alles ok/readOnly (rot an `expect(element).toBeDisabled()`, `Menge eintragen`, `toHaveAttribute("readonly")`), Browser: Fokus bleibt auf dem Umschalter (rot an "Fokus bleibt auf dem Umschalter nach dem Klick"). Rauchtest: `US-4.30a` 6/6; Regression US-4.12 bis 4.20, 4.30a, 4.31, 4.33 je gegen frische Datenbasis grün (`orch-regress-430a.txt`). Im Volllauf zuvor (265/268) fielen drei Altabschnitte auf (Felder lesend: neue Zeile setzte `disabled` statt `readOnly`; geänderte Fehler-Id): beides im Frontend behoben, die Altabschnitte blieben unverändert.
+
+**Backlog aus dem Review (Teil a):** N1 (Reihenfolge 404 vor 422 weicht vom Design ab, Normalisierung läuft doppelt), N2 (Begründung und Ebene aus zwei Lesevorgängen abgeleitet; bei gleichzeitiger Änderung `reasonLevel=ITEM` mit `reason=null` möglich), N5 (Summary-Invariante `rated + missing = total` mit gemischtem Bestand), N6 (Clean Code im JDBC-Adapter: doppelte Parameterbindung, `java.util.Objects` vollqualifiziert).
 ## Prüfung
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
@@ -104,3 +117,4 @@ Vermutete Ursache (am Code gelesen, nicht im Browser belegt): `frontend/src/styl
 | Draft | 2026-12-12 04:11 | Entscheidung Auftraggeber: Prüfobjekt auf der Erfassungsseite per Popup, Wiederaktivieren in der Übersicht |
 | Draft | 2026-12-12 04:17 | Entscheidung Auftraggeber: höhere Ebene entfernt eingetragene Werte; "Alles ok" ist eigenständige Schaltfläche; zwei Umschalter je Zeile (bewertet, nicht bewertet) |
 | Draft | 2026-12-12 04:26 | Entscheidungen Auftraggeber: kein Hinweis vor dem Löschen auf Ebene Zeile und Prüfmerkmal, Beschriftung bewertet; Befund Layout aus Abnahme Punkt A (Name oberhalb des Feldes) |
+| In Progress | 2026-12-12 13:52 | Teil a umgesetzt und geprüft (Commit); Teile b und c offen |
