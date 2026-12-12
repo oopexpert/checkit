@@ -1,0 +1,113 @@
+import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+
+
+export const args = process.argv.slice(2)
+
+export function argument(name) {
+  const index = args.indexOf(name)
+  return index < 0 ? undefined : args[index + 1]
+}
+
+// Abzug und Teilausfuehrung (scripts/smoke/README.md, Abschnitt "Entwicklung mit Abzug"):
+//   --snapshot-dir <Ordner>   erzeugt vor "Aufräumen und Mandant löschen" einen Datenbankabzug (pg_dump) dorthin
+//   --snapshot-name <Name>    Dateiname ohne Endung (Standard: vor-aufraeumen)
+//   --compose-project <Name>  Compose-Projekt des Stacks (Standard: checkitsmoke); der DB-Container heisst <Name>-db-1
+//   --only <Praefix>          fuehrt nur Schritte aus, deren Name mit dem Praefix beginnt (kein Aufraeumen)
+//   --login <Benutzer>        meldet sich vor den Schritten mit dem Seed-Passwort an (admin, anna oder ben)
+//   --seed                    feste Dummy-Passwoerter aus seed-accounts.json (gilt automatisch fuer die drei Optionen oben)
+export const snapshotDir = argument('--snapshot-dir')
+
+export const snapshotName = argument('--snapshot-name') ?? 'vor-aufraeumen'
+
+export const composeProject = argument('--compose-project') ?? 'checkitsmoke'
+
+export const basisName = argument('--basis') ?? 'basis'
+
+export const basisRestored = args.includes('--basis-restored')
+
+export const legacyOnly = args.includes('--legacy-only')
+
+export const dataOnly = args.includes('--data-only')
+
+export const adminChanged = args.includes('--admin-changed')
+
+if (!/^[a-zA-Z0-9_-]+$/.test(basisName)) {
+  console.error('FAIL Konfiguration: --basis erlaubt nur Buchstaben, Zahlen, Bindestrich und Unterstrich.')
+  process.exit(2)
+}
+
+export const onlyPrefix = argument('--only')
+
+export const partialLoginAccount = argument('--login')
+
+export const seedMode = true
+
+export const DATA_SECTIONS = [{ prefix: 'US-4.6 ', login: 'admin' }, { prefix: 'US-4.5 ', login: 'anna' }, { prefix: 'US-4.1 ', login: 'anna' }, { prefix: 'US-4.3 ', login: 'anna' }, { prefix: 'US-4.2 ', login: 'anna' }, { prefix: 'US-4.4 ', login: 'anna' }, { prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.20 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.21 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.8 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.11 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.9 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.10 ', login: 'admin' }, { prefix: 'US-4.12 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.13 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.14 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.15 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.16 ', login: 'ben', group: 'checks-ben' }]
+
+export const DATA_PREFIXES = DATA_SECTIONS.map((section) => section.prefix)
+
+export const deferredDataSteps = []
+
+export const PRETEST_STEPS = [
+  'Geschuetzte Seite ohne Anmeldung -> Login',
+  'Anmeldefehler: Eingabefelder bleiben bedienbar und Fokus bleibt im Formular',
+  'Administrator anmelden -> Passwortwechsel mit Titel, h1 und Fokus',
+  '/users waehrend Pflichtwechsel gesperrt',
+  'Zu kurzes Passwort -> Feldfehler und Fokus auf erstes ungueltiges Feld',
+  'Passwort aendern -> Startseite',
+]
+
+export const positional = args.find((value, index) => !value.startsWith('--') && !(index > 0 && args[index - 1].startsWith('--') && !['--seed'].includes(args[index - 1])))
+
+export const baseUrl = (argument('--base-url') ?? positional ?? process.env.BASE_URL ?? 'http://127.0.0.1:18081').replace(/\/$/, '')
+
+export const seed = seedMode ? JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'seed-accounts.json'), 'utf8')) : undefined
+
+export const startPassword = process.env.SMOKE_ADMIN_START_PASSWORD
+
+export const newPassword = seed?.admin.password ?? process.env.SMOKE_ADMIN_NEW_PASSWORD ?? `Sm-${randomBytes(24).toString('base64url')}!`
+
+export const managerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+
+export const managerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+
+export const deletionManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+
+export const deletionManagerNewPassword = seed?.anna.password ?? `Mg-${randomBytes(24).toString('base64url')}!`
+
+export const deletionOtherManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+
+export const deletionOtherManagerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
+
+export const demoClientName = 'Klinik Nord'
+
+export const demoManagerName = 'anna'
+
+export const demoInspectorName = 'ben'
+
+export const demoCategoryName = 'Sanitär'
+
+export const demoTypeName = 'Sauberkeit'
+
+export const demoUnitName = 'WC'
+
+export const demoBenInitialPassword = `Bn-${randomBytes(24).toString('base64url')}!`
+
+export const demoBenNewPassword = seed?.ben.password ?? `Bn-${randomBytes(24).toString('base64url')}!`
+
+export const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
+
+
+  if (partialLoginAccount && !seed?.[partialLoginAccount]) {
+  console.error('FAIL Konfiguration: --login erwartet admin, anna oder ben.')
+  process.exit(2)
+}
+
+if (!startPassword && !onlyPrefix && !(dataOnly && basisRestored)) {
+  console.error('FAIL Konfiguration: SMOKE_ADMIN_START_PASSWORD ist erforderlich (Wert nicht ausgeben).')
+  process.exit(2)
+}
