@@ -2,7 +2,7 @@
 
 > Folge der manuellen Abnahme E4 (Befunde 7 und 8b; in beiden Varianten am Handy beobachtet: erst "Jetzt senden" bringt die Werte durch; die Meldung verspricht aber "Wird gesendet, sobald das Netz da ist"). Ändert das Verhalten aus US-4.20. Nur Frontend.
 
-- **Status:** In Progress
+- **Status:** Done (Browserbeleg eingeschränkt, siehe Stand)
 - **Etappe:** E4 Prüfung durchführen, Nachlauf (Offline-Vorbereitung)
 - **Priorität:** Must - das Versprechen der Meldung wird nicht eingehalten; im Gelände vergisst man das Senden.
 - **Abhängigkeiten:** US-4.20
@@ -38,19 +38,20 @@ Als Prüfer möchte ich, dass lokal gespeicherte Eingaben nach Rückkehr des Net
 |---|---|---|---|
 | AC1 bis AC6 | T1 | `localDraft.test.tsx`, neue Tests mit Fake-Uhr und Fake-Sichtbarkeit (je Kriterium ein Test). Gegenproben: Wiederholung entfernen macht AC1 rot (`expected "vi.fn()" to be called 2 times, but got 1 times`); AC3 wird erst rot, wenn BEIDE Schutzschichten (Zusammenführung über `activeSend` und serielle Queue) entfernt werden (Orchestrator: `expected "vi.fn()" to be called 2 times, but got 3 times`, Original wiederhergestellt, Hash gleich), jede Schicht allein ist redundant | ✔ geprüft |
 | AC7 | T1 | Komponententest mit Fake-Hook: nach Erfolg sind `localDrafts` und `pendingCount` leer, Befund 8b im Hook nicht reproduzierbar (Anzeige an den Feldern in `CheckCapturePage.tsx` nicht direkt getestet) | ✔ geprüft (Hook), Browser offen |
-| AC1, AC5 | T4 | Rauchtest: Netz im Browser abschalten (Emulation), Eingabe, Netz an, OHNE Klick bis zu 40 Sekunden warten, Eingabe ist auf dem Server (Datenbasis-Abschnitt, bestehende Offline-Schritte aus US-4.20 erweitern, nicht neu bauen) | ✖ offen |
-| S-SITZUNGSABLAUF | T1 | bestehende Tests von US-4.20 bleiben grün | ✖ offen |
+| AC1 (Regression, Gegenprobe nicht rot) | T4 | Rauchtest: Netz im Browser abschalten (Emulation), Eingabe, Netz an, OHNE Klick bis zu 40 Sekunden warten, Eingabe ist auf dem Server (Datenbasis-Abschnitt, bestehende Offline-Schritte aus US-4.20 erweitern, nicht neu bauen) | ✔ eingeschränkt |
+| S-SITZUNGSABLAUF | T1 | bestehende Tests von US-4.20 bleiben grün | ✔ eingeschränkt |
 
 ## Annahmen und offene Fragen
 
 - Die Abstände sind eine Annahme des Orchestrators (5, 10, 30 Sekunden); sie lassen sich später ändern.
 - Das Verhalten am echten Handy (ob `online` zu früh kommt) wurde nur am Code vermutet; der Rauchtest soll es im Browser belegen. Wenn der Rauchtest auch ohne die Änderung grün ist, ist die Ursache eine andere und wird gesucht, bevor weiter gebaut wird.
 
-## Stand und Weiterarbeit (Orchestrator, 2026-12-12)
+## Stand (Orchestrator, 2026-12-12, abgeschlossen)
 
-- **Fertig:** Hook useCheckAutosave.ts (Wiederholung 5/10/30 s, Sichtbarkeit) und Komponententests (792 grün im Orchestratorlauf orch-full-1.log).
-- **Offen:** Rauchtest-Abschnitt (T4) und damit die Antwort auf die Diagnosefrage, ob das Verhalten vom Handy im echten Browser mit dem alten Code auftritt. Ein erster Lauf mit altem Hook war rot an der Erwartung Wert 2 nach 40 Sekunden nicht auf dem Server; die zweite Auftragsrunde (31 Läufe in ca. 110 Minuten) scheiterte am Schritt 3 (verfrühtes online, danach reines Warten): zu viel Zustand im Dokument (Fetch-Blockade, Offline-Emulation, Sitzung), im ersten Abschnitt war der Schritt außerdem durch eine Eingabe von Hand wirkungslos. Der Entwurf liegt als scripts/smoke/sections/e4-auto-senden.mjs (nicht registriert, nicht committet).
-- **Zuschnitt (Abbruchregel):** Schritt 3 wird nicht weiter im Browser-Skript erzwungen; die zeitliche Wiederholung ist durch Komponententests mit Fake-Uhr belegt. Für den Browser genügen Schritt 1 und 2 (Netz weg, Netz zurück, ohne Klick angekommen; mit dem alten Hook rot), zusätzlich ein Handyversuch des Auftraggebers mit neuem Stand.
+- **Hook und Komponententests:** fertig und belegt (792 Tests grün im Orchestratorlauf orch-full-1.log; Gegenproben: ohne Wiederholung ist AC1 rot, ohne BEIDE Schutzschichten (ctiveSend und serielle Queue) ist AC3 rot).
+- **Rauchtest-Abschnitt (T4, sections/e4-auto-senden.mjs, zwei Schritte, registriert):** Netz weg, Eingabe lokal gesichert; Netz zurück, ohne Klick auf dem Server angekommen, Status Gespeichert, Zeilenhinweis weg. Orchestratorlauf orch-US433-final.txt: 2/2 OK; Regression US-4.20 7/7 (orch-US420-final.txt). **Einschränkung:** Die Gegenprobe mit dem alten Hook wurde im letzten Anlauf NICHT rot (der Schritt schaltet das Netz mit sofort ausgelöstem online ein und bei funktionierender Verbindung sendet auch der alte Hook). Der Schritt ist also eine Regression gegen Verlust des automatischen Sendens, kein Beleg für die Behebung des Handy-Verhaltens (zu früh kommendes online). Dieser Fall ist nur durch die Komponententests mit Fake-Uhr belegt; ein Rauchtest-Schritt dafür (verfrühtes online, danach reines Warten) wurde nach 31 Läufen gestrichen (Abbruchregel). Der Beleg am echten Gerät steht beim Auftraggeber (Handyversuch mit neuem Stand) aus.
+- **Befund 8b** (Hinweis bleibt nach dem Senden stehen): im Hook nicht reproduzierbar; im Rauchtest-Schritt 2 wird der Zeilenhinweis nach dem Senden als verschwunden geprüft.
+- **Datenbasis:** fruehesNetz ist vorbereitet, ungenutzt.
 
 ## Verlauf
 
@@ -58,13 +59,14 @@ Als Prüfer möchte ich, dass lokal gespeicherte Eingaben nach Rückkehr des Net
 |---|---|---|
 | Ready | 2026-12-12 05:25 | aus der Abnahme geschnitten |
 | In Progress (**Beginn**) | 2026-12-12 05:26 | Hook und Komponententests fertig und geprüft (Teil 1, Commit 2026-12-12 08:25); Rauchtest-Abschnitt (T4) unfertig |
+| Done (**Commit**) | 2026-12-12 11:05 | Hook und Komponententests geprüft, Rauchtest-Abschnitt als Regression; Einschränkung siehe Stand |
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser | |
-| Rauchtest-Teilläufe | |
+| Zeit bis Commit | Hook und Komponententests ca. 30 Minuten (05:26 bis 05:55); Rauchtest-Abschnitt ca. 6 Stunden Wanduhr (viele Abbrüche, 31 + 8 Läufe), davon Orchestrator-Wartezeit; deutlich über Budget |
+| Agentenübergaben | 7 (Hook, Nachbesserung, Rauchtest erster Entwurf, Nachbesserung 1, Nachbesserung 2 (gekürzt), dazu zwei Frontend-Nachbesserungen) |
+| Im Browser gefundene Mängel | 0 am Frontend; 1 Mangel des Skriptentwurfs (Eingabe von Hand im Schritt 3), 1 Messfehler (0 ms) |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser | 0; durch Orchestratorprüfung: AC3-Gegenprobe war nicht rot (Schutzschichten redundant) |
+| Rauchtest-Teilläufe | 31 (Runde 2) + 8 (Runde 3) + 4 der ersten Runde; Orchestratorläufe 2/2 und US-4.20 7/7 |

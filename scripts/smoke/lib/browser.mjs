@@ -249,7 +249,7 @@ export async function connectToPage() {
       }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'PUT'
         && /\/checks\/[0-9a-f-]+\/units\/[^/]+\/items\/[^/]+\/(quantity|ratings(?:\/[^/]+)?|reason)$/.test(new URL(data.params.request.url).pathname)) {
-        checkEntryWriteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
+        checkEntryWriteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, startedAt: Date.now(), completedAt: undefined, status: undefined })
       }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'POST'
         && /\/units-under-test\/[^/]+\/check-elements$/.test(new URL(data.params.request.url).pathname)) {
@@ -276,7 +276,7 @@ export async function connectToPage() {
         const checkDelete = checkDeleteRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (checkDelete && response) checkDelete.status = response.status
         const checkEntryWrite = checkEntryWriteRequests.findLast((request) => request.requestId === data.params?.requestId)
-        if (checkEntryWrite && response) checkEntryWrite.status = response.status
+        if (checkEntryWrite && response) { checkEntryWrite.status = response.status; checkEntryWrite.completedAt = Date.now() }
         if (response && (response.status >= 400 || response.url.includes('/api/'))) {
           let path = '[request]'
           try { path = new URL(response.url).pathname } catch { /* URL-Inhalt nicht protokollieren */ }
