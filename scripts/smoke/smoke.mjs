@@ -23,6 +23,7 @@ import { run as runH } from './sections/e4-versionierung.mjs'
 import { run as runI } from './sections/e4-abschluss.mjs'
 import { run as runJ } from './sections/e4-pruefung.mjs'
 import { run as runK } from './sections/aufraeumen-datenbasis.mjs'
+import { S } from './lib/state.mjs'
 
 const args = process.argv.slice(2)
 function argument(name) {
@@ -51,13 +52,8 @@ if (!/^[a-zA-Z0-9_-]+$/.test(basisName)) {
 const onlyPrefix = argument('--only')
 const partialLoginAccount = argument('--login')
 const seedMode = true
-let dataPhase = false
-let inLoginPretest = false
 const DATA_SECTIONS = [{ prefix: 'US-4.6 ', login: 'admin' }, { prefix: 'US-4.5 ', login: 'anna' }, { prefix: 'US-4.1 ', login: 'anna' }, { prefix: 'US-4.3 ', login: 'anna' }, { prefix: 'US-4.2 ', login: 'anna' }, { prefix: 'US-4.4 ', login: 'anna' }, { prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.20 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.21 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.8 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.11 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.9 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.10 ', login: 'admin' }, { prefix: 'US-4.12 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.13 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.14 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.15 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.16 ', login: 'ben', group: 'checks-ben' }]
 const DATA_PREFIXES = DATA_SECTIONS.map((section) => section.prefix)
-let activeDataSection
-let activeDataGroup
-let prepareDataSection = async () => {}
 const deferredDataSteps = []
 const PRETEST_STEPS = [
   'Geschuetzte Seite ohne Anmeldung -> Login',
@@ -124,15 +120,10 @@ if (!chromePath) {
 }
 
 const port = 19000 + randomBytes(2).readUInt16BE() % 40000
-let profile
-let chrome
-let socket
-let nextId = 0
 const pending = new Map()
 // Netzwerkruhe: Layout und Zustand der Seite aendern sich meist kurz nach der Antwort eines API-Aufrufs (Liste erscheint,
 // "wird geladen"-Zeile verschwindet, Optionen werden geladen). Klicks direkt in diesem Fenster gehen ins Leere.
 const inflightRequests = new Set()
-let lastNetworkActivity = 0
 const completed = []
 const recentBrowserErrors = []
 const recentResponses = []
@@ -156,37 +147,19 @@ const checkCompletionRequests = []
 const checkReopenRequests = []
 const checkDeleteRequests = []
 const checkEntryWriteRequests = []
-let userName
-let loggedIn = false
-let userCreated = false
-let secondManagerCreated = false
-let deletionManagerCreated = false
-let deletionManagerName
-let deletionOtherManagerCreated = false
-let deletionOtherManagerName
-let demoClientCreated = false
-let profileHelperClientCreated = false
-let demoBenCreated = false
-let matrixCategoryName
-let matrixCheckTypeName
-let matrixQualityTypeName
-let secondManagerName
-let pageTargetId
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // Schnellabbruch: Antwortet der Browser dreimal in Folge nicht auf DevTools-Befehle (je 10 s), gilt er als tot.
 // Ohne diese Grenze wartet jeder weitere Schritt erneut (frueher: 18 Minuten Stille bei 50 Folgefehlern).
 const maxConsecutiveCdpTimeouts = 3
-let consecutiveCdpTimeouts = 0
-let browserDead = false
 class BrowserDeadError extends Error {
   constructor() { super(`Browser antwortet nicht mehr (${maxConsecutiveCdpTimeouts} DevTools-Zeitueberschreitungen in Folge)`) }
 }
 function send(method, params = {}) {
-  if (browserDead) return Promise.reject(new Error('Browser antwortet nicht mehr'))
-  if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('DevTools-Verbindung geschlossen'))
-  const id = ++nextId
-  socket.send(JSON.stringify({ id, method, params }))
+  if (S.browserDead) return Promise.reject(new Error('Browser antwortet nicht mehr'))
+  if (!S.socket || S.socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('DevTools-Verbindung geschlossen'))
+  const id = ++S.nextId
+  S.socket.send(JSON.stringify({ id, method, params }))
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id)
@@ -217,7 +190,7 @@ async function waitExpression(expression, description, ms = timeoutMs) {
 // stieg auf die Obergrenze, Schritte dauerten bis zu 47 s statt 3 s).
 async function settle(quietMs = 150, maxMs = 3000) {
   const end = Date.now() + maxMs
-  while (Date.now() < end && Date.now() - lastNetworkActivity < quietMs) await pause(25)
+  while (Date.now() < end && Date.now() - S.lastNetworkActivity < quietMs) await pause(25)
 }
 async function restoreWindowViewport() {
   await send('Emulation.clearDeviceMetricsOverride').catch(() => undefined)
@@ -227,16 +200,16 @@ async function connectToPage() {
   const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
   const page = targets.find((item) => item.type === 'page')
   if (!page) throw new Error('Chrome-Seite nicht verfuegbar')
-  if (socket?.readyState === WebSocket.OPEN && pageTargetId === page.id) return
-  try { socket?.close() } catch { /* alte Seitensitzung wird ersetzt */ }
-  pageTargetId = page.id
-  socket = new WebSocket(page.webSocketDebuggerUrl)
+  if (S.socket?.readyState === WebSocket.OPEN && S.pageTargetId === page.id) return
+  try { S.socket?.close() } catch { /* alte Seitensitzung wird ersetzt */ }
+  S.pageTargetId = page.id
+  S.socket = new WebSocket(page.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('DevTools-WebSocket-Verbindung fehlgeschlagen')), 5000)
     S.socket .addEventListener('open', () => { clearTimeout(timer); resolve() }, { once: true })
     S.socket .addEventListener('error', () => { clearTimeout(timer); reject(new Error('DevTools-WebSocket-Verbindung fehlgeschlagen')) }, { once: true })
   })
-  socket.addEventListener('message', (message) => {
+  S.socket.addEventListener('message', (message) => {
     const data = JSON.parse(message.data)
     if (!data.id) {
       // Ein offener JavaScript-Dialog (z. B. beforeunload der Formulare bei ungespeicherten Eingaben) blockiert den Renderer:
@@ -485,14 +458,14 @@ async function logout(label = 'Abmelden') {
 async function loginAs(accountKey, label = `Anmeldung ${accountKey}`) {
   const account = accounts[accountKey]
   if (!account) throw new Error(`Unbekanntes Seed-Konto ${accountKey}`)
-  if (loggedIn) await logout(`${label}: abmelden`)
+  if (S.loggedIn) await logout(`${label}: abmelden`)
   await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, `${label}: Login`)
-  loggedIn = false
+  S.loggedIn = false
   await fill('#username', account.username)
   await fill('#password', account.password)
   await click(`document.querySelector('button[type=submit]')`, `${label}: anmelden`)
   await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(account.username)})`, `${label}: angemeldet`)
-  loggedIn = true
+  S.loggedIn = true
 }
 async function apiSession(accountKey) {
   const account = typeof accountKey === 'string' ? accounts[accountKey] : accountKey
@@ -502,11 +475,11 @@ async function apiSession(accountKey) {
   return client
 }
 async function ensureAdministrator(label) {
-  if (loggedIn && await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) return
-  if (loggedIn) {
+  if (S.loggedIn && await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) return
+  if (S.loggedIn) {
     await logout(`${label}: abmelden`)
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, `${label}: Login`)
-    loggedIn = false
+    S.loggedIn = false
   } else {
     await navigateDirect(`${baseUrl}/login`)
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, `${label}: Login`)
@@ -514,7 +487,7 @@ async function ensureAdministrator(label) {
   await fill('#username', 'security_admin'); await fill('#password', newPassword)
   await click(`document.querySelector('button[type=submit]')`, `${label}: als Administrator anmelden`)
   await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, `${label}: Administrator angemeldet`)
-  loggedIn = true
+  S.loggedIn = true
 }
 async function deleteClientAsAdministrator(clientName, label) {
   await ensureAdministrator(label)
@@ -626,7 +599,7 @@ async function step(name, action, releaseDataStep = false) {
   if (!onlyPrefix) {
     if (legacyOnly && (dataStep || name.startsWith('Datenbasis'))) return
     if (dataOnly && !dataStep && !name.startsWith('Datenbasis')) return
-    if (dataStep && !dataPhase) {
+    if (dataStep && !S.dataPhase) {
       deferredDataSteps.push(() => step(name, action, releaseDataStep))
       return
     }
@@ -638,18 +611,18 @@ async function step(name, action, releaseDataStep = false) {
       const group = section.group ?? section.prefix
       // Vorbereitung nur beim Wechsel des ABSCHNITTS (nicht bei jedem Schritt): sonst wird vor jedem Schritt das Netz zurueckgesetzt
       // und neu navigiert (Beleg: US-4.20 "Netz zurueck" startete nicht mehr dort, wo "Netz weg" endete).
-      if (section !== activeDataSection) {
-        const sameGroup = group === activeDataGroup
-        activeDataSection = section
-        activeDataGroup = group
-        await prepareDataSection(section, sameGroup)
+      if (section !== S.activeDataSection) {
+        const sameGroup = group === S.activeDataGroup
+        S.activeDataSection = section
+        S.activeDataGroup = group
+        await S.prepareDataSection(section, sameGroup)
       }
     }
     const detail = await action()
     const entry = { name, ok: true, ms: Date.now() - start }
     completed.push(entry)
     console.log(`OK   ${name} (${entry.ms} ms)${detail ? ` — ${detail}` : ''}`)
-    if (PRETEST_STEPS.includes(name) && name === PRETEST_STEPS.at(-1)) inLoginPretest = false
+    if (PRETEST_STEPS.includes(name) && name === PRETEST_STEPS.at(-1)) S.inLoginPretest = false
   } catch (error) {
     const reason = safeDiagnosticText(error?.message ?? error, 220)
     try {
@@ -664,17 +637,17 @@ async function step(name, action, releaseDataStep = false) {
     const entry = { name, ok: false, ms: Date.now() - start, reason: `${reason} — ${diagnostic}` }
     completed.push(entry)
     console.log(`FAIL ${name} (${entry.ms} ms) — ${entry.reason}`)
-    if (inLoginPretest) throw new LoginPretestError()
-    if (browserDead) throw new BrowserDeadError()
+    if (S.inLoginPretest) throw new LoginPretestError()
+    if (S.browserDead) throw new BrowserDeadError()
   }
 }
 
 class LoginPretestError extends Error { constructor() { super('Vortest Erstanmeldung fehlgeschlagen') } }
 
 async function startBrowser() {
-  profile = await mkdtemp(join(tmpdir(), 'checkit-smoke-'))
-  chrome = spawn(chromePath, [
-    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
+  S.profile = await mkdtemp(join(tmpdir(), 'checkit-smoke-'))
+  S.chrome = spawn(chromePath, [
+    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${S.profile}`,
     '--window-size=1100,900', '--no-first-run', '--disable-gpu', '--disable-background-networking', 'about:blank',
   ], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' })
   const debugUrl = `http://127.0.0.1:${port}/json`
@@ -683,7 +656,7 @@ async function startBrowser() {
     try { targets = await (await fetch(debugUrl, { signal: AbortSignal.timeout(1000) })).json(); return targets.some((item) => item.type === 'page') }
     catch { if (S.chrome .exitCode !== null) throw new Error('Chrome konnte nicht gestartet werden'); return false }
   }, 'Chrome DevTools wird bereit', 15000)
-  pageTargetId = targets.find((item) => item.type === 'page')?.id
+  S.pageTargetId = targets.find((item) => item.type === 'page')?.id
   await connectToPage()
 }
 
@@ -755,22 +728,22 @@ async function loginForPartialRun(account) {
   await fill('#password', seed[account].password)
   await click(`document.querySelector('button[type=submit]')`, `${seed[account].username} fuer Teilausfuehrung anmelden`)
   await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(seed[account].username)})`, `${seed[account].username} angemeldet`)
-  loggedIn = true
+  S.loggedIn = true
   console.log(`Teilausfuehrung: angemeldet als ${seed[account].username}, nur Schritte mit Praefix "${onlyPrefix}"`)
 }
 
 async function attemptCleanup() {
   if (onlyPrefix) return // Teilausfuehrung gegen einen eingespielten Abzug: nichts aufraeumen
-  if (!socket || socket.readyState !== WebSocket.OPEN) return
+  if (!S.socket || S.socket.readyState !== WebSocket.OPEN) return
   try {
     await leaveUnsavedCreateForm()
-    if (demoClientCreated) {
+    if (S.demoClientCreated) {
       try {
-        if (!loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
-          if (loggedIn) {
+        if (!S.loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
+          if (S.loggedIn) {
             await logout('Für Mandantenbereinigung abmelden')
             await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
-            loggedIn = false
+            S.loggedIn = false
           } else {
             await navigateDirect(`${baseUrl}/login`)
             await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
@@ -778,13 +751,13 @@ async function attemptCleanup() {
           await fill('#username', 'security_admin'); await fill('#password', newPassword)
           await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenbereinigung anmelden')
           await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Mandantenbereinigung angemeldet')
-          loggedIn = true
+          S.loggedIn = true
         }
-        if (!loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
-          if (loggedIn) {
+        if (!S.loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
+          if (S.loggedIn) {
             await logout('Für Mandantenbereinigung abmelden')
             await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
-            loggedIn = false
+            S.loggedIn = false
           } else {
             await navigateDirect(`${baseUrl}/login`)
             await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
@@ -792,42 +765,42 @@ async function attemptCleanup() {
           await fill('#username', 'security_admin'); await fill('#password', newPassword)
           await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenbereinigung anmelden')
           await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Mandantenbereinigung angemeldet')
-          loggedIn = true
+          S.loggedIn = true
         }
         const status = await deleteClientAsAdministrator(demoClientName, 'Demo-Mandant bereinigen')
-        if (status === 204 || status === 404) demoClientCreated = false
+        if (status === 204 || status === 404) S.demoClientCreated = false
       } catch { /* Bereinigung darf einen bereits fehlgeschlagenen Lauf nicht zusaetzlich rot machen */ }
     }
-  if (profileHelperClientCreated) {
+  if (S.profileHelperClientCreated) {
       try {
-        if (loggedIn) {
+        if (S.loggedIn) {
           await logout('Für Prüfprofil-Hilfsmandantbereinigung abmelden')
           await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Prüfprofil-Hilfsmandantbereinigung')
-          loggedIn = false
+          S.loggedIn = false
         } else {
           await navigateDirect(`${baseUrl}/login`)
           await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Prüfprofil-Hilfsmandantbereinigung')
         }
         const removed = await deleteClientAsAdministrator(S.profileHelperClientName, 'Prüfprofil-Hilfsmandant bereinigen')
-        profileHelperClientCreated = false
+        S.profileHelperClientCreated = false
       } catch (error) {
         console.error(`HINWEIS Bereinigung des Prüfprofil-Hilfsmandanten fehlgeschlagen: ${String(error?.message ?? error).slice(0, 160)}`)
       }
     }
-    if (!loggedIn) {
+    if (!S.loggedIn) {
       await navigateDirect(`${baseUrl}/login`)
       await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratorlogin zur Benutzerbereinigung')
       await fill('#username', 'security_admin'); await fill('#password', newPassword)
       await click(`document.querySelector('button[type=submit]')`, 'Administrator zur Benutzerbereinigung anmelden')
       await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator zur Benutzerbereinigung angemeldet')
-      loggedIn = true
+      S.loggedIn = true
     }
   const cleanupUsers = [
-      ...(userCreated && userName ? [{ username: userName, markDeleted: () => { S.userCreated  = false } }] : []),
-      ...(secondManagerCreated && secondManagerName ? [{ username: secondManagerName, markDeleted: () => { S.secondManagerCreated  = false } }] : []),
-      ...(deletionManagerCreated && deletionManagerName ? [{ username: deletionManagerName, markDeleted: () => { S.deletionManagerCreated  = false } }] : []),
-      ...(deletionOtherManagerCreated && deletionOtherManagerName ? [{ username: deletionOtherManagerName, markDeleted: () => { S.deletionOtherManagerCreated  = false } }] : []),
-      ...(demoBenCreated ? [{ username: demoInspectorName, markDeleted: () => { S.demoBenCreated  = false } }] : []),
+      ...(S.userCreated && S.userName ? [{ username: S.userName, markDeleted: () => { S.userCreated  = false } }] : []),
+      ...(S.secondManagerCreated && S.secondManagerName ? [{ username: S.secondManagerName, markDeleted: () => { S.secondManagerCreated  = false } }] : []),
+      ...(S.deletionManagerCreated && S.deletionManagerName ? [{ username: S.deletionManagerName, markDeleted: () => { S.deletionManagerCreated  = false } }] : []),
+      ...(S.deletionOtherManagerCreated && S.deletionOtherManagerName ? [{ username: S.deletionOtherManagerName, markDeleted: () => { S.deletionOtherManagerCreated  = false } }] : []),
+      ...(S.demoBenCreated ? [{ username: demoInspectorName, markDeleted: () => { S.demoBenCreated  = false } }] : []),
     ]
     for (const user of cleanupUsers) {
       if (await evaluate(`location.pathname !== '/users'`)) {
@@ -848,42 +821,6 @@ async function attemptCleanup() {
   } catch (error) {
     console.error(`HINWEIS Bereinigung des Testbenutzers fehlgeschlagen: ${String(error?.message ?? error).slice(0, 160)}`)
   }
-}
-
-
-// Gemeinsamer Zustand der Abschnitte: Zugriffsfunktionen auf die Variablen des Kopfes (eine Wahrheit, kein Abbild).
-const S = {
-  get nextId() { return nextId }, set nextId(v) { nextId = v },
-  get consecutiveCdpTimeouts() { return consecutiveCdpTimeouts }, set consecutiveCdpTimeouts(v) { consecutiveCdpTimeouts = v },
-  get browserDead() { return browserDead }, set browserDead(v) { browserDead = v },
-  get pageTargetId() { return pageTargetId }, set pageTargetId(v) { pageTargetId = v },
-  get socket() { return socket }, set socket(v) { socket = v },
-  get lastNetworkActivity() { return lastNetworkActivity }, set lastNetworkActivity(v) { lastNetworkActivity = v },
-  get loggedIn() { return loggedIn }, set loggedIn(v) { loggedIn = v },
-  get activeDataSection() { return activeDataSection }, set activeDataSection(v) { activeDataSection = v },
-  get activeDataGroup() { return activeDataGroup }, set activeDataGroup(v) { activeDataGroup = v },
-  get inLoginPretest() { return inLoginPretest }, set inLoginPretest(v) { inLoginPretest = v },
-  get profile() { return profile }, set profile(v) { profile = v },
-  get chrome() { return chrome }, set chrome(v) { chrome = v },
-  get demoClientCreated() { return demoClientCreated }, set demoClientCreated(v) { demoClientCreated = v },
-  get profileHelperClientCreated() { return profileHelperClientCreated }, set profileHelperClientCreated(v) { profileHelperClientCreated = v },
-  get userCreated() { return userCreated }, set userCreated(v) { userCreated = v },
-  get secondManagerCreated() { return secondManagerCreated }, set secondManagerCreated(v) { secondManagerCreated = v },
-  get deletionManagerCreated() { return deletionManagerCreated }, set deletionManagerCreated(v) { deletionManagerCreated = v },
-  get deletionOtherManagerCreated() { return deletionOtherManagerCreated }, set deletionOtherManagerCreated(v) { deletionOtherManagerCreated = v },
-  get demoBenCreated() { return demoBenCreated }, set demoBenCreated(v) { demoBenCreated = v },
-  get userName() { return userName }, set userName(v) { userName = v },
-  get secondManagerName() { return secondManagerName }, set secondManagerName(v) { secondManagerName = v },
-  get deletionManagerName() { return deletionManagerName }, set deletionManagerName(v) { deletionManagerName = v },
-  get deletionOtherManagerName() { return deletionOtherManagerName }, set deletionOtherManagerName(v) { deletionOtherManagerName = v },
-  get matrixCategoryName() { return matrixCategoryName }, set matrixCategoryName(v) { matrixCategoryName = v },
-  get matrixCheckTypeName() { return matrixCheckTypeName }, set matrixCheckTypeName(v) { matrixCheckTypeName = v },
-  get matrixQualityTypeName() { return matrixQualityTypeName }, set matrixQualityTypeName(v) { matrixQualityTypeName = v },
-  get dataPhase() { return dataPhase }, set dataPhase(v) { dataPhase = v },
-  get prepareDataSection() { return prepareDataSection }, set prepareDataSection(v) { prepareDataSection = v },
-  profileHelperClientName: undefined,
-  us421CheckId: undefined,
-  startedCheckId: undefined,
 }
 const K = { clientSuffix: undefined, managerClientName: undefined, foreignClientName: undefined, profileSuffix: undefined, profileName: undefined, managerPagePath: undefined, categoriesPath: undefined, categoriesCreatePath: undefined, categoryName: undefined, checkElementTypesPath: undefined, checkElementTypeCreatePath: undefined, unitsUnderTestPath: undefined, unitUnderTestCreatePath: undefined, removalCategoryName: undefined, removalTypeName: undefined, removalUnitName: undefined, removalCategoryPath: undefined, removalUnitPath: undefined, demoClientPath: undefined, demoManagerClientPath: undefined, demoCategoriesPath: undefined, demoUnitsPath: undefined, demoCategoryPath: undefined, demoUnitPath: undefined, demoProfileName: undefined, demoProfileListPath: undefined, demoProfileApiPath: undefined, demoProfilePath: undefined, demoFlurCategoryName: undefined, demoGeruchTypeName: undefined, demoFensterTypeName: undefined, demoVisibleQualityName: undefined, demoSmellQualityName: undefined, demoManagerAssignmentPath: undefined, demoInspectorPath: undefined, demoClientDeleteTrigger: undefined, checkBase: undefined, checkUrl: undefined, completionPath: undefined, releaseProfileListPath: undefined, releaseProfilePath: undefined, profileDeleteTrigger: undefined, inspectLogin: undefined, allDeleteName: undefined, allDeleteClientPath: undefined, allDeleteTrigger: undefined, inspectionClientPath: undefined, inspectionProfilePath: undefined, structureCheckPath: undefined, hasNavigationLink: undefined }
 try {
