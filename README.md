@@ -67,6 +67,8 @@ Doppelklick auf **`start.cmd`** (oder in PowerShell `scripts\start.ps1`, mit `-O
 
 Beim ersten Login verlangt die Anwendung einen Passwortwechsel. Alle bisherigen Daten gehen bei jedem Aufruf verloren; für einen Neustart ohne Datenverlust `docker compose down` und `docker compose up -d` verwenden. Fehlt `.env`, legt das Skript sie aus `.env.example` an (nur Dummy-Werte). Ports und Adresse folgen `.env`.
 
+**Mit Datenbasis (Standard, wenn ein Abzug vorliegt):** Liegt lokal der Abzug `scripts/smoke/snapshots/basis.dump` vor (nicht versioniert, erzeugt mit `scripts\smoke\seed.ps1`) und passt sein Flyway-Stand zum Code, spielt das Skript ihn nach dem Start der Datenbank und vor dem Start des Backends ein. Statt des Zufallspasswortes gelten dann die Dummy-Konten `security_admin`, `anna`, `ben`, `cora` aus `scripts/smoke/seed-accounts.json`; das Skript gibt sie am Ende aus. Mit `scripts\start.ps1 -Leer` startet die Umgebung wie oben beschrieben leer; `-Snapshot <Name>` wählt einen anderen Abzug.
+
 ### Start von Hand
 
 Im Repo-Wurzelverzeichnis (nach dem Anlegen der `.env`):
