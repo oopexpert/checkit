@@ -23,6 +23,7 @@ import { run as runH } from './sections/e4-versionierung.mjs'
 import { run as runI } from './sections/e4-abschluss.mjs'
 import { run as runJ } from './sections/e4-pruefung.mjs'
 import { run as runK } from './sections/aufraeumen-datenbasis.mjs'
+import { run as runL } from './sections/e4-erfassung-layout.mjs'
 import { S } from './lib/state.mjs'
 import { SMOKE_DIR } from './lib/config.mjs'
 import { navigateDirect, leaveUnsavedCreateForm, targetRect, click, hover, clickFirstLine, doubleClick, clickText, fill, focusDescription, pageState, failureDiagnostic, pressEscape, pressEnter, pressKey } from './lib/ui.mjs'
@@ -51,6 +52,7 @@ try {
   await runH(ctx)
   await runI(ctx)
   await runJ(ctx)
+  await runL(ctx)
   await runK(ctx)
 }  catch (error) {
   if (error instanceof BrowserDeadError) {

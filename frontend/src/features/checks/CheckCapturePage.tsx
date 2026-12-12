@@ -10,6 +10,8 @@ import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
+import { SaveToast } from './SaveToast';
+import { useSaveToast } from './useSaveToast';
 import { formatQuantity } from '../../lib/quantity';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
@@ -80,6 +82,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const username = auth?.state.status === 'authenticated' ? auth.state.user.username : deps.username;
   const hasDraftOwner = Boolean(auth) || Boolean(deps.username);
   const canSendDrafts = hasDraftOwner && (!auth || auth.state.status === 'authenticated');
+  const saveToast = useSaveToast();
   const { client, canonicalClient, check, unit: routeUnit, item: routeItem, membership } = deps;
   const clientName = canonicalClient || client;
   const autosave = useCheckAutosave({
@@ -88,6 +91,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     sendRatingsBatch: (drafts) => (deps.saveRatings ?? updateCheckRatings)(clientName, check, drafts[0].unit, drafts[0].item,
       Object.fromEntries(drafts.map((draft) => [draft.quality!, draft.value as number]))),
     onConfirmed: (draft, response) => {
+      saveToast.announceSaved();
       const updatedItem = (response as { item?: CheckItemUpdate } | undefined)?.item;
       if (updatedItem) setDetail((previous) => previous ? applyItemUpdate(previous, draft.unit, updatedItem) : previous);
     },
@@ -407,6 +411,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t(checkNotFound ? 'checks.capture.checkNotFound' : 'checks.capture.itemNotFound')}</p><Link to={checkNotFound ? basePath : overviewPath}>{t(checkNotFound ? 'checks.delete.backToList' : 'checks.capture.overview')}</Link></section>;
 
   return <section className="page check-capture">
+    <SaveToast visible={saveToast.visible} announced={saveToast.announced} label={t('checks.capture.status.saved')} />
     <Link to={overviewPath}>{t('checks.capture.overview')}</Link>
     <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
     <div className="check-capture__body">
@@ -427,29 +432,31 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         <p className="check-capture__context">{t('checks.capture.context', { category: current.unit.category, unit: displayDetail!.units.findIndex((entry) => entry.name === current.unit.name) + 1, unitCount: displayDetail!.units.length, item: current.unit.items.findIndex((entry) => entry.checkElementType === current.item.checkElementType) + 1, itemCount: current.unit.items.length })}</p>
         <div className="check-capture__quantity">
           <label htmlFor="capture-quantity">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
+          {hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
+          <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
           <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={current.item.defaultQuantity === null ? t('checks.capture.quantityPlaceholder') : undefined} value={quantityText} readOnly={readOnly}
             aria-invalid={Boolean(errors.quantity)} aria-describedby={`capture-quantity-hint${errors.quantity ? ' capture-quantity-error' : ''}`}
             onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => { setQuantityText(event.target.value); setQuantityDirty(true); setErrors((prev) => ({ ...prev, quantity: '' })); }}
             onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
           <p id="capture-quantity-hint" className="check-capture__hint">{current.item.defaultQuantity === null ? t('checks.capture.noDefault') : t('checks.capture.defaultHint', { value: formatQuantity(current.item.defaultQuantity), current: quantityText })}</p>
-          {hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
           {(quantityValue === 0 || current.item.quantity === 0) && <p className="check-capture__hint">{t('checks.capture.quantityZeroHint')}</p>}
-          <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
         </div>
         <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.fulfilled')}</p>
-          {current.item.ratings.map((rating, index) => <div className="check-capture__rating" key={rating.qualityElementType}>
-            <label htmlFor={`capture-rating-${index}`}>{rating.qualityElementType}</label>
-            <input ref={(element) => { ratingRefs.current[rating.qualityElementType] = element; }} id={`capture-rating-${index}`} type="text" inputMode="decimal" enterKeyHint={index === current.item.ratings.length - 1 ? 'done' : 'next'} autoComplete="off"
+           {current.item.ratings.map((rating, index) => <div className="check-capture__rating" key={rating.qualityElementType}>
+             <label htmlFor={`capture-rating-${index}`}>{rating.qualityElementType}</label>
+             {hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType) && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
+             <p id={`capture-rating-error-${index}`} className="check-capture__error" aria-live="polite">{errors[rating.qualityElementType]}</p>
+             <div className="check-capture__rating-input">
+             <input ref={(element) => { ratingRefs.current[rating.qualityElementType] = element; }} id={`capture-rating-${index}`} type="text" inputMode="decimal" enterKeyHint={index === current.item.ratings.length - 1 ? 'done' : 'next'} autoComplete="off"
               value={ratingTexts[rating.qualityElementType] ?? ''} readOnly={readOnly} aria-label={t('checks.capture.ratingLabel', { quality: rating.qualityElementType, quantity: quantityText || '0' })}
               aria-invalid={Boolean(errors[rating.qualityElementType])} aria-describedby={`capture-rating-hint-${index}${errors[rating.qualityElementType] ? ` capture-rating-error-${index}` : ''}`}
               onChange={(event) => { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: event.target.value })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); }}
-              onFocus={(event) => { event.currentTarget.scrollIntoView?.({ block: 'center' }); }} onBlur={() => { void commitRating(rating.qualityElementType); }}
-              onKeyDown={(event) => { const nextQuality = current.item.ratings[index + 1]?.qualityElementType; void onEnter(event, nextQuality ? ratingRefs.current[nextQuality] : null, rating.qualityElementType); if (event.key === 'Escape') { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: rating.value === null ? '' : formatQuantity(rating.value) })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); } }} />
-            <span>{t('checks.capture.ofQuantity', { quantity: quantityText || '0' })}</span>
-            <p id={`capture-rating-hint-${index}`} className="check-capture__hint">{t('checks.capture.ratingProgress', { value: ratingTexts[rating.qualityElementType] || '0', quantity: quantityText || '0' })}</p>
-            {hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType) && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
-            <p id={`capture-rating-error-${index}`} className="check-capture__error" aria-live="polite">{errors[rating.qualityElementType]}</p>
-          </div>)}
+               onFocus={(event) => { event.currentTarget.scrollIntoView?.({ block: 'center' }); }} onBlur={() => { void commitRating(rating.qualityElementType); }}
+               onKeyDown={(event) => { const nextQuality = current.item.ratings[index + 1]?.qualityElementType; void onEnter(event, nextQuality ? ratingRefs.current[nextQuality] : null, rating.qualityElementType); if (event.key === 'Escape') { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: rating.value === null ? '' : formatQuantity(rating.value) })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); } }} />
+             <span>{t('checks.capture.ofQuantity', { quantity: quantityText || '0' })}</span>
+             </div>
+             <p id={`capture-rating-hint-${index}`} className="check-capture__hint">{t('checks.capture.ratingProgress', { value: ratingTexts[rating.qualityElementType] || '0', quantity: quantityText || '0' })}</p>
+           </div>)}
         </div>
         {!readOnly && quantityValue !== 0 && current.item.quantity !== 0 && <div className="check-capture__reason">
           {current.item.reason && !reasonSelected
@@ -474,11 +481,11 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         {readOnly && reasonText && <p className="check-capture__reason">{t('checks.capture.reasonSaved', { reason: reasonText })}</p>}
       <p className="check-capture__save-error" role="alert">{saveState === 'failed' ? <>{t('checks.capture.status.failed')} <button className="button button--secondary" type="button" onClick={() => { if (retrySave) void save(retrySave); }}>{t('checks.capture.retrySave')}</button></> : ''}</p>
         {actionError && <p className="check-capture__error" role="alert">{actionError}</p>}
-        <p className="check-capture__status" role="status" aria-live="polite">{statusMessage({
-          t, completedConflict, count: Math.max(autosave.unacceptedCount, completedEntryCount.current), autosaveStatus: autosave.status,
-          pendingCount: autosave.pendingCount, canSendDrafts, sendPending, saveState, location: `${location.pathname}${location.search}${location.hash}`,
-          onSend: () => void retryPending(),
-        })}</p>
+       <p className="check-capture__status" role="status" aria-live="polite">{statusMessage({
+           t, completedConflict, count: Math.max(autosave.unacceptedCount, completedEntryCount.current), autosaveStatus: autosave.status,
+           pendingCount: autosave.pendingCount, canSendDrafts, sendPending, saveState, location: `${location.pathname}${location.search}${location.hash}`,
+           onSend: () => void retryPending(),
+         })}</p>
       <div className="check-capture__actions">
            {readOnly
              ? <Link className="button" to={overviewPath}>{t('checks.capture.viewCheck')}</Link>
@@ -574,9 +581,19 @@ function hasLocalRating(drafts: LocalDraft[], unit: string, item: string, qualit
   return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.kind === 'rating' && draft.quality === quality);
 }
 
+function ratingWithGreatestValue(item: CheckStructureItem | undefined): { value: number; quality: string } {
+  const ratings = item?.ratings.filter((rating) => rating.value !== null) ?? [];
+  return ratings.reduce((greatest, rating) => rating.value! > greatest.value
+    ? { value: rating.value!, quality: rating.qualityElementType }
+    : greatest, { value: 0, quality: '' });
+}
+
 function validationMessage(code: string, item: CheckStructureItem | undefined, quantityText: string, t: TFunction): string {
   if (code === 'VALUE_ABOVE_QUANTITY') return t('checks.capture.errors.VALUE_ABOVE_QUANTITY', { quantity: quantityText || item?.quantity || item?.defaultQuantity || 0 });
-  if (code === 'QUANTITY_BELOW_VALUES') return t('checks.capture.errors.QUANTITY_BELOW_VALUES', { value: Math.max(...(item?.ratings.map((rating) => rating.value ?? 0) ?? [0])), quality: item?.ratings.find((rating) => rating.value !== null)?.qualityElementType ?? '' });
+  if (code === 'QUANTITY_BELOW_VALUES') {
+    const greatest = ratingWithGreatestValue(item);
+    return t('checks.capture.errors.QUANTITY_BELOW_VALUES', { value: formatQuantity(greatest.value), quality: greatest.quality });
+  }
   if (code === 'QUANTITY_NEGATIVE' || code === 'VALUE_NEGATIVE') return t('checks.capture.errors.NEGATIVE');
   if (code === 'TOO_MANY_DECIMALS') return t('checks.capture.errors.TOO_MANY_DECIMALS');
   if (code === 'QUANTITY_TOO_LARGE') return t('checks.capture.errors.QUANTITY_TOO_LARGE');

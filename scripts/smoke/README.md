@@ -367,6 +367,12 @@ US-4.19 ergänzt `loeschenPruefer` und `schonGeloescht` als offene Prüfungen mi
 
 US-4.20 ergänzt sechs offene Prüfungen für lokalen Speicher, Neuladen, Sitzungsablauf, 422-Ablehnung, fehlendes IndexedDB und parallelen Abschluss. Die sechs Prüfungen werden durch `verify-dataset.mjs` aus `dataset.mjs` verifiziert. Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.20" --login ben`. Die CDP-Netzwerksimulation wird nach jedem Offline-Schritt zurückgesetzt; der Sitzungsschritt löscht nur das HttpOnly-Sitzungscookie im Browserkontext. Folgezustand: alle sechs Prüfungen verändert; jeder weitere Lauf braucht eine frisch eingespielte Datenbasis (`db-up.ps1 -Fresh -Name basis`, danach Backendstart). Der Abschnitt wird ohne `--only` übersprungen.
 
+US-4.31 steht in Phase 3 direkt nach US-4.12 bis US-4.16 und verwendet vier eigene offene Prüfungen im Mandanten **Erfassung** (`layout`, `toast`, `offline`, `layoutError`). Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-4.31" --login ben`. Fünf benannte Schritte prüfen alle Zeilennamen bei 320 CSS-px, bei 640 CSS-px mit deviceScaleFactor 2 (200-%-Zoom-Annäherung, kein echter Browser-Zoom), den Toast nach einer um 2 s verzögerten Speicherantwort, Offlinehinweis ohne Toast sowie Feld und Fehler in einem 300-px-Sichtbereich. Der Toastschritt schreibt `toast`; der Offlinewert verbleibt nur als lokaler Entwurf im Browserprofil; `layoutError` enthält den abgelehnten Wert. `layout` bleibt unverändert. Folgezustand: `toast` und `layoutError` wurden serverseitig verändert, `offline` bleibt ungesendet lokal. Jeder weitere Lauf braucht eine frisch eingespielte Datenbasis.
+
+US-4.33 (automatisches Senden): Der Rauchtest-Abschnitt `sections/e4-auto-senden.mjs` ist ein **unfertiger Entwurf** und weder in `smoke.mjs` noch in `DATA_SECTIONS` registriert (Schritt 3, das verfrühte `online` mit anschließendem reinem Warten, war nach 31 Läufen nicht stabil; Stand und Weiterarbeit: Story US-4.33). Die beiden dafür vorgesehenen Prüfungen `autoSenden` und `fruehesNetz` sind Teil der Datenbasis (14 Prüfungen für ben im Mandanten Erfassung), werden aber von keinem registrierten Abschnitt benutzt.
+
+Die US-4.31-Erweiterung erhöht die Zahl der Prüfungen im Mandanten Erfassung von acht auf vierzehn (vier für US-4.31, zwei vorbereitete für US-4.33). US-4.12 bis US-4.16 behalten ihre eigenen IDs und bleiben separat ausführbar; nach Änderung der Datenbasis müssen diese fünf Abschnitte als Regression jeweils gegen eine frische Basis geprüft werden. Der Volllauf stellt die eigenen Konten zwischen verschiedenen Phasen/Abschnitten her; der Entwickler-Teillauf setzt das Seed-Konto `ben`.
+
 US-4.21 startet als Prüfer `ben` auf `/my-clients/Abschluss/checks/new`, beginnt `Standard` und bewertet die vier Prüfmerkmale mit je einem echten Sammelklick auf „Alle n erfüllt, weiter“. Die zwei Klicks „Mit Standard beginnen“ und „Fortsetzen“ führen zum ersten Erfassungsbildschirm; ein weiterer Klick schließt auf der Zusammenfassung ab. Erwartet werden **7 Klicks: 2 beginnen und bis zum ersten Bildschirm, 4 Prüfmerkmale, 1 abschließen**. Der Schritt prüft unveränderte Standardmengen, dass keine Eingabe getippt wurde, sowie per API `COMPLETED` und `summary.missing` 0. Anschließend löscht ein eigener Schritt die neu erzeugte Prüfung per API als `anna` (204), ohne die Browser-Sitzung von `ben` zu ändern. Aufruf im bereits laufenden Dev-Setup:
 
 ```powershell
@@ -387,14 +393,15 @@ Belege (2026-12-09): Volllauf mit Abzug 136/136 OK; Restore + Teillauf gruen; Ge
 
 ## Volllauf in vier Phasen (Vortest, Altlauf, Datenbasis, datenbasierte Abschnitte)
 
-Der Volllauf (un-isolated.ps1, ohne --only) läuft seit E4 Teil 2 in drei Phasen. Grundlage ist die Entscheidung des Auftraggebers vom 2026-12-11 (Variante A, stufenweise Umstellung auf die stabile Datenbasis).
+Der Volllauf (
+un-isolated.ps1, ohne --only) läuft seit E4 Teil 2 in drei Phasen. Grundlage ist die Entscheidung des Auftraggebers vom 2026-12-11 (Variante A, stufenweise Umstellung auf die stabile Datenbasis).
 
 | Phase | Inhalt | Schritte mit Präfix | Dauer (Richtwert) |
 |---|---|---|---|
 | 0 Vortest | geschützte Route, falscher Login, Administrator-Login mit Startpasswort, Pflichtwechsel, Zugriffssperre, Feldfehler und erfolgreicher Wechsel auf Seed-Passwort | fest registrierte Einleitungsschritte | wenige Sekunden |
 | 1 Altlauf | noch nicht datenbasiert umgestellte Abschnitte mit eigenen Daten und Aufräumen; benötigt weiterhin eine leere Datenbank | alle übrigen | ca. 7 Minuten |
 | 2 Datenbasis | spielt den gültigen Abzug ein; falls nicht gültig, legt `seed.mjs` die Daten aus `dataset.mjs` über die Backend-API an und schreibt den Abzug neu | Datenbasis | Restore ca. 20 s; Seed ca. 80 s |
-| 3 Datenabschnitte | datenbasierte Abschnitte, Registrierung `DATA_SECTIONS` in `smoke.mjs` (Präfix und Startkonto); jeder Abschnitt startet auf einer frischen Seite und mit passendem Konto; direkt aufeinanderfolgende Abschnitte derselben Gruppe können die Anmeldung teilen | US-4.1, US-4.2, US-4.3, US-4.4, US-4.5, US-4.6, US-4.17, US-4.18, US-4.19, US-4.20, US-4.21, US-4.8, US-4.11, US-4.9, US-4.10, US-4.12, US-4.13, US-4.14, US-4.15, US-4.16 | ca. 2 Minuten |
+| 3 Datenabschnitte | datenbasierte Abschnitte, Registrierung `DATA_SECTIONS` in `smoke.mjs` (Präfix und Startkonto); jeder Abschnitt startet auf einer frischen Seite und mit passendem Konto; direkt aufeinanderfolgende Abschnitte derselben Gruppe können die Anmeldung teilen | US-4.1, US-4.2, US-4.3, US-4.4, US-4.5, US-4.6, US-4.17, US-4.18, US-4.19, US-4.20, US-4.21, US-4.8, US-4.11, US-4.9, US-4.10, US-4.12, US-4.13, US-4.14, US-4.15, US-4.16, US-4.31, US-4.33 | ca. 2 Minuten |
 
 Scheitert einer der Vortest-Schritte, bricht der Volllauf mit `ABBRUCH: Vortest Erstanmeldung fehlgeschlagen` sofort ab; Altlauf und Datenbasis starten nicht. Am Ende steht je ausgeführter Phase eine Zeile `PHASE <Name>: <n>/<m> OK, <s> s`, danach `Ergebnis: n/m Schritte OK` über alle Phasen.
 

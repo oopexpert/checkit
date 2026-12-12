@@ -86,6 +86,19 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(baseCss).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transition:\s*none/);
   });
 
+  it('setzt Erfassungsnamen vor Feldinhalten und hebt den Fortschritt mit Haupttextfarbe hervor', () => {
+    expect(baseCss).toMatch(/\.check-capture__rating\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+    expect(baseCss).toMatch(/\.check-capture__rating label\s*\{[^}]*word-break:\s*normal/);
+    expect(baseCss).toMatch(/\.check-capture__rating-input\s*\{[^}]*grid-template-columns:\s*minmax\(5rem, min\(50%, 12rem\)\) auto/);
+    expect(baseCss).toMatch(/\.check-capture__rating \.check-capture__hint\s*\{[^}]*color:\s*var\(--color-text\)/);
+    expect(contrast(colorToken('color-text'), colorToken('color-background'))).toBeGreaterThanOrEqual(7);
+  });
+
+  it('platziert den Speichern-Toast fixiert, klickdurchlaessig und mit semantischem Statusgrün', () => {
+    expect(baseCss).toMatch(/\.check-capture__toast\s*\{[^}]*position:\s*fixed[^}]*pointer-events:\s*none/);
+    expect(contrast(colorToken('color-on-status'), colorToken('color-status-ok'))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('Bedienelemente sind mindestens 24 px gross (Ziel 44 px) und Basisschrift 16 px', () => {
     const target = /--target-size:\s*([\d.]+)rem/.exec(tokensCss);
     const body = /--font-size-body:\s*([\d.]+)rem/.exec(tokensCss);

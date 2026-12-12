@@ -149,6 +149,12 @@ export const checkOverviewScenarios = [
 export const checkCaptureScenarios = [
   scenario('empty', 'Leer', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], defaultQuantity: null }] }] })),
   scenario('standard', 'Standardmenge', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
+  scenario('row-error', 'Fehler direkt an der Zeile', ({ checkBackend }) => {
+    checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, defaultQuantity: null }] }] });
+    checkBackend?.failEntryWith(422, 'VALIDATION_FAILED');
+  }),
+  scenario('toast-success', 'Gespeichert', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
+  scenario('local-hint', 'Lokaler Hinweis', ({ checkBackend, draftStore }) => { checkBackend?.replaceStructure('demo-check', overviewBase); seedLocalDrafts(draftStore, 1); checkBackend?.failEntryWith(503, 'SERVICE_UNAVAILABLE'); }),
   scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [{ qualityElementType: 'bestückt', value: 1, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }] })),
   scenario('reason-set', 'Begründung gespeichert', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, reason: 'Tür verschlossen', ratings: [{ qualityElementType: 'bestückt', value: null, state: 'REASONED' }, { qualityElementType: 'geleert', value: null, state: 'REASONED' }] }] }] })),
   scenario('reasoned', 'Begründet nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { ...overviewBase.summary, total: 3, rated: 1, missing: 0, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 0, reason: 'Tür verschlossen', ratings: [{ qualityElementType: 'bestückt', value: null, state: 'QUANTITY_ZERO' }, { qualityElementType: 'geleert', value: null, state: 'QUANTITY_ZERO' }] }] }] })),

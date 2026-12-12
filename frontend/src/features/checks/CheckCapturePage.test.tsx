@@ -40,7 +40,7 @@ describe('CheckCapture', () => {
     await waitFor(() => expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('3'));
     expect(screen.getByText('Standardmenge 3, hier 3')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('');
-    expect(screen.getByText('Gespeichert')).toHaveAttribute('role', 'status');
+    expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
     expect(screen.getByText('1 von 3 bewertet')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '1');
     expect(screen.getByRole('button', { name: 'Nächste offene Bewertung' })).toBeInTheDocument();
@@ -178,6 +178,98 @@ describe('CheckCapture', () => {
     view.unmount();
   });
 
+  it('nennt bei zu kleiner Menge die Zeile mit dem größten Wert und formatiert Dezimalwerte', async () => {
+    const load = vi.fn(async () => {
+      const data = structuredClone(sheet);
+      data.units[0].items[0].ratings = [
+        { qualityElementType: 'Sichtbar', value: 1.5, state: 'RATED' },
+        { qualityElementType: 'Geruch', value: 3, state: 'RATED' },
+        { qualityElementType: 'Vollständig', value: null, state: 'MISSING' },
+      ];
+      return data;
+    });
+    const saveQuantity = vi.fn(async () => {
+      throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_BELOW_VALUES' }]);
+    });
+    const view = renderCapture({ load, saveQuantity });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '2,5');
+    fireEvent.blur(quantity);
+
+    expect(await screen.findByText('Die Menge kann nicht unter 3 liegen: bei „Geruch“ sind 3 erfüllt eingetragen. Zuerst die erfüllte Anzahl korrigieren.')).toBeInTheDocument();
+    expect(saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 2.5);
+    view.unmount();
+  });
+
+  it('nennt bei gleichem Höchstwert die erste Zeile in Prüfobjekt-Reihenfolge', async () => {
+    const load = vi.fn(async () => {
+      const data = structuredClone(sheet);
+      data.units[0].items[0].ratings = [
+        { qualityElementType: 'Geruch', value: 3, state: 'RATED' },
+        { qualityElementType: 'Sichtbar', value: 3, state: 'RATED' },
+      ];
+      return data;
+    });
+    const view = renderCapture({ load, saveQuantity: vi.fn(async () => {
+      throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_BELOW_VALUES' }]);
+    }) });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '2');
+    fireEvent.blur(quantity);
+
+    expect(await screen.findByText('Die Menge kann nicht unter 3 liegen: bei „Geruch“ sind 3 erfüllt eingetragen. Zuerst die erfüllte Anzahl korrigieren.')).toBeInTheDocument();
+    view.unmount();
+  });
+
+  it('formatiert das Maximum mit Dezimalkomma', async () => {
+    const load = vi.fn(async () => {
+      const data = structuredClone(sheet);
+      data.units[0].items[0].ratings = [
+        { qualityElementType: 'Geruch', value: 1.5, state: 'RATED' },
+        { qualityElementType: 'Sichtbar', value: 1, state: 'RATED' },
+      ];
+      return data;
+    });
+    const view = renderCapture({ load, saveQuantity: vi.fn(async () => {
+      throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_BELOW_VALUES' }]);
+    }) });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '1');
+    fireEvent.blur(quantity);
+
+    expect(await screen.findByText('Die Menge kann nicht unter 1,5 liegen: bei „Geruch“ sind 1,5 erfüllt eingetragen. Zuerst die erfüllte Anzahl korrigieren.')).toBeInTheDocument();
+    view.unmount();
+  });
+
+  it('bezieht einen lokal gespeicherten Ratingwert in den angezeigten Höchstwert ein', async () => {
+    const store = new MemoryDraftStore();
+    await store.put({ id: 'local-maximum', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer',
+      quality: 'Vollständig', kind: 'rating', value: 4, enteredAt: 1 });
+    let online = false;
+    vi.spyOn(window.navigator, 'onLine', 'get').mockImplementation(() => online);
+    const load = vi.fn(async () => {
+      const data = structuredClone(sheet);
+      data.units[0].items[0].ratings = [
+        { qualityElementType: 'Geruch', value: 3, state: 'RATED' },
+        { qualityElementType: 'Sichtbar', value: 1.5, state: 'RATED' },
+        { qualityElementType: 'Vollständig', value: null, state: 'MISSING' },
+      ];
+      return data;
+    });
+    const saveRating = vi.fn().mockRejectedValue(new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_BELOW_VALUES' }]));
+    const view = renderCapture({ load, username: 'anna', draftStore: store, saveRating });
+    expect(await screen.findByRole('textbox', { name: 'Vollständig, erfüllt, von 3' })).toHaveValue('4');
+    online = true;
+    fireEvent(window, new Event('online'));
+
+    expect(await screen.findByText('Die Menge kann nicht unter 4 liegen: bei „Vollständig“ sind 4 erfüllt eingetragen. Zuerst die erfüllte Anzahl korrigieren.')).toBeInTheDocument();
+    expect(saveRating).toHaveBeenCalled();
+    view.unmount();
+  });
+
   it('leere Menge verhindert Bewertung; Fehler im Mengenfeld und speichern wird nicht aufgerufen', async () => {
     const user = userEvent.setup();
     const view = renderCapture({ load: vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].quantity = null; data.units[0].items[0].defaultQuantity = null; data.units[0].items[0].ratings.forEach((rating) => { rating.value = null; }); return data; }) });
@@ -311,7 +403,7 @@ describe('CheckCapture', () => {
     await userEvent.type(rating, '1');
     await userEvent.tab();
     expect(await screen.findByText('1 Änderung noch nicht gesendet')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.');
+    expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.');
     expect(screen.getByRole('button', { name: 'Jetzt senden' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toHaveTextContent('Nicht gespeichert');
     expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
@@ -329,7 +421,7 @@ describe('CheckCapture', () => {
     await userEvent.tab();
 
     expect(await screen.findByText('1 Änderung noch nicht gesendet')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.');
+    expect(screen.getByText('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.')).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('alert')).not.toHaveTextContent('Nicht gespeichert');
     expect(saveRating).not.toHaveBeenCalled();
     expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
@@ -344,7 +436,7 @@ describe('CheckCapture', () => {
     const action = await screen.findByRole('button', { name: 'Jetzt senden' });
     await userEvent.click(action);
     await waitFor(() => expect(screen.queryByText('1 Änderung noch nicht gesendet')).not.toBeInTheDocument());
-    expect(screen.getByRole('status')).toHaveTextContent('Gespeichert');
+    expect(screen.getByText('Gespeichert', { selector: '.check-capture__status' })).toHaveAttribute('role', 'status');
     expect(saveRating).toHaveBeenCalledTimes(2);
     expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(0);
   });
@@ -404,16 +496,61 @@ describe('CheckCapture', () => {
     expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('4');
   });
 
+  it('stellt Namen, lokalen Hinweis, Fehler, Eingabefeld und Fortschritt in dieser Reihenfolge dar', async () => {
+    const store = new MemoryDraftStore();
+    await store.put({ id: 'local-rating', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer',
+      quality: 'bestückt', kind: 'rating', value: 4, enteredAt: 1 });
+    const view = renderCapture({ username: undefined, draftStore: store,
+      saveRating: vi.fn(async () => { throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'value', code: 'VALUE_ABOVE_QUANTITY' }]); }) });
+    const field = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(field, '4');
+    await userEvent.tab();
+    const error = await screen.findByText('Höchstens 3 möglich, die Menge ist 3.');
+    const row = field.closest('.check-capture__rating')!;
+    const elements = [...row.children];
+    const label = row.querySelector('label')!;
+    expect(row.firstElementChild).toBe(label);
+    expect(label.parentElement).toBe(row);
+    expect(elements.indexOf(label)).toBeLessThan(elements.indexOf(error));
+    expect(elements.indexOf(error)).toBeLessThan(elements.indexOf(field.closest('.check-capture__rating-input')!));
+    expect(elements.indexOf(field.closest('.check-capture__rating-input')!)).toBeLessThan(elements.indexOf(screen.getByText('4 von 3 erfüllt')));
+    expect(screen.getByText('4 von 3 erfüllt')).toHaveClass('check-capture__hint');
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('zeigt den Toast bei erfolgreicher Serverantwort, aber nicht bei lokalem Speichern', async () => {
+    const success = renderCapture();
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(rating, '1');
+    await userEvent.tab();
+    const announcement = success.container.querySelector('.visually-hidden[role="status"]')!;
+    await waitFor(() => expect(announcement).toHaveTextContent('Gespeichert'));
+    expect(success.container.querySelector('.check-capture__toast')).toBeInTheDocument();
+    expect(success.container.querySelector('.check-capture__toast')).toHaveAttribute('aria-hidden', 'true');
+    expect(success.container.querySelector('.check-capture__toast')).toHaveClass('check-capture__toast');
+    success.unmount();
+
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const store = new MemoryDraftStore();
+    renderCapture({ username: 'anna', draftStore: store, saveRating: vi.fn() });
+    const offlineRating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(offlineRating, '1');
+    await userEvent.tab();
+    await screen.findByText('nur auf diesem Gerät gespeichert');
+    expect(screen.queryByText('Gespeichert')).not.toBeInTheDocument();
+    expect(document.querySelector('.check-capture__toast')).not.toBeInTheDocument();
+  });
+
   it('zeigt bei fehlendem IndexedDB und Serverfehler keinen gespeicherten Zustand', async () => {
     vi.stubGlobal('indexedDB', undefined);
     try {
-      renderCapture({ username: 'anna', saveQuantity: vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE')) });
+      const view = renderCapture({ username: 'anna', saveQuantity: vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE')) });
       const quantity = await screen.findByLabelText('Menge (Stück)');
       await userEvent.clear(quantity); await userEvent.type(quantity, '4'); fireEvent.blur(quantity);
       expect(await screen.findByText('Dieses Gerät kann Eingaben nicht lokal sichern. Bei Netzausfall gehen ungesendete Eingaben verloren.')).toBeInTheDocument();
-      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      expect(view.container.querySelector('.check-capture__status')).toBeEmptyDOMElement();
       expect(screen.getByRole('alert')).toHaveTextContent('Erneut versuchen');
-      expect(screen.getByRole('status')).not.toHaveTextContent('Gespeichert');
+      expect(view.container.querySelector('.check-capture__status')).not.toHaveTextContent('Gespeichert');
     } finally { vi.unstubAllGlobals(); }
   });
 });

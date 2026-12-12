@@ -1,0 +1,108 @@
+export async function run(ctx) {
+  const { step, baseUrl, navigateDirect, waitExpression, evaluate, send, restoreWindowViewport,
+    fill, click, require, until, CAPTURE_IDS, checkEntryWriteRequests } = ctx
+  const capturePath = (key) => `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/WC%202/items/Erfassung`
+  const waitCapture = async (key, label) => {
+    const path = capturePath(key)
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, label)
+  }
+  const setNetworkOffline = async (offline) => {
+    await send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
+    await evaluate(`Object.defineProperty(navigator,'onLine',{configurable:true,value:${!offline}});window.dispatchEvent(new Event(${JSON.stringify(offline ? 'offline' : 'online')}))`)
+    await waitExpression(`navigator.onLine===${!offline}`, `Browser meldet Netz ${offline ? 'offline' : 'online'}`)
+  }
+  const ratingLayout = async (expectedWidth, label) => {
+    await waitExpression(`innerWidth===${expectedWidth}&&document.querySelectorAll('.check-capture__rating label').length===3&&document.querySelectorAll('.check-capture__rating-input input').length===3`, `${label}: alle Zeilenfelder geladen`)
+    const rows = await evaluate(`([...document.querySelectorAll('.check-capture__rating')].map(row=>{const name=row.querySelector('label');const input=row.querySelector('.check-capture__rating-input input');const n=name.getBoundingClientRect();const i=input.getBoundingClientRect();return {name:name.textContent.trim(),nameRect:{x:n.x,y:n.y,width:n.width,height:n.height,bottom:n.bottom},inputRect:{x:i.x,y:i.y,width:i.width,height:i.height,top:i.top},lineHeight:parseFloat(getComputedStyle(name).lineHeight)}}))`)
+    await require(rows.every((row) => ['Sichtbar', 'Geruch', 'Vollständig'].includes(row.name) && row.nameRect.bottom <= row.inputRect.top && row.nameRect.height <= row.lineHeight * 1.15),
+      `${label}: Name jeder Zeile muss oberhalb des Felds auf höchstens einer Textzeile stehen: ${JSON.stringify(rows)}`)
+    return rows
+  }
+
+  // Phase 3: direkt nach US-4.12 bis US-4.16. Nutzt vier eigene offene Prüfungen aus der Datenbasis.
+  // Folgezustand: layout enthält nur den Fehlerwert aus dem Feldtest; toast hat Sichtbar=1; offline bleibt lokal im Browserprofil.
+  // Vor jedem erneuten Abschnittslauf Datenbasis basis frisch einspielen; ohne --only ueberspringt step() die Datenbasis-Schritte.
+  await step('US-4.31 Name oberhalb des Felds bei 320 px', async () => {
+    await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: false })
+    try {
+      const rows = await ratingLayout(320, '320 px')
+      return `Alle ${rows.length} Namen enden oberhalb ihres Felds bei 320 px und bleiben jeweils einzeilig`
+    } finally { await restoreWindowViewport() }
+  })
+
+  await step('US-4.31 Name oberhalb des Felds bei 200 % Zoom', async () => {
+    await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')
+    // 640 CSS-px emulieren bei DPR 2 als 200-%-Zoom-Annäherung; kein echter Browser-Zoom.
+    await send('Emulation.setDeviceMetricsOverride', { width: 640, height: 900, deviceScaleFactor: 2, mobile: false })
+    try {
+      const rows = await ratingLayout(640, '640 CSS-px bei deviceScaleFactor 2')
+      return `640 CSS-px/DPR 2: alle ${rows.length} Namen enden oberhalb ihres Felds und bleiben jeweils einzeilig`
+    } finally { await restoreWindowViewport() }
+  })
+
+  await step('US-4.31 Toast erscheint erst nach erfolgreicher Speicherantwort', async () => {
+    const path = capturePath('toast')
+    const delayedFetch = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const nativeFetch=window.fetch.bind(window);window.__us431FetchStarted=false;window.__us431DelayWaiting=false;window.fetch=(input,init)=>{const url=String(input&&input.url?input.url:input);const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();if(method==='PUT'&&url.includes(${JSON.stringify(CAPTURE_IDS.toast)})&&url.endsWith('/ratings/Geruch')){window.__us431FetchStarted=true;window.__us431DelayWaiting=true;return new Promise(resolve=>setTimeout(resolve,2000)).then(()=>{window.__us431DelayWaiting=false;return nativeFetch(input,init)}).then(response=>{window.__us431ResponseAt=performance.now();return response})}return nativeFetch(input,init)}})()` })
+    try {
+      await waitCapture('toast', 'Konkretes Toast-Erfassungsfeld nach Direktnavigation')
+      await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 800, deviceScaleFactor: 1, mobile: false })
+      const before = checkEntryWriteRequests.length
+      await fill('#capture-rating-0', '1')
+      await click(`document.querySelector('#capture-quantity')`, 'Bewertungsfeld verlassen und Speichern auslösen')
+      await waitExpression(`window.__us431FetchStarted===true&&window.__us431DelayWaiting===true&&!document.querySelector('.check-capture__toast')`, 'Zwei-Sekunden-Verzögerung läuft und noch kein Toast sichtbar')
+      await require(!checkEntryWriteRequests.slice(before).some((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.endsWith('/ratings/Geruch')),
+        `Speicheranfrage wurde vor Ende der erzwungenen Verzögerung gesendet: ${JSON.stringify(checkEntryWriteRequests.slice(before))}`)
+      await until(() => checkEntryWriteRequests.some((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.endsWith('/ratings/Geruch')), 'Verzögerte PUT-Anfrage nach zwei Sekunden abgesendet', 5000)
+      await waitExpression(`window.__us431ResponseAt!==undefined`, 'Verzögerte Speicherantwort ist im Browser eingetroffen', 5000)
+      await waitExpression(`document.querySelector('.check-capture__toast')!==null`, 'Toast nach Speicherantwort sichtbar', 3000)
+      const response = checkEntryWriteRequests.findLast((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.endsWith('/ratings/Geruch'))
+      const toast = await evaluate(`(()=>{const e=document.querySelector('.check-capture__toast');const r=e?.getBoundingClientRect();return e&&r?{text:e.innerText.trim(),rect:{right:r.right,top:r.top,width:r.width,height:r.height},viewport:{width:document.documentElement.clientWidth,height:innerHeight},responseAt:window.__us431ResponseAt,observedAt:performance.now()}:null})()`)
+      await require(response?.status === 200, `Speicherantwort war nicht 200 vor Toast-Erscheinen: ${JSON.stringify({status:response?.status,toast})}`)
+      await require(toast && toast.responseAt <= toast.observedAt && toast.text === '' && toast.rect.right >= toast.viewport.width - 24 && toast.rect.top <= 24,
+        `Toast ist nicht textlos am rechten oberen Sichtbereichsrand: ${JSON.stringify(toast)}`)
+      await waitExpression(`!document.querySelector('.check-capture__toast')`, 'Toast spätestens drei Sekunden nach Antwort verschwunden', 3000)
+      return 'PUT 200 nach erzwungener 2-s-Antwortverzögerung; vorher kein Toast, danach textlos rechts oben sichtbar und innerhalb 3 s verschwunden'
+    } finally {
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: delayedFetch.identifier }).catch(() => undefined)
+      await restoreWindowViewport()
+    }
+  })
+
+  await step('US-4.31 Offline kein Toast, lokaler Hinweis oberhalb des Felds', async () => {
+    await waitCapture('offline', 'Konkretes Erfassungsfeld für Offline-Prüfung')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: false })
+    try {
+      await setNetworkOffline(true)
+      await fill('#capture-rating-0', '1')
+      await click(`document.querySelector('#capture-quantity')`, 'Bewertungsfeld offline verlassen')
+      await waitExpression(`!!document.querySelector('.check-capture__local-hint')`, 'Lokaler Hinweis wird am Erfassungsfeld angezeigt')
+      const state = await evaluate(`(()=>{const hint=document.querySelector('.check-capture__local-hint');const field=document.querySelector('#capture-rating-0');const row=field.closest('.check-capture__rating');const h=hint.getBoundingClientRect();const f=field.getBoundingClientRect();return {hint:hint.textContent.trim(),hintRect:{x:h.x,y:h.y,bottom:h.bottom,width:h.width},fieldRect:{top:f.top},rowWidth:row.getBoundingClientRect().width,toast:!!document.querySelector('.check-capture__toast')}})()`)
+      await require(state.hint === 'nur auf diesem Gerät gespeichert', `Unerwarteter Offlinehinweis: ${JSON.stringify(state)}`)
+      await require(!state.toast && state.hintRect.bottom <= state.fieldRect.top && state.hintRect.width >= state.rowWidth / 2,
+        `Offlinehinweis muss ohne Toast breit oberhalb des Felds stehen: ${JSON.stringify(state)}`)
+      return `Offline: kein Toast; lokaler Hinweis ${state.hintRect.width.toFixed(1)} px breit bei ${state.rowWidth.toFixed(1)} px Zeilenbreite und oberhalb des Felds`
+    } finally {
+      await setNetworkOffline(false)
+      await restoreWindowViewport()
+    }
+  })
+
+  await step('US-4.31 Fehler und Feld bei 300 px Sichtbereich gleichzeitig sichtbar', async () => {
+    const path = capturePath('layoutError')
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-rating-0')&&!!document.querySelector('#capture-quantity')`, 'Konkrete Erfassungsfelder nach Direktnavigation')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 300, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&innerHeight===300`, '320 px breiter und 300 px hoher Sichtbereich')
+      await fill('#capture-rating-0', '4')
+      await click(`document.querySelector('#capture-quantity')`, 'Wert über der Menge verlassen')
+      await waitExpression(`!!document.querySelector('#capture-rating-error-0')?.textContent.trim()&&document.querySelector('#capture-rating-0')?.getAttribute('aria-invalid')==='true'`, 'Mengenfehler am Bewertungsfeld')
+      const state = await evaluate(`(()=>{const field=document.querySelector('#capture-rating-0');const error=document.querySelector('#capture-rating-error-0');const f=field.getBoundingClientRect();const e=error.getBoundingClientRect();return {message:error.textContent.trim(),field:{top:f.top,bottom:f.bottom},error:{top:e.top,bottom:e.bottom},viewport:{width:innerWidth,height:innerHeight},focus:document.activeElement===field}})()`)
+      await require(state.message.length > 0 && state.field.top >= 0 && state.field.bottom <= state.viewport.height && state.error.top >= 0 && state.error.bottom <= state.viewport.height && state.focus,
+        `Feld und Fehlermeldung muessen bei 300 px gleichzeitig vollstaendig sichtbar sein: ${JSON.stringify(state)}`)
+      return `Feld ${state.field.top.toFixed(1)}–${state.field.bottom.toFixed(1)} px, Fehler ${state.error.top.toFixed(1)}–${state.error.bottom.toFixed(1)} px im 300-px-Sichtbereich; Fokus bleibt am Feld`
+    } finally { await restoreWindowViewport() }
+  })
+}
