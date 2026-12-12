@@ -2,7 +2,7 @@
 
 > Skript-Story, **nicht klein**. Anregung des Auftraggebers (2026-12-11): ein schlankeres Rauchtest-Skript. Schritt 1 ("grob klein schneiden"); feineres Schneiden, Streichen von Dopplungen und Umbau von E2/E3 folgen nur nach Freigabe.
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** E4 Pruefung durchfuehren, Nachlauf Skript-Pflege
 - **Prioritaet:** Should - das Skript hat 5940 Zeilen und 602 KB in einer Datei; jede Story fasst dieselbe Datei an
 - **Abhaengigkeiten:** US-4.28
@@ -34,25 +34,27 @@ Als Entwickler moechte ich, dass das Rauchtest-Skript in Dateien nach Themen zer
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| AC1 | T4 | Volllauf, Schrittliste gegen Baseline | offen |
-| AC2 | T4 | Zeilenzahl, `node --check` | offen |
-| AC3 | T4 | Regression Datenabschnitte | offen |
-| AC4 | T4 | Dateisuche, README | offen |
-| AC5 | T4 | Gegenprobe in Kopie | offen |
+| AC1 | T4 | Volllauf nach Teil 1 (`vl429a-sicher.txt`) und nach Stufe C (`vl3c-sicher.txt`): je `255/255`, geordnete Schrittliste identisch zur Baseline (Skriptvergleich: `identische geordnete Liste: true`); statisch 258 `step()`-Namen gleich Original | OK |
+| AC2 | T4 | `smoke.mjs` 5940 -> 81 Zeilen; `sections/` 12 Dateien (205 bis 794 Zeilen, die zwei groessten `e2-loeschen` 794 und `e4-abschluss` 703 liegen knapp ueber dem Richtwert 700 und bleiben); `lib/` neun Dateien (34 bis 328 Zeilen); `node --check` aller Dateien gruen, U+FFFD 0 | OK (Abweichung: zwei Abschnitte > 700) |
+| AC3 | T4 | `--data-only --basis-restored` je Stufe 69/69 (`429reg4.txt`, `smoke-us429-data*.out`, `v3b-p4.txt`, `3c-reg2.txt`), Teillauf `US-4.20` 7/7 | OK |
+| AC4 | T4 | `Get-ChildItem scripts\smoke -Recurse -Filter "_*"` leer; README um Abschnitt "Skriptstruktur (US-4.29)" ergaenzt; Hilfsskripte des Entwicklers (`run-429*.ps1`, `split429-work.mjs`) aus `scripts/` entfernt | OK |
+| AC5 | T4 | Teil 1: Sollwert `status === 404` in `sections/e4-pruefung.mjs` auf 200, rot mit `Fremder Pruefer erhielt nicht 404 CHECK_NOT_FOUND`; Stufe A: Startwert `browserDead` in `lib/state.mjs`; Stufe B: `--basis`-Validierung in `lib/config.mjs`; Stufe C: Escape-Taste in `lib/ui.mjs` auf Tab, rot mit `US-4.10 Escape erhaelt Mandant`; jeweils Hash vorher gleich nachher | OK |
 
 ## Verlauf
 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Ready | 2026-12-11 | Anregung des Auftraggebers |
+| In Arbeit | 2026-12-11 23:00 | Teil 1 (Abschnitte, Commit 0788096), Stufe A (737aaf6), Stufe B (9fe2edb), Stufe C (069d587) |
+| Done | 2026-12-12 | Volllauf 255/255 |
 
 ## Messung
 
 | Messgroesse | Wert |
 |---|---|
-| Zeit bis Commit (Commit - Beginn) | |
-| Zeilen smoke.mjs vorher/nachher | 5940 / |
-| Groesse smoke.mjs vorher/nachher | 602 KB / |
-| Agentenuebergaben | |
-| Im Browser gefundene Maengel | |
-| Laufzahlen (Teillaeufe, Volllaeufe) | |
+| Zeit bis Commit (Commit - Beginn) | ca. 4,5 h (23:00 bis 03:26), davon ca. 2 h in verworfenen Auftraegen |
+| Zeilen smoke.mjs vorher/nachher | 5940 / 81 (plus 12 Abschnitte, 9 lib-Dateien) |
+| Groesse smoke.mjs vorher/nachher | 602 KB / ca. 6 KB |
+| Agentenuebergaben | 12 Auftraege (davon 5 verworfen oder ohne belastbares Ergebnis: Schnittwerkzeug v1, Installation v1, lib in einem Auftrag, Stufe C erster Versuch, Stufe C Fortsetzung abgebrochen); Stufe C wurde vom Orchestrator aus dem Arbeitsstand des Entwicklers geprueft und uebernommen |
+| Im Browser gefundene Maengel | 0 Produktmaengel; 3 Schnittfehler (Schatten `profileName`, Zustand als Abbild, abgeschnittenes Programmende) |
+| Laufzahlen (Teillaeufe, Volllaeufe) | 2 Docker-Volllaeufe (255/255), ca. 12 Regressionslaeufe der Datenabschnitte (5 rot: 3 durch Schnittfehler, 2 durch Umgebung), 4 Gegenproben |
