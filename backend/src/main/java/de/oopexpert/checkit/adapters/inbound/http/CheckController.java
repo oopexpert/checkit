@@ -57,8 +57,10 @@ public class CheckController {
         if (view.role() == de.oopexpert.checkit.domain.ClientRole.MANAGER) response.put("createdBy", view.check().createdBy());
         response.put("state", view.check().state().name());
         if (view.check().completedAt() != null) response.put("completedAt", view.check().completedAt().toString());
-        response.put("units", view.units().stream().map(unit -> Map.of("name", unit.name(), "category", unit.category(),
-                "items", unit.items().stream().map(item -> {
+        response.put("units", view.units().stream().map(unit -> {
+            Map<String, Object> unitView = new LinkedHashMap<>();
+            unitView.put("name", unit.name()); unitView.put("category", unit.category()); unitView.put("reason", unit.reason());
+            unitView.put("items", unit.items().stream().map(item -> {
                     Map<String, Object> itemView = new LinkedHashMap<>();
                     itemView.put("checkElementType", item.checkElementType()); itemView.put("unit", item.unit());
                     itemView.put("defaultQuantity", item.defaultQuantity()); itemView.put("quantity", item.quantity());
@@ -70,10 +72,13 @@ public class CheckController {
                         ratingView.put("reasonLevel", rating.reasonLevel()); return ratingView;
                     }).toList());
                     return itemView;
-                }).toList())).toList());
+                }).toList());
+            return unitView;
+        }).toList());
         response.put("summary", Map.of("total", view.summary().total(), "rated", view.summary().rated(), "recorded", view.summary().recorded(), "missing", view.summary().missing(),
                 "reasonedItems", view.summary().reasonedItems(), "zeroQuantityItems", view.summary().zeroQuantityItems(),
-                "notRatedRatings", view.summary().notRatedRatings(),
+                "notRatedRatings", view.summary().notRatedRatings(), "excludedUnits", view.summary().excludedUnits(),
+                "excludedUnitNames", view.summary().excludedUnitNames(),
                 "missingRatings", view.summary().missingRatings().stream().map(missing -> Map.of("unit", missing.unit(),
                         "checkElementType", missing.checkElementType(), "qualityElementType", missing.qualityElementType())).toList()));
         response.put("counts", Map.of("units", view.units().size(), "items", view.units().stream().mapToInt(unit -> unit.items().size()).sum(),
@@ -113,6 +118,15 @@ public class CheckController {
         context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
     }
 
+    public void putUnitReason(Context context) {
+        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        ReasonRequest request = json.read(context, ReasonRequest.class);
+        var result = entries.setUnitReason(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
+                request.reason());
+        context.status(200).contentType("application/json; charset=utf-8")
+                .result(json.write(Map.of("unit", unitResponse(result))));
+    }
+
     public void putRatings(Context context) {
         entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
         RatingsRequest request = json.read(context, RatingsRequest.class);
@@ -136,6 +150,13 @@ public class CheckController {
             value.put("value", rating.value()); value.put("state", rating.state()); value.put("reason", rating.reason());
             value.put("reasonLevel", rating.reasonLevel()); return value;
         }).toList());
+        return response;
+    }
+
+    private static Map<String, Object> unitResponse(CheckEntryService.UnitView unit) {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("name", unit.name()); response.put("category", unit.category()); response.put("reason", unit.reason());
+        response.put("items", unit.items().stream().map(CheckController::itemResponse).toList());
         return response;
     }
 

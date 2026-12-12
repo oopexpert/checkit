@@ -114,6 +114,8 @@ class CheckHttpSliceTest {
 
         String itemPath = checkPath + "/units/WC/items/Boden";
         List<java.util.function.Supplier<java.net.http.HttpResponse<String>>> writes = List.of(
+                () -> inspector.put(checkPath + "/units/WC/reason", "{\"reason\":\"Prüfobjekt-Grund\"}"),
+                () -> inspector.put(checkPath + "/units/WC/reason", "{\"reason\":null}"),
                 () -> inspector.put(itemPath + "/quantity", "{\"quantity\":3}"),
                 () -> inspector.put(itemPath + "/ratings/sauber", "{\"value\":1}"),
                 () -> inspector.put(itemPath + "/ratings", "{\"values\":{\"sauber\":1,\"gepflegt\":2}}"),
@@ -134,6 +136,8 @@ class CheckHttpSliceTest {
         }
         assertTrue(beforeSummary.path("recorded").isInt());
         assertTrue(beforeSummary.path("rated").isInt());
+        assertEquals(0, beforeSummary.path("excludedUnits").asInt());
+        assertTrue(beforeReplay.path("units").get(0).path("reason").isNull());
 
         assertEquals(200, inspector.put(itemPath + "/reason", "{\"reason\":\"Grund\"}").statusCode());
         var excludedWrite = inspector.put(itemPath + "/quantity", "{\"quantity\":3}");
@@ -145,12 +149,21 @@ class CheckHttpSliceTest {
         assertEquals(beforeItem, afterItem, "Wiederholte Schreibfolge muss denselben Bestand ergeben");
         assertEquals(beforeSummary.path("recorded"), afterReplay.path("summary").path("recorded"));
         assertEquals(beforeSummary.path("rated"), afterReplay.path("summary").path("rated"));
+        assertEquals(beforeSummary.path("excludedUnits"), afterReplay.path("summary").path("excludedUnits"));
+        assertEquals(beforeReplay.path("units").get(0).path("reason"), afterReplay.path("units").get(0).path("reason"));
         assertEquals(2, afterItem.path("ratings").size(), "Pflichtzeilen bleiben mit der Prüfmerkmal-Begründung sichtbar");
         assertEquals(Set.of("sauber", "gepflegt"), Set.of(afterItem.path("ratings").get(0)
                 .path("qualityElementType").asText(), afterItem.path("ratings").get(1)
                 .path("qualityElementType").asText()));
         assertTrue(afterItem.path("quantity").isNull(), "Prüfmerkmal-Begründung entfernt die Menge");
         assertEquals("Grund", afterItem.path("reason").asText(), "Begründung bleibt ein einzelner Feldwert");
+
+        assertEquals(200, inspector.put(checkPath + "/units/WC/reason", "{\"reason\":\"Prüfobjekt-Grund\"}").statusCode());
+        JsonNode afterUnitWrite = json(inspector.get(checkPath).body());
+        assertEquals("Prüfobjekt-Grund", afterUnitWrite.path("units").get(0).path("reason").asText());
+        assertEquals(200, inspector.put(checkPath + "/units/WC/reason", "{\"reason\":\"Prüfobjekt-Grund\"}").statusCode());
+        assertEquals(afterUnitWrite, json(inspector.get(checkPath).body()),
+                "wiederholte Prüfobjekt-Begründung ändert den Bestand nicht");
 
         JsonNode checks = json(inspector.get(BASE).body()).path("checks");
         assertEquals(1, checks.size(), "gleiche Kennung darf nur eine Prüfung anlegen");

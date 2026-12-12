@@ -152,6 +152,10 @@ async function seedChecks(client, inspector, api) {
       // Sie wird deshalb nach allen optionalen Mengen-/Werteingaben gesendet.
       if (entry.reason) await inspector.put(`${item}/reason`, { reason: entry.reason }, [200])
     }
+    // Auf Prüfobjekt-Ebene werden Werte aller Prüfmerkmale entfernt; deshalb immer zuletzt setzen.
+    for (const [unit, reason] of Object.entries(check.unitReasons ?? {})) {
+      await inspector.put(`${path}/units/${enc(unit)}/reason`, { reason }, [200])
+    }
     if (check.complete) {
       const done = await inspector.post(`${path}/completion`, {}, [200])
       if (done.state !== 'COMPLETED') throw new Error(`Pruefung ${check.key}: Abschluss lieferte Zustand ${done.state}`)
@@ -168,6 +172,13 @@ async function verifyChecks(client, sessions) {
     if (view.state !== check.expect.state || view.summary.missing !== check.expect.missing
       || (check.expect.recorded !== undefined && view.summary.recorded !== check.expect.recorded)) {
       throw new Error(`Pruefung ${check.key}: erwartet ${check.expect.state}/missing ${check.expect.missing}/recorded ${check.expect.recorded ?? 'beliebig'}, erhalten ${view.state}/missing ${view.summary.missing}/recorded ${view.summary.recorded}`)
+    }
+    for (const [unitName, reason] of Object.entries(check.unitReasons ?? {})) {
+      const unit = view.units.find((candidate) => candidate.name === unitName)
+      const excludedNames = view.summary.excludedUnitNames ?? []
+      if (unit?.reason !== reason || !excludedNames.includes(unitName)) {
+        throw new Error(`Pruefung ${check.key}: ${unitName}.reason/summary.excludedUnitNames erwartet ${reason}/${unitName}, erhalten ${unit?.reason ?? 'null'}/${excludedNames.join(', ')}`)
+      }
     }
   }
   line(`Mandant ${client.name}: ${client.checks.length} Pruefungen gegen Erwartung geprueft`)

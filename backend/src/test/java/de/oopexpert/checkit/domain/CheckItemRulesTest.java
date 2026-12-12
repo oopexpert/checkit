@@ -156,6 +156,38 @@ class CheckItemRulesTest {
         assertEquals("ITEM", RatingStates.reasonLevel(entry, 4));
     }
 
+    @Test
+    void unitExclusionClearsLowerStateAndBlocksEveryLowerWrite() {
+        CheckEntry values = new CheckEntry(new BigDecimal("3"), null, Map.of(4L, BigDecimal.ONE), Map.of(5L, "Zeile"));
+        CheckEntry excluded = UnitExclusionRules.setReason(values, "  komplett ausgeschlossen  ");
+
+        assertEquals("komplett ausgeschlossen", excluded.unitReason());
+        assertTrue(excluded.ratings().isEmpty());
+        assertTrue(excluded.notRated().isEmpty());
+        assertEquals(null, excluded.quantity());
+        assertEquals("REASONED", RatingStates.state(excluded, 4));
+        assertEquals("UNIT", RatingStates.reasonLevel(excluded, 4));
+        assertEquals("komplett ausgeschlossen", RatingStates.reason(excluded, 4));
+        CheckEntry conflicting = new CheckEntry(BigDecimal.ZERO, "Merkmal", Map.of(4L, BigDecimal.ONE),
+                Map.of(5L, "Zeile"), "Prüfobjekt");
+        assertEquals("UNIT", RatingStates.reasonLevel(conflicting, 4));
+        assertEquals("Prüfobjekt", RatingStates.reason(conflicting, 4));
+        assertThrows(UnitExcludedException.class, () -> CheckItemRules.setQuantity(excluded, 3));
+        assertThrows(UnitExcludedException.class, () -> CheckItemRules.setRating(excluded, 4, 1));
+        assertThrows(UnitExcludedException.class, () -> CheckItemRules.setRatingReason(excluded, 4, "Grund"));
+        assertThrows(UnitExcludedException.class, () -> CheckItemRules.setReason(excluded, "Merkmal"));
+
+        CheckEntry restored = UnitExclusionRules.setReason(excluded, null);
+        assertEquals(null, restored.unitReason());
+        assertTrue(restored.isEmpty());
+        assertEquals("MISSING", RatingStates.state(restored, 4));
+        CheckEntry inconsistent = new CheckEntry(new BigDecimal("3"), null, Map.of(4L, BigDecimal.ONE), Map.of(), "Grund");
+        assertEquals(new CheckEntry(new BigDecimal("3"), null, Map.of(4L, BigDecimal.ONE), Map.of()),
+                UnitExclusionRules.setReason(inconsistent, null), "Zurücknehmen löscht nur den Ausschlusszustand");
+        assertThrows(ValidationException.class, () -> UnitExclusionRules.setReason(values, " "));
+        assertThrows(ValidationException.class, () -> UnitExclusionRules.setReason(values, "x".repeat(501)));
+    }
+
     private static void assertError(Runnable action, String code) {
         ValidationException error = assertThrows(ValidationException.class, action::run);
         assertEquals(code, error.fieldErrors().getFirst().code());

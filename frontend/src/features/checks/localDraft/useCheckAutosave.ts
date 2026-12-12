@@ -18,6 +18,7 @@ export interface AutosaveDependencies {
   persistentAvailable?: boolean;
   onConfirmed?: (draft: LocalDraft, response: unknown) => void;
   onItemNotRated?: (count: number) => void;
+  onUnitExcluded?: (count: number) => void;
 }
 
 export interface CheckAutosaveState {
@@ -134,6 +135,22 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
           madeProgress = true;
           continue;
         }
+        if (error instanceof ApiError && error.status === 409 && error.code === 'UNIT_EXCLUDED') {
+          const discarded = drafts.filter((entry) => entry.unit === draft.unit
+            && (entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratings' || entry.kind === 'ratingReason' || entry.kind === 'reason'));
+          const removed: LocalDraft[] = [];
+          for (const entry of discarded) if (await store.removeIfUnchanged(entry)) removed.push(entry);
+          removed.forEach((entry) => { processed.add(entry.id); rejected.current.delete(entry.id); groupedRatings.current.delete(entry.id); });
+          current.current.onUnitExcluded?.(removed.length);
+          setLocalDrafts((previous) => previous.filter((entry) => !removed.some((removedEntry) => removedEntry.id === entry.id)));
+          setFields((previous) => {
+            const next = { ...previous };
+            removed.forEach((entry) => { delete next[keyOf(entry)]; });
+            return next;
+          });
+          madeProgress = true;
+          continue;
+        }
         if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') {
           await store.clearByCheck(client, check, username);
           setLocalDrafts([]); setStatus('gone'); throw error;
@@ -196,6 +213,12 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
       return sendDirect(drafts);
     }
     const storedEntries = await store.listByCheck(client, check, username);
+    const excludedUnits = inputs.filter((input) => input.kind === 'unitReason' && input.value !== null).map((input) => input.unit);
+    if (excludedUnits.length) {
+      const superseded = storedEntries.filter((entry) => excludedUnits.includes(entry.unit)
+        && (entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratings' || entry.kind === 'reason' || entry.kind === 'ratingReason'));
+      for (const entry of superseded) await store.removeIfUnchanged(entry);
+    }
     const drafts = inputs.map((input) => {
       const draft = { ...input, client, check, username, enteredAt: Date.now(), id: '' } as LocalDraft;
       const id = draftId(draft);
@@ -241,6 +264,12 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
       if (error instanceof ApiError && error.status === 409 && error.code === 'ITEM_NOT_RATED') {
         const discarded = drafts.filter((entry) => entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratingReason');
         current.current.onItemNotRated?.(discarded.length);
+        return undefined;
+      }
+      if (error instanceof ApiError && error.status === 409 && error.code === 'UNIT_EXCLUDED') {
+        const discarded = drafts.filter((entry) => entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratings'
+          || entry.kind === 'ratingReason' || entry.kind === 'reason');
+        current.current.onUnitExcluded?.(discarded.length);
         return undefined;
       }
       throw markPersisted(error, false);

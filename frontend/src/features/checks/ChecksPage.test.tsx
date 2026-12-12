@@ -10,7 +10,7 @@ import { runAxe } from '../../test/axe';
 import { ChecksPage } from './ChecksPage';
 
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
-vi.mock('../../api/checks', () => ({ deleteCheck: vi.fn(), fetchChecks: vi.fn(), fetchCheckStructure: vi.fn(), reopenCheck: vi.fn() }));
+vi.mock('../../api/checks', () => ({ deleteCheck: vi.fn(), fetchChecks: vi.fn(), fetchCheckStructure: vi.fn(), reopenCheck: vi.fn(), updateCheckUnitReason: vi.fn() }));
 
 function renderPage() {
   const router = createMemoryRouter([

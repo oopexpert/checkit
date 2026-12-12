@@ -271,6 +271,143 @@ class CheckEntryRepositoryIT {
     }
 
     @Test
+    void unitExclusionDeletesOnlyItsOwnStateAtomicallyAndRejectsLowerWrites() throws Exception {
+        Fixture fixture = fixture("entries-unit-exclusion");
+        CheckScope manager = new CheckScope(fixture.clientId(), null);
+        long otherUnit = insert("INSERT INTO release_unit_under_test(schema_release_id,origin_id,category_id,name) "
+                + "SELECT schema_release_id,99,category_id,'Other unit' FROM release_unit_under_test WHERE id=? RETURNING id", fixture.unitId());
+        long reasonedAssignment = addOtherAssignment(fixture);
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE);
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Zeilengrund");
+        entries.putReason(manager, fixture.publicId(), fixture.unitId(), reasonedAssignment, "Merkmal-Grund");
+        List<String> originalItems = queryItemsForUnit(fixture.checkRowId(), fixture.unitId());
+        List<String> originalRatings = queryRatingsForUnit(fixture.checkRowId(), fixture.unitId());
+        insert("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quantity) "
+                + "SELECT id,profile_release_id,schema_release_id,?,?,3 FROM check_record WHERE id=? RETURNING check_id",
+                otherUnit, fixture.assignmentId(), fixture.checkRowId());
+        insert("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value) "
+                + "SELECT id,profile_release_id,schema_release_id,?,?,?,1 FROM check_record WHERE id=? RETURNING check_id",
+                otherUnit, fixture.assignmentId(), fixture.qualityId(), fixture.checkRowId());
+
+        String triggerFunction = "fail_unit_exclusion_item_delete_" + fixture.checkRowId();
+        String trigger = "fail_unit_exclusion_item_trigger_" + fixture.checkRowId();
+        try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE FUNCTION " + triggerFunction + "() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+                    + "RAISE EXCEPTION 'injected unit exclusion delete failure'; END $$");
+            statement.execute("CREATE TRIGGER " + trigger + " BEFORE DELETE ON check_item FOR EACH ROW EXECUTE FUNCTION "
+                    + triggerFunction + "()");
+        }
+        try {
+            assertThrows(IllegalStateException.class, () -> entries.putUnitReason(manager, fixture.publicId(), fixture.unitId(), "Grund"));
+            assertEquals(0, count("check_unit_exclusion", fixture.checkRowId()), "Fehlschlag rollt den Ausschluss-Eintrag zurück");
+            assertEquals(2, countForUnit("check_item", fixture.checkRowId(), fixture.unitId()), "Fehlschlag stellt Menge und Prüfmerkmal-Begründung wieder her");
+            assertEquals(2, countForUnit("check_rating", fixture.checkRowId(), fixture.unitId()), "Fehlschlag stellt Wert und Zeilenbegründung wieder her");
+            assertEquals(1, countForUnit("check_item", fixture.checkRowId(), otherUnit), "anderes Prüfobjekt bleibt unberührt");
+            assertEquals(1, countForUnit("check_rating", fixture.checkRowId(), otherUnit));
+        } finally {
+            try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+                statement.execute("DROP TRIGGER " + trigger + " ON check_item");
+                statement.execute("DROP FUNCTION " + triggerFunction + "()");
+            }
+        }
+
+        String insertTriggerFunction = "fail_unit_exclusion_insert_" + fixture.checkRowId();
+        String insertTrigger = "fail_unit_exclusion_insert_trigger_" + fixture.checkRowId();
+        try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE FUNCTION " + insertTriggerFunction + "() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+                    + "RAISE EXCEPTION 'injected unit exclusion insert failure'; END $$");
+            statement.execute("CREATE TRIGGER " + insertTrigger + " BEFORE INSERT ON check_unit_exclusion FOR EACH ROW EXECUTE FUNCTION "
+                    + insertTriggerFunction + "()");
+        }
+        try {
+            assertThrows(IllegalStateException.class,
+                    () -> entries.putUnitReason(manager, fixture.publicId(), fixture.unitId(), "Grund"));
+            assertEquals(0, count("check_unit_exclusion", fixture.checkRowId()), "Fehlschlag rollt den Ausschluss-Eintrag zurück");
+            assertEquals(2, countForUnit("check_item", fixture.checkRowId(), fixture.unitId()),
+                    "Rollback erhält Menge und Prüfmerkmal-Begründung nach dem fehlgeschlagenen Eintragen");
+            assertEquals(2, countForUnit("check_rating", fixture.checkRowId(), fixture.unitId()),
+                    "Rollback erhält Werte und Zeilenbegründung nach dem fehlgeschlagenen Eintragen");
+            assertEquals(originalItems, queryItemsForUnit(fixture.checkRowId(), fixture.unitId()));
+            assertEquals(originalRatings, queryRatingsForUnit(fixture.checkRowId(), fixture.unitId()));
+        } finally {
+            try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+                statement.execute("DROP TRIGGER " + insertTrigger + " ON check_unit_exclusion");
+                statement.execute("DROP FUNCTION " + insertTriggerFunction + "()");
+            }
+        }
+
+        entries.putUnitReason(manager, fixture.publicId(), fixture.unitId(), "  komplett ausgeschlossen  ");
+        assertEquals(1, count("check_unit_exclusion", fixture.checkRowId()));
+        assertEquals(0, countForUnit("check_item", fixture.checkRowId(), fixture.unitId()));
+        assertEquals(0, countForUnit("check_rating", fixture.checkRowId(), fixture.unitId()));
+        assertEquals(1, countForUnit("check_item", fixture.checkRowId(), otherUnit), "anderes Prüfobjekt bleibt unberührt");
+        assertEquals(1, countForUnit("check_rating", fixture.checkRowId(), otherUnit));
+        CheckEntry excluded = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
+        assertEquals("komplett ausgeschlossen", excluded.unitReason());
+        entries.putUnitReason(manager, fixture.publicId(), fixture.unitId(), "aktualisierter Ausschlussgrund");
+        assertEquals("aktualisierter Ausschlussgrund",
+                entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).unitReason());
+        assertUnitExclusionConstraint(fixture, otherUnit, " ", "23514");
+        assertUnitExclusionConstraint(fixture, 999_999L, "unbekanntes Prüfobjekt", "23503");
+        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+                () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ONE));
+        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+                () -> entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE));
+        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+                () -> entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), "Grund"));
+        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+                () -> entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(),
+                        Map.of(fixture.qualityId(), BigDecimal.ONE)));
+        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+                () -> entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), Map.of()));
+        assertEquals(0, countForUnit("check_item", fixture.checkRowId(), fixture.unitId()),
+                "leeres Sammel-PUT belegt den SQL-Pfad und legt keine check_item-Zeile an");
+        // Die übrigen UnitExcludedException-Aufrufe belegen die gemeinsame Domänenregel; das leere putRatings oben belegt requireUnitIncluded in SQL.
+        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+                () -> entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), "Merkmal"));
+
+        Fixture concurrent = fixture("entries-unit-exclusion-lock");
+        CheckScope concurrentManager = new CheckScope(concurrent.clientId(), null);
+        CountDownLatch exclusionStarted = new CountDownLatch(1);
+        try (var lock = pool.getConnection(); var executor = Executors.newSingleThreadExecutor()) {
+            lock.setAutoCommit(false);
+            try (var statement = lock.prepareStatement("SELECT id FROM check_record WHERE client_id=? AND public_id=? FOR UPDATE")) {
+                statement.setLong(1, concurrent.clientId()); statement.setObject(2, concurrent.publicId());
+                statement.executeQuery().close();
+            }
+            var exclusion = executor.submit(() -> {
+                exclusionStarted.countDown();
+                return entries.putUnitReason(concurrentManager, concurrent.publicId(), concurrent.unitId(), "Gesperrt");
+            });
+            assertTrue(exclusionStarted.await(3, TimeUnit.SECONDS));
+            boolean waitedForCheckLock = awaitCheckLockWait("SELECT id,profile_release_id,schema_release_id,state FROM check_record%");
+            lock.commit();
+            assertTrue(waitedForCheckLock, "Prüfobjekt-Ausschluss muss auf die Prüfungssperre warten");
+            assertEquals("Gesperrt", exclusion.get(8, TimeUnit.SECONDS).unitReason());
+        }
+        try (var lock = pool.getConnection(); var executor = Executors.newSingleThreadExecutor()) {
+            lock.setAutoCommit(false);
+            try (var statement = lock.prepareStatement("SELECT id FROM check_record WHERE client_id=? AND public_id=? FOR UPDATE")) {
+                statement.setLong(1, concurrent.clientId()); statement.setObject(2, concurrent.publicId());
+                statement.executeQuery().close();
+            }
+            var write = executor.submit(() -> entries.putQuantity(concurrentManager, concurrent.publicId(), concurrent.unitId(),
+                    concurrent.assignmentId(), BigDecimal.ONE));
+            boolean waitedForExclusion = awaitCheckLockWait("SELECT id,profile_release_id,schema_release_id,state FROM check_record%");
+            lock.commit();
+            assertTrue(waitedForExclusion, "Schreiber muss nachweislich vor Lesen des Ausschlusses an der Sperre warten");
+            var rejected = assertThrows(java.util.concurrent.ExecutionException.class, () -> write.get(8, TimeUnit.SECONDS));
+            assertEquals(de.oopexpert.checkit.domain.UnitExcludedException.class, rejected.getCause().getClass());
+        }
+
+        entries.putUnitReason(manager, fixture.publicId(), fixture.unitId(), null);
+        assertEquals(0, count("check_unit_exclusion", fixture.checkRowId()), "Zurücknehmen entfernt nur den Ausschlusszustand");
+        assertTrue(entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).isEmpty(),
+                "gelöschte Werte kehren beim Reaktivieren nicht zurück");
+    }
+
+    @Test
     void quantityChangeAndRatingWriteAreSerialized() throws Exception {
         Fixture fixture = fixture("entries-race");
         CheckScope manager = new CheckScope(fixture.clientId(), null);
@@ -342,6 +479,13 @@ class CheckEntryRepositoryIT {
         assertEquals(unchanged, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()));
         assertThrows(CheckCompletedException.class, () -> entries.putRatings(manager, fixture.publicId(), fixture.unitId(),
                 fixture.assignmentId(), java.util.Map.of(fixture.qualityId(), BigDecimal.ONE)));
+        assertEquals(unchanged, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()));
+        assertThrows(CheckCompletedException.class,
+                () -> entries.putUnitReason(manager, fixture.publicId(), fixture.unitId(), "nach Abschluss"));
+        assertEquals(unchanged, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()));
+        assertThrows(CheckCompletedException.class,
+                () -> entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(),
+                        fixture.qualityId(), "nach Abschluss"));
         assertEquals(unchanged, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()));
 
         Fixture completionWins = fixture("entries-write-after-completion-race");
@@ -480,11 +624,52 @@ class CheckEntryRepositoryIT {
             statement.setLong(1,checkId); try(var rows=statement.executeQuery()) { rows.next(); return rows.getInt(1); }
         }
     }
+    private static int countForUnit(String table, long checkId, long unitId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT count(*) FROM " + table + " WHERE check_id=? AND unit_id=?")) {
+            statement.setLong(1, checkId); statement.setLong(2, unitId);
+            try (var rows = statement.executeQuery()) { rows.next(); return rows.getInt(1); }
+        }
+    }
+    private static void assertUnitExclusionConstraint(Fixture fixture, long unitId, String reason, String sqlState)
+            throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO check_unit_exclusion(check_id,profile_release_id,schema_release_id,unit_id,reason) "
+                        + "SELECT id,profile_release_id,schema_release_id,?,? FROM check_record WHERE id=?")) {
+            statement.setLong(1, unitId); statement.setString(2, reason); statement.setLong(3, fixture.checkRowId());
+            SQLException failure = assertThrows(SQLException.class, statement::executeUpdate);
+            assertEquals(sqlState, failure.getSQLState());
+        }
+    }
     private static List<String> queryItem(long checkId) throws SQLException {
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
                 "SELECT COALESCE(quantity::text,'null') || ':' || reason FROM check_item WHERE check_id=?")) {
             statement.setLong(1, checkId);
             try (var rows = statement.executeQuery()) { return rows.next() ? List.of(rows.getString(1)) : List.of(); }
+        }
+    }
+    private static List<String> queryItemsForUnit(long checkId, long unitId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT COALESCE(quantity::text,'null') || ':' || COALESCE(reason,'null') FROM check_item WHERE check_id=? AND unit_id=? "
+                        + "ORDER BY categorized_check_element_type_id")) {
+            statement.setLong(1, checkId); statement.setLong(2, unitId);
+            try (var rows = statement.executeQuery()) {
+                var values = new java.util.ArrayList<String>();
+                while (rows.next()) values.add(rows.getString(1));
+                return List.copyOf(values);
+            }
+        }
+    }
+    private static List<String> queryRatingsForUnit(long checkId, long unitId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT COALESCE(value::text,'null') || ':' || COALESCE(reason,'null') FROM check_rating WHERE check_id=? AND unit_id=? "
+                        + "ORDER BY quality_element_type_id")) {
+            statement.setLong(1, checkId); statement.setLong(2, unitId);
+            try (var rows = statement.executeQuery()) {
+                var values = new java.util.ArrayList<String>();
+                while (rows.next()) values.add(rows.getString(1));
+                return List.copyOf(values);
+            }
         }
     }
     private static void assertConstraintViolation(SqlAction action, String message) throws Exception {

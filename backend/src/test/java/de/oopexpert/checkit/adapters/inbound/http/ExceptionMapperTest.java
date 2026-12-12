@@ -206,6 +206,11 @@ class ExceptionMapperTest {
     }
 
     @Test
+    void mapsUnitExcludedToConflict() {
+        assertProblem(new de.oopexpert.checkit.domain.UnitExcludedException(), 409, "UNIT_EXCLUDED");
+    }
+
+    @Test
     void mapsInspectorConflictAndSelectionFailures() {
         assertProblem(new de.oopexpert.checkit.domain.UserSelectionUnavailableException(), 503,
                 "USER_SELECTION_UNAVAILABLE");

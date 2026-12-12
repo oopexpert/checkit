@@ -50,6 +50,13 @@ describe('CheckSummary', () => {
     expect(screen.getByText('2 Zeilen wurden begründet nicht bewertet.')).toBeInTheDocument();
   });
 
+  it('zeigt komplett nicht bewertete Prüfobjekte mit Namen separat und lässt Abschlussaktion für fehlende Bewertungen unverändert', async () => {
+    renderPage({ load: async () => ({ ...sample, summary: { ...sample.summary, excludedUnits: 2, excludedUnitNames: ['WC 2', 'WC 10'] } }) });
+    expect(await screen.findByText('2 Prüfobjekte komplett nicht bewertet: WC 2, WC 10')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Übersicht der ausgeschlossenen Prüfobjekte öffnen' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-check');
+    expect(screen.getByRole('button', { name: 'Mit 4 fehlenden Bewertungen abschließen' })).toBeInTheDocument();
+  });
+
   it('sendet bei Doppelklick nur einmal und fokussiert nach Abschluss die Überschrift', async () => {
     let resolve!: (value: CheckStructure) => void;
     const complete = vi.fn(() => new Promise<CheckStructure>((done) => { resolve = done; }));

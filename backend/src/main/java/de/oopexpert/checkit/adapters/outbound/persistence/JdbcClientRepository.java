@@ -28,6 +28,7 @@ public class JdbcClientRepository extends ClientRepositoryPort {
      * schema: a new migration with client reference needs a step here, otherwise that test is red.
      */
     private static final List<CascadeStep> CASCADE = List.of(
+            new CascadeStep("check_unit_exclusion", JdbcClientRepository::deleteClientCheckUnitExclusions),
             new CascadeStep("check_rating", JdbcClientRepository::deleteClientCheckRatings),
             new CascadeStep("check_item", JdbcClientRepository::deleteClientCheckItems),
             new CascadeStep("check_record", JdbcClientRepository::deleteClientChecks),
@@ -293,6 +294,11 @@ public class JdbcClientRepository extends ClientRepositoryPort {
     static int deleteClientCheckRatings(java.sql.Connection connection, long clientId) throws SQLException {
         return executeClientDelete(connection, "DELETE FROM check_rating r USING check_record cr "
                 + "WHERE r.check_id=cr.id AND cr.client_id=?", clientId);
+    }
+
+    static int deleteClientCheckUnitExclusions(java.sql.Connection connection, long clientId) throws SQLException {
+        return executeClientDelete(connection, "DELETE FROM check_unit_exclusion e USING check_record cr "
+                + "WHERE e.check_id=cr.id AND cr.client_id=?", clientId);
     }
 
     static int deleteClientCheckItems(java.sql.Connection connection, long clientId) throws SQLException {

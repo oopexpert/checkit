@@ -22,11 +22,16 @@ export const CAPTURE_IDS = {
   layoutNichtBewertet: 'a4c20000-0000-4000-8000-000000000019',
   fokusNichtBewertet: 'a4c20000-0000-4000-8000-000000000020',
   nichtBewertetPruefmerkmal: 'a4c20000-0000-4000-8000-000000000021',
-  reserved30c: 'a4c20000-0000-4000-8000-000000000022',
+  pruefobjektDialogAbbrechen: 'a4c20000-0000-4000-8000-000000000022',
   nichtBewertetLeer: 'a4c20000-0000-4000-8000-000000000023',
   nichtBewertetZurueck: 'a4c20000-0000-4000-8000-000000000024',
   nichtBewertetLayout: 'a4c20000-0000-4000-8000-000000000025',
   nichtBewertetFokus: 'a4c20000-0000-4000-8000-000000000026',
+  pruefobjektLeer: 'a4c20000-0000-4000-8000-000000000027',
+  pruefobjektSpeichern: 'a4c20000-0000-4000-8000-000000000028',
+  pruefobjektReaktivieren: 'a4c20000-0000-4000-8000-000000000029',
+  pruefobjektZusammenfassung: 'a4c20000-0000-4000-8000-000000000030',
+  pruefobjektLayout: 'a4c20000-0000-4000-8000-000000000031',
 }
 const emptyCaptureCheck = (key, purpose) => ({
   key, id: CAPTURE_IDS[key], purpose, entries: [], complete: false,
@@ -59,17 +64,42 @@ export const captureChecks = [
   { ...emptyCaptureCheck('nichtBewertetPruefmerkmal', 'US-4.30b Prüfmerkmal: Menge und Zeilenwert vorbelegt'),
     entries: [{ unit: 'WC 2', item: 'Erfassung', quantity: 3, ratings: { Geruch: 1 } }],
     expect: { state: 'OPEN', missing: 5, recorded: 1 } },
-  emptyCaptureCheck('reserved30c', 'Reserve US-4.30c'),
+  { ...emptyCaptureCheck('pruefobjektDialogAbbrechen', 'US-4.30c Dialog Escape und Abbrechen ohne Änderung'),
+    entries: [
+      { unit: 'WC 2', item: 'Erfassung', quantity: 3, ratings: { Geruch: 1 } },
+      { unit: 'WC 10', item: 'Erfassung', quantity: 1, ratings: { Geruch: 1 } },
+    ], expect: { state: 'OPEN', missing: 4, recorded: 2 } },
   emptyCaptureCheck('nichtBewertetLeer', 'US-4.30b leere Begründung ablehnen'),
   { ...emptyCaptureCheck('nichtBewertetZurueck', 'US-4.30b Prüfmerkmal zurücknehmen'),
     entries: [{ unit: 'WC 2', item: 'Erfassung', quantity: 3, ratings: { Geruch: 1 } }],
     expect: { state: 'OPEN', missing: 5, recorded: 1 } },
   emptyCaptureCheck('nichtBewertetLayout', 'US-4.30b 320-px-Layout'),
   emptyCaptureCheck('nichtBewertetFokus', 'US-4.30b Fokus und Tastatur'),
+  { ...emptyCaptureCheck('pruefobjektLeer', 'US-4.30c leere Prüfobjekt-Begründung'),
+    entries: [
+      { unit: 'WC 2', item: 'Erfassung', quantity: 3, ratings: { Geruch: 1 } },
+      { unit: 'WC 10', item: 'Erfassung', quantity: 1, ratings: { Geruch: 1 } },
+    ], expect: { state: 'OPEN', missing: 4, recorded: 2 } },
+  { ...emptyCaptureCheck('pruefobjektSpeichern', 'US-4.30c Prüfobjekt-Ausschluss und Sprung zu WC 10'),
+    entries: [
+      { unit: 'WC 2', item: 'Erfassung', quantity: 3, ratings: { Geruch: 1 } },
+      { unit: 'WC 10', item: 'Erfassung', quantity: 1, ratings: { Geruch: 1 } },
+    ], expect: { state: 'OPEN', missing: 4, recorded: 2 } },
+  { ...emptyCaptureCheck('pruefobjektReaktivieren', 'US-4.30c Wiederaktivieren eines vorab ausgeschlossenen Prüfobjekts'),
+    entries: [
+      { unit: 'WC 2', item: 'Erfassung', quantity: 3, ratings: { Geruch: 1 } },
+      { unit: 'WC 10', item: 'Erfassung', quantity: 1, ratings: { Geruch: 1 } },
+    ], unitReasons: { 'WC 2': 'Baustelle' }, expect: { state: 'OPEN', missing: 2, recorded: 1 } },
+  { ...emptyCaptureCheck('pruefobjektZusammenfassung', 'US-4.30c Zusammenfassung eines ausgeschlossenen Prüfobjekts'),
+    entries: [
+      { unit: 'WC 2', item: 'Erfassung', quantity: 3, ratings: { Geruch: 1 } },
+      { unit: 'WC 10', item: 'Erfassung', quantity: 1, ratings: { Sichtbar: 1 } },
+    ], unitReasons: { 'WC 2': 'Baustelle' }, expect: { state: 'OPEN', missing: 2, recorded: 1 } },
+  emptyCaptureCheck('pruefobjektLayout', 'US-4.30c Dialog bei 320 px'),
 ]
 
 export const clients = [
-  { key: 'erfassung', name: 'Erfassung', purpose: 'US-4.12 bis 4.16 sowie US-4.30a, US-4.30b, US-4.31 und US-4.33 Erfassung, sechsundzwanzig Pruefungen',
+  { key: 'erfassung', name: 'Erfassung', purpose: 'US-4.12 bis 4.16 sowie US-4.30a, US-4.30b, US-4.30c, US-4.31 und US-4.33 Erfassung, einunddreissig Pruefungen',
     managers: ['anna'], inspectors: ['ben', 'cora'], structure: captureStructure, release: true,
-    checks: captureChecks, expectedChecks: { ben: 26, cora: 0 } },
+    checks: captureChecks, expectedChecks: { ben: 31, cora: 0 } },
 ]

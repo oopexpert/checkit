@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { deleteCheck, fetchCheckStructure, reopenCheck, type CheckStructure } from '../../api/checks';
+import { deleteCheck, fetchCheckStructure, reopenCheck, updateCheckUnitReason, type CheckStructure, type CheckStructureUnit } from '../../api/checks';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -22,13 +22,14 @@ export interface CheckOverviewDeps {
   role?: 'MANAGER' | 'INSPECTOR';
   load?(client: string, check: string): Promise<CheckStructure>;
   reopen?(client: string, check: string): Promise<CheckStructure>;
+  setUnitReason?(client: string, check: string, unit: string, reason: string | null): Promise<{ unit: CheckStructureUnit }>;
   remove?(client: string, check: string): Promise<void>;
 }
 
 export function CheckOverviewPlaceholder() {
   const { routeClient, canonicalClient, membership, role } = useMemberClient();
   const { check = '' } = useParams();
-  return <CheckOverview deps={{ client: routeClient, canonicalClient, check, membership, role, load: fetchCheckStructure, reopen: reopenCheck, remove: deleteCheck }} />;
+  return <CheckOverview deps={{ client: routeClient, canonicalClient, check, membership, role, load: fetchCheckStructure, reopen: reopenCheck, setUnitReason: updateCheckUnitReason, remove: deleteCheck }} />;
 }
 
 /** Read-only structure overview for one check. */
@@ -46,6 +47,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
   const [reopenError, setReopenError] = useState(false);
   const [reopenForbidden, setReopenForbidden] = useState(false);
   const actionRef = useRef<HTMLButtonElement>(null);
+  const unitHeadingRefs = useRef<Record<string, HTMLHeadingElement | null>>({});
   const { pending, submit } = useSubmit(actionRef);
   const [query, setQuery] = useState('');
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
@@ -99,6 +101,25 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
         } else {
           setReopenError(true);
           window.requestAnimationFrame(() => actionRef.current?.focus());
+        }
+      }
+    });
+  };
+  const includeUnit = async (unitName: string) => {
+    if (pending || detail?.state !== 'OPEN') return;
+    await submit(async () => {
+      try {
+        const response = await (deps.setUnitReason ?? updateCheckUnitReason)(clientName, check, unitName, null);
+        setDetail((previous) => previous ? applyUnitUpdate(previous, response.unit) : previous);
+        window.requestAnimationFrame(() => unitHeadingRefs.current[unitName]?.focus());
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409 && error.code === 'CHECK_COMPLETED') {
+          setDetail((previous) => previous ? { ...previous, state: 'COMPLETED' } : previous);
+        } else if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') {
+          setNotFound(true); setDetail(undefined);
+        } else {
+          setReopenError(true);
+          window.requestAnimationFrame(() => unitHeadingRefs.current[unitName]?.focus());
         }
       }
     });
@@ -159,6 +180,9 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
             <li>{detail.summary.missing === 0 ? t('checks.summary.noMissing') : t('checks.overview.missingSummary', { count: detail.summary.missing })}</li>
             {detail.summary.reasonedItems > 0 && <li>{t('checks.overview.reasonedSummary', { count: detail.summary.reasonedItems })}</li>}
             {detail.summary.zeroQuantityItems > 0 && <li>{t('checks.overview.zeroSummary', { count: detail.summary.zeroQuantityItems })}</li>}
+            {(detail.summary.excludedUnits ?? 0) > 0 && <li>{t((detail.summary.excludedUnits ?? 0) === 1 ? 'checks.summary.excludedUnits_one' : 'checks.summary.excludedUnits_other', {
+              count: detail.summary.excludedUnits, names: (detail.summary.excludedUnitNames ?? []).join(', '),
+            })}</li>}
           </ul>
           {deps.role === 'MANAGER' && <button ref={actionRef} className="button" type="button" aria-busy={pending} onClick={() => void reopen()}>
             {pending ? t('checks.overview.reopenPending') : t('checks.overview.reopen')}
@@ -186,9 +210,12 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
             </div>
             : <ul className="check-overview__units" aria-label={t('checks.overview.unitsLabel')}>
             {visibleUnits.map((unit) => <li className="check-overview__unit" key={unit.name}>
-          <h2>{unit.name}</h2>
+          <h2 ref={(element) => { unitHeadingRefs.current[unit.name] = element; }} tabIndex={-1}>{unit.name}</h2>
               <p className="check-overview__category">{unit.category}</p>
               {detail.state === 'OPEN' && <p className="check-overview__unit-count">{t('checks.overview.unitProgress', { rated: unit.items.reduce((total, item) => total + countDoneRatings(item), 0), total: unit.items.reduce((total, item) => total + item.ratings.length, 0) })}</p>}
+              {unit.reason && <p className="check-overview__unit-reason">{t('checks.capture.unitReasonSaved', { reason: unit.reason })}</p>}
+              {detail.state === 'OPEN' && unit.reason && <button className="button button--secondary" type="button" aria-busy={pending}
+                onClick={() => void includeUnit(unit.name)}>{t('checks.overview.includeUnit')}</button>}
               <ul className="check-overview__items">
                 {unit.items.map((item) => <li className="check-overview__item" key={item.checkElementType}>
                    {detail.state === 'OPEN'
@@ -199,10 +226,10 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                   {item.unit && <p className="check-overview__item-unit">{t('checks.overview.unit', { unit: item.unit })}</p>}
                   {item.defaultQuantity !== null && <p className="check-overview__default">{t('checks.overview.defaultQuantity', { value: item.defaultQuantity })}</p>}
                    {detail.state === 'OPEN' && <ul className="check-overview__ratings">
-                      {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.state === 'RATED' ? t('checks.capture.stateRated', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 }) : rating.state === 'REASONED' ? t('checks.capture.stateReasoned', { reason: item.reason ?? '' }) : rating.state === 'QUANTITY_ZERO' ? t('checks.capture.stateZero') : t('checks.capture.stateMissing')}</li>)}
+                       {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.reasonLevel === 'UNIT' ? t('checks.capture.unitReasonSaved', { reason: rating.reason ?? '' }) : rating.state === 'RATED' ? t('checks.capture.stateRated', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 }) : rating.state === 'REASONED' ? t('checks.capture.stateReasoned', { reason: item.reason ?? '' }) : rating.state === 'QUANTITY_ZERO' ? t('checks.capture.stateZero') : t('checks.capture.stateMissing')}</li>)}
                    </ul>}
                    {detail.state === 'COMPLETED' && expandedItems[`${unit.name}:${item.checkElementType}`] && <ul className="check-overview__ratings">
-                     {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.state === 'RATED'
+                      {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.reasonLevel === 'UNIT' ? t('checks.capture.unitReasonSaved', { reason: rating.reason ?? '' }) : rating.state === 'RATED'
                        ? t('checks.overview.completedRated', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 })
                         : rating.state === 'REASONED' ? t('checks.overview.completedReasoned', { reason: item.reason ?? '' })
                           : t('checks.overview.completedMissing')}</li>)}
@@ -217,4 +244,19 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
     </div>
     <Link className="manager-back-link" to={listPath}>{t('checks.back')}</Link>
   </section>;
+}
+
+function applyUnitUpdate(structure: CheckStructure, updatedUnit: CheckStructureUnit): CheckStructure {
+  const units = structure.units.map((unit) => unit.name === updatedUnit.name ? { ...updatedUnit } : unit);
+  const items = units.flatMap((unit) => unit.items);
+  const ratings = items.flatMap((item) => item.ratings);
+  const excludedUnitNames = units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+  return { ...structure, units, summary: { ...structure.summary, total: ratings.length,
+    rated: ratings.filter((rating) => ['RATED', 'REASONED', 'QUANTITY_ZERO'].includes(rating.state)).length,
+    recorded: ratings.filter((rating) => rating.value !== null).length,
+    missing: ratings.filter((rating) => rating.state === 'MISSING').length,
+    reasonedItems: items.filter((item) => item.reason !== null || item.ratings.some((rating) => rating.reasonLevel === 'ITEM')).length,
+    zeroQuantityItems: items.filter((item) => item.quantity === 0).length,
+    notRatedRatings: ratings.filter((rating) => rating.reasonLevel === 'RATING').length,
+    excludedUnits: excludedUnitNames.length, excludedUnitNames } };
 }

@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -46,6 +46,69 @@ describe('CheckCapture', () => {
     expect(screen.getByRole('button', { name: 'Nächste offene Bewertung' })).toBeInTheDocument();
     expect(view.deps.saveQuantity).not.toHaveBeenCalled();
     expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('Prüfobjekt-Dialog verlangt Begründung, fokussiert das Feld und sendet nur einmal', async () => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    let finish!: (value: { unit: CheckStructure['units'][number] }) => void;
+    const saveUnitReason = vi.fn(() => new Promise<{ unit: CheckStructure['units'][number] }>((resolve) => { finish = resolve; }));
+    const view = renderCapture({ saveUnitReason, load: async () => ({ ...structuredClone(sheet), units: [
+      { ...sheet.units[0], reason: null }, { ...sheet.units[1], reason: null, items: sheet.units[1].items.map((item) => ({ ...item,
+        ratings: item.ratings.map((rating) => ({ ...rating, value: null, state: 'MISSING' })) })) },
+    ] }) });
+    const trigger = await screen.findByRole('button', { name: 'WC 1 komplett nicht bewerten' });
+    await userEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'WC 1 komplett nicht bewerten' });
+    expect(dialog).toHaveTextContent('WC 1 fällt komplett aus allen Bewertungen heraus.');
+    const field = screen.getByRole('textbox', { name: 'Begründung' });
+    await waitFor(() => expect(field).toHaveFocus());
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Prüfobjekt nicht bewerten' }));
+    expect(await within(dialog).findByText('Begründung eintragen.')).toBeInTheDocument();
+    expect(saveUnitReason).not.toHaveBeenCalled();
+    await userEvent.type(field, 'Wiederverschmutzung');
+    const confirm = within(dialog).getByRole('button', { name: 'Prüfobjekt nicht bewerten' });
+    await userEvent.click(confirm);
+    expect(saveUnitReason).toHaveBeenCalledTimes(1);
+    await userEvent.dblClick(confirm);
+    expect(saveUnitReason).toHaveBeenCalledTimes(1);
+    finish({ unit: { ...sheet.units[0], reason: 'Wiederverschmutzung', items: sheet.units[0].items.map((item) => ({ ...item, quantity: null,
+      ratings: item.ratings.map((rating) => ({ ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED' })) })) } });
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('Sperrt bei komplett ausgeschlossenem Prüfobjekt Menge, Zeilen und beide Umschalter, lässt Weiter aktiv', async () => {
+    const excluded = structuredClone(sheet);
+    excluded.units[0].reason = 'Wiederverschmutzung';
+    excluded.units[0].items[0].quantity = null;
+    excluded.units[0].items[0].ratings = excluded.units[0].items[0].ratings.map((rating) => ({ ...rating,
+      value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED' }));
+    const view = renderCapture({ load: async () => excluded });
+    await screen.findAllByText('Nicht bewertet: Wiederverschmutzung');
+    expect(screen.getByLabelText('Menge (Stück)')).toBeDisabled();
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'bestückt: bewertet' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'bestückt: nicht bewertet' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Weiter' })).toBeEnabled();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('schließt den Prüfobjekt-Dialog mit Escape und gibt Fokus an den Auslöser zurück', async () => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+    const saveUnitReason = vi.fn();
+    const rerendered = renderCapture({ saveUnitReason });
+    const trigger = await screen.findByRole('button', { name: 'WC 1 komplett nicht bewerten' });
+    await userEvent.click(trigger);
+    const dialog = screen.getByRole('dialog');
+    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    expect(trigger).toHaveFocus();
+    expect(saveUnitReason).not.toHaveBeenCalled();
+    rerendered.unmount();
   });
 
   it('Zeilenmodus, Pflichtbegründung, Sperre und Rückwechsel fokussieren den Umschalter', async () => {
@@ -351,6 +414,41 @@ describe('CheckCapture', () => {
     expect(await store.listByCheck('Demo', 'private-check', 'anna')).toEqual([]);
     await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
     expect(screen.getByLabelText('Menge (Stück)')).toBeDisabled();
+  });
+
+  it('verwirft UNIT_EXCLUDED-Eingaben und meldet die Zahl, ITEM_NOT_RATED bleibt davon getrennt', async () => {
+    const store = new MemoryDraftStore();
+    await Promise.all([
+      store.put({ id: 'excluded-quantity', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer', kind: 'quantity', value: 4, enteredAt: 1 }),
+      store.put({ id: 'excluded-rating', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer', quality: 'bestückt', kind: 'rating', value: 2, enteredAt: 2 }),
+      store.put({ id: 'excluded-reason', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer', quality: 'geleert', kind: 'ratingReason', value: 'nicht zugänglich', enteredAt: 3 }),
+    ]);
+    const load = vi.fn(async () => {
+      const current = structuredClone(sheet);
+      current.units[0].reason = 'Wiederverschmutzung';
+      return current;
+    });
+    renderCapture({ username: 'anna', draftStore: store, load,
+      saveQuantity: vi.fn().mockRejectedValue(new ApiError(409, 'UNIT_EXCLUDED')) });
+    expect(await screen.findByText('WC 1 wurde inzwischen aus der Wertung genommen. 3 Eingaben wurden nicht übernommen.')).toHaveAttribute('role', 'status');
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toEqual([]);
+  });
+
+  it('UNIT_EXCLUDED-Schutz betrifft exakt die Sperrung der Erfassungsfelder', async () => {
+    const excluded = structuredClone(sheet);
+    excluded.units[0].reason = 'Wiederverschmutzung';
+    excluded.units[0].items[0].quantity = null;
+    excluded.units[0].items[0].ratings = excluded.units[0].items[0].ratings.map((rating) => ({ ...rating,
+      value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED' }));
+    const view = renderCapture({ load: async () => excluded });
+    await screen.findAllByText('Nicht bewertet: Wiederverschmutzung');
+    expect(screen.getByLabelText('Menge (Stück)')).toBeDisabled();
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'bestückt: bewertet' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'bestückt: nicht bewertet' })).toBeDisabled();
+    expect(await runAxe(view.container)).toEqual([]);
   });
 
   it('speichert Vorbelegung vor Bewertung, verhindert Wert über Menge und setzt Fokus auf Fehlerfeld', async () => {

@@ -8,6 +8,7 @@ import de.oopexpert.checkit.domain.CheckScope;
 import de.oopexpert.checkit.domain.CheckState;
 import de.oopexpert.checkit.domain.NotFoundException;
 import de.oopexpert.checkit.domain.RequiredRatings;
+import de.oopexpert.checkit.domain.UnitExclusionRules;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.UUID;
 @Injectable(profiles = "test")
 public class FakeCheckEntryRepository extends CheckEntryRepositoryPort {
     private final Map<EntryId, CheckEntry> entries = new HashMap<>();
+    private final Map<UnitEntryId, String> excludedUnits = new HashMap<>();
     private final List<String> recordedCalls = new ArrayList<>();
     private final FakeCheckRepository checks;
     private final FakeReleaseRequiredRatingSource source;
@@ -30,7 +32,7 @@ public class FakeCheckEntryRepository extends CheckEntryRepositoryPort {
     }
 
     public List<String> calls() { return List.copyOf(recordedCalls); }
-    public void reset() { entries.clear(); recordedCalls.clear(); }
+    public void reset() { entries.clear(); excludedUnits.clear(); recordedCalls.clear(); }
 
     @Override public CheckEntryKey resolve(CheckScope scope, UUID checkId, String unit, String item, String quality) {
         recordedCalls.add("resolve:" + checkId + ":" + unit + ":" + item + ":" + quality);
@@ -48,25 +50,29 @@ public class FakeCheckEntryRepository extends CheckEntryRepositoryPort {
 
     @Override public CheckEntry putQuantity(CheckScope scope, UUID id, long unit, long item, BigDecimal quantity) {
         recordedCalls.add("putQuantity:" + id);
-        visible(scope, id, true);
+        visible(scope, id);
+        requireUnitIncluded(scope, id, unit);
         return mutate(scope, id, unit, item, state -> CheckItemRules.setQuantity(state, quantity));
     }
 
     @Override public CheckEntry putRating(CheckScope scope, UUID id, long unit, long item, long quality, BigDecimal value) {
         recordedCalls.add("putRating:" + id);
-        visible(scope, id, true);
+        visible(scope, id);
+        requireUnitIncluded(scope, id, unit);
         return mutate(scope, id, unit, item, state -> CheckItemRules.setRating(state, quality, value));
     }
 
     @Override public CheckEntry putRatingReason(CheckScope scope, UUID id, long unit, long item, long quality, String reason) {
         recordedCalls.add("putRatingReason:" + id);
-        visible(scope, id, true);
+        visible(scope, id);
+        requireUnitIncluded(scope, id, unit);
         return mutate(scope, id, unit, item, state -> CheckItemRules.setRatingReason(state, quality, reason));
     }
 
     @Override public CheckEntry putRatings(CheckScope scope, UUID id, long unit, long item, Map<Long, BigDecimal> values) {
         recordedCalls.add("putRatings:" + id);
-        visible(scope, id, true);
+        visible(scope, id);
+        requireUnitIncluded(scope, id, unit);
         return mutate(scope, id, unit, item, state -> {
             CheckEntry changed = state;
             for (var entry : values.entrySet()) changed = CheckItemRules.setRating(changed, entry.getKey(), entry.getValue());
@@ -76,29 +82,66 @@ public class FakeCheckEntryRepository extends CheckEntryRepositoryPort {
 
     @Override public CheckEntry putReason(CheckScope scope, UUID id, long unit, long item, String reason) {
         recordedCalls.add("putReason:" + id);
-        visible(scope, id, true);
+        visible(scope, id);
+        requireUnitIncluded(scope, id, unit);
         return mutate(scope, id, unit, item, state -> CheckItemRules.setReason(state, reason));
+    }
+
+    @Override public long resolveUnit(CheckScope scope, UUID checkId, String unit) {
+        recordedCalls.add("resolveUnit:" + checkId + ":" + unit);
+        checks.find(scope, checkId).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
+        var matches = RequiredRatings.compute(source.load(scope.clientId(), checkId, scope.owner())).ratings().stream()
+                .filter(rating -> rating.unitUnderTest().equals(unit)).toList();
+        if (matches.isEmpty()) throw new CheckItemNotFoundException();
+        return stableId("unit:" + unit);
+    }
+
+    @Override public CheckEntry putUnitReason(CheckScope scope, UUID id, long unit, String reason) {
+        recordedCalls.add("putUnitReason:" + id);
+        visible(scope, id);
+        String normalized = UnitExclusionRules.normalizeReason(reason);
+        var unitKey = new UnitEntryId(scope.clientId(), id, unit);
+        if (normalized == null) excludedUnits.remove(unitKey);
+        else {
+            excludedUnits.put(unitKey, normalized);
+            entries.keySet().removeIf(key -> key.clientId() == scope.clientId() && key.checkId().equals(id)
+                    && key.unitId() == unit);
+        }
+        return new CheckEntry(null, null, Map.of(), Map.of(), normalized);
     }
 
     @Override public CheckEntry find(CheckScope scope, UUID id, long unit, long item) {
         recordedCalls.add("findEntry:" + id);
-        return entries.getOrDefault(new EntryId(scope.clientId(), id, unit, item), new CheckEntry(null, null, Map.of()));
+        CheckEntry entry = entries.getOrDefault(new EntryId(scope.clientId(), id, unit, item), new CheckEntry(null, null, Map.of()));
+        String unitReason = excludedUnits.get(new UnitEntryId(scope.clientId(), id, unit));
+        return new CheckEntry(entry.quantity(), entry.reason(), entry.ratings(), entry.notRated(), unitReason);
     }
 
     private CheckEntry mutate(CheckScope scope, UUID id, long unit, long item,
             java.util.function.UnaryOperator<CheckEntry> mutation) {
         var key = new EntryId(scope.clientId(), id, unit, item);
-        CheckEntry changed = mutation.apply(entries.getOrDefault(key, new CheckEntry(null, null, Map.of())));
+        CheckEntry current = entries.getOrDefault(key, new CheckEntry(null, null, Map.of()));
+        String unitReason = excludedUnits.get(new UnitEntryId(scope.clientId(), id, unit));
+        CheckEntry changed = mutation.apply(new CheckEntry(current.quantity(), current.reason(), current.ratings(), current.notRated(), unitReason));
         if (changed.isEmpty()) entries.remove(key);
         else entries.put(key, changed);
         return changed;
     }
 
-    private void visible(CheckScope scope, UUID id, boolean writing) {
+    private void visible(CheckScope scope, UUID id) {
         var check = checks.find(scope, id).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
-        if (writing && check.state() == CheckState.COMPLETED) throw new de.oopexpert.checkit.domain.CheckCompletedException();
+        if (check.state() == CheckState.COMPLETED) {
+            throw new de.oopexpert.checkit.domain.CheckCompletedException();
+        }
+    }
+
+    private void requireUnitIncluded(CheckScope scope, UUID id, long unit) {
+        if (excludedUnits.containsKey(new UnitEntryId(scope.clientId(), id, unit))) {
+            throw new de.oopexpert.checkit.domain.UnitExcludedException();
+        }
     }
 
     private static long stableId(String value) { return Integer.toUnsignedLong(value.hashCode()) + 1; }
+    private record UnitEntryId(long clientId, UUID checkId, long unitId) { }
     private record EntryId(long clientId, UUID checkId, long unitId, long itemId) { }
 }

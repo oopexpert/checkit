@@ -198,6 +198,13 @@ class ClientRepositoryIT {
         var checkRepository = new JdbcCheckRepository(source(fixture));
         checkRepository.putWithStatus(new de.oopexpert.checkit.domain.CheckScope(client.id(), "actor"), UUID.randomUUID(),
                 profile.id(), "actor");
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO check_unit_exclusion(check_id,profile_release_id,schema_release_id,unit_id,reason) "
+                        + "SELECT cr.id,cr.profile_release_id,cr.schema_release_id,ru.id,'ausgeschlossen' FROM check_record cr "
+                        + "JOIN release_unit_under_test ru ON ru.schema_release_id=cr.schema_release_id WHERE cr.client_id=?")) {
+            statement.setLong(1, client.id());
+            assertEquals(1, statement.executeUpdate());
+        }
         assertEquals(new ClientContentCounts(1, 1, 1, 1, 1, 1), fixture.repository.countContent(client.id()));
         var other = fixture.repository.create("Other Delete Client", "other-delete-client", "actor");
         var otherCategory = categories.create(other.id(), CategoryName.from("Other Category"), "actor");
@@ -224,6 +231,7 @@ class ClientRepositoryIT {
             assertEquals("23001", ((SQLException) failure.getCause()).getSQLState());
             assertTrue(clientExists(fixture, client.id()));
             assertEquals(1, countChecks(fixture, client.id()), "Rollback: Pruefung bleibt");
+            assertEquals(1, countUnitExclusionsForClient(fixture, client.id()), "Rollback stellt Prüfobjekt-Ausschluss wieder her");
             assertEquals(1, countForClient(fixture, "category", client.id()));
             assertEquals(1, countForClient(fixture, "check_profile", client.id()));
             assertEquals(1, countForClient(fixture, "profile_release", client.id()));
@@ -245,6 +253,7 @@ class ClientRepositoryIT {
             assertFalse(clientExists(fixture, client.id()));
             assertFalse(schemaExists(fixture, client.id()));
             assertEquals(0, countChecks(fixture, client.id()), "Pruefungen des Mandanten sind mitgeloescht");
+            assertEquals(0, countUnitExclusionsForClient(fixture, client.id()), "Prüfobjekt-Ausschluss wird mit Mandant gelöscht");
             assertEquals(1, countChecks(fixture, other.id()), "Pruefungen anderer Mandanten bleiben");
             assertEquals(1, count(fixture.database, "assignment_log"));
             assertEquals("delete-client", fixture.repository.create("Delete Client", "delete-client", "actor").name().key());
@@ -363,6 +372,8 @@ class ClientRepositoryIT {
             long foreignCategoryId) throws SQLException {
         try (var connection = fixture.pool.getConnection()) {
             connection.setAutoCommit(false);
+            JdbcClientRepository.deleteClientCheckUnitExclusions(connection, clientId);
+            assertForeignTenantUnchanged(connection, foreignClientId);
             JdbcClientRepository.deleteClientChecks(connection, clientId);
             assertForeignTenantUnchanged(connection, foreignClientId);
             JdbcClientRepository.deleteClientQualityElements(connection, clientId);
@@ -441,6 +452,14 @@ class ClientRepositoryIT {
 
     private static int countChecks(Fixture fixture, long clientId) throws SQLException {
         try (var connection = fixture.pool.getConnection()) { return countChecks(connection, clientId); }
+    }
+
+    private static int countUnitExclusionsForClient(Fixture fixture, long clientId) throws SQLException {
+        try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT count(*) FROM check_unit_exclusion e JOIN check_record cr ON cr.id=e.check_id WHERE cr.client_id=?")) {
+            statement.setLong(1, clientId);
+            try (var row = statement.executeQuery()) { row.next(); return row.getInt(1); }
+        }
     }
 
     private static int countForTenant(java.sql.Connection connection, String table, String parent, String foreignKey,

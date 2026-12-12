@@ -1,6 +1,6 @@
 import { ApiError } from '../api/client';
 import type { CheckableProfile } from '../api/checkableProfiles';
-import type { CheckItemUpdate, CheckRecord, CheckStructure } from '../api/checks';
+import type { CheckItemUpdate, CheckRecord, CheckStructure, CheckStructureUnit } from '../api/checks';
 
 /** Fake der Route GET /api/clients/{client}/checkable-profiles (Form: `{ profiles: [{ name, releaseNumber, releasedAt }] }`). */
 export class FakeCheckBackend {
@@ -10,6 +10,7 @@ export class FakeCheckBackend {
   private checkFailure?: { status: number; code: string };
   private entryFailure?: { status: number; code: string };
   private ratingReasonFailure?: { status: number; fieldCode: string };
+  private unitReasonFailure?: { status: number; fieldCode: string };
   private entryFailureCount = 1;
   private deleteFailure?: { status: number; code: string };
   private completeBeforeNextEntry = false;
@@ -21,6 +22,7 @@ export class FakeCheckBackend {
   readonly ratingsCalls: Array<{ client: string; check: string; unit: string; item: string; values: Record<string, number> }> = [];
   readonly reasonCalls: Array<{ client: string; check: string; unit: string; item: string; reason: string | null }> = [];
   readonly ratingReasonCalls: Array<{ client: string; check: string; unit: string; item: string; quality: string; reason: string | null }> = [];
+  readonly unitReasonCalls: Array<{ client: string; check: string; unit: string; reason: string | null }> = [];
   readonly completionCalls: Array<{ client: string; check: string }> = [];
   readonly reopenCalls: Array<{ client: string; check: string }> = [];
   readonly deleteCalls: Array<{ client: string; check: string }> = [];
@@ -34,6 +36,7 @@ export class FakeCheckBackend {
     this.entryFailure = { status, code }; this.entryFailureCount = count;
   }
   failRatingReasonWith(status: number, fieldCode: string): void { this.ratingReasonFailure = { status, fieldCode }; }
+  failUnitReasonWith(status: number, fieldCode: string): void { this.unitReasonFailure = { status, fieldCode }; }
   failDeleteWith(status: number, code: string): void { this.deleteFailure = { status, code }; }
   completeBeforeNextEntryWrite(): void { this.completeBeforeNextEntry = true; }
 
@@ -163,6 +166,35 @@ export class FakeCheckBackend {
     });
   }
 
+  async saveUnitReason(client: string, check: string, unit: string, reason: string | null): Promise<{ unit: CheckStructureUnit }> {
+    this.unitReasonCalls.push({ client, check, unit, reason });
+    if (this.unitReasonFailure) {
+      const { status, fieldCode } = this.unitReasonFailure;
+      this.unitReasonFailure = undefined;
+      throw new ApiError(status, 'VALIDATION_FAILED', [{ field: 'reason', code: fieldCode }]);
+    }
+    if (reason !== null && !reason.trim()) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'reason', code: 'REASON_REQUIRED' }]);
+    if (reason !== null && reason.trim().length > 500) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'reason', code: 'REASON_TOO_LONG' }]);
+    const structure = this.structures.get(check);
+    if (!structure) throw new ApiError(404, 'CHECK_NOT_FOUND');
+    if (structure.state === 'COMPLETED') throw new ApiError(409, 'CHECK_COMPLETED');
+    const target = structure.units.find((entry) => entry.name === unit);
+    if (!target) throw new ApiError(404, 'CHECK_ITEM_NOT_FOUND');
+    target.reason = reason?.trim() ?? null;
+    target.items = target.items.map((item) => target.reason ? { ...item, quantity: null, reason: null,
+      ratings: item.ratings.map((rating) => ({ ...rating, value: null, reason: target.reason,
+        reasonLevel: 'UNIT', state: 'REASONED' })) }
+      : { ...item, quantity: null, reason: null, ratings: item.ratings.map((rating) => ({ ...rating, value: null,
+        reason: null, reasonLevel: null, state: 'MISSING' })) });
+    const unitCopy = structuredClone(target);
+    this.structures.set(check, summarizeStructure(structure));
+    return { unit: unitCopy };
+  }
+
+  async includeUnit(client: string, check: string, unitName: string): Promise<{ unit: CheckStructureUnit }> {
+    return this.saveUnitReason(client, check, unitName, null);
+  }
+
   private updateItem(check: string, unit: string, itemName: string, update: (item: CheckStructure['units'][number]['items'][number]) => void,
     allowReasonedItem = false): { item: CheckItemUpdate } {
     if (this.completeBeforeNextEntry) {
@@ -181,8 +213,23 @@ export class FakeCheckBackend {
     }
     const item = structure?.units.find((entry) => entry.name === unit)?.items.find((entry) => entry.checkElementType === itemName);
     if (!structure || !item) throw new ApiError(404, 'CHECK_ITEM_NOT_FOUND');
+    if (structure.units.find((entry) => entry.name === unit)?.reason) throw new ApiError(409, 'UNIT_EXCLUDED');
     if (item.reason !== null && !allowReasonedItem) throw new ApiError(409, 'ITEM_NOT_RATED');
     update(item);
     return { item: structuredClone(item) };
   }
+}
+
+function summarizeStructure(structure: CheckStructure): CheckStructure {
+  const items = structure.units.flatMap((unit) => unit.items);
+  const ratings = items.flatMap((item) => item.ratings);
+  const excludedUnitNames = structure.units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+  return { ...structure, summary: { ...structure.summary, total: ratings.length,
+    rated: ratings.filter((rating) => ['RATED', 'REASONED', 'QUANTITY_ZERO'].includes(rating.state)).length,
+    recorded: ratings.filter((rating) => rating.value !== null).length,
+    missing: ratings.filter((rating) => rating.state === 'MISSING').length,
+    reasonedItems: items.filter((item) => item.reason !== null || item.ratings.some((rating) => rating.reasonLevel === 'ITEM')).length,
+    zeroQuantityItems: items.filter((item) => item.quantity === 0).length,
+    notRatedRatings: ratings.filter((rating) => rating.reasonLevel === 'RATING').length,
+    excludedUnits: excludedUnitNames.length, excludedUnitNames } };
 }

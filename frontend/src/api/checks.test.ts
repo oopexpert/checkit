@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { completeCheck, createCheck, deleteCheck, fetchChecks, fetchCheckStructure, reopenCheck, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason } from './checks';
+import { completeCheck, createCheck, deleteCheck, fetchChecks, fetchCheckStructure, reopenCheck, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason, updateCheckUnitReason } from './checks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -104,6 +104,20 @@ describe('checks API', () => {
       status: 409, code: 'ITEM_NOT_RATED', fieldErrors: [], requestId: '0123abcd',
     } satisfies Partial<ApiError>);
     expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%202/items/Sauberkeit/quantity');
+  });
+
+  it('sendet Prüfobjekt-Begründung zum Setzen und Zurücknehmen an die echte Route', async () => {
+    const unit = { name: 'WC 2', category: 'Sanitär', reason: 'Wiederverschmutzung', items: [] };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ unit }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ unit: { ...unit, reason: null } }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(updateCheckUnitReason('Demo', 'check-1', 'WC 2', 'Wiederverschmutzung')).resolves.toEqual({ unit });
+    await expect(updateCheckUnitReason('Demo', 'check-1', 'WC 2', null)).resolves.toEqual({ unit: { ...unit, reason: null } });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%202/reason');
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ reason: 'Wiederverschmutzung' });
+    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ reason: null });
   });
 
   it('Abschluss: exakte Codes und POST ohne Body mit CSRF', async () => {

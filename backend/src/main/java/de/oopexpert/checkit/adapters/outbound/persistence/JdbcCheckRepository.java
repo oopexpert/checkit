@@ -114,6 +114,7 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
             }
         }
         if ("COMPLETED".equals(state) && !mayDeleteCompleted) throw new AccessDeniedException();
+        deleteCheckUnitExclusions(connection, id, scope.clientId());
         deleteCheckRatings(connection, id, scope.clientId());
         deleteCheckItems(connection, id, scope.clientId());
         deleteCheckRecord(connection, id, scope.clientId());
@@ -122,6 +123,11 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
     static int deleteCheckRatings(Connection connection, long checkId, long clientId) throws SQLException {
         return deleteCheckChild(connection, "DELETE FROM check_rating r USING check_record cr "
                 + "WHERE r.check_id=? AND cr.id=r.check_id AND cr.client_id=?", checkId, clientId);
+    }
+
+    static int deleteCheckUnitExclusions(Connection connection, long checkId, long clientId) throws SQLException {
+        return deleteCheckChild(connection, "DELETE FROM check_unit_exclusion e USING check_record cr "
+                + "WHERE e.check_id=? AND cr.id=e.check_id AND cr.client_id=?", checkId, clientId);
     }
 
     static int deleteCheckItems(Connection connection, long checkId, long clientId) throws SQLException {

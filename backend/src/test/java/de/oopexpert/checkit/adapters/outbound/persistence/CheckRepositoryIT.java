@@ -139,10 +139,16 @@ class CheckRepositoryIT {
                 + "VALUES(?,?,?,?,?,2) RETURNING check_id", checkId, profileReleaseId, fixture.schemaReleaseId(), unit, assignment);
         insertId("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value) "
                 + "VALUES(?,?,?,?,?,?,1) RETURNING check_id", checkId, profileReleaseId, fixture.schemaReleaseId(), unit, assignment, quality);
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO check_unit_exclusion(check_id,profile_release_id,schema_release_id,unit_id,reason) VALUES(?,?,?,?,?)")) {
+            statement.setLong(1, checkId); statement.setLong(2, profileReleaseId); statement.setLong(3, fixture.schemaReleaseId());
+            statement.setLong(4, unit); statement.setString(5, "Grund"); statement.executeUpdate();
+        }
 
         try (var connection = pool.getConnection()) {
             assertEquals(0, JdbcCheckRepository.deleteCheckRatings(connection, checkId, fixture.otherClientId()));
             assertEquals(0, JdbcCheckRepository.deleteCheckItems(connection, checkId, fixture.otherClientId()));
+            assertEquals(0, JdbcCheckRepository.deleteCheckUnitExclusions(connection, checkId, fixture.otherClientId()));
             assertEquals(0, JdbcCheckRepository.deleteCheckRecord(connection, checkId, fixture.otherClientId()));
         }
         String triggerFunction = "fail_check_delete_" + checkId;
@@ -156,6 +162,7 @@ class CheckRepositoryIT {
             assertThrows(IllegalStateException.class, () -> repository.delete(manager, targetId, true));
             assertEquals(1, count("check_item", checkId), "Rollback nach Fehler der letzten DELETE-Anweisung stellt Position wieder her");
             assertEquals(1, count("check_rating", checkId), "Rollback stellt Bewertung wieder her");
+            assertEquals(1, count("check_unit_exclusion", checkId), "Rollback stellt Ausschluss wieder her");
             assertTrue(repository.find(manager, targetId).isPresent(), "Rollback stellt Pruefung wieder her");
         } finally {
             try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
@@ -166,6 +173,7 @@ class CheckRepositoryIT {
         repository.delete(manager, targetId, true);
         assertEquals(0, count("check_item", checkId));
         assertEquals(0, count("check_rating", checkId));
+        assertEquals(0, count("check_unit_exclusion", checkId));
         assertTrue(repository.find(manager, targetId).isEmpty());
         assertTrue(repository.find(manager, neighborId).isPresent(), "Nachbarpruefung bleibt erhalten");
         assertEquals(1, scalar("SELECT count(*) FROM check_record WHERE id=? AND client_id=?", neighbor, fixture.clientId()));

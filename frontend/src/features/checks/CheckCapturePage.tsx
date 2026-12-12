@@ -3,11 +3,12 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason, type CheckItemUpdate, type CheckStructure, type CheckStructureItem, type CheckStructureRating } from '../../api/checks';
+import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason, updateCheckUnitReason, type CheckItemUpdate, type CheckStructure, type CheckStructureItem, type CheckStructureRating, type CheckStructureUnit } from '../../api/checks';
 import { useOptionalAuth } from '../../auth/AuthProvider';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
+import { ReasonDialog } from '../../components/ReasonDialog';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
 import { SaveToast } from './SaveToast';
@@ -33,9 +34,11 @@ export interface CheckCaptureDeps {
   saveRatings?(client: string, check: string, unit: string, item: string, values: Record<string, number>): Promise<unknown>;
   saveReason?(client: string, check: string, unit: string, item: string, reason: string | null): Promise<unknown>;
   saveRatingReason?(client: string, check: string, unit: string, item: string, quality: string, reason: string | null): Promise<unknown>;
+  saveUnitReason?(client: string, check: string, unit: string, reason: string | null): Promise<unknown>;
   username?: string;
   draftStore?: LocalDraftStore;
   persistentDrafts?: boolean;
+  initialUnitReasonDialog?: boolean;
 }
 
 export function CheckCapturePage() {
@@ -43,7 +46,7 @@ export function CheckCapturePage() {
   const { check = '', unit = '', item = '' } = useParams();
   return <CheckCapture deps={{ client: routeClient, canonicalClient, check, unit, item, membership,
     load: fetchCheckStructure, saveQuantity: updateCheckQuantity, saveRating: updateCheckRating,
-    saveRatingReason: updateCheckRatingReason }} />;
+    saveRatingReason: updateCheckRatingReason, saveUnitReason: updateCheckUnitReason }} />;
 }
 
 type FieldErrors = Record<string, string>;
@@ -79,6 +82,7 @@ function isInputIssue(value: ParsedValue): value is 'invalid' | 'negative' | 'to
 
 export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const { t } = useTranslation();
+  const [detail, setDetail] = useState<CheckStructure>();
   const location = useLocation();
   const navigate = useNavigate();
   const auth = useOptionalAuth();
@@ -87,6 +91,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const canSendDrafts = hasDraftOwner && (!auth || auth.state.status === 'authenticated');
   const saveToast = useSaveToast();
   const itemNotRatedReconciled = useRef(false);
+  const unitExcludedReconciled = useRef(false);
   const { client, canonicalClient, check, unit: routeUnit, item: routeItem, membership } = deps;
   const clientName = canonicalClient || client;
   const autosave = useCheckAutosave({
@@ -97,7 +102,19 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     onConfirmed: (draft, response) => {
       saveToast.announceSaved();
       const updatedItem = (response as { item?: CheckItemUpdate } | undefined)?.item;
-      if (updatedItem) setDetail((previous) => previous ? applyItemUpdate(previous, draft.unit, updatedItem) : previous);
+      if (updatedItem && detail) setDetail(applyItemUpdate(detail, draft.unit, updatedItem));
+      const updatedUnit = (response as { unit?: CheckStructureUnit } | undefined)?.unit;
+      const updatedStructure = updatedUnit && detail ? applyUnitUpdate(detail, updatedUnit) : undefined;
+      if (updatedStructure) setDetail(updatedStructure);
+      if (draft.kind === 'unitReason' && draft.value !== null) {
+        setReasonDialogOpen(false); setUnitReasonText(''); setUnitReasonError('');
+        if (updatedStructure) {
+          setUnitExcludedDiscardedCount(0);
+          checkStructureCache.set(structureCacheKey(clientName, check), updatedStructure);
+          const nextTarget = findNextUnitItem(updatedStructure, draft.unit);
+          window.requestAnimationFrame(() => navigateTo(nextTarget));
+        }
+      }
     },
     onItemNotRated: (count) => {
       if (itemNotRatedReconciled.current) return;
@@ -107,10 +124,17 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       checkStructureCache.delete(structureCacheKey(clientName, check));
       setLoadKey((key) => key + 1);
     },
+    onUnitExcluded: (count) => {
+      if (unitExcludedReconciled.current) return;
+      unitExcludedReconciled.current = true;
+      setUnitExcludedDiscardedCount(count);
+      setErrors({}); setReasonError(''); setActionError(''); setRetrySave(undefined);
+      checkStructureCache.delete(structureCacheKey(clientName, check));
+      setLoadKey((key) => key + 1);
+    },
   });
   const saveDraft = (draft: Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>) => autosave.persistAndSend(draft);
   const saveDrafts = (drafts: Array<Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>>) => autosave.persistManyAndSend(drafts, true);
-  const [detail, setDetail] = useState<CheckStructure>();
   const [failedLoad, setFailedLoad] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [checkNotFound, setCheckNotFound] = useState(false);
@@ -128,6 +152,15 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [reasonSelected, setReasonSelected] = useState<boolean | undefined>(undefined);
   const [reasonError, setReasonError] = useState('');
   const [itemNotRatedDiscardedCount, setItemNotRatedDiscardedCount] = useState(0);
+  const [unitExcludedDiscardedCount, setUnitExcludedDiscardedCount] = useState(0);
+  const [reasonDialogOpen, setReasonDialogOpen] = useState(Boolean(deps.initialUnitReasonDialog));
+  const [unitReasonText, setUnitReasonText] = useState('');
+  const [unitReasonError, setUnitReasonError] = useState('');
+  const [unitReasonPending, setUnitReasonPending] = useState(false);
+  const [dialogCompletedError, setDialogCompletedError] = useState(false);
+  useEffect(() => {
+    if (deps.initialUnitReasonDialog) setReasonDialogOpen(true);
+  }, [deps.initialUnitReasonDialog]);
   const [actionError, setActionError] = useState('');
   const [sendPending, setSendPending] = useState(false);
   const busy = useRef(false);
@@ -139,6 +172,10 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const actionRef = useRef<HTMLElement>(null);
   const { pending: actionPending, submit } = useSubmit(actionRef);
+  const unitReasonTriggerRef = useRef<HTMLButtonElement>(null);
+  const unitReasonFieldRef = useRef<HTMLTextAreaElement>(null);
+  const unitReasonConfirmRef = useRef<HTMLButtonElement>(null);
+  const { pending: unitReasonSubmitting, submit: submitUnitReason } = useSubmit(unitReasonConfirmRef);
   const ratingRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const ratingReasonRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const load = useRef(deps.load ?? fetchCheckStructure);
@@ -147,6 +184,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   useEffect(() => {
     if (membership !== 'member') return;
     itemNotRatedReconciled.current = false;
+    unitExcludedReconciled.current = false;
     let active = true;
     setDetail(undefined); setFailedLoad(false); setNotFound(false); setCheckNotFound(false);
     void load.current(clientName, check).then((result) => {
@@ -187,6 +225,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const overviewPath = `${basePath}/${encodeURIComponent(check)}`;
   const summaryPath = `${overviewPath}/summary`;
   const nextMissing = displayDetail && current ? findNextMissingItem(displayDetail, current.unit.name, current.item.checkElementType) : undefined;
+  const unitExcluded = Boolean(current?.unit.reason);
+  const nextAfterUnit = displayDetail && current ? findNextUnitItem(displayDetail, current.unit.name) : undefined;
 
   useEffect(() => {
     if (!current) return;
@@ -469,6 +509,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   const primaryAction = async () => {
     if (actionPending) return;
+    if (unitExcluded) { navigateTo(nextAfterUnit); return; }
     if (!current || readOnly || completedConflictRef.current || itemReasoned(current.item, reasonSelected)) { await goTo(next); return; }
     await submit(async () => {
       setActionError('');
@@ -541,6 +582,42 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : summaryPath);
   };
 
+  const openUnitReasonDialog = () => {
+    if (!current || readOnly || unitExcluded) return;
+    setUnitReasonText(''); setUnitReasonError(''); setDialogCompletedError(false); setReasonDialogOpen(true);
+  };
+  const closeUnitReasonDialog = () => {
+    if (unitReasonPending) return;
+    setReasonDialogOpen(false); setUnitReasonText(''); setUnitReasonError('');
+  };
+  const confirmUnitReason = async () => {
+    if (!current || unitReasonSubmitting || readOnly) return;
+    const reason = unitReasonText.trim();
+    if (!reason) { setUnitReasonError(t('checks.capture.reasonRequired')); unitReasonFieldRef.current?.focus(); return; }
+    if (reason.length > 500) { setUnitReasonError(t('checks.capture.reasonTooLong')); unitReasonFieldRef.current?.focus(); return; }
+    await submitUnitReason(async () => {
+      setUnitReasonPending(true); setUnitReasonError('');
+      try {
+      await saveDraft({ unit: current.unit.name, item: '', kind: 'unitReason', value: reason });
+      setReasonDialogOpen(false); setUnitReasonText(''); setUnitReasonError('');
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 422) {
+        const code = error.fieldErrors[0]?.code ?? error.code;
+        setUnitReasonError(code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired'));
+        window.requestAnimationFrame(() => unitReasonFieldRef.current?.focus());
+        } else if (error instanceof ApiError && error.status === 409 && error.code === 'UNIT_EXCLUDED') {
+          setUnitReasonError(t('errors.action.GENERIC'));
+        } else if (error instanceof ApiError && error.status === 409 && error.code === 'CHECK_COMPLETED') {
+        setCompletedConflict(true); completedConflictRef.current = true; setUnitReasonError('');
+        setDialogCompletedError(true);
+        window.requestAnimationFrame(() => document.querySelector<HTMLElement>('.check-capture h1')?.focus());
+      } else {
+        setUnitReasonError(t('errors.action.GENERIC'));
+      }
+      } finally { setUnitReasonPending(false); }
+    });
+  };
+
   const retryPending = async () => {
     if (sendPending || autosave.pendingCount === 0) return;
     setSendPending(true);
@@ -567,7 +644,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   return <section className="page check-capture">
     <SaveToast visible={saveToast.visible} announced={saveToast.announced} label={t('checks.capture.status.saved')} />
     <Link to={overviewPath}>{t('checks.capture.overview')}</Link>
-    <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
+      <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
     <div className="check-capture__body">
       {!detail && !failedLoad && <p role="status">{t('checks.capture.loading')}</p>}
       {failedLoad && <div role="alert"><ErrorNotice code="GENERIC"/><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('checks.capture.retry')}</button></div>}
@@ -584,11 +661,14 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         {autosave.pendingCount > 0 && <p className="check-capture__pending-count">{t('checks.capture.unsent', { count: autosave.pendingCount })}</p>}
         {!autosave.persistentAvailable && <p className="check-capture__storage-warning">{t('checks.capture.localStorageUnavailable')}</p>}
         <p className="check-capture__context">{t('checks.capture.context', { category: current.unit.category, unit: displayDetail!.units.findIndex((entry) => entry.name === current.unit.name) + 1, unitCount: displayDetail!.units.length, item: current.unit.items.findIndex((entry) => entry.checkElementType === current.item.checkElementType) + 1, itemCount: current.unit.items.length })}</p>
+        {!unitExcluded && !readOnly && <button ref={unitReasonTriggerRef} className="button button--secondary check-capture__unit-reason" type="button"
+          disabled={actionPending || saveState === 'saving'} onClick={openUnitReasonDialog}>{t('checks.capture.unitReasonAction', { unit: current.unit.name })}</button>}
+        {unitExcluded && <p className="check-capture__reason" role="status">{t('checks.capture.unitReasonSaved', { reason: current.unit.reason })}</p>}
         <div className="check-capture__quantity">
           <label htmlFor="capture-quantity">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
-          {!itemReasoned(current.item, reasonSelected) && hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
+          {!unitExcluded && !itemReasoned(current.item, reasonSelected) && hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
           <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
-          <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={current.item.defaultQuantity === null ? t('checks.capture.quantityPlaceholder') : undefined} value={itemReasoned(current.item, reasonSelected) ? '' : quantityText} readOnly={readOnly} disabled={!readOnly && itemReasoned(current.item, reasonSelected)}
+          <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={current.item.defaultQuantity === null ? t('checks.capture.quantityPlaceholder') : undefined} value={unitExcluded || itemReasoned(current.item, reasonSelected) ? '' : quantityText} readOnly={readOnly} disabled={!readOnly && (unitExcluded || itemReasoned(current.item, reasonSelected))}
             aria-invalid={Boolean(errors.quantity)} aria-describedby={`capture-quantity-hint${errors.quantity ? ' capture-quantity-error' : ''}`}
             onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => { setQuantityText(event.target.value); setQuantityDirty(true); setErrors((prev) => ({ ...prev, quantity: '' })); }}
             onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
@@ -597,14 +677,14 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         </div>
         <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.fulfilled')}</p>
             {current.item.ratings.map((rating, index) => <CaptureRatingRow key={rating.qualityElementType} rating={rating} index={index}
-              quantityText={quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
+              quantityText={unitExcluded ? '' : quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
               reasonText={ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? ''}
               reasonError={errors[ratingReasonErrorKey(rating.qualityElementType)] ?? errors.reason ?? ''}
               valueError={errors[rating.qualityElementType] ?? ''}
               error={saveState === 'failed' ? t('checks.capture.status.failed') : ''}
                local={!itemReasoned(current.item, reasonSelected) && (hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType)
                  || hasLocalRatingReason(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType))}
-                readOnly={readOnly} busy={saveState === 'saving'} itemNotRated={itemReasoned(current.item, reasonSelected)}
+                readOnly={readOnly} busy={saveState === 'saving'} itemNotRated={itemReasoned(current.item, reasonSelected)} unitExcluded={unitExcluded} unitReason={current.unit.reason ?? ''}
                 evaluated={!ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)}
               valueRef={(element) => { ratingRefs.current[rating.qualityElementType] = element; }}
               reasonRef={(element) => { ratingReasonRefs.current[rating.qualityElementType] = element; }}
@@ -620,7 +700,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
               onEverythingOk={() => { void fillRating(rating.qualityElementType); }}
               text={(key, params) => String(t(key, params as never))} />)}
         </div>
-          {!readOnly && quantityValue !== 0 && current.item.quantity !== 0 && <div className="check-capture__reason">
+          {!readOnly && !unitExcluded && quantityValue !== 0 && current.item.quantity !== 0 && <div className="check-capture__reason">
             <button id="capture-item-not-rated" type="button" className="button button--secondary check-capture__reason-toggle"
              aria-pressed={itemReasoned(current.item, reasonSelected)} aria-disabled={readOnly || saveState === 'saving'}
              aria-controls="capture-reason-field" onClick={() => {
@@ -658,10 +738,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
                <p id="capture-reason-error" className="check-capture__error" aria-live="polite">{reasonError || errors.reason}</p>
            </div>
          </div>}
-         {itemNotRatedDiscardedCount > 0 && <p className="check-capture__error" role="status" aria-live="polite">
+          {unitExcludedDiscardedCount > 0 && <p className="check-capture__error" role="status" aria-live="polite">
+            {t(unitExcludedDiscardedCount === 1 ? 'checks.capture.unitExcludedDiscarded_one' : 'checks.capture.unitExcludedDiscarded_other', { count: unitExcludedDiscardedCount, unit: routeUnit })}
+          </p>}
+          {itemNotRatedDiscardedCount > 0 && <p className="check-capture__error" role="status" aria-live="polite">
            {t(itemNotRatedDiscardedCount === 1 ? 'checks.capture.itemNotRatedDiscarded_one' : 'checks.capture.itemNotRatedDiscarded_other', { count: itemNotRatedDiscardedCount })}
          </p>}
-         {readOnly && reasonText && <p className="check-capture__reason">{t('checks.capture.reasonSaved', { reason: reasonText })}</p>}
+          {readOnly && reasonText && <p className="check-capture__reason">{t('checks.capture.reasonSaved', { reason: reasonText })}</p>}
       <p className="check-capture__save-error" role="alert">{saveState === 'failed' ? <>{t('checks.capture.status.failed')} <button className="button button--secondary" type="button" onClick={() => { if (retrySave) void save(retrySave); }}>{t('checks.capture.retrySave')}</button></> : ''}</p>
         {actionError && <p className="check-capture__error" role="alert">{actionError}</p>}
        <p className="check-capture__status" role="status" aria-live="polite">{statusMessage({
@@ -669,10 +752,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
            pendingCount: autosave.pendingCount, canSendDrafts, sendPending, saveState, location: `${location.pathname}${location.search}${location.hash}`,
            onSend: () => void retryPending(),
          })}</p>
-      <div className="check-capture__actions">
-           {readOnly
-             ? <Link className="button" to={overviewPath}>{t('checks.capture.viewCheck')}</Link>
-             : <>
+       <div className="check-capture__actions">
+            {readOnly
+              ? <Link className="button" to={overviewPath}>{t('checks.capture.viewCheck')}</Link>
+              : unitExcluded
+                ? <button className="button" type="button" onClick={() => navigateTo(nextAfterUnit)}>{t('checks.capture.next')}</button>
+              : <>
                <p>{next ? t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType }) : t('checks.capture.lastTarget')}</p>
                 {next
                   ? <button ref={(element) => { actionRef.current = element; }} className="button" type="button" onClick={() => void primaryAction()}>{itemReasoned(current.item, reasonSelected) ? t('checks.capture.next') : quantityValue === 0 || current.item.quantity === 0 ? t('checks.capture.zeroNext') : current.item.ratings.every((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? t('checks.capture.next') : t(current.item.ratings.some((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? 'checks.capture.remainingNext' : 'checks.capture.allNext', { count: current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}</button>
@@ -688,8 +773,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
                <div className="check-capture__back">{previous && <button className="button button--secondary" type="button" onClick={() => void goTo(previous)}>{t('checks.capture.previous')}</button>}</div>
              </>}
         </div>
-      </>}
+       </>}
     </div>
+      <ReasonDialog open={reasonDialogOpen} unit={current?.unit.name ?? routeUnit} value={unitReasonText} error={dialogCompletedError ? t('checks.capture.completedDuringEntry') : unitReasonError} pending={unitReasonPending || unitReasonSubmitting}
+      fieldRef={unitReasonFieldRef} confirmRef={unitReasonConfirmRef} returnFocusRef={unitReasonTriggerRef}
+      text={(key, params) => String(t(key, params as never))} onChange={(value) => { setUnitReasonText(value); setUnitReasonError(''); }}
+      onCancel={closeUnitReasonDialog} onConfirm={() => void confirmUnitReason()} />
   </section>;
 }
 
@@ -717,6 +806,32 @@ function applyItemUpdate(structure: CheckStructure, unitName: string, updatedIte
   };
 }
 
+function applyUnitUpdate(structure: CheckStructure, updatedUnit: CheckStructureUnit): CheckStructure {
+  const units = structure.units.map((unit) => unit.name === updatedUnit.name ? { ...updatedUnit } : unit);
+  const items = units.flatMap((unit) => unit.items);
+  const ratings = items.flatMap((item) => item.ratings);
+  const excludedUnitNames = units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+  return { ...structure, units, summary: { ...structure.summary, total: ratings.length,
+    rated: ratings.filter((rating) => rating.state === 'RATED' || rating.state === 'REASONED' || rating.state === 'QUANTITY_ZERO').length,
+    recorded: ratings.filter((rating) => rating.value !== null).length,
+    missing: ratings.filter((rating) => rating.state === 'MISSING').length,
+    reasonedItems: items.filter((item) => item.reason !== null || item.ratings.some((rating) => rating.reasonLevel === 'ITEM')).length,
+    zeroQuantityItems: items.filter((item) => item.quantity === 0).length,
+    notRatedRatings: ratings.filter((rating) => rating.reasonLevel === 'RATING').length,
+    excludedUnits: excludedUnitNames.length, excludedUnitNames } };
+}
+
+function findNextUnitItem(structure: CheckStructure, unitName: string): { unit: CheckStructure['units'][number]; item: CheckStructureItem } | undefined {
+  const currentIndex = structure.units.findIndex((unit) => unit.name === unitName);
+  for (let offset = 1; offset <= structure.units.length; offset += 1) {
+    const unit = structure.units[(currentIndex + offset) % structure.units.length];
+    if (!unit || unit.reason) continue;
+    const item = unit.items[0];
+    if (item) return { unit, item };
+  }
+  return undefined;
+}
+
 function statusMessage({ t, completedConflict, count, autosaveStatus, pendingCount, canSendDrafts, sendPending, saveState, location, onSend }: {
   t: TFunction; completedConflict: boolean; count: number; autosaveStatus: string; pendingCount: number;
   canSendDrafts: boolean; sendPending: boolean; saveState: SaveState; location: string; onSend: () => void;
@@ -733,6 +848,7 @@ function statusMessage({ t, completedConflict, count, autosaveStatus, pendingCou
 
 async function sendDraft(deps: CheckCaptureDeps, client: string, check: string, draft: LocalDraft): Promise<unknown> {
   if (draft.kind === 'quantity') return (deps.saveQuantity ?? updateCheckQuantity)(client, check, draft.unit, draft.item, draft.value as number | null);
+  if (draft.kind === 'unitReason') return (deps.saveUnitReason ?? updateCheckUnitReason)(client, check, draft.unit, draft.value as string | null);
   if (draft.kind === 'reason') return (deps.saveReason ?? updateCheckReason)(client, check, draft.unit, draft.item, draft.value as string | null);
   if (draft.kind === 'ratingReason') return (deps.saveRatingReason ?? updateCheckRatingReason)(client, check, draft.unit, draft.item, draft.quality ?? '', draft.value as string | null);
   if (draft.kind === 'ratings') return (deps.saveRatings ?? updateCheckRatings)(client, check, draft.unit, draft.item, draft.value as Record<string, number>);
@@ -741,10 +857,17 @@ async function sendDraft(deps: CheckCaptureDeps, client: string, check: string, 
 
 function applyLocalDrafts(structure: CheckStructure, drafts: LocalDraft[]): CheckStructure {
   const orderedDrafts = [...drafts].sort((a, b) => draftOrder(a, b, drafts));
-  const units = structure.units.map((unit) => ({
-    ...unit,
-    items: unit.items.map((item) => {
+  const units = structure.units.map((unit) => {
+    const unitDraft = orderedDrafts.find((draft) => draft.unit === unit.name && draft.kind === 'unitReason');
+    const unitReason = unitDraft ? unitDraft.value as string | null : unit.reason;
+    return { ...unit, ...(unitReason ? { reason: unitReason } : {}), items: unit.items.map((item) => {
       const matching = orderedDrafts.filter((draft) => draft.unit === unit.name && draft.item === item.checkElementType);
+      if (unitDraft && !unitReason) return item;
+      if (unitReason) {
+        const reason = unitReason;
+        return { ...item, quantity: null, reason: null, ratings: item.ratings.map((rating) => ({ ...rating, value: null,
+          reason, reasonLevel: 'UNIT' as const, state: 'REASONED' })) };
+      }
       if (!matching.length) return item;
       const quantity = matching.find((draft) => draft.kind === 'quantity');
       const reason = matching.find((draft) => draft.kind === 'reason');
@@ -764,8 +887,8 @@ function applyLocalDrafts(structure: CheckStructure, drafts: LocalDraft[]): Chec
           reason: null, reasonLevel: null, state: latestDraft.value === null ? 'MISSING' : 'RATED' };
       });
       return { ...item, ...(quantity ? { quantity: quantity.value as number | null } : {}), ...(reason ? { reason: reason.value as string | null } : {}), ratings };
-    }),
-  }));
+    }) };
+  });
   return { ...structure, units };
 }
 

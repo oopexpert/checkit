@@ -8,6 +8,7 @@ import de.oopexpert.checkit.domain.Check;
 import de.oopexpert.checkit.domain.CheckCompletedException;
 import de.oopexpert.checkit.domain.CheckEntry;
 import de.oopexpert.checkit.domain.CheckEntryKey;
+import de.oopexpert.checkit.domain.CheckItemNotFoundException;
 import de.oopexpert.checkit.domain.CheckItemRules;
 import de.oopexpert.checkit.domain.CheckScope;
 import de.oopexpert.checkit.domain.CheckState;
@@ -20,6 +21,7 @@ import de.oopexpert.checkit.domain.FieldError;
 import de.oopexpert.checkit.domain.ValidationException;
 import de.oopexpert.checkit.domain.RequiredRatingSource;
 import de.oopexpert.checkit.domain.RequiredRatings;
+import de.oopexpert.checkit.domain.UnitExclusionRules;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -89,6 +91,16 @@ public class CheckEntryService {
         return item(access, unit, item);
     }
 
+    public UnitView setUnitReason(String clientName, String checkId, String unit, String reason) {
+        Access access = access(clientName, checkId, true);
+        String normalized = UnitExclusionRules.normalizeReason(reason);
+        RequiredRatings required = requiredRatings(access);
+        requireUnit(required, unit);
+        long unitId = entries.resolveUnit(access.scope(), access.id(), unit);
+        entries.putUnitReason(access.scope(), access.id(), unitId, normalized);
+        return unit(access, required, unit);
+    }
+
     public ItemView setRatings(String clientName, String checkId, String unit, String item, Map<String, Number> values) {
         Access access = access(clientName, checkId, true);
         RequiredRatings required = RequiredRatings.compute(source.load(access.client().id(), access.id(), access.scope().owner()));
@@ -114,7 +126,7 @@ public class CheckEntryService {
 
     public View get(String clientName, String checkId) {
         Access access = access(clientName, checkId, false);
-        RequiredRatings required = RequiredRatings.compute(source.load(access.client().id(), access.id(), access.scope().owner()));
+        RequiredRatings required = requiredRatings(access);
         List<UnitView> units = new ArrayList<>();
         int rated = 0;
         int recorded = 0;
@@ -123,16 +135,15 @@ public class CheckEntryService {
         int zeroQuantityItems = 0;
         int notRatedRatings = 0;
         List<MissingRating> missingRatings = new ArrayList<>();
+        List<String> excludedUnitNames = new ArrayList<>();
         List<String> unitNames = required.ratings().stream().map(RequiredRatings.RequiredRating::unitUnderTest).distinct()
                 .sorted(NaturalNameOrder.comparator()).toList();
         for (var unit : unitNames) {
-            Map<String, List<RequiredRatings.RequiredRating>> byItem = new LinkedHashMap<>();
-            required.ratings().stream().filter(rating -> rating.unitUnderTest().equals(unit))
-                    .forEach(rating -> byItem.computeIfAbsent(rating.checkElementType(), ignored -> new ArrayList<>()).add(rating));
-            List<ItemView> itemViews = new ArrayList<>();
-            for (var item : byItem.keySet().stream().sorted(NaturalNameOrder.comparator()).toList()) {
-                ItemView view = item(access, required, unit, item);
-                itemViews.add(view);
+            UnitView unitView = unit(access, required, unit);
+            units.add(unitView);
+            if (unitView.reason() != null) excludedUnitNames.add(unit);
+            for (var view : unitView.items()) {
+                String item = view.checkElementType();
                 if (view.reason() != null && view.ratings().stream().anyMatch(rating -> "ITEM".equals(rating.reasonLevel()))) {
                     reasonedItems++;
                 }
@@ -147,16 +158,30 @@ public class CheckEntryService {
                     }
                 }
             }
-            String category = required.ratings().stream().filter(rating -> rating.unitUnderTest().equals(unit)).findFirst().orElseThrow().category();
-            units.add(new UnitView(unit, category, itemViews));
         }
         return new View(access.check(), access.client().role(), units,
                 new Summary(required.ratings().size(), rated, recorded, missing, reasonedItems, zeroQuantityItems,
-                        notRatedRatings, missingRatings));
+                        notRatedRatings, excludedUnitNames.size(), excludedUnitNames, missingRatings));
+    }
+
+    private UnitView unit(Access access, RequiredRatings required, String unit) {
+        Map<String, List<RequiredRatings.RequiredRating>> byItem = new LinkedHashMap<>();
+        required.ratings().stream().filter(rating -> rating.unitUnderTest().equals(unit))
+                .forEach(rating -> byItem.computeIfAbsent(rating.checkElementType(), ignored -> new ArrayList<>()).add(rating));
+        List<ItemView> itemViews = byItem.keySet().stream().sorted(NaturalNameOrder.comparator())
+                .map(item -> item(access, required, unit, item)).toList();
+        return unit(access, required, unit, itemViews);
+    }
+
+    private UnitView unit(Access access, RequiredRatings required, String unit, List<ItemView> itemViews) {
+        var firstRating = required.ratings().stream().filter(rating -> rating.unitUnderTest().equals(unit)).findFirst().orElseThrow();
+        CheckEntryKey key = resolve(access, unit, firstRating.checkElementType(), firstRating.qualityElementType());
+        String reason = entries.find(access.scope(), access.id(), key.unitId(), key.assignmentId()).unitReason();
+        return new UnitView(unit, firstRating.category(), reason, itemViews);
     }
 
     private ItemView item(Access access, String unit, String item) {
-        RequiredRatings required = RequiredRatings.compute(source.load(access.client().id(), access.id(), access.scope().owner()));
+        RequiredRatings required = requiredRatings(access);
         return item(access, required, unit, item);
     }
 
@@ -164,7 +189,7 @@ public class CheckEntryService {
         List<RequiredRatings.RequiredRating> ratings = required.ratings().stream()
                 .filter(rating -> rating.unitUnderTest().equals(unit) && rating.checkElementType().equals(item))
                 .sorted((left, right) -> NaturalNameOrder.compare(left.qualityElementType(), right.qualityElementType())).toList();
-        if (ratings.isEmpty()) throw new de.oopexpert.checkit.domain.CheckItemNotFoundException();
+        if (ratings.isEmpty()) throw new CheckItemNotFoundException();
         CheckEntryKey itemKey = resolve(access, unit, item, ratings.getFirst().qualityElementType());
         CheckEntry itemEntry = entries.find(access.scope(), access.id(), itemKey.unitId(), itemKey.assignmentId());
         List<RatingView> ratingViews = new ArrayList<>();
@@ -172,7 +197,7 @@ public class CheckEntryService {
             CheckEntryKey key = resolve(access, unit, item, rating.qualityElementType());
             CheckEntry entry = entries.find(access.scope(), access.id(), key.unitId(), key.assignmentId());
             String state = RatingStates.state(entry, key.qualityId());
-            String reason = entry.notRated().get(key.qualityId());
+            String reason = RatingStates.reason(entry, key.qualityId());
             if (reason == null && state.equals("REASONED")) reason = itemEntry.reason();
             ratingViews.add(new RatingView(rating.qualityElementType(), entry.ratings().get(key.qualityId()), state,
                     reason, RatingStates.reasonLevel(entry, key.qualityId())));
@@ -196,6 +221,15 @@ public class CheckEntryService {
                 && rating.checkElementType().equals(item)
                 && (quality == null || rating.qualityElementType().equals(quality)));
         if (!found) throw new de.oopexpert.checkit.domain.CheckItemNotFoundException();
+    }
+
+    private RequiredRatings requiredRatings(Access access) {
+        return RequiredRatings.compute(source.load(access.client().id(), access.id(), access.scope().owner()));
+    }
+
+    private static void requireUnit(RequiredRatings required, String unit) {
+        boolean found = required.ratings().stream().anyMatch(rating -> rating.unitUnderTest().equals(unit));
+        if (!found) throw new CheckItemNotFoundException();
     }
 
     private Access access(String clientName, String rawCheckId, boolean writing) {
@@ -229,13 +263,13 @@ public class CheckEntryService {
 
     private record Access(ClientRef client, UUID id, CheckScope scope, Check check) { }
     public record View(Check check, ClientRole role, List<UnitView> units, Summary summary) { public View { units = List.copyOf(units); } }
-    public record UnitView(String name, String category, List<ItemView> items) { public UnitView { items = List.copyOf(items); } }
+    public record UnitView(String name, String category, String reason, List<ItemView> items) { public UnitView { items = List.copyOf(items); } }
     public record ItemView(String checkElementType, String unit, BigDecimal defaultQuantity, BigDecimal quantity,
             String reason, List<RatingView> ratings) { public ItemView { ratings = List.copyOf(ratings); } }
     public record RatingView(String qualityElementType, BigDecimal value, String state, String reason, String reasonLevel) { }
     public record MissingRating(String unit, String checkElementType, String qualityElementType) { }
     public record Summary(int total, int rated, int recorded, int missing, int reasonedItems, int zeroQuantityItems,
-            int notRatedRatings, List<MissingRating> missingRatings) {
-        public Summary { missingRatings = List.copyOf(missingRatings); }
+            int notRatedRatings, int excludedUnits, List<String> excludedUnitNames, List<MissingRating> missingRatings) {
+        public Summary { excludedUnitNames = List.copyOf(excludedUnitNames); missingRatings = List.copyOf(missingRatings); }
     }
 }

@@ -9,6 +9,7 @@ import de.oopexpert.checkit.domain.CheckItemRules;
 import de.oopexpert.checkit.domain.CheckEntryKey;
 import de.oopexpert.checkit.domain.CheckScope;
 import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.UnitExclusionRules;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -79,10 +80,13 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                 lockCheck(connection, scope, checkId);
                 long[] version = visibleCheck(connection, scope, checkId, false);
                 requireOpen(connection, scope, checkId);
+                for (var entry : values.entrySet()) {
+                    requireItem(connection, scope, checkId, version, unitId, assignmentId, entry.getKey());
+                }
+                requireUnitIncluded(connection, scope, checkId, unitId);
                 CheckEntry current = load(connection, scope, checkId, unitId, assignmentId);
                 CheckEntry changed = current;
                 for (var entry : values.entrySet()) {
-                    requireItem(connection, scope, checkId, version, unitId, assignmentId, entry.getKey());
                     changed = CheckItemRules.setRating(changed, entry.getKey(), entry.getValue());
                 }
                 if (!changed.isEmpty()
@@ -108,6 +112,46 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
     }
 
     @Override
+    public long resolveUnit(CheckScope scope, UUID checkId, String unit) {
+        String sql = "SELECT u.id FROM check_record cr JOIN release_unit_under_test u ON u.schema_release_id=cr.schema_release_id "
+                + "WHERE cr.client_id=? AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND u.name=?";
+        try (var connection = source.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId()); statement.setObject(2, checkId);
+            statement.setString(3, scope.owner()); statement.setString(4, scope.owner()); statement.setString(5, unit);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) throw new CheckItemNotFoundException();
+                return rows.getLong(1);
+            }
+        } catch (SQLException failure) { throw new IllegalStateException("Check unit lookup failed", failure); }
+    }
+
+    @Override
+    public CheckEntry putUnitReason(CheckScope scope, UUID checkId, long unitId, String reason) {
+        String normalized = UnitExclusionRules.normalizeReason(reason);
+        try {
+            return Transactions.run(source, connection -> {
+                lockCheck(connection, scope, checkId);
+                long[] version = visibleCheck(connection, scope, checkId, false);
+                requireOpen(connection, scope, checkId);
+                requireUnit(connection, scope, checkId, version, unitId);
+                CheckEntry current = loadUnit(connection, scope, checkId, unitId);
+                CheckEntry changed = UnitExclusionRules.setReason(current, normalized);
+                if (normalized != null) {
+                    deleteUnitRatings(connection, scope, checkId, unitId);
+                    deleteUnitItems(connection, scope, checkId, unitId);
+                    persistUnitReason(connection, scope, checkId, version, unitId, normalized);
+                } else {
+                    deleteUnitReason(connection, scope, checkId, unitId);
+                }
+                return changed;
+            });
+        } catch (SQLException failure) {
+            if ("23503".equals(failure.getSQLState())) throw new CheckItemNotFoundException();
+            throw new IllegalStateException("Check unit exclusion write failed", failure);
+        }
+    }
+
+    @Override
     public CheckEntry find(CheckScope scope, UUID checkId, long unitId, long assignmentId) {
         try {
             return Transactions.runReadOnly(source, connection -> {
@@ -126,6 +170,7 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                 long[] version = visibleCheck(connection, scope, checkId, false);
                 requireOpen(connection, scope, checkId);
                 requireItem(connection, scope, checkId, version, unitId, assignmentId, qualityId);
+                requireUnitIncluded(connection, scope, checkId, unitId);
                 CheckEntry current = load(connection, scope, checkId, unitId, assignmentId);
                 CheckEntry changed = mutation.apply(current);
                 if (!changed.isEmpty()
@@ -237,7 +282,90 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                 }
             }
         }
-        return new CheckEntry(quantity, reason, ratings, notRated);
+        return new CheckEntry(quantity, reason, ratings, notRated, loadUnitReason(connection, scope, checkId, unitId));
+    }
+
+    private static CheckEntry loadUnit(Connection connection, CheckScope scope, UUID checkId, long unitId) throws SQLException {
+        return new CheckEntry(null, null, Map.of(), Map.of(), loadUnitReason(connection, scope, checkId, unitId));
+    }
+
+    private static String loadUnitReason(Connection connection, CheckScope scope, UUID checkId, long unitId) throws SQLException {
+        String sql = "SELECT e.reason FROM check_unit_exclusion e JOIN check_record cr ON cr.id=e.check_id "
+                + "WHERE cr.client_id=? AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND e.unit_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId()); statement.setObject(2, checkId);
+            statement.setString(3, scope.owner()); statement.setString(4, scope.owner()); statement.setLong(5, unitId);
+            try (var rows = statement.executeQuery()) { return rows.next() ? rows.getString(1) : null; }
+        }
+    }
+
+    private static void requireUnit(Connection connection, CheckScope scope, UUID checkId, long[] version, long unitId)
+            throws SQLException {
+        String sql = "SELECT 1 FROM check_record cr JOIN release_unit_under_test u ON u.schema_release_id=cr.schema_release_id "
+                + "WHERE cr.id=? AND cr.client_id=? AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) "
+                + "AND u.id=? AND u.schema_release_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, version[0]); statement.setLong(2, scope.clientId()); statement.setObject(3, checkId);
+            statement.setString(4, scope.owner()); statement.setString(5, scope.owner()); statement.setLong(6, unitId);
+            statement.setLong(7, version[2]);
+            try (var rows = statement.executeQuery()) { if (!rows.next()) throw new CheckItemNotFoundException(); }
+        }
+    }
+
+    private static void requireUnitIncluded(Connection connection, CheckScope scope, UUID checkId, long unitId)
+            throws SQLException {
+        String sql = "SELECT 1 FROM check_unit_exclusion e JOIN check_record cr ON cr.id=e.check_id "
+                + "WHERE cr.client_id=? AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND e.unit_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId()); statement.setObject(2, checkId);
+            statement.setString(3, scope.owner()); statement.setString(4, scope.owner()); statement.setLong(5, unitId);
+            try (var rows = statement.executeQuery()) {
+                if (rows.next()) throw new de.oopexpert.checkit.domain.UnitExcludedException();
+            }
+        }
+    }
+
+    private static void persistUnitReason(Connection connection, CheckScope scope, UUID checkId, long[] version,
+            long unitId, String reason) throws SQLException {
+        String sql = "INSERT INTO check_unit_exclusion(check_id,profile_release_id,schema_release_id,unit_id,reason) "
+                + "SELECT cr.id,cr.profile_release_id,cr.schema_release_id,?,? FROM check_record cr WHERE cr.id=? AND cr.client_id=? "
+                + "AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) ON CONFLICT(check_id,unit_id) DO UPDATE SET reason=EXCLUDED.reason";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, unitId); statement.setString(2, reason); statement.setLong(3, version[0]);
+            statement.setLong(4, scope.clientId()); statement.setObject(5, checkId);
+            statement.setString(6, scope.owner()); statement.setString(7, scope.owner());
+            if (statement.executeUpdate() != 1) throw new CheckItemNotFoundException();
+        }
+    }
+
+    private static void deleteUnitReason(Connection connection, CheckScope scope, UUID checkId, long unitId) throws SQLException {
+        String sql = "DELETE FROM check_unit_exclusion e USING check_record cr WHERE e.check_id=cr.id AND cr.client_id=? "
+                + "AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND e.unit_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId()); statement.setObject(2, checkId);
+            statement.setString(3, scope.owner()); statement.setString(4, scope.owner()); statement.setLong(5, unitId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void deleteUnitRatings(Connection connection, CheckScope scope, UUID checkId, long unitId) throws SQLException {
+        String sql = "DELETE FROM check_rating r USING check_record cr WHERE r.check_id=cr.id AND cr.client_id=? "
+                + "AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND r.unit_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId()); statement.setObject(2, checkId);
+            statement.setString(3, scope.owner()); statement.setString(4, scope.owner()); statement.setLong(5, unitId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void deleteUnitItems(Connection connection, CheckScope scope, UUID checkId, long unitId) throws SQLException {
+        String sql = "DELETE FROM check_item i USING check_record cr WHERE i.check_id=cr.id AND cr.client_id=? "
+                + "AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND i.unit_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId()); statement.setObject(2, checkId);
+            statement.setString(3, scope.owner()); statement.setString(4, scope.owner()); statement.setLong(5, unitId);
+            statement.executeUpdate();
+        }
     }
 
     static int persistItem(Connection connection, CheckScope scope, UUID checkId, long unitId, long assignmentId,

@@ -34,7 +34,7 @@ describe('Sandbox registry', () => {
               : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
             : entry.id !== 'quality-element-type-rename' && scenario.id === 'forbidden'
           ? 'Keine Berechtigung'
-             : entry.id === 'check-capture' ? (['server-error', 'pending', 'direct-completed'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : scenario.id === 'completed' ? 'Standard – Version 3' : 'WC 2: Mülleimer')
+              : entry.id === 'check-capture' ? (['server-error', 'pending', 'direct-completed'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : scenario.id === 'completed' ? 'Standard – Version 3' : 'WC 2: Mülleimer')
                : entry.id === 'check-overview' && ['check-not-found', 'server-error', 'slow'].includes(scenario.id) ? 'Prüfung'
               : entry.id === 'check-overview' && scenario.id === 'client-not-found' ? 'Dieser Mandant existiert nicht mehr.'
                : entry.id === 'check-overview' && scenario.id === 'forbidden' ? 'Keine Berechtigung'
@@ -146,9 +146,24 @@ describe('Sandbox registry', () => {
     expect(checks!.scenarios.map(({ id }) => id)).toEqual(['member', 'multiple', 'manager', 'load-error', 'forbidden', 'not-found']);
   }, 20000);
 
+  it('covers excluded-unit summary scenario with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'check-summary')!;
+    const scenario = entry.scenarios.find(({ id }) => id === 'excluded-unit-summary')!;
+    const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
+    scenario.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+      clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
+    const control = { backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+      clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+    const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/summary'] });
+    const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+    await view.findByText('1 Prüfobjekt komplett nicht bewertet: WC 2');
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount(); router.dispose();
+  });
+
   it('covers capture screen states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-capture')!;
-    for (const id of ['empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'item-reason-set', 'item-reason-withdrawn', 'item-reason-discarded', 'rating-not-rated', 'rating-reason-required', 'rating-everything-ok', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
+    for (const id of ['unit-reason-dialog', 'unit-reason-required', 'unit-excluded-capture', 'unit-excluded-discarded', 'empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'item-reason-set', 'item-reason-withdrawn', 'item-reason-discarded', 'rating-not-rated', 'rating-reason-required', 'rating-everything-ok', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
       const current = entry.scenarios.find((scenario) => scenario.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       const draftStore = new MemoryDraftStore();
@@ -158,9 +173,16 @@ describe('Sandbox registry', () => {
         clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
        const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/units/WC%202/items/M%C3%BClleimer'] });
        const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
-       await view.findByRole('heading', { name: ['server-error', 'pending', 'direct-completed'].includes(id) ? 'Prüfmerkmal erfassen' : ['completed', 'direct-completed'].includes(id) ? 'Standard – Version 3' : 'WC 2: Mülleimer' });
+        await view.findByRole('heading', { name: ['server-error', 'pending', 'direct-completed'].includes(id) ? 'Prüfmerkmal erfassen' : ['completed', 'direct-completed'].includes(id) ? 'Standard – Version 3' : 'WC 2: Mülleimer' });
        if (['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/demo-check'));
-       if (id !== 'pending' && !['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
+        if (id !== 'pending' && !['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
+        if (id === 'unit-excluded-capture') {
+          expect(view.getByLabelText('Menge (Stück)')).toBeDisabled();
+          expect(view.getByRole('button', { name: 'Weiter' })).toBeEnabled();
+        }
+        if (id === 'unit-reason-dialog') expect(view.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' })).toBeInTheDocument();
+        if (id === 'unit-reason-required') expect(view.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' })).toBeInTheDocument();
+        if (id === 'unit-excluded-discarded') await view.findByText('WC 2 wurde inzwischen aus der Wertung genommen. 1 Eingabe wurde nicht übernommen.');
         if (id === 'completed-during-entry') {
          const quantity = view.getByRole('textbox', { name: 'Menge (Stück)' });
          await userEvent.clear(quantity); await userEvent.type(quantity, '4'); await userEvent.tab();
@@ -294,7 +316,7 @@ describe('Sandbox registry', () => {
 
   it('covers overview structure, empty, long names and failure states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-overview')!;
-    for (const id of ['structure', 'partial', 'done', 'many', 'manager', 'empty', 'long', 'check-not-found', 'server-error', 'slow']) {
+    for (const id of ['unit-excluded-action', 'unit-excluded-completed', 'structure', 'partial', 'done', 'many', 'manager', 'empty', 'long', 'check-not-found', 'server-error', 'slow']) {
       const current = entry.scenarios.find((item) => item.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
@@ -306,7 +328,14 @@ describe('Sandbox registry', () => {
       const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check'] });
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
       await view.findByRole('heading', { level: 1, name: id === 'check-not-found' || id === 'server-error' || id === 'slow' ? 'Prüfung' : 'Standard – Version 3' });
-      if (['structure', 'partial', 'done', 'many', 'manager'].includes(id)) await view.findByRole('heading', { level: 2, name: id === 'many' ? 'Prüfobjekt 1' : 'WC 2' });
+      if (['structure', 'partial', 'done', 'many', 'manager', 'unit-excluded-action', 'unit-excluded-completed'].includes(id)) await view.findByRole('heading', { level: 2, name: id === 'many' ? 'Prüfobjekt 1' : 'WC 2' });
+      if (id === 'unit-excluded-action') {
+        expect(await view.findByText('Nicht bewertet: Wiederverschmutzung')).toBeInTheDocument();
+        const action = view.getByRole('button', { name: 'Wieder in die Wertung nehmen' });
+        await userEvent.click(action);
+        await waitFor(() => expect(view.queryByRole('button', { name: 'Wieder in die Wertung nehmen' })).not.toBeInTheDocument());
+      }
+      if (id === 'unit-excluded-completed') expect(view.queryByRole('button', { name: 'Wieder in die Wertung nehmen' })).not.toBeInTheDocument();
       if (id === 'done') await view.findByText('Es fehlen keine Bewertungen.');
       if (id === 'long') await view.findByRole('heading', { level: 2, name: /Prüfobjekt/ });
       if (id === 'manager') expect(await view.findByText('anna')).toBeInTheDocument();

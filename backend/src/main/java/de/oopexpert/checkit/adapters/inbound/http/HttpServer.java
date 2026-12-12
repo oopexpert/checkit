@@ -293,6 +293,8 @@ public class HttpServer {
                 checkController::putRatings, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/reason",
                 checkController::putReason, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/reason",
+                checkController::putUnitReason, RouteRole.SESSION_REQUIRED);
     }
 
     private static boolean isClientDetailPath(String path) {

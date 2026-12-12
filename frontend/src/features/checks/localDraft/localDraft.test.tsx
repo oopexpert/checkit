@@ -257,6 +257,28 @@ describe('localDraft', () => {
     expect(result.current.fields['WC 1/Mülleimer/rating/sauber']).toBeUndefined();
   });
 
+  it('UNIT_EXCLUDED verwirft alle niedrigeren Entwürfe des Prüfobjekts und sendet andere weiter', async () => {
+    const store = new MemoryDraftStore();
+    const stale = [
+      makeDraft({ id: 'excluded-quantity', kind: 'quantity', value: 3 }),
+      makeDraft({ id: 'excluded-rating', kind: 'rating', value: 2 }),
+      makeDraft({ id: 'excluded-reason', kind: 'ratingReason', value: 'nicht zugänglich' }),
+      makeDraft({ id: 'excluded-item-reason', kind: 'reason', value: 'Baustelle' }),
+    ];
+    const unrelated = makeDraft({ id: 'other-unit', unit: 'WC 2' });
+    await Promise.all([...stale, unrelated].map((draft) => store.put(draft)));
+    const onUnitExcluded = vi.fn();
+    const send = vi.fn(async (draft: LocalDraft) => {
+      if (draft.unit === 'WC 1') throw new ApiError(409, 'UNIT_EXCLUDED');
+    });
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send, onUnitExcluded }));
+
+    await waitFor(() => expect(result.current.pendingCount).toBe(0));
+    expect(onUnitExcluded).toHaveBeenCalledWith(4);
+    expect(send.mock.calls.map(([draft]) => draft.unit)).toEqual(['WC 1', 'WC 2']);
+    expect(await store.listByCheck(context.client, context.check, context.username)).toEqual([]);
+  });
+
   it('CHECK_NOT_FOUND', async () => {
     const store = new MemoryDraftStore();
     const { result } = renderHook(() => useCheckAutosave({ ...context, store, send: vi.fn().mockRejectedValue(new ApiError(404, 'CHECK_NOT_FOUND')) }));

@@ -25,6 +25,8 @@ export interface CheckSummary {
   reasonedItems: number;
   zeroQuantityItems: number;
   notRatedRatings?: number;
+  excludedUnits?: number;
+  excludedUnitNames?: string[];
   missingRatings: MissingRating[];
 }
 
@@ -48,6 +50,7 @@ export interface CheckStructureItem {
 export interface CheckStructureUnit {
   name: string;
   category: string;
+  reason?: string | null;
   items: CheckStructureItem[];
 }
 
@@ -112,4 +115,10 @@ export function updateCheckRatings(client: string, check: string, unit: string, 
 
 export function updateCheckReason(client: string, check: string, unit: string, item: string, reason: string | null): Promise<{ item: CheckItemUpdate }> {
   return putJson(`${itemPath(client, check, unit, item)}/reason`, { reason });
+}
+
+export type CheckUnitUpdate = CheckStructureUnit;
+
+export function updateCheckUnitReason(client: string, check: string, unit: string, reason: string | null): Promise<{ unit: CheckUnitUpdate }> {
+  return putJson(`${clientPath(client, 'checks', check, 'units', unit, 'reason')}`, { reason });
 }

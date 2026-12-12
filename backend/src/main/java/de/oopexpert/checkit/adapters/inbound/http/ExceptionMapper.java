@@ -27,6 +27,7 @@ import de.oopexpert.checkit.domain.NoRequiredRatingsException;
 import de.oopexpert.checkit.domain.CheckCompletedException;
 import de.oopexpert.checkit.domain.CheckNotCompletedException;
 import de.oopexpert.checkit.domain.ItemNotRatedException;
+import de.oopexpert.checkit.domain.UnitExcludedException;
 
 import de.oopexpert.checkit.domain.DraftChangedException;
 import de.oopexpert.checkit.domain.ReleaseConflictException;
@@ -87,6 +88,7 @@ public class ExceptionMapper {
         if (cause instanceof CheckIdInUseException) { respond(ctx, 409, "CHECK_ID_IN_USE"); return; }
         if (cause instanceof CheckCompletedException) { respond(ctx, 409, "CHECK_COMPLETED"); return; }
         if (cause instanceof ItemNotRatedException) { respond(ctx, 409, "ITEM_NOT_RATED"); return; }
+        if (cause instanceof UnitExcludedException) { respond(ctx, 409, "UNIT_EXCLUDED"); return; }
         if (cause instanceof CheckNotCompletedException) { respond(ctx, 409, "CHECK_NOT_COMPLETED"); return; }
         if (cause instanceof ProfileNotReleasedException) { respond(ctx, 409, "PROFILE_NOT_RELEASED"); return; }
         if (cause instanceof NoRequiredRatingsException) { respond(ctx, 422, "NO_REQUIRED_RATINGS"); return; }

@@ -106,6 +106,30 @@ describe('CheckOverview', () => {
     expect(await runAxe(failed.container)).toEqual([]);
   });
 
+  it('zeigt Ausschlussgrund und aktiviert ein Prüfobjekt ohne Rückfrage wieder mit leerem Zustand', async () => {
+    const excluded: CheckStructure = { ...structure, summary: { ...structure.summary, rated: 2, missing: 1,
+      excludedUnits: 1, excludedUnitNames: ['WC 2'], missingRatings: structure.summary.missingRatings.slice(2) }, units: [
+      { ...structure.units[0], reason: 'Wiederverschmutzung', items: [{ ...structure.units[0].items[0], quantity: null, ratings: structure.units[0].items[0].ratings.map((rating) => ({
+        ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT' as const, state: 'REASONED',
+      })) }] }, structure.units[1],
+    ] };
+    const active: CheckStructure = { ...excluded, summary: { ...excluded.summary, rated: 0, missing: 3, excludedUnits: 0, excludedUnitNames: [], missingRatings: structure.summary.missingRatings },
+      units: [{ ...structure.units[0], reason: null, items: [{ ...structure.units[0].items[0], quantity: null, ratings: structure.units[0].items[0].ratings.map((rating) => ({ ...rating, value: null, reason: null, reasonLevel: null, state: 'MISSING' })) }] }, structure.units[1]] };
+    const setUnitReason = vi.fn(async (_client: string, _check: string, _unit: string, _reason: string | null) => ({ unit: active.units[0] }));
+    const view = renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member',
+      load: async () => excluded, setUnitReason }} /></MemoryRouter>);
+    const action = await screen.findByRole('button', { name: 'Wieder in die Wertung nehmen' });
+    expect(screen.getByText('Nicht bewertet: Wiederverschmutzung')).toBeInTheDocument();
+    await userEvent.click(action);
+    expect(setUnitReason).toHaveBeenCalledOnce();
+    expect(setUnitReason).toHaveBeenCalledWith('Acme', 'private-id', 'WC 2', null);
+    const heading = screen.getByRole('heading', { level: 2, name: 'WC 2' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Wieder in die Wertung nehmen' })).not.toBeInTheDocument();
+    expect(screen.getByText('0 von 3 bewertet')).toBeInTheDocument();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
   it('behält lange Namen vollständig und zeigt den strukturellen Leerzustand', async () => {
     const longName = 'Prüfobjekt '.repeat(10);
     const long = renderOverview(async () => ({ ...structure, units: [{ name: longName, category: 'Sanitär', items: [] }] }));

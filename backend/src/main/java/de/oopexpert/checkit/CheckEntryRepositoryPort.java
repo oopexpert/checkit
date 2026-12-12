@@ -33,6 +33,14 @@ public class CheckEntryRepositoryPort {
         throw new UnsupportedOperationException();
     }
 
+    public CheckEntry putUnitReason(CheckScope scope, UUID checkId, long unitId, String reason) {
+        throw new UnsupportedOperationException();
+    }
+
+    public long resolveUnit(CheckScope scope, UUID checkId, String unit) {
+        throw new UnsupportedOperationException();
+    }
+
     public CheckEntryKey resolve(CheckScope scope, UUID checkId, String unit, String item, String quality) {
         throw new UnsupportedOperationException();
     }

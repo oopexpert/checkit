@@ -13,6 +13,7 @@ public final class CheckItemRules {
 
     public static CheckEntry setQuantity(CheckEntry current, Number raw) {
         BigDecimal quantity = decimal(raw, "quantity");
+        requireUnitIncluded(current);
         requireItemRated(current);
         if (quantity != null && quantity.compareTo(MAX) > 0) invalid("quantity", "QUANTITY_TOO_LARGE");
         BigDecimal highest = current.ratings().values().stream().max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
@@ -21,16 +22,17 @@ public final class CheckItemRules {
         }
         Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
         if (quantity != null && quantity.signum() == 0) ratings.values().removeIf(value -> value.signum() == 0);
-        return new CheckEntry(quantity, current.reason(), ratings, current.notRated());
+        return new CheckEntry(quantity, current.reason(), ratings, current.notRated(), current.unitReason());
     }
 
     public static CheckEntry setRating(CheckEntry current, long qualityId, Number raw) {
         BigDecimal value = decimal(raw, "value");
+        requireUnitIncluded(current);
         requireItemRated(current);
         if (value == null) {
             Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
             ratings.remove(qualityId);
-            return new CheckEntry(current.quantity(), current.reason(), ratings, current.notRated());
+            return new CheckEntry(current.quantity(), current.reason(), ratings, current.notRated(), current.unitReason());
         }
         if (current.quantity() == null) invalid("quantity", "QUANTITY_REQUIRED");
         if (value.compareTo(current.quantity()) > 0) invalid("value", "VALUE_ABOVE_QUANTITY");
@@ -42,17 +44,19 @@ public final class CheckItemRules {
         } else {
             ratings.remove(qualityId);
         }
-        return new CheckEntry(current.quantity(), current.reason(), ratings, notRated);
+        return new CheckEntry(current.quantity(), current.reason(), ratings, notRated, current.unitReason());
     }
 
     public static CheckEntry setReason(CheckEntry current, String reason) {
+        requireUnitIncluded(current);
         String normalized = normalizeReason(reason);
-        if (normalized == null) return new CheckEntry(current.quantity(), null, current.ratings(), current.notRated());
-        return new CheckEntry(null, normalized, Map.of(), Map.of());
+        if (normalized == null) return new CheckEntry(current.quantity(), null, current.ratings(), current.notRated(), current.unitReason());
+        return new CheckEntry(null, normalized, Map.of(), Map.of(), current.unitReason());
     }
 
     public static CheckEntry setRatingReason(CheckEntry current, long qualityId, String reason) {
         String normalized = normalizeRatingReason(reason);
+        requireUnitIncluded(current);
         requireItemRated(current);
         Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
         Map<Long, String> notRated = new HashMap<>(current.notRated());
@@ -62,7 +66,7 @@ public final class CheckItemRules {
             ratings.remove(qualityId);
             notRated.put(qualityId, normalized);
         }
-        return new CheckEntry(current.quantity(), current.reason(), ratings, notRated);
+        return new CheckEntry(current.quantity(), current.reason(), ratings, notRated, current.unitReason());
     }
 
     public static String normalizeReason(String reason) {
@@ -75,6 +79,10 @@ public final class CheckItemRules {
 
     private static void requireItemRated(CheckEntry current) {
         if (current.reason() != null) throw new ItemNotRatedException();
+    }
+
+    private static void requireUnitIncluded(CheckEntry current) {
+        if (current.unitReason() != null) throw new UnitExcludedException();
     }
 
     public static String normalizeRatingReason(String reason) {

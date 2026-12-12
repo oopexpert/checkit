@@ -46,7 +46,7 @@ class CheckEntryHttpSliceTest {
         app.checkRepository().reset(); app.checkEntryRepository().reset(); app.releaseRequiredRatingSource().reset();
         app.checkProfileRepository().reset(); app.profileReleaseRepository().reset(); app.fakeClientAccess().reset();
         app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
-        app.clientAssignment().setUsernames(List.of("anna", "security_admin"));
+        app.clientAssignment().setUsernames(List.of("anna", "ben", "security_admin"));
         app.clientAssignment().setAdministrators(Set.of("security_admin"));
         app.checkProfileRepository().create(1, "Profil", "manager");
         app.profileReleaseRepository().setCurrent(1, 1, new ProfileRelease(1, Instant.EPOCH, "manager"));
@@ -226,6 +226,100 @@ class CheckEntryHttpSliceTest {
                 "abgeschlossene Prüfung darf keinen weiteren Repository-Schreibaufruf erhalten");
     }
 
+    @Test
+    void unitReasonIsIdempotentAndIncludedInReadModelAndSummary() throws Exception {
+        SliceHttpClient anonymous = new SliceHttpClient(app.httpPort());
+        anonymous.session();
+        assertEquals(401, anonymous.put(unitReasonPath(), "{\"reason\":\"Grund\"}").statusCode());
+        SliceHttpClient client = login();
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
+
+        var excluded = client.put(unitReasonPath(), "{\"reason\":\"  komplett nicht bewertet  \"}");
+        assertEquals(200, excluded.statusCode(), excluded.body());
+        JsonNode unit = json(excluded.body()).path("unit");
+        assertEquals(UNIT, unit.path("name").asText());
+        assertEquals("Sanitär", unit.path("category").asText());
+        assertEquals("komplett nicht bewertet", unit.path("reason").asText());
+        JsonNode item = unit.path("items").get(0);
+        assertTrue(item.path("quantity").isNull());
+        JsonNode rating = item.path("ratings").get(0);
+        assertTrue(rating.path("value").isNull());
+        assertEquals("REASONED", rating.path("state").asText());
+        assertEquals("komplett nicht bewertet", rating.path("reason").asText());
+        assertEquals("UNIT", rating.path("reasonLevel").asText());
+
+        var repeated = client.put(unitReasonPath(), "{\"reason\":\"komplett nicht bewertet\"}");
+        assertEquals(200, repeated.statusCode(), repeated.body());
+        assertEquals(unit, json(repeated.body()).path("unit"));
+        var blockedWrite = client.put(quantityPath(), "{\"quantity\":2}");
+        assertConflict(blockedWrite, "UNIT_EXCLUDED");
+        assertConflict(client.put(ratingPath(), "{\"value\":1}"), "UNIT_EXCLUDED");
+
+        JsonNode structure = json(client.get(BASE + "/" + check).body());
+        JsonNode storedUnit = structure.path("units").get(0);
+        assertEquals("komplett nicht bewertet", storedUnit.path("reason").asText());
+        assertTrue(structure.path("units").get(0).path("items").get(0).path("ratings").get(0)
+                .path("reasonLevel").asText().equals("UNIT"));
+        JsonNode summary = structure.path("summary");
+        assertEquals(1, summary.path("total").asInt());
+        assertEquals(1, summary.path("rated").asInt());
+        assertEquals(0, summary.path("recorded").asInt());
+        assertEquals(0, summary.path("missing").asInt());
+        assertEquals(0, summary.path("missingRatings").size());
+        assertEquals(1, summary.path("excludedUnits").asInt());
+        assertEquals(List.of("WC 1"), JSON.convertValue(summary.path("excludedUnitNames"),
+                JSON.getTypeFactory().constructCollectionType(List.class, String.class)));
+
+        var restored = client.put(unitReasonPath(), "{\"reason\":null}");
+        assertEquals(200, restored.statusCode(), restored.body());
+        assertTrue(json(restored.body()).path("unit").path("reason").isNull());
+        JsonNode restoredItem = json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0);
+        assertTrue(restoredItem.path("quantity").isNull());
+        JsonNode restoredRating = restoredItem.path("ratings").get(0);
+        assertTrue(restoredRating.path("value").isNull());
+        assertEquals("MISSING", restoredRating.path("state").asText());
+        JsonNode restoredSummary = json(client.get(BASE + "/" + check).body()).path("summary");
+        assertEquals(0, restoredSummary.path("excludedUnits").asInt());
+        assertEquals(1, restoredSummary.path("total").asInt());
+        assertEquals(0, restoredSummary.path("rated").asInt());
+        assertEquals(1, restoredSummary.path("missing").asInt());
+        assertEquals(1, restoredSummary.path("missingRatings").size());
+
+        var blank = client.put(unitReasonPath(), "{\"reason\":\"   \"}");
+        assertEquals(422, blank.statusCode(), blank.body());
+        assertEquals("VALIDATION_FAILED", json(blank.body()).path("code").asText());
+        assertEquals("REASON_REQUIRED", json(blank.body()).path("fieldErrors").get(0).path("code").asText());
+        var tooLong = client.put(unitReasonPath(), "{\"reason\":\"" + "x".repeat(501) + "\"}");
+        assertEquals(422, tooLong.statusCode(), tooLong.body());
+        assertEquals("REASON_TOO_LONG", json(tooLong.body()).path("fieldErrors").get(0).path("code").asText());
+        var missingUnit = client.put(BASE + "/" + check + "/units/unknown/reason", "{\"reason\":\"Grund\"}");
+        assertEquals(404, missingUnit.statusCode(), missingUnit.body());
+        assertEquals("CHECK_ITEM_NOT_FOUND", json(missingUnit.body()).path("code").asText());
+        var missingCheck = client.put(BASE + "/" + UUID.randomUUID() + "/units/" + encode(UNIT) + "/reason",
+                "{\"reason\":\"Grund\"}");
+        assertEquals(404, missingCheck.statusCode(), missingCheck.body());
+        assertEquals("CHECK_NOT_FOUND", json(missingCheck.body()).path("code").asText());
+        assertEquals(403, loginAs("security_admin").put(unitReasonPath(), "{\"reason\":\"Grund\"}").statusCode());
+        SliceHttpClient foreignInspector = loginAs("ben");
+        assertEquals(201, foreignInspector.put(BASE + "/" + UUID.randomUUID(), "{\"profile\":\"Profil\"}").statusCode());
+        var foreignOwner = foreignInspector.put(unitReasonPath(), "{\"reason\":\"Grund\"}");
+        assertEquals(404, foreignOwner.statusCode(), foreignOwner.body());
+
+        long writesBeforeCompletion = app.checkEntryRepository().calls().stream()
+                .filter(call -> call.startsWith("putUnitReason:")).count();
+        app.checkRepository().complete(new CheckScope(1, "anna"), check);
+        app.checkRepository().reportOpenForNextFind();
+        SliceHttpClient completedOwner = new SliceHttpClient(app.httpPort());
+        assertEquals(200, completedOwner.login("anna").statusCode());
+        var completed = completedOwner.put(unitReasonPath(), "{\"reason\":\"Grund\"}");
+        assertConflict(completed, "CHECK_COMPLETED");
+        long writesAfterCompletion = app.checkEntryRepository().calls().stream()
+                .filter(call -> call.startsWith("putUnitReason:")).count();
+        assertEquals(writesBeforeCompletion, writesAfterCompletion,
+                "abgeschlossene Prüfung darf keinen Repository-Schreibaufruf erhalten");
+    }
+
     private static void assertItemNotRated(java.net.http.HttpResponse<String> response) throws Exception {
         assertConflict(response, "ITEM_NOT_RATED");
     }
@@ -329,6 +423,7 @@ class CheckEntryHttpSliceTest {
     private String quantityPath() { return path() + "/quantity"; }
     private String ratingPath() { return path() + "/ratings/" + encode(QUALITY); }
     private String ratingReasonPath() { return ratingPath() + "/reason"; }
+    private String unitReasonPath() { return BASE + "/" + check + "/units/" + encode(UNIT) + "/reason"; }
     private String path() { return BASE + "/" + check + "/units/" + encode(UNIT) + "/items/" + encode(ITEM); }
     private static String encode(String segment) {
         return java.net.URLEncoder.encode(segment, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");

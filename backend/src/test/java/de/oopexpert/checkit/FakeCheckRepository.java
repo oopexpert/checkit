@@ -26,6 +26,7 @@ public class FakeCheckRepository extends CheckRepositoryPort {
     private final List<String> recordedCalls = new ArrayList<>();
     private final CheckProfileRepositoryPort profiles;
     private final ProfileReleaseRepositoryPort releases;
+    private boolean reportOpenForNextFind;
 
     public FakeCheckRepository(CheckProfileRepositoryPort profiles, ProfileReleaseRepositoryPort releases,
             FakeClientRepository clients) {
@@ -47,7 +48,10 @@ public class FakeCheckRepository extends CheckRepositoryPort {
     public void reset() {
         checks.clear();
         recordedCalls.clear();
+        reportOpenForNextFind = false;
     }
+
+    public void reportOpenForNextFind() { reportOpenForNextFind = true; }
 
     @Override
     public CheckPutResult putWithStatus(CheckScope scope, UUID checkId, long profileId, String createdBy) {
@@ -84,7 +88,12 @@ public class FakeCheckRepository extends CheckRepositoryPort {
     @Override
     public Optional<Check> find(CheckScope scope, UUID checkId) {
         recordedCalls.add("find:" + scope.clientId() + ":" + checkId);
-        return visible(scope, checkId).map(Entry::check);
+        Optional<Check> found = visible(scope, checkId).map(Entry::check);
+        if (!reportOpenForNextFind || found.isEmpty()) return found;
+        reportOpenForNextFind = false;
+        Check check = found.orElseThrow();
+        return Optional.of(new Check(check.id(), check.profile(), check.releaseNumber(), check.createdAt(),
+                check.createdBy(), CheckState.OPEN));
     }
 
     @Override

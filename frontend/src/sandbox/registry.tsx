@@ -109,7 +109,7 @@ export const checksScenarios = [
 ];
 const overviewBase = {
   check: 'demo-check', profile: 'Standard', releaseNumber: 3, createdAt: releasedAt, state: 'OPEN' as const,
-  summary: { total: 3, rated: 0, recorded: 12, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, notRatedRatings: 0, missingRatings: [
+  summary: { total: 3, rated: 0, recorded: 12, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, notRatedRatings: 0, excludedUnits: 0, excludedUnitNames: [], missingRatings: [
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' },
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'geleert' },
     { unit: 'Flur EG', checkElementType: 'Boden', qualityElementType: 'sichtbar sauber' },
@@ -123,6 +123,14 @@ const overviewBase = {
   ],
 };
 export const checkOverviewScenarios = [
+  scenario('unit-excluded-action', 'Prüfobjekt nicht bewertet, Aktion', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
+    ...overviewBase, summary: { ...overviewBase.summary, rated: 2, missing: 1, excludedUnits: 1, excludedUnitNames: ['WC 2'], missingRatings: overviewBase.summary.missingRatings.slice(2) },
+    units: [{ ...overviewBase.units[0], reason: 'Wiederverschmutzung', items: [{ ...overviewBase.units[0].items[0], quantity: null, ratings: overviewBase.units[0].items[0].ratings.map((rating) => ({ ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED' })) }] }, overviewBase.units[1]],
+  })),
+  scenario('unit-excluded-completed', 'Abgeschlossenes Prüfobjekt nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
+    ...overviewBase, state: 'COMPLETED', summary: { ...overviewBase.summary, rated: 3, missing: 0, excludedUnits: 1, excludedUnitNames: ['WC 2'], missingRatings: [] },
+    units: [{ ...overviewBase.units[0], reason: 'Wiederverschmutzung', items: [{ ...overviewBase.units[0].items[0], quantity: null, ratings: overviewBase.units[0].items[0].ratings.map((rating) => ({ ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED' })) }] }, overviewBase.units[1]],
+  })),
   scenario('structure', 'Mehrere Prüfobjekte', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
   scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { ...overviewBase.summary, rated: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: overviewBase.summary.missingRatings.slice(1) }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], ratings: [{ qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }, overviewBase.units[1]] })),
   scenario('done', 'Abgeschlossen bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt, summary: { ...overviewBase.summary, total: 3, rated: 3, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, units: overviewBase.units.map((unit) => ({ ...unit, items: unit.items.map((item) => ({ ...item, quantity: 2, ratings: item.ratings.map((rating) => ({ ...rating, value: 2, state: 'RATED' })) })) })) })),
@@ -147,6 +155,12 @@ export const checkOverviewScenarios = [
   scenario('delete-503', 'Löschen: Serverfehler', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failDeleteWith(503, 'SERVICE_UNAVAILABLE'); }),
 ];
 export const checkCaptureScenarios = [
+  scenario('unit-reason-dialog', 'Dialog Prüfobjekt nicht bewerten', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); }),
+  scenario('unit-reason-required', 'Dialogfehler: Begründung fehlt', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failUnitReasonWith(422, 'REASON_REQUIRED'); }),
+  scenario('unit-excluded-capture', 'Prüfobjekt ausgeschlossen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
+    ...overviewBase, summary: { ...overviewBase.summary, rated: 2, missing: 1, excludedUnits: 1, excludedUnitNames: ['WC 2'], missingRatings: overviewBase.summary.missingRatings.slice(2) },
+    units: [{ ...overviewBase.units[0], reason: 'Wiederverschmutzung', items: [{ ...overviewBase.units[0].items[0], quantity: null, ratings: overviewBase.units[0].items[0].ratings.map((rating) => ({ ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED' })) }] }, overviewBase.units[1]],
+  })),
   scenario('empty', 'Leer', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], defaultQuantity: null }] }] })),
   scenario('standard', 'Standardmenge', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
   scenario('row-error', 'Fehler direkt an der Zeile', ({ checkBackend }) => {
@@ -175,6 +189,12 @@ export const checkCaptureScenarios = [
     void draftStore?.put({ id: 'item-not-rated-draft', client: 'Demo', check: 'demo-check', username: 'sandbox', unit: 'WC 2', item: 'Mülleimer',
       kind: 'quantity', value: 2, enteredAt: 1 });
     checkBackend?.failEntryWith(409, 'ITEM_NOT_RATED');
+  }),
+  scenario('unit-excluded-discarded', 'Entwurf für ausgeschlossenes Prüfobjekt verworfen', ({ checkBackend, draftStore }) => {
+    checkBackend?.replaceStructure('demo-check', overviewBase);
+    void draftStore?.put({ id: 'unit-excluded-draft', client: 'Demo', check: 'demo-check', username: 'sandbox', unit: 'WC 2', item: 'Mülleimer',
+      kind: 'quantity', value: 2, enteredAt: 1 });
+    checkBackend?.failEntryWith(409, 'UNIT_EXCLUDED');
   }),
   scenario('rating-not-rated', 'Zeile begründet nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
     ...overviewBase, summary: { ...overviewBase.summary, rated: 1, missing: 2, notRatedRatings: 1 },
@@ -214,6 +234,10 @@ function seedLocalDrafts(store: LocalDraftStore | undefined, count: number): voi
   }
 }
 export const checkSummaryScenarios = [
+  scenario('excluded-unit-summary', 'Prüfobjekt vollständig nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
+    ...overviewBase, summary: { ...overviewBase.summary, rated: 2, missing: 1, excludedUnits: 1, excludedUnitNames: ['WC 2'], missingRatings: overviewBase.summary.missingRatings.slice(2) },
+    units: [{ ...overviewBase.units[0], reason: 'Wiederverschmutzung', items: [{ ...overviewBase.units[0].items[0], quantity: null, ratings: overviewBase.units[0].items[0].ratings.map((rating) => ({ ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED' })) }] }, overviewBase.units[1]],
+  })),
   scenario('no-missing', 'Ohne Lücken', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
      ...overviewBase, summary: { ...overviewBase.summary, rated: 3, recorded: 3, missing: 0, missingRatings: [] },
   })),
@@ -706,7 +730,8 @@ export const registry: SandboxEntry[] = [
     const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'client-not-found' ? 'not-found' : 'member';
     const deps: CheckOverviewDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', membership,
       role: ['manager', 'completed-manager', 'delete-dialog-manager', 'delete-completed-manager'].includes(s.id) ? 'MANAGER' : 'INSPECTOR', load: (client, check) => backend.getStructure(client, check),
-      reopen: (client, check) => backend.reopen(client, check), remove: (client, check) => backend.delete(client, check) };
+      reopen: (client, check) => backend.reopen(client, check), setUnitReason: (client, check, unit, reason) => backend.saveUnitReason(client, check, unit, reason),
+      remove: (client, check) => backend.delete(client, check) };
     return <CheckOverview deps={deps} />;
   } },
   { id: 'check-summary', title: 'Prüfung abschließen', scenarios: checkSummaryScenarios, render: (s, control) => {
@@ -723,10 +748,12 @@ export const registry: SandboxEntry[] = [
     if (s.id === 'completed-during-entry') backend.completeBeforeNextEntryWrite();
     const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'client-not-found' ? 'not-found' : 'member';
       const deps: CheckCaptureDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', unit: 'WC 2', item: 'Mülleimer', membership,
-       username: s.id === 'no-local-storage' ? undefined : 'sandbox', draftStore, persistentDrafts: s.id !== 'no-local-storage',
+        initialUnitReasonDialog: s.id === 'unit-reason-dialog' || s.id === 'unit-reason-required',
+        username: s.id === 'no-local-storage' ? undefined : 'sandbox', draftStore, persistentDrafts: s.id !== 'no-local-storage',
       load: (client, check) => backend.getStructure(client, check), saveQuantity: (client, check, unit, item, quantity) => backend.saveQuantity(client, check, unit, item, quantity),
         saveRating: (client, check, unit, item, quality, value) => backend.saveRating(client, check, unit, item, quality, value),
-        saveRatingReason: (client, check, unit, item, quality, reason) => backend.saveRatingReason(client, check, unit, item, quality, reason),
+      saveRatingReason: (client, check, unit, item, quality, reason) => backend.saveRatingReason(client, check, unit, item, quality, reason),
+        saveUnitReason: (client, check, unit, reason) => backend.saveUnitReason(client, check, unit, reason),
        saveRatings: (client, check, unit, item, values) => backend.saveRatings(client, check, unit, item, values),
        saveReason: (client, check, unit, item, reason) => backend.saveReason(client, check, unit, item, reason) };
      return <CheckCaptureScenarioView deps={deps} directCompleted={s.id === 'direct-completed' || s.id === 'completed'} />;

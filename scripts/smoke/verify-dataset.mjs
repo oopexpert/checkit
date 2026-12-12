@@ -67,6 +67,12 @@ for (const dataClient of clients) {
       const recordedMatches = entry.expect.recorded === undefined || view.summary.recorded === entry.expect.recorded
       check(view.state === entry.expect.state && view.summary.missing === entry.expect.missing && recordedMatches,
         `${dataClient.name}/${entry.key}: state ${view.state} (erwartet ${entry.expect.state}), missing ${view.summary.missing} (erwartet ${entry.expect.missing}), recorded ${view.summary.recorded}${entry.expect.recorded === undefined ? '' : ` (erwartet ${entry.expect.recorded})`}`)
+      for (const [unitName, reason] of Object.entries(entry.unitReasons ?? {})) {
+        const unit = view.units.find((candidate) => candidate.name === unitName)
+        const excludedNames = view.summary.excludedUnitNames ?? []
+        check(unit?.reason === reason && excludedNames.includes(unitName),
+          `${dataClient.name}/${entry.key}: ${unitName}.reason ${unit?.reason ?? 'null'} (erwartet ${reason}), excludedUnitNames ${excludedNames.join(', ')}`)
+      }
     }
   }
   for (const [key, expected] of Object.entries(dataClient.expectedChecks ?? {})) {
