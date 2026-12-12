@@ -146,8 +146,10 @@ async function seedChecks(client, inspector, api) {
     await inspector.put(path, { profile: check.profile ?? client.structure.profile }, [201])
     for (const entry of check.entries) {
       const item = `${path}/units/${enc(entry.unit)}/items/${enc(entry.item)}`
-      await inspector.put(`${item}/quantity`, { quantity: entry.quantity }, [200])
+      if (entry.quantity !== undefined) await inspector.put(`${item}/quantity`, { quantity: entry.quantity }, [200])
       if (entry.ratings) await inspector.put(`${item}/ratings`, { values: entry.ratings }, [200])
+      // Auf Pruefmerkmal-Ebene verdraengt die Begruendung Menge, Werte und Zeilenbegruendungen.
+      // Sie wird deshalb nach allen optionalen Mengen-/Werteingaben gesendet.
       if (entry.reason) await inspector.put(`${item}/reason`, { reason: entry.reason }, [200])
     }
     if (check.complete) {

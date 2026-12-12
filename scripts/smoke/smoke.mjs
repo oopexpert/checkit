@@ -26,6 +26,7 @@ import { run as runK } from './sections/aufraeumen-datenbasis.mjs'
 import { run as runL } from './sections/e4-erfassung-layout.mjs'
 import { run as runM } from './sections/e4-auto-senden.mjs'
 import { run as runN } from './sections/e4-zeilenbewertung.mjs'
+import { run as runO } from './sections/e4-pruefmerkmal-nicht-bewertet.mjs'
 import { S } from './lib/state.mjs'
 import { SMOKE_DIR } from './lib/config.mjs'
 import { navigateDirect, leaveUnsavedCreateForm, targetRect, click, hover, clickFirstLine, doubleClick, clickText, fill, focusDescription, pageState, failureDiagnostic, pressEscape, pressEnter, pressKey } from './lib/ui.mjs'
@@ -57,6 +58,7 @@ try {
   await runL(ctx)
   await runM(ctx)
   await runN(ctx)
+  await runO(ctx)
   await runK(ctx)
 }  catch (error) {
   if (error instanceof BrowserDeadError) {

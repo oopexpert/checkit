@@ -17,6 +17,7 @@ export interface AutosaveDependencies {
   persist?: boolean;
   persistentAvailable?: boolean;
   onConfirmed?: (draft: LocalDraft, response: unknown) => void;
+  onItemNotRated?: (count: number) => void;
 }
 
 export interface CheckAutosaveState {
@@ -117,6 +118,21 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
           setLocalDrafts([]); setStatus('completed');
           setUnacceptedCount(count);
           throw error;
+        }
+        if (error instanceof ApiError && error.status === 409 && error.code === 'ITEM_NOT_RATED') {
+          const discarded = drafts.filter((entry) => entry.unit === draft.unit && entry.item === draft.item
+            && (entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratingReason'));
+          const removed: LocalDraft[] = [];
+          for (const entry of discarded) if (await store.removeIfUnchanged(entry)) removed.push(entry);
+          removed.forEach((entry) => { processed.add(entry.id); rejected.current.delete(entry.id); groupedRatings.current.delete(entry.id); });
+          current.current.onItemNotRated?.(removed.length);
+          setFields((previous) => {
+            const next = { ...previous };
+            removed.forEach((entry) => { delete next[keyOf(entry)]; });
+            return next;
+          });
+          madeProgress = true;
+          continue;
         }
         if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') {
           await store.clearByCheck(client, check, username);
@@ -222,6 +238,11 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
       for (const draft of drafts) current.current.onConfirmed?.(draft, response);
       return response;
     } catch (error) {
+      if (error instanceof ApiError && error.status === 409 && error.code === 'ITEM_NOT_RATED') {
+        const discarded = drafts.filter((entry) => entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratingReason');
+        current.current.onItemNotRated?.(discarded.length);
+        return undefined;
+      }
       throw markPersisted(error, false);
     }
   };

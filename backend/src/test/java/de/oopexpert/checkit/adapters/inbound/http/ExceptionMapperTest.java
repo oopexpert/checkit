@@ -201,6 +201,11 @@ class ExceptionMapperTest {
     }
 
     @Test
+    void mapsItemNotRatedToConflict() {
+        assertProblem(new de.oopexpert.checkit.domain.ItemNotRatedException(), 409, "ITEM_NOT_RATED");
+    }
+
+    @Test
     void mapsInspectorConflictAndSelectionFailures() {
         assertProblem(new de.oopexpert.checkit.domain.UserSelectionUnavailableException(), 503,
                 "USER_SELECTION_UNAVAILABLE");

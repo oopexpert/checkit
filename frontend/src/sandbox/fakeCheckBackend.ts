@@ -30,7 +30,9 @@ export class FakeCheckBackend {
   replaceChecks(checks: CheckRecord[]): void { this.checks = checks.map((check) => ({ ...check })); }
   replaceStructure(check: string, structure: CheckStructure): void { this.structures.set(check, structuredClone(structure)); }
   failCheckWith(status: number, code: string): void { this.checkFailure = { status, code }; }
-  failEntryWith(status: number, code: string, count = 1): void { this.entryFailure = { status, code }; this.entryFailureCount = count; }
+  failEntryWith(status: number, code: string, count = 1): void {
+    this.entryFailure = { status, code }; this.entryFailureCount = count;
+  }
   failRatingReasonWith(status: number, fieldCode: string): void { this.ratingReasonFailure = { status, fieldCode }; }
   failDeleteWith(status: number, code: string): void { this.deleteFailure = { status, code }; }
   completeBeforeNextEntryWrite(): void { this.completeBeforeNextEntry = true; }
@@ -128,12 +130,18 @@ export class FakeCheckBackend {
 
   async saveReason(client: string, check: string, unit: string, item: string, reason: string | null): Promise<{ item: CheckItemUpdate }> {
     this.reasonCalls.push({ client, check, unit, item, reason });
+    if (reason !== null && !reason.trim()) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'reason', code: 'REASON_REQUIRED' }]);
+    if (reason !== null && reason.trim().length > 500) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'reason', code: 'REASON_TOO_LONG' }]);
     return this.updateItem(check, unit, item, (target) => {
-      target.reason = reason;
-      target.ratings = target.ratings.map((rating) => ({ ...rating, reason: reason ? reason : null,
-        reasonLevel: reason ? 'ITEM' : null,
-        state: rating.value !== null ? 'RATED' : target.quantity === 0 ? 'QUANTITY_ZERO' : reason ? 'REASONED' : 'MISSING' }));
-    });
+      target.reason = reason === null ? null : reason.trim();
+      if (reason !== null) {
+        target.quantity = null;
+        target.ratings = target.ratings.map((rating) => ({ ...rating, value: null, reason: target.reason,
+          reasonLevel: 'ITEM', state: 'REASONED' }));
+      } else {
+        target.ratings = target.ratings.map((rating) => ({ ...rating, value: null, reason: null, reasonLevel: null, state: 'MISSING' }));
+      }
+    }, true);
   }
 
   async saveRatingReason(client: string, check: string, unit: string, item: string, quality: string, reason: string | null): Promise<{ item: CheckItemUpdate }> {
@@ -155,7 +163,8 @@ export class FakeCheckBackend {
     });
   }
 
-  private updateItem(check: string, unit: string, itemName: string, update: (item: CheckStructure['units'][number]['items'][number]) => void): { item: CheckItemUpdate } {
+  private updateItem(check: string, unit: string, itemName: string, update: (item: CheckStructure['units'][number]['items'][number]) => void,
+    allowReasonedItem = false): { item: CheckItemUpdate } {
     if (this.completeBeforeNextEntry) {
       this.completeBeforeNextEntry = false;
       const current = this.structures.get(check);
@@ -172,6 +181,7 @@ export class FakeCheckBackend {
     }
     const item = structure?.units.find((entry) => entry.name === unit)?.items.find((entry) => entry.checkElementType === itemName);
     if (!structure || !item) throw new ApiError(404, 'CHECK_ITEM_NOT_FOUND');
+    if (item.reason !== null && !allowReasonedItem) throw new ApiError(409, 'ITEM_NOT_RATED');
     update(item);
     return { item: structuredClone(item) };
   }

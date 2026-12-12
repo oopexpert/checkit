@@ -27,12 +27,12 @@ const DOOR = 'T\u00fcr'
 const [VISIBLE, SMELL, COMPLETE] = qualityElementTypes
 
 // Eintrag = { unit, item, quantity, ratings?: { Qualitaetsmerkmaltyp: Wert }, reason? }
-// Reihenfolge je Eintrag beim Anlegen: Menge, Bewertungen, Begruendung.
+// Reihenfolge je Eintrag beim Anlegen: optionale Menge, optionale Bewertungen, Begruendung zuletzt.
 const withGaps = [
   // WC 2 / Sauberkeit: Menge 2, nur zwei von drei Bewertungen -> 1 fehlt
   { unit: WC2, item: CLEAN, quantity: 2, ratings: { [VISIBLE]: 2, [SMELL]: 1 } },
   // WC 2 / Tuer: "nicht bewertet" mit Begruendung
-  { unit: WC2, item: DOOR, quantity: 1, reason: 'T\u00fcr verschlossen, kein Zutritt' },
+  { unit: WC2, item: DOOR, reason: 'T\u00fcr verschlossen, kein Zutritt' },
   // WC 10 / Sauberkeit: Menge 0
   { unit: WC10, item: CLEAN, quantity: 0 },
   // WC 10 / Tuer: Menge 1, nur eine Bewertung -> 2 fehlen
@@ -47,14 +47,14 @@ const allRated = [
 
 /** Erwartung fuer die Pruefung per GET: state und summary.missing. */
 export const abschlussChecks = [
-  { key: 'luecken', id: CHECK_IDS.luecken, purpose: 'offen mit Luecken, Begruendung und Menge 0', entries: withGaps, complete: false, expect: { state: 'OPEN', missing: 3 } },
+  { key: 'luecken', id: CHECK_IDS.luecken, purpose: 'offen mit Luecken, Begruendung und Menge 0', entries: withGaps, complete: false, expect: { state: 'OPEN', missing: 3, recorded: 3 } },
   { key: 'komplett', id: CHECK_IDS.komplett, purpose: 'offen, alle Bewertungen erledigt', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0 } },
   { key: 'leer', id: CHECK_IDS.leer, purpose: 'offen ohne Eintraege', entries: [], complete: false, expect: { state: 'OPEN', missing: 12 } },
-  { key: 'abgeschlossen', id: CHECK_IDS.abgeschlossen, purpose: 'abgeschlossen mit Luecken', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3 } },
+  { key: 'abgeschlossen', id: CHECK_IDS.abgeschlossen, purpose: 'abgeschlossen mit Luecken', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3, recorded: 3 } },
   { key: 'parallel', id: CHECK_IDS.parallel, purpose: 'offen, fuer das zweite Fenster', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0 } },
   { key: 'doppelklick', id: CHECK_IDS.doppelklick, purpose: 'offen, fuer Doppelklick und Fehlerpfad', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0 } },
-  { key: 'wiederoeffnen', id: CHECK_IDS.wiederoeffnen, purpose: 'abgeschlossen, fuer Wiedereroeffnen mit Doppelklick-Schutz', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3 } },
-  { key: 'bereitsOffen', id: CHECK_IDS.bereitsOffen, purpose: 'abgeschlossen, fuer Konflikt im zweiten Fenster', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3 } },
+  { key: 'wiederoeffnen', id: CHECK_IDS.wiederoeffnen, purpose: 'abgeschlossen, fuer Wiedereroeffnen mit Doppelklick-Schutz', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3, recorded: 3 } },
+  { key: 'bereitsOffen', id: CHECK_IDS.bereitsOffen, purpose: 'abgeschlossen, fuer Konflikt im zweiten Fenster', entries: withGaps, complete: true, expect: { state: 'COMPLETED', missing: 3, recorded: 3 } },
   { key: 'loeschenPruefer', id: CHECK_IDS.loeschenPruefer, purpose: 'offen, fuer Prueferloeschung mit Abbruch', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0, recorded: 12 } },
   { key: 'loeschenManager', id: CHECK_IDS.loeschenManager, purpose: 'abgeschlossen, fuer Managerloeschung', entries: allRated, complete: true, expect: { state: 'COMPLETED', missing: 0, recorded: 12 } },
   { key: 'schonGeloescht', id: CHECK_IDS.schonGeloescht, purpose: 'offen, fuer Loeschung im zweiten Fenster', entries: allRated, complete: false, expect: { state: 'OPEN', missing: 0, recorded: 12 } },

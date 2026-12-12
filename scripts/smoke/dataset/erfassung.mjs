@@ -21,8 +21,12 @@ export const CAPTURE_IDS = {
   bewertetZurueck: 'a4c20000-0000-4000-8000-000000000018',
   layoutNichtBewertet: 'a4c20000-0000-4000-8000-000000000019',
   fokusNichtBewertet: 'a4c20000-0000-4000-8000-000000000020',
-  reserved30b: 'a4c20000-0000-4000-8000-000000000021',
+  nichtBewertetPruefmerkmal: 'a4c20000-0000-4000-8000-000000000021',
   reserved30c: 'a4c20000-0000-4000-8000-000000000022',
+  nichtBewertetLeer: 'a4c20000-0000-4000-8000-000000000023',
+  nichtBewertetZurueck: 'a4c20000-0000-4000-8000-000000000024',
+  nichtBewertetLayout: 'a4c20000-0000-4000-8000-000000000025',
+  nichtBewertetFokus: 'a4c20000-0000-4000-8000-000000000026',
 }
 const emptyCaptureCheck = (key, purpose) => ({
   key, id: CAPTURE_IDS[key], purpose, entries: [], complete: false,
@@ -52,12 +56,20 @@ export const captureChecks = [
   emptyCaptureCheck('bewertetZurueck', 'US-4.30a begruendete Zeile zurueck auf bewertet'),
   emptyCaptureCheck('layoutNichtBewertet', 'US-4.30a Zeilenbedienung bei 320 px'),
   emptyCaptureCheck('fokusNichtBewertet', 'US-4.30a Fokus und Tastatur am Umschalter'),
-  emptyCaptureCheck('reserved30b', 'Reserve US-4.30b'),
+  { ...emptyCaptureCheck('nichtBewertetPruefmerkmal', 'US-4.30b Prüfmerkmal: Menge und Zeilenwert vorbelegt'),
+    entries: [{ unit: 'WC 2', item: 'Erfassung', quantity: 3, ratings: { Geruch: 1 } }],
+    expect: { state: 'OPEN', missing: 5, recorded: 1 } },
   emptyCaptureCheck('reserved30c', 'Reserve US-4.30c'),
+  emptyCaptureCheck('nichtBewertetLeer', 'US-4.30b leere Begründung ablehnen'),
+  { ...emptyCaptureCheck('nichtBewertetZurueck', 'US-4.30b Prüfmerkmal zurücknehmen'),
+    entries: [{ unit: 'WC 2', item: 'Erfassung', quantity: 3, ratings: { Geruch: 1 } }],
+    expect: { state: 'OPEN', missing: 5, recorded: 1 } },
+  emptyCaptureCheck('nichtBewertetLayout', 'US-4.30b 320-px-Layout'),
+  emptyCaptureCheck('nichtBewertetFokus', 'US-4.30b Fokus und Tastatur'),
 ]
 
 export const clients = [
-  { key: 'erfassung', name: 'Erfassung', purpose: 'US-4.12 bis 4.16 sowie US-4.30a, US-4.31 und US-4.33 Erfassung, zweiundzwanzig Pruefungen',
+  { key: 'erfassung', name: 'Erfassung', purpose: 'US-4.12 bis 4.16 sowie US-4.30a, US-4.30b, US-4.31 und US-4.33 Erfassung, sechsundzwanzig Pruefungen',
     managers: ['anna'], inspectors: ['ben', 'cora'], structure: captureStructure, release: true,
-    checks: captureChecks, expectedChecks: { ben: 22, cora: 0 } },
+    checks: captureChecks, expectedChecks: { ben: 26, cora: 0 } },
 ]

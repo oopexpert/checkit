@@ -142,7 +142,10 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                 if (changed.quantity() != null && changed.quantity().signum() == 0) {
                     deleteZeroRatings(connection, scope, checkId, unitId, assignmentId);
                 }
-                if (qualityId == null && !current.ratings().equals(changed.ratings())) {
+                boolean itemReasonAdded = qualityId == null && current.reason() == null && changed.reason() != null;
+                if (itemReasonAdded) {
+                    deleteAllRatings(connection, scope, checkId, unitId, assignmentId);
+                } else if (qualityId == null && !current.ratings().equals(changed.ratings())) {
                     deleteRatingsNotRetained(connection, scope, checkId, unitId, assignmentId, changed.ratings());
                 }
                 if (changed.isEmpty()) deleteEmptyItem(connection, scope, checkId, unitId, assignmentId);
@@ -315,6 +318,17 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
             statement.setLong(1,scope.clientId()); statement.setObject(2,checkId); statement.setString(3,scope.owner());
             statement.setString(4,scope.owner()); statement.setLong(5,unitId); statement.setLong(6,assignmentId);
             statement.setArray(7,connection.createArrayOf("bigint",qualityIds)); statement.executeUpdate();
+        }
+    }
+
+    private static void deleteAllRatings(Connection connection, CheckScope scope, UUID checkId, long unitId, long assignmentId)
+            throws SQLException {
+        String sql = "DELETE FROM check_rating r USING check_record cr WHERE r.check_id=cr.id AND cr.client_id=? AND cr.public_id=? "
+                + "AND (?::varchar IS NULL OR cr.created_by=?) AND r.unit_id=? AND r.categorized_check_element_type_id=?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, scope.clientId()); statement.setObject(2, checkId); statement.setString(3, scope.owner());
+            statement.setString(4, scope.owner()); statement.setLong(5, unitId); statement.setLong(6, assignmentId);
+            statement.executeUpdate();
         }
     }
 

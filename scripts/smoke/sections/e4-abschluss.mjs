@@ -44,7 +44,7 @@ export async function run(ctx) {
   await step('US-4.17 Abgeschlossen: nur lesbar und Erfassung leitet um', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Konkreter aufklappbarer Prüfmerkmal-Schalter')
-    await require(await evaluate(`!document.querySelector('#capture-quantity,#capture-rating-0,textarea.check-capture__reason')&&!document.querySelector('.check-overview__continue')&&!document.querySelector('.check-overview__progress')&&!document.body.innerText.includes('Fortsetzen')`), 'Abgeschlossene Ansicht enthält Erfassungsfelder oder Fortsetzen/Fortschritt')
+    await require(await evaluate(`!document.querySelector('#capture-quantity,#capture-rating-0,#capture-reason')&&!document.querySelector('.check-overview__continue')&&!document.querySelector('.check-overview__progress')&&!document.body.innerText.includes('Fortsetzen')`), 'Abgeschlossene Ansicht enthält Erfassungsfelder oder Fortsetzen/Fortschritt')
     const doorDisclosure = `[...document.querySelectorAll('.check-overview__disclosure')].find((button)=>button.textContent.trim()==='Tür')`
     await click(doorDisclosure, 'Begründetes Prüfmerkmal Tür aufklappen')
     await waitExpression(`(${doorDisclosure})?.getAttribute('aria-expanded')==='true'&&!!document.querySelector('.check-overview__ratings')`, 'Textzeilen des begründeten Prüfmerkmals')

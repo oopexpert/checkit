@@ -79,12 +79,13 @@ public class CheckEntryService {
 
     public ItemView setReason(String clientName, String checkId, String unit, String item, String reason) {
         Access access = access(clientName, checkId, true);
+        String normalized = CheckItemRules.normalizeReason(reason);
         requireRequiredItem(access, unit, item, null);
         String qualityName = RequiredRatings.compute(source.load(access.client().id(), access.id(), access.scope().owner()))
                 .ratings().stream().filter(rating -> rating.unitUnderTest().equals(unit) && rating.checkElementType().equals(item))
                 .findFirst().orElseThrow().qualityElementType();
         CheckEntryKey key = resolve(access, unit, item, qualityName);
-        entries.putReason(access.scope(), access.id(), key.unitId(), key.assignmentId(), reason);
+        entries.putReason(access.scope(), access.id(), key.unitId(), key.assignmentId(), normalized);
         return item(access, unit, item);
     }
 

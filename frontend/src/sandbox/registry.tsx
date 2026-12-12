@@ -158,6 +158,24 @@ export const checkCaptureScenarios = [
   scenario('partial', 'Teilweise bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [{ qualityElementType: 'bestückt', value: 1, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }] })),
   scenario('reason-set', 'Begründung gespeichert', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, reason: 'Tür verschlossen', ratings: [{ qualityElementType: 'bestückt', value: null, state: 'REASONED' }, { qualityElementType: 'geleert', value: null, state: 'REASONED' }] }] }] })),
   scenario('reasoned', 'Begründet nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, summary: { ...overviewBase.summary, total: 3, rated: 1, missing: 0, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 0, reason: 'Tür verschlossen', ratings: [{ qualityElementType: 'bestückt', value: null, state: 'QUANTITY_ZERO' }, { qualityElementType: 'geleert', value: null, state: 'QUANTITY_ZERO' }] }] }] })),
+  scenario('item-reason-set', 'Prüfmerkmal begründet nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
+    ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: null, reason: 'Baustelle',
+      ratings: overviewBase.units[0].items[0].ratings.map((rating) => ({ ...rating, value: null, reason: 'Baustelle', reasonLevel: 'ITEM', state: 'REASONED' })) }] }],
+  })),
+  scenario('item-reason-withdrawn', 'Prüfmerkmal-Begründung zurückgenommen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
+    ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: null, reason: null,
+      ratings: overviewBase.units[0].items[0].ratings.map((rating) => ({ ...rating, value: null, reason: null, reasonLevel: null, state: 'MISSING' })) }] }],
+  })),
+  scenario('item-reason-discarded', 'Entwurf für nicht bewertetes Prüfmerkmal verworfen', ({ checkBackend, draftStore }) => {
+    checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{
+      ...overviewBase.units[0].items[0], quantity: null, reason: 'Tür verschlossen', ratings: overviewBase.units[0].items[0].ratings.map((rating) => ({
+        ...rating, value: null, reason: 'Tür verschlossen', reasonLevel: 'ITEM', state: 'REASONED',
+      })),
+    }] }] });
+    void draftStore?.put({ id: 'item-not-rated-draft', client: 'Demo', check: 'demo-check', username: 'sandbox', unit: 'WC 2', item: 'Mülleimer',
+      kind: 'quantity', value: 2, enteredAt: 1 });
+    checkBackend?.failEntryWith(409, 'ITEM_NOT_RATED');
+  }),
   scenario('rating-not-rated', 'Zeile begründet nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
     ...overviewBase, summary: { ...overviewBase.summary, rated: 1, missing: 2, notRatedRatings: 1 },
     units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [

@@ -125,26 +125,31 @@ class CheckHttpSliceTest {
         JsonNode beforeReplay = json(inspector.get(checkPath).body());
         JsonNode beforeItem = beforeReplay.path("units").get(0).path("items").get(0).deepCopy();
         JsonNode beforeSummary = beforeReplay.path("summary").deepCopy();
-        assertEquals("3", beforeItem.path("quantity").asText());
+        assertTrue(beforeItem.path("quantity").isNull());
         assertEquals("Grund", beforeItem.path("reason").asText());
         assertEquals(2, beforeItem.path("ratings").size());
+        for (JsonNode rating : beforeItem.path("ratings")) {
+            assertTrue(rating.path("value").isNull());
+            assertEquals("ITEM", rating.path("reasonLevel").asText());
+        }
         assertTrue(beforeSummary.path("recorded").isInt());
         assertTrue(beforeSummary.path("rated").isInt());
 
-        for (var write : writes) {
-            assertEquals(200, write.get().statusCode());
-        }
+        assertEquals(200, inspector.put(itemPath + "/reason", "{\"reason\":\"Grund\"}").statusCode());
+        var excludedWrite = inspector.put(itemPath + "/quantity", "{\"quantity\":3}");
+        assertEquals(409, excludedWrite.statusCode());
+        assertEquals("ITEM_NOT_RATED", json(excludedWrite.body()).path("code").asText());
 
         JsonNode afterReplay = json(inspector.get(checkPath).body());
         JsonNode afterItem = afterReplay.path("units").get(0).path("items").get(0);
         assertEquals(beforeItem, afterItem, "Wiederholte Schreibfolge muss denselben Bestand ergeben");
         assertEquals(beforeSummary.path("recorded"), afterReplay.path("summary").path("recorded"));
         assertEquals(beforeSummary.path("rated"), afterReplay.path("summary").path("rated"));
-        assertEquals(2, afterItem.path("ratings").size(), "pro Qualitätsfeld bleibt genau ein Wert gespeichert");
+        assertEquals(2, afterItem.path("ratings").size(), "Pflichtzeilen bleiben mit der Prüfmerkmal-Begründung sichtbar");
         assertEquals(Set.of("sauber", "gepflegt"), Set.of(afterItem.path("ratings").get(0)
                 .path("qualityElementType").asText(), afterItem.path("ratings").get(1)
                 .path("qualityElementType").asText()));
-        assertEquals("3", afterItem.path("quantity").asText(), "Menge bleibt ein einzelner Feldwert");
+        assertTrue(afterItem.path("quantity").isNull(), "Prüfmerkmal-Begründung entfernt die Menge");
         assertEquals("Grund", afterItem.path("reason").asText(), "Begründung bleibt ein einzelner Feldwert");
 
         JsonNode checks = json(inspector.get(BASE).body()).path("checks");

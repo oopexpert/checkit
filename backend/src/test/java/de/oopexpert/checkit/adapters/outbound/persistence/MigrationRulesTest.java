@@ -50,7 +50,8 @@ class MigrationRulesTest {
                 "V9__categorized_check_element_type.sql", "V10__check_element.sql", "V11__check_profile.sql",
                 "V12__quality_element_type.sql", "V13__quality_element.sql", "V14__check_element_max_value_decimal.sql",
                 "V15__schema_release.sql", "V16__profile_release.sql", "V17__check_element_default_quantity.sql",
-                "V18__check_record.sql", "V19__check_item_rating.sql", "V20__check_rating_reason.sql"), migrationFileNames());
+                "V18__check_record.sql", "V19__check_item_rating.sql", "V20__check_rating_reason.sql",
+                "V21__check_item_reason_exclusive.sql"), migrationFileNames());
         String rename = Files.readString(MIGRATIONS.resolve("V17__check_element_default_quantity.sql")).toLowerCase(Locale.ROOT);
         assertEquals(2, Pattern.compile("rename column max_value to default_quantity").matcher(rename).results().count());
         assertTrue(rename.contains("alter table check_element rename constraint ck_check_element_max_value to ck_check_element_default_quantity"));
@@ -103,6 +104,12 @@ class MigrationRulesTest {
         assertTrue(ratingReason.contains("add column reason varchar(500)"));
         assertTrue(ratingReason.contains("ck_check_rating_state check ((value is null) <> (reason is null))"));
         assertTrue(ratingReason.contains("ck_check_rating_reason check (reason is null or length(btrim(reason)) between 1 and 500)"));
+        String itemReason = Files.readString(MIGRATIONS.resolve("V21__check_item_reason_exclusive.sql")).toLowerCase(Locale.ROOT);
+        assertTrue(itemReason.indexOf("delete from check_rating") < itemReason.indexOf("update check_item"));
+        assertTrue(itemReason.indexOf("update check_item") < itemReason.indexOf("alter table check_item"));
+        assertTrue(itemReason.contains("and i.reason is not null"));
+        assertTrue(itemReason.contains("set quantity = null\nwhere reason is not null"));
+        assertTrue(itemReason.contains("check (reason is null or quantity is null)"));
     }
 
     private static void assertIndexesEveryForeignKeyColumn(String sql, String name) {

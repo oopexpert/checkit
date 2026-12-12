@@ -164,6 +164,85 @@ class CheckEntryHttpSliceTest {
     }
 
     @Test
+    void itemReasonRemovesLowerStateAndRejectsLowerWrites() throws Exception {
+        SliceHttpClient client = login();
+        app.releaseRequiredRatingSource().setSnapshot(1, check, new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit(UNIT, "Sanitär")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück")),
+                List.of(new RequiredRatingSource.QualityElement("Sanitär", ITEM, QUALITY),
+                        new RequiredRatingSource.QualityElement("Sanitär", ITEM, "gereinigt")),
+                List.of(new RequiredRatingSource.CheckElement(UNIT, ITEM, new BigDecimal("3")))));
+        String secondRatingPath = path() + "/ratings/" + encode("gereinigt");
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
+        assertEquals(200, client.put(secondRatingPath, "{\"value\":1}").statusCode());
+        assertEquals(200, client.put(path() + "/ratings/" + encode(QUALITY) + "/reason", "{\"reason\":\"Zeilengrund\"}").statusCode());
+
+        var itemReason = client.put(path() + "/reason", "{\"reason\":\"  nicht erforderlich  \"}");
+        assertEquals(200, itemReason.statusCode(), itemReason.body());
+        JsonNode item = json(itemReason.body()).path("item");
+        assertTrue(item.path("quantity").isNull());
+        assertEquals("nicht erforderlich", item.path("reason").asText());
+        assertEquals(2, item.path("ratings").size());
+        for (JsonNode rating : item.path("ratings")) {
+            assertTrue(rating.path("value").isNull());
+            assertEquals("REASONED", rating.path("state").asText());
+            assertEquals("nicht erforderlich", rating.path("reason").asText());
+            assertEquals("ITEM", rating.path("reasonLevel").asText());
+        }
+        var repeated = client.put(path() + "/reason", "{\"reason\":\"nicht erforderlich\"}");
+        assertEquals(200, repeated.statusCode(), repeated.body());
+        assertEquals(item, json(repeated.body()).path("item"));
+        JsonNode summary = json(client.get(BASE + "/" + check).body()).path("summary");
+        assertEquals(1, summary.path("reasonedItems").asInt());
+        assertEquals(0, summary.path("notRatedRatings").asInt());
+        assertEquals(0, summary.path("recorded").asInt());
+        assertEquals(0, summary.path("missing").asInt());
+
+        assertItemNotRated(client.put(quantityPath(), "{\"quantity\":1}"));
+        assertItemNotRated(client.put(ratingPath(), "{\"value\":1}"));
+        assertItemNotRated(client.put(path() + "/ratings/" + encode("gereinigt") + "/reason",
+                "{\"reason\":\"anderer Grund\"}"));
+        var blank = client.put(path() + "/reason", "{\"reason\":\"   \"}");
+        assertEquals(422, blank.statusCode());
+        assertEquals("REASON_REQUIRED", json(blank.body())
+                .path("fieldErrors").get(0).path("code").asText());
+
+        assertEquals(200, client.put(path() + "/reason", "{\"reason\":null}").statusCode());
+        JsonNode cleared = json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0);
+        assertTrue(cleared.path("quantity").isNull());
+        assertTrue(cleared.path("reason").isNull());
+        for (JsonNode rating : cleared.path("ratings")) {
+            assertTrue(rating.path("value").isNull());
+            assertEquals("MISSING", rating.path("state").asText());
+        }
+
+        long writesBeforeCompletion = app.checkEntryRepository().calls().stream().filter(call -> call.startsWith("putReason:")).count();
+        app.checkRepository().complete(new CheckScope(1, "anna"), check);
+        var completed = client.put(path() + "/reason", "{\"reason\":\"nach Abschluss\"}");
+        assertEquals(409, completed.statusCode(), completed.body());
+        assertConflict(completed, "CHECK_COMPLETED");
+        assertEquals(writesBeforeCompletion, app.checkEntryRepository().calls().stream().filter(call -> call.startsWith("putReason:")).count(),
+                "abgeschlossene Prüfung darf keinen weiteren Repository-Schreibaufruf erhalten");
+    }
+
+    private static void assertItemNotRated(java.net.http.HttpResponse<String> response) throws Exception {
+        assertConflict(response, "ITEM_NOT_RATED");
+    }
+
+    private static void assertConflict(java.net.http.HttpResponse<String> response, String code) throws Exception {
+        assertEquals(409, response.statusCode(), response.body());
+        JsonNode problem = json(response.body());
+        assertEquals("about:blank", problem.path("type").asText());
+        assertEquals(409, problem.path("status").asInt());
+        assertEquals(code, problem.path("code").asText());
+        assertTrue(problem.path("requestId").asText().matches("[0-9a-f]{8}"), problem.toString());
+        assertEquals(Set.of("type", "status", "code", "requestId"), java.util.stream.StreamSupport
+                .stream(java.util.Spliterators.spliteratorUnknownSize(problem.fieldNames(), 0), false)
+                .collect(java.util.stream.Collectors.toSet()));
+    }
+
+    @Test
     void getReturnsUnitsInNaturalOrderRatherThanCreationOrder() throws Exception {
         app.releaseRequiredRatingSource().setSnapshot(1, check, new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit("WC 10", "Sanitär"), new RequiredRatingSource.Unit("WC 2", "Sanitär"),
@@ -228,6 +307,7 @@ class CheckEntryHttpSliceTest {
                 .path("items").get(0).path("reason").asText());
         assertEquals(200, client.put(path() + "/reason", "{\"reason\":null}").statusCode());
 
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
         assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
         var belowRatings = client.put(quantityPath(), "{\"quantity\":1}");
         assertEquals(422, belowRatings.statusCode());

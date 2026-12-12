@@ -13,6 +13,7 @@ public final class CheckItemRules {
 
     public static CheckEntry setQuantity(CheckEntry current, Number raw) {
         BigDecimal quantity = decimal(raw, "quantity");
+        requireItemRated(current);
         if (quantity != null && quantity.compareTo(MAX) > 0) invalid("quantity", "QUANTITY_TOO_LARGE");
         BigDecimal highest = current.ratings().values().stream().max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
         if (quantity == null && !current.ratings().isEmpty() || quantity != null && quantity.compareTo(highest) < 0) {
@@ -25,6 +26,7 @@ public final class CheckItemRules {
 
     public static CheckEntry setRating(CheckEntry current, long qualityId, Number raw) {
         BigDecimal value = decimal(raw, "value");
+        requireItemRated(current);
         if (value == null) {
             Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
             ratings.remove(qualityId);
@@ -44,13 +46,14 @@ public final class CheckItemRules {
     }
 
     public static CheckEntry setReason(CheckEntry current, String reason) {
-        String normalized = reason == null || reason.isBlank() ? null : reason.trim();
-        if (normalized != null && normalized.length() > 500) invalid("reason", "REASON_TOO_LONG");
-        return new CheckEntry(current.quantity(), normalized, current.ratings(), current.notRated());
+        String normalized = normalizeReason(reason);
+        if (normalized == null) return new CheckEntry(current.quantity(), null, current.ratings(), current.notRated());
+        return new CheckEntry(null, normalized, Map.of(), Map.of());
     }
 
     public static CheckEntry setRatingReason(CheckEntry current, long qualityId, String reason) {
         String normalized = normalizeRatingReason(reason);
+        requireItemRated(current);
         Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
         Map<Long, String> notRated = new HashMap<>(current.notRated());
         if (normalized == null) {
@@ -60,6 +63,18 @@ public final class CheckItemRules {
             notRated.put(qualityId, normalized);
         }
         return new CheckEntry(current.quantity(), current.reason(), ratings, notRated);
+    }
+
+    public static String normalizeReason(String reason) {
+        if (reason == null) return null;
+        String normalized = reason.trim();
+        if (normalized.isEmpty()) invalid("reason", "REASON_REQUIRED");
+        if (normalized.length() > 500) invalid("reason", "REASON_TOO_LONG");
+        return normalized;
+    }
+
+    private static void requireItemRated(CheckEntry current) {
+        if (current.reason() != null) throw new ItemNotRatedException();
     }
 
     public static String normalizeRatingReason(String reason) {

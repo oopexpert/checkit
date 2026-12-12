@@ -226,6 +226,9 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.capture.unsent_other).toBe('{{count}} Änderungen noch nicht gesendet');
     expect(de.checks.capture.completedDuringEntry).toBe('Diese Prüfung wurde abgeschlossen. Ihre letzten Eingaben wurden nicht übernommen.');
     expect(de.checks.capture.completedDuringEntry_other).toBe('Diese Prüfung wurde abgeschlossen. {{count}} Eingaben wurden nicht übernommen.');
+    expect(de.checks.capture.itemNotRatedDiscarded_one).toContain('{{count}} Eingabe wurde nicht übernommen');
+    expect(de.checks.capture.itemNotRatedDiscarded_other).toContain('{{count}} Eingaben wurden nicht übernommen');
+    expect(de.checks.capture.itemNotRatedAction).toBe('{{unit}} {{item}} nicht bewerten');
     expect(de.checks.capture.status.offline).toBe('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.');
     expect(de.checks.capture.errors.VALUE_ABOVE_QUANTITY).toContain('Höchstens {{quantity}} möglich');
     expect(de.checks.capture.errors.QUANTITY_BELOW_VALUES).toContain('Zuerst die erfüllte Anzahl korrigieren.');

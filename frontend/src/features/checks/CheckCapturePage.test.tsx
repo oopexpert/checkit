@@ -221,7 +221,7 @@ describe('CheckCapture', () => {
     await userEvent.type(quantity, '0');
     expect(await screen.findByText('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /: nicht bewertet$/u })).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: /: nicht bewertet$/u })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'WC 1 Mülleimer nicht bewerten' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Keine Gegenstände, weiter' }));
     expect(saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 0);
     expect(saveRatings).not.toHaveBeenCalled();
@@ -256,7 +256,101 @@ describe('CheckCapture', () => {
     renderCapture({ load });
     await screen.findByText('Begründet nicht bewertet: Tür verschlossen');
     expect(screen.getByRole('button', { name: 'Weiter' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /erfüllt, weiter/u })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Übrige 2 erfüllt, weiter' })).toBeDisabled();
+  });
+
+  it('Prüfmerkmal-Begründung leert Menge und Rating-Felder, blockiert Sammelklick und lässt Weiter bedienbar', async () => {
+    const updated = { ...sheet.units[0].items[0], quantity: null, reason: 'Baustelle', ratings: sheet.units[0].items[0].ratings.map((rating) => ({
+      ...rating, value: null, reason: 'Baustelle', reasonLevel: 'ITEM' as const, state: 'REASONED',
+    })) };
+    const saveReason = vi.fn(async (_client: string, _check: string, _unit: string, _item: string, reason: string | null) => ({ item: { ...updated, reason } }));
+    const view = renderCapture({ saveReason });
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    const toggle = screen.getByRole('button', { name: 'WC 1 Mülleimer nicht bewerten' });
+    await userEvent.click(toggle);
+    const reason = screen.getByRole('textbox', { name: 'Begründung' });
+    await userEvent.type(reason, 'Baustelle');
+    fireEvent.blur(reason);
+    await waitFor(() => expect(saveReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'Baustelle'));
+    await waitFor(() => expect(screen.getByLabelText('Menge (Stück)')).toBeDisabled());
+    expect(screen.getByLabelText('Menge (Stück)')).toBeDisabled();
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('');
+    for (const quality of ['bestückt', 'geleert']) {
+      expect(screen.getByRole('textbox', { name: `${quality}, erfüllt, von 0` })).toBeDisabled();
+      expect(screen.getByRole('textbox', { name: `${quality}, erfüllt, von 0` })).toHaveValue('');
+      expect(screen.getByRole('button', { name: `${quality}: bewertet` })).toBeDisabled();
+      expect(screen.getByRole('button', { name: `${quality}: nicht bewertet` })).toBeDisabled();
+      expect(view.container.querySelector(`[data-quality="${quality}"] .check-capture__everything-ok`)).toBeDisabled();
+      expect(screen.queryByRole('textbox', { name: `Begründung für ${quality}` })).not.toBeInTheDocument();
+    }
+    expect(screen.getByRole('button', { name: 'Übrige 2 erfüllt, weiter' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Weiter' })).toBeEnabled();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('nimmt eine gespeicherte Prüfmerkmal-Begründung ohne Rückfrage zurück und zeigt leere, bedienbare Felder', async () => {
+    const reasoned = structuredClone(sheet);
+    reasoned.units[0].items[0] = { ...reasoned.units[0].items[0], quantity: null, reason: 'Baustelle', ratings: reasoned.units[0].items[0].ratings.map((rating) => ({
+      ...rating, value: null, reason: 'Baustelle', reasonLevel: 'ITEM', state: 'REASONED',
+    })) };
+    const load = vi.fn(async () => structuredClone(reasoned));
+    const cleared = { ...reasoned.units[0].items[0], reason: null, ratings: reasoned.units[0].items[0].ratings.map((rating) => ({
+      ...rating, value: null, reason: null, reasonLevel: null, state: 'MISSING',
+    })) };
+    const saveReason = vi.fn(async () => ({ item: cleared }));
+    renderCapture({ load, saveReason });
+    const toggle = await screen.findByRole('button', { name: 'WC 1 Mülleimer nicht bewerten' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.pointerDown(toggle);
+    await userEvent.click(toggle);
+    await waitFor(() => expect(saveReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', null));
+    expect(screen.getByLabelText('Menge (Stück)')).toBeEnabled();
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Alle 3 erfüllt, weiter' })).toBeEnabled();
+  });
+
+  it('hält den Prüfmerkmal-Umschalter bei der Antwort fokussierbar, aber aria-deaktiviert', async () => {
+    let finish!: (value: { item: CheckStructure['units'][number]['items'][number] }) => void;
+    const saveReason = vi.fn(() => new Promise<{ item: CheckStructure['units'][number]['items'][number] }>((resolve) => { finish = resolve; }));
+    const reasoned = structuredClone(sheet);
+    reasoned.units[0].items[0] = { ...reasoned.units[0].items[0], reason: 'Baustelle', quantity: null, ratings: reasoned.units[0].items[0].ratings.map((rating) => ({
+      ...rating, value: null, reason: 'Baustelle', reasonLevel: 'ITEM', state: 'REASONED',
+    })) };
+    renderCapture({ load: async () => reasoned, saveReason });
+    const toggle = await screen.findByRole('button', { name: 'WC 1 Mülleimer nicht bewerten' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.pointerDown(toggle);
+    await userEvent.click(toggle);
+    expect(saveReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', null);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-disabled', 'true'));
+    expect(toggle).toBeEnabled();
+    expect(toggle).toHaveFocus();
+    finish({ item: { ...sheet.units[0].items[0], quantity: null, reason: 'Baustelle', ratings: sheet.units[0].items[0].ratings.map((rating) => ({
+      ...rating, value: null, reason: 'Baustelle', reasonLevel: 'ITEM', state: 'REASONED',
+    })) } });
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('verwirft ITEM_NOT_RATED-Eingaben und meldet die Zahl am Erfassungsbildschirm', async () => {
+    const store = new MemoryDraftStore();
+    await Promise.all([
+      store.put({ id: 'item-quantity', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer', kind: 'quantity', value: 4, enteredAt: 1 }),
+      store.put({ id: 'item-rating', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer', quality: 'bestückt', kind: 'rating', value: 2, enteredAt: 2 }),
+      store.put({ id: 'item-rating-reason', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer', quality: 'geleert', kind: 'ratingReason', value: 'nicht möglich', enteredAt: 3 }),
+    ]);
+    const reasoned = structuredClone(sheet);
+    reasoned.units[0].items[0] = { ...reasoned.units[0].items[0], quantity: null, reason: 'Baustelle', ratings: reasoned.units[0].items[0].ratings.map((rating) => ({
+      ...rating, value: null, reason: 'Baustelle', reasonLevel: 'ITEM', state: 'REASONED',
+    })) };
+    const load = vi.fn(async () => structuredClone(reasoned));
+    renderCapture({ username: 'anna', draftStore: store, load,
+      saveQuantity: vi.fn().mockRejectedValue(new ApiError(409, 'ITEM_NOT_RATED')) });
+    expect(await screen.findByText('3 Eingaben wurden nicht übernommen, weil dieses Prüfmerkmal inzwischen begründet nicht bewertet ist.')).toHaveAttribute('role', 'status');
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toEqual([]);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText('Menge (Stück)')).toBeDisabled();
   });
 
   it('speichert Vorbelegung vor Bewertung, verhindert Wert über Menge und setzt Fokus auf Fehlerfeld', async () => {

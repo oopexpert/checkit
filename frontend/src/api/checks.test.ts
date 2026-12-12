@@ -95,6 +95,17 @@ describe('checks API', () => {
     expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({ reason: null });
   });
 
+  it('bildet den Prüfmerkmal-Konflikt ITEM_NOT_RATED in der echten Problemform ab', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 409, code: 'ITEM_NOT_RATED', requestId: '0123abcd' }), { status: 409 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(updateCheckQuantity('Demo', 'check-1', 'WC 2', 'Sauberkeit', 2)).rejects.toMatchObject({
+      status: 409, code: 'ITEM_NOT_RATED', fieldErrors: [], requestId: '0123abcd',
+    } satisfies Partial<ApiError>);
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%202/items/Sauberkeit/quantity');
+  });
+
   it('Abschluss: exakte Codes und POST ohne Body mit CSRF', async () => {
     const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'COMPLETED',
       completedAt: '2026-12-10T13:00:00Z', units: [], summary: { total: 1, rated: 0, recorded: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0,

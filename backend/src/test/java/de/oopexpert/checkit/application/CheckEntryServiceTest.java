@@ -114,6 +114,10 @@ class CheckEntryServiceTest {
                 calls.add("putRatingReason");
                 return new CheckEntry(null, null, Map.of(), Map.of(quality, reason));
             }
+            @Override public CheckEntry putReason(CheckScope scope, UUID id, long unit, long item, String reason) {
+                calls.add("putReason");
+                return new CheckEntry(null, reason, Map.of());
+            }
             @Override public CheckEntry find(CheckScope scope, UUID id, long unit, long item) {
                 calls.add("find");
                 return new CheckEntry(null, null, Map.of(), Map.of(3L, "Grund"));
@@ -135,6 +139,12 @@ class CheckEntryServiceTest {
 
         assertEquals("CHECK_COMPLETED", failure.getMessage());
         assertEquals(List.of("permission", "check"), calls, "keine Struktur- oder Repository-Schreibzugriffe");
+
+        calls.clear();
+        var itemFailure = assertThrows(CheckCompletedException.class,
+                () -> service.setReason("Klinik", ID.toString(), "WC 1", "Mülleimer", "Grund"));
+        assertEquals("CHECK_COMPLETED", itemFailure.getMessage());
+        assertEquals(List.of("permission", "check"), calls, "Prüfmerkmal-Schreiben endet vor Struktur und Repository");
     }
 
     @Test

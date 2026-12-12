@@ -148,7 +148,7 @@ describe('Sandbox registry', () => {
 
   it('covers capture screen states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-capture')!;
-    for (const id of ['empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'rating-not-rated', 'rating-reason-required', 'rating-everything-ok', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
+    for (const id of ['empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'item-reason-set', 'item-reason-withdrawn', 'item-reason-discarded', 'rating-not-rated', 'rating-reason-required', 'rating-everything-ok', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
       const current = entry.scenarios.find((scenario) => scenario.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       const draftStore = new MemoryDraftStore();
@@ -176,6 +176,22 @@ describe('Sandbox registry', () => {
           expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.');
           expect(view.getByRole('button', { name: 'Jetzt senden' })).toBeInTheDocument();
         }
+        if (id === 'item-reason-set') {
+          expect(view.getByRole('button', { name: 'WC 2 Mülleimer nicht bewerten' })).toHaveAttribute('aria-pressed', 'true');
+          expect(view.getByLabelText('Menge (Stück)')).toBeDisabled();
+          expect(view.getByLabelText('Menge (Stück)')).toHaveValue('');
+          expect(view.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).toBeDisabled();
+          expect(view.getAllByRole('link', { name: 'Weiter zur Zusammenfassung' }).length).toBeGreaterThan(0);
+        }
+        if (id === 'item-reason-withdrawn') {
+          expect(view.getByRole('button', { name: 'WC 2 Mülleimer nicht bewerten' })).toHaveAttribute('aria-pressed', 'false');
+          expect(view.getByLabelText('Menge (Stück)')).toBeEnabled();
+        }
+        if (id === 'item-reason-discarded') {
+          await view.findByText('1 Eingabe wurde nicht übernommen, weil dieses Prüfmerkmal inzwischen begründet nicht bewertet ist.');
+          expect(await draftStore.listByCheck('Demo', 'demo-check', 'sandbox')).toEqual([]);
+          expect(checkBackend.quantityCalls).toHaveLength(1);
+        }
         if (id === 'session-expired') {
           await view.findByText('Sitzung abgelaufen. Melden Sie sich an, die Eingaben bleiben erhalten.');
           expect(view.getByRole('link', { name: 'Anmelden' })).toHaveAttribute('href', '/login');
@@ -200,7 +216,7 @@ describe('Sandbox registry', () => {
           expect(rating.closest('.check-capture__rating')?.firstElementChild).toHaveTextContent('bestückt');
           expect(rating.closest('.check-capture__rating')?.querySelector('.check-capture__error')).toHaveTextContent('Höchstens 2 möglich, die Menge ist 2.');
          }
-         if (id === 'rating-not-rated') {
+          if (id === 'rating-not-rated') {
            const row = view.container.querySelector('[data-quality="bestückt"]')!;
            expect(view.getByRole('button', { name: 'bestückt: nicht bewertet' })).toHaveAttribute('aria-pressed', 'true');
            expect(row.querySelector('input')).toBeDisabled();
@@ -237,6 +253,44 @@ describe('Sandbox registry', () => {
       view.unmount(); router.dispose();
     }
   }, 20000);
+
+  it('sets and withdraws a Prüfmerkmal reason with the fake backend', async () => {
+    const entry = registry.find(({ id }) => id === 'check-capture')!;
+    const scenario = entry.scenarios.find(({ id }) => id === 'standard')!;
+    const checkBackend = new FakeCheckBackend();
+    scenario.setup({ backend: new FakeCategoryBackend(), checkBackend, draftStore: new MemoryDraftStore(), client: 'Demo',
+      log: () => undefined, go: () => undefined, initialMarker: undefined, clearMarker: () => undefined,
+      useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined });
+    const control = { backend: new FakeCategoryBackend(), checkBackend, draftStore: new MemoryDraftStore(), client: 'Demo',
+      log: () => undefined, go: () => undefined, initialMarker: undefined, clearMarker: () => undefined,
+      useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+    const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], {
+      initialEntries: ['/my-clients/Demo/checks/demo-check/units/WC%202/items/M%C3%BClleimer'],
+    });
+    const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
+    const toggle = await view.findByRole('button', { name: 'WC 2 Mülleimer nicht bewerten' });
+    await userEvent.click(toggle);
+    const reason = await view.findByRole('textbox', { name: 'Begründung' });
+    await userEvent.type(reason, 'Baustelle');
+    fireEvent.blur(reason);
+    await waitFor(() => expect(checkBackend.reasonCalls).toHaveLength(1));
+    expect(checkBackend.quantityCalls).toHaveLength(0);
+    expect(checkBackend.ratingCalls).toHaveLength(0);
+    let updated = (await checkBackend.getStructure('Demo', 'demo-check')).units[0].items[0];
+    expect(updated).toMatchObject({ quantity: null, reason: 'Baustelle' });
+    expect(updated.ratings).toHaveLength(2);
+    expect(updated.ratings.every((rating) => rating.value === null && rating.reasonLevel === 'ITEM' && rating.state === 'REASONED')).toBe(true);
+
+    await view.findByText('Begründet nicht bewertet: Baustelle');
+    await checkBackend.saveReason('Demo', 'demo-check', 'WC 2', 'Mülleimer', null);
+    await waitFor(() => expect(checkBackend.reasonCalls).toHaveLength(2));
+    expect(checkBackend.reasonCalls[1].reason).toBeNull();
+    updated = (await checkBackend.getStructure('Demo', 'demo-check')).units[0].items[0];
+    expect(updated).toMatchObject({ quantity: null, reason: null });
+    expect(updated.ratings.every((rating) => rating.value === null && rating.reason === null && rating.reasonLevel === null && rating.state === 'MISSING')).toBe(true);
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount(); router.dispose();
+  });
 
   it('covers overview structure, empty, long names and failure states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-overview')!;

@@ -17,7 +17,9 @@ import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.UUID;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -27,9 +29,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 
 /** Integrationsrisiko: PostgreSQL-Constraints, Composite-FKs, tenant/owner SQL-Filter und FOR UPDATE-Serialisierung. */
 @Tag("integration")
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class CheckEntryRepositoryIT {
     private static TestDatabase database;
     private static com.zaxxer.hikari.HikariDataSource pool;
@@ -42,12 +48,89 @@ class CheckEntryRepositoryIT {
         config.setJdbcUrl(database.jdbcUrl()); config.setUsername(database.user()); config.setPassword(database.password());
         config.setMaximumPoolSize(8); config.addDataSourceProperty("ApplicationName", "checkit-check-entry-it");
         pool = new com.zaxxer.hikari.HikariDataSource(config);
-        Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
+        Flyway.configure().dataSource(pool).locations("classpath:db/migration").target("20").load().migrate();
         entries = new JdbcCheckEntryRepository(source());
     }
 
     @AfterAll
     static void closeDatabase() { if (pool != null) pool.close(); }
+
+    @Test
+    @Order(1)
+    void v21NormalizesReasonedItemLegacyDataAndEnforcesItsCheck() throws Exception {
+        Fixture fixture = fixture("entries-v21-legacy");
+        try (var connection = pool.getConnection();
+                var item = connection.prepareStatement("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,"
+                        + "categorized_check_element_type_id,quantity,reason) SELECT id,profile_release_id,schema_release_id,?,?,3,'alt' "
+                        + "FROM check_record WHERE id=?");
+                var rating = connection.prepareStatement("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,"
+                        + "categorized_check_element_type_id,quality_element_type_id,value) SELECT id,profile_release_id,schema_release_id,?,?,?,1 "
+                        + "FROM check_record WHERE id=?")) {
+            item.setLong(1, fixture.unitId()); item.setLong(2, fixture.assignmentId()); item.setLong(3, fixture.checkRowId());
+            assertEquals(1, item.executeUpdate());
+            rating.setLong(1, fixture.unitId()); rating.setLong(2, fixture.assignmentId());
+            rating.setLong(3, fixture.qualityId()); rating.setLong(4, fixture.checkRowId());
+            assertEquals(1, rating.executeUpdate());
+        }
+
+        Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
+
+        assertEquals(List.of("null:alt"), queryItem(fixture.checkRowId()));
+        assertEquals(0, count("check_rating", fixture.checkRowId()), "V21 entfernt Ratings zu begründeten Prüfmerkmalen");
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "UPDATE check_item SET quantity=1 WHERE check_id=? AND unit_id=? AND categorized_check_element_type_id=?")) {
+            statement.setLong(1, fixture.checkRowId()); statement.setLong(2, fixture.unitId()); statement.setLong(3, fixture.assignmentId());
+            SQLException failure = assertThrows(SQLException.class, statement::executeUpdate);
+            assertEquals("23514", failure.getSQLState(), "direktes SQL darf Menge und Prüfmerkmal-Begründung nicht kombinieren");
+        }
+
+        CheckScope manager = new CheckScope(fixture.clientId(), null);
+        entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), null);
+        long otherAssignment = addOtherAssignment(fixture);
+        insertItemAndRating(fixture, otherAssignment, fixture.secondQualityId());
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE);
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Zeilengrund");
+        entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), "Grund");
+        CheckEntry excluded = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
+        assertEquals("Grund", excluded.reason());
+        assertEquals(null, excluded.quantity());
+        assertTrue(excluded.ratings().isEmpty());
+        assertTrue(excluded.notRated().isEmpty());
+        CheckEntry untouched = entries.find(manager, fixture.publicId(), fixture.unitId(), otherAssignment);
+        assertEquals(new BigDecimal("2"), untouched.quantity());
+        assertEquals(Map.of(fixture.secondQualityId(), BigDecimal.ONE), untouched.ratings());
+
+        entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), null);
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE);
+        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Zeilengrund");
+
+        String triggerFunction = "fail_item_reason_delete_" + fixture.checkRowId();
+        String trigger = "fail_item_reason_rating_delete_" + fixture.checkRowId();
+        try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE FUNCTION " + triggerFunction + "() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+                    + "RAISE EXCEPTION 'injected item reason delete failure'; END $$");
+            statement.execute("CREATE TRIGGER " + trigger + " BEFORE DELETE ON check_rating FOR EACH ROW EXECUTE FUNCTION "
+                    + triggerFunction + "()");
+        }
+        try {
+            assertThrows(IllegalStateException.class, () -> entries.putReason(manager, fixture.publicId(), fixture.unitId(),
+                    fixture.assignmentId(), "Grund"));
+            CheckEntry rolledBack = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
+            assertEquals(new BigDecimal("3"), rolledBack.quantity(), "Fehler beim Löschen rollt auch die Begründung zurück");
+            assertEquals(Map.of(fixture.qualityId(), BigDecimal.ONE), rolledBack.ratings(), "Fehler beim Löschen stellt Werte wieder her");
+            assertEquals(Map.of(fixture.secondQualityId(), "Zeilengrund"), rolledBack.notRated(), "Fehler stellt Zeilenbegründungen wieder her");
+        } finally {
+            try (var connection = pool.getConnection(); var statement = connection.createStatement()) {
+                statement.execute("DROP TRIGGER " + trigger + " ON check_rating");
+                statement.execute("DROP FUNCTION " + triggerFunction + "()");
+            }
+        }
+        entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), "Grund");
+        assertTrue(entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).ratings().isEmpty(),
+                "erfolgreiches Prüfmerkmal-Begründen muss alle Ratings dieses Merkmals löschen");
+    }
 
     @Test
     void entriesAreBoundToVersionOfCheckAndWritesAreScoped() throws Exception {
@@ -397,6 +480,13 @@ class CheckEntryRepositoryIT {
             statement.setLong(1,checkId); try(var rows=statement.executeQuery()) { rows.next(); return rows.getInt(1); }
         }
     }
+    private static List<String> queryItem(long checkId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT COALESCE(quantity::text,'null') || ':' || reason FROM check_item WHERE check_id=?")) {
+            statement.setLong(1, checkId);
+            try (var rows = statement.executeQuery()) { return rows.next() ? List.of(rows.getString(1)) : List.of(); }
+        }
+    }
     private static void assertConstraintViolation(SqlAction action, String message) throws Exception {
         SQLException failure = assertThrows(SQLException.class, action::run, message);
         assertEquals("23514", failure.getSQLState(), message);
@@ -408,6 +498,25 @@ class CheckEntryRepositoryIT {
             statement.setLong(1, fixture.unitId()); statement.setLong(2, fixture.assignmentId()); statement.setLong(3, qualityId);
             statement.setBigDecimal(4, value); statement.setString(5, reason); statement.setLong(6, fixture.checkRowId());
             statement.executeUpdate();
+        }
+    }
+    private static long addOtherAssignment(Fixture fixture) throws SQLException {
+        long type = insert("INSERT INTO release_check_element_type(schema_release_id,origin_id,name) "
+                + "SELECT schema_release_id,99,'Other type' FROM release_unit_under_test WHERE id=? RETURNING id", fixture.unitId());
+        return insert("INSERT INTO release_categorized_check_element_type(schema_release_id,origin_id,category_id,check_element_type_id,importance) "
+                + "SELECT schema_release_id,99,category_id,?,1 FROM release_unit_under_test WHERE id=? RETURNING id", type, fixture.unitId());
+    }
+    private static void insertItemAndRating(Fixture fixture, long assignmentId, long qualityId) throws SQLException {
+        try (var connection = pool.getConnection();
+                var item = connection.prepareStatement("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,"
+                        + "categorized_check_element_type_id,quantity) SELECT id,profile_release_id,schema_release_id,?,?,2 FROM check_record WHERE id=?");
+                var rating = connection.prepareStatement("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,"
+                        + "categorized_check_element_type_id,quality_element_type_id,value) SELECT id,profile_release_id,schema_release_id,?,?,?,1 "
+                        + "FROM check_record WHERE id=?")) {
+            item.setLong(1, fixture.unitId()); item.setLong(2, assignmentId); item.setLong(3, fixture.checkRowId());
+            assertEquals(1, item.executeUpdate());
+            rating.setLong(1, fixture.unitId()); rating.setLong(2, assignmentId); rating.setLong(3, qualityId);
+            rating.setLong(4, fixture.checkRowId()); assertEquals(1, rating.executeUpdate());
         }
     }
     @FunctionalInterface private interface SqlAction { void run() throws SQLException; }
