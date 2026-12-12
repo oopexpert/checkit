@@ -90,7 +90,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-4.27 | Umbau US-4.6, US-4.5, US-4.1 datenbasiert | E4 Nachlauf Altlauf-Umbau | Done | [US-4.27](../workflow/E4-pruefung/US-4.27-umbau-loeschen-freigabe-1.md) |
 | US-4.28 | Umbau US-4.3, US-4.2, US-4.4 datenbasiert; Volllauf Welle 2 | E4 Nachlauf Altlauf-Umbau | Done | [US-4.28](../workflow/E4-pruefung/US-4.28-umbau-freigabe-2.md) |
 | US-4.29 | smoke.mjs grob in Themen-Dateien schneiden | E4 Nachlauf Skript-Pflege | Done | [US-4.29](../workflow/E4-pruefung/US-4.29-smoke-in-themen-schneiden.md) |
-| US-4.30 | Erfassung: Bewertungsart je Zeile (bewertet, nicht bewertet), Alles ok und Nicht bewertet auf Zeile, Prüfmerkmal, Prüfobjekt | E4 Nachlauf Bedienung | Draft | [US-4.30](../workflow/E4-pruefung/US-4.30-erfassung-nicht-bewertet-und-erfuellt-knoepfe.md) |
+| US-4.30 | Erfassung: Bewertungsart je Zeile (bewertet, nicht bewertet), Alles ok und Nicht bewertet auf Zeile, Prüfmerkmal, Prüfobjekt | E4 Nachlauf Bedienung | Done | [US-4.30](../workflow/E4-pruefung/US-4.30-erfassung-nicht-bewertet-und-erfuellt-knoepfe.md) |
 | US-4.31 | Erfassung: Zeilenlayout (Name oben), Hinweise oberhalb des Feldes, Toast beim Speichern | E4 Nachlauf Bedienung | Done | [US-4.31](../workflow/E4-pruefung/US-4.31-erfassung-zeilenlayout-und-toast.md) |
 | US-4.32 | Fehlermeldung "Menge zu klein" nennt richtigen Wert und richtige Zeile | E4 Nachlauf Bedienung | Done | [US-4.32](../workflow/E4-pruefung/US-4.32-fehlermeldung-menge-zu-klein.md) |
 | US-4.33 | Automatisches Senden nach Rückkehr des Netzes | E4 Nachlauf Offline | Done | [US-4.33](../workflow/E4-pruefung/US-4.33-automatisches-senden.md) |
