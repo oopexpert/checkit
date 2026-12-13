@@ -364,6 +364,7 @@ body {
 .check-capture__actions { display: grid; gap: var(--space-3); margin-block-start: var(--space-5); }
 .check-capture__actions > p { min-height: 1.5em; margin: 0; color: var(--color-text-muted); }
 .check-capture__actions .button { width: 100%; min-height: var(--target-size); }
+.check-capture__primary { width: 100%; min-height: var(--target-size); margin-block: var(--space-4); }
 .check-capture__back { display: flex; justify-content: flex-start; }
 .check-capture__reason { display: grid; gap: var(--space-2); margin-block-start: var(--space-4); }
 .check-capture__reason-toggle { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target-size); }

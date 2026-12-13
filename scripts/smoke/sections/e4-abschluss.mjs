@@ -402,7 +402,7 @@ export async function run(ctx) {
       try {
         await waitExpression(`innerWidth===320&&document.querySelector('.check-capture__pending-count')?.textContent.includes('2 Änderungen noch nicht gesendet')&&!![...document.querySelectorAll('.check-capture__status button')].find((button)=>button.textContent.trim()==='Jetzt senden')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Offline-Status, Zähler und Senden bei 320 px ohne Seitenscroll')
       } finally { await restoreWindowViewport() }
-      await click(`document.querySelector('.check-capture__actions .button:not(.button--secondary)')`, 'Offline zum nächsten Erfassungsbildschirm wechseln')
+      await click(`document.querySelector('.check-capture__primary')`, 'Offline zum nächsten Erfassungsbildschirm wechseln')
       const nextPath = captureUrl('netzAus', 'WC 2', 'Tür')
       await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Anderen Erfassungsbildschirm mit geladener Struktur anzeigen')
       const offlineNextState = await evaluate(`({quantity:document.querySelector('#capture-quantity')?.value,count:document.querySelector('.check-capture__pending-count')?.textContent.trim(),alert:[...document.querySelectorAll('[role=alert]')].map((element)=>element.textContent.trim()).filter(Boolean)})`)
@@ -651,7 +651,7 @@ export async function run(ctx) {
         await trackedClick(`[...document.querySelectorAll('button')].find((button)=>button.textContent.trim().startsWith('Alle ')&&button.textContent.trim().endsWith(', weiter'))`, `US-4.21 ${item.unit}/${item.checkElementType}: ${label}`)
         await waitExpression(`document.querySelector('h1')?.textContent.trim().includes(${JSON.stringify(items[index + 1].checkElementType)})&&!!document.querySelector('#capture-quantity')`, `US-4.21 nächstes Prüfmerkmal ${index + 2}`)
       } else {
-        await trackedClick(`[...document.querySelectorAll('.check-capture__actions a')].find((link)=>link.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.21 letztes Prüfmerkmal zur Zusammenfassung')
+        await trackedClick(`[...document.querySelectorAll('.check-capture__actions a, .check-capture__primary')].find((link)=>link.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.21 letztes Prüfmerkmal zur Zusammenfassung')
         await waitExpression(`location.pathname===${JSON.stringify(`${overviewPrefix}${encodeURIComponent(S.us421CheckId )}/summary`)}&&!!document.querySelector('.check-summary__content')`, 'US-4.21 Zusammenfassung')
       }
     }

@@ -641,6 +641,16 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   if (membership !== 'member') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
   if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t(checkNotFound ? 'checks.capture.checkNotFound' : 'checks.capture.itemNotFound')}</p><Link to={checkNotFound ? basePath : overviewPath}>{t(checkNotFound ? 'checks.delete.backToList' : 'checks.capture.overview')}</Link></section>;
 
+  const primaryButton = readOnly || unitExcluded || !current ? null : (
+                next
+                  ? <button ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" type="button" onClick={() => void primaryAction()}>{itemReasoned(current.item, reasonSelected) ? t('checks.capture.next') : quantityValue === 0 || current.item.quantity === 0 ? t('checks.capture.zeroNext') : current.item.ratings.every((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? t('checks.capture.next') : t(current.item.ratings.some((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? 'checks.capture.remainingNext' : 'checks.capture.allNext', { count: current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}</button>
+                 : <Link ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" to={summaryPath} onClick={(event) => {
+                   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                   event.preventDefault();
+                   void primaryAction();
+                    }}>{t('checks.capture.toSummary')}</Link>
+  );
+
   return <section className="page check-capture">
     <SaveToast visible={saveToast.visible} announced={saveToast.announced} label={t('checks.capture.status.saved')} />
     <Link to={overviewPath}>{t('checks.capture.overview')}</Link>
@@ -674,31 +684,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
           {current.item.defaultQuantity === null && <p id="capture-quantity-hint" className="check-capture__hint">{t('checks.capture.noDefault')}</p>}
           {(quantityValue === 0 || current.item.quantity === 0) && <p className="check-capture__hint">{t('checks.capture.quantityZeroHint')}</p>}
-        </div>
-        <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.ratingsHeading')}</p>
-            {current.item.ratings.map((rating, index) => <CaptureRatingRow key={rating.qualityElementType} rating={rating} index={index}
-              quantityText={unitExcluded ? '' : quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
-              reasonText={ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? ''}
-              reasonError={errors[ratingReasonErrorKey(rating.qualityElementType)] ?? errors.reason ?? ''}
-              valueError={errors[rating.qualityElementType] ?? ''}
-              error={saveState === 'failed' ? t('checks.capture.status.failed') : ''}
-               local={!itemReasoned(current.item, reasonSelected) && (hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType)
-                 || hasLocalRatingReason(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType))}
-                readOnly={readOnly} busy={saveState === 'saving'} itemNotRated={itemReasoned(current.item, reasonSelected)} unitExcluded={unitExcluded} unitReason={current.unit.reason ?? ''}
-                evaluated={!ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)}
-              valueRef={(element) => { ratingRefs.current[rating.qualityElementType] = element; }}
-              reasonRef={(element) => { ratingReasonRefs.current[rating.qualityElementType] = element; }}
-              onValueChange={(value) => { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: value })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); }}
-              onValueBlur={() => { void commitRating(rating.qualityElementType); }}
-              onValueEnter={() => { const nextQuality = current.item.ratings[index + 1]?.qualityElementType; if (nextQuality) ratingRefs.current[nextQuality]?.focus(); else navigateTo(next); }}
-              onValueEscape={() => { const latest = current.item.ratings.find((entry) => entry.qualityElementType === rating.qualityElementType);
-                setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: latest?.value === null || latest?.value === undefined ? '' : formatQuantity(latest.value) }));
-                setErrors((previous) => ({ ...previous, [rating.qualityElementType]: '' })); }}
-              onReasonChange={(value) => { setRatingReasonTexts((values) => ({ ...values, [rating.qualityElementType]: value })); setErrors((prev) => ({ ...prev, [ratingReasonErrorKey(rating.qualityElementType)]: '' })); }}
-              onReasonBlur={() => { void saveRatingReason(rating.qualityElementType, ratingReasonTexts[rating.qualityElementType] ?? ''); }}
-              onModeChange={(evaluated) => { void setRatingMode(rating, evaluated); }}
-              onEverythingOk={() => { void fillRating(rating.qualityElementType); }}
-              text={(key, params) => String(t(key, params as never))} />)}
         </div>
           {!readOnly && !unitExcluded && quantityValue !== 0 && current.item.quantity !== 0 && <div className="check-capture__reason">
             <button id="capture-item-not-rated" type="button" className="button button--secondary check-capture__reason-toggle"
@@ -738,6 +723,32 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
                <p id="capture-reason-error" className="check-capture__error" aria-live="polite">{reasonError || errors.reason}</p>
            </div>
          </div>}
+        <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.ratingsHeading')}</p>
+            {current.item.ratings.map((rating, index) => <CaptureRatingRow key={rating.qualityElementType} rating={rating} index={index}
+              quantityText={unitExcluded ? '' : quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
+              reasonText={ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? ''}
+              reasonError={errors[ratingReasonErrorKey(rating.qualityElementType)] ?? errors.reason ?? ''}
+              valueError={errors[rating.qualityElementType] ?? ''}
+              error={saveState === 'failed' ? t('checks.capture.status.failed') : ''}
+               local={!itemReasoned(current.item, reasonSelected) && (hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType)
+                 || hasLocalRatingReason(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType))}
+                readOnly={readOnly} busy={saveState === 'saving'} itemNotRated={itemReasoned(current.item, reasonSelected)} unitExcluded={unitExcluded} unitReason={current.unit.reason ?? ''}
+                evaluated={!ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)}
+              valueRef={(element) => { ratingRefs.current[rating.qualityElementType] = element; }}
+              reasonRef={(element) => { ratingReasonRefs.current[rating.qualityElementType] = element; }}
+              onValueChange={(value) => { setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: value })); setErrors((prev) => ({ ...prev, [rating.qualityElementType]: '' })); }}
+              onValueBlur={() => { void commitRating(rating.qualityElementType); }}
+              onValueEnter={() => { const nextQuality = current.item.ratings[index + 1]?.qualityElementType; if (nextQuality) ratingRefs.current[nextQuality]?.focus(); else navigateTo(next); }}
+              onValueEscape={() => { const latest = current.item.ratings.find((entry) => entry.qualityElementType === rating.qualityElementType);
+                setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: latest?.value === null || latest?.value === undefined ? '' : formatQuantity(latest.value) }));
+                setErrors((previous) => ({ ...previous, [rating.qualityElementType]: '' })); }}
+              onReasonChange={(value) => { setRatingReasonTexts((values) => ({ ...values, [rating.qualityElementType]: value })); setErrors((prev) => ({ ...prev, [ratingReasonErrorKey(rating.qualityElementType)]: '' })); }}
+              onReasonBlur={() => { void saveRatingReason(rating.qualityElementType, ratingReasonTexts[rating.qualityElementType] ?? ''); }}
+              onModeChange={(evaluated) => { void setRatingMode(rating, evaluated); }}
+              onEverythingOk={() => { void fillRating(rating.qualityElementType); }}
+              text={(key, params) => String(t(key, params as never))} />)}
+        </div>
+        {primaryButton}
           {unitExcludedDiscardedCount > 0 && <p className="check-capture__error" role="status" aria-live="polite">
             {t(unitExcludedDiscardedCount === 1 ? 'checks.capture.unitExcludedDiscarded_one' : 'checks.capture.unitExcludedDiscarded_other', { count: unitExcludedDiscardedCount, unit: routeUnit })}
           </p>}
@@ -759,13 +770,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
                 ? <button className="button" type="button" onClick={() => navigateTo(nextAfterUnit)}>{t('checks.capture.next')}</button>
               : <>
                <p>{next ? t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType }) : t('checks.capture.lastTarget')}</p>
-                {next
-                  ? <button ref={(element) => { actionRef.current = element; }} className="button" type="button" onClick={() => void primaryAction()}>{itemReasoned(current.item, reasonSelected) ? t('checks.capture.next') : quantityValue === 0 || current.item.quantity === 0 ? t('checks.capture.zeroNext') : current.item.ratings.every((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? t('checks.capture.next') : t(current.item.ratings.some((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? 'checks.capture.remainingNext' : 'checks.capture.allNext', { count: current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}</button>
-                 : <Link ref={(element) => { actionRef.current = element; }} className="button" to={summaryPath} onClick={(event) => {
-                   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                   event.preventDefault();
-                   void primaryAction();
-                    }}>{t('checks.capture.toSummary')}</Link>}
                 {itemReasoned(current.item, reasonSelected) && <button className="button button--secondary" type="button" disabled>
                   {t('checks.capture.remainingNext', { count: current.item.ratings.length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}
                 </button>}
