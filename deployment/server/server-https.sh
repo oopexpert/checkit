@@ -344,6 +344,9 @@ compute_states() {
 # Setzt TARGET (Zielzustand je Hostname) und prueft die Zulaessigkeit des Modus. Beendet das Skript mit Exit 0, wenn
 # nichts zu tun ist, und mit Exit 1 bei Verstoss. Im Dry-Run (DRY_RUN=1) wird nur gemeldet, DRY_ABORT gesetzt.
 DRY_ABORT=0
+# Gesetzt, wenn Staging-Zertifikate aus dem Speicher entfernt wurden: dann reicht ein Reload nicht (Caddy haelt das
+# Staging-Zertifikat im Arbeitsspeicher und wuerde es weiter ausliefern); ein einmaliger Neustart bestellt genau einmal neu.
+NEED_CADDY_RESTART=0
 gate_mode() {
   local host state need=0 problems=() now failed_at age
   TARGET=()
@@ -710,7 +713,13 @@ apply_caddy() {
 
   if systemctl is-active --quiet caddy; then
     CADDY_WAS_ACTIVE=1
-    if [ "${changed}" -eq 1 ]; then
+    if [ "${NEED_CADDY_RESTART}" -eq 1 ]; then
+      log "Staging-Zertifikate wurden entfernt: einmaliger Neustart von Caddy (bestellt genau einmal neu; Datenverzeichnis bleibt erhalten) ..."
+      if ! systemctl restart caddy; then
+        journalctl -u caddy -n 40 --no-pager -o cat 2>&1 | mask_secrets >&2 || true
+        die "systemctl restart caddy ist fehlgeschlagen."
+      fi
+    elif [ "${changed}" -eq 1 ]; then
       log "Lade die Konfiguration neu (systemctl reload caddy, kein Neustart) ..."
       if ! systemctl reload caddy; then
         [ ! -f "${CADDYFILE}.bak" ] || cp -p -- "${CADDYFILE}.bak" "${CADDYFILE}"
@@ -743,6 +752,7 @@ purge_staging_certs() {
       [ -n "${dir}" ] || continue
       log "Entferne das Staging-Zertifikat von ${host} aus dem Caddy-Speicher: ${dir}"
       rm -rf -- "${dir}"
+      NEED_CADDY_RESTART=1
     done < <(find /var/lib/caddy -maxdepth 8 -type d -path '*/certificates/acme-staging-*' -name "${host}" 2>/dev/null || true)
   done
 }
