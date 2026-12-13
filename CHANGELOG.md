@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (2026-12-13)
+
+- US-4.34: Logo ersetzt Markentext und Start, schlanke Anmeldeseite
+- fix: Staging-Zertifikate vor der Produktionsbestellung entfernen und Caddy einmal neu starten; Stand HTTPS
+
 ## 0.1.0 (2026-12-13)
 
 - fix: Frontend-Tests laufen in fester Zeitzone Europe/Berlin (schlugen auf UTC-Runnern fehl)
