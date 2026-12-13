@@ -2,6 +2,7 @@
 # Alles ausschliessen, nur backend/ zulassen, dann Build-Ausgaben und lokale Dateien wieder ausnehmen.
 *
 !backend
+!pom.xml
 backend/target
 backend/Dockerfile.dockerignore
 **/.env

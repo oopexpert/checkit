@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.oopexpert.checkit</groupId>
+        <artifactId>checkit-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <!-- Deployment-Artefakt: GENAU EIN ausfuehrbares Jar deployment/target/checkit-<version>.jar
+         (Backend, alle Abhaengigkeiten und das gebaute Frontend unter static/; Start: java -jar).
+         Das Modul ist vom Entwicklungsablauf getrennt: "mvn package" im Ordner backend (Dev-Skripte, Docker-Build)
+         beruehrt es nicht und erzeugt weiterhin backend/target/checkit-backend.jar plus backend/target/lib/. -->
+    <artifactId>checkit-deployment</artifactId>
+    <packaging>jar</packaging>
+    <name>checkit-deployment</name>
+
+    <!-- Wie in backend/pom.xml (ADR-11): ${project.basedir} wird in Abhaengigkeits-poms nicht aufgeloest, deshalb
+         hier erneut deklariert, damit oopdi-core und security fuer die Aufloesung der transitiven Abhaengigkeiten
+         des Backends ohne Zugangsdaten gefunden werden. -->
+    <repositories>
+        <repository>
+            <id>checkit-libs</id>
+            <url>file://${project.basedir}/../backend/libs-repo</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <dependency>
+            <groupId>de.oopexpert.checkit</groupId>
+            <artifactId>checkit-backend</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>checkit-${project.version}</finalName>
+        <plugins>
+            <!-- Das Frontend muss vorher vom Modul frontend gebaut worden sein (Reaktor-Reihenfolge). Ohne diese Pruefung
+                 wuerde ein "mvn -pl deployment package" still ein Jar ohne Oberflaeche erzeugen. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>${enforcer-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>require-built-frontend</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireFilesExist>
+                                    <files>
+                                        <file>${project.basedir}/../frontend/dist/index.html</file>
+                                    </files>
+                                    <message>frontend/dist/index.html fehlt: erst das Modul frontend bauen (./mvnw package im Wurzelverzeichnis).</message>
+                                </requireFilesExist>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- frontend/dist -> static/ im Jar (Javalin liefert das Frontend aus dem Klassenpfad: static/index.html, static/assets/...) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>${resources-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>copy-frontend-to-static</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/../frontend/dist</directory>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Das duenne Zwischen-Jar (nur static/) immer neu erzeugen: shade ersetzt target/checkit-<version>.jar durch das
+                 zusammengefuehrte Jar, ein zweiter Lauf ohne "clean" wuerde sonst dieses als Eingabe wiederverwenden. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>${jar-plugin.version}</version>
+                <configuration>
+                    <forceCreation>true</forceCreation>
+                </configuration>
+            </plugin>
+            <!-- Alles in EIN Jar: Dienste (META-INF/services) zusammenfuehren (Flyway-Plugins, JDBC-Treiber, Logging, Jetty),
+                 Signaturen und module-info weglassen, Multi-Release-Jars weiter als solche kennzeichnen. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>${shade-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>shade-deployment-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>META-INF/INDEX.LIST</exclude>
+                                        <exclude>module-info.class</exclude>
+                                        <exclude>META-INF/versions/*/module-info.class</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>de.oopexpert.checkit.bootstrap.Main</mainClass>
+                                    <manifestEntries>
+                                        <Multi-Release>true</Multi-Release>
+                                    </manifestEntries>
+                                </transformer>
+                            </transformers>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -3,16 +3,19 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>de.oopexpert.checkit</groupId>
+    <!-- Version, maven.compiler.release, Encoding, enforcer-plugin.version und jar-plugin.version kommen aus der Wurzel-pom (../pom.xml). -->
+    <parent>
+        <groupId>de.oopexpert.checkit</groupId>
+        <artifactId>checkit-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
     <artifactId>checkit-backend</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
     <name>checkit-backend</name>
 
     <properties>
-        <maven.compiler.release>21</maven.compiler.release>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-
         <oopdi.version>2.0.0</oopdi.version>
         <security.version>1.1.0</security.version>
         <javalin.version>7.3.0</javalin.version>
@@ -28,9 +31,7 @@
 
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.6.1</surefire-plugin.version>
-        <jar-plugin.version>3.5.1</jar-plugin.version>
         <dependency-plugin.version>3.11.0</dependency-plugin.version>
-        <enforcer-plugin.version>3.7.0</enforcer-plugin.version>
     </properties>
 
     <!-- ADR-11: oopdi-core und security liegen als eingechecktes Dateirepository im Projekt (siehe libs-repo/README.md). -->

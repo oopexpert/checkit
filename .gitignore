@@ -5,6 +5,8 @@
 target/
 dist/
 node_modules/
+# Von Maven (frontend-maven-plugin) geladenes Node: frontend/node (nicht frontend/src)
+/frontend/node/
 *.tsbuildinfo
 
 # Lokale Umgebung / Secrets

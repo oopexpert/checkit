@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>de.oopexpert.checkit</groupId>
+    <artifactId>checkit-parent</artifactId>
+    <version>${revision}</version>
+    <packaging>pom</packaging>
+    <name>checkit-parent</name>
+
+    <properties>
+        <!-- EINZIGE Versionsquelle des Projekts. Alle Module erben sie ueber ${revision}; der Release-Workflow
+             (.github/workflows/release-version.yml) ersetzt nur diese Zeile. Startwert ohne SNAPSHOT. -->
+        <revision>0.0.0</revision>
+
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- false = Tests laufen (auch die Frontend-Tests); -DskipTests ueberschreibt -->
+        <skipTests>false</skipTests>
+
+        <!-- Frontend: das frontend-maven-plugin laedt Node selbst (passend zu "engines" in frontend/package.json) -->
+        <frontend-maven-plugin.version>1.15.1</frontend-maven-plugin.version>
+        <node.version>v24.15.0</node.version>
+
+        <enforcer-plugin.version>3.7.0</enforcer-plugin.version>
+        <jar-plugin.version>3.5.1</jar-plugin.version>
+        <resources-plugin.version>3.4.0</resources-plugin.version>
+        <shade-plugin.version>3.6.2</shade-plugin.version>
+    </properties>
+
+    <!-- Reihenfolge: frontend zuerst (erzeugt frontend/dist), dann backend, dann deployment (fasst alles zu einem Jar zusammen). -->
+    <modules>
+        <module>frontend</module>
+        <module>backend</module>
+        <module>deployment</module>
+    </modules>
+</project>

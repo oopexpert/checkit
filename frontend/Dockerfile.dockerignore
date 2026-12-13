@@ -3,6 +3,9 @@
 *
 !frontend
 frontend/node_modules
+frontend/node
+frontend/pom.xml
+frontend/target
 frontend/dist
 frontend/*.tsbuildinfo
 frontend/Dockerfile.dockerignore

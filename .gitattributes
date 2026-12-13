@@ -1,0 +1,8 @@
+# Maven-Wrapper und Workflows laufen auf Linux-Runnern: LF erzwingen (ein mvnw mit CRLF bricht dort ab).
+mvnw text eol=lf
+mvnw.cmd text eol=crlf
+.mvn/wrapper/maven-wrapper.properties text eol=lf
+.github/workflows/*.yml text eol=lf
+# Server-Skripte und systemd-Units werden unter Linux ausgefuehrt: LF erzwingen.
+*.sh text eol=lf
+*.service text eol=lf

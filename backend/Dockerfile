@@ -7,6 +7,8 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build/backend
 
 # Abhaengigkeiten zuerst (eigene Schicht, wird bei reinen Quelltextaenderungen wiederverwendet)
+# Die Wurzel-pom ist Parent des Backends (Version, Compiler-Einstellungen); ohne ihre Modulverzeichnisse reicht sie dafuer aus.
+COPY pom.xml /build/pom.xml
 COPY backend/pom.xml ./pom.xml
 COPY backend/libs-repo ./libs-repo
 RUN mvn -B -ntp dependency:go-offline
