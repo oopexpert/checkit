@@ -113,4 +113,14 @@ export async function run(ctx) {
     await require(row.gap >= 0 && row.gap <= 16, `Name muss höchstens 16 px über dem Feld enden: ${row.gap}`)
     return `Feld ${row.input.width.toFixed(0)} px breit, drei Knöpfe in derselben Zeile, Abstand Name-Feld ${row.gap.toFixed(1)} px`
   })
+  await step('US-4.31 Begründungsfeld des Prüfmerkmals nur nach Aktivieren sichtbar', async () => {
+    await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')
+    const visible = `(()=>{const f=document.querySelector('#capture-reason-field');return !!f&&f.getBoundingClientRect().height>0&&getComputedStyle(f).display!=='none'})()`
+    await require(!(await evaluate(visible)), 'Begründungsfeld ist ohne Aktivierung sichtbar')
+    await click(`document.querySelector('#capture-item-not-rated')`, 'Prüfmerkmal nicht bewerten aktivieren')
+    await waitExpression(visible, 'Begründungsfeld nach Aktivierung sichtbar')
+    await click(`document.querySelector('#capture-item-not-rated')`, 'Prüfmerkmal nicht bewerten wieder abwählen')
+    await waitExpression(`!(${visible})`, 'Begründungsfeld nach Abwählen wieder ausgeblendet')
+    return 'Begründungsfeld ausgeblendet, nach Klick sichtbar, nach erneutem Klick wieder ausgeblendet'
+  })
 }

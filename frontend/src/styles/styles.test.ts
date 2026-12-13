@@ -96,6 +96,10 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(contrast(colorToken('color-text'), colorToken('color-background'))).toBeGreaterThanOrEqual(7);
   });
 
+  it('blendet das Begruendungsfeld des Pruefmerkmals aus, solange es nicht aktiviert ist (hidden darf nicht von display: grid ueberschrieben werden)', () => {
+    expect(baseCss).toMatch(/\.check-capture__reason-field\[hidden\]\s*\{[^}]*display:\s*none/);
+  });
+
   it('platziert den Speichern-Toast fixiert, klickdurchlaessig und mit semantischem Statusgrün', () => {
     expect(baseCss).toMatch(/\.check-capture__toast\s*\{[^}]*position:\s*fixed[^}]*pointer-events:\s*none/);
     expect(contrast(colorToken('color-on-status'), colorToken('color-status-ok'))).toBeGreaterThanOrEqual(4.5);
