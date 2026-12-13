@@ -11,7 +11,7 @@ Arbeitsmodus (Auftraggeber, 2026-12-13): Änderungen in kurzen Runden mit Entwic
 | 3 | Offene Prüfungen: Die Trefferzahl beim Suchen („2 von 3 Prüfobjekten“) ist entfallen, weil die Zählzeile weg ist. Soll sie direkt unter dem Suchfeld stehen? | nicht entschieden |
 | 4 | Erfassungsseite: Der Fortschrittstext dort heißt weiter „x von y bewertet“, die Übersicht „x von y Bewertungen“. Angleichen? | nicht entschieden |
 
-## Vorgemerkt für die Erfassungsseite (2026-12-13, Auftraggeber: noch NICHT umsetzen, erst bestätigen lassen)
+## Erfassungsseite: Änderungen E1 bis E7 (umgesetzt 2026-12-13), E8 zurückgestellt
 
 | # | Vorgemerkte Änderung | Anmerkung des Orchestrators |
 |---|---|---|
@@ -23,3 +23,19 @@ Arbeitsmodus (Auftraggeber, 2026-12-13): Änderungen in kurzen Runden mit Entwic
 | E6 | Erledigte Bewertungen beim Durchscrollen farblich kenntlich machen: kräftiger GRÜNER Rahmen um das Eingabefeld einer Bewertung, die NICHT mehr offen ist (Korrektur des Auftraggebers 2026-12-13: nicht die offenen, sondern die erledigten bekommen den Rahmen; offene bleiben unmarkiert). Noch nicht umsetzen. | Grün passt zur Übersicht (grüner Kreis mit Haken = bewertet). **Entschieden (2026-12-13): grün gerahmt sind Zeilen mit gespeichertem Wert UND begründet nicht bewertete Zeilen (Variante A, wie die Übersicht); bei den begründet nicht bewerteten, deren Eingabefeld leer und gesperrt ist, sitzt der Rahmen um die ganze Zeile; bei Prüfmerkmal komplett nicht bewertet sind die Bewertungen ausgeblendet, also kein Rahmen.** Rahmen darf nicht die einzige Information sein (Kontrast mindestens 3:1 zum Hintergrund, Tastaturfokus muss unterscheidbar bleiben, Zustand zusätzlich im zugänglichen Namen/Text). Der Rahmen erscheint erst, wenn der Wert gespeichert ist, und verschwindet, wenn das Feld geleert wird. |
 | E7 | Der Text "Als Nächstes: WC 2, Tür" soll rechts oben auf Höhe des Links "Übersicht" stehen und als Navigationslink zum nächsten Prüfmerkmal dienen (Auftraggeber, 2026-12-13; noch nicht umsetzen). Dafür soll ein Knopf "Weiter" wegfallen. | **Entschieden (2026-12-13): nur der graue, normale "Weiter"-Knopf entfällt; der Hauptknopf "Alle 3 erfüllt, weiter" bleibt.** Die Felder speichern bei Fokusverlust (Menge, Bewertung, Begründungen), der Link soll trotzdem dieselbe Prüfung wie `goTo` machen (Begründung Pflicht, Gültigkeit), weil Speichern beim Verlassen asynchron läuft und ein Fehler den Wechsel nicht aufhalten würde: Link mit echter Adresse (`href`) und `onClick` auf `goTo(next)`. Beim Umsetzen beachten: `goTo` prüft Begründungen und speichert Menge/Bewertungen vor dem Wechsel; ein reiner Link muss dasselbe tun (Klick mit Prüfung wie beim Link "Weiter zur Zusammenfassung" in `primaryAction`), sonst gehen Eingaben verloren. Letztes Prüfmerkmal: dort heißt es bisher "Letztes Prüfmerkmal" bzw. "Weiter zur Zusammenfassung". |
 | E8 | **Zurückgestellt (Auftraggeber, 2026-12-13: muss darüber nachdenken).** Verlassen der Erfassungsseite mit halben Angaben (z. B. "nicht bewertet" ohne Begründung): Seite stehen lassen oder Rückfrage? Vorschlag des Orchestrators: Link "Als Nächstes" und Link "Übersicht" prüfen wie `goTo` (Fehler am Feld, Seite bleibt); Browser-Zurück, Menü und Tab schließen über die vorhandene Wächter-Funktion mit Dialog "Eingaben verwerfen?" (Muster: `CategoryCreatePage` mit `useBlocker` und `beforeunload`). Heute prüft nur der Knopf "Weiter" (`goTo`); der Link "Übersicht" und das Menü prüfen nichts, die Begründung ist nur lokal vorhanden. | offen, nicht entscheiden bis der Auftraggeber zurückmeldet |
+
+### Umsetzung E1 bis E7 (2026-12-13, auf Anweisung des Auftraggebers "den Rest umsetzen", E8 zurückgestellt)
+
+Je Schritt ein Commit mit Tests (Frontend), gezieltem Rauchtest im Entwicklungsstack und Browser-Messung im Abschnitt US-4.31 (`e4-erfassung-layout.mjs`). Reihenfolge und Commits (Kurzhashes siehe `git log`):
+
+| Punkt | Ergebnis |
+|---|---|
+| E1 | Zeile "nicht bewertet": Beschriftung nur "Begründung" (Screenreader-Name weiter "Begründung für <Merkmal>"), Hinweis "Begründet nicht bewertet: ..." je Zeile entfällt. Das Prüfmerkmal-Hinweis unter dem Umschalter bleibt. |
+| E5 | Knopf "Nächste offene Bewertung" entfernt; "Alles bewertet" mit Link zur Zusammenfassung bleibt. |
+| E7 | "Als Nächstes: <Prüfobjekt>, <Prüfmerkmal>" als Link rechts neben "Übersicht" (echte Adresse, Klick prüft und speichert über `goTo`); grauer Weiter-Knopf entfernt. Beim ausgeschlossenen Prüfobjekt bleibt "Weiter" (einziger Weg). |
+| E6 | Erledigte Bewertungen (gespeicherter Wert, begründet nicht bewertet) mit 3 px grünem Rahmen (Eingabefeld bzw. ganze Zeile), Text "Bewertet" für Screenreader. |
+| E4 | Bei aktivem "Prüfmerkmal nicht bewerten" kein Sammelknopf und kein Weiter-Knopf; am letzten Prüfmerkmal bleibt der Link zur Zusammenfassung. |
+| E3 | Mengenfeld rechts in der Zeile der Überschrift, daneben nur die Einheit; Beschriftung nur für Screenreader; Fehler und Hinweise zur Menge stehen unter der Zeile. |
+| E2 | Neu in der Prüfungsübersicht: Knopf "<Prüfobjekt> komplett nicht bewerten" je Karte (offene Prüfung) mit Dialog und Pflichtbegründung (`feat:`); von der Erfassungsseite entfernt. Rauchtests US-4.30c auf die Übersicht umgestellt, Sandbox-Szenarien der Erfassung dazu entfernt. Offline-Entwürfe der Art `unitReason` werden weiter gesendet (Altbestand). Die Story-Dokumente US-4.30 bleiben unverändert (Historie). |
+
+Begleitend: erledigte Bewertungen/Zeilen jetzt ohne Statistikzeilen; Rauchtest US-4.16 wartet auf den Fortschritt (war zeitempfindlich).
