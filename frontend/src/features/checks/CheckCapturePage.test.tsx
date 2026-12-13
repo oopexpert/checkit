@@ -811,15 +811,13 @@ describe('CheckCapture', () => {
     await userEvent.tab();
     const error = await screen.findByText('Höchstens 3 möglich, die Menge ist 3.');
     const row = field.closest('.check-capture__rating')!;
-    const elements = [...row.children];
     const label = row.querySelector('label')!;
     expect(row.firstElementChild).toBe(label);
     expect(label.parentElement).toBe(row);
     expect(row.contains(error)).toBe(true);
     expect(row.querySelector('.check-capture__rating-controls')).toBeInTheDocument();
     expect(error.compareDocumentPosition(field.closest('.check-capture__rating-input')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(elements.indexOf(field.closest('.check-capture__rating-input')!)).toBeLessThan(elements.indexOf(screen.getByText('4 von 3 erfüllt')));
-    expect(screen.getByText('4 von 3 erfüllt')).toHaveClass('check-capture__hint');
+    expect(screen.queryByText('4 von 3 erfüllt')).not.toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
   });
 

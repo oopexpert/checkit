@@ -442,8 +442,6 @@
       "ratingReasonLabel": "Begründung für {{quality}}",
       "reasonedRow": "Begründet nicht bewertet: {{reason}}",
       "ofQuantity": "von {{quantity}}",
-      "ratingProgress": "{{value}} von {{quantity}} erfüllt",
-
       "nextTarget": "Als Nächstes: {{unit}}, {{item}}",
       "lastTarget": "Letztes Prüfmerkmal",
       "next": "Weiter",

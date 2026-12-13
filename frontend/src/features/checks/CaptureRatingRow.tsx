@@ -43,6 +43,7 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
   const itemNotRated = props.itemNotRated ?? false;
   const unitExcluded = props.unitExcluded ?? false;
   const locked = reasoned || itemNotRated || unitExcluded;
+  const hintText = unitExcluded ? text('checks.capture.unitReasonSaved', { reason: props.unitReason ?? '' }) : itemNotRated ? '' : reasoned ? text('checks.capture.reasonedRow', { reason: reasonText }) : '';
   return <div className="check-capture__rating" data-quality={quality}>
     <label htmlFor={id}>{quality}</label>
     {local && <p className="check-capture__local-hint">{text('checks.capture.localValue')}</p>}
@@ -60,7 +61,7 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
         <input ref={valueRef} id={id} type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off"
             value={locked ? '' : valueText} readOnly={readOnly} disabled={!readOnly && locked}
           aria-label={text('checks.capture.ratingLabel', { quality, quantity: quantityText || '0' })}
-          aria-invalid={Boolean(reasoned ? reasonError : valueError)} aria-describedby={`${hintId}${!reasoned && valueError ? ` ${errorId}` : ''}`}
+          aria-invalid={Boolean(reasoned ? reasonError : valueError)} aria-describedby={`${hintText ? `${hintId} ` : ''}${!reasoned && valueError ? errorId : ''}`.trim() || undefined}
           onChange={(event) => onValueChange(event.target.value)} onBlur={onValueBlur}
           onKeyDown={(event) => {
             if (event.key === 'Enter') { event.preventDefault(); onValueEnter(); }
@@ -71,8 +72,7 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
       <button type="button" className="button button--secondary check-capture__everything-ok" disabled={readOnly || locked}
         onClick={onEverythingOk}>{text('checks.capture.everythingOk')}</button>
     </div>
-      <p id={hintId} className="check-capture__hint">{unitExcluded ? text('checks.capture.unitReasonSaved', { reason: props.unitReason ?? '' }) : itemNotRated ? '' : reasoned ? text('checks.capture.reasonedRow', { reason: reasonText })
-      : text('checks.capture.ratingProgress', { value: valueText || '0', quantity: quantityText || '0' })}</p>
+      {hintText && <p id={hintId} className="check-capture__hint">{hintText}</p>}
     {reasoned && !itemNotRated && !unitExcluded && <div className="check-capture__rating-reason">
       <label htmlFor={reasonId}>{text('checks.capture.ratingReasonLabel', { quality })}</label>
       <textarea ref={reasonRef} id={reasonId} maxLength={500} value={reasonText} required readOnly={readOnly}
