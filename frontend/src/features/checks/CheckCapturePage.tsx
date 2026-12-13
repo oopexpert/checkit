@@ -675,7 +675,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           {current.item.defaultQuantity === null && <p id="capture-quantity-hint" className="check-capture__hint">{t('checks.capture.noDefault')}</p>}
           {(quantityValue === 0 || current.item.quantity === 0) && <p className="check-capture__hint">{t('checks.capture.quantityZeroHint')}</p>}
         </div>
-        <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.fulfilled')}</p>
+        <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.ratingsHeading')}</p>
             {current.item.ratings.map((rating, index) => <CaptureRatingRow key={rating.qualityElementType} rating={rating} index={index}
               quantityText={unitExcluded ? '' : quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
               reasonText={ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? ''}

@@ -430,7 +430,7 @@
       "unitReasonSaved": "Nicht bewertet: {{reason}}",
       "cancel": "Abbrechen",
       "reasonSaved": "Begründet nicht bewertet: {{reason}}",
-      "fulfilled": "erfüllt",
+      "ratingsHeading": "Bewertungen",
       "ratingLabel": "{{quality}}, erfüllt, von {{quantity}}",
       "evaluated": "bewertet",
       "ratingGroup": "Bewertung für {{quality}}",
