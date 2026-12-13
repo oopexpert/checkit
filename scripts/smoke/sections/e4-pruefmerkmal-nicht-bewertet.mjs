@@ -28,7 +28,7 @@ export async function run(ctx) {
   // Das Begründungsfeld bleibt im DOM (aria-controls), ist aber ohne Zustand "nicht bewertet" versteckt: Sichtbarkeit prüfen, nicht Vorhandensein.
   const reasonVisible = "(()=>{const field=document.querySelector('#capture-reason-field');return Boolean(field)&&!field.hidden&&field.getBoundingClientRect().height>0})()"
   const clickToggle = async (label) => click(`document.querySelector(${JSON.stringify(reasonToggle)})`, label)
-  const modeState = () => evaluate(`(()=>{const toggle=document.querySelector(${JSON.stringify(reasonToggle)});const quantity=document.querySelector('#capture-quantity');const ratings=[...document.querySelectorAll('.check-capture__rating-input input')];const bulk=[...document.querySelectorAll('.check-capture__actions button, .check-capture__primary')].filter(button=>button.textContent.includes('erfüllt'));return {pressed:toggle?.getAttribute('aria-pressed'),toggleText:toggle?.textContent.trim(),quantity:{disabled:quantity?.disabled,value:quantity?.value},ratings:ratings.map(input=>({disabled:input.disabled,value:input.value})),bulk:bulk.map(button=>({disabled:button.disabled,text:button.textContent.trim()})),next:[...document.querySelectorAll('.check-capture__actions button, .check-capture__primary')].find(button=>button.textContent.trim()==='Weiter')?.disabled,reason:document.querySelector(${JSON.stringify(reasonField)})?.value,reasonError:document.querySelector('#capture-reason-error')?.textContent.trim()}})()`)
+  const modeState = () => evaluate(`(()=>{const toggle=document.querySelector(${JSON.stringify(reasonToggle)});const quantity=document.querySelector('#capture-quantity');const ratings=[...document.querySelectorAll('.check-capture__rating-input input')];const bulk=[...document.querySelectorAll('.check-capture__actions button, .check-capture__primary')].filter(button=>button.textContent.includes('erfüllt'));return {pressed:toggle?.getAttribute('aria-pressed'),toggleText:toggle?.textContent.trim(),quantity:{disabled:quantity?.disabled,value:quantity?.value},ratings:ratings.map(input=>({disabled:input.disabled,value:input.value})),bulk:bulk.map(button=>({disabled:button.disabled,text:button.textContent.trim()})),next:!!document.querySelector('a.check-capture__next-link')&&![...document.querySelectorAll('button')].some(button=>button.textContent.trim()==='Weiter'),reason:document.querySelector(${JSON.stringify(reasonField)})?.value,reasonError:document.querySelector('#capture-reason-error')?.textContent.trim()}})()`)
   const reasonWrites = (key, fromIndex) => checkEntryWriteRequests.slice(fromIndex).filter((entry) => entry.path.includes(CAPTURE_IDS[key]) && entry.path.endsWith('/items/Erfassung/reason'))
   const reasonedState = (item) => item?.reason === reason && item.quantity === null
     && item.ratings.every((rating) => rating.value === null && rating.reasonLevel === 'ITEM' && rating.state === 'REASONED')
@@ -50,7 +50,7 @@ export async function run(ctx) {
     const writesBefore = checkEntryWriteRequests.length
     const tag = async (name, fn) => { try { return await fn() } catch (error) { throw new Error('[' + name + '] ' + error.message) } }
     await tag('klick', () => clickToggleAndWait('Prüfmerkmal WC 2 Erfassung nicht bewerten', 'true'))
-    await waitExpression(`document.querySelector(${JSON.stringify(reasonToggle)})?.getAttribute('aria-pressed')==='true'&&document.querySelector('#capture-quantity')?.disabled&&document.querySelector('#capture-quantity')?.value===''&&[...document.querySelectorAll('.check-capture__rating-input input')].length===3&&[...document.querySelectorAll('.check-capture__rating-input input')].every(input=>input.disabled&&input.value==='')&&[...document.querySelectorAll('.check-capture__actions button, .check-capture__primary')].filter(button=>button.textContent.includes('erfüllt')).every(button=>button.disabled)&&[...document.querySelectorAll('.check-capture__actions button, .check-capture__primary')].find(button=>button.textContent.trim()==='Weiter')?.disabled===false`, 'Menge und Felder gesperrt und leer, Sammelklick deaktiviert, Weiter bedienbar')
+    await waitExpression(`document.querySelector(${JSON.stringify(reasonToggle)})?.getAttribute('aria-pressed')==='true'&&document.querySelector('#capture-quantity')?.disabled&&document.querySelector('#capture-quantity')?.value===''&&[...document.querySelectorAll('.check-capture__rating-input input')].length===3&&[...document.querySelectorAll('.check-capture__rating-input input')].every(input=>input.disabled&&input.value==='')&&[...document.querySelectorAll('.check-capture__actions button, .check-capture__primary')].filter(button=>button.textContent.includes('erfüllt')).length===0&&!!document.querySelector('a.check-capture__next-link')&&![...document.querySelectorAll('button')].some(button=>button.textContent.trim()==='Weiter')`, 'Menge und Felder gesperrt und leer, kein Sammelklick und kein Weiter-Knopf, Link Als Nächstes vorhanden')
     await waitExpression(`${reasonVisible}`, 'Begründungsfeld sichtbar')
     await tag('fill', () => fill(reasonField, reason))
     await tag('tab', () => pressKey('Tab', 'Tab', 9))
@@ -58,8 +58,8 @@ export async function run(ctx) {
     const fields = await tag('modeState', () => modeState())
     await require(fields.pressed === 'true' && fields.quantity.disabled && fields.quantity.value === ''
       && fields.ratings.length === 3 && fields.ratings.every((field) => field.disabled && field.value === '')
-      && fields.bulk.length > 0 && fields.bulk.every((button) => button.disabled) && fields.next === false,
-    `Menge/Zeilen/Sammelklick sind nicht leer und gesperrt oder Weiter ist deaktiviert: ${JSON.stringify(fields)}`)
+      && fields.bulk.length === 0 && fields.next === true,
+    `Menge/Zeilen nicht leer und gesperrt, Sammelklick oder Weiter-Knopf vorhanden oder Link Als Nächstes fehlt: ${JSON.stringify(fields)}`)
     const stored = await waitItem('nichtBewertetPruefmerkmal', reasonedState, 'API bestätigt ITEM-Begründung ohne Menge und Zeilenwerte')
     const writes = reasonWrites('nichtBewertetPruefmerkmal', writesBefore)
     await require(stored.status === 200 && reasonedState(stored.item)
@@ -80,7 +80,7 @@ export async function run(ctx) {
     await clickToggleAndWait('Nicht bewertet für Prüfmerkmal auswählen', 'true')
     await waitExpression(`document.querySelector(${JSON.stringify(reasonToggle)})?.getAttribute('aria-pressed')==='true'&&${reasonVisible}`, 'Leeres Begründungsfeld sichtbar')
     await fill(reasonField, '   ')
-    await clickText('button', 'Weiter', 'Leere Begründung verlassen')
+    await click(`document.querySelector('a.check-capture__next-link')`, 'Leere Begründung über den Link Als Nächstes verlassen')
     await waitExpression(`document.querySelector('#capture-reason-error')?.textContent.trim()==='Begründung eintragen.'&&document.activeElement===document.querySelector(${JSON.stringify(reasonField)})`, 'Verständlicher Pflichtfehler am Feld mit Fokus')
     const stored = await getItem('nichtBewertetLeer')
     const writes = reasonWrites('nichtBewertetLeer', writesBefore)

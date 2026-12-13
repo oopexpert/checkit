@@ -278,7 +278,7 @@ export async function run(ctx) {
     await waitExpression(`document.querySelector('#capture-item-not-rated')?.getAttribute('aria-pressed')==='false'`, 'US-4.15 Schaltfläche meldet Auswahl zurückgenommen')
     await click(`document.querySelector('#capture-item-not-rated')`, 'US-4.15 Nicht bewertet erneut auswählen')
     await waitExpression(`document.querySelector('#capture-item-not-rated')?.getAttribute('aria-pressed')==='true'`, 'US-4.15 Schaltfläche erneut aktiv')
-    await clickText('button', 'Weiter', 'US-4.15 leere Begründung absenden')
+    await click(`document.querySelector('a.check-capture__next-link')`, 'US-4.15 leere Begründung über den Link Als Nächstes absenden')
     await waitExpression(`document.querySelector('#capture-reason-error')?.textContent.trim()==='Begründung eintragen.'&&document.activeElement===document.querySelector('#capture-reason')`, 'US-4.15 Pflichtmeldung und Fokus auf Begründung')
     await fill('#capture-reason', 'Tür verschlossen')
     await pressKey('Tab', 'Tab', 9)

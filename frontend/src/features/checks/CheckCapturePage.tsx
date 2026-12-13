@@ -641,7 +641,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   if (membership !== 'member') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
   if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t(checkNotFound ? 'checks.capture.checkNotFound' : 'checks.capture.itemNotFound')}</p><Link to={checkNotFound ? basePath : overviewPath}>{t(checkNotFound ? 'checks.delete.backToList' : 'checks.capture.overview')}</Link></section>;
 
-  const primaryButton = readOnly || unitExcluded || !current ? null : (
+  const primaryButton = readOnly || unitExcluded || !current || (next && itemReasoned(current.item, reasonSelected)) ? null : (
                 next
                   ? <button ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" type="button" onClick={() => void primaryAction()}>{itemReasoned(current.item, reasonSelected) ? t('checks.capture.next') : quantityValue === 0 || current.item.quantity === 0 ? t('checks.capture.zeroNext') : current.item.ratings.every((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? t('checks.capture.next') : t(current.item.ratings.some((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? 'checks.capture.remainingNext' : 'checks.capture.allNext', { count: current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}</button>
                  : <Link ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" to={summaryPath} onClick={(event) => {
@@ -773,9 +773,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
               : unitExcluded
                 ? <button className="button" type="button" onClick={() => navigateTo(nextAfterUnit)}>{t('checks.capture.next')}</button>
               : <>
-                {itemReasoned(current.item, reasonSelected) && <button className="button button--secondary" type="button" disabled>
-                  {t('checks.capture.remainingNext', { count: current.item.ratings.length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}
-                </button>}
                <div className="check-capture__back">{previous && <button className="button button--secondary" type="button" onClick={() => void goTo(previous)}>{t('checks.capture.previous')}</button>}</div>
              </>}
         </div>

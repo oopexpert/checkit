@@ -306,12 +306,13 @@ describe('CheckCapture', () => {
     expect(await runAxe(refreshing.container)).toEqual([]);
   });
 
-  it('bietet mit gespeicherter Begründung nur Weiter statt Sammelklick an', async () => {
+  it('zeigt mit gespeicherter Begründung weder Sammelklick noch Weiter-Knopf an (Weg weiter: Link "Als Nächstes")', async () => {
     const load = vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].reason = 'Tür verschlossen'; data.units[0].items[0].ratings.forEach((rating) => { rating.state = 'REASONED'; }); return data; });
     renderCapture({ load });
     await screen.findByText('Begründet nicht bewertet: Tür verschlossen');
-    expect(screen.getByRole('button', { name: 'Weiter' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Übrige 2 erfüllt, weiter' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Weiter' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /erfüllt, weiter/u })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Als Nächstes: WC 2, Mülleimer' })).toBeInTheDocument();
   });
 
   it('Prüfmerkmal-Begründung leert Menge und Rating-Felder, blockiert Sammelklick und lässt Weiter bedienbar', async () => {
@@ -340,8 +341,8 @@ describe('CheckCapture', () => {
       expect(view.container.querySelector(`[data-quality="${quality}"] .check-capture__everything-ok`)).toBeDisabled();
       expect(screen.queryByRole('textbox', { name: `Begründung für ${quality}` })).not.toBeInTheDocument();
     }
-    expect(screen.getByRole('button', { name: 'Übrige 2 erfüllt, weiter' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Weiter' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Übrige 2 erfüllt, weiter' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Weiter' })).not.toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
   });
 
