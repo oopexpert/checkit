@@ -176,4 +176,17 @@ export async function run(ctx) {
     await require(r.width >= r.bodyWidth - 2 && r.gap >= 12 && r.underline === 'none', `Hauptaktion muss die volle Breite haben, mindestens 12 px Abstand zu den Bewertungen und ohne Unterstreichung: ${JSON.stringify(r)}`)
     return `${r.tag} "${r.text}": ${r.width.toFixed(0)} von ${r.bodyWidth.toFixed(0)} px breit, ${r.gap.toFixed(0)} px Abstand zu den Bewertungen, nicht unterstrichen`
   })
+  await step('US-4.31 Letztes Prüfmerkmal: oben rechts "Zur Zusammenfassung", bei "nicht bewerten" kein Link darunter', async () => {
+    const path = capturePath('layout').replace('/units/WC%202/', '/units/WC%2010/')
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('a.check-capture__next-link')`, 'Letztes Prüfmerkmal mit Link oben rechts')
+    const bar = await evaluate(`(()=>{const a=document.querySelector('a.check-capture__next-link');const o=document.querySelector('.check-capture__overview-link').getBoundingClientRect();const r=a.getBoundingClientRect();return {text:a.textContent.trim(),href:a.getAttribute('href'),rightOfOverview:r.left>o.right,sameRow:r.top<o.bottom&&r.bottom>o.top}})()`)
+    await require(bar.text === 'Zur Zusammenfassung' && bar.href.endsWith('/summary') && bar.rightOfOverview && bar.sameRow, `Link oben rechts fehlt oder steht falsch: ${JSON.stringify(bar)}`)
+    await require(await evaluate(`!!document.querySelector('a.check-capture__primary')`), 'Ohne Umschalter muss die Hauptaktion unter den Bewertungen da sein')
+    await click(`document.querySelector('#capture-item-not-rated')`, 'Prüfmerkmal nicht bewerten aktivieren')
+    await waitExpression(`document.querySelector('#capture-item-not-rated')?.getAttribute('aria-pressed')==='true'&&!document.querySelector('.check-capture__primary')&&!!document.querySelector('a.check-capture__next-link')`, 'Bei aktivem Umschalter keine Hauptaktion unten, Link oben bleibt')
+    await click(`document.querySelector('#capture-item-not-rated')`, 'Umschalter wieder abwählen')
+    await waitExpression(`document.querySelector('#capture-item-not-rated')?.getAttribute('aria-pressed')==='false'&&!!document.querySelector('a.check-capture__primary')`, 'Hauptaktion nach Abwählen wieder da')
+    return 'Link "Zur Zusammenfassung" rechts neben Übersicht; bei aktivem Umschalter keine Hauptaktion unten, nach Abwählen wieder da'
+  })
 }

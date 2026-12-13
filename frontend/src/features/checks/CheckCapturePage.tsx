@@ -594,16 +594,14 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const filledCount = current ? current.item.ratings.length - emptyCount : 0;
   const allQuantity = quantityText || current?.item.defaultQuantity || current?.item.ratings.length;
   const toSummary = !next;
-  const primaryLabel = !current ? '' : itemReasoned(current.item, reasonSelected)
-    ? t(toSummary ? 'checks.capture.toSummary' : 'checks.capture.next')
-    : quantityValue === 0 || current.item.quantity === 0
+  const primaryLabel = !current ? '' : quantityValue === 0 || current.item.quantity === 0
       ? t(toSummary ? 'checks.capture.zeroNextSummary' : 'checks.capture.zeroNext')
       : emptyCount === 0
         ? t(toSummary ? 'checks.capture.toSummary' : 'checks.capture.next')
         : filledCount > 0
           ? t(toSummary ? 'checks.capture.remainingNextSummary' : 'checks.capture.remainingNext', { count: emptyCount, quantity: allQuantity })
           : t(toSummary ? 'checks.capture.allNextSummary' : 'checks.capture.allNext', { count: emptyCount, quantity: allQuantity });
-  const primaryButton = readOnly || unitExcluded || !current || (next && itemReasoned(current.item, reasonSelected)) ? null : (
+  const primaryButton = readOnly || unitExcluded || !current || itemReasoned(current.item, reasonSelected) ? null : (
     next
       ? <button ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" type="button" onClick={() => void primaryAction()}>{primaryLabel}</button>
       : <Link ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" to={summaryPath} onClick={(event) => {
@@ -624,7 +622,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         ? <Link className="check-capture__next-link" to={itemPath({ unit: next.unit.name, item: next.item.checkElementType })}
           onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(next); }}>
           {t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType })}</Link>
-        : <span className="check-capture__next-link">{t('checks.capture.lastTarget')}</span>)}
+        : <Link className="check-capture__next-link" to={summaryPath}
+          onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(); }}>
+          {t('checks.capture.summaryTarget')}</Link>)}
     </div>
     <div className="check-capture__heading-row">
         <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>

@@ -608,6 +608,16 @@ describe('CheckCapture', () => {
     expect(await screen.findByRole('link', { name: 'Weiter zur Zusammenfassung' })).toBeInTheDocument();
     done.unmount();
   });
+  it('bietet am letzten Prüfmerkmal oben rechts "Zur Zusammenfassung" als Link an; bei aktivem "Prüfmerkmal nicht bewerten" entfällt der Link unter den Bewertungen', async () => {
+    const view = renderCapture({ unit: 'WC 2' });
+    const top = await screen.findByRole('link', { name: 'Zur Zusammenfassung' });
+    expect(top).toHaveAttribute('href', expect.stringContaining('/summary'));
+    expect(top.parentElement).toBe(view.container.querySelector('.check-capture__topbar'));
+    expect(screen.getByRole('link', { name: 'Weiter zur Zusammenfassung' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'WC 2 Mülleimer nicht bewerten' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Weiter zur Zusammenfassung' })).not.toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Zur Zusammenfassung' })).toBeInTheDocument();
+  });
   it('zeigt "Als Nächstes" als Link rechts neben "Übersicht", mit Adresse, und prüft wie bisher der Knopf (Pflichtbegründung hält auf der Seite)', async () => {
     const view = renderCapture();
     await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });

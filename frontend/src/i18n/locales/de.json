@@ -443,7 +443,7 @@
       "ratingReasonHeading": "Begründung",
       "ofQuantity": "von {{quantity}}",
       "nextTarget": "Als Nächstes: {{unit}}, {{item}}",
-      "lastTarget": "Letztes Prüfmerkmal",
+      "summaryTarget": "Zur Zusammenfassung",
       "next": "Weiter",
       "previousTarget": "Zurück: {{unit}}, {{item}}",
       "retrySave": "Erneut versuchen",
