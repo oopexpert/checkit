@@ -76,6 +76,31 @@ export async function run(ctx) {
     await waitExpression(`location.pathname==='/my-clients/Abschluss/checks'&&!!document.querySelector('.checks-list')`, 'Prüfungsliste nach Rücknavigation')
     return `Zurück-Link links oberhalb h1 (Abstand ${r.backMargin}), Klick öffnet Prüfungsliste; Beschriftungen ${r.labels.join(', ')} in einer Zeile; keine Zähl- oder Zustandszeile; "Abgeschlossen am" einmal`
   })
+  await step('US-4.17 Prüfmerkmale als Tabelle mit vier Spalten und eigener Mengenspalte', async () => {
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&document.querySelectorAll('.check-overview__items tbody th[scope="row"]').length>0`, 'Prüfmerkmaltabelle mit Zeilenköpfen')
+    const table = await evaluate(`(()=>{const table=document.querySelector('.check-overview__items');const headers=[...table.querySelectorAll('thead th')].map(cell=>cell.textContent.trim());const row=table.querySelector('tbody tr.check-overview__item');return {headers,columns:row?.cells.length,quantity:row?.querySelector('.check-overview__item-quantity')?.textContent.trim(),name:row?.querySelector('th[scope="row"]')?.textContent.trim(),status:row?.querySelector('.check-overview__item-status')?.textContent.trim(),detailColSpan:table.querySelector('.check-overview__item-details td')?.colSpan}})()`)
+    await require(table.headers.join('|') === 'Prüfmerkmal|Menge|Hinweis|Zustand', `Spaltenköpfe fehlen oder sind nicht korrekt: ${JSON.stringify(table.headers)}`)
+    await require(table.columns === 4 && table.detailColSpan === 4, `Prüfmerkmalzeile und aufgeklappte Details müssen vier Spalten verwenden: ${JSON.stringify(table)}`)
+    await require(table.name === 'Sauberkeit' && table.quantity === '2 Stück' && table.status === 'Offen', `Prüfmerkmalname, separate Menge oder Zustand fehlt: ${JSON.stringify(table)}`)
+    return 'Vier Spalten semantisch benannt; Menge getrennt vom Prüfmerkmal, Details über vier Spalten'
+  })
+
+  await step('US-4.17 Prüfmerkmal-Tabelle bei 320 px ohne Seitenscroll und Mengen fluchten', async () => {
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&document.querySelectorAll('.check-overview__items').length===2`, 'Beide Prüfmerkmaltabellen der abgeschlossenen Prüfung')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&document.querySelectorAll('.check-overview__items').length===2&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Beide Prüfmerkmaltabellen bei 320 px ohne Seitenscroll')
+      const state = await evaluate(`(()=>{const tables=[...document.querySelectorAll('.check-overview__items')];const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width}};return {clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,tables:tables.map(table=>({rect:rect(table),names:[...table.querySelectorAll('tbody th[scope="row"]')].map(cell=>rect(cell)),quantities:[...table.querySelectorAll('.check-overview__item-quantity')].filter(cell=>cell.textContent.trim()).map(cell=>rect(cell))}))}})()`)
+      await require(state.scrollWidth <= state.clientWidth, `Seitenscroll bei 320 px durch Prüfmerkmaltabellen: ${JSON.stringify(state)}`)
+      await require(state.tables.every(table=>table.rect.left>=0&&table.rect.right<=state.clientWidth), `Prüfmerkmaltabelle ragt bei 320 px über den Viewport: ${JSON.stringify(state.tables)}`)
+      await require(state.tables.every(table=>table.names.every(name=>name.left>=table.rect.left&&name.right<=table.rect.right)), `Prüfmerkmalname liegt bei 320 px nicht vollständig im Viewport: ${JSON.stringify(state.tables)}`)
+      await require(state.tables.every(table=>table.quantities.length<2||Math.max(...table.quantities.map(cell=>cell.right))-Math.min(...table.quantities.map(cell=>cell.right))<1), `Mengenspalte fluchtet innerhalb mindestens einer Karte nicht: ${JSON.stringify(state.tables)}`)
+    } finally { await restoreWindowViewport() }
+    return 'Tabellen und Namen vollständig sichtbar; Mengen innerhalb der Karte rechtsbündig; kein Seitenscroll bei 320 px'
+  })
+
   await step('US-4.17 Komplett: Zusammenfassung ohne Lücken', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('komplett')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('komplett'))}&&document.querySelector('.check-summary__missing')?.textContent.trim()==='Es fehlen keine Bewertungen.'`, 'Zusammenfassung ohne fehlende Bewertungen')

@@ -42,7 +42,7 @@ describe('CheckOverview', () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getAllByRole('heading')).toHaveLength(3);
     expect(screen.queryByText('2 Prüfobjekte, 2 Prüfmerkmale, 3 Bewertungen')).not.toBeInTheDocument();
-    expect(screen.getByRole('rowheader', { name: 'Mülleimer, 2 Stück' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Mülleimer' })).toBeInTheDocument();
     expect(screen.queryByText('0 von 2 bewertet')).not.toBeInTheDocument();
     expect(screen.getByText('0 von 3 Bewertungen')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('max', '3');
@@ -59,7 +59,7 @@ describe('CheckOverview', () => {
     expect(await runAxe(view.container)).toEqual([]);
   });
 
-  it('zeigt je Prüfmerkmal Name, Menge ohne Text und ein Zustandssymbol in einer kompakten Tabelle', async () => {
+  it('zeigt je Prüfmerkmal vier benannte Tabellenspalten mit separat ausgerichteter Menge', async () => {
     const data: CheckStructure = { ...structure, units: [{ name: 'WC 2', category: 'Sanitär', items: [
       { checkElementType: 'Sauberkeit', unit: 'Stück', defaultQuantity: 2, quantity: 3, reason: null, ratings: [{ qualityElementType: 'sichtbar', value: 3, state: 'RATED' }] },
       { checkElementType: 'Tür', unit: '', defaultQuantity: null, quantity: null, reason: null, ratings: [{ qualityElementType: 'Geruch', value: null, state: 'MISSING' }] },
@@ -67,7 +67,11 @@ describe('CheckOverview', () => {
     ] }] };
     const view = renderOverview(async () => data);
     const table = await screen.findByRole('table', { name: 'Prüfmerkmale von WC 2' });
-    expect(within(table).getAllByRole('row').map((row) => row.textContent)).toEqual(['Sauberkeit, 3 StückBewertet', 'TürOffen', 'Boden, 12,5 m²Bewertet']);
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Prüfmerkmal', 'Menge', 'Hinweis', 'Zustand']);
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((row) => row.textContent)).toEqual(['Sauberkeit3 StückBewertet', 'TürOffen', 'Boden12,5 m²Bewertet']);
+    expect(within(rows[0]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['3 Stück', '', 'Bewertet']);
+    expect(within(rows[1]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['', '', 'Offen']);
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('WC 2 (Sanitär)');
     expect(view.container.querySelector('.check-overview__ratings')).toBeNull();
     expect(await runAxe(view.container)).toEqual([]);
@@ -236,7 +240,7 @@ describe('CheckOverview', () => {
     const column = manager.container.querySelector('.check-overview__completed') as HTMLElement;
     expect(within(column).getByRole('button', { name: 'Wieder öffnen' })).toHaveClass('check-overview__reopen');
     expect(manager.container.querySelector('.check-overview__delete-action')).toBeInTheDocument();
-    expect(screen.queryByText('Zustand')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader', { name: 'Zustand' })).toHaveLength(2);
     expect(screen.queryByText('Abgeschlossen')).not.toBeInTheDocument();
     expect(manager.container.querySelector('.check-overview__counts')).toBeNull();
     expect(screen.queryByText('Es fehlen keine Bewertungen.')).not.toBeInTheDocument();
@@ -301,7 +305,7 @@ describe('CheckOverview', () => {
     renderOverview(async () => completedData);
     expect((await screen.findByText('Abgeschlossen am')).parentElement).toHaveTextContent('10.12.2026, 13:00');
     expect(screen.queryByText('Es fehlen keine Bewertungen.')).not.toBeInTheDocument();
-    expect(screen.queryByText('Zustand')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader', { name: 'Zustand' })).toHaveLength(2);
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
   });
 

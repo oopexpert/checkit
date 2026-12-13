@@ -257,6 +257,13 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                 onClick={() => void includeUnit(unit.name)}>{t('checks.overview.includeUnit')}</button>}
               <table className="check-overview__items">
                 <caption className="visually-hidden">{t('checks.overview.itemsLabel', { unit: unit.name })}</caption>
+                <colgroup><col /><col /><col /><col /></colgroup>
+                <thead className="visually-hidden"><tr>
+                  <th scope="col">{t('checks.overview.itemNameColumn')}</th>
+                  <th scope="col">{t('checks.overview.itemQuantityColumn')}</th>
+                  <th scope="col">{t('checks.overview.itemHintColumn')}</th>
+                  <th scope="col">{t('checks.overview.itemStatusColumn')}</th>
+                </tr></thead>
                 <tbody>
                   {unit.items.map((item) => {
                     const key = `${unit.name}:${item.checkElementType}`;
@@ -269,16 +276,17 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                             ? <Link className="check-overview__item-name" to={`${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit.name)}/items/${encodeURIComponent(item.checkElementType)}`}>{item.checkElementType}</Link>
                             : <button className="check-overview__item-name check-overview__disclosure" type="button" aria-expanded={expanded}
                               onClick={() => setExpandedItems((previous) => ({ ...previous, [key]: !previous[key] }))}>{item.checkElementType}</button>}
-                          {quantity !== null && <span className="check-overview__item-quantity">{item.unit
-                            ? t('checks.overview.itemQuantity', { value: formatQuantity(quantity), unit: item.unit })
-                            : t('checks.overview.itemQuantityNoUnit', { value: formatQuantity(quantity) })}</span>}
                         </th>
+                        <td className="check-overview__item-quantity">{quantity !== null && (item.unit
+                            ? t('checks.overview.itemQuantity', { value: formatQuantity(quantity), unit: item.unit })
+                            : t('checks.overview.itemQuantityNoUnit', { value: formatQuantity(quantity) }))}</td>
+                        <td className="check-overview__item-hint" />
                         <td className="check-overview__item-status">{(() => {
                           const done = !item.ratings.some((rating) => rating.state === 'MISSING');
                           return <ItemStatusSymbol done={done} label={t(done ? 'checks.overview.itemDone' : 'checks.overview.itemOpen')} />;
                         })()}</td>
                       </tr>
-                      {expanded && <tr className="check-overview__item-details"><td colSpan={2}><ul className="check-overview__ratings">
+                      {expanded && <tr className="check-overview__item-details"><td colSpan={4}><ul className="check-overview__ratings">
                         {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.reasonLevel === 'UNIT' ? t('checks.capture.unitReasonSaved', { reason: rating.reason ?? '' }) : rating.state === 'RATED'
                           ? t('checks.overview.completedRated', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 })
                           : rating.state === 'REASONED' ? t('checks.overview.completedReasoned', { reason: item.reason ?? '' })
