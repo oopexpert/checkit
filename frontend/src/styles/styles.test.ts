@@ -100,6 +100,11 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(baseCss).toMatch(/\.check-capture__reason-field\[hidden\]\s*\{[^}]*display:\s*none/);
   });
 
+  it('zeigt den Umschalter "Pruefmerkmal nicht bewerten" zentriert und im aktiven Zustand hervorgehoben (wie die Bewertungsknoepfe)', () => {
+    expect(baseCss).toMatch(/\.check-capture__reason-toggle\s*\{[^}]*justify-content:\s*center/);
+    expect(baseCss).toMatch(/\.check-capture__reason-toggle\[aria-pressed="true"\]\s*\{[^}]*border-color:\s*var\(--color-action\)/);
+  });
+
   it('platziert den Speichern-Toast fixiert, klickdurchlaessig und mit semantischem Statusgrün', () => {
     expect(baseCss).toMatch(/\.check-capture__toast\s*\{[^}]*position:\s*fixed[^}]*pointer-events:\s*none/);
     expect(contrast(colorToken('color-on-status'), colorToken('color-status-ok'))).toBeGreaterThanOrEqual(4.5);
