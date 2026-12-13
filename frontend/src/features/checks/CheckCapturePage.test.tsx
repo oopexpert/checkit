@@ -816,7 +816,7 @@ describe('CheckCapture', () => {
     expect(label.parentElement).toBe(row);
     expect(row.contains(error)).toBe(true);
     expect(row.querySelector('.check-capture__rating-controls')).toBeInTheDocument();
-    expect(error.compareDocumentPosition(field.closest('.check-capture__rating-input')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(field.closest('.check-capture__rating-input')!.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText('4 von 3 erfüllt')).not.toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
   });

@@ -56,7 +56,6 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
           aria-label={text('checks.capture.notEvaluatedFor', { quality })}
            onClick={() => { if (!readOnly && !busy && !itemNotRated && !unitExcluded) onModeChange(false); }}>{text('checks.capture.notEvaluated')}</button>
       </div>
-      <p id={errorId} className="check-capture__error check-capture__rating-error" aria-live="polite">{reasoned ? '' : valueError}</p>
       <div className="check-capture__rating-input">
         <input ref={valueRef} id={id} type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off"
             value={locked ? '' : valueText} readOnly={readOnly} disabled={!readOnly && locked}
@@ -69,6 +68,7 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
           }} />
         <span>{text('checks.capture.ofQuantity', { quantity: quantityText || '0' })}</span>
       </div>
+      <p id={errorId} className="check-capture__error check-capture__rating-error" aria-live="polite">{reasoned ? '' : valueError}</p>
       <button type="button" className="button button--secondary check-capture__everything-ok" disabled={readOnly || locked}
         onClick={onEverythingOk}>{text('checks.capture.everythingOk')}</button>
     </div>
