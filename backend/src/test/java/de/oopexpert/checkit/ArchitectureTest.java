@@ -234,7 +234,7 @@ class ArchitectureTest {
     }
 
     private static boolean isSessionTokenValueAccess(String owner, String methodName) {
-        return owner.equals("de.oopexpert.checkit.domain.SessionToken") && methodName.equals("value");
+        return owner.equals("de.oopexpert.checkit.domain.identity.SessionToken") && methodName.equals("value");
     }
 
     private static ArchCondition<JavaClass> notExposeSessionTokenStrings() {
@@ -278,7 +278,7 @@ class ArchitectureTest {
     }
 
     private static boolean isSessionTokenType(JavaClass javaClass) {
-        return javaClass.getName().equals("de.oopexpert.checkit.domain.SessionToken");
+        return javaClass.getName().equals("de.oopexpert.checkit.domain.identity.SessionToken");
     }
 
     // ---------------------------------------------------------------- Bedingungen

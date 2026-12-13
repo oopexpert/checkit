@@ -3,8 +3,8 @@ package de.oopexpert.checkit.adapters.outbound.security;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-import de.oopexpert.checkit.domain.AuthenticationFailedException;
-import de.oopexpert.checkit.domain.NotAuthenticatedException;
+import de.oopexpert.checkit.domain.identity.AuthenticationFailedException;
+import de.oopexpert.checkit.domain.identity.NotAuthenticatedException;
 import org.junit.jupiter.api.Test;
 
 class SecurityExceptionTranslatorTest {
@@ -17,14 +17,14 @@ class SecurityExceptionTranslatorTest {
 
     @Test void mapsLibraryUserConflictsToAStableConflictCode() {
         var translated = translator.translate(new de.oopexpert.security.domain.model.exception.UserAlreadyExistsException("secret username"));
-        assertEquals("USER_ALREADY_EXISTS", ((de.oopexpert.checkit.domain.AlreadyExistsException) translated).code());
+        assertEquals("USER_ALREADY_EXISTS", ((de.oopexpert.checkit.domain.shared.AlreadyExistsException) translated).code());
     }
 
     @Test void mapsPrivilegeEscalationToForbidden() {
         var translated = translator.translate(
                 new de.oopexpert.security.domain.model.exception.PrivilegeEscalationException("RIGHT_USER_CREATE"));
 
-        assertInstanceOf(de.oopexpert.checkit.domain.AccessDeniedException.class, translated);
+        assertInstanceOf(de.oopexpert.checkit.domain.identity.AccessDeniedException.class, translated);
     }
     @Test void mapsProtectedUserAndLastAdministratorFailuresToStableCodes() {
         assertEquals("SYSTEM_USER_PROTECTED", translator.translate(
@@ -36,7 +36,7 @@ class SecurityExceptionTranslatorTest {
     }
     @Test void mapsGermanLibraryFieldKeysWithoutExposingMessages() {
         var library = new de.oopexpert.security.domain.model.exception.ValidationException(java.util.Map.of("benutzername", "Text", "altesPasswort", "Text"));
-        var translated = (de.oopexpert.checkit.domain.ValidationException) translator.translate(library,
+        var translated = (de.oopexpert.checkit.domain.shared.ValidationException) translator.translate(library,
                 SecurityExceptionTranslator.Operation.PASSWORD_CHANGE);
         assertEquals(java.util.Set.of("username", "currentPassword"), translated.fieldErrors().stream().map(e -> e.field()).collect(java.util.stream.Collectors.toSet()));
         assertEquals("CURRENT_PASSWORD_WRONG", translated.fieldErrors().stream()
@@ -47,7 +47,7 @@ class SecurityExceptionTranslatorTest {
         var library = new de.oopexpert.security.domain.model.exception.ValidationException(
                 java.util.Map.of("altesPasswort", "sensitive library detail"));
 
-        var translated = (de.oopexpert.checkit.domain.ValidationException) translator.translate(library,
+        var translated = (de.oopexpert.checkit.domain.shared.ValidationException) translator.translate(library,
                 SecurityExceptionTranslator.Operation.PASSWORD_CHANGE);
 
         assertEquals("currentPassword", translated.fieldErrors().getFirst().field());
@@ -68,7 +68,7 @@ class SecurityExceptionTranslatorTest {
         var library = new de.oopexpert.security.domain.model.exception.ValidationException(
                 java.util.Map.of("unknownLibraryField", "sensitive detail"));
 
-        var translated = (de.oopexpert.checkit.domain.ValidationException) translator.translate(library,
+        var translated = (de.oopexpert.checkit.domain.shared.ValidationException) translator.translate(library,
                 SecurityExceptionTranslator.Operation.PASSWORD_RESET);
 
         assertEquals(java.util.List.of(), translated.fieldErrors());
@@ -77,7 +77,7 @@ class SecurityExceptionTranslatorTest {
 
     private String translatedField(de.oopexpert.security.domain.model.exception.ValidationException library,
             SecurityExceptionTranslator.Operation operation) {
-        var translated = (de.oopexpert.checkit.domain.ValidationException) translator.translate(library, operation);
+        var translated = (de.oopexpert.checkit.domain.shared.ValidationException) translator.translate(library, operation);
         return translated.fieldErrors().getFirst().field();
     }
 

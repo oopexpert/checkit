@@ -1,6 +1,6 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.RequiredRatingSource;
+import de.oopexpert.checkit.domain.check.RequiredRatingSource;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 @Injectable(profiles = "port")

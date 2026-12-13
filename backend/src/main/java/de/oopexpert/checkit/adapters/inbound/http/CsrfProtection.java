@@ -2,7 +2,7 @@ package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.adapters.shared.Settings;
 import de.oopexpert.checkit.application.SessionContext;
-import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.domain.identity.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.nio.charset.StandardCharsets;

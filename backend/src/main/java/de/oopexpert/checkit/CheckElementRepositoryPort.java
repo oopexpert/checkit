@@ -1,8 +1,8 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.CategoryTypeAssignment;
-import de.oopexpert.checkit.domain.CheckElement;
-import de.oopexpert.checkit.domain.DefaultQuantity;
+import de.oopexpert.checkit.domain.schema.CategoryTypeAssignment;
+import de.oopexpert.checkit.domain.schema.CheckElement;
+import de.oopexpert.checkit.domain.schema.DefaultQuantity;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Optional;

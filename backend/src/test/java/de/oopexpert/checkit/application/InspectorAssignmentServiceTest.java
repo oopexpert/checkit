@@ -7,14 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.AssignmentLogPort;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAssignmentPort;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.AssignmentChange;
-import de.oopexpert.checkit.domain.AssignmentLogEntry;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.ValidationException;
-import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.assignment.AssignmentChange;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.shared.FieldConflictException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,9 +55,9 @@ class InspectorAssignmentServiceTest {
     }
 
     @Test void assignsSortsListsAndReturnsCandidatesWithoutExistingInspectors() {
-        assertEquals(List.of(new InspectorAssignmentService.InspectorView("anna", de.oopexpert.checkit.domain.ClientRole.INSPECTOR, false),
-                new InspectorAssignmentService.InspectorView("manager", de.oopexpert.checkit.domain.ClientRole.MANAGER, true),
-                new InspectorAssignmentService.InspectorView("manager_b", de.oopexpert.checkit.domain.ClientRole.INSPECTOR, true)),
+        assertEquals(List.of(new InspectorAssignmentService.InspectorView("anna", de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR, false),
+                new InspectorAssignmentService.InspectorView("manager", de.oopexpert.checkit.domain.client.ClientRole.MANAGER, true),
+                new InspectorAssignmentService.InspectorView("manager_b", de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR, true)),
                 service.list(ref()));
         assertEquals(List.of("bob", "manager"), service.candidates(ref()));
         service.assign(ref(), " BOB ");
@@ -114,7 +114,7 @@ class InspectorAssignmentServiceTest {
         assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
 
         entries.clear(); assignments.revokeConflict = false; assignments.revokeResult = AssignmentChange.UNCHANGED;
-        assertEquals("ASSIGNMENT_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+        assertEquals("ASSIGNMENT_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.shared.NotFoundException.class,
                 () -> service.revokeInspector(ref(), "bob")).code());
         assertTrue(entries.isEmpty());
 
@@ -124,7 +124,7 @@ class InspectorAssignmentServiceTest {
         assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
     }
 
-    private static ClientRef ref() { return new ClientRef(42, "Acme", de.oopexpert.checkit.domain.ClientRole.MANAGER); }
+    private static ClientRef ref() { return new ClientRef(42, "Acme", de.oopexpert.checkit.domain.client.ClientRole.MANAGER); }
 
     private final class FakeAssignments extends ClientAssignmentPort {
         private List<String> managers = List.of();

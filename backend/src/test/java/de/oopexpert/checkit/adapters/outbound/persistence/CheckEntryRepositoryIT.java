@@ -5,14 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.CheckCompletedException;
-import de.oopexpert.checkit.domain.Check;
-import de.oopexpert.checkit.domain.CheckEntry;
-import de.oopexpert.checkit.domain.CheckItemNotFoundException;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.check.CheckCompletedException;
+import de.oopexpert.checkit.domain.check.Check;
+import de.oopexpert.checkit.domain.check.CheckEntry;
+import de.oopexpert.checkit.domain.check.CheckItemNotFoundException;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.math.BigDecimal;
@@ -350,21 +350,21 @@ class CheckEntryRepositoryIT {
                 entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).unitReason());
         assertUnitExclusionConstraint(fixture, otherUnit, " ", "23514");
         assertUnitExclusionConstraint(fixture, 999_999L, "unbekanntes Prüfobjekt", "23503");
-        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+        assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
                 () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ONE));
-        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+        assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
                 () -> entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE));
-        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+        assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
                 () -> entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), "Grund"));
-        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+        assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
                 () -> entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(),
                         Map.of(fixture.qualityId(), BigDecimal.ONE)));
-        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+        assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
                 () -> entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), Map.of()));
         assertEquals(0, countForUnit("check_item", fixture.checkRowId(), fixture.unitId()),
                 "leeres Sammel-PUT belegt den SQL-Pfad und legt keine check_item-Zeile an");
         // Die übrigen UnitExcludedException-Aufrufe belegen die gemeinsame Domänenregel; das leere putRatings oben belegt requireUnitIncluded in SQL.
-        assertThrows(de.oopexpert.checkit.domain.UnitExcludedException.class,
+        assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
                 () -> entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), "Merkmal"));
 
         Fixture concurrent = fixture("entries-unit-exclusion-lock");
@@ -398,7 +398,7 @@ class CheckEntryRepositoryIT {
             lock.commit();
             assertTrue(waitedForExclusion, "Schreiber muss nachweislich vor Lesen des Ausschlusses an der Sperre warten");
             var rejected = assertThrows(java.util.concurrent.ExecutionException.class, () -> write.get(8, TimeUnit.SECONDS));
-            assertEquals(de.oopexpert.checkit.domain.UnitExcludedException.class, rejected.getCause().getClass());
+            assertEquals(de.oopexpert.checkit.domain.check.UnitExcludedException.class, rejected.getCause().getClass());
         }
 
         entries.putUnitReason(manager, fixture.publicId(), fixture.unitId(), null);
@@ -459,7 +459,7 @@ class CheckEntryRepositoryIT {
             lock.commit();
             assertTrue(lockObserved, "Abschluss muss an der ersten SELECT-FOR-UPDATE-Anweisung warten");
             Check completed = completion.get(8, TimeUnit.SECONDS);
-            assertEquals(de.oopexpert.checkit.domain.CheckState.COMPLETED, completed.state());
+            assertEquals(de.oopexpert.checkit.domain.check.CheckState.COMPLETED, completed.state());
             assertTrue(completed.completedAt() != null);
         }
         assertEquals(new BigDecimal("2"), entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).quantity(),
@@ -519,14 +519,14 @@ class CheckEntryRepositoryIT {
         Fixture inspectorCompletion = fixture("entries-completion-inspector");
         Check completedByInspector = repository().complete(new CheckScope(inspectorCompletion.clientId(), "inspector"),
                 inspectorCompletion.publicId());
-        assertEquals(de.oopexpert.checkit.domain.CheckState.COMPLETED, completedByInspector.state());
-        assertEquals(de.oopexpert.checkit.domain.CheckState.COMPLETED,
+        assertEquals(de.oopexpert.checkit.domain.check.CheckState.COMPLETED, completedByInspector.state());
+        assertEquals(de.oopexpert.checkit.domain.check.CheckState.COMPLETED,
                 repository().find(new CheckScope(inspectorCompletion.clientId(), null), inspectorCompletion.publicId()).orElseThrow().state());
 
         Fixture foreign = fixture("entries-completion-foreign");
         assertThrows(NotFoundException.class, () -> repository().complete(new CheckScope(foreign.clientId(), "other-inspector"), foreign.publicId()));
         assertThrows(NotFoundException.class, () -> repository().complete(new CheckScope(foreign.otherClientId(), null), foreign.publicId()));
-        assertEquals(de.oopexpert.checkit.domain.CheckState.OPEN,
+        assertEquals(de.oopexpert.checkit.domain.check.CheckState.OPEN,
                 repository().find(new CheckScope(foreign.clientId(), null), foreign.publicId()).orElseThrow().state(),
                 "fremde Pruefung bleibt offen");
     }

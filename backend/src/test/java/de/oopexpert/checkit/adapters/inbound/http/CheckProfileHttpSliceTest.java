@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;
@@ -80,7 +80,7 @@ class CheckProfileHttpSliceTest {
     @Test void membersReadReleasedProfilesAndOutsidersAreRefused() {
         var released = app.checkProfileRepository().create(1, "Standard", "manager");
         app.profileReleaseRepository().setCurrent(1, released.id(),
-                new de.oopexpert.checkit.domain.ProfileRelease(3, java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+                new de.oopexpert.checkit.domain.release.ProfileRelease(3, java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
         app.checkProfileRepository().resetCalls();
         String checkable = base.replace("/profiles", "/checkable-profiles");
         assertEquals(401, new SliceHttpClient(app.httpPort()).get(checkable).statusCode());
@@ -106,8 +106,8 @@ class CheckProfileHttpSliceTest {
         var kitchen = app.checkProfileRepository().create(1, "Küche", "manager");
         app.checkProfileRepository().create(1, "Entwurf neu", "manager");
         var released = java.time.Instant.parse("2026-12-10T12:00:00Z");
-        app.profileReleaseRepository().setCurrent(1, standard.id(), new de.oopexpert.checkit.domain.ProfileRelease(3, released, "manager"));
-        app.profileReleaseRepository().setCurrent(1, kitchen.id(), new de.oopexpert.checkit.domain.ProfileRelease(1, released, "manager"));
+        app.profileReleaseRepository().setCurrent(1, standard.id(), new de.oopexpert.checkit.domain.release.ProfileRelease(3, released, "manager"));
+        app.profileReleaseRepository().setCurrent(1, kitchen.id(), new de.oopexpert.checkit.domain.release.ProfileRelease(1, released, "manager"));
         app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
 
         var response = login("inspector").get(base.replace("/profiles", "/checkable-profiles"));
@@ -193,7 +193,7 @@ class CheckProfileHttpSliceTest {
         var standard = app.checkProfileRepository().create(1, "Standard", "manager");
         app.checkProfileRepository().create(1, "Entwurf", "manager");
         app.profileReleaseRepository().setCurrent(1, standard.id(),
-                new de.oopexpert.checkit.domain.ProfileRelease(3, java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+                new de.oopexpert.checkit.domain.release.ProfileRelease(3, java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
 
         JsonNode list = json(login("manager").get(base).body());
         JsonNode released = list.path("profiles").get(1);
@@ -263,9 +263,9 @@ class CheckProfileHttpSliceTest {
     @Test void deleteRequiresManagerBeforeAnyEffectsAndCsrf() {
         var profile = app.checkProfileRepository().create(1, "Büro & Küche", "manager");
         app.qualityElementTypeRepository().create(1, profile.id(), "sichtbar sauber", "manager");
-        app.qualityElementRepository().matrix(1, profile.id(), new de.oopexpert.checkit.domain.QualityElementMatrix(
-                "Büro & Küche", List.of("sichtbar sauber"), List.of(new de.oopexpert.checkit.domain.QualityElementMatrix.Category(
-                        "Sanitär", List.of(new de.oopexpert.checkit.domain.QualityElementMatrix.Row(
+        app.qualityElementRepository().matrix(1, profile.id(), new de.oopexpert.checkit.domain.profile.QualityElementMatrix(
+                "Büro & Küche", List.of("sichtbar sauber"), List.of(new de.oopexpert.checkit.domain.profile.QualityElementMatrix.Category(
+                        "Sanitär", List.of(new de.oopexpert.checkit.domain.profile.QualityElementMatrix.Row(
                                 "Sauberkeit", "m²", List.of("sichtbar sauber")))))));
         app.qualityElementRepository().selectCell(1, profile.id(), "Sanitär", "Sauberkeit", "sichtbar sauber", "manager");
         String path = base + "/B%C3%BCro%20%26%20K%C3%BCche";
@@ -317,7 +317,7 @@ class CheckProfileHttpSliceTest {
         var profile = app.checkProfileRepository().create(1, "Standard", "manager");
         app.qualityElementTypeRepository().create(1, profile.id(), "sichtbar sauber", "manager");
         app.profileReleaseRepository().setCurrent(1, profile.id(),
-                new de.oopexpert.checkit.domain.ProfileRelease(2,
+                new de.oopexpert.checkit.domain.release.ProfileRelease(2,
                         java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
         var manager = login("manager");
 

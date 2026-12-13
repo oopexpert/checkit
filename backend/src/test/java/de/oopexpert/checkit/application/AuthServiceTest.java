@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import de.oopexpert.checkit.AuthenticationPort;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.SessionToken;
-import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.identity.SessionToken;
+import de.oopexpert.checkit.domain.shared.ValidationException;
 import org.junit.jupiter.api.Test;
 
 class AuthServiceTest {

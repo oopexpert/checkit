@@ -1,7 +1,7 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.UnitUnderTest;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
+import de.oopexpert.checkit.domain.schema.UnitUnderTest;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
 import java.util.List;
 import java.util.Optional;
 import de.oopexpert.oopdi.annotation.Injectable;

@@ -4,12 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.CategoryTypeAssignment;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.DefaultQuantity;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.schema.CategoryTypeAssignment;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.DefaultQuantity;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;
@@ -136,7 +136,7 @@ class UnitUnderTestHttpSliceTest {
     }
 
     @Test void findsAndRenamesUnitWithCategoryReadOnlyAndOldAddressNotFound() {
-        application.unitUnderTestRepository().create(1, 1, de.oopexpert.checkit.domain.UnitUnderTestName.from("Raum 1"), "manager");
+        application.unitUnderTestRepository().create(1, 1, de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Raum 1"), "manager");
         var manager = login("manager");
         String item = base + "/Raum%201";
         var found = manager.get(item);
@@ -154,7 +154,7 @@ class UnitUnderTestHttpSliceTest {
         assertProblem(manager.get(item), 404, "UNIT_UNDER_TEST_NOT_FOUND");
         assertTrue(manager.get(base + "/Raum%20Eins").body().contains("\"category\":\"Büro\""));
 
-        application.unitUnderTestRepository().create(1, 1, de.oopexpert.checkit.domain.UnitUnderTestName.from("Anderer Raum"), "manager");
+        application.unitUnderTestRepository().create(1, 1, de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Anderer Raum"), "manager");
         assertDuplicate(manager.put(base + "/Raum%20Eins", "{\"name\":\"Anderer Raum\",\"version\":1}"));
         assertEquals(200, manager.put(base + "/Raum%20Eins", "{\"name\":\"RAUM EINS\",\"version\":1}").statusCode());
         application.unitUnderTestRepository().changeBetweenRequests(1, "RAUM EINS");
@@ -194,7 +194,7 @@ class UnitUnderTestHttpSliceTest {
     }
 
     @Test void singleRouteMutationsRequireCsrf() {
-        application.unitUnderTestRepository().create(1, 1, de.oopexpert.checkit.domain.UnitUnderTestName.from("Raum 1"), "manager");
+        application.unitUnderTestRepository().create(1, 1, de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Raum 1"), "manager");
         var manager = login("manager");
         String item = base + "/Raum%201";
         assertProblem(manager.putWithoutCsrf(item, "{\"name\":\"Geändert\",\"version\":0}"), 403, "CSRF_INVALID");
@@ -227,7 +227,7 @@ class UnitUnderTestHttpSliceTest {
     @Test void deleteRequiresCsrfAndDeletesUnitAndCheckElementsOnce() {
         var manager = login("manager");
         var unit = application.unitUnderTestRepository().create(1, 1,
-                de.oopexpert.checkit.domain.UnitUnderTestName.from("WC"), "manager");
+                de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("WC"), "manager");
         var assignment = new CategoryTypeAssignment(1, CheckElementTypeName.from("Sauberkeit"), "Stück", Importance.rehydrate(5), 0);
         application.checkElementRepository().create(1, unit.id(), assignment, DefaultQuantity.rehydrate(3), "manager");
         application.unitUnderTestRepository().resetCalls();

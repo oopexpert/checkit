@@ -1,10 +1,10 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.UnitUnderTest;
-import de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.UnitUnderTest;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.HashMap;

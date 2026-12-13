@@ -2,13 +2,13 @@ package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.UserAdministrationPort;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.AlreadyExistsException;
-import de.oopexpert.checkit.domain.PasswordPolicy;
-import de.oopexpert.checkit.domain.OwnAccountProtectedException;
-import de.oopexpert.checkit.domain.User;
-import de.oopexpert.checkit.domain.Username;
-import de.oopexpert.checkit.domain.Validation;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.shared.AlreadyExistsException;
+import de.oopexpert.checkit.domain.identity.PasswordPolicy;
+import de.oopexpert.checkit.domain.identity.OwnAccountProtectedException;
+import de.oopexpert.checkit.domain.identity.User;
+import de.oopexpert.checkit.domain.identity.Username;
+import de.oopexpert.checkit.domain.shared.Validation;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.Comparator;
 import java.util.List;
@@ -39,14 +39,14 @@ public class UserAdministrationService {
     public UserView find(String username) {
         requireUserManager();
         return users.find(Username.normalize(username)).map(user -> view(user, authentication.currentUser().username()))
-                .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+                .orElseThrow(() -> new de.oopexpert.checkit.domain.shared.NotFoundException("USER_NOT_FOUND"));
     }
 
     public void resetPassword(String rawUsername, String newInitialPassword) {
         requireUserManager();
         String username = Username.normalize(rawUsername);
         if (username.equals(authentication.currentUser().username())) throw new OwnAccountProtectedException();
-        users.find(username).orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+        users.find(username).orElseThrow(() -> new de.oopexpert.checkit.domain.shared.NotFoundException("USER_NOT_FOUND"));
         Validation validation = new Validation();
         new PasswordPolicy().validate(newInitialPassword, "newInitialPassword", validation);
         validation.throwIfInvalid();
@@ -57,7 +57,7 @@ public class UserAdministrationService {
         requireUserManager();
         String username = Username.normalize(rawUsername);
         if (username.equals(Username.normalize(authentication.currentUser().username()))) throw new OwnAccountProtectedException();
-        users.find(username).orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+        users.find(username).orElseThrow(() -> new de.oopexpert.checkit.domain.shared.NotFoundException("USER_NOT_FOUND"));
         users.delete(username);
     }
 
@@ -71,8 +71,8 @@ public class UserAdministrationService {
         User created;
         try { created = users.create(username, initialPassword); }
         catch (AlreadyExistsException exists) {
-            throw new de.oopexpert.checkit.domain.ValidationException(
-                    List.of(new de.oopexpert.checkit.domain.FieldError("username", "USERNAME_TAKEN")), "USER_ALREADY_EXISTS");
+            throw new de.oopexpert.checkit.domain.shared.ValidationException(
+                    List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "USERNAME_TAKEN")), "USER_ALREADY_EXISTS");
         }
         try {
             users.requirePasswordChange(username, initialPassword);

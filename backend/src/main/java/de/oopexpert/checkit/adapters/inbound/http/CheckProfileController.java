@@ -2,7 +2,7 @@ package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.application.CheckProfileService;
 import de.oopexpert.checkit.application.ClientContextResolver;
-import de.oopexpert.checkit.domain.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRef;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.net.URLEncoder;

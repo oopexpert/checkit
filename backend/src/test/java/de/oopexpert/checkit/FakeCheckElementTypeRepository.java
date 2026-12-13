@@ -1,11 +1,11 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.CheckElementType;
-import de.oopexpert.checkit.domain.CheckElementTypeAlreadyExistsException;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.CheckElementType;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.HashMap;

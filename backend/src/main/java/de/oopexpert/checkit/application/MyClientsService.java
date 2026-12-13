@@ -2,8 +2,8 @@ package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Map;

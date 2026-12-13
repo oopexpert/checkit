@@ -7,13 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
-import de.oopexpert.checkit.domain.ClientContentCounts;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.client.ClientAlreadyExistsException;
+import de.oopexpert.checkit.domain.client.ClientContentCounts;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
@@ -37,7 +37,7 @@ class ClientRepositoryIT {
         var second = fixture.repository.create("Beta", "beta", "security_admin");
 
         assertEquals(List.of(first, second), fixture.repository.findByIds(List.of(second.id(), first.id(), 999L)).stream()
-                .sorted(java.util.Comparator.comparingLong(de.oopexpert.checkit.domain.Client::id)).toList());
+                .sorted(java.util.Comparator.comparingLong(de.oopexpert.checkit.domain.client.Client::id)).toList());
         assertTrue(fixture.repository.findByIds(List.of()).isEmpty());
         fixture.close();
     }
@@ -187,16 +187,16 @@ class ClientRepositoryIT {
         var type = types.create(client.id(), CheckElementTypeName.from("Type"), "unit", "actor");
         var unit = units.create(client.id(), category.id(), UnitUnderTestName.from("Unit"), "actor");
         var assignment = assignments.create(client.id(), category.id(), type,
-                de.oopexpert.checkit.domain.Importance.rehydrate(3), "actor");
-        checkElements.create(client.id(), unit.id(), assignment, de.oopexpert.checkit.domain.DefaultQuantity.rehydrate(5), "actor");
-        var profile = profiles.create(client.id(), de.oopexpert.checkit.domain.CheckProfileName.from("Inspection Profile"), "actor");
-        qualityTypes.create(client.id(), profile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Quality"), "actor");
-        qualityElements.create(client.id(), profile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Quality"),
+                de.oopexpert.checkit.domain.schema.Importance.rehydrate(3), "actor");
+        checkElements.create(client.id(), unit.id(), assignment, de.oopexpert.checkit.domain.schema.DefaultQuantity.rehydrate(5), "actor");
+        var profile = profiles.create(client.id(), de.oopexpert.checkit.domain.profile.CheckProfileName.from("Inspection Profile"), "actor");
+        qualityTypes.create(client.id(), profile.id(), de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Quality"), "actor");
+        qualityElements.create(client.id(), profile.id(), de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Quality"),
                 "Category", "Type", "actor");
         var releaseRepository = new JdbcProfileReleaseRepository(source(fixture));
         releaseRepository.freeze(client.id(), profile.id(), "actor");
         var checkRepository = new JdbcCheckRepository(source(fixture));
-        checkRepository.putWithStatus(new de.oopexpert.checkit.domain.CheckScope(client.id(), "actor"), UUID.randomUUID(),
+        checkRepository.putWithStatus(new de.oopexpert.checkit.domain.check.CheckScope(client.id(), "actor"), UUID.randomUUID(),
                 profile.id(), "actor");
         try (var connection = fixture.pool.getConnection(); var statement = connection.prepareStatement(
                 "INSERT INTO check_unit_exclusion(check_id,profile_release_id,schema_release_id,unit_id,reason) "
@@ -211,15 +211,15 @@ class ClientRepositoryIT {
         var otherType = types.create(other.id(), CheckElementTypeName.from("Other Type"), "unit", "actor");
         var otherUnit = units.create(other.id(), otherCategory.id(), UnitUnderTestName.from("Other Unit"), "actor");
         var otherAssignment = assignments.create(other.id(), otherCategory.id(), otherType,
-                de.oopexpert.checkit.domain.Importance.rehydrate(3), "actor");
+                de.oopexpert.checkit.domain.schema.Importance.rehydrate(3), "actor");
         checkElements.create(other.id(), otherUnit.id(), otherAssignment,
-                de.oopexpert.checkit.domain.DefaultQuantity.rehydrate(5), "actor");
-        var otherProfile = profiles.create(other.id(), de.oopexpert.checkit.domain.CheckProfileName.from("Other Profile"), "actor");
-        qualityTypes.create(other.id(), otherProfile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Other Quality"), "actor");
-        qualityElements.create(other.id(), otherProfile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Other Quality"),
+                de.oopexpert.checkit.domain.schema.DefaultQuantity.rehydrate(5), "actor");
+        var otherProfile = profiles.create(other.id(), de.oopexpert.checkit.domain.profile.CheckProfileName.from("Other Profile"), "actor");
+        qualityTypes.create(other.id(), otherProfile.id(), de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Other Quality"), "actor");
+        qualityElements.create(other.id(), otherProfile.id(), de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Other Quality"),
                 "Other Category", "Other Type", "actor");
         releaseRepository.freeze(other.id(), otherProfile.id(), "actor");
-        checkRepository.putWithStatus(new de.oopexpert.checkit.domain.CheckScope(other.id(), "actor"), UUID.randomUUID(),
+        checkRepository.putWithStatus(new de.oopexpert.checkit.domain.check.CheckScope(other.id(), "actor"), UUID.randomUUID(),
                 otherProfile.id(), "actor");
         assertDeleteHelpersAreTenantScoped(fixture, client.id(), other.id(), otherCategory.id());
         String table = "it_release_client_ref_" + UUID.randomUUID().toString().replace("-", "");
@@ -591,7 +591,7 @@ class ClientRepositoryIT {
             start.await();
             versions.add(repository.rename(id, name, key, "security_admin", 0).version());
             renamed.incrementAndGet();
-        } catch (de.oopexpert.checkit.domain.VersionConflictException conflict) {
+        } catch (de.oopexpert.checkit.domain.shared.VersionConflictException conflict) {
             conflicts.incrementAndGet();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();

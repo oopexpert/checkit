@@ -2,11 +2,11 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.CategoryRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.Category;
-import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.Category;
+import de.oopexpert.checkit.domain.schema.CategoryAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -31,7 +31,7 @@ public class JdbcCategoryRepository extends CategoryRepositoryPort {
             statement.setString(4, actor);
             statement.setLong(5, clientId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new de.oopexpert.checkit.domain.NotFoundException("CLIENT_NOT_FOUND");
+                if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException("CLIENT_NOT_FOUND");
                 return map(row);
             }
         } catch (SQLException failure) {

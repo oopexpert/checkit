@@ -1,7 +1,7 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.identity.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 @Injectable(profiles = "port")

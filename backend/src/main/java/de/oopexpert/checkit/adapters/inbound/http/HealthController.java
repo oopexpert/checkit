@@ -1,9 +1,9 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.application.HealthService;
-import de.oopexpert.checkit.domain.ComponentState;
-import de.oopexpert.checkit.domain.Overall;
-import de.oopexpert.checkit.domain.StatusReport;
+import de.oopexpert.checkit.domain.system.ComponentState;
+import de.oopexpert.checkit.domain.system.Overall;
+import de.oopexpert.checkit.domain.system.StatusReport;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.util.Locale;

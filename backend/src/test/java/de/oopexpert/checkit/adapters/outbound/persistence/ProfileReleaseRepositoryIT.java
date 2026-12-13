@@ -6,15 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ChangeToken;
-import de.oopexpert.checkit.domain.ContentDigest;
-import de.oopexpert.checkit.domain.DraftChangedException;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.NothingToReleaseException;
-import de.oopexpert.checkit.domain.ProfileContent;
-import de.oopexpert.checkit.domain.ReleaseConflictException;
-import de.oopexpert.checkit.domain.SchemaContent;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.release.ChangeToken;
+import de.oopexpert.checkit.domain.release.ContentDigest;
+import de.oopexpert.checkit.domain.release.DraftChangedException;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.release.NothingToReleaseException;
+import de.oopexpert.checkit.domain.release.ProfileContent;
+import de.oopexpert.checkit.domain.release.ReleaseConflictException;
+import de.oopexpert.checkit.domain.release.SchemaContent;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.math.BigDecimal;
@@ -194,7 +194,7 @@ class ProfileReleaseRepositoryIT {
             awaitLockWaits(2);
             lock.commit();
             List<Object> outcomes = List.of(one.get(8, TimeUnit.SECONDS), two.get(8, TimeUnit.SECONDS));
-            assertEquals(1, outcomes.stream().filter(result -> result instanceof de.oopexpert.checkit.domain.ProfileRelease).count());
+            assertEquals(1, outcomes.stream().filter(result -> result instanceof de.oopexpert.checkit.domain.release.ProfileRelease).count());
             assertEquals(1, outcomes.stream().filter(ReleaseConflictException.class::isInstance).count());
             assertEquals(1, countByProfile("profile_release", "origin_profile_id", sameProfile.profileId()));
         }

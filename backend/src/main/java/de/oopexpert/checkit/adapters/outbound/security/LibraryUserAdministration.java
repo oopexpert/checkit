@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
 import de.oopexpert.checkit.UserAdministrationPort;
-import de.oopexpert.checkit.domain.User;
+import de.oopexpert.checkit.domain.identity.User;
 import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.ports.inbound.command.CreateUserCommand;
 import de.oopexpert.security.ports.inbound.command.UpdateUserCommand;
@@ -37,7 +37,7 @@ public class LibraryUserAdministration extends UserAdministrationPort {
     @Override public void requirePasswordChange(String username, String initialPassword) {
         try {
             var user = security.useCase().getUsers().stream().filter(view -> view.name().equals(username)).findFirst()
-                    .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+                    .orElseThrow(() -> new de.oopexpert.checkit.domain.shared.NotFoundException("USER_NOT_FOUND"));
             security.useCase().updateUser(new UpdateUserCommand(user.id(), username, initialPassword));
         } catch (RuntimeException failure) { throw translator.translate(failure); }
     }
@@ -45,19 +45,19 @@ public class LibraryUserAdministration extends UserAdministrationPort {
     @Override public void resetPassword(String username, String newInitialPassword) {
         try {
             var user = security.useCase().getUsers().stream().filter(view -> view.name().equals(username)).findFirst()
-                    .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+                    .orElseThrow(() -> new de.oopexpert.checkit.domain.shared.NotFoundException("USER_NOT_FOUND"));
             security.useCase().updateUser(new UpdateUserCommand(user.id(), username, newInitialPassword));
             security.useCase().revokeUserCliSessions(new RevokeUserCliSessionsCommand(user.id()));
-        } catch (de.oopexpert.checkit.domain.NotFoundException missing) { throw missing; }
+        } catch (de.oopexpert.checkit.domain.shared.NotFoundException missing) { throw missing; }
         catch (RuntimeException failure) { throw translator.translate(failure, SecurityExceptionTranslator.Operation.PASSWORD_RESET); }
     }
 
     @Override public void delete(String username) {
         try {
             var user = security.useCase().getUsers().stream().filter(view -> view.name().equals(username)).findFirst()
-                    .orElseThrow(() -> new de.oopexpert.checkit.domain.NotFoundException("USER_NOT_FOUND"));
+                    .orElseThrow(() -> new de.oopexpert.checkit.domain.shared.NotFoundException("USER_NOT_FOUND"));
             security.useCase().deleteUser(user.id());
-        } catch (de.oopexpert.checkit.domain.NotFoundException missing) { throw missing; }
+        } catch (de.oopexpert.checkit.domain.shared.NotFoundException missing) { throw missing; }
         catch (RuntimeException failure) { throw translator.translate(failure); }
     }
 

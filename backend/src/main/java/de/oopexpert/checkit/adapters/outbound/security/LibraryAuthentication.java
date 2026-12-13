@@ -2,9 +2,9 @@ package de.oopexpert.checkit.adapters.outbound.security;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.AuthorityRefPort;
-import de.oopexpert.checkit.domain.AuthorityReference;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.domain.client.AuthorityReference;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.identity.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.domain.model.ids.SubjectId;
 import de.oopexpert.security.domain.model.ids.AuthorityId;
@@ -63,20 +63,20 @@ public class LibraryAuthentication extends AuthenticationPort {
         de.oopexpert.security.ports.inbound.view.LoginSessionView login;
         try {
             login = security.useCase().currentLogin().orElseThrow(
-                    () -> new de.oopexpert.checkit.domain.NotAuthenticatedException("NOT_AUTHENTICATED"));
+                    () -> new de.oopexpert.checkit.domain.identity.NotAuthenticatedException("NOT_AUTHENTICATED"));
         } catch (RuntimeException failure) {
-            if (failure instanceof de.oopexpert.checkit.domain.NotAuthenticatedException notAuthenticated) throw notAuthenticated;
+            if (failure instanceof de.oopexpert.checkit.domain.identity.NotAuthenticatedException notAuthenticated) throw notAuthenticated;
             throw translator.translate(failure);
         }
         boolean passwordChangeRequired;
         try {
             var user = security.useCase().getUser(login.userId())
-                    .orElseThrow(() -> new de.oopexpert.checkit.domain.NotAuthenticatedException("NOT_AUTHENTICATED"));
+                    .orElseThrow(() -> new de.oopexpert.checkit.domain.identity.NotAuthenticatedException("NOT_AUTHENTICATED"));
             passwordChangeRequired = user.passwordChangeRequired();
         } catch (de.oopexpert.security.domain.model.exception.PasswordChangeRequiredException required) {
             passwordChangeRequired = true;
         } catch (RuntimeException failure) {
-            if (failure instanceof de.oopexpert.checkit.domain.NotAuthenticatedException notAuthenticated) throw notAuthenticated;
+            if (failure instanceof de.oopexpert.checkit.domain.identity.NotAuthenticatedException notAuthenticated) throw notAuthenticated;
             throw translator.translate(failure);
         }
         boolean canManageUsers = false;

@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;

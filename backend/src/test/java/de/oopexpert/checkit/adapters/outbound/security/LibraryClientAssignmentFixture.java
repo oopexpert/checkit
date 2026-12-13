@@ -3,7 +3,7 @@ package de.oopexpert.checkit.adapters.outbound.security;
 import de.oopexpert.checkit.AuthorityRefPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.adapters.shared.Settings;
-import de.oopexpert.checkit.domain.AuthorityReference;
+import de.oopexpert.checkit.domain.client.AuthorityReference;
 import de.oopexpert.checkit.support.TestPasswordHasher;
 import de.oopexpert.security.bootstrap.SecurityConfig;
 import de.oopexpert.security.domain.model.ids.AuthorityId;

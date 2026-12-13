@@ -10,21 +10,21 @@ import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.ProfileReleaseRepositoryPort;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.CheckProfile;
-import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.Client;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
-import de.oopexpert.checkit.domain.ProfileRelease;
-import de.oopexpert.checkit.domain.ValidationException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.profile.CheckProfile;
+import de.oopexpert.checkit.domain.profile.CheckProfileAlreadyExistsException;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.Client;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.FieldConflictException;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.identity.PasswordChangeRequiredException;
+import de.oopexpert.checkit.domain.release.ProfileRelease;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -218,11 +218,11 @@ class CheckProfileServiceTest {
                 new de.oopexpert.checkit.FakeQualityElementRepository(), clients, releaseRepository);
         profileRepository.create(1, "Standard", "manager");
         profileRepository.create(1, "Other", "manager");
-        releaseRepository.setCurrent(1, 1, 99, new de.oopexpert.checkit.domain.ProfileRelease(1,
+        releaseRepository.setCurrent(1, 1, 99, new de.oopexpert.checkit.domain.release.ProfileRelease(1,
                 java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
         var service = service(profileRepository);
 
-        assertThrows(de.oopexpert.checkit.domain.ProfileReleasedException.class, () -> service.delete(FIRST, "Standard"));
+        assertThrows(de.oopexpert.checkit.domain.release.ProfileReleasedException.class, () -> service.delete(FIRST, "Standard"));
 
         assertTrue(profileRepository.findByNameKey(1, "standard").isPresent(), "Pruefprofil bleibt");
         assertEquals(1, releaseRepository.findCurrentNumbers(1).get(1L), "Version bleibt");

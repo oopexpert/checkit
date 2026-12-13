@@ -6,10 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.AssignmentLogPort;
-import de.oopexpert.checkit.domain.AssignmentLogEntry;
-import de.oopexpert.checkit.domain.AssignmentLogEntry.Action;
-import de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome;
-import de.oopexpert.checkit.domain.AssignmentLogEntry.Role;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Action;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Role;
 import de.oopexpert.checkit.support.LogCapture;
 import java.util.ArrayList;
 import java.util.List;

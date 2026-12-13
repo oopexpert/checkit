@@ -3,34 +3,34 @@ package de.oopexpert.checkit.adapters.inbound.http;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import io.javalin.http.HttpResponseException;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.AlreadyExistsException;
-import de.oopexpert.checkit.domain.AssignmentIncompleteException;
-import de.oopexpert.checkit.domain.AuthenticationFailedException;
-import de.oopexpert.checkit.domain.NotAuthenticatedException;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.OwnAccountProtectedException;
-import de.oopexpert.checkit.domain.SystemUserProtectedException;
-import de.oopexpert.checkit.domain.LastAdministratorException;
-import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
-import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
-import de.oopexpert.checkit.domain.ValidationException;
-import de.oopexpert.checkit.domain.VersionConflictException;
-import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
-import de.oopexpert.checkit.domain.ReferenceConflictException;
-import de.oopexpert.checkit.domain.NothingToReleaseException;
-import de.oopexpert.checkit.domain.ProfileReleasedException;
-import de.oopexpert.checkit.domain.CheckIdInUseException;
-import de.oopexpert.checkit.domain.ProfileNotReleasedException;
-import de.oopexpert.checkit.domain.NoRequiredRatingsException;
-import de.oopexpert.checkit.domain.CheckCompletedException;
-import de.oopexpert.checkit.domain.CheckNotCompletedException;
-import de.oopexpert.checkit.domain.ItemNotRatedException;
-import de.oopexpert.checkit.domain.UnitExcludedException;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.shared.AlreadyExistsException;
+import de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException;
+import de.oopexpert.checkit.domain.identity.AuthenticationFailedException;
+import de.oopexpert.checkit.domain.identity.NotAuthenticatedException;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.identity.OwnAccountProtectedException;
+import de.oopexpert.checkit.domain.identity.SystemUserProtectedException;
+import de.oopexpert.checkit.domain.identity.LastAdministratorException;
+import de.oopexpert.checkit.domain.shared.FieldConflictException;
+import de.oopexpert.checkit.domain.identity.PasswordChangeRequiredException;
+import de.oopexpert.checkit.domain.assignment.RightsSetupUnavailableException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
+import de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException;
+import de.oopexpert.checkit.domain.reference.ReferenceConflictException;
+import de.oopexpert.checkit.domain.release.NothingToReleaseException;
+import de.oopexpert.checkit.domain.release.ProfileReleasedException;
+import de.oopexpert.checkit.domain.check.CheckIdInUseException;
+import de.oopexpert.checkit.domain.release.ProfileNotReleasedException;
+import de.oopexpert.checkit.domain.check.NoRequiredRatingsException;
+import de.oopexpert.checkit.domain.check.CheckCompletedException;
+import de.oopexpert.checkit.domain.check.CheckNotCompletedException;
+import de.oopexpert.checkit.domain.check.ItemNotRatedException;
+import de.oopexpert.checkit.domain.check.UnitExcludedException;
 
-import de.oopexpert.checkit.domain.DraftChangedException;
-import de.oopexpert.checkit.domain.ReleaseConflictException;
+import de.oopexpert.checkit.domain.release.DraftChangedException;
+import de.oopexpert.checkit.domain.release.ReleaseConflictException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.util.UUID;
@@ -181,7 +181,7 @@ public class ExceptionMapper {
     }
 
     private void writeValidation(Context ctx, int status, String code,
-            java.util.List<de.oopexpert.checkit.domain.FieldError> fieldErrors) {
+            java.util.List<de.oopexpert.checkit.domain.shared.FieldError> fieldErrors) {
         String requestId = newRequestId();
         if (fieldErrors.isEmpty()) {
             write(ctx, ProblemResponse.of(status, code, requestId));
@@ -212,9 +212,9 @@ public class ExceptionMapper {
     }
 
     private record ValidationProblem(String type, int status, String code,
-            java.util.List<de.oopexpert.checkit.domain.FieldError> fieldErrors, String requestId) {
+            java.util.List<de.oopexpert.checkit.domain.shared.FieldError> fieldErrors, String requestId) {
         private ValidationProblem(int status, String code,
-                java.util.List<de.oopexpert.checkit.domain.FieldError> fieldErrors, String requestId) {
+                java.util.List<de.oopexpert.checkit.domain.shared.FieldError> fieldErrors, String requestId) {
             this("about:blank", status, code, fieldErrors, requestId);
         }
     }

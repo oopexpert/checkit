@@ -1,7 +1,7 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
-import de.oopexpert.checkit.domain.AssignmentChange;
+import de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException;
+import de.oopexpert.checkit.domain.assignment.AssignmentChange;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -101,7 +101,7 @@ public class FakeClientAssignment extends ClientAssignmentPort {
         return List.copyOf(result);
     }
     @Override public AssignmentChange assignInspector(long clientId, String username) {
-        if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
+        if (assignmentFailure) throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
         if (inspectors(clientId).contains(normalize(username))) return AssignmentChange.UNCHANGED;
         return assignedInspectorsByClient.computeIfAbsent(clientId, ignored -> new java.util.LinkedHashSet<>())
                 .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
@@ -109,9 +109,9 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     @Override public AssignmentChange revokeInspector(long clientId, String username) {
         String normalized = normalize(username);
         if (managers(clientId).contains(normalized) && !inspectors(clientId).contains(normalized)) {
-            throw new de.oopexpert.checkit.domain.FieldConflictException("INSPECTOR_VIA_MANAGER", List.of());
+            throw new de.oopexpert.checkit.domain.shared.FieldConflictException("INSPECTOR_VIA_MANAGER", List.of());
         }
-        if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
+        if (assignmentFailure) throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
         boolean assigned = assignedInspectorsByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(normalized);
         List<String> explicit = explicitInspectorsByClient.getOrDefault(clientId, List.of());
         explicitInspectorsByClient.put(clientId, explicit.stream().filter(name -> !name.equals(normalized)).toList());
@@ -128,21 +128,21 @@ public class FakeClientAssignment extends ClientAssignmentPort {
         return AssignmentChange.CHANGED;
     }
     @Override public AssignmentChange assignManager(long clientId, String username) {
-        if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
+        if (assignmentFailure) throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
         return assignedManagersByClient.computeIfAbsent(clientId, ignored -> new java.util.LinkedHashSet<>())
                 .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
     @Override public AssignmentChange revokeManager(long clientId, String username) {
         String key = clientId + ":" + normalize(username);
         if (partialRevokes.remove(key)) return AssignmentChange.CHANGED;
-        if (assignmentFailure) throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
+        if (assignmentFailure) throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
         if (revokeFailure) {
             assignedManagersByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(normalize(username));
             List<String> configured = managersByClient.getOrDefault(clientId, List.of());
             managersByClient.put(clientId, configured.stream().filter(name -> !name.equals(normalize(username))).toList());
             partialRevokes.add(key);
             revokeFailure = false;
-            throw new de.oopexpert.checkit.domain.AssignmentIncompleteException();
+            throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
         }
         if (managersByClient.getOrDefault(clientId, List.of()).contains(normalize(username))) {
             List<String> remaining = managersByClient.get(clientId).stream()

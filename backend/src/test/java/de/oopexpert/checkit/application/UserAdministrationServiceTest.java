@@ -4,9 +4,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.UserAdministrationPort;
-import de.oopexpert.checkit.domain.*;
+
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.identity.OwnAccountProtectedException;
+import de.oopexpert.checkit.domain.identity.User;
+import de.oopexpert.checkit.domain.shared.AlreadyExistsException;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
 
 class UserAdministrationServiceTest {
     @Test void refusesNonManagersBeforeRepositoryOrInputValidation() {

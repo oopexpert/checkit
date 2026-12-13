@@ -10,17 +10,17 @@ import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.ProfileReleaseRepositoryPort;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.CheckProfile;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.NothingToReleaseException;
-import de.oopexpert.checkit.domain.DraftChangedException;
-import de.oopexpert.checkit.domain.ProfileReleaseStatus;
-import de.oopexpert.checkit.domain.ProfileRelease;
-import de.oopexpert.checkit.domain.ReleaseConflictException;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.profile.CheckProfile;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.release.NothingToReleaseException;
+import de.oopexpert.checkit.domain.release.DraftChangedException;
+import de.oopexpert.checkit.domain.release.ProfileReleaseStatus;
+import de.oopexpert.checkit.domain.release.ProfileRelease;
+import de.oopexpert.checkit.domain.release.ReleaseConflictException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,10 +45,10 @@ class ProfileReleaseServiceTest {
             }
         };
         ClientRepositoryPort clients = new ClientRepositoryPort() {
-            @Override public Optional<de.oopexpert.checkit.domain.Client> findByNameKey(String key) {
+            @Override public Optional<de.oopexpert.checkit.domain.client.Client> findByNameKey(String key) {
                 calls.add("client");
-                return Optional.of(new de.oopexpert.checkit.domain.Client(7,
-                        de.oopexpert.checkit.domain.ClientName.rehydrate("Klinik", "klinik"), 0));
+                return Optional.of(new de.oopexpert.checkit.domain.client.Client(7,
+                        de.oopexpert.checkit.domain.client.ClientName.rehydrate("Klinik", "klinik"), 0));
             }
         };
         ClientAccessPort access = new ClientAccessPort() {
@@ -129,7 +129,7 @@ class ProfileReleaseServiceTest {
     @Test void missingTokenIsRejectedAfterProfileLookupWithoutRepositoryEffects() {
         List<String> calls = new ArrayList<>();
         var service = service(calls, profile(19, "Standard"), new ProfileReleaseRepositoryPort() { });
-        var failure = assertThrows(de.oopexpert.checkit.domain.ValidationException.class,
+        var failure = assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class,
                 () -> service.release(MANAGER, "Standard", " "));
         assertEquals("VALIDATION_FAILED", failure.code());
         assertEquals(List.of("find:7:standard"), calls);
@@ -225,10 +225,10 @@ class ProfileReleaseServiceTest {
 
     private static ClientContextResolver contexts(boolean allowed, List<String> calls) {
         ClientRepositoryPort clients = new ClientRepositoryPort() {
-            @Override public Optional<de.oopexpert.checkit.domain.Client> findByNameKey(String key) {
+            @Override public Optional<de.oopexpert.checkit.domain.client.Client> findByNameKey(String key) {
                 calls.add("client");
-                return Optional.of(new de.oopexpert.checkit.domain.Client(7,
-                        de.oopexpert.checkit.domain.ClientName.rehydrate("Klinik", "klinik"), 0));
+                return Optional.of(new de.oopexpert.checkit.domain.client.Client(7,
+                        de.oopexpert.checkit.domain.client.ClientName.rehydrate("Klinik", "klinik"), 0));
             }
         };
         ClientAccessPort access = new ClientAccessPort() {

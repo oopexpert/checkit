@@ -1,7 +1,7 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.QualityElementType;
-import de.oopexpert.checkit.domain.QualityElementTypeName;
+import de.oopexpert.checkit.domain.profile.QualityElementType;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Optional;

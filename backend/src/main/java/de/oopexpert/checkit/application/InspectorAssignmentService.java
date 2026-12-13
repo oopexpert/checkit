@@ -2,15 +2,15 @@ package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAssignmentPort;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.AssignmentChange;
-import de.oopexpert.checkit.domain.AssignmentLogEntry;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.Username;
-import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.assignment.AssignmentChange;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.FieldError;
+import de.oopexpert.checkit.domain.shared.FieldConflictException;
+import de.oopexpert.checkit.domain.identity.Username;
+import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Set;
@@ -92,7 +92,7 @@ public class InspectorAssignmentService {
             }
             throw failure;
         }
-        if (change == AssignmentChange.UNCHANGED) throw new de.oopexpert.checkit.domain.NotFoundException("ASSIGNMENT_NOT_FOUND");
+        if (change == AssignmentChange.UNCHANGED) throw new de.oopexpert.checkit.domain.shared.NotFoundException("ASSIGNMENT_NOT_FOUND");
         logs.record(authentication.currentUser().username(), ref.id(), ref.name(), username,
                 AssignmentLogEntry.Role.INSPECTOR, AssignmentLogEntry.Action.REVOKE,
                 AssignmentLogEntry.Outcome.SUCCESS, null);

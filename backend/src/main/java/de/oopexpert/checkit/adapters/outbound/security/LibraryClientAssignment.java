@@ -2,11 +2,11 @@ package de.oopexpert.checkit.adapters.outbound.security;
 
 import de.oopexpert.checkit.AuthorityRefPort;
 import de.oopexpert.checkit.ClientAssignmentPort;
-import de.oopexpert.checkit.domain.AuthorityReference;
-import de.oopexpert.checkit.domain.AssignmentChange;
-import de.oopexpert.checkit.domain.AssignmentIncompleteException;
-import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
-import de.oopexpert.checkit.domain.Username;
+import de.oopexpert.checkit.domain.client.AuthorityReference;
+import de.oopexpert.checkit.domain.assignment.AssignmentChange;
+import de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException;
+import de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException;
+import de.oopexpert.checkit.domain.identity.Username;
 import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.domain.model.SecurityAction;
 import de.oopexpert.security.domain.model.ids.AuthorityId;
@@ -143,7 +143,7 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
             if (user == null) return AssignmentChange.UNCHANGED;
             Optional<PermissionView> permission = security.useCase().getPermission(user.subjectId(),
                     referenceAuthority("ROLE_INSPECTOR"), target);
-            if (permission.isEmpty()) throw new de.oopexpert.checkit.domain.FieldConflictException(
+            if (permission.isEmpty()) throw new de.oopexpert.checkit.domain.shared.FieldConflictException(
                     "INSPECTOR_VIA_MANAGER", List.of());
             security.useCase().revokePermission(permission.orElseThrow().id());
             return AssignmentChange.CHANGED;
@@ -297,7 +297,7 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
             return operation.get();
         } catch (UserSelectionUnavailableException unavailable) {
             throw unavailable;
-        } catch (de.oopexpert.checkit.domain.FieldConflictException conflict) {
+        } catch (de.oopexpert.checkit.domain.shared.FieldConflictException conflict) {
             throw conflict;
         } catch (RuntimeException failure) {
             throw translator.translate(failure, context);

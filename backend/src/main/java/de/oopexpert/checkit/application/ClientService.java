@@ -3,10 +3,10 @@ package de.oopexpert.checkit.application;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
-import de.oopexpert.checkit.domain.Client;
-import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.client.Client;
+import de.oopexpert.checkit.domain.client.ClientAlreadyExistsException;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import org.slf4j.Logger;
@@ -101,7 +101,7 @@ public class ClientService {
         Client current = clients.findByNameKey(ClientName.lookupKey(pathName))
                 .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
         if (current.name().value().equals(name.value())) return view(current);
-        if (current.version() != expectedVersion) throw new de.oopexpert.checkit.domain.VersionConflictException();
+        if (current.version() != expectedVersion) throw new de.oopexpert.checkit.domain.shared.VersionConflictException();
 
         clients.findByNameKey(name.key()).filter(other -> other.id() != current.id())
                 .ifPresent(other -> { throw new ClientAlreadyExistsException(); });

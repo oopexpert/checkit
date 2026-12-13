@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.application.SessionContext;
-import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.domain.identity.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Handler;
 import io.javalin.router.Endpoint;

@@ -5,12 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.Check;
-import de.oopexpert.checkit.domain.CheckIdInUseException;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ProfileNotReleasedException;
+import de.oopexpert.checkit.domain.check.Check;
+import de.oopexpert.checkit.domain.check.CheckIdInUseException;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.release.ProfileNotReleasedException;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.SQLException;

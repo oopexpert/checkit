@@ -1,7 +1,7 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.CheckProfile;
-import de.oopexpert.checkit.domain.CheckProfileName;
+import de.oopexpert.checkit.domain.profile.CheckProfile;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Optional;
@@ -17,7 +17,7 @@ public class CheckProfileRepositoryPort {
         throw new UnsupportedOperationException();
     }
     /** Deletes profile and quality data atomically under the profile lock; unexpected 23001/23503 causes rollback and HTTP 500.
-     * @throws de.oopexpert.checkit.domain.NotFoundException when the profile does not belong to the client;
-     * @throws de.oopexpert.checkit.domain.ProfileReleasedException when the profile was ever released (nothing is changed). */
+     * @throws de.oopexpert.checkit.domain.shared.NotFoundException when the profile does not belong to the client;
+     * @throws de.oopexpert.checkit.domain.release.ProfileReleasedException when the profile was ever released (nothing is changed). */
     public void deleteWithQualityData(long clientId, long profileId) { throw new UnsupportedOperationException(); }
 }

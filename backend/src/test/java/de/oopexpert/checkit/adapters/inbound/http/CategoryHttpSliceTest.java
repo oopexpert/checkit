@@ -4,11 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;

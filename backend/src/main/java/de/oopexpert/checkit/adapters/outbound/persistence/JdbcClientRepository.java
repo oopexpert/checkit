@@ -2,11 +2,11 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.Client;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
-import de.oopexpert.checkit.domain.ClientContentCounts;
-import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.client.Client;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.client.ClientAlreadyExistsException;
+import de.oopexpert.checkit.domain.client.ClientContentCounts;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -176,10 +176,10 @@ public class JdbcClientRepository extends ClientRepositoryPort {
             try (var existence = connection.prepareStatement("SELECT 1 FROM client WHERE id = ?")) {
                 existence.setLong(1, clientId);
                 try (var row = existence.executeQuery()) {
-                    if (!row.next()) throw new de.oopexpert.checkit.domain.NotFoundException("CLIENT_NOT_FOUND");
+                    if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException("CLIENT_NOT_FOUND");
                 }
             }
-            throw new de.oopexpert.checkit.domain.VersionConflictException();
+            throw new de.oopexpert.checkit.domain.shared.VersionConflictException();
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new ClientAlreadyExistsException();
             throw persistenceFailure(failure);

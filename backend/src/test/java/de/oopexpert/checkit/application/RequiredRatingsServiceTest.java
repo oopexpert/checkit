@@ -5,12 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.RequiredRatingSourcePort;
-import de.oopexpert.checkit.domain.CheckProfile;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.RequiredRatingSource;
+import de.oopexpert.checkit.domain.profile.CheckProfile;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.check.RequiredRatingSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

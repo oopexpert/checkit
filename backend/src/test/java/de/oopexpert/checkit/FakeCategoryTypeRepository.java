@@ -1,12 +1,12 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.CategoryTypeAlreadyExistsException;
-import de.oopexpert.checkit.domain.CategoryTypeAssignment;
-import de.oopexpert.checkit.domain.CheckElementType;
-import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.CategoryTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CategoryTypeAssignment;
+import de.oopexpert.checkit.domain.schema.CheckElementType;
+import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,7 +63,7 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
         List<CategoryTypeAssignment> scoped = assignments.getOrDefault(clientId, Map.of()).getOrDefault(categoryId, List.of());
         for (int index = 0; index < scoped.size(); index++) {
             CategoryTypeAssignment current = scoped.get(index);
-            if (current.typeName().key().equals(de.oopexpert.checkit.domain.CheckElementTypeName.lookupKey(typeName))) {
+            if (current.typeName().key().equals(de.oopexpert.checkit.domain.schema.CheckElementTypeName.lookupKey(typeName))) {
                 scoped.set(index, new CategoryTypeAssignment(current.id(), current.typeName(), current.unit(), current.importance(),
                         current.version() + 1));
                 return;

@@ -1,7 +1,7 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.Client;
-import de.oopexpert.checkit.domain.ClientContentCounts;
+import de.oopexpert.checkit.domain.client.Client;
+import de.oopexpert.checkit.domain.client.ClientContentCounts;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Optional;

@@ -2,8 +2,8 @@ package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.application.AuthService;
 import de.oopexpert.checkit.application.SessionContext;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.identity.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.util.Map;
@@ -38,7 +38,7 @@ public class AuthController {
                 else {
                     try {
                         user = session.currentUser();
-                    } catch (de.oopexpert.checkit.domain.PasswordChangeRequiredException required) {
+                    } catch (de.oopexpert.checkit.domain.identity.PasswordChangeRequiredException required) {
                         String username = session.usernameForCurrentSession();
                         user = new AuthenticatedUser(username, true, false, false);
                     }
@@ -67,9 +67,9 @@ public class AuthController {
         try {
             if (previousToken != null) auth.revoke(previousToken);
             user = auth.login(request.username(), request.password());
-        } catch (de.oopexpert.checkit.domain.ValidationException validation) {
+        } catch (de.oopexpert.checkit.domain.shared.ValidationException validation) {
             throw validation;
-        } catch (de.oopexpert.checkit.domain.AuthenticationFailedException failure) {
+        } catch (de.oopexpert.checkit.domain.identity.AuthenticationFailedException failure) {
             throw failure;
         } catch (RuntimeException failure) {
             throw new HttpProblemException(503, "SERVICE_UNAVAILABLE");

@@ -7,12 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.ClientAccessPort;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.Client;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.client.Client;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.identity.PasswordChangeRequiredException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -49,7 +49,7 @@ class ClientContextResolverTest {
 
         assertEquals(7, ref.id());
         assertEquals("Acme", ref.name());
-        assertEquals(de.oopexpert.checkit.domain.ClientRole.MANAGER, ref.role());
+        assertEquals(de.oopexpert.checkit.domain.client.ClientRole.MANAGER, ref.role());
         assertEquals(List.of("authentication", "lookup:acme"), operations);
     }
 
@@ -90,8 +90,8 @@ class ClientContextResolverTest {
         List<String> operations = new ArrayList<>();
         var manager = new ClientContextResolver(authentication(new AuthenticatedUser("manager", false, false, false),
                 operations), repository(operations, true), access(operations, Map.of(7L,
-                        de.oopexpert.checkit.domain.ClientRole.MANAGER)));
-        assertEquals(de.oopexpert.checkit.domain.ClientRole.MANAGER, manager.forManager("Acme").role());
+                        de.oopexpert.checkit.domain.client.ClientRole.MANAGER)));
+        assertEquals(de.oopexpert.checkit.domain.client.ClientRole.MANAGER, manager.forManager("Acme").role());
         assertEquals(List.of("authentication", "roles", "lookup:acme"), operations);
 
         operations.clear();
@@ -112,7 +112,7 @@ class ClientContextResolverTest {
         operations.clear();
         var inspector = new ClientContextResolver(authentication(
                 new AuthenticatedUser("inspector", false, false, false), operations), repository(operations, true),
-                access(operations, Map.of(7L, de.oopexpert.checkit.domain.ClientRole.INSPECTOR)));
+                access(operations, Map.of(7L, de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR)));
         assertThrows(AccessDeniedException.class, () -> inspector.forManager("Acme"));
         assertEquals(List.of("authentication", "roles", "lookup:acme"), operations);
     }
@@ -142,9 +142,9 @@ class ClientContextResolverTest {
     }
 
     private static ClientAccessPort access(List<String> operations,
-            Map<Long, de.oopexpert.checkit.domain.ClientRole> roles) {
+            Map<Long, de.oopexpert.checkit.domain.client.ClientRole> roles) {
         return new ClientAccessPort() {
-            @Override public Map<Long, de.oopexpert.checkit.domain.ClientRole> myClientRoles() {
+            @Override public Map<Long, de.oopexpert.checkit.domain.client.ClientRole> myClientRoles() {
                 operations.add("roles");
                 return roles;
             }
@@ -175,9 +175,9 @@ class ClientContextResolverTest {
             }
         };
         return new ClientContextResolver(authentication, repository, new ClientAccessPort() {
-            @Override public Map<Long, de.oopexpert.checkit.domain.ClientRole> myClientRoles() {
+            @Override public Map<Long, de.oopexpert.checkit.domain.client.ClientRole> myClientRoles() {
                 operations.add("roles");
-                return hasMemberRole ? Map.of(7L, de.oopexpert.checkit.domain.ClientRole.MANAGER) : Map.of();
+                return hasMemberRole ? Map.of(7L, de.oopexpert.checkit.domain.client.ClientRole.MANAGER) : Map.of();
             }
         });
     }

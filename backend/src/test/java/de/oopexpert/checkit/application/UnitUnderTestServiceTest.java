@@ -3,9 +3,20 @@ package de.oopexpert.checkit.application;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import de.oopexpert.checkit.*;
-import de.oopexpert.checkit.domain.*;
+
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.schema.Category;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.UnitUnderTest;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 
 class UnitUnderTestServiceTest {
     private static final ClientRef CLIENT = new ClientRef(1, "Mandant", ClientRole.MANAGER);

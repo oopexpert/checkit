@@ -4,15 +4,15 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.CheckRepositoryPort;
 import de.oopexpert.checkit.ProfileReleaseRepositoryPort;
-import de.oopexpert.checkit.domain.Check;
-import de.oopexpert.checkit.domain.CheckPutResult;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.check.Check;
+import de.oopexpert.checkit.domain.check.CheckPutResult;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.FieldError;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.UUID;
@@ -61,10 +61,10 @@ public class CheckService {
             return new CreateResult(retry.check(), retry.created());
         }
         if (releases.findCurrent(client.id(), profileId).isEmpty()) {
-            throw new de.oopexpert.checkit.domain.ProfileNotReleasedException();
+            throw new de.oopexpert.checkit.domain.release.ProfileNotReleasedException();
         }
         if (!releases.hasRequiredRatings(client.id(), profileId)) {
-            throw new de.oopexpert.checkit.domain.NoRequiredRatingsException();
+            throw new de.oopexpert.checkit.domain.check.NoRequiredRatingsException();
         }
         CheckPutResult result = checks.putWithStatus(scope, checkId, profileId, actor);
         return new CreateResult(result.check(), result.created());

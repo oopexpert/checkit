@@ -6,13 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.ClientAlreadyExistsException;
-import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
-import de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException;
-import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
-import de.oopexpert.checkit.domain.ReferenceConflictException;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.client.ClientAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CategoryAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestAlreadyExistsException;
+import de.oopexpert.checkit.domain.shared.FieldConflictException;
+import de.oopexpert.checkit.domain.assignment.RightsSetupUnavailableException;
+import de.oopexpert.checkit.domain.reference.ReferenceConflictException;
 import io.javalin.http.Context;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -187,7 +187,7 @@ class ExceptionMapperTest {
         Context context = context(status, body);
 
         new ExceptionMapper(new JsonSupport()).handle(new FieldConflictException("INSPECTOR_VIA_MANAGER",
-                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "INSPECTOR_VIA_MANAGER"))), context);
+                java.util.List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "INSPECTOR_VIA_MANAGER"))), context);
 
         assertEquals(409, status.get());
         assertTrue(body.get().contains("\"code\":\"INSPECTOR_VIA_MANAGER\""));
@@ -196,29 +196,29 @@ class ExceptionMapperTest {
 
     @Test
     void mapsAssignmentSelectionFailuresToServiceUnavailable() {
-        assertProblem(new de.oopexpert.checkit.domain.AssignmentIncompleteException(), 503, "ASSIGNMENT_INCOMPLETE");
-        assertProblem(new de.oopexpert.checkit.domain.UserSelectionUnavailableException(), 503, "USER_SELECTION_UNAVAILABLE");
+        assertProblem(new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException(), 503, "ASSIGNMENT_INCOMPLETE");
+        assertProblem(new de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException(), 503, "USER_SELECTION_UNAVAILABLE");
     }
 
     @Test
     void mapsItemNotRatedToConflict() {
-        assertProblem(new de.oopexpert.checkit.domain.ItemNotRatedException(), 409, "ITEM_NOT_RATED");
+        assertProblem(new de.oopexpert.checkit.domain.check.ItemNotRatedException(), 409, "ITEM_NOT_RATED");
     }
 
     @Test
     void mapsUnitExcludedToConflict() {
-        assertProblem(new de.oopexpert.checkit.domain.UnitExcludedException(), 409, "UNIT_EXCLUDED");
+        assertProblem(new de.oopexpert.checkit.domain.check.UnitExcludedException(), 409, "UNIT_EXCLUDED");
     }
 
     @Test
     void mapsInspectorConflictAndSelectionFailures() {
-        assertProblem(new de.oopexpert.checkit.domain.UserSelectionUnavailableException(), 503,
+        assertProblem(new de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException(), 503,
                 "USER_SELECTION_UNAVAILABLE");
         assertProblem(new FieldConflictException("INSPECTOR_VIA_MANAGER",
-                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "INSPECTOR_VIA_MANAGER"))),
+                java.util.List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "INSPECTOR_VIA_MANAGER"))),
                 409, "INSPECTOR_VIA_MANAGER");
         assertProblem(new FieldConflictException("ASSIGNMENT_ALREADY_EXISTS",
-                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "ASSIGNMENT_ALREADY_EXISTS"))),
+                java.util.List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSIGNMENT_ALREADY_EXISTS"))),
                 409, "ASSIGNMENT_ALREADY_EXISTS");
     }
 
@@ -229,7 +229,7 @@ class ExceptionMapperTest {
         ExceptionMapper mapper = new ExceptionMapper(new JsonSupport());
         Context context = context(status, body);
 
-        mapper.handle(new de.oopexpert.checkit.domain.NotFoundException("CLIENT_NOT_FOUND"), context);
+        mapper.handle(new de.oopexpert.checkit.domain.shared.NotFoundException("CLIENT_NOT_FOUND"), context);
 
         assertEquals(404, status.get());
         assertTrue(body.get().contains("\"code\":\"CLIENT_NOT_FOUND\""));
@@ -245,13 +245,13 @@ class ExceptionMapperTest {
 
     @Test
     void establishedNameAlreadyExistsValidationCodesUseConflictStatus() {
-        assertProblem(new de.oopexpert.checkit.domain.ValidationException(
-                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("name", "NAME_TAKEN")),
+        assertProblem(new de.oopexpert.checkit.domain.shared.ValidationException(
+                java.util.List.of(new de.oopexpert.checkit.domain.shared.FieldError("name", "NAME_TAKEN")),
                 "CATEGORY_ALREADY_EXISTS"), 409, "CATEGORY_ALREADY_EXISTS");
-        assertProblem(new de.oopexpert.checkit.domain.ValidationException(
-                java.util.List.of(new de.oopexpert.checkit.domain.FieldError("username", "ASSIGNMENT_ALREADY_EXISTS"))),
+        assertProblem(new de.oopexpert.checkit.domain.shared.ValidationException(
+                java.util.List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSIGNMENT_ALREADY_EXISTS"))),
                 422, "VALIDATION_FAILED");
-        assertProblem(new de.oopexpert.checkit.domain.ClientAlreadyExistsException(), 409, "CLIENT_ALREADY_EXISTS");
+        assertProblem(new de.oopexpert.checkit.domain.client.ClientAlreadyExistsException(), 409, "CLIENT_ALREADY_EXISTS");
     }
 
     private static void assertProblem(Exception error, int expectedStatus, String expectedCode) {

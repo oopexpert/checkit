@@ -7,17 +7,17 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckEntryRepositoryPort;
 import de.oopexpert.checkit.CheckRepositoryPort;
 import de.oopexpert.checkit.ReleaseRequiredRatingSourcePort;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.Check;
-import de.oopexpert.checkit.domain.CheckCompletedException;
-import de.oopexpert.checkit.domain.CheckEntry;
-import de.oopexpert.checkit.domain.CheckEntryKey;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.CheckState;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.RequiredRatingSource;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.check.Check;
+import de.oopexpert.checkit.domain.check.CheckCompletedException;
+import de.oopexpert.checkit.domain.check.CheckEntry;
+import de.oopexpert.checkit.domain.check.CheckEntryKey;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.check.CheckState;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.check.RequiredRatingSource;
 import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.List;
@@ -92,7 +92,7 @@ class CheckEntryServiceTest {
                 return Optional.of(new Check(ID, "Profil", 1, Instant.EPOCH, "anna", CheckState.COMPLETED));
             }
         };
-        var failure = assertThrows(de.oopexpert.checkit.domain.CheckCompletedException.class,
+        var failure = assertThrows(de.oopexpert.checkit.domain.check.CheckCompletedException.class,
                 () -> service(member(calls), checks, calls).setQuantity("Klinik", ID.toString(), "WC 1", "Mülleimer", 1));
         assertEquals("CHECK_COMPLETED", failure.getMessage());
         assertEquals(List.of("permission", "check"), calls);

@@ -1,8 +1,8 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
 import de.oopexpert.checkit.AuthenticationPort;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.identity.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.Map;
 import java.util.UUID;

@@ -2,11 +2,11 @@ package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckRepositoryPort;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.NotFoundException;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.UUID;
 

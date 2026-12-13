@@ -2,7 +2,7 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.ReleaseRequiredRatingSourcePort;
-import de.oopexpert.checkit.domain.RequiredRatingSource;
+import de.oopexpert.checkit.domain.check.RequiredRatingSource;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.Connection;
 import java.sql.SQLException;

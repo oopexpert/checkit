@@ -10,18 +10,18 @@ import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.QualityElementRepositoryPort;
 import de.oopexpert.checkit.QualityElementTypeRepositoryPort;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.CategoryTypeUnknownException;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.QualityElementAlreadyExistsException;
-import de.oopexpert.checkit.domain.QualityElementNotFoundException;
-import de.oopexpert.checkit.domain.QualityElementTypeName;
-import de.oopexpert.checkit.domain.QualityElementTypeUnknownException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.CategoryTypeUnknownException;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.profile.QualityElementAlreadyExistsException;
+import de.oopexpert.checkit.domain.profile.QualityElementNotFoundException;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeUnknownException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
@@ -244,7 +244,7 @@ class QualityElementRepositoryIT {
         return new Context(clientId, profile.id(), schemaId(profile.id()), -1);
     }
 
-    private static de.oopexpert.checkit.domain.QualityElementType qualityType(Context context, String name) {
+    private static de.oopexpert.checkit.domain.profile.QualityElementType qualityType(Context context, String name) {
         return qualityTypes.create(context.clientId(), context.profileId(), QualityElementTypeName.from(name), "quality_it");
     }
 

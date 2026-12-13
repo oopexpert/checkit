@@ -11,18 +11,18 @@ import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.QualityElementTypeRepositoryPort;
 import de.oopexpert.checkit.QualityElementRepositoryPort;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ProfileReleasedException;
-import de.oopexpert.checkit.domain.QualityElementTypeAlreadyExistsException;
-import de.oopexpert.checkit.domain.QualityElementTypeName;
-import de.oopexpert.checkit.domain.ReleaseConflictException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.profile.CheckProfileAlreadyExistsException;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.release.ProfileReleasedException;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
+import de.oopexpert.checkit.domain.release.ReleaseConflictException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
@@ -402,9 +402,9 @@ class CheckProfileRepositoryIT {
         var assignment = new JdbcCategoryTypeRepository(source()).create(client, category.id(), checkType,
                 Importance.rehydrate(3), "profile_actor");
         var unit = new JdbcUnitUnderTestRepository(source()).create(client, category.id(),
-                de.oopexpert.checkit.domain.UnitUnderTestName.from("WC"), "profile_actor");
+                de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("WC"), "profile_actor");
         new JdbcCheckElementRepository(source()).create(client, unit.id(), assignment,
-                de.oopexpert.checkit.domain.DefaultQuantity.rehydrate(null), "profile_actor");
+                de.oopexpert.checkit.domain.schema.DefaultQuantity.rehydrate(null), "profile_actor");
         var type = qualityElementTypes.create(client, profile.id(), QualityElementTypeName.from("Sichtbar sauber"), "profile_actor");
         if (withQualityElement) {
             qualityElements.create(client, profile.id(), QualityElementTypeName.from("Sichtbar sauber"),
@@ -620,7 +620,7 @@ class CheckProfileRepositoryIT {
         }
     }
 
-    private static void renameQualityTypeForClient(long clientId, long profileId, de.oopexpert.checkit.domain.QualityElementType type,
+    private static void renameQualityTypeForClient(long clientId, long profileId, de.oopexpert.checkit.domain.profile.QualityElementType type,
             String name) {
         qualityElementTypes.rename(clientId, profileId, type.id(), QualityElementTypeName.from(name), "other_actor", type.version());
     }

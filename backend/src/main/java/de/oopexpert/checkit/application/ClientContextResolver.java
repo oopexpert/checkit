@@ -3,12 +3,12 @@ package de.oopexpert.checkit.application;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.ClientAccessPort;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.PasswordChangeRequiredException;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.identity.PasswordChangeRequiredException;
 import java.util.Map;
 import de.oopexpert.oopdi.annotation.Injectable;
 
@@ -61,7 +61,7 @@ public class ClientContextResolver {
         return ref;
     }
 
-    private static void requireAdministratorRole(de.oopexpert.checkit.domain.AuthenticatedUser current) {
+    private static void requireAdministratorRole(de.oopexpert.checkit.domain.identity.AuthenticatedUser current) {
         if (!current.canManageClients()) throw new AccessDeniedException();
     }
 }

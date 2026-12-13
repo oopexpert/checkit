@@ -6,11 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.RecentChangesPort;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.RecentChange;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.client.RecentChange;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;

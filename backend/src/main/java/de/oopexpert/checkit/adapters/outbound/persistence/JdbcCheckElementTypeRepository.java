@@ -2,11 +2,11 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.CheckElementTypeRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.CheckElementType;
-import de.oopexpert.checkit.domain.CheckElementTypeAlreadyExistsException;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.CheckElementType;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -25,7 +25,7 @@ public class JdbcCheckElementTypeRepository extends CheckElementTypeRepositoryPo
             statement.setString(1, name.value()); statement.setString(2, name.key()); statement.setString(3, unit);
             statement.setString(4, actor); statement.setString(5, actor); statement.setLong(6, clientId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new de.oopexpert.checkit.domain.NotFoundException("CLIENT_NOT_FOUND");
+                if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException("CLIENT_NOT_FOUND");
                 return map(row);
             }
         } catch (SQLException failure) {

@@ -3,8 +3,8 @@ package de.oopexpert.checkit.adapters.inbound.http;
 import de.oopexpert.checkit.application.CheckService;
 import de.oopexpert.checkit.application.CheckEntryService;
 import de.oopexpert.checkit.application.CheckLifecycleService;
-import de.oopexpert.checkit.domain.Check;
-import de.oopexpert.checkit.domain.ClientRef;
+import de.oopexpert.checkit.domain.check.Check;
+import de.oopexpert.checkit.domain.client.ClientRef;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.util.LinkedHashMap;
@@ -54,7 +54,7 @@ public class CheckController {
         response.put("profile", view.check().profile());
         response.put("releaseNumber", view.check().releaseNumber());
         response.put("createdAt", view.check().createdAt().toString());
-        if (view.role() == de.oopexpert.checkit.domain.ClientRole.MANAGER) response.put("createdBy", view.check().createdBy());
+        if (view.role() == de.oopexpert.checkit.domain.client.ClientRole.MANAGER) response.put("createdBy", view.check().createdBy());
         response.put("state", view.check().state().name());
         if (view.check().completedAt() != null) response.put("completedAt", view.check().completedAt().toString());
         response.put("units", view.units().stream().map(unit -> {
@@ -131,8 +131,8 @@ public class CheckController {
         entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
         RatingsRequest request = json.read(context, RatingsRequest.class);
         if (request.values() == null || !request.values().isObject()) {
-            throw new de.oopexpert.checkit.domain.ValidationException(List.of(
-                    new de.oopexpert.checkit.domain.FieldError("values", "VALUE_NOT_A_NUMBER")));
+            throw new de.oopexpert.checkit.domain.shared.ValidationException(List.of(
+                    new de.oopexpert.checkit.domain.shared.FieldError("values", "VALUE_NOT_A_NUMBER")));
         }
         Map<String, Number> values = new LinkedHashMap<>();
         request.values().fields().forEachRemaining(field -> values.put(field.getKey(), JsonSupport.numberOrNaN(field.getValue())));
@@ -174,7 +174,7 @@ public class CheckController {
     public void list(Context context) {
         ClientRef client = checks.authorizeMember(context.pathParam("client"));
         List<Map<String, Object>> result = checks.list(client).stream()
-                .map(check -> response(check, client.role() == de.oopexpert.checkit.domain.ClientRole.MANAGER))
+                .map(check -> response(check, client.role() == de.oopexpert.checkit.domain.client.ClientRole.MANAGER))
                 .toList();
         context.contentType("application/json; charset=utf-8").result(json.write(new ListResponse(result)));
     }

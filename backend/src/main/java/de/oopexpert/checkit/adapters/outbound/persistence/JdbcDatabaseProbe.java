@@ -2,7 +2,7 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.DatabaseProbePort;
 import com.zaxxer.hikari.HikariDataSource;
-import de.oopexpert.checkit.domain.DatabaseState;
+import de.oopexpert.checkit.domain.system.DatabaseState;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.Connection;
 import java.sql.SQLException;

@@ -1,8 +1,8 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.CheckEntry;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.CheckEntryKey;
+import de.oopexpert.checkit.domain.check.CheckEntry;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.check.CheckEntryKey;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.math.BigDecimal;
 import java.util.UUID;

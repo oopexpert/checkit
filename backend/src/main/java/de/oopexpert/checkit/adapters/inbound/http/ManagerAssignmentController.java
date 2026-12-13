@@ -2,7 +2,7 @@ package de.oopexpert.checkit.adapters.inbound.http;
 
 import de.oopexpert.checkit.application.ClientContextResolver;
 import de.oopexpert.checkit.application.ManagerAssignmentService;
-import de.oopexpert.checkit.domain.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRef;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.util.Map;
@@ -40,7 +40,7 @@ public class ManagerAssignmentController {
         managers.assign(client, request.username());
         context.status(201).contentType("application/json; charset=utf-8")
                 .result(json.write(Map.of("username",
-                        de.oopexpert.checkit.domain.Username.normalize(request.username()))));
+                        de.oopexpert.checkit.domain.identity.Username.normalize(request.username()))));
     }
 
     public void revoke(Context context) {

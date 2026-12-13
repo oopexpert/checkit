@@ -1,11 +1,11 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.Category;
-import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.Category;
+import de.oopexpert.checkit.domain.schema.CategoryAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.List;

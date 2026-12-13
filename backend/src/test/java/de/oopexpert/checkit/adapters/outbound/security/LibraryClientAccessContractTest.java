@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import de.oopexpert.checkit.domain.AuthorityReference;
+import de.oopexpert.checkit.domain.client.AuthorityReference;
 import de.oopexpert.checkit.AuthorityRefPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.adapters.shared.Settings;
@@ -158,8 +158,8 @@ abstract class LibraryClientAccessContractTest {
         clientAccess = createClientAccess(librarySecurity, authorityRefPort);
         assignments = createClientAssignment(librarySecurity, authorityRefPort);
         service = new ClientAccessService(new de.oopexpert.checkit.AuthenticationPort() {
-            @Override public de.oopexpert.checkit.domain.AuthenticatedUser currentUser() {
-                return new de.oopexpert.checkit.domain.AuthenticatedUser(elevated ? ADMIN : "manager_a", false, elevated, elevated);
+            @Override public de.oopexpert.checkit.domain.identity.AuthenticatedUser currentUser() {
+                return new de.oopexpert.checkit.domain.identity.AuthenticatedUser(elevated ? ADMIN : "manager_a", false, elevated, elevated);
             }
         }, clientAccess);
         security.login(new LoginCommand(ADMIN, INITIAL_PASSWORD));
@@ -453,7 +453,7 @@ abstract class LibraryClientAccessContractTest {
             elevated = true;
             try {
                 as(ADMIN, () -> {
-                    assertThrows(de.oopexpert.checkit.domain.RightsSetupUnavailableException.class,
+                    assertThrows(de.oopexpert.checkit.domain.assignment.RightsSetupUnavailableException.class,
                             service::ensureAuthorities, "checkpoint=" + checkpoint);
                     return null;
                 });
@@ -478,7 +478,7 @@ abstract class LibraryClientAccessContractTest {
             as("manager_a", () -> {
                 assertTrue(service.canManage(1));
                 assertTrue(service.canInspect(1));
-                 assertEquals(Map.of(1L, de.oopexpert.checkit.domain.ClientRole.MANAGER), service.myClientRoles());
+                 assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.MANAGER), service.myClientRoles());
                 return null;
             });
         }
@@ -595,7 +595,7 @@ abstract class LibraryClientAccessContractTest {
             clientAccess.unregisterClient(1);
             clientAccess.ensureRegistered(1);
 
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.assignManager(1, "target"));
             assertEquals(List.of("target"), assignments.managers(1));
             assertTrue(security.hasPermission(SubjectId.of(users.get("target")), manageRight, client(1)),
@@ -610,26 +610,26 @@ abstract class LibraryClientAccessContractTest {
             clientAccess.ensureUnregistered(1);
             assertTrue(assignments.managers(1).isEmpty());
             clientAccess.ensureRegistered(1);
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.assignManager(1, "target"));
         });
-        assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+        assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
                 () -> as("manager_a", () -> { clientAccess.ensureUnregistered(1); return null; }));
     }
 
     @Test
     void myClientRolesUseManageAndInspectRightsAndFailClosedWithoutReferences() {
         as("manager_a", () -> {
-            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.ClientRole.MANAGER), clientAccess.myClientRoles());
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.MANAGER), clientAccess.myClientRoles());
             return null;
         });
         as("inspector", () -> {
-            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.ClientRole.INSPECTOR), clientAccess.myClientRoles());
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR), clientAccess.myClientRoles());
             return null;
         });
         admin(() -> grant("inspector", manager, client(1)));
         as("inspector", () -> {
-            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.ClientRole.MANAGER), clientAccess.myClientRoles());
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.MANAGER), clientAccess.myClientRoles());
             return null;
         });
         clearAuthorityReferencesForTest();

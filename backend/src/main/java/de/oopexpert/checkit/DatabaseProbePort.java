@@ -1,6 +1,6 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.DatabaseState;
+import de.oopexpert.checkit.domain.system.DatabaseState;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 /**

@@ -18,11 +18,11 @@ class LibraryClientAssignmentInMemoryContractTest extends LibraryClientAssignmen
     @Test
     void managerRevokesExplicitInspectorRoleWithoutReaderAndCannotRevokeManagerRole() {
         as("manager_a", () -> {
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.revokeInspector(1, "inspector"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.UNCHANGED,
                     assignments.revokeInspector(1, "inspector"));
-            assertThrows(de.oopexpert.checkit.domain.FieldConflictException.class,
+            assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
                     () -> assignments.revokeInspector(1, "manager_a"));
             return null;
         });

@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
 import de.oopexpert.checkit.UserAdministrationPort;
-import de.oopexpert.checkit.domain.User;
+import de.oopexpert.checkit.domain.identity.User;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +14,7 @@ public class FakeUserAdministration extends UserAdministrationPort {
     @Override public List<User> list() { return List.copyOf(users); }
     @Override public Optional<User> find(String username) { return users.stream().filter(user -> user.username().equals(username)).findFirst(); }
     @Override public User create(String username, String password) {
-        if (find(username).isPresent()) throw new de.oopexpert.checkit.domain.AlreadyExistsException("USER_ALREADY_EXISTS");
+        if (find(username).isPresent()) throw new de.oopexpert.checkit.domain.shared.AlreadyExistsException("USER_ALREADY_EXISTS");
         User user = new User(username, false); users.add(user); return user;
     }
     @Override public void requirePasswordChange(String username, String password) {

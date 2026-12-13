@@ -2,11 +2,11 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.UnitUnderTestRepositoryPort;
-import de.oopexpert.checkit.domain.UnitUnderTest;
-import de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.UnitUnderTest;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -42,7 +42,7 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
             statement.setLong(1, categoryId); statement.setString(2, name.value()); statement.setString(3, name.key());
             statement.setString(4, actor); statement.setString(5, actor); statement.setLong(6, clientId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new de.oopexpert.checkit.domain.NotFoundException("CLIENT_NOT_FOUND");
+                if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException("CLIENT_NOT_FOUND");
                 long id = row.getLong("id");
                 try (var lookup = connection.prepareStatement("SELECT c.name FROM unit_under_test u JOIN category c ON c.id=u.category_id AND c.check_schema_id=u.check_schema_id WHERE u.id=?")) {
                     lookup.setLong(1, id); try (var category = lookup.executeQuery()) {
@@ -53,8 +53,8 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
             }
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new UnitUnderTestAlreadyExistsException();
-            if ("23503".equals(failure.getSQLState())) throw new de.oopexpert.checkit.domain.ValidationException(
-                    List.of(new de.oopexpert.checkit.domain.FieldError("category", "CATEGORY_UNKNOWN")));
+            if ("23503".equals(failure.getSQLState())) throw new de.oopexpert.checkit.domain.shared.ValidationException(
+                    List.of(new de.oopexpert.checkit.domain.shared.FieldError("category", "CATEGORY_UNKNOWN")));
             throw persistenceFailure(failure);
         }
     }

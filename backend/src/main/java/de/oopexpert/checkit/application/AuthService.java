@@ -1,12 +1,12 @@
 package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.AuthenticationPort;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.AuthenticationFailedException;
-import de.oopexpert.checkit.domain.PasswordPolicy;
-import de.oopexpert.checkit.domain.SessionToken;
-import de.oopexpert.checkit.domain.Username;
-import de.oopexpert.checkit.domain.Validation;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.identity.AuthenticationFailedException;
+import de.oopexpert.checkit.domain.identity.PasswordPolicy;
+import de.oopexpert.checkit.domain.identity.SessionToken;
+import de.oopexpert.checkit.domain.identity.Username;
+import de.oopexpert.checkit.domain.shared.Validation;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 @Injectable

@@ -1,11 +1,11 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.DraftChangedException;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.NothingToReleaseException;
-import de.oopexpert.checkit.domain.ProfileRelease;
-import de.oopexpert.checkit.domain.ProfileReleaseStatus;
-import de.oopexpert.checkit.domain.ReleaseConflictException;
+import de.oopexpert.checkit.domain.release.DraftChangedException;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.release.NothingToReleaseException;
+import de.oopexpert.checkit.domain.release.ProfileRelease;
+import de.oopexpert.checkit.domain.release.ProfileReleaseStatus;
+import de.oopexpert.checkit.domain.release.ReleaseConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.Map;
 import java.util.Optional;

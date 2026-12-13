@@ -2,12 +2,12 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.CheckProfile;
-import de.oopexpert.checkit.domain.CheckProfileAlreadyExistsException;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ProfileReleasedException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.profile.CheckProfile;
+import de.oopexpert.checkit.domain.profile.CheckProfileAlreadyExistsException;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.release.ProfileReleasedException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;

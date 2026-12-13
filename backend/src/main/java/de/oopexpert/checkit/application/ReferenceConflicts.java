@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.application;
 
-import de.oopexpert.checkit.domain.ReferenceConflictException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.reference.ReferenceConflictException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;

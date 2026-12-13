@@ -25,7 +25,7 @@ public class UserController {
             var user = users.find(context.pathParam("username"));
             context.contentType("application/json; charset=utf-8").result(json.write(
                     Map.of("username", user.username(), "passwordChangeRequired", user.passwordChangeRequired(), "self", user.self())));
-        } catch (de.oopexpert.checkit.domain.NotFoundException missing) {
+        } catch (de.oopexpert.checkit.domain.shared.NotFoundException missing) {
             throw new HttpProblemException(404, "USER_NOT_FOUND");
         }
     }
@@ -36,7 +36,7 @@ public class UserController {
             PasswordResetRequest request = json.read(context, PasswordResetRequest.class);
             users.resetPassword(context.pathParam("username"), request.newInitialPassword());
             context.status(204);
-        } catch (de.oopexpert.checkit.domain.NotFoundException missing) {
+        } catch (de.oopexpert.checkit.domain.shared.NotFoundException missing) {
             throw new HttpProblemException(404, "USER_NOT_FOUND");
         }
     }

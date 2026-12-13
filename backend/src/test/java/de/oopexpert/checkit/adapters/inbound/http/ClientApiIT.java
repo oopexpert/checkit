@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestApplication;
 import de.oopexpert.checkit.support.TestDatabase;
-import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.domain.identity.SessionToken;
 import de.oopexpert.checkit.adapters.outbound.persistence.JdbcClientExistence;
 import de.oopexpert.checkit.adapters.outbound.security.ClientSecuredObject;
 import de.oopexpert.checkit.adapters.outbound.security.JdbcBusinessObjectResolver;

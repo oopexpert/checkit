@@ -7,17 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.CategoryTypeRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.CategoryTypeAlreadyExistsException;
-import de.oopexpert.checkit.domain.CheckElementType;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
-import de.oopexpert.checkit.domain.ValidationException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.CategoryTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CheckElementType;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.shared.FieldError;
+import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
@@ -94,15 +94,15 @@ class CategoryTypeRepositoryIT {
         repository.create(first, firstCategory.id(), firstType, Importance.rehydrate(2), "delete_actor");
         var assignment = repository.findByTypeNameKey(first, firstCategory.id(), firstType.name().key()).orElseThrow();
         var unit = new JdbcUnitUnderTestRepository(source()).create(first, firstCategory.id(),
-                de.oopexpert.checkit.domain.UnitUnderTestName.from("Referenced Unit"), "delete_actor");
+                de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Referenced Unit"), "delete_actor");
         new JdbcCheckElementRepository(source()).create(first, unit.id(), assignment,
-                de.oopexpert.checkit.domain.DefaultQuantity.rehydrate(null), "delete_actor");
+                de.oopexpert.checkit.domain.schema.DefaultQuantity.rehydrate(null), "delete_actor");
         var profiles = new JdbcCheckProfileRepository(source());
-        var profile = profiles.create(first, de.oopexpert.checkit.domain.CheckProfileName.from("Profile One"), "delete_actor");
+        var profile = profiles.create(first, de.oopexpert.checkit.domain.profile.CheckProfileName.from("Profile One"), "delete_actor");
         var qualityTypes = new JdbcQualityElementTypeRepository(source());
-        qualityTypes.create(first, profile.id(), de.oopexpert.checkit.domain.QualityElementTypeName.from("Clean"), "delete_actor");
+        qualityTypes.create(first, profile.id(), de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Clean"), "delete_actor");
         new JdbcQualityElementRepository(source()).create(first, profile.id(),
-                de.oopexpert.checkit.domain.QualityElementTypeName.from("Clean"), "First Category", "First Type", "delete_actor");
+                de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Clean"), "First Category", "First Type", "delete_actor");
         assertThrows(ReferenceRestrictedException.class, () -> repository.delete(first, assignment.id()));
         assertEquals(List.of("Referenced Unit"), repository.findUnitNamesUsing(first, assignment.id()));
         assertEquals(List.of("Profile One"), repository.findProfileNamesUsing(first, assignment.id()));
@@ -173,10 +173,10 @@ class CategoryTypeRepositoryIT {
             }
         }
         var unit = new JdbcUnitUnderTestRepository(source()).create(client, category.id(),
-                de.oopexpert.checkit.domain.UnitUnderTestName.from("Scoped Unit"), "create_actor");
+                de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Scoped Unit"), "create_actor");
         var currentAssignment = repository.findByTypeNameKey(client, category.id(), type.name().key()).orElseThrow();
         var element = new JdbcCheckElementRepository(source()).create(client, unit.id(), currentAssignment,
-                de.oopexpert.checkit.domain.DefaultQuantity.rehydrate(null), "create_actor");
+                de.oopexpert.checkit.domain.schema.DefaultQuantity.rehydrate(null), "create_actor");
         assertEquals(List.of("Scoped Unit"), repository.findUnitNamesUsing(client, currentAssignment.id()));
         assertTrue(repository.findUnitNamesUsing(foreignClient, currentAssignment.id()).isEmpty());
         NotFoundException scopedDelete = assertThrows(NotFoundException.class,
@@ -200,7 +200,7 @@ class CategoryTypeRepositoryIT {
         return new JdbcClientRepository(source()).create(unique, ClientName.lookupKey(unique), "category_type_it").id();
     }
 
-    private static de.oopexpert.checkit.domain.Category category(long clientId, String name) {
+    private static de.oopexpert.checkit.domain.schema.Category category(long clientId, String name) {
         return new JdbcCategoryRepository(source()).create(clientId, CategoryName.from(name), "category_type_it");
     }
 
@@ -239,7 +239,7 @@ class CategoryTypeRepositoryIT {
         return assertThrows(SQLException.class, action::run).getSQLState();
     }
 
-    private static void tryChange(long clientId, de.oopexpert.checkit.domain.CategoryTypeAssignment assignment, int value,
+    private static void tryChange(long clientId, de.oopexpert.checkit.domain.schema.CategoryTypeAssignment assignment, int value,
             String actor, CountDownLatch start, AtomicInteger updated, AtomicInteger conflicts) {
         try {
             start.await();

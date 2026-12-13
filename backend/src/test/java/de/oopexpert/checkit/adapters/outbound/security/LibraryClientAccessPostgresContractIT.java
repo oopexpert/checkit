@@ -7,7 +7,7 @@ import de.oopexpert.checkit.AuthorityRefPort;
 import de.oopexpert.checkit.adapters.outbound.persistence.JdbcAuthorityRefRepository;
 import org.flywaydb.core.Flyway;
 import de.oopexpert.checkit.support.SharedPostgres;
-import de.oopexpert.checkit.domain.AuthorityReference;
+import de.oopexpert.checkit.domain.client.AuthorityReference;
 import de.oopexpert.security.bootstrap.SecurityAssembly;
 import de.oopexpert.security.bootstrap.SecurityConfig;
 import java.util.Map;

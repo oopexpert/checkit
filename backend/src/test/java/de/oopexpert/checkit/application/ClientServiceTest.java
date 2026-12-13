@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientRepositoryPort;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.Client;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.client.Client;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.assignment.RightsSetupUnavailableException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +35,7 @@ class ClientServiceTest {
             @Override public void ensureAuthorities() { operations.add("bootstrap"); }
         };
         ClientService service = service(admin(), access, repository());
-        assertThrows(de.oopexpert.checkit.domain.ValidationException.class, () -> service.create("."));
+        assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class, () -> service.create("."));
         assertTrue(operations.isEmpty(), "invalid input must not trigger the expensive security bootstrap");
         assertEquals(0, repositoryReads);
     }
@@ -43,13 +43,13 @@ class ClientServiceTest {
     @Test void validatesNameRulesAndNormalizedDuplicateKey() {
         ClientService service = service(admin(), access(), repository());
         service.create("Acme");
-        var duplicate = assertThrows(de.oopexpert.checkit.domain.ValidationException.class,
+        var duplicate = assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class,
                 () -> service.create(" acme "));
         assertEquals("CLIENT_ALREADY_EXISTS", duplicate.code());
         assertEquals("NAME_TAKEN", duplicate.fieldErrors().getFirst().code());
 
         service.create("Café");
-        var canonicallyEquivalent = assertThrows(de.oopexpert.checkit.domain.ValidationException.class,
+        var canonicallyEquivalent = assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class,
                 () -> service.create("Cafe\u0301"));
         assertEquals("CLIENT_ALREADY_EXISTS", canonicallyEquivalent.code());
     }
@@ -86,7 +86,7 @@ class ClientServiceTest {
         ClientService service = service(admin(), access(), repository());
         service.create("Acme");
         service.create("Other");
-        var duplicate = assertThrows(de.oopexpert.checkit.domain.ValidationException.class,
+        var duplicate = assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class,
                 () -> service.rename("Acme", "Other", 0));
         assertEquals("CLIENT_ALREADY_EXISTS", duplicate.code());
         assertEquals("NAME_TAKEN", duplicate.fieldErrors().getFirst().code());
@@ -112,7 +112,7 @@ class ClientServiceTest {
         ClientService service = service(admin(), access(), repository());
         service.create("Acme");
         service.rename("Acme", "Current", 0);
-        assertThrows(de.oopexpert.checkit.domain.VersionConflictException.class,
+        assertThrows(de.oopexpert.checkit.domain.shared.VersionConflictException.class,
                 () -> service.rename("Current", "Stale", 0));
     }
 
@@ -122,10 +122,10 @@ class ClientServiceTest {
         assertEquals(0, repositoryReads);
 
         ClientService administrator = service(admin(), access(), repository());
-        assertThrows(de.oopexpert.checkit.domain.ValidationException.class,
+        assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class,
                 () -> administrator.rename("missing", "", 0));
         assertEquals(0, repositoryReads);
-        assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+        assertThrows(de.oopexpert.checkit.domain.shared.NotFoundException.class,
                 () -> administrator.rename("missing", "Valid", 0));
         assertEquals(1, repositoryReads);
     }
@@ -151,9 +151,9 @@ class ClientServiceTest {
         ClientRepositoryPort repository = repository();
         ClientRepositoryPort counted = new ClientRepositoryPort() {
             @Override public Optional<Client> findByNameKey(String key) { return repository.findByNameKey(key); }
-            @Override public de.oopexpert.checkit.domain.ClientContentCounts countContent(long clientId) {
+            @Override public de.oopexpert.checkit.domain.client.ClientContentCounts countContent(long clientId) {
                 operations.add("count:" + clientId);
-                return new de.oopexpert.checkit.domain.ClientContentCounts(5, 8, 40, 2, 1, 3);
+                return new de.oopexpert.checkit.domain.client.ClientContentCounts(5, 8, 40, 2, 1, 3);
             }
         };
         ClientService service = service(admin(), access(), counted);
@@ -189,7 +189,7 @@ class ClientServiceTest {
             @Override public Client rename(long id, String name, String key, String username, long expectedVersion) {
                 operations.add("rename");
                 Client current = findById(id).orElseThrow();
-                if (current.version() != expectedVersion) throw new de.oopexpert.checkit.domain.VersionConflictException();
+                if (current.version() != expectedVersion) throw new de.oopexpert.checkit.domain.shared.VersionConflictException();
                 Client updated = new Client(id, new ClientName(name, key), current.version() + 1);
                 saved.set(saved.indexOf(current), updated);
                 return updated;

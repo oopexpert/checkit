@@ -1,10 +1,10 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.QualityElementType;
-import de.oopexpert.checkit.domain.QualityElementTypeAlreadyExistsException;
-import de.oopexpert.checkit.domain.QualityElementTypeName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.profile.QualityElementType;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -77,7 +77,7 @@ public class FakeQualityElementTypeRepository extends QualityElementTypeReposito
     @Override public void delete(long clientId, long profileId, long typeId) {
         calls.add("delete");
         if (!references.getOrDefault(typeId, List.of()).isEmpty()) {
-            throw new de.oopexpert.checkit.domain.ReferenceRestrictedException();
+            throw new de.oopexpert.checkit.domain.reference.ReferenceRestrictedException();
         }
         List<QualityElementType> scoped = types.getOrDefault(clientId, Map.of()).getOrDefault(profileId, List.of());
         boolean removed = scoped.removeIf(type -> type.id() == typeId);

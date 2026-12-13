@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
-import de.oopexpert.checkit.domain.AssignmentChange;
+import de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException;
+import de.oopexpert.checkit.domain.assignment.AssignmentChange;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -55,13 +55,13 @@ class FakeClientAssignmentTest {
         assertEquals(AssignmentChange.CHANGED, fake.revokeInspector(12, "manager"));
         assertTrue(fake.inspectRightHolders(12).contains("manager"));
         assertFalse(fake.inspectors(12).contains("manager"));
-        assertThrows(de.oopexpert.checkit.domain.FieldConflictException.class,
+        assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
                 () -> fake.revokeInspector(12, "manager"));
         assertTrue(fake.listUsernames().isEmpty());
         assertTrue(fake.inspectRightHolders(12).contains("anna"));
 
         fake.setAssignmentFailure(true);
-        assertThrows(de.oopexpert.checkit.domain.AssignmentIncompleteException.class,
+        assertThrows(de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException.class,
                 () -> fake.assignInspector(12, "bob"));
     }
 

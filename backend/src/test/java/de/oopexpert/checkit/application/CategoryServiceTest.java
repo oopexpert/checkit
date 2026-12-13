@@ -5,17 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CategoryRepositoryPort;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.Category;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ReferenceConflictException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
-import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.schema.Category;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.FieldConflictException;
+import de.oopexpert.checkit.domain.shared.FieldError;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.reference.ReferenceConflictException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -191,12 +191,12 @@ class CategoryServiceTest {
         assertEquals(caseChange, service.rename(FIRST, "büro", "BÜRO", 0));
         assertEquals(1, saved.get(1L).getFirst().version());
         service.create(FIRST, "Küche");
-        var conflict = assertThrows(de.oopexpert.checkit.domain.FieldConflictException.class,
+        var conflict = assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
                 () -> service.rename(FIRST, "büro", "KÜCHE", 1));
         assertEquals("NAME_TAKEN", conflict.fieldErrors().getFirst().code());
-        assertThrows(de.oopexpert.checkit.domain.VersionConflictException.class,
+        assertThrows(de.oopexpert.checkit.domain.shared.VersionConflictException.class,
                 () -> service.rename(FIRST, "büro", "Neu", 0));
-        assertEquals("CATEGORY_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+        assertEquals("CATEGORY_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.shared.NotFoundException.class,
                 () -> service.find(FIRST, "alt")).code());
     }
 
@@ -236,9 +236,9 @@ class CategoryServiceTest {
                 List<Category> scoped = saved.getOrDefault(clientId, List.of());
                 int index = -1;
                 for (int i = 0; i < scoped.size(); i++) if (scoped.get(i).id() == categoryId) index = i;
-                if (index < 0) throw new de.oopexpert.checkit.domain.NotFoundException("CATEGORY_NOT_FOUND");
+                if (index < 0) throw new de.oopexpert.checkit.domain.shared.NotFoundException("CATEGORY_NOT_FOUND");
                 Category current = scoped.get(index);
-                if (current.version() != version) throw new de.oopexpert.checkit.domain.VersionConflictException();
+                if (current.version() != version) throw new de.oopexpert.checkit.domain.shared.VersionConflictException();
                 Category updated = new Category(categoryId, name, version + 1);
                 scoped.set(index, updated);
                 return updated;

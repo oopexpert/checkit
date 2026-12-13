@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.FakeClientAssignment;
 import de.oopexpert.checkit.FakeClientRepository;
 import de.oopexpert.checkit.adapters.outbound.security.FakeClientAccess;
-import de.oopexpert.checkit.domain.ClientName;
+import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;

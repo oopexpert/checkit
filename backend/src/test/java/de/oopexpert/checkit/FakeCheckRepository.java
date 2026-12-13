@@ -1,15 +1,15 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.Check;
-import de.oopexpert.checkit.domain.CheckIdInUseException;
-import de.oopexpert.checkit.domain.CheckCompletedException;
-import de.oopexpert.checkit.domain.CheckNotCompletedException;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.CheckState;
-import de.oopexpert.checkit.domain.CheckPutResult;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ProfileNotReleasedException;
+import de.oopexpert.checkit.domain.check.Check;
+import de.oopexpert.checkit.domain.check.CheckIdInUseException;
+import de.oopexpert.checkit.domain.check.CheckCompletedException;
+import de.oopexpert.checkit.domain.check.CheckNotCompletedException;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.check.CheckState;
+import de.oopexpert.checkit.domain.check.CheckPutResult;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.release.ProfileNotReleasedException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.time.Instant;
 import java.util.ArrayList;

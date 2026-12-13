@@ -1,8 +1,8 @@
 package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.DatabaseProbePort;
-import de.oopexpert.checkit.domain.ComponentState;
-import de.oopexpert.checkit.domain.StatusReport;
+import de.oopexpert.checkit.domain.system.ComponentState;
+import de.oopexpert.checkit.domain.system.StatusReport;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 /** Anwendungsfall: Statusbericht. Das Backend gilt als {@code OK}, solange dieser Code laeuft. */

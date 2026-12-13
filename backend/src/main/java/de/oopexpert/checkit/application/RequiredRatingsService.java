@@ -2,11 +2,11 @@ package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.RequiredRatingSourcePort;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.RequiredRatingSource;
-import de.oopexpert.checkit.domain.RequiredRatings;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.check.RequiredRatingSource;
+import de.oopexpert.checkit.domain.check.RequiredRatings;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

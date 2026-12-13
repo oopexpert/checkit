@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.support;
 
 import de.oopexpert.checkit.DatabaseProbePort;
-import de.oopexpert.checkit.domain.DatabaseState;
+import de.oopexpert.checkit.domain.system.DatabaseState;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 /** Testdouble des Ports {@link DatabaseProbePort} (Profil {@code test}); Zustand ueber {@link #setUp(boolean)} steuerbar. */

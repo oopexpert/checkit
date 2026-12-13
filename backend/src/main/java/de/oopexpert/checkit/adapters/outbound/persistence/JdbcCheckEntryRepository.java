@@ -2,14 +2,14 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.CheckEntryRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.CheckCompletedException;
-import de.oopexpert.checkit.domain.CheckEntry;
-import de.oopexpert.checkit.domain.CheckItemNotFoundException;
-import de.oopexpert.checkit.domain.CheckItemRules;
-import de.oopexpert.checkit.domain.CheckEntryKey;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.UnitExclusionRules;
+import de.oopexpert.checkit.domain.check.CheckCompletedException;
+import de.oopexpert.checkit.domain.check.CheckEntry;
+import de.oopexpert.checkit.domain.check.CheckItemNotFoundException;
+import de.oopexpert.checkit.domain.check.CheckItemRules;
+import de.oopexpert.checkit.domain.check.CheckEntryKey;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.check.UnitExclusionRules;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -320,7 +320,7 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
             statement.setLong(1, scope.clientId()); statement.setObject(2, checkId);
             statement.setString(3, scope.owner()); statement.setString(4, scope.owner()); statement.setLong(5, unitId);
             try (var rows = statement.executeQuery()) {
-                if (rows.next()) throw new de.oopexpert.checkit.domain.UnitExcludedException();
+                if (rows.next()) throw new de.oopexpert.checkit.domain.check.UnitExcludedException();
             }
         }
     }

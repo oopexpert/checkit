@@ -1,10 +1,10 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.NothingToReleaseException;
-import de.oopexpert.checkit.domain.ChangeToken;
-import de.oopexpert.checkit.domain.ProfileRelease;
-import de.oopexpert.checkit.domain.ProfileReleaseStatus;
-import de.oopexpert.checkit.domain.DraftChangedException;
+import de.oopexpert.checkit.domain.release.NothingToReleaseException;
+import de.oopexpert.checkit.domain.release.ChangeToken;
+import de.oopexpert.checkit.domain.release.ProfileRelease;
+import de.oopexpert.checkit.domain.release.ProfileReleaseStatus;
+import de.oopexpert.checkit.domain.release.DraftChangedException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.time.Instant;
 import java.util.ArrayList;

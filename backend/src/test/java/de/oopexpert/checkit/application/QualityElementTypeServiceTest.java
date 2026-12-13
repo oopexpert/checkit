@@ -6,18 +6,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.QualityElementTypeRepositoryPort;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.CheckProfile;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.QualityElementType;
-import de.oopexpert.checkit.domain.QualityElementTypeAlreadyExistsException;
-import de.oopexpert.checkit.domain.QualityElementTypeName;
-import de.oopexpert.checkit.domain.ValidationException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.profile.CheckProfile;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.FieldConflictException;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.profile.QualityElementType;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -145,14 +145,14 @@ class QualityElementTypeServiceTest {
         references.put(100L, List.of("Zahn / Sauberkeit", "Ähre / Sauberkeit", "Flur / Sauberkeit",
                 "Küche / Sauberkeit", "Bad / Sauberkeit", "Büro / Sauberkeit", "Garten / Sauberkeit",
                 "Eingang / Sauberkeit", "Dach / Sauberkeit", "Hof / Sauberkeit", "WC / Sauberkeit"));
-        var failure = assertThrows(de.oopexpert.checkit.domain.ReferenceConflictException.class,
+        var failure = assertThrows(de.oopexpert.checkit.domain.reference.ReferenceConflictException.class,
                 () -> service().delete(FIRST, "Standard", "Sauberkeit"));
         assertEquals("QUALITY_ELEMENT_TYPE_IN_USE", failure.code());
         assertEquals(11, failure.total());
         assertEquals(List.of("Ähre / Sauberkeit", "Bad / Sauberkeit", "Büro / Sauberkeit", "Dach / Sauberkeit",
                 "Eingang / Sauberkeit", "Flur / Sauberkeit", "Garten / Sauberkeit", "Hof / Sauberkeit",
                 "Küche / Sauberkeit", "WC / Sauberkeit"), failure.references().stream()
-                .map(de.oopexpert.checkit.domain.ReferenceConflictException.Reference::name).toList());
+                .map(de.oopexpert.checkit.domain.reference.ReferenceConflictException.Reference::name).toList());
         assertEquals(List.of("profile:1:standard", "duplicate:1:10:sauberkeit", "delete:1:10:100",
                 "references:1:10:100"), calls);
     }
@@ -206,7 +206,7 @@ class QualityElementTypeServiceTest {
             }
             @Override public void delete(long clientId, long profileId, long typeId) {
                 calls.add("delete:" + clientId + ":" + profileId + ":" + typeId);
-                if (!references.getOrDefault(typeId, List.of()).isEmpty()) throw new de.oopexpert.checkit.domain.ReferenceRestrictedException();
+                if (!references.getOrDefault(typeId, List.of()).isEmpty()) throw new de.oopexpert.checkit.domain.reference.ReferenceRestrictedException();
                 List<QualityElementType> scoped = saved.getOrDefault(clientId, Map.of()).getOrDefault(profileId, List.of());
                 if (!scoped.removeIf(type -> type.id() == typeId)) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
             }

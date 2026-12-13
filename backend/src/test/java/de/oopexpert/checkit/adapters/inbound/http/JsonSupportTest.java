@@ -3,8 +3,8 @@ package de.oopexpert.checkit.adapters.inbound.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import de.oopexpert.checkit.domain.DefaultQuantity;
-import de.oopexpert.checkit.domain.Validation;
+import de.oopexpert.checkit.domain.schema.DefaultQuantity;
+import de.oopexpert.checkit.domain.shared.Validation;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 

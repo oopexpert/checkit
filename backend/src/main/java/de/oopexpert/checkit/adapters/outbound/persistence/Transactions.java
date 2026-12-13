@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
 import java.sql.Connection;
 import java.sql.SQLException;
 

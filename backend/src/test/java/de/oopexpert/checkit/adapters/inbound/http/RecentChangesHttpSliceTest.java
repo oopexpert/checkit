@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import de.oopexpert.checkit.domain.RecentChange;
-import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.client.RecentChange;
+import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.time.Instant;

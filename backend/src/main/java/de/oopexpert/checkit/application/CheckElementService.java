@@ -4,18 +4,18 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CategoryTypeRepositoryPort;
 import de.oopexpert.checkit.CheckElementRepositoryPort;
 import de.oopexpert.checkit.UnitUnderTestRepositoryPort;
-import de.oopexpert.checkit.domain.CategoryTypeAssignment;
-import de.oopexpert.checkit.domain.CheckElement;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.DefaultQuantity;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.UnitUnderTest;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
-import de.oopexpert.checkit.domain.Validation;
-import de.oopexpert.checkit.domain.ValidationException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.CategoryTypeAssignment;
+import de.oopexpert.checkit.domain.schema.CheckElement;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.shared.FieldError;
+import de.oopexpert.checkit.domain.schema.DefaultQuantity;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.schema.UnitUnderTest;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
+import de.oopexpert.checkit.domain.shared.Validation;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 
@@ -55,7 +55,7 @@ public class CheckElementService {
                 CheckElementTypeName.lookupKey(typeName))
                 .orElseThrow(() -> typeUnknown());
         elements.findByTypeNameKey(client.id(), unit.id(), assignment.typeName().key()).ifPresent(existing -> {
-            throw new de.oopexpert.checkit.domain.CheckElementAlreadyExistsException();
+            throw new de.oopexpert.checkit.domain.schema.CheckElementAlreadyExistsException();
         });
         return view(elements.create(client.id(), unit.id(), assignment, defaultQuantity,
                 authentication.currentUser().username()));

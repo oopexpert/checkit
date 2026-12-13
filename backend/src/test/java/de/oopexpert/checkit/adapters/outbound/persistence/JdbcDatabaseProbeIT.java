@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.adapters.shared.Settings;
-import de.oopexpert.checkit.domain.DatabaseState;
+import de.oopexpert.checkit.domain.system.DatabaseState;
 import de.oopexpert.checkit.support.LogCapture;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;

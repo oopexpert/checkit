@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.oopexpert.checkit.domain.ReferenceConflictException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.reference.ReferenceConflictException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;

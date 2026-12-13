@@ -3,13 +3,13 @@ package de.oopexpert.checkit.application;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientAssignmentPort;
-import de.oopexpert.checkit.domain.AssignmentChange;
-import de.oopexpert.checkit.domain.AccessDeniedException;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.Username;
+import de.oopexpert.checkit.domain.assignment.AssignmentChange;
+import de.oopexpert.checkit.domain.identity.AccessDeniedException;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.shared.FieldConflictException;
+import de.oopexpert.checkit.domain.shared.FieldError;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.identity.Username;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 
@@ -54,24 +54,24 @@ public class ManagerAssignmentService {
                 if (!assignments.listUsernames().contains(username)) throw validation("USERNAME_UNKNOWN");
                 change = assignments.assignManager(ref.id(), username);
             }
-        } catch (de.oopexpert.checkit.domain.ValidationException expected) {
+        } catch (de.oopexpert.checkit.domain.shared.ValidationException expected) {
             throw expected;
         } catch (RuntimeException failure) {
             if (failure instanceof AccessDeniedException) {
-                record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.DENIED, "FORBIDDEN");
+                record(ref, username, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome.DENIED, "FORBIDDEN");
                 throw failure;
             }
-            record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.FAILED,
+            record(ref, username, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome.FAILED,
                     AssignmentFailureReason.of(failure));
             throw failure;
         }
 
         if (deniedCode != null) {
-            record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.DENIED, deniedCode);
+            record(ref, username, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome.DENIED, deniedCode);
             throw conflict(deniedCode);
         }
         if (change == AssignmentChange.UNCHANGED) throw conflict("ASSIGNMENT_ALREADY_EXISTS");
-        record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.SUCCESS, null);
+        record(ref, username, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome.SUCCESS, null);
     }
 
     public void revokeManager(ClientRef ref, String rawUsername) {
@@ -82,33 +82,33 @@ public class ManagerAssignmentService {
             change = assignments.revokeManager(ref.id(), username);
         } catch (RuntimeException failure) {
             if (failure instanceof AccessDeniedException) {
-                record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.DENIED, "FORBIDDEN",
-                        de.oopexpert.checkit.domain.AssignmentLogEntry.Action.REVOKE);
+                record(ref, username, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome.DENIED, "FORBIDDEN",
+                        de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Action.REVOKE);
             } else {
-                record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.FAILED,
-                        AssignmentFailureReason.of(failure), de.oopexpert.checkit.domain.AssignmentLogEntry.Action.REVOKE);
+                record(ref, username, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome.FAILED,
+                        AssignmentFailureReason.of(failure), de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Action.REVOKE);
             }
             throw failure;
         }
         if (change == AssignmentChange.UNCHANGED) throw new NotFoundException("ASSIGNMENT_NOT_FOUND");
-        record(ref, username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome.SUCCESS, null,
-                de.oopexpert.checkit.domain.AssignmentLogEntry.Action.REVOKE);
+        record(ref, username, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome.SUCCESS, null,
+                de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Action.REVOKE);
     }
 
-    private void record(ClientRef ref, String username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome outcome,
+    private void record(ClientRef ref, String username, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome outcome,
             String reason) {
-        record(ref, username, outcome, reason, de.oopexpert.checkit.domain.AssignmentLogEntry.Action.ASSIGN);
+        record(ref, username, outcome, reason, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Action.ASSIGN);
     }
 
-    private void record(ClientRef ref, String username, de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome outcome,
-            String reason, de.oopexpert.checkit.domain.AssignmentLogEntry.Action action) {
+    private void record(ClientRef ref, String username, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome outcome,
+            String reason, de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Action action) {
         logs.record(authentication.currentUser().username(), ref.id(), ref.name(), username,
-                de.oopexpert.checkit.domain.AssignmentLogEntry.Role.MANAGER,
+                de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Role.MANAGER,
                 action, outcome, reason);
     }
 
     private static RuntimeException validation(String code) {
-        return new de.oopexpert.checkit.domain.ValidationException(List.of(new FieldError("username", code)));
+        return new de.oopexpert.checkit.domain.shared.ValidationException(List.of(new FieldError("username", code)));
     }
 
     private static FieldConflictException conflict(String code) {

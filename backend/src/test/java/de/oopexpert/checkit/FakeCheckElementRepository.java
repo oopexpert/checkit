@@ -1,11 +1,11 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.CategoryTypeAssignment;
-import de.oopexpert.checkit.domain.CheckElement;
-import de.oopexpert.checkit.domain.CheckElementAlreadyExistsException;
-import de.oopexpert.checkit.domain.DefaultQuantity;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.CategoryTypeAssignment;
+import de.oopexpert.checkit.domain.schema.CheckElement;
+import de.oopexpert.checkit.domain.schema.CheckElementAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.DefaultQuantity;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,7 +37,7 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
         List<CheckElement> scoped = values.getOrDefault(clientId, Map.of()).getOrDefault(unitId, List.of());
         for (int index = 0; index < scoped.size(); index++) {
             CheckElement current = scoped.get(index);
-            if (current.typeName().key().equals(de.oopexpert.checkit.domain.CheckElementTypeName.lookupKey(typeName))) {
+            if (current.typeName().key().equals(de.oopexpert.checkit.domain.schema.CheckElementTypeName.lookupKey(typeName))) {
                 scoped.set(index, new CheckElement(current.id(), current.typeName(), current.unit(), current.defaultQuantity(), current.version() + 1));
                 return;
             }

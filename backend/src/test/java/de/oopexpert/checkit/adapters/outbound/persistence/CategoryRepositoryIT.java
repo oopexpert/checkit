@@ -7,16 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.CategoryRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.CheckElementTypeAlreadyExistsException;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.DefaultQuantity;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.ReferenceRestrictedException;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
-import de.oopexpert.checkit.domain.ClientName;
+import de.oopexpert.checkit.domain.schema.CategoryAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.DefaultQuantity;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
+import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
@@ -104,7 +104,7 @@ class CategoryRepositoryIT {
         repository.create(client, CategoryName.from("Occupied"), "collision_actor");
         assertThrows(CategoryAlreadyExistsException.class,
                 () -> repository.rename(client, winner.id(), CategoryName.from("Occupied"), "collision_actor", winner.version()));
-        assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+        assertThrows(de.oopexpert.checkit.domain.shared.NotFoundException.class,
                 () -> repository.rename(client, Long.MAX_VALUE, CategoryName.from("Unknown"), "missing_actor", 0));
     }
 
@@ -170,7 +170,7 @@ class CategoryRepositoryIT {
         var winnerType = typeRepository.findById(first, competing.id()).orElseThrow();
         var occupied = typeRepository.create(first, CheckElementTypeName.from("Occupied Type"), null, "cet_actor");
         assertThrows(CheckElementTypeAlreadyExistsException.class, () -> typeRepository.update(first, winnerType.id(), occupied.name(), null, "cet_actor", winnerType.version()));
-        assertThrows(de.oopexpert.checkit.domain.NotFoundException.class, () -> typeRepository.update(first, Long.MAX_VALUE, CheckElementTypeName.from("Missing"), null, "actor", 0));
+        assertThrows(de.oopexpert.checkit.domain.shared.NotFoundException.class, () -> typeRepository.update(first, Long.MAX_VALUE, CheckElementTypeName.from("Missing"), null, "actor", 0));
         assertEquals("23514", sqlState(() -> insertInvalidUnit(schemaId(first))));
         try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
                 var statement = connection.prepareStatement("SELECT created_at, updated_at, created_by, updated_by, version FROM check_element_type WHERE id = ?")) {
@@ -206,13 +206,13 @@ class CategoryRepositoryIT {
         long first = createClient("uut-one"); long second = createClient("uut-two");
         var category = repository.create(first, CategoryName.from("Büro"), "uut_actor");
         var otherCategory = repository.create(first, CategoryName.from("Lager"), "uut_actor");
-        var created = units.create(first, category.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("Raum 1"), "uut_actor");
+        var created = units.create(first, category.id(), de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Raum 1"), "uut_actor");
         assertEquals(0, created.version()); assertEquals("Büro", created.categoryName());
-        assertThrows(de.oopexpert.checkit.domain.UnitUnderTestAlreadyExistsException.class,
-                () -> units.create(first, otherCategory.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("RAUM 1"), "uut_actor"));
+        assertThrows(de.oopexpert.checkit.domain.schema.UnitUnderTestAlreadyExistsException.class,
+                () -> units.create(first, otherCategory.id(), de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("RAUM 1"), "uut_actor"));
         var foreignCategory = repository.create(second, CategoryName.from("Büro"), "uut_actor");
         assertEquals("Raum 1", units.create(second, foreignCategory.id(),
-                de.oopexpert.checkit.domain.UnitUnderTestName.from("Raum 1"), "uut_actor").name().value());
+                de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Raum 1"), "uut_actor").name().value());
         long third = createClient("uut-three"); assertTrue(units.findAllByClient(third).isEmpty());
         assertEquals(created, units.findByNameKey(first, created.name().key()).orElseThrow());
         assertEquals(1, units.findAllByClient(first).size());
@@ -231,17 +231,17 @@ class CategoryRepositoryIT {
         var units = new JdbcUnitUnderTestRepository(new DataSourcePort() { @Override public javax.sql.DataSource dataSource() { return pool; } });
         long client = createClient("uut-rename-race");
         var category = repository.create(client, CategoryName.from("Stable Category"), "uut_race_actor");
-        var created = units.create(client, category.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("Original Room"), "uut_race_actor");
+        var created = units.create(client, category.id(), de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Original Room"), "uut_race_actor");
         AtomicInteger renamed = new AtomicInteger(); AtomicInteger stale = new AtomicInteger(); CountDownLatch start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {
             var one = executor.submit(() -> {
-                try { start.await(); units.rename(client, created.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("Room One"), "winner_one", 0); renamed.incrementAndGet(); }
-                catch (de.oopexpert.checkit.domain.VersionConflictException conflict) { stale.incrementAndGet(); }
+                try { start.await(); units.rename(client, created.id(), de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Room One"), "winner_one", 0); renamed.incrementAndGet(); }
+                catch (de.oopexpert.checkit.domain.shared.VersionConflictException conflict) { stale.incrementAndGet(); }
                 catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
             });
             var two = executor.submit(() -> {
-                try { start.await(); units.rename(client, created.id(), de.oopexpert.checkit.domain.UnitUnderTestName.from("Room Two"), "winner_two", 0); renamed.incrementAndGet(); }
-                catch (de.oopexpert.checkit.domain.VersionConflictException conflict) { stale.incrementAndGet(); }
+                try { start.await(); units.rename(client, created.id(), de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Room Two"), "winner_two", 0); renamed.incrementAndGet(); }
+                catch (de.oopexpert.checkit.domain.shared.VersionConflictException conflict) { stale.incrementAndGet(); }
                 catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
             });
             start.countDown(); one.get(); two.get();
@@ -268,9 +268,9 @@ class CategoryRepositoryIT {
         var withoutElement = units.create(client, category.id(), UnitUnderTestName.from("Waschbecken"), "category_delete_actor");
 
         var profiles = new JdbcCheckProfileRepository(source());
-        var profile = profiles.create(client, de.oopexpert.checkit.domain.CheckProfileName.from("Blocked Profile"), "category_delete_actor");
+        var profile = profiles.create(client, de.oopexpert.checkit.domain.profile.CheckProfileName.from("Blocked Profile"), "category_delete_actor");
         var qualityType = new JdbcQualityElementTypeRepository(source()).create(client, profile.id(),
-                de.oopexpert.checkit.domain.QualityElementTypeName.from("Clean"), "category_delete_actor");
+                de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Clean"), "category_delete_actor");
         var qualityElements = new JdbcQualityElementRepository(source());
         qualityElements.create(client, profile.id(), qualityType.name(), "Sanitär", "Sauberkeit", "category_delete_actor");
 
@@ -394,7 +394,7 @@ class CategoryRepositoryIT {
             AtomicInteger renamed, AtomicInteger stale) {
         try {
             start.await(); repository.rename(client, categoryId, CategoryName.from(name), "race_actor", version); renamed.incrementAndGet();
-        } catch (de.oopexpert.checkit.domain.VersionConflictException conflict) {
+        } catch (de.oopexpert.checkit.domain.shared.VersionConflictException conflict) {
             stale.incrementAndGet();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted);
@@ -405,7 +405,7 @@ class CategoryRepositoryIT {
             CountDownLatch start, AtomicInteger updated, AtomicInteger stale) {
         try {
             start.await(); repository.update(client, id, CheckElementTypeName.from(name), null, "cet_race_actor", version); updated.incrementAndGet();
-        } catch (de.oopexpert.checkit.domain.VersionConflictException conflict) { stale.incrementAndGet(); }
+        } catch (de.oopexpert.checkit.domain.shared.VersionConflictException conflict) { stale.incrementAndGet(); }
         catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
     }
 

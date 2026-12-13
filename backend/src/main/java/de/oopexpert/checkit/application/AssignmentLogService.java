@@ -1,10 +1,10 @@
 package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.AssignmentLogPort;
-import de.oopexpert.checkit.domain.AssignmentLogEntry;
-import de.oopexpert.checkit.domain.AssignmentLogEntry.Action;
-import de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome;
-import de.oopexpert.checkit.domain.AssignmentLogEntry.Role;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Action;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Role;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.time.Instant;
 import org.slf4j.Logger;

@@ -1,15 +1,15 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.CategoryTypeUnknownException;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.QualityElement;
-import de.oopexpert.checkit.domain.QualityElementAlreadyExistsException;
-import de.oopexpert.checkit.domain.QualityElementMatrix;
-import de.oopexpert.checkit.domain.QualityElementNotFoundException;
-import de.oopexpert.checkit.domain.QualityElementTypeName;
-import de.oopexpert.checkit.domain.QualityElementTypeUnknownException;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.CategoryTypeUnknownException;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.profile.QualityElement;
+import de.oopexpert.checkit.domain.profile.QualityElementAlreadyExistsException;
+import de.oopexpert.checkit.domain.profile.QualityElementMatrix;
+import de.oopexpert.checkit.domain.profile.QualityElementNotFoundException;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeUnknownException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;

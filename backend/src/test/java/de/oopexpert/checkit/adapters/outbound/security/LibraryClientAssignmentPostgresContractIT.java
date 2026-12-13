@@ -5,7 +5,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import de.oopexpert.checkit.AuthorityRefPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.adapters.outbound.persistence.JdbcAuthorityRefRepository;
-import de.oopexpert.checkit.domain.AuthorityReference;
+import de.oopexpert.checkit.domain.client.AuthorityReference;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import de.oopexpert.security.bootstrap.SecurityConfig;
@@ -87,12 +87,12 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentC
         });
         as("manager_b", () -> {
             org.junit.jupiter.api.Assertions.assertThrows(
-                    de.oopexpert.checkit.domain.UserSelectionUnavailableException.class, assignments::listUsernames);
+                    de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class, assignments::listUsernames);
             org.junit.jupiter.api.Assertions.assertThrows(
-                    de.oopexpert.checkit.domain.UserSelectionUnavailableException.class,
+                    de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class,
                     () -> assignments.userExists("manager_a"));
             org.junit.jupiter.api.Assertions.assertThrows(
-                    de.oopexpert.checkit.domain.UserSelectionUnavailableException.class,
+                    de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class,
                     () -> assignments.assignInspector(2, "inspector"));
             assertEquals(List.of("manager_b"), assignments.managers(2));
             return null;
@@ -103,32 +103,32 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentC
     void readerRoleCountAcrossClientsIsReconciled() {
         admin(() -> {
             createTestUser("target_count");
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED, assignments.assignManager(1, "target_count"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED, assignments.assignManager(2, "target_count"));
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED, assignments.assignManager(1, "target_count"));
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED, assignments.assignManager(2, "target_count"));
             assertTrue(readerPermissionExists("target_count"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED, assignments.revokeManager(1, "target_count"));
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED, assignments.revokeManager(1, "target_count"));
             assertTrue(readerPermissionExists("target_count"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED, assignments.revokeManager(2, "target_count"));
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED, assignments.revokeManager(2, "target_count"));
             assertFalse(readerPermissionExists("target_count"));
 
             createTestUser("target_partial_postgres");
             failNextAssignmentStep("assign_reader_before_reader_grant");
             org.junit.jupiter.api.Assertions.assertThrows(
-                    de.oopexpert.checkit.domain.AssignmentIncompleteException.class,
+                    de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException.class,
                     () -> assignments.assignManager(1, "target_partial_postgres"));
             assertTrue(assignments.managers(1).contains("target_partial_postgres"));
             assertFalse(readerPermissionExists("target_partial_postgres"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.assignManager(1, "target_partial_postgres"));
             assertTrue(readerPermissionExists("target_partial_postgres"));
 
             failNextAssignmentStep("revoke_reader_before_reader_revoke");
             org.junit.jupiter.api.Assertions.assertThrows(
-                    de.oopexpert.checkit.domain.AssignmentIncompleteException.class,
+                    de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException.class,
                     () -> assignments.revokeManager(1, "target_partial_postgres"));
             assertFalse(assignments.managers(1).contains("target_partial_postgres"));
             assertTrue(readerPermissionExists("target_partial_postgres"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.revokeManager(1, "target_partial_postgres"));
             assertFalse(readerPermissionExists("target_partial_postgres"));
         });
@@ -157,19 +157,19 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentC
             assertTrue(assignments.listUsernames().contains("manager_a"));
             assertTrue(assignments.listUsernames().contains("manager_b"));
             assertFalse(assignments.listUsernames().contains(ADMIN));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.assignInspector(1, "target_inspector_postgres"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.UNCHANGED,
                     assignments.assignInspector(1, "TARGET_INSPECTOR_POSTGRES"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.assignInspector(1, "manager_a"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.assignInspector(1, "manager_b"));
             assertEquals(Set.of("inspector", "manager_a", "manager_b", "target_inspector_postgres"),
                     Set.copyOf(assignments.inspectors(1)));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.UNCHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.UNCHANGED,
                     assignments.assignInspector(1, "manager_a"));
-            assertEquals(de.oopexpert.checkit.domain.AssignmentChange.CHANGED,
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.revokeInspector(1, "manager_a"));
             assertTrue(assignments.managers(1).contains("manager_a"));
             assertTrue(assignments.inspectRightHolders(1).contains("manager_a"));
@@ -189,11 +189,11 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentC
             };
             LibraryClientAssignment adapterAttemptingManager = new LibraryClientAssignment(
                     currentLibrarySecurity(), managerAsInspector, new SecurityExceptionTranslator());
-            assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+            assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
                     () -> adapterAttemptingManager.assignInspector(1, "target_ceiling_postgres"));
             assertTrue(currentSecurity().getPermission(ceilingSubject[0], roleAuthority("ROLE_MANAGER"),
                     new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
-            assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+            assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
                     () -> assignments.assignInspector(2, "target_inspector_postgres"));
             return null;
         });

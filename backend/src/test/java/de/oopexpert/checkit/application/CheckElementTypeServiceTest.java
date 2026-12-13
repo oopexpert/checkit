@@ -6,9 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckElementTypeRepositoryPort;
-import de.oopexpert.checkit.domain.*;
+
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.reference.ReferenceConflictException;
+import de.oopexpert.checkit.domain.schema.CheckElementType;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 
 class CheckElementTypeServiceTest {
     private static final ClientRef FIRST = new ClientRef(1, "Client A", ClientRole.MANAGER);

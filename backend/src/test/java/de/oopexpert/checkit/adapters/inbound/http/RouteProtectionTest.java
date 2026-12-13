@@ -8,7 +8,7 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.adapters.shared.Settings;
 import de.oopexpert.checkit.application.AuthService;
 import de.oopexpert.checkit.application.SessionContext;
-import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.domain.identity.SessionToken;
 import io.javalin.Javalin;
 import java.net.URI;
 import java.net.http.HttpClient;

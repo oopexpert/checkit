@@ -2,7 +2,7 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.AssignmentLogPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.AssignmentLogEntry;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 

@@ -1,14 +1,14 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.CheckEntry;
-import de.oopexpert.checkit.domain.CheckEntryKey;
-import de.oopexpert.checkit.domain.CheckItemNotFoundException;
-import de.oopexpert.checkit.domain.CheckItemRules;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.CheckState;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.RequiredRatings;
-import de.oopexpert.checkit.domain.UnitExclusionRules;
+import de.oopexpert.checkit.domain.check.CheckEntry;
+import de.oopexpert.checkit.domain.check.CheckEntryKey;
+import de.oopexpert.checkit.domain.check.CheckItemNotFoundException;
+import de.oopexpert.checkit.domain.check.CheckItemRules;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.check.CheckState;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.check.RequiredRatings;
+import de.oopexpert.checkit.domain.check.UnitExclusionRules;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -131,13 +131,13 @@ public class FakeCheckEntryRepository extends CheckEntryRepositoryPort {
     private void visible(CheckScope scope, UUID id) {
         var check = checks.find(scope, id).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
         if (check.state() == CheckState.COMPLETED) {
-            throw new de.oopexpert.checkit.domain.CheckCompletedException();
+            throw new de.oopexpert.checkit.domain.check.CheckCompletedException();
         }
     }
 
     private void requireUnitIncluded(CheckScope scope, UUID id, long unit) {
         if (excludedUnits.containsKey(new UnitEntryId(scope.clientId(), id, unit))) {
-            throw new de.oopexpert.checkit.domain.UnitExcludedException();
+            throw new de.oopexpert.checkit.domain.check.UnitExcludedException();
         }
     }
 

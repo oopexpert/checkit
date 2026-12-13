@@ -8,14 +8,14 @@ import de.oopexpert.checkit.AssignmentLogPort;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientAssignmentPort;
-import de.oopexpert.checkit.domain.AssignmentChange;
-import de.oopexpert.checkit.domain.AssignmentIncompleteException;
-import de.oopexpert.checkit.domain.AssignmentLogEntry;
-import de.oopexpert.checkit.domain.AuthenticatedUser;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.FieldConflictException;
-import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
-import de.oopexpert.checkit.domain.ValidationException;
+import de.oopexpert.checkit.domain.assignment.AssignmentChange;
+import de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry;
+import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.shared.FieldConflictException;
+import de.oopexpert.checkit.domain.assignment.RightsSetupUnavailableException;
+import de.oopexpert.checkit.domain.shared.ValidationException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -122,9 +122,9 @@ class ManagerAssignmentServiceTest {
 
     @Test
     void logsLibraryAccessDeniedAsForbiddenDenial() {
-        assignmentFailure = new de.oopexpert.checkit.domain.AccessDeniedException();
+        assignmentFailure = new de.oopexpert.checkit.domain.identity.AccessDeniedException();
 
-        assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+        assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
                 () -> service().assign(ref(), "anna"));
 
         assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
@@ -188,7 +188,7 @@ class ManagerAssignmentServiceTest {
         operations.clear();
         entries.clear();
         unchangedRevoke = true;
-        assertEquals("ASSIGNMENT_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.NotFoundException.class,
+        assertEquals("ASSIGNMENT_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.shared.NotFoundException.class,
                 () -> service().revokeManager(ref(), "anna")).code());
         assertTrue(entries.isEmpty());
 
@@ -207,9 +207,9 @@ class ManagerAssignmentServiceTest {
 
     @Test
     void revokeAccessDeniedIsLoggedAsForbiddenDenial() {
-        assignmentFailure = new de.oopexpert.checkit.domain.AccessDeniedException();
+        assignmentFailure = new de.oopexpert.checkit.domain.identity.AccessDeniedException();
 
-        assertThrows(de.oopexpert.checkit.domain.AccessDeniedException.class,
+        assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
                 () -> service().revokeManager(ref(), "anna"));
 
         assertEquals(List.of("ensureAuthorities", "revoke"), operations);
@@ -237,7 +237,7 @@ class ManagerAssignmentServiceTest {
         return new ManagerAssignmentService(assignments, access, authentication, logs);
     }
 
-    private static ClientRef ref() { return new ClientRef(7, "Acme", de.oopexpert.checkit.domain.ClientRole.MANAGER); }
+    private static ClientRef ref() { return new ClientRef(7, "Acme", de.oopexpert.checkit.domain.client.ClientRole.MANAGER); }
 
     private final class FakeAssignments extends ClientAssignmentPort {
         private List<String> users = List.of();

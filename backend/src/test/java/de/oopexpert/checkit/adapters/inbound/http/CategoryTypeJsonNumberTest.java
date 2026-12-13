@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.Validation;
+import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.shared.Validation;
 import java.math.BigInteger;
 import org.junit.jupiter.api.Test;
 

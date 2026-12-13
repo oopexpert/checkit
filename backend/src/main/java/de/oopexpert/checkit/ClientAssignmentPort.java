@@ -15,16 +15,16 @@ public class ClientAssignmentPort {
     public List<String> managers(long clientId) { throw new UnsupportedOperationException(); }
     public List<String> inspectRightHolders(long clientId) { throw new UnsupportedOperationException(); }
     public List<String> inspectors(long clientId) { throw new UnsupportedOperationException(); }
-    public de.oopexpert.checkit.domain.AssignmentChange assignManager(long clientId, String username) {
+    public de.oopexpert.checkit.domain.assignment.AssignmentChange assignManager(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
-    public de.oopexpert.checkit.domain.AssignmentChange assignInspector(long clientId, String username) {
+    public de.oopexpert.checkit.domain.assignment.AssignmentChange assignInspector(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
-    public de.oopexpert.checkit.domain.AssignmentChange revokeManager(long clientId, String username) {
+    public de.oopexpert.checkit.domain.assignment.AssignmentChange revokeManager(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
-    public de.oopexpert.checkit.domain.AssignmentChange revokeInspector(long clientId, String username) {
+    public de.oopexpert.checkit.domain.assignment.AssignmentChange revokeInspector(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
     public void reconcileReaders(Collection<String> usernames) { throw new UnsupportedOperationException(); }

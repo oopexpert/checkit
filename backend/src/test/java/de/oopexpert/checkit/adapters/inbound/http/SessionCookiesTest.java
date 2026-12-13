@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.adapters.shared.Settings;
-import de.oopexpert.checkit.domain.SessionToken;
+import de.oopexpert.checkit.domain.identity.SessionToken;
 import io.javalin.http.Context;
 import io.javalin.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;

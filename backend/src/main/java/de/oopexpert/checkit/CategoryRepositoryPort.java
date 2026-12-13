@@ -1,7 +1,7 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.Category;
-import de.oopexpert.checkit.domain.CategoryName;
+import de.oopexpert.checkit.domain.schema.Category;
+import de.oopexpert.checkit.domain.schema.CategoryName;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Optional;

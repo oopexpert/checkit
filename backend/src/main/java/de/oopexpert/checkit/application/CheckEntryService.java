@@ -4,24 +4,24 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckEntryRepositoryPort;
 import de.oopexpert.checkit.CheckRepositoryPort;
 import de.oopexpert.checkit.ReleaseRequiredRatingSourcePort;
-import de.oopexpert.checkit.domain.Check;
-import de.oopexpert.checkit.domain.CheckCompletedException;
-import de.oopexpert.checkit.domain.CheckEntry;
-import de.oopexpert.checkit.domain.CheckEntryKey;
-import de.oopexpert.checkit.domain.CheckItemNotFoundException;
-import de.oopexpert.checkit.domain.CheckItemRules;
-import de.oopexpert.checkit.domain.CheckScope;
-import de.oopexpert.checkit.domain.CheckState;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.ClientRole;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.RatingStates;
-import de.oopexpert.checkit.domain.NaturalNameOrder;
-import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.ValidationException;
-import de.oopexpert.checkit.domain.RequiredRatingSource;
-import de.oopexpert.checkit.domain.RequiredRatings;
-import de.oopexpert.checkit.domain.UnitExclusionRules;
+import de.oopexpert.checkit.domain.check.Check;
+import de.oopexpert.checkit.domain.check.CheckCompletedException;
+import de.oopexpert.checkit.domain.check.CheckEntry;
+import de.oopexpert.checkit.domain.check.CheckEntryKey;
+import de.oopexpert.checkit.domain.check.CheckItemNotFoundException;
+import de.oopexpert.checkit.domain.check.CheckItemRules;
+import de.oopexpert.checkit.domain.check.CheckScope;
+import de.oopexpert.checkit.domain.check.CheckState;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.check.RatingStates;
+import de.oopexpert.checkit.domain.check.NaturalNameOrder;
+import de.oopexpert.checkit.domain.shared.FieldError;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.check.RequiredRatingSource;
+import de.oopexpert.checkit.domain.check.RequiredRatings;
+import de.oopexpert.checkit.domain.check.UnitExclusionRules;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -108,7 +108,7 @@ public class CheckEntryService {
         CheckEntryKey itemKey = null;
         boolean foundItem = required.ratings().stream().anyMatch(rating -> rating.unitUnderTest().equals(unit)
                 && rating.checkElementType().equals(item));
-        if (!foundItem) throw new de.oopexpert.checkit.domain.CheckItemNotFoundException();
+        if (!foundItem) throw new de.oopexpert.checkit.domain.check.CheckItemNotFoundException();
         for (var entry : values.entrySet()) {
             requireRequiredItem(required, unit, item, entry.getKey());
             CheckEntryKey key = resolve(access, unit, item, entry.getKey());
@@ -220,7 +220,7 @@ public class CheckEntryService {
         boolean found = required.ratings().stream().anyMatch(rating -> rating.unitUnderTest().equals(unit)
                 && rating.checkElementType().equals(item)
                 && (quality == null || rating.qualityElementType().equals(quality)));
-        if (!found) throw new de.oopexpert.checkit.domain.CheckItemNotFoundException();
+        if (!found) throw new de.oopexpert.checkit.domain.check.CheckItemNotFoundException();
     }
 
     private RequiredRatings requiredRatings(Access access) {

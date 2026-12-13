@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.oopexpert.checkit.domain.ComponentState;
-import de.oopexpert.checkit.domain.Overall;
-import de.oopexpert.checkit.domain.StatusReport;
+import de.oopexpert.checkit.domain.system.ComponentState;
+import de.oopexpert.checkit.domain.system.Overall;
+import de.oopexpert.checkit.domain.system.StatusReport;
 import de.oopexpert.checkit.support.FakeDatabaseProbe;
 import org.junit.jupiter.api.Test;
 

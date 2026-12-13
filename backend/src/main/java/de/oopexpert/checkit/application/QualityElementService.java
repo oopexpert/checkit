@@ -3,12 +3,12 @@ package de.oopexpert.checkit.application;
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.QualityElementRepositoryPort;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.QualityElement;
-import de.oopexpert.checkit.domain.QualityElementMatrix;
-import de.oopexpert.checkit.domain.QualityElementTypeName;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.profile.QualityElement;
+import de.oopexpert.checkit.domain.profile.QualityElementMatrix;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 

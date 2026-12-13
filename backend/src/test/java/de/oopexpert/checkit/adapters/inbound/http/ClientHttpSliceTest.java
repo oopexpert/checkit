@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.FakeClientRepository;
 import de.oopexpert.checkit.FakeClientAssignment;
 import de.oopexpert.checkit.adapters.outbound.security.FakeClientAccess;
-import de.oopexpert.checkit.domain.ClientContentCounts;
-import de.oopexpert.checkit.domain.ClientName;
+import de.oopexpert.checkit.domain.client.ClientContentCounts;
+import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.net.http.HttpResponse;
@@ -131,8 +131,8 @@ class ClientHttpSliceTest {
 
         assertEquals(204, deleted.statusCode(), deleted.body());
         assertTrue(repository.findById(acme.id()).isEmpty());
-        assertEquals(0, application.checkRepository().list(new de.oopexpert.checkit.domain.CheckScope(acme.id(), null)).size());
-        assertEquals(2, application.checkRepository().list(new de.oopexpert.checkit.domain.CheckScope(other.id(), null)).size(),
+        assertEquals(0, application.checkRepository().list(new de.oopexpert.checkit.domain.check.CheckScope(acme.id(), null)).size());
+        assertEquals(2, application.checkRepository().list(new de.oopexpert.checkit.domain.check.CheckScope(other.id(), null)).size(),
                 "Pruefungen anderer Mandanten bleiben");
         assertEquals(2, repository.countContent(other.id()).checks());
     }
@@ -140,9 +140,9 @@ class ClientHttpSliceTest {
     private void addChecks(long clientId, int count) {
         var profile = application.checkProfileRepository().create(clientId, "Standard", "manager");
         application.profileReleaseRepository().setCurrent(clientId, profile.id(),
-                new de.oopexpert.checkit.domain.ProfileRelease(1, java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
+                new de.oopexpert.checkit.domain.release.ProfileRelease(1, java.time.Instant.parse("2026-12-10T12:00:00Z"), "manager"));
         for (int i = 0; i < count; i++) {
-            application.checkRepository().putWithStatus(new de.oopexpert.checkit.domain.CheckScope(clientId, null),
+            application.checkRepository().putWithStatus(new de.oopexpert.checkit.domain.check.CheckScope(clientId, null),
                     java.util.UUID.randomUUID(), profile.id(), "inspector");
         }
     }

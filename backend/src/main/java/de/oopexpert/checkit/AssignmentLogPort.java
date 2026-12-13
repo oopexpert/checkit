@@ -1,6 +1,6 @@
 package de.oopexpert.checkit;
 
-import de.oopexpert.checkit.domain.AssignmentLogEntry;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 @Injectable(profiles = "port")

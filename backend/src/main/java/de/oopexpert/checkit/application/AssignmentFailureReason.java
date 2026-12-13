@@ -1,9 +1,9 @@
 package de.oopexpert.checkit.application;
 
-import de.oopexpert.checkit.domain.AssignmentIncompleteException;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.RightsSetupUnavailableException;
-import de.oopexpert.checkit.domain.UserSelectionUnavailableException;
+import de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.assignment.RightsSetupUnavailableException;
+import de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException;
 
 final class AssignmentFailureReason {
     private AssignmentFailureReason() { }

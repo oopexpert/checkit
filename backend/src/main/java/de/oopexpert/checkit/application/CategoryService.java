@@ -2,12 +2,12 @@ package de.oopexpert.checkit.application;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CategoryRepositoryPort;
-import de.oopexpert.checkit.domain.Category;
-import de.oopexpert.checkit.domain.CategoryAlreadyExistsException;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.ClientRef;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.Category;
+import de.oopexpert.checkit.domain.schema.CategoryAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 

@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.AuthorityRefPort;
-import de.oopexpert.checkit.domain.AuthorityReference;
+import de.oopexpert.checkit.domain.client.AuthorityReference;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;

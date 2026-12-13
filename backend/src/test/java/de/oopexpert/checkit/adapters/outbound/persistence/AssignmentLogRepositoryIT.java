@@ -8,10 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.AssignmentLogPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.AssignmentLogEntry;
-import de.oopexpert.checkit.domain.AssignmentLogEntry.Action;
-import de.oopexpert.checkit.domain.AssignmentLogEntry.Outcome;
-import de.oopexpert.checkit.domain.AssignmentLogEntry.Role;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Action;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Outcome;
+import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry.Role;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;

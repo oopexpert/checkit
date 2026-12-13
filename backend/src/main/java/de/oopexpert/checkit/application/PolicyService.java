@@ -1,7 +1,7 @@
 package de.oopexpert.checkit.application;
 
-import de.oopexpert.checkit.domain.PasswordPolicy;
-import de.oopexpert.checkit.domain.Username;
+import de.oopexpert.checkit.domain.identity.PasswordPolicy;
+import de.oopexpert.checkit.domain.identity.Username;
 import de.oopexpert.oopdi.annotation.Injectable;
 
 @Injectable

@@ -2,7 +2,7 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.RecentChangesPort;
-import de.oopexpert.checkit.domain.RecentChange;
+import de.oopexpert.checkit.domain.client.RecentChange;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.sql.SQLException;
 import java.util.ArrayList;

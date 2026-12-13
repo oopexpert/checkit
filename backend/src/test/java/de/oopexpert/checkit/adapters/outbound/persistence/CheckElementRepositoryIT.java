@@ -8,16 +8,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.CheckElementRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.CheckElementAlreadyExistsException;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.FieldError;
-import de.oopexpert.checkit.domain.DefaultQuantity;
-import de.oopexpert.checkit.domain.NotFoundException;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
-import de.oopexpert.checkit.domain.ValidationException;
-import de.oopexpert.checkit.domain.VersionConflictException;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.CheckElementAlreadyExistsException;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.shared.FieldError;
+import de.oopexpert.checkit.domain.schema.DefaultQuantity;
+import de.oopexpert.checkit.domain.shared.NotFoundException;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
+import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.sql.DriverManager;
@@ -273,7 +273,7 @@ class CheckElementRepositoryIT {
         var units = new JdbcUnitUnderTestRepository(source());
         var category = categories.create(client, CategoryName.from("Category " + prefix), "test_actor");
         var type = types.create(client, CheckElementTypeName.from("Type " + prefix), "unit", "test_actor");
-        var assignment = assignments.create(client, category.id(), type, de.oopexpert.checkit.domain.Importance.rehydrate(5), "test_actor");
+        var assignment = assignments.create(client, category.id(), type, de.oopexpert.checkit.domain.schema.Importance.rehydrate(5), "test_actor");
         var unit = units.create(client, category.id(), UnitUnderTestName.from("Unit " + prefix), "test_actor");
         return new Fixture(client, unit, type, assignment);
     }
@@ -381,7 +381,7 @@ class CheckElementRepositoryIT {
         }
     }
 
-    private static void tryChange(long clientId, de.oopexpert.checkit.domain.CheckElement element, int value, String actor,
+    private static void tryChange(long clientId, de.oopexpert.checkit.domain.schema.CheckElement element, int value, String actor,
             CountDownLatch start, AtomicInteger updated, AtomicInteger conflicts) {
         try {
             start.await();
@@ -395,8 +395,8 @@ class CheckElementRepositoryIT {
         }
     }
 
-    private record Fixture(long client, de.oopexpert.checkit.domain.UnitUnderTest unit,
-            de.oopexpert.checkit.domain.CheckElementType type, de.oopexpert.checkit.domain.CategoryTypeAssignment assignment) { }
+    private record Fixture(long client, de.oopexpert.checkit.domain.schema.UnitUnderTest unit,
+            de.oopexpert.checkit.domain.schema.CheckElementType type, de.oopexpert.checkit.domain.schema.CategoryTypeAssignment assignment) { }
     private record RowState(int defaultQuantity, long version, String updatedBy) { }
     @FunctionalInterface private interface SqlAction { void run() throws SQLException; }
 }

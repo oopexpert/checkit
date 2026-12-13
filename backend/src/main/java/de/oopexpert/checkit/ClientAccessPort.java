@@ -2,7 +2,7 @@ package de.oopexpert.checkit;
 
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.Map;
-import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.client.ClientRole;
 
 @Injectable(profiles = "port")
 public class ClientAccessPort {

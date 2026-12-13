@@ -5,15 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.DataSourcePort;
-import de.oopexpert.checkit.domain.CategoryName;
-import de.oopexpert.checkit.domain.CheckElementTypeName;
-import de.oopexpert.checkit.domain.CheckProfileName;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.Importance;
-import de.oopexpert.checkit.domain.DefaultQuantity;
-import de.oopexpert.checkit.domain.RequiredRatingSource;
-import de.oopexpert.checkit.domain.QualityElementTypeName;
-import de.oopexpert.checkit.domain.UnitUnderTestName;
+import de.oopexpert.checkit.domain.schema.CategoryName;
+import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
+import de.oopexpert.checkit.domain.profile.CheckProfileName;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.DefaultQuantity;
+import de.oopexpert.checkit.domain.check.RequiredRatingSource;
+import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
+import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.util.UUID;
@@ -104,7 +104,7 @@ class RequiredRatingSourceIT {
         assertTrue(loaded.qualityElements().stream().noneMatch(item -> item.qualityElementType().equals("fremdes Profil")));
         assertEquals(1, loaded.checkElements().size());
         assertTrue(loaded.checkElements().stream().noneMatch(item -> item.unitUnderTest().equals("Fremder Mandant")));
-        var result = de.oopexpert.checkit.domain.RequiredRatings.compute(loaded);
+        var result = de.oopexpert.checkit.domain.check.RequiredRatings.compute(loaded);
         assertEquals(4, result.ratings().size(), "object without check element still gets required ratings");
         assertEquals(new java.math.BigDecimal("7.125"), loaded.checkElements().stream()
                 .filter(item -> item.unitUnderTest().equals("WC mit Prüfmerkmal")).findFirst().orElseThrow().defaultQuantity());
@@ -144,25 +144,25 @@ class RequiredRatingSourceIT {
         var releases = new JdbcProfileReleaseRepository(source);
         releases.freeze(clientId, profile.id(), "release_it");
         UUID checkId = UUID.randomUUID();
-        var check = new JdbcCheckRepository(source).putWithStatus(new de.oopexpert.checkit.domain.CheckScope(clientId, "inspector"),
+        var check = new JdbcCheckRepository(source).putWithStatus(new de.oopexpert.checkit.domain.check.CheckScope(clientId, "inspector"),
                 checkId, profile.id(), "inspector").check();
         var releaseSource = new JdbcReleaseRequiredRatingSource(source);
         var frozen = releaseSource.load(clientId, checkId, "inspector");
-        assertEquals(de.oopexpert.checkit.domain.RequiredRatings.compute(draftAtRelease),
-                de.oopexpert.checkit.domain.RequiredRatings.compute(frozen));
+        assertEquals(de.oopexpert.checkit.domain.check.RequiredRatings.compute(draftAtRelease),
+                de.oopexpert.checkit.domain.check.RequiredRatings.compute(frozen));
 
         new JdbcQualityElementTypeRepository(source).create(clientId, profile.id(), QualityElementTypeName.from("nach Freigabe"), "release_it");
         new JdbcQualityElementRepository(source).create(clientId, profile.id(), QualityElementTypeName.from("nach Freigabe"),
                 "Sanitär", "Mülleimer", "release_it");
         releases.freeze(clientId, profile.id(), "release_it");
-        assertEquals(de.oopexpert.checkit.domain.RequiredRatings.compute(frozen),
-                de.oopexpert.checkit.domain.RequiredRatings.compute(releaseSource.load(clientId, checkId, "inspector")),
+        assertEquals(de.oopexpert.checkit.domain.check.RequiredRatings.compute(frozen),
+                de.oopexpert.checkit.domain.check.RequiredRatings.compute(releaseSource.load(clientId, checkId, "inspector")),
                 "neue Profilversion wird nicht in die alte Prüfung gemischt");
 
         new JdbcUnitUnderTestRepository(source).create(clientId, category.id(), UnitUnderTestName.from("Draft only"), "release_it");
         releases.freeze(clientId, profile.id(), "release_it");
-        assertEquals(de.oopexpert.checkit.domain.RequiredRatings.compute(frozen),
-                de.oopexpert.checkit.domain.RequiredRatings.compute(releaseSource.load(clientId, checkId, "inspector")),
+        assertEquals(de.oopexpert.checkit.domain.check.RequiredRatings.compute(frozen),
+                de.oopexpert.checkit.domain.check.RequiredRatings.compute(releaseSource.load(clientId, checkId, "inspector")),
                 "bestehender Check bleibt auf seinem Profil- und Schema-Release");
         assertTrue(releaseSource.load(foreignClientId, checkId, "inspector").units().isEmpty(),
                 "fremder Mandant erhaelt keinen Versionsinhalt");

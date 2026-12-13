@@ -3,8 +3,8 @@ package de.oopexpert.checkit.adapters.inbound.http;
 import static org.junit.jupiter.api.Assertions.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import de.oopexpert.checkit.domain.ClientName;
-import de.oopexpert.checkit.domain.ClientRole;
+import de.oopexpert.checkit.domain.client.ClientName;
+import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
 import java.util.List;
@@ -75,7 +75,7 @@ class CheckElementTypeHttpSliceTest {
     }
 
     @Test void deletesTypeAfterAuthorizationAndReportsCategoryConflict() {
-        var type = app.checkElementTypeRepository().create(1, de.oopexpert.checkit.domain.CheckElementTypeName.from("Sauberkeit"), "Stück", "manager");
+        var type = app.checkElementTypeRepository().create(1, de.oopexpert.checkit.domain.schema.CheckElementTypeName.from("Sauberkeit"), "Stück", "manager");
         List<String> categories = List.of("Zulu", "Ähre", "aBC", "Abc", "Öl", "Apfel", "Müller", "Beta", "Aal", "Zebra", "Ärger", "Gamma");
         app.checkElementTypeRepository().blockType(1, type.id(), categories);
         assertTrue(app.checkElementTypeRepository().findById(1, type.id()).isPresent());
@@ -125,14 +125,14 @@ class CheckElementTypeHttpSliceTest {
         assertEquals(List.of("findByNameKey", "delete", "findCategoryNamesUsing"), app.checkElementTypeRepository().calls());
 
         app.checkElementTypeRepository().resetCalls();
-        var free = app.checkElementTypeRepository().create(1, de.oopexpert.checkit.domain.CheckElementTypeName.from("Fenster"), null, "manager");
+        var free = app.checkElementTypeRepository().create(1, de.oopexpert.checkit.domain.schema.CheckElementTypeName.from("Fenster"), null, "manager");
         String freePath = base + "/Fenster";
         var removed = login("manager").delete(freePath);
         assertEquals(204, removed.statusCode(), removed.body());
         assertEquals("", removed.body());
         assertProblem(login("manager").delete(freePath), 404, "CHECK_ELEMENT_TYPE_NOT_FOUND");
         assertEquals("Fenster", app.checkElementTypeRepository().create(1,
-                de.oopexpert.checkit.domain.CheckElementTypeName.from("Fenster"), null, "manager").name().value());
+                de.oopexpert.checkit.domain.schema.CheckElementTypeName.from("Fenster"), null, "manager").name().value());
     }
 
     private static JsonNode json(String body) {
