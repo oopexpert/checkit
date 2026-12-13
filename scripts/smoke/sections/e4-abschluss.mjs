@@ -651,7 +651,7 @@ export async function run(ctx) {
         await trackedClick(`[...document.querySelectorAll('button')].find((button)=>button.textContent.trim().startsWith('Alle ')&&button.textContent.trim().endsWith(', weiter'))`, `US-4.21 ${item.unit}/${item.checkElementType}: ${label}`)
         await waitExpression(`document.querySelector('h1')?.textContent.trim().includes(${JSON.stringify(items[index + 1].checkElementType)})&&!!document.querySelector('#capture-quantity')`, `US-4.21 nächstes Prüfmerkmal ${index + 2}`)
       } else {
-        await trackedClick(`[...document.querySelectorAll('.check-capture__actions a, .check-capture__primary')].find((link)=>link.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.21 letztes Prüfmerkmal zur Zusammenfassung')
+        await trackedClick(`document.querySelector('a.check-capture__primary')`, 'US-4.21 letztes Prüfmerkmal zur Zusammenfassung')
         await waitExpression(`location.pathname===${JSON.stringify(`${overviewPrefix}${encodeURIComponent(S.us421CheckId )}/summary`)}&&!!document.querySelector('.check-summary__content')`, 'US-4.21 Zusammenfassung')
       }
     }

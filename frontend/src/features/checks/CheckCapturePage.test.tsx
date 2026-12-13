@@ -583,6 +583,31 @@ describe('CheckCapture', () => {
     expect(screen.queryByRole('link', { name: /^Zurück:/u })).not.toBeInTheDocument();
     first.unmount();
   });
+  it('bietet am letzten Prüfmerkmal dieselbe Sammelaktion als Link zur Zusammenfassung an ("Alle 2 erfüllt, weiter zur Zusammenfassung", "Übrige 1 ...", sonst "Weiter zur Zusammenfassung")', async () => {
+    const last = (ratings: CheckStructure['units'][number]['items'][number]['ratings']) => async () => {
+      const data = structuredClone(sheet);
+      data.units[1].items[0].quantity = 2;
+      data.units[1].items[0].ratings = ratings;
+      return data;
+    };
+    const empty = renderCapture({ unit: 'WC 2', load: last([
+      { qualityElementType: 'sauber', value: null, state: 'MISSING', reason: null, reasonLevel: null },
+      { qualityElementType: 'trocken', value: null, state: 'MISSING', reason: null, reasonLevel: null }]) });
+    expect(await screen.findByRole('link', { name: 'Alle 2 erfüllt, weiter zur Zusammenfassung' })).toHaveAttribute('href', expect.stringContaining('/summary'));
+    empty.unmount();
+
+    const some = renderCapture({ unit: 'WC 2', load: last([
+      { qualityElementType: 'sauber', value: 1, state: 'RATED', reason: null, reasonLevel: null },
+      { qualityElementType: 'trocken', value: null, state: 'MISSING', reason: null, reasonLevel: null }]) });
+    expect(await screen.findByRole('link', { name: 'Übrige 1 erfüllt, weiter zur Zusammenfassung' })).toBeInTheDocument();
+    some.unmount();
+
+    const done = renderCapture({ unit: 'WC 2', load: last([
+      { qualityElementType: 'sauber', value: 1, state: 'RATED', reason: null, reasonLevel: null },
+      { qualityElementType: 'trocken', value: 2, state: 'RATED', reason: null, reasonLevel: null }]) });
+    expect(await screen.findByRole('link', { name: 'Weiter zur Zusammenfassung' })).toBeInTheDocument();
+    done.unmount();
+  });
   it('zeigt "Als Nächstes" als Link rechts neben "Übersicht", mit Adresse, und prüft wie bisher der Knopf (Pflichtbegründung hält auf der Seite)', async () => {
     const view = renderCapture();
     await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });

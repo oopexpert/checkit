@@ -590,14 +590,27 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   if (membership !== 'member') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
   if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t(checkNotFound ? 'checks.capture.checkNotFound' : 'checks.capture.itemNotFound')}</p><Link to={checkNotFound ? basePath : overviewPath}>{t(checkNotFound ? 'checks.delete.backToList' : 'checks.capture.overview')}</Link></section>;
 
+  const emptyCount = current ? current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length : 0;
+  const filledCount = current ? current.item.ratings.length - emptyCount : 0;
+  const allQuantity = quantityText || current?.item.defaultQuantity || current?.item.ratings.length;
+  const toSummary = !next;
+  const primaryLabel = !current ? '' : itemReasoned(current.item, reasonSelected)
+    ? t(toSummary ? 'checks.capture.toSummary' : 'checks.capture.next')
+    : quantityValue === 0 || current.item.quantity === 0
+      ? t(toSummary ? 'checks.capture.zeroNextSummary' : 'checks.capture.zeroNext')
+      : emptyCount === 0
+        ? t(toSummary ? 'checks.capture.toSummary' : 'checks.capture.next')
+        : filledCount > 0
+          ? t(toSummary ? 'checks.capture.remainingNextSummary' : 'checks.capture.remainingNext', { count: emptyCount, quantity: allQuantity })
+          : t(toSummary ? 'checks.capture.allNextSummary' : 'checks.capture.allNext', { count: emptyCount, quantity: allQuantity });
   const primaryButton = readOnly || unitExcluded || !current || (next && itemReasoned(current.item, reasonSelected)) ? null : (
-                next
-                  ? <button ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" type="button" onClick={() => void primaryAction()}>{itemReasoned(current.item, reasonSelected) ? t('checks.capture.next') : quantityValue === 0 || current.item.quantity === 0 ? t('checks.capture.zeroNext') : current.item.ratings.every((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? t('checks.capture.next') : t(current.item.ratings.some((rating) => Boolean(ratingTexts[rating.qualityElementType]?.trim())) ? 'checks.capture.remainingNext' : 'checks.capture.allNext', { count: current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}</button>
-                 : <Link ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" to={summaryPath} onClick={(event) => {
-                   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                   event.preventDefault();
-                   void primaryAction();
-                    }}>{t('checks.capture.toSummary')}</Link>
+    next
+      ? <button ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" type="button" onClick={() => void primaryAction()}>{primaryLabel}</button>
+      : <Link ref={(element) => { actionRef.current = element; }} className="button check-capture__primary" to={summaryPath} onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        void primaryAction();
+      }}>{primaryLabel}</Link>
   );
 
   return <section className="page check-capture">

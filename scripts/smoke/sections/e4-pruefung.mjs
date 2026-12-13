@@ -247,10 +247,10 @@ export async function run(ctx) {
     await click(`document.querySelector('#capture-rating-0')`, 'US-4.14 Menge ohne Standard speichern')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&document.querySelector('#capture-quantity')?.value==='3'`, 'US-4.14 Menge ohne Standard gespeichert')
     // Letztes Prüfmerkmal: seit US-4.17 steht hier der Link „Weiter zur Zusammenfassung“.
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&[...document.querySelectorAll('.check-capture__actions a, .check-capture__primary')].some(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.14 typischer Sammelklick verfügbar')
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('a.check-capture__primary')?.textContent.trim()==='Alle 3 erfüllt, weiter zur Zusammenfassung'`, 'US-4.14 typischer Sammelklick verfügbar')
     await settle()
     const before = checkEntryWriteRequests.filter((request) => request.path.endsWith('/ratings')).length
-    await click(` [...document.querySelectorAll('.check-capture__actions a, .check-capture__primary')].find(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.14 ein typischer Sammelklick')
+    await click(` document.querySelector('a.check-capture__primary')`, 'US-4.14 ein typischer Sammelklick')
     await waitExpression(`location.pathname.endsWith(${JSON.stringify(`${CAPTURE_IDS.sammelTypisch}/summary`)})`, 'US-4.14 nach letztem Prüfmerkmal zur Zusammenfassung')
     await settle()
     const bulkCount = checkEntryWriteRequests.filter((request) => request.path.endsWith('/ratings')).length
@@ -297,7 +297,7 @@ export async function run(ctx) {
     await fill('#capture-quantity', '0')
     await click(`document.querySelector('#capture-rating-0')`, 'US-4.15 Menge 0 speichern')
     await waitExpression(`document.body.innerText.includes('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.')&&document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'US-4.15 Menge-0-Hinweis und gespeicherter Status')
-    await require(await evaluate(`!document.querySelector('#capture-item-not-rated')&&[...document.querySelectorAll('.check-capture__actions a, .check-capture__primary')].some(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`), 'Menge 0 zeigt Prüfmerkmal-Umschalter oder falsche Aktion')
+    await require(await evaluate(`!document.querySelector('#capture-item-not-rated')&&document.querySelector('a.check-capture__primary')?.textContent.trim()==='Keine Gegenstände, weiter zur Zusammenfassung'`), 'Menge 0 zeigt Prüfmerkmal-Umschalter oder falsche Aktion')
     const summary = await evaluate(`fetch(${JSON.stringify(captureCheckApi('menge0'))}, { cache: 'no-store' }).then(r => r.json()).then(b => ({ item: b.units.find(u => u.name === 'WC 10').items.find(i => i.checkElementType === 'Erfassung'), summary: b.summary }))`)
     await require(summary.item.quantity === 0 && summary.item.ratings.every(r => r.state === 'QUANTITY_ZERO') && summary.summary.zeroQuantityItems === 1, `Menge 0 nicht als begründet unbewertet gelesen: ${JSON.stringify(summary)}`)
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
@@ -329,7 +329,7 @@ export async function run(ctx) {
     await fill('#capture-quantity', '3')
     await click(`document.querySelector('#capture-rating-0')`, 'US-4.16 Menge ohne Standard speichern')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'US-4.16 Standardlose Menge gespeichert')
-    await click(` [...document.querySelectorAll('.check-capture__actions a, .check-capture__primary')].find(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.16 WC 10 voll bewerten')
+    await click(` document.querySelector('a.check-capture__primary')`, 'US-4.16 WC 10 voll bewerten')
     await waitExpression(`location.pathname.endsWith(${JSON.stringify(`${CAPTURE_IDS.fortschritt}/summary`)})`, 'US-4.16 letztes Prüfmerkmal führt zur Zusammenfassung')
     await navigateDirect(`${baseUrl}${overviewPath}`)
     await waitExpression(`location.pathname===${JSON.stringify(overviewPath)}&&document.querySelector('.check-overview__progress')?.textContent.includes('6 von 6 Bewertungen')`, 'US-4.16 Fortschritt 6 von 6 in Übersicht')
