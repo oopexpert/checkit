@@ -94,8 +94,15 @@ jobs:
           fi
 
           # Fetch the host key and accept it ONLY if its fingerprint is the pinned one.
-          ssh-keyscan -T 15 -t ed25519 "${DEPLOY_HOST}" > "${SSH_DIR}/scanned_host" 2> /dev/null || true
-          if [ "$(grep -c '^' "${SSH_DIR}/scanned_host")" != "1" ]; then
+          # The scan is retried: a single refused or dropped connection must not fail the deployment.
+          # stderr of ssh-keyscan is shown (it contains no secrets) to diagnose connection problems.
+          for attempt in 1 2 3 4 5; do
+            ssh-keyscan -T 15 -t ed25519 "${DEPLOY_HOST}" > "${SSH_DIR}/scanned_host" || true
+            if [ "$(grep -c '^[^#]' "${SSH_DIR}/scanned_host")" = "1" ]; then break; fi
+            echo "Host key scan attempt ${attempt} returned no key." >&2
+            sleep 5
+          done
+          if [ "$(grep -c '^[^#]' "${SSH_DIR}/scanned_host")" != "1" ]; then
             echo "Expected exactly one ed25519 host key from ${DEPLOY_HOST}." >&2
             exit 1
           fi
