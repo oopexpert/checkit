@@ -98,6 +98,7 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
 
   it('blendet das Begruendungsfeld des Pruefmerkmals aus, solange es nicht aktiviert ist (hidden darf nicht von display: grid ueberschrieben werden)', () => {
     expect(baseCss).toMatch(/\.check-capture__reason-field\[hidden\]\s*\{[^}]*display:\s*none/);
+    expect(baseCss).toMatch(/\.check-capture__ratings\[hidden\]\s*\{[^}]*display:\s*none/);
   });
 
   it('zeigt den Umschalter "Pruefmerkmal nicht bewerten" zentriert und im aktiven Zustand hervorgehoben (wie die Bewertungsknoepfe)', () => {

@@ -722,7 +722,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
                <p id="capture-reason-error" className="check-capture__error" aria-live="polite">{reasonError || errors.reason}</p>
            </div>
          </div>}
-        <div className="check-capture__ratings"><p className="check-capture__column-heading">{t('checks.capture.ratingsHeading')}</p>
+        <div className="check-capture__ratings" hidden={itemReasoned(current.item, reasonSelected)}><p className="check-capture__column-heading">{t('checks.capture.ratingsHeading')}</p>
             {current.item.ratings.map((rating, index) => <CaptureRatingRow key={rating.qualityElementType} rating={rating} index={index}
               quantityText={unitExcluded ? '' : quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
               reasonText={ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? ''}

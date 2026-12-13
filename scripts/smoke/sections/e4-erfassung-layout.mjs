@@ -120,8 +120,12 @@ export async function run(ctx) {
     await require(!(await evaluate(visible)), 'Begründungsfeld ist ohne Aktivierung sichtbar')
     await click(`document.querySelector('#capture-item-not-rated')`, 'Prüfmerkmal nicht bewerten aktivieren')
     await waitExpression(visible, 'Begründungsfeld nach Aktivierung sichtbar')
+    const ratingsVisible = `(()=>{const r=document.querySelector('.check-capture__ratings');return !!r&&r.getBoundingClientRect().height>0&&getComputedStyle(r).display!=='none'})()`
+    await require(await evaluate(`document.querySelector('#capture-item-not-rated').getAttribute('aria-pressed')==='true'`), 'Umschalter ist nach dem Klick nicht gedrückt')
+    await require(!(await evaluate(ratingsVisible)), 'Bereich Bewertungen ist bei aktivierter Begründung noch sichtbar')
     await click(`document.querySelector('#capture-item-not-rated')`, 'Prüfmerkmal nicht bewerten wieder abwählen')
     await waitExpression(`!(${visible})`, 'Begründungsfeld nach Abwählen wieder ausgeblendet')
-    return 'Begründungsfeld ausgeblendet, nach Klick sichtbar, nach erneutem Klick wieder ausgeblendet'
+    await waitExpression(ratingsVisible, 'Bereich Bewertungen nach Abwählen wieder sichtbar')
+    return 'Begründungsfeld ausgeblendet, nach Klick sichtbar und Bewertungen ausgeblendet (Umschalter gedrückt), nach erneutem Klick umgekehrt'
   })
 }

@@ -338,11 +338,13 @@ describe('CheckCapture', () => {
     await waitFor(() => expect(screen.getByLabelText('Menge (Stück)')).toBeDisabled());
     expect(screen.getByLabelText('Menge (Stück)')).toBeDisabled();
     expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('');
+    expect(view.container.querySelector('.check-capture__ratings')).toHaveAttribute('hidden');
     for (const quality of ['bestückt', 'geleert']) {
-      expect(screen.getByRole('textbox', { name: `${quality}, erfüllt, von 0` })).toBeDisabled();
-      expect(screen.getByRole('textbox', { name: `${quality}, erfüllt, von 0` })).toHaveValue('');
-      expect(screen.getByRole('button', { name: `${quality}: bewertet` })).toBeDisabled();
-      expect(screen.getByRole('button', { name: `${quality}: nicht bewertet` })).toBeDisabled();
+      expect(screen.queryByRole('textbox', { name: `${quality}, erfüllt, von 0` })).not.toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: `${quality}, erfüllt, von 0`, hidden: true })).toBeDisabled();
+      expect(screen.getByRole('textbox', { name: `${quality}, erfüllt, von 0`, hidden: true })).toHaveValue('');
+      expect(screen.getByRole('button', { name: `${quality}: bewertet`, hidden: true })).toBeDisabled();
+      expect(screen.getByRole('button', { name: `${quality}: nicht bewertet`, hidden: true })).toBeDisabled();
       expect(view.container.querySelector(`[data-quality="${quality}"] .check-capture__everything-ok`)).toBeDisabled();
       expect(screen.queryByRole('textbox', { name: `Begründung für ${quality}` })).not.toBeInTheDocument();
     }

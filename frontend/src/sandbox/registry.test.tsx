@@ -202,7 +202,8 @@ describe('Sandbox registry', () => {
           expect(view.getByRole('button', { name: 'WC 2 Mülleimer nicht bewerten' })).toHaveAttribute('aria-pressed', 'true');
           expect(view.getByLabelText('Menge (Stück)')).toBeDisabled();
           expect(view.getByLabelText('Menge (Stück)')).toHaveValue('');
-          expect(view.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).toBeDisabled();
+          expect(view.queryByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).not.toBeInTheDocument();
+          expect(view.getByRole('textbox', { name: 'bestückt, erfüllt, von 0', hidden: true })).toBeDisabled();
           expect(view.getAllByRole('link', { name: 'Weiter zur Zusammenfassung' }).length).toBeGreaterThan(0);
         }
         if (id === 'item-reason-withdrawn') {
