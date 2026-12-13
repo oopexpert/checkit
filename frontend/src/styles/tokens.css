@@ -22,6 +22,7 @@
   /* Typografie */
   --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-size-body: 1rem;
+  --font-size-heading-2: 1.375rem;
   --font-size-heading-1: 1.75rem;
   --font-size-heading-hero: 2rem;
   --line-height-body: 1.5;
