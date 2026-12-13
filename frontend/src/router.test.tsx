@@ -147,6 +147,13 @@ describe('Produktive Routentabelle', () => {
     expect(screen.queryByRole('link', { name: 'Meine Mandanten' })).not.toBeInTheDocument();
   });
 
+  it('Prüfer ohne Fachnavigation erhält kein leeres nav, aber den Logo-Link zur Startseite', async () => {
+    renderProductionRoutes(['/account'], true, false, false, undefined, false, false);
+    await screen.findByRole('heading', { name: 'Mein Konto' });
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'CheckIt – zur Startseite' })).toHaveAttribute('href', '/');
+  });
+
   it('laesst Benutzer mit Recht die geschuetzten Seiten erreichen', async () => {
     for (const [path, headingName, title] of [
       ['/', 'Willkommen bei CheckIt', 'Start - CheckIt'],
@@ -264,14 +271,15 @@ describe('Produktive Routentabelle', () => {
     expect(await runAxe(container)).toEqual([]);
   });
 
-  it('haelt bei Navigation den Rahmen einmalig und fokussiert die neue h1', async () => {
+  it('führt das Logo von /account auf / und fokussiert die neue h1', async () => {
     const user = userEvent.setup();
-    renderProductionRoutes(['/'], true);
-    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
-    await user.click(screen.getByRole('button', { name: /admin/ }));
-    await user.click(screen.getByRole('link', { name: 'Mein Konto' }));
-    const heading = await screen.findByRole('heading', { name: 'Mein Konto' });
+    const { router } = renderProductionRoutes(['/account'], true);
+    await screen.findByRole('heading', { name: 'Mein Konto' });
+    await user.click(screen.getByRole('link', { name: 'CheckIt – zur Startseite' }));
+    const heading = await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     expect(heading).toHaveFocus();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('link', { name: 'CheckIt – zur Startseite' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByRole('banner')).toHaveLength(1);
     expect(screen.getAllByRole('main')).toHaveLength(1);
   });

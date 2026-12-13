@@ -13,6 +13,8 @@ import { apiErrorMessage, mapApiFieldErrors } from '../../components/formMessage
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError';
+import loginLogo1x from '../../assets/checkit-login-logo-320.webp';
+import loginLogo2x from '../../assets/checkit-login-logo-640.webp';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -94,15 +96,15 @@ export function LoginPage() {
     <RequireAnonymous>
       <a className="skip-link" href="#main-content">{t('auth.skipToMain')}</a>
       <main className="page login-page" id="main-content">
-        <PageHeading focusOnMount>{t('auth.login.heading')}</PageHeading>
+        <PageHeading focusOnMount className="visually-hidden">{t('auth.login.heading')}</PageHeading>
+        <img className="login-logo" src={loginLogo1x} srcSet={`${loginLogo1x} 1x, ${loginLogo2x} 2x`} width={320} height={80} alt={t('auth.login.logoAlt')} />
         {sessionExpired && <p className="form-error" role="status">{t('auth.sessionExpired')}</p>}
         <form
           className="login-form"
           onSubmit={submit}
           noValidate
-          aria-describedby={formError ? 'login-lockout login-error' : 'login-lockout'}
+          aria-describedby={formError ? 'login-error' : undefined}
         >
-          <p id="login-lockout" className="form-hint">{t('auth.login.lockoutHint')}</p>
           <FormField id="username" label={t('auth.login.usernameLabel')} error={usernameError} errorId="username-error">
             <input
               ref={usernameRef}

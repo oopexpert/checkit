@@ -169,6 +169,17 @@ body {
   margin: var(--space-4);
 }
 
+.login-page {
+  max-width: var(--form-max-width);
+}
+
+.login-logo {
+  display: block;
+  width: min(100%, 20rem);
+  height: auto;
+  margin: 0 auto var(--space-6);
+}
+
 .password-form {
   display: grid;
   gap: var(--space-6);
@@ -489,9 +500,17 @@ body {
 }
 
 .app-brand {
-  color: var(--color-text);
-  font-weight: var(--font-weight-heading);
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
   text-decoration: none;
+}
+
+.app-brand img {
+  display: block;
+  width: min(10rem, 100%);
+  height: auto;
 }
 
 .app-nav {

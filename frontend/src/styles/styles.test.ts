@@ -153,6 +153,8 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(baseCss).toMatch(new RegExp(`${selector}:hover\\s*\\{[^}]*color:\\s*var\\(--color-action-hover\\)[^}]*text-decoration-thickness:\\s*2px`));
     expect(baseCss).not.toMatch(/\.app-nav\s+a[^{}]*text-decoration/);
     expect(baseCss).toMatch(/\.app-brand\s*\{[^}]*text-decoration:\s*none/);
+    expect(baseCss).toMatch(/\.app-brand img\s*\{[^}]*display:\s*block[^}]*width:\s*min\(10rem, 100%\)[^}]*height:\s*auto/);
+    expect(baseCss).toMatch(/\.login-logo\s*\{[^}]*display:\s*block[^}]*width:\s*min\(100%, 20rem\)[^}]*height:\s*auto[^}]*margin:\s*0 auto var\(--space-6\)/);
     expect(baseCss).toMatch(/\.skip-link\s*\{/);
     expect(baseCss).toMatch(/\.user-form__actions\s+\.button\s*\{[^}]*text-decoration:\s*none/);
     expect(baseCss).toMatch(/\.page a:not\(\.button\):not\(\.app-brand\):not\(\.skip-link\)/);

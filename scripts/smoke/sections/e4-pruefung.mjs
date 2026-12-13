@@ -1,5 +1,5 @@
 export async function run(ctx) {
-  const { step, navigateDirect, baseUrl, inspectionClientPath, waitExpression, hasNavigationLink, inspectionProfilePath, require, evaluate, send, restoreWindowViewport, loginAs, structureCheckPath, checkCreateRequests, doubleClick, accounts, click, clientDeleteRequests, clickText, pressEscape, CAPTURE_IDS, fill, checkEntryWriteRequests, settle, pressKey, S, K } = ctx
+  const { step, navigateDirect, baseUrl, inspectionClientPath, waitExpression, hasNavigationLink, inspectionProfilePath, require, evaluate, send, restoreWindowViewport, loginAs, logout, structureCheckPath, checkCreateRequests, doubleClick, accounts, click, clientDeleteRequests, clickText, pressEscape, CAPTURE_IDS, fill, checkEntryWriteRequests, settle, pressKey, S, K } = ctx
 
   await step('US-4.8 Prüfer sieht Prüfungen und nur das freigegebene Profil', async () => {
     await navigateDirect(`${baseUrl}${K.inspectionClientPath }`)
@@ -342,5 +342,55 @@ export async function run(ctx) {
     const result = await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const r=await fetch(${JSON.stringify(itemPath)},{method:'PUT',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrfToken},body:JSON.stringify({quantity:2}),cache:'no-store'});return {status:r.status,body:await r.json().catch(()=>({}))}})()`)
     await require(result.status === 404 && result.body.code === 'CHECK_NOT_FOUND', `Fremder Prüfer erhielt nicht 404 CHECK_NOT_FOUND: ${JSON.stringify(result)}`)
     return 'Direkter PUT mit Session der Prüferin cora: 404 CHECK_NOT_FOUND'
+  })
+
+  // US-4.34 folgt in runJ direkt auf US-4.16; runJ wird in Phase 3 vor runL bis runP aufgerufen.
+  // Beide Schritte verwenden den bereits angemeldeten Seed-Benutzer und ändern keine Daten.
+  // Folgezustand: derselbe Benutzer bleibt nach Wiederherstellung des Viewports auf '/' angemeldet;
+  // spätere Abschnitte richten ihren eigenen Anmeldezustand wie zuvor ein.
+  let logoAccountKey
+
+  await step('US-4.34 Logo als Start', async () => {
+    const username = await evaluate(`document.querySelector('.account-menu__trigger strong')?.textContent.trim()`)
+    logoAccountKey = Object.entries(accounts).find(([, account]) => account.username === username)?.[0]
+    await require(Boolean(logoAccountKey), `Angemeldetes Seed-Konto für den Logo-Test nicht gefunden: ${username}`)
+    await navigateDirect(`${baseUrl}/account`)
+    await waitExpression(`location.pathname==='/account'&&!!document.querySelector('.app-brand img')`, 'Konkreter Logo-Link auf Mein Konto')
+    const before = await evaluate(`(() => { const link=document.querySelector('.app-brand'); const image=link?.querySelector('img'); return {href:link?.getAttribute('href'),label:link?.getAttribute('aria-label'),alt:image?.getAttribute('alt')} })()`)
+    await require(before.href === '/' && before.label === 'CheckIt – zur Startseite' && before.alt === '', `Logo-Link vor Klick fehlerhaft: ${JSON.stringify(before)}`)
+    await click(`document.querySelector('.app-brand')`, 'Logo als Startseite öffnen')
+    await waitExpression(`location.pathname==='/'&&document.querySelector('h1')?.textContent.trim()==='Willkommen bei CheckIt'`, 'Konkrete Startseitenüberschrift nach Logo-Klick')
+    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus auf Startseiten-h1 nach Logo-Klick')
+    const state = await evaluate(`({path:location.pathname,heading:document.querySelector('h1')?.textContent.trim(),focus:document.activeElement===document.querySelector('h1')})`)
+    await require(state.path === '/' && state.heading === 'Willkommen bei CheckIt' && state.focus, `Logo-Klick erreicht Startseite oder h1-Fokus nicht: ${JSON.stringify(state)}`)
+    return `Logo-Link von /account auf /; Fokus=${await evaluate(`document.activeElement===document.querySelector('h1')`)}`
+  })
+
+  await step('US-4.34 Logo 320 px', async () => {
+    await navigateDirect(`${baseUrl}/account`)
+    await waitExpression(`location.pathname==='/account'&&!!document.querySelector('.app-brand img')&&!!document.querySelector('.account-menu__trigger')`, 'Konkretes Logo und Kontomenü auf /account')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&!!document.querySelector('.app-brand img')&&!!document.querySelector('.account-menu__trigger')`, 'Logo und Kontomenü bei 320 px')
+      const headerWidths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
+      await require(headerWidths.scroll <= headerWidths.client && headerWidths.client <= 320, `Kopfbereich scrollt bei 320 px horizontal: ${JSON.stringify(headerWidths)}`)
+      await logout('US-4.34 Login für 320 px')
+      S.loggedIn = false
+      await waitExpression(`location.pathname==='/login'&&!!document.querySelector('.login-logo')`, 'Konkretes Logo auf der Anmeldeseite bei 320 px')
+      const login = await evaluate(`(() => { const image=document.querySelector('.login-logo'); const imageRect=image?.getBoundingClientRect(); const heading=document.querySelector('h1'); const headingRect=heading?.getBoundingClientRect(); const form=document.querySelector('form'); return {client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,imageName:image?.getAttribute('alt'),imageWidth:image?.getAttribute('width'),imageHeight:image?.getAttribute('height'),imageLeft:imageRect?.left,imageRenderedWidth:imageRect?.width,linked:!!image?.closest('a'),headingText:heading?.textContent.trim(),headingFocused:document.activeElement===heading,headingWidth:headingRect?.width,headingHeight:headingRect?.height,headingPosition:getComputedStyle(heading).position,headingClip:getComputedStyle(heading).clipPath,lockout:!!document.querySelector('#login-lockout'),formDescription:form?.getAttribute('aria-describedby'),submitText:form?.querySelector('button[type=submit]')?.textContent.trim()} })()`)
+      await require(login.client <= 320 && login.scroll <= login.client, `Anmeldeseite scrollt bei 320 px horizontal: ${JSON.stringify(login)}`)
+      await require(login.imageName === 'CheckIt' && login.imageWidth === '320' && login.imageHeight === '80' && login.imageRenderedWidth > 0 && Math.abs(login.imageLeft + login.imageRenderedWidth / 2 - login.client / 2) <= 1 && !login.linked, `Logo auf der Anmeldeseite nicht korrekt zentriert: ${JSON.stringify(login)}`)
+      await require(login.headingText === 'Anmelden' && login.headingFocused && login.headingWidth <= 1 && login.headingHeight <= 1 && login.headingPosition === 'absolute' && login.headingClip === 'inset(50%)' && login.submitText === 'Anmelden', `Überschrift nicht verborgen/fokussiert oder Anmelden-Schaltfläche fehlt: ${JSON.stringify(login)}`)
+      await require(!login.lockout && !login.formDescription, `Sperrhinweis oder sein aria-describedby-Bezug ist noch vorhanden: ${JSON.stringify(login)}`)
+      await require(await evaluate(`document.querySelector('.login-logo')?.getBoundingClientRect().width>0&&document.querySelector('.login-logo')?.getBoundingClientRect().height>0`), 'Anmelde-Logo hat bei 320 px keine sichtbare Größe')
+    } finally {
+      await restoreWindowViewport()
+      if (logoAccountKey && !S.loggedIn) await loginAs(logoAccountKey, 'US-4.34 Zustand wiederherstellen')
+      else if (logoAccountKey) {
+        await navigateDirect(`${baseUrl}/`)
+        await waitExpression(`location.pathname==='/'&&!!document.querySelector('.app-account')&&!!document.querySelector('h1')`, 'Angemeldeter Benutzer auf / nach 320-px-Test')
+      }
+    }
+    return 'Kopfbereich und Anmeldung ohne Seitenscroll bei 320 px; Login-Logo sichtbar, h1 verborgen, kein Sperrhinweis; ursprünglicher Benutzer auf /'
   })
 }

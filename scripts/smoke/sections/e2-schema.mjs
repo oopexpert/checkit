@@ -345,12 +345,12 @@ export async function run(ctx) {
     await click(`[...document.querySelectorAll('section')].find((section)=>section.querySelector('h2')?.textContent.trim()==='Zuletzt bearbeitet').querySelector('li a')`, 'Zuletzt bearbeitetes Objekt öffnen')
     await waitExpression(`location.pathname === ${JSON.stringify(expectedPath)} && document.querySelector('h1')?.textContent.includes(${JSON.stringify(duplicateUnitName)})`, 'Prüfobjektseite des ersten Eintrags')
     const destination = await evaluate(`({path:location.pathname,heading:document.querySelector('h1')?.textContent.trim()})`)
-    await clickText('nav a', 'Start')
+    await click(`document.querySelector('.app-brand')`, 'Logo zur Startseite')
     await waitExpression(`location.pathname === '/' && [...document.querySelectorAll('section')].some((section)=>section.querySelector('h2')?.textContent.trim()==='Zuletzt bearbeitet' && !!section.querySelector('li a'))`, 'Zurück auf Manager-Startseite mit Eintrag')
     return `Manager=${S.userName }; Anzahl=${details.rows.length}; zuerst=${details.rows[0].link}; Ziel=${destination.path}; 320 px=${mobileWidths.scroll}/${mobileWidths.client}`
   })
 
-  // US-2.32 endet im Managerpfad nach der Rueckkehr ueber den Navigationslink Start auf '/' mit Eintraegen.
+  // US-2.32 endet im Managerpfad nach der Rueckkehr ueber den Logo-Link auf '/' mit Eintraegen.
   const categoryDetailName = K.categoryName .toUpperCase()
 
   const categoryDetailPath = `${K.categoriesPath }/${encodeURIComponent(categoryDetailName)}`

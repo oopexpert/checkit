@@ -16,6 +16,13 @@ function flatten(obj: Record<string, unknown>, prefix = ''): string[] {
 }
 
 describe('i18n: keine hartkodierten Benutzertexte', () => {
+  it('enthält die übersetzten Namen für Logo-Link und Anmeldebild', () => {
+    expect(de.app.brandHome).toBe('CheckIt – zur Startseite');
+    expect(de.auth.login.logoAlt).toBe('CheckIt');
+    expect(de.app).not.toHaveProperty('start');
+    expect(de.app).not.toHaveProperty('name');
+    expect(de.auth.login).not.toHaveProperty('lockoutHint');
+  });
   it('findet Quelldateien (Test ist nicht leer gelaufen)', () => {
     expect(Object.keys(sources).some((path) => path.endsWith('StatusPage.tsx'))).toBe(true);
   });

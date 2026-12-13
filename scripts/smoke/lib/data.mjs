@@ -30,7 +30,7 @@ export function restoreBasisSnapshot(name) {
   const deadline = Date.now() + 120000
   while (Date.now() < deadline) {
     try {
-      execFileSync('node', ['-e', `fetch(${JSON.stringify(`${baseUrl}/api/health`)}).then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))`], { stdio: 'ignore', timeout: 5000 })
+      execFileSync('node', ['-e', `fetch(${JSON.stringify(`${baseUrl}/api/health`)}).then(r=>{process.exitCode=r.status===200?0:1}).catch(()=>{process.exitCode=1})`], { stdio: 'ignore', timeout: 5000 })
       return `Abzug ${name} eingespielt; ${backend} bereit`
     } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000) }
   }

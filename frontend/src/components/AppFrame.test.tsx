@@ -27,12 +27,18 @@ function renderFrame(fetchMock: ReturnType<typeof vi.fn>) {
 describe('AppFrame', () => {
   afterEach(() => { vi.unstubAllGlobals(); resetApiClientForTests(); });
 
-  it('zeigt Navigation, angemeldeten Namen, Skip-Link und semantische Hauptregion', async () => {
+  it('zeigt Logo-Link, berechtigte Navigation, angemeldeten Namen, Skip-Link und semantische Hauptregion', async () => {
     renderFrame(vi.fn().mockResolvedValue(session()));
     await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
-    expect(screen.getByRole('link', { name: 'CheckIt' })).toHaveAttribute('href', '/');
+    const logoLink = screen.getByRole('link', { name: 'CheckIt – zur Startseite' });
+    expect(logoLink).toHaveAttribute('href', '/');
+    expect(logoLink).toHaveAttribute('aria-current', 'page');
+    expect(logoLink.querySelector('img')).toHaveAttribute('alt', '');
+    expect(logoLink.querySelector('img')).toHaveAttribute('width', '160');
+    expect(logoLink.querySelector('img')).toHaveAttribute('height', '40');
+    expect(logoLink.querySelector('img')?.getAttribute('srcset')).toMatch(/1x, .* 2x$/);
     expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Start' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mein Konto' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Benutzer' })).toHaveAttribute('href', '/users');
     expect(screen.getByRole('link', { name: 'Mandanten' })).toHaveAttribute('href', '/clients');
@@ -42,7 +48,7 @@ describe('AppFrame', () => {
     expect(screen.queryByRole('button', { name: 'Abmelden' })).not.toBeInTheDocument();
     expect([...document.querySelectorAll('.app-nav svg')].every((icon) => icon.getAttribute('aria-hidden') === 'true'
       && icon.getAttribute('focusable') === 'false' && icon.querySelector('title') === null && icon.textContent?.trim() === '')).toBe(true);
-    expect([...screen.getAllByRole('link').filter((link) => link.closest('.app-nav'))].map((link) => link.textContent?.trim())).toEqual(['Start', 'Benutzer', 'Mandanten']);
+    expect([...screen.getAllByRole('link').filter((link) => link.closest('.app-nav'))].map((link) => link.textContent?.trim())).toEqual(['Benutzer', 'Mandanten']);
     expect(screen.getByRole('link', { name: 'Zum Hauptinhalt springen' })).toHaveAttribute('href', '#main-content');
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content');
   });
@@ -52,6 +58,13 @@ describe('AppFrame', () => {
     await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
     expect(screen.queryByRole('link', { name: 'Benutzer' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mandanten' })).not.toBeInTheDocument();
+  });
+
+  it('gibt ohne Navigationsrechte kein leeres nav aus', async () => {
+    renderFrame(vi.fn().mockResolvedValue(session(false, false, false)));
+    await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'CheckIt – zur Startseite' })).toBeInTheDocument();
   });
 
   it('zeigt Mandanten-Navigation nur mit manageClients und markiert den aktuellen Bereich', async () => {
@@ -85,6 +98,7 @@ describe('AppFrame', () => {
     render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><AuthProvider><RouterProvider router={router} /></AuthProvider></I18nextProvider>);
     await screen.findByRole('heading', { name: 'Neues Passwort festlegen' });
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'CheckIt – zur Startseite' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /admin/ })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('link', { name: 'Mein Konto' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /admin/ }));

@@ -39,7 +39,7 @@ describe('StartPage', () => {
     expect(document.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
     await waitFor(() => expect(heading).toHaveFocus());
     await waitFor(() => expect(document.title).toBe('Start - CheckIt'));
-    expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'CheckIt – zur Startseite' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('blendet die Grafik für Screenreader aus', async () => {

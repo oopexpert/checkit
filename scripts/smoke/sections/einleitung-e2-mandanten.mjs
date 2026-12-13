@@ -165,10 +165,10 @@ export async function run(ctx) {
     await waitExpression(`location.pathname === '/' && !!document.querySelector('h1') && !!document.querySelector('.account-menu__trigger')`, 'Startseite mit Kopfzeile')
     const navigation = await evaluate(`(() => [...document.querySelectorAll('nav a')].map((link) => { const style=getComputedStyle(link); const icon=link.querySelector('svg[aria-hidden="true"]'); const rect=icon?.getBoundingClientRect(); return {text:link.textContent.trim(),current:link.getAttribute('aria-current'),decoration:style.textDecorationLine,fontWeight:Number(style.fontWeight),boxShadow:style.boxShadow,borderBottom:style.borderBottomStyle,iconWidth:rect?.width ?? 0,iconTitle:icon?.querySelector('title')?.textContent ?? null} }))()`)
     const labels = navigation.map((link) => link.text)
-    await require(labels.join('|') === 'Start|Benutzer|Mandanten', `Administrator-Navigation falsch: ${labels.join(', ')}`)
+    await require(labels.join('|') === 'Benutzer|Mandanten', `Administrator-Navigation falsch: ${labels.join(', ')}`)
     await require(navigation.every((link) => link.iconWidth > 0 && link.iconTitle === null && link.decoration === 'none'), `Navigationssymbol/Linkdarstellung falsch: ${JSON.stringify(navigation)}`)
-    const active = navigation.find((link) => link.text === 'Start')
-    await require(active?.current === 'page' && active.fontWeight >= 600 && (active.boxShadow !== 'none' || active.borderBottom !== 'none'), `Aktiver Startlink nicht hervorgehoben: ${JSON.stringify(active)}`)
+    const active = await evaluate(`(() => { const link=document.querySelector('.app-brand'); const image=link?.querySelector('img'); return {current:link?.getAttribute('aria-current'),label:link?.getAttribute('aria-label'),alt:image?.getAttribute('alt'),width:image?.width,height:image?.height} })()`)
+    await require(active.current === 'page' && active.label === 'CheckIt – zur Startseite' && active.alt === '' && active.width === 160 && active.height === 40, `Logo-Link oder aktueller Startpunkt falsch: ${JSON.stringify(active)}`)
     const userLink = ` [...document.querySelectorAll('nav a')].find((link)=>link.textContent.trim()==='Benutzer')`
     const resting = await evaluate(`(() => { const link=${userLink}; const style=getComputedStyle(link); return {background:style.backgroundColor,color:style.color} })()`)
     await hover(userLink, 'Navigationslink Benutzer')
@@ -179,7 +179,7 @@ export async function run(ctx) {
     await waitExpression(`(() => { const link=${userLink}; const style=getComputedStyle(link); return style.backgroundColor === ${JSON.stringify(resting.background)} && style.color === ${JSON.stringify(resting.color)} })()`, 'Benutzerlink nach Hover wieder im Ruhezustand')
     const username = await evaluate(`(() => { const trigger=document.querySelector('.account-menu__trigger'); const strong=trigger?.querySelector('strong'); return {name:strong?.textContent.trim() ?? '',weight:Number(strong ? getComputedStyle(strong).fontWeight : 0)} })()`)
     await require(Boolean(username.name) && username.weight >= 600, `Anmeldename im Kontomenue-Ausloeser nicht fett: ${JSON.stringify(username)}`)
-    return `Navigation=${labels.join(', ')}; Symbole > 0; Start ${active.fontWeight}; Hover ${resting.background}/${resting.color} -> ${hovered.background}/${hovered.color} -> Ruhe; Anmeldename ${username.weight}`
+    return `Navigation=${labels.join(', ')}; Logo aktuell=${active.current}; Symbole > 0; Hover ${resting.background}/${resting.color} -> ${hovered.background}/${hovered.color} -> Ruhe; Anmeldename ${username.weight}`
   })
 
   // US-2.34 Kontomenue endet nach Rueckkehr ueber Start: Administrator angemeldet auf '/'.
@@ -218,7 +218,7 @@ export async function run(ctx) {
     await waitExpression(`${panel}.querySelector('.account-menu__link-control')?.getAttribute('aria-current') === 'page' && ${panel}.getBoundingClientRect().height > 0`, 'Mein Konto-Eintrag als aktuelle Seite')
     await pressEscape()
     await waitExpression(`${trigger}.getAttribute('aria-expanded') === 'false' && document.activeElement === ${trigger}`, 'Kontomenue auf Mein Konto per Escape schliessen')
-    await clickText('nav a', 'Start', 'Zur Startseite zurueckkehren')
+    await click(`document.querySelector('.app-brand')`, 'Logo zur Startseite')
     await waitExpression(`location.pathname === '/' && document.querySelector('h1')?.textContent.trim() === 'Willkommen bei CheckIt'`, 'Startseite nach Kontomenue-Abfolge')
     return 'Maus/Enter/Leertaste, Escape/Fokus, Tab-Reihenfolge, Aussenklick und Mein Konto /account; zurueck auf /'
   })

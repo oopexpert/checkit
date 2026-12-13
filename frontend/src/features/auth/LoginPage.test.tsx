@@ -29,13 +29,21 @@ describe('LoginPage', () => {
     resetApiClientForTests();
   });
 
-  it('zeigt Labels, Autocomplete, statischen Sperrhinweis, Skip-Link und besteht axe', async () => {
+  it('zeigt Logo, Labels und Autocomplete; die verborgene h1 bleibt fokussiert und axe besteht', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sessionResponse()));
     const { container } = renderLogin();
-    expect(await screen.findByRole('heading', { name: 'Anmelden', level: 1 })).toBeInTheDocument();
+    const heading = await screen.findByRole('heading', { name: 'Anmelden', level: 1 });
+    expect(heading).toHaveClass('visually-hidden');
+    expect(heading).toHaveFocus();
+    const logo = screen.getByRole('img', { name: 'CheckIt' });
+    expect(logo).toHaveAttribute('width', '320');
+    expect(logo).toHaveAttribute('height', '80');
+    expect(logo.getAttribute('srcset')).toMatch(/1x, .* 2x$/);
+    expect(logo.closest('a')).toBeNull();
     expect(screen.getByLabelText('Anmeldename')).toHaveAttribute('autocomplete', 'username');
     expect(screen.getByLabelText('Passwort')).toHaveAttribute('autocomplete', 'current-password');
-    expect(screen.getByText('Nach mehreren Fehlversuchen wird das Konto vorübergehend gesperrt.')).toHaveAttribute('id', 'login-lockout');
+    expect(screen.queryByText('Nach mehreren Fehlversuchen wird das Konto vorübergehend gesperrt.')).not.toBeInTheDocument();
+    expect(container.querySelector('form')).not.toHaveAttribute('aria-describedby');
     expect(screen.getByRole('link', { name: 'Zum Hauptinhalt springen' })).toHaveAttribute('href', '#main-content');
     expect(await runAxe(container)).toEqual([]);
   });
@@ -71,7 +79,7 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('Anmeldename')).toHaveValue('security_admin');
     expect(screen.getByLabelText('Passwort')).toHaveValue('');
     expect(screen.getByLabelText('Passwort')).toHaveFocus();
-    expect(container.querySelector('form')).toHaveAccessibleDescription(/Nach mehreren Fehlversuchen/);
+    expect(container.querySelector('form')).toHaveAttribute('aria-describedby', 'login-error');
     expect(await runAxe(container)).toEqual([]);
   });
 
@@ -99,7 +107,7 @@ describe('LoginPage', () => {
     expect(error).toHaveTextContent(createI18n({}, { language: 'de' }).t(
       messageKey as 'errors.BACKEND_UNREACHABLE' | 'errors.SERVICE_UNAVAILABLE',
     ));
-    expect(container.querySelector('form')).toHaveAttribute('aria-describedby', 'login-lockout login-error');
+    expect(container.querySelector('form')).toHaveAttribute('aria-describedby', 'login-error');
     expect(screen.getByLabelText('Anmeldename')).toHaveValue('security_admin');
     expect(screen.getByLabelText('Passwort')).toHaveValue('initial-secret');
     expect(screen.getByRole('button', { name: 'Anmelden' })).toBeEnabled();
@@ -206,7 +214,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText('Passwort'), 'initial-password');
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
     expect(await screen.findByRole('button', { name: /security_admin/ })).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByRole('heading', { name: 'Willkommen bei CheckIt' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Willkommen bei CheckIt' })).toHaveFocus());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });

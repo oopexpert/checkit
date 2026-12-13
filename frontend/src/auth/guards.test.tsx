@@ -32,7 +32,10 @@ describe('Routenschutz', () => {
 
   it('leitet anonym auf /login und bewahrt die Rueckkehradresse', async () => {
     const router = renderRoutes(['/users?from=link#top']);
-    await screen.findByRole('heading', { name: 'Anmelden' });
+    const heading = await screen.findByRole('heading', { name: 'Anmelden' });
+    expect(heading).toHaveClass('visually-hidden');
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByRole('img', { name: 'CheckIt' }).closest('a')).toBeNull();
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(router.state.location.state).toEqual({ from: '/users?from=link#top' });
   });

@@ -6,11 +6,11 @@
     "login": {
       "documentTitle": "Anmelden – CheckIt",
       "heading": "Anmelden",
+      "logoAlt": "CheckIt",
       "usernameLabel": "Anmeldename",
       "passwordLabel": "Passwort",
       "usernameRequired": "Anmeldenamen eingeben",
       "passwordRequired": "Passwort eingeben",
-      "lockoutHint": "Nach mehreren Fehlversuchen wird das Konto vorübergehend gesperrt.",
       "failed": "Anmeldename oder Passwort ist falsch.",
       "systemError": "Die Anmeldung ist zurzeit nicht möglich. Versuchen Sie es später erneut.",
       "submit": "Anmelden",
@@ -67,9 +67,8 @@
     }
   },
   "app": {
-    "name": "CheckIt",
+    "brandHome": "CheckIt – zur Startseite",
     "navigation": "Hauptnavigation",
-    "start": "Start",
     "account": "Mein Konto",
     "users": "Benutzer",
     "clients": "Mandanten",
