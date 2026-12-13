@@ -91,7 +91,7 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(baseCss).toMatch(/\.check-capture__rating\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
     expect(baseCss).toMatch(/\.check-capture__rating label\s*\{[^}]*word-break:\s*normal/);
     expect(baseCss).toMatch(/\.check-capture__rating-input\s*\{[^}]*grid-template-columns:\s*var\(--capture-field-width\) auto/);
-    expect(baseCss).toMatch(/\.check-capture\s*\{[^}]*--capture-field-width:\s*8rem/);
+    expect(baseCss).toMatch(/\.check-capture\s*\{[^}]*--capture-field-width:\s*6rem/);
     expect(baseCss).toMatch(/\.check-capture__rating \.check-capture__hint\s*\{[^}]*color:\s*var\(--color-text\)/);
     expect(contrast(colorToken('color-text'), colorToken('color-background'))).toBeGreaterThanOrEqual(7);
   });
