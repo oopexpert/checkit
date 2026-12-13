@@ -163,14 +163,16 @@ export async function run(ctx) {
     const reopenButton = `[...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Wieder öffnen')`
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&!!${reopenButton}`, 'Wiederöffnen-Aktion der Managerin')
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    let reopenWidth
     try {
       await waitExpression(`innerWidth===320&&!!${reopenButton}&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Manageraktion bei 320 px ohne Seitenscroll')
       const buttons = await evaluate(`(()=>{const reopen=${reopenButton};const remove=document.querySelector('.check-overview__header .delete-entity-action--compact > button');const rect=e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height,left:r.left,right:r.right}};return {reopen:rect(reopen),remove:rect(remove),scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth}})()`)
       await require(Math.abs(buttons.reopen.width - buttons.remove.width) < 1
         && buttons.reopen.height > 0 && buttons.reopen.left >= 0 && buttons.reopen.right <= buttons.clientWidth
         && buttons.scrollWidth <= buttons.clientWidth, `Wieder öffnen und Prüfung löschen müssen gleich breit, sichtbar und bei 320 px ohne Seitenscroll sein: ${JSON.stringify(buttons)}`)
+      reopenWidth = buttons.reopen.width
     } finally { await restoreWindowViewport() }
-    return `Wieder öffnen und Prüfung löschen je ${buttons.reopen.width.toFixed(0)} px breit; 320 px ohne horizontalen Seitenscroll`
+    return `Wieder öffnen und Prüfung löschen je ${reopenWidth.toFixed(0)} px breit; 320 px ohne horizontalen Seitenscroll`
   })
 
   await step('US-4.18 Wieder öffnen behält beim Warten die Breite', async () => {

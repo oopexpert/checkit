@@ -226,6 +226,7 @@ describe('CheckOverview', () => {
     expect(manager.container.querySelector('.check-overview__delete-action')).toBeInTheDocument();
     const column = manager.container.querySelector('.check-overview__completed') as HTMLElement;
     expect(within(column).getByRole('button', { name: 'Wieder öffnen' })).toHaveClass('check-overview__reopen');
+    expect(manager.container.querySelector('.check-overview__delete-action')).toBeInTheDocument();
     expect(screen.queryByText('Zustand')).not.toBeInTheDocument();
     expect(screen.queryByText('Abgeschlossen')).not.toBeInTheDocument();
     expect(manager.container.querySelector('.check-overview__counts')).toBeNull();
