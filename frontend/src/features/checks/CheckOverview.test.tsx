@@ -139,7 +139,13 @@ describe('CheckOverview', () => {
     const view = renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member',
       load: async () => excluded, setUnitReason }} /></MemoryRouter>);
     const action = await screen.findByRole('button', { name: 'Wieder in die Wertung nehmen' });
-    expect(screen.getByText('Nicht bewertet: Wiederverschmutzung')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Nicht bewertet: Wiederverschmutzung' })).toBeInTheDocument();
+    expect(view.container.querySelector('.check-overview__unit-reason')).toBeNull();
+    const excludedTable = screen.getByRole('table', { name: 'Prüfmerkmale von WC 2' });
+    expect(within(excludedTable).getByRole('rowheader', { name: 'Mülleimer' })).toBeInTheDocument();
+    expect(within(excludedTable).queryByRole('link', { name: 'Mülleimer' })).not.toBeInTheDocument();
+    expect(within(excludedTable).queryByRole('button', { name: 'Mülleimer' })).not.toBeInTheDocument();
+    expect(within(excludedTable).queryByRole('img', { name: 'Prüfmerkmal begründet nicht bewertet' })).not.toBeInTheDocument();
     await userEvent.click(action);
     expect(setUnitReason).toHaveBeenCalledOnce();
     expect(setUnitReason).toHaveBeenCalledWith('Acme', 'private-id', 'WC 2', null);
@@ -166,7 +172,16 @@ describe('CheckOverview', () => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Begründung' }), 'Baustelle');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Prüfobjekt nicht bewerten' }));
     await waitFor(() => expect(setUnitReason).toHaveBeenCalledWith('Acme', 'private-id', 'WC 2', 'Baustelle'));
-    expect(await screen.findByText('Nicht bewertet: Baustelle')).toBeInTheDocument();
+    const reasonHint = await screen.findByRole('img', { name: 'Nicht bewertet: Baustelle' });
+    expect(reasonHint).toHaveAttribute('title', 'Nicht bewertet: Baustelle');
+    expect(reasonHint).toHaveAttribute('data-tooltip', 'Nicht bewertet: Baustelle');
+    expect(reasonHint.querySelector('.visually-hidden')).toHaveTextContent('Nicht bewertet: Baustelle');
+    expect(reasonHint.parentElement?.querySelector('h2')).toHaveTextContent('WC 2 (Sanitär)');
+    expect(view.container.querySelector('.check-overview__unit-reason')).toBeNull();
+    const excludedRows = screen.getByRole('table', { name: 'Prüfmerkmale von WC 2' });
+    expect(within(excludedRows).getByRole('rowheader', { name: 'Mülleimer' })).toBeInTheDocument();
+    expect(within(excludedRows).queryByRole('link', { name: 'Mülleimer' })).not.toBeInTheDocument();
+    expect(within(excludedRows).queryByRole('button', { name: 'Mülleimer' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Wieder in die Wertung nehmen' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'WC 2 komplett nicht bewerten' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Flur EG komplett nicht bewerten' })).toBeInTheDocument();
@@ -339,6 +354,27 @@ describe('CheckOverview', () => {
     expect(screen.getByText('Menge 0')).toBeInTheDocument();
     expect(screen.queryByText('1 Prüfmerkmal begründet nicht bewertet')).not.toBeInTheDocument();
     expect(screen.getByText('1 Prüfmerkmal mit Menge 0')).toBeInTheDocument();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('abgeschlossenes ausgeschlossenes Prüfobjekt zeigt weiter Zeilen, aber keine Navigation oder Details', async () => {
+    const excluded: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z',
+      summary: { ...structure.summary, excludedUnits: 1, excludedUnitNames: ['WC 2'] }, units: [
+        { ...structure.units[0], reason: 'Baustelle', items: [{ ...structure.units[0].items[0], ratings: structure.units[0].items[0].ratings.map((rating) => ({
+          ...rating, reason: 'Baustelle', reasonLevel: 'UNIT' as const, state: 'REASONED',
+        })) }] }, structure.units[1],
+      ] };
+    const view = renderOverview(async () => excluded);
+    const hint = await screen.findByRole('img', { name: 'Nicht bewertet: Baustelle' });
+    expect(hint.parentElement?.querySelector('h2')).toHaveTextContent('WC 2 (Sanitär)');
+    const table = screen.getByRole('table', { name: 'Prüfmerkmale von WC 2' });
+    const row = within(table).getByRole('rowheader', { name: 'Mülleimer' });
+    expect(row).toBeInTheDocument();
+    expect(row.querySelector('a, button')).toBeNull();
+    expect(within(table).queryByRole('button', { name: 'Mülleimer' })).not.toBeInTheDocument();
+    expect(within(table).queryByRole('img', { name: 'Prüfmerkmal begründet nicht bewertet' })).not.toBeInTheDocument();
+    expect(view.container.querySelector('.check-overview__item-details')).toBeNull();
+    expect(view.container.querySelector('.check-overview__summary')).toHaveTextContent('1 Prüfobjekt komplett nicht bewertet: WC 2');
     expect(await runAxe(view.container)).toEqual([]);
   });
 

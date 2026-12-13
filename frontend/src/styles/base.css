@@ -297,7 +297,8 @@ body {
 .check-overview__units, .check-overview__items, .check-overview__ratings { min-width: 0; margin: 0; padding: 0; list-style: none; }
 .check-overview__units { display: grid; gap: var(--space-4); }
 .check-overview__unit { min-width: 0; padding: var(--space-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-1); background: var(--color-surface); }
-.check-overview__unit h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-body); font-weight: var(--font-weight-action); overflow-wrap: anywhere; }
+.check-overview__unit-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; margin-block-end: var(--space-2); }
+.check-overview__unit-heading h2 { min-width: 0; margin: 0; font-size: var(--font-size-body); font-weight: var(--font-weight-action); overflow-wrap: anywhere; }
 .check-overview__items { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; }
 .check-overview__items col:nth-child(1) { width: 58%; }
 .check-overview__items col:nth-child(2) { width: 22%; }

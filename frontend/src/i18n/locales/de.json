@@ -327,7 +327,6 @@
       "completedReasoned": "Nicht bewertet: {{reason}}",
       "completedMissing": "nicht bewertet",
       "includeUnit": "Wieder in die Wertung nehmen",
-      "includeUnit": "Wieder in die Wertung nehmen",
       "completedQuantityZero": "Menge 0",
       "reopen": "Wieder öffnen",
       "reopenPending": "Prüfung wird wieder geöffnet…",

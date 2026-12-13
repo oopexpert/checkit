@@ -249,8 +249,10 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
             </div>
             : <ul className="check-overview__units" aria-label={t('checks.overview.unitsLabel')}>
             {visibleUnits.map((unit) => <li className="check-overview__unit" key={unit.name}>
-              <h2 ref={(element) => { unitHeadingRefs.current[unit.name] = element; }} tabIndex={-1}>{unit.category ? t('checks.overview.unitHeading', { name: unit.name, category: unit.category }) : unit.name}</h2>
-              {unit.reason && <p className="check-overview__unit-reason">{t('checks.capture.unitReasonSaved', { reason: unit.reason })}</p>}
+              <div className="check-overview__unit-heading">
+                <h2 ref={(element) => { unitHeadingRefs.current[unit.name] = element; }} tabIndex={-1}>{unit.category ? t('checks.overview.unitHeading', { name: unit.name, category: unit.category }) : unit.name}</h2>
+                {unit.reason && <ReasonedHint label={t('checks.capture.unitReasonSaved', { reason: unit.reason })} id={`check-overview-unit-hint-${encodeURIComponent(unit.name)}`} />}
+              </div>
               {detail.state === 'OPEN' && !unit.reason && <button className="button button--secondary check-overview__exclude" type="button"
                 onClick={(event) => openReason(unit.name, event.currentTarget)}>{t('checks.capture.unitReasonAction', { unit: unit.name })}</button>}
               {detail.state === 'OPEN' && unit.reason && <button className="button button--secondary" type="button" aria-busy={pending}
@@ -268,7 +270,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                   {unit.items.map((item) => {
                     const key = `${unit.name}:${item.checkElementType}`;
                     const quantity = item.quantity ?? item.defaultQuantity;
-                    const expanded = detail.state === 'COMPLETED' && Boolean(expandedItems[key]);
+                    const expanded = detail.state === 'COMPLETED' && !unit.reason && Boolean(expandedItems[key]);
                     const itemReasoned = Boolean(item.reason) || item.ratings.some((rating) => rating.reasonLevel === 'ITEM');
                     const reasonedRatingCount = item.ratings.filter((rating) => rating.reasonLevel === 'RATING').length;
                     const hint = itemReasoned
@@ -280,7 +282,9 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                     return <Fragment key={item.checkElementType}>
                       <tr className="check-overview__item">
                         <th scope="row" className="check-overview__item-cell">
-                          {detail.state === 'OPEN'
+                          {unit.reason
+                            ? <span className="check-overview__item-name">{item.checkElementType}</span>
+                            : detail.state === 'OPEN'
                             ? <Link className="check-overview__item-name" to={`${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit.name)}/items/${encodeURIComponent(item.checkElementType)}`}>{item.checkElementType}</Link>
                             : <button className="check-overview__item-name check-overview__disclosure" type="button" aria-expanded={expanded}
                               onClick={() => setExpandedItems((previous) => ({ ...previous, [key]: !previous[key] }))}>{item.checkElementType}</button>}
@@ -288,11 +292,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                         <td className="check-overview__item-quantity">{quantity !== null && (item.unit
                             ? t('checks.overview.itemQuantity', { value: formatQuantity(quantity), unit: item.unit })
                             : t('checks.overview.itemQuantityNoUnit', { value: formatQuantity(quantity) }))}</td>
-                        <td className="check-overview__item-hint">{hint && <span className="check-overview__reasoned-hint" role="img" tabIndex={0}
-                          aria-label={hint} aria-describedby={hintId} title={hint} data-tooltip={hint}>
-                          <TriangleAlert className="check-overview__reasoned-icon" aria-hidden="true" focusable={false} strokeWidth={2.5} />
-                          <span id={hintId} className="visually-hidden">{hint}</span>
-                        </span>}</td>
+                        <td className="check-overview__item-hint">{hint && !unit.reason && <ReasonedHint label={hint} id={hintId} />}</td>
                         <td className="check-overview__item-status">{(() => {
                           const done = !item.ratings.some((rating) => rating.state === 'MISSING');
                           return <ItemStatusSymbol done={done} label={t(done ? 'checks.overview.itemDone' : 'checks.overview.itemOpen')} />;
@@ -318,6 +318,14 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
       text={(key, params) => String(t(key, params as never))} onChange={(value) => { setReasonText(value); setReasonError(''); }}
       onCancel={closeReason} onConfirm={() => void confirmReason()} />
   </section>;
+}
+
+function ReasonedHint({ label, id }: { label: string; id: string }) {
+  return <span className="check-overview__reasoned-hint" role="img" tabIndex={0}
+    aria-label={label} aria-describedby={id} title={label} data-tooltip={label}>
+    <TriangleAlert className="check-overview__reasoned-icon" aria-hidden="true" focusable={false} strokeWidth={2.5} />
+    <span id={id} className="visually-hidden">{label}</span>
+  </span>;
 }
 
 function applyUnitUpdate(structure: CheckStructure, updatedUnit: CheckStructureUnit): CheckStructure {
