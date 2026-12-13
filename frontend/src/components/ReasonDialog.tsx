@@ -40,7 +40,7 @@ export function ReasonDialog({ open, unit, value, error, pending, fieldRef, conf
     }
   }, [fieldRef, open, returnFocusRef]);
 
-  return <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
+  return <dialog ref={dialogRef} className="confirm-dialog confirm-dialog--reason" aria-labelledby={titleId} aria-describedby={descriptionId}
     onCancel={(event) => { if (pending) event.preventDefault(); else onCancel(); }}
     onKeyDown={(event) => {
       if (event.key !== 'Tab') return;

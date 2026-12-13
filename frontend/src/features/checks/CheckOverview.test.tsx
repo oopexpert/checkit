@@ -180,7 +180,10 @@ describe('CheckOverview', () => {
     await userEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' });
     expect(dialog).toHaveTextContent('WC 2 fällt komplett aus allen Bewertungen heraus.');
+    expect(dialog).toHaveClass('confirm-dialog--reason');
     const field = within(dialog).getByRole('textbox', { name: 'Begründung' });
+    expect(field.previousElementSibling).toBe(within(dialog).getByText('Begründung'));
+    expect(await runAxe(dialog)).toEqual([]);
     await waitFor(() => expect(field).toHaveFocus());
     fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
     await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
