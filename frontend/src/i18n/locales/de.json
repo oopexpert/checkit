@@ -442,7 +442,7 @@
       "nextTarget": "Als Nächstes: {{unit}}, {{item}}",
       "lastTarget": "Letztes Prüfmerkmal",
       "next": "Weiter",
-      "previous": "Zurück",
+      "previousTarget": "Zurück: {{unit}}, {{item}}",
       "retrySave": "Erneut versuchen",
       "status": { "saved": "Gespeichert", "saving": "Wird gespeichert …", "offline": "Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.", "sending": "Wird gesendet …", "failed": "Nicht gespeichert." },
       "errors": {

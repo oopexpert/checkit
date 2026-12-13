@@ -155,4 +155,16 @@ export async function run(ctx) {
     await require(r.labelPx <= 1 && !r.mengeSichtbar, `Beschriftung "Menge (Stück)" darf nicht sichtbar sein: ${JSON.stringify(r)}`)
     return `Feld ${r.field.width.toFixed(0)} px breit rechts neben der Überschrift, Einheit "${r.unitText}" daneben, keine sichtbare Beschriftung`
   })
+  await step('US-4.31 Desktop: "Zurück: ..." links, "Übersicht" in der Mitte, kein Zurück-Knopf unten', async () => {
+    const path = capturePath('layout').replace('/units/WC%202/', '/units/WC%2010/')
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('.check-capture__prev-link')`, 'Zweites Prüfobjekt mit Zurück-Link')
+    const r = await evaluate(`(()=>{const top=document.querySelector('.check-capture__topbar');const box=top.getBoundingClientRect();const p=top.querySelector('.check-capture__prev-link');const o=top.querySelector('.check-capture__overview-link');const pr=p.getBoundingClientRect();const or=o.getBoundingClientRect();return {prevText:p.textContent.trim(),overviewText:o.textContent.trim(),prev:{top:pr.top,bottom:pr.bottom,left:pr.left,right:pr.right},overview:{top:or.top,bottom:or.bottom,left:or.left,right:or.right},bar:{left:box.left,right:box.right},zurueckKnoepfe:[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Zurück').length}})()`)
+    const center = (r.overview.left + r.overview.right) / 2
+    const barCenter = (r.bar.left + r.bar.right) / 2
+    await require(r.prevText.startsWith('Zurück:') && r.overviewText === 'Übersicht' && r.prev.right <= r.overview.left && r.prev.top < r.overview.bottom && r.prev.bottom > r.overview.top, `Zurück muss links von Übersicht in derselben Zeile stehen: ${JSON.stringify(r)}`)
+    await require(Math.abs(center - barCenter) <= 24, `Übersicht muss in der Mitte der Zeile stehen: Mitte ${center.toFixed(0)} px, Zeilenmitte ${barCenter.toFixed(0)} px`)
+    await require(r.zurueckKnoepfe === 0, `Es darf keinen Zurück-Knopf unten mehr geben: ${r.zurueckKnoepfe}`)
+    return `${r.prevText} links, Übersicht mittig (Abweichung ${Math.abs(center - barCenter).toFixed(1)} px), kein Zurück-Knopf`
+  })
 }

@@ -565,6 +565,24 @@ describe('CheckCapture', () => {
     expect(row.querySelector('label[for="capture-quantity"]')).toHaveClass('visually-hidden');
   });
 
+  it('zeigt oben links "Zurück: ..." (nur mit vorherigem Prüfmerkmal), in der Mitte "Übersicht" und rechts "Als Nächstes"; der Zurück-Knopf unten entfällt', async () => {
+    const three = structuredClone(sheet);
+    three.units.push({ name: 'WC 3', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 1, quantity: null, reason: null,
+      ratings: [{ qualityElementType: 'sauber', value: null, state: 'MISSING', reason: null, reasonLevel: null }] }] });
+    const middle = renderCapture({ unit: 'WC 2', load: async () => structuredClone(three) });
+    const back = await screen.findByRole('link', { name: 'Zurück: WC 1, Mülleimer' });
+    const bar = middle.container.querySelector('.check-capture__topbar') as HTMLElement;
+    expect([...bar.children].map((node) => node.textContent?.trim())).toEqual(['Zurück: WC 1, Mülleimer', 'Übersicht', 'Als Nächstes: WC 3, Mülleimer']);
+    expect(screen.queryByRole('button', { name: 'Zurück' })).not.toBeInTheDocument();
+    await userEvent.click(back);
+    await waitFor(() => expect(middle.router.state.location.pathname).toContain('/units/WC%201/items/'));
+    middle.unmount();
+
+    const first = renderCapture();
+    await screen.findByRole('link', { name: 'Übersicht' });
+    expect(screen.queryByRole('link', { name: /^Zurück:/u })).not.toBeInTheDocument();
+    first.unmount();
+  });
   it('zeigt "Als Nächstes" als Link rechts neben "Übersicht", mit Adresse, und prüft wie bisher der Knopf (Pflichtbegründung hält auf der Seite)', async () => {
     const view = renderCapture();
     await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });

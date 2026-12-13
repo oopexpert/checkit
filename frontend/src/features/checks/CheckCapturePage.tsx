@@ -603,7 +603,10 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   return <section className="page check-capture">
     <SaveToast visible={saveToast.visible} announced={saveToast.announced} label={t('checks.capture.status.saved')} />
     <div className="check-capture__topbar">
-      <Link to={overviewPath}>{t('checks.capture.overview')}</Link>
+      {current && !readOnly && !unitExcluded && previous && <Link className="check-capture__prev-link" to={itemPath({ unit: previous.unit.name, item: previous.item.checkElementType })}
+        onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(previous); }}>
+        {t('checks.capture.previousTarget', { unit: previous.unit.name, item: previous.item.checkElementType })}</Link>}
+      <Link className="check-capture__overview-link" to={overviewPath}>{t('checks.capture.overview')}</Link>
       {current && !readOnly && !unitExcluded && (next
         ? <Link className="check-capture__next-link" to={itemPath({ unit: next.unit.name, item: next.item.checkElementType })}
           onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(next); }}>
@@ -725,7 +728,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
               : unitExcluded
                 ? <button className="button" type="button" onClick={() => navigateTo(nextAfterUnit)}>{t('checks.capture.next')}</button>
               : <>
-               <div className="check-capture__back">{previous && <button className="button button--secondary" type="button" onClick={() => void goTo(previous)}>{t('checks.capture.previous')}</button>}</div>
              </>}
         </div>
        </>}
