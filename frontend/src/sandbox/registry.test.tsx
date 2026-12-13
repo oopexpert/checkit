@@ -79,7 +79,7 @@ describe('Sandbox registry', () => {
         useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
       const router = createMemoryRouter([{ path: '*', element: entry.render(scenario, control) }], { initialEntries: ['/'] });
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
-      await view.findByText('Abgeschlossen am 10.12.2026, 13:00');
+      await view.findByText('Abgeschlossen am');
       if (id === 'completed-manager') expect(view.getByRole('button', { name: 'Wieder öffnen' })).toBeInTheDocument();
       else expect(view.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
       expect(await runAxe(view.container)).toEqual([]);
@@ -268,7 +268,7 @@ describe('Sandbox registry', () => {
           await waitFor(() => expect(view.container.querySelector('.check-capture__toast')).toBeInTheDocument());
           expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
         }
-       if (['completed', 'direct-completed'].includes(id)) await view.findByText('Abgeschlossen');
+       if (['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(view.container.querySelector('.check-overview__metadata')).toBeInTheDocument());
        if (id === 'reasoned') expect(view.container).toHaveTextContent('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.');
       expect(await runAxe(view.container), `check-capture/${id}`).toEqual([]);
       view.unmount(); router.dispose();
@@ -335,7 +335,7 @@ describe('Sandbox registry', () => {
         await waitFor(() => expect(view.queryByRole('button', { name: 'Wieder in die Wertung nehmen' })).not.toBeInTheDocument());
       }
       if (id === 'unit-excluded-completed') expect(view.queryByRole('button', { name: 'Wieder in die Wertung nehmen' })).not.toBeInTheDocument();
-      if (id === 'done') await view.findByText('Es fehlen keine Bewertungen.');
+      if (id === 'done') expect(view.queryByText('Es fehlen keine Bewertungen.')).not.toBeInTheDocument();
       if (id === 'long') await view.findByRole('heading', { level: 2, name: /Prüfobjekt/ });
       if (id === 'manager') expect(await view.findByText('anna')).toBeInTheDocument();
       if (id === 'empty') await view.findByText('Diese Prüfung enthält keine bewertbaren Prüfobjekte.');

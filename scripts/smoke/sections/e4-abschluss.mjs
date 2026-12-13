@@ -33,7 +33,7 @@ export async function run(ctx) {
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('luecken'))}&&!![...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Mit 3 fehlenden Bewertungen abschließen')`, 'Abschlussaktion mit drei Lücken')
     const before = checkCompletionRequests.length
     await clickText('button', 'Mit 3 fehlenden Bewertungen abschließen')
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('luecken',''))}&&document.querySelector('.check-overview__completed-at')?.textContent.includes('Abgeschlossen am')`, 'Abgeschlossene Ansicht mit Zeitpunkt')
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('luecken',''))}&&document.querySelector('.check-overview__completed')?.textContent.includes('Abgeschlossen am')`, 'Abgeschlossene Ansicht mit Zeitpunkt')
     await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Abschluss auf h1')
     await require(checkCompletionRequests.length===before+1&&checkCompletionRequests.at(-1)?.path===K.completionPath ('luecken')&&checkCompletionRequests.at(-1)?.status===200, `Erwartet genau einen erfolgreichen POST ${K.completionPath ('luecken')}, erhalten ${JSON.stringify(checkCompletionRequests.slice(before))}`)
     await require(await evaluate(`!document.querySelector('[role=alert]')`), 'Unerwartete Erfolgsmeldung nach Zustandswechsel')
@@ -62,6 +62,15 @@ export async function run(ctx) {
   })
 
 
+  await step('US-4.17 Abgeschlossene Übersicht: Kopfbereich ohne Zähl- und Zustandszeilen, Angaben in einer Zeile', async () => {
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&!!document.querySelector('.check-overview__completed')`, 'Abgeschlossene Übersicht mit Kopfbereich')
+    const r = await evaluate(`(()=>{const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right}};const dts=[...document.querySelectorAll('.check-overview__metadata dt')].map(dt=>({text:dt.textContent.trim(),rect:rect(dt)}));const del=[...document.querySelectorAll('.check-overview__header button')].find(b=>b.textContent.trim()==='Prüfung löschen');const h1=document.querySelector('h1');const body=document.body.innerText;return {labels:dts.map(d=>d.text),dts,heading:rect(h1),del:del?rect(del):null,zaehlzeile:!!document.querySelector('.check-overview__counts')||body.includes('Prüfobjekte, ')||body.includes('Prüfobjekt, '),keineFehlenden:body.includes('Es fehlen keine Bewertungen'),zustand:dts.some(d=>d.text==='Zustand'),doppelt:(body.match(/Abgeschlossen am/g)||[]).length}})()`)
+    await require(!r.zaehlzeile && !r.keineFehlenden && !r.zustand && r.doppelt === 1, `Kopfbereich zeigt noch Zähl-, Zustands- oder doppelte Abschlusszeilen: ${JSON.stringify(r)}`)
+    await require(r.labels.includes('Angelegt am') && r.labels.includes('Abgeschlossen am') && r.dts.every((d) => Math.abs(d.rect.top - r.dts[0].rect.top) < 4), `Angaben müssen in einer Zeile stehen: ${JSON.stringify(r.dts)}`)
+    await require(r.del === null || (r.del.top < r.heading.bottom && r.del.bottom > r.heading.top && r.del.left > r.heading.left), `Prüfung löschen (nur für Manager vorhanden) muss rechts in der Zeile der Überschrift stehen: ${JSON.stringify({ heading: r.heading, del: r.del })}`)
+    return `Beschriftungen ${r.labels.join(', ')} in einer Zeile; keine Zähl- oder Zustandszeile; "Abgeschlossen am" einmal; Prüfung löschen rechts neben der Überschrift`
+  })
   await step('US-4.17 Komplett: Zusammenfassung ohne Lücken', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('komplett')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('komplett'))}&&document.querySelector('.check-summary__missing')?.textContent.trim()==='Es fehlen keine Bewertungen.'`, 'Zusammenfassung ohne fehlende Bewertungen')
@@ -78,7 +87,7 @@ export async function run(ctx) {
     const missingLinks = await evaluate(`document.querySelectorAll('.check-summary__units a').length`)
     await require(summary.includes('12 Bewertungen fehlen.')&&missingLinks===12&&summary.includes('Sie können sie wieder öffnen.'), `Leere Prüfung/Managerhinweis unerwartet: links=${missingLinks}; ${summary}`)
     await clickText('button', 'Mit 12 fehlenden Bewertungen abschließen')
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('leer',''))}&&!!document.querySelector('.check-overview__completed-at')`, 'Leere Prüfung abgeschlossen')
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('leer',''))}&&!!document.querySelector('.check-overview__completed')`, 'Leere Prüfung abgeschlossen')
     await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Managerabschluss auf h1')
     return '12 Bewertungen vollständig verlinkt; Managerhinweis; Abschluss ohne Bewertungen erfolgreich'
   })
@@ -90,13 +99,13 @@ export async function run(ctx) {
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('doppelklick'))}&&!![...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Prüfung abschließen')`, 'Zusammenfassung vor Doppelklick')
     const before = checkCompletionRequests.length
     await doubleClick(` [...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Prüfung abschließen')`, 'Prüfung abschließen doppelklicken')
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('doppelklick',''))}&&!!document.querySelector('.check-overview__completed-at')`, 'Doppelklick-Abschlussansicht')
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('doppelklick',''))}&&!!document.querySelector('.check-overview__completed')`, 'Doppelklick-Abschlussansicht')
     await until(() => checkCompletionRequests.length >= before + 1, 'Abschlussanfrage im Netzwerkmitschnitt')
     await pause(500)
     const requests = checkCompletionRequests.slice(before).filter((request)=>request.path===K.completionPath ('doppelklick'))
     await require(requests.length===1&&requests[0]?.status===200, `Doppelklick muss genau einen POST mit 200 senden: ${JSON.stringify(requests)}`)
     await navigateDirect(`${baseUrl}${K.checkUrl ('doppelklick')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('doppelklick',''))}&&!!document.querySelector('.check-overview__completed-at')`, 'Veraltete Zusammenfassung leitet zur Ansicht um')
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('doppelklick',''))}&&!!document.querySelector('.check-overview__completed')`, 'Veraltete Zusammenfassung leitet zur Ansicht um')
     return 'Doppelklick genau ein POST /completion; Zusammenfassungsdirektaufruf leitet um'
   })
 
@@ -177,7 +186,7 @@ export async function run(ctx) {
     await pause(500)
     const requests = checkReopenRequests.slice(before).filter((request) => request.path === reopenPath('wiederoeffnen'))
     await require(requests.length === 1 && requests[0]?.status === 200, `Doppelklick muss genau ein DELETE mit 200 senden: ${JSON.stringify(requests)}`)
-    await require(await evaluate(`!!document.querySelector('.check-overview__progress')&&!!document.querySelector('.check-overview__continue')&&!document.querySelector('.check-overview__completed-at')&&!document.querySelector('[role=alert]')`), 'Offener Zustand, Erfassungsaktionen oder unerwartete Erfolgsmeldung nicht korrekt')
+    await require(await evaluate(`!!document.querySelector('.check-overview__progress')&&!!document.querySelector('.check-overview__continue')&&!document.querySelector('.check-overview__completed')&&!document.querySelector('[role=alert]')`), 'Offener Zustand, Erfassungsaktionen oder unerwartete Erfolgsmeldung nicht korrekt')
     const detail = await api.get(`/api/clients/Abschluss/checks/${CHECK_IDS.wiederoeffnen}`)
     await require(detail.state === 'OPEN' && detail.summary.missing === 3 && !detail.completedAt, `Wiederöffnen änderte Daten oder Abschlusszeitpunkt unerwartet: ${JSON.stringify({ state: detail.state, missing: detail.summary.missing, completedAt: detail.completedAt })}`)
     const values = (value) => value.units.map((unit) => ({ name: unit.name, items: unit.items.map((item) => ({ checkElementType: item.checkElementType, quantity: item.quantity, reason: item.reason, ratings: item.ratings.map((rating) => ({ qualityElementType: rating.qualityElementType, value: rating.value, state: rating.state })) })) }))
@@ -212,7 +221,7 @@ export async function run(ctx) {
     await click(reopenButton, 'Wieder öffnen nach Änderung im zweiten Fenster')
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('bereitsOffen', ''))}&&!!document.querySelector('.check-overview__progress')&&!!document.querySelector('.check-overview__continue')`, 'Nach Konflikt neu geladene bearbeitbare Ansicht')
     await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Konflikt auf das tatsächlich fokussierte Element h1')
-    await require(await evaluate(`document.body.innerText.includes('Diese Prüfung ist bereits offen.')&&!document.querySelector('.check-overview__completed-at')`), 'CHECK_NOT_COMPLETED-Meldung oder geladener offener Zustand fehlt')
+    await require(await evaluate(`document.body.innerText.includes('Diese Prüfung ist bereits offen.')&&!document.querySelector('.check-overview__completed')`), 'CHECK_NOT_COMPLETED-Meldung oder geladener offener Zustand fehlt')
     const requests = checkReopenRequests.slice(before).filter((request) => request.path === reopenPath('bereitsOffen'))
     await require(requests.length === 1 && requests[0]?.status === 409, `Erwartet genau ein Konflikt-DELETE mit 409: ${JSON.stringify(requests)}`)
     return 'Hintergrund-DELETE 200; Klick ergibt genau ein DELETE 409, Meldung „Diese Prüfung ist bereits offen.“, neu geladen/bearbeitbar, Fokus auf h1'
@@ -660,7 +669,7 @@ export async function run(ctx) {
     await require(beforeCompletion.state === 'OPEN' && beforeCompletion.summary.missing === 0,
       `Zusammenfassung muss vor Abschluss ohne fehlende Bewertungen sein: ${JSON.stringify({ state: beforeCompletion.state, missing: beforeCompletion.summary.missing })}`)
     await trackedClick(`[...document.querySelectorAll('.check-summary__content button')].find((button)=>button.textContent.trim()==='Prüfung abschließen')`, 'US-4.21 Prüfung abschließen')
-    await waitExpression(`location.pathname===${JSON.stringify(`${overviewPrefix}${encodeURIComponent(S.us421CheckId )}`)}&&!!document.querySelector('.check-overview__completed-at')`, 'US-4.21 abgeschlossene Prüfung')
+    await waitExpression(`location.pathname===${JSON.stringify(`${overviewPrefix}${encodeURIComponent(S.us421CheckId )}`)}&&!!document.querySelector('.check-overview__completed')`, 'US-4.21 abgeschlossene Prüfung')
     const completedCheck = await api.get(checkPath)
     await require(completedCheck.state === 'COMPLETED' && completedCheck.summary.missing === 0,
       `API bestätigt nicht COMPLETED/missing 0: ${JSON.stringify({ state: completedCheck.state, missing: completedCheck.summary.missing })}`)

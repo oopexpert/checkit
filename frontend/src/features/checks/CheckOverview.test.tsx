@@ -49,7 +49,7 @@ describe('CheckOverview', () => {
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' }).compareDocumentPosition(screen.getByText('0 von 3 Bewertungen')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Fortsetzen: Weiter mit WC 2' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-id/units/WC%202/items/M%C3%BClleimer');
     expect(screen.queryByText('3 Bewertungen fehlen')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Offen')).toHaveLength(3);
+    expect(screen.getAllByText('Offen')).toHaveLength(2);
     expect(view.container.querySelectorAll('.check-overview__ratings')).toHaveLength(0);
     expect(view.container).not.toHaveTextContent('fehlend');
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '0');
@@ -211,6 +211,34 @@ describe('CheckOverview', () => {
     await waitFor(() => expect(setUnitReason).toHaveBeenCalledOnce());
     await waitFor(() => expect(screen.queryByRole('button', { name: /komplett nicht bewerten$/u })).not.toBeInTheDocument());
   });
+  it('ordnet den Kopf abgeschlossener Prüfungen in einer Zeile an (Erstellt von, Angelegt am, Abgeschlossen am mit Wieder-öffnen-Knopf darunter) ohne Zähl- und Zustandszeilen', async () => {
+    const completed: CheckStructure = { ...structure, createdBy: 'anna', state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z',
+      summary: { ...structure.summary, missing: 0, rated: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } };
+    const manager = renderOverview(async () => completed, 'MANAGER');
+    await screen.findByText('Abgeschlossen am');
+    const meta = manager.container.querySelector('.check-overview__metadata') as HTMLElement;
+    expect([...meta.querySelectorAll('dt')].map((node) => node.textContent)).toEqual(['Erstellt von', 'Angelegt am', 'Abgeschlossen am']);
+    const column = manager.container.querySelector('.check-overview__completed') as HTMLElement;
+    expect(within(column).getByRole('button', { name: 'Wieder öffnen' })).toBeInTheDocument();
+    expect(screen.queryByText('Zustand')).not.toBeInTheDocument();
+    expect(screen.queryByText('Abgeschlossen')).not.toBeInTheDocument();
+    expect(manager.container.querySelector('.check-overview__counts')).toBeNull();
+    expect(screen.queryByText('Es fehlen keine Bewertungen.')).not.toBeInTheDocument();
+    manager.unmount();
+
+    const inspector = renderOverview(async () => completed);
+    await screen.findByText('Abgeschlossen am');
+    expect([...inspector.container.querySelectorAll('.check-overview__metadata dt')].map((node) => node.textContent)).toEqual(['Angelegt am', 'Abgeschlossen am']);
+    expect(screen.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
+    inspector.unmount();
+  });
+
+  it('nennt bei offenen Prüfungen keinen Zustand und lässt die dritte Spalte leer', async () => {
+    const view = renderOverview(async () => structure, 'MANAGER');
+    await screen.findByRole('heading', { level: 1, name: 'Standard – Version 3' });
+    expect([...view.container.querySelectorAll('.check-overview__metadata dt')].map((node) => node.textContent)).toEqual(['Angelegt am']);
+    expect(view.container.querySelector('.check-overview__completed')).toBeNull();
+  });
   it('behält lange Namen vollständig und zeigt den strukturellen Leerzustand', async () => {
     const longName = 'Prüfobjekt '.repeat(10);
     const long = renderOverview(async () => ({ ...structure, units: [{ name: longName, category: 'Sanitär', items: [] }] }));
@@ -254,8 +282,9 @@ describe('CheckOverview', () => {
       { ...structure.units[1], items: [{ ...structure.units[1].items[0], ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'REASONED' }] }] },
     ] };
     renderOverview(async () => completedData);
-    expect(await screen.findByText('Abgeschlossen am 10.12.2026, 13:00')).toBeInTheDocument();
-    expect(screen.getByText('Es fehlen keine Bewertungen.')).toBeInTheDocument();
+    expect((await screen.findByText('Abgeschlossen am')).parentElement).toHaveTextContent('10.12.2026, 13:00');
+    expect(screen.queryByText('Es fehlen keine Bewertungen.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Zustand')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
   });
 
@@ -273,7 +302,7 @@ describe('CheckOverview', () => {
       ] };
     const view = renderOverview(async () => completedData);
     await screen.findByRole('heading', { name: 'Standard – Version 3' });
-    expect(await screen.findByText('Abgeschlossen am 10.12.2026, 14:32')).toBeInTheDocument();
+    expect((await screen.findByText('Abgeschlossen am')).parentElement).toHaveTextContent('10.12.2026, 14:32');
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mülleimer' })).not.toBeInTheDocument();
@@ -294,7 +323,7 @@ describe('CheckOverview', () => {
 
   it('Prüfer sieht bei abgeschlossener Prüfung keine Wiederöffnen-Aktion', async () => {
     renderOverview(async () => ({ ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z' }));
-    await screen.findByText('Abgeschlossen am 10.12.2026, 13:00');
+    await screen.findByText('Abgeschlossen am');
     expect(screen.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
   });
 
@@ -308,10 +337,11 @@ describe('CheckOverview', () => {
       return structure;
     });
     const view = renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role: 'MANAGER', load: async () => completedData, reopen }} /></MemoryRouter>);
-    await screen.findByText('Abgeschlossen am 10.12.2026, 13:00');
+    await screen.findByText('Abgeschlossen am');
     const button = screen.getByRole('button', { name: 'Wieder öffnen' });
     await userEvent.dblClick(button);
-    await screen.findByText('Offen', { selector: 'dd' });
+    await waitFor(() => expect(screen.queryByText('Abgeschlossen am')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
     expect(reopenCalls).toBe(1);
     const heading = screen.getByRole('heading', { level: 1, name: 'Standard – Version 3' });
     await waitFor(() => expect(heading).toHaveFocus());
@@ -328,7 +358,7 @@ describe('CheckOverview', () => {
     await waitFor(() => expect(action).toHaveFocus());
     await userEvent.click(action);
     expect(await screen.findByRole('alert')).toHaveTextContent('Diese Prüfung ist bereits offen.');
-    await waitFor(() => expect(screen.getByText('Abgeschlossen am 10.12.2026, 13:00')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Abgeschlossen am')).toBeInTheDocument());
     failed.unmount();
 
     renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role: 'MANAGER',

@@ -202,10 +202,9 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
 
   it('enthält die Texte der Prüfungsübersicht mit Bezugswörtern und Fortschritt', () => {
     expect(de.checks.overview.notFound).toBe('Diese Prüfung existiert nicht oder ist nicht zugänglich.');
-    expect(de.checks.overview.unitCount_one).toBe('{{count}} Prüfobjekt');
-    expect(de.checks.overview.unitCount_other).toBe('{{count}} Prüfobjekte');
-    expect(de.checks.overview.itemCount_one).toBe('{{count}} Prüfmerkmal');
-    expect(de.checks.overview.ratingCount_other).toBe('{{count}} Bewertungen');
+    expect(de.checks.overview.completedLabel).toBe('Abgeschlossen am');
+    expect(de.checks.overview).not.toHaveProperty('stateLabel');
+    expect(de.checks.overview).not.toHaveProperty('unitCount_one');
     expect(de.checks.overview.progress).toBe('{{rated}} von {{total}} bewertet');
     expect(de.checks.overview.progressRatings).toBe('{{rated}} von {{total}} Bewertungen');
     expect(de.checks.overview.progressLabel).toBe('Fortschritt der Prüfung');

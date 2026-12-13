@@ -212,34 +212,27 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
       {reopenError && <ErrorNotice code="GENERIC" />}
       {detail && <>
         <dl className="check-overview__metadata">
-          <div><dt>{t('checks.overview.createdAt')}</dt><dd><time dateTime={detail.createdAt}>{formatDateTime(detail.createdAt, i18n.resolvedLanguage)}</time></dd></div>
-          <div><dt>{t('checks.overview.stateLabel')}</dt><dd>{detail.state === 'OPEN' ? t('checks.state.open') : t('checks.state.completed')}</dd></div>
           {deps.role === 'MANAGER' && detail.createdBy && <div><dt>{t('checks.overview.creatorLabel')}</dt><dd>{detail.createdBy}</dd></div>}
+          <div><dt>{t('checks.overview.createdAt')}</dt><dd><time dateTime={detail.createdAt}>{formatDateTime(detail.createdAt, i18n.resolvedLanguage)}</time></dd></div>
+          {detail.state === 'COMPLETED' && <div className="check-overview__completed">
+            {detail.completedAt && <><dt>{t('checks.overview.completedLabel')}</dt><dd><time dateTime={detail.completedAt}>{formatDateTime(detail.completedAt, i18n.resolvedLanguage)}</time></dd></>}
+            {deps.role === 'MANAGER' && <dd><button ref={actionRef} className="button" type="button" aria-busy={pending} onClick={() => void reopen()}>
+              {pending ? t('checks.overview.reopenPending') : t('checks.overview.reopen')}
+            </button></dd>}
+          </div>}
         </dl>
-        {detail.state !== 'OPEN' && <p className="check-overview__counts" aria-live="polite">{query.trim()
-          ? t('checks.overview.filteredCount', { count: visibleUnits.length, total: detail.counts.units })
-          : t('checks.overview.unitCount', { count: detail.counts.units })}{t('checks.overview.countSeparator')}{[
-          t('checks.overview.itemCount', { count: detail.counts.items }),
-          t('checks.overview.ratingCount', { count: detail.counts.ratings }),
-        ].join(t('checks.overview.countSeparator'))}</p>}
         {detail.state === 'OPEN' && <section className="check-overview__progress">
           <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />
           <p className="check-overview__progress-text" role="status" aria-live="polite">{t('checks.overview.progressRatings', { rated: detail.summary.rated, total: detail.summary.total })}</p>
         </section>}
-        {detail.state === 'COMPLETED' && <>
-          {detail.completedAt && <p className="check-overview__completed-at">{t('checks.overview.completedAt', { date: formatDateTime(detail.completedAt, i18n.resolvedLanguage) })}</p>}
-          <ul className="check-overview__summary">
-            <li>{detail.summary.missing === 0 ? t('checks.summary.noMissing') : t('checks.overview.missingSummary', { count: detail.summary.missing })}</li>
-            {detail.summary.reasonedItems > 0 && <li>{t('checks.overview.reasonedSummary', { count: detail.summary.reasonedItems })}</li>}
-            {detail.summary.zeroQuantityItems > 0 && <li>{t('checks.overview.zeroSummary', { count: detail.summary.zeroQuantityItems })}</li>}
-            {(detail.summary.excludedUnits ?? 0) > 0 && <li>{t((detail.summary.excludedUnits ?? 0) === 1 ? 'checks.summary.excludedUnits_one' : 'checks.summary.excludedUnits_other', {
-              count: detail.summary.excludedUnits, names: (detail.summary.excludedUnitNames ?? []).join(', '),
-            })}</li>}
-          </ul>
-          {deps.role === 'MANAGER' && <button ref={actionRef} className="button" type="button" aria-busy={pending} onClick={() => void reopen()}>
-            {pending ? t('checks.overview.reopenPending') : t('checks.overview.reopen')}
-          </button>}
-        </>}
+        {detail.state === 'COMPLETED' && (detail.summary.missing > 0 || detail.summary.reasonedItems > 0 || detail.summary.zeroQuantityItems > 0 || (detail.summary.excludedUnits ?? 0) > 0) && <ul className="check-overview__summary">
+          {detail.summary.missing > 0 && <li>{t('checks.overview.missingSummary', { count: detail.summary.missing })}</li>}
+          {detail.summary.reasonedItems > 0 && <li>{t('checks.overview.reasonedSummary', { count: detail.summary.reasonedItems })}</li>}
+          {detail.summary.zeroQuantityItems > 0 && <li>{t('checks.overview.zeroSummary', { count: detail.summary.zeroQuantityItems })}</li>}
+          {(detail.summary.excludedUnits ?? 0) > 0 && <li>{t((detail.summary.excludedUnits ?? 0) === 1 ? 'checks.summary.excludedUnits_one' : 'checks.summary.excludedUnits_other', {
+            count: detail.summary.excludedUnits, names: (detail.summary.excludedUnitNames ?? []).join(', '),
+          })}</li>}
+        </ul>}
         {detail.state === 'OPEN' && (firstMissing
           ? <Link className="button check-overview__continue" to={capturePath(firstMissing.unit.name, firstMissing.item.checkElementType)}>{t('checks.overview.continue', { unit: firstMissing.unit.name })}</Link>
           : <p className="check-overview__all-done" role="status">{t('checks.overview.allDone')}</p>)}
