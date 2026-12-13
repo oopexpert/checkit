@@ -147,12 +147,12 @@ export async function run(ctx) {
   await step('US-4.30c Prüfobjekt in der Übersicht wieder in die Wertung nehmen', async () => {
     const path = checkPath('pruefobjektReaktivieren')
     await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!![...document.querySelectorAll('.check-overview__unit h2')].find(heading=>heading.textContent.trim()==='WC 2')&&!![...document.querySelectorAll('.check-overview__unit button')].find(button=>button.textContent.trim()==='Wieder in die Wertung nehmen')`, 'Konkrete Übersicht mit WC 2 und Wiederaktivieren-Aktion')
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!![...document.querySelectorAll('.check-overview__unit h2')].find(heading=>heading.textContent.trim().split(' (')[0]==='WC 2')&&!![...document.querySelectorAll('.check-overview__unit button')].find(button=>button.textContent.trim()==='Wieder in die Wertung nehmen')`, 'Konkrete Übersicht mit WC 2 und Wiederaktivieren-Aktion')
     const before = await readCheck('pruefobjektReaktivieren')
     await require(before.status === 200 && excludedUnitSnapshot(before.detail)?.reason === reason,
       `Seed-Prüfung hat WC 2 nicht vorab ausgeschlossen: ${JSON.stringify(before)}`)
     const writesBefore = checkEntryWriteRequests.length
-    const heading = `[...document.querySelectorAll('.check-overview__unit h2')].find(element=>element.textContent.trim()==='WC 2')`
+    const heading = `[...document.querySelectorAll('.check-overview__unit h2')].find(element=>element.textContent.trim().split(' (')[0]==='WC 2')`
     const includeAction = `[...document.querySelectorAll('.check-overview__unit button')].find(button=>button.textContent.trim()==='Wieder in die Wertung nehmen')`
     await click(includeAction, 'WC 2 ohne Rückfrage wieder aktivieren')
     await waitExpression(`!document.querySelector('dialog[open]')&&!([...document.querySelectorAll('.check-overview__unit button')].some(button=>button.textContent.trim()==='Wieder in die Wertung nehmen'))`, 'Wiederaktivieren erfolgt ohne Rückfrage und Aktion entfällt')

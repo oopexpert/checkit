@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -10,9 +10,11 @@ import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
 import { formatDate, formatDateTime } from '../../lib/formatDate';
+import { formatQuantity } from '../../lib/quantity';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
-import { countDoneRatings, findFirstMissingItem } from './checkProgress';
+import { findFirstMissingItem } from './checkProgress';
+import { ItemStatusSymbol } from './ItemStatusSymbol';
 
 export interface CheckOverviewDeps {
   client: string;
@@ -140,7 +142,20 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
 
   const heading = detail ? t('checks.overview.title', { profile: detail.profile, number: detail.releaseNumber }) : t('checks.overview.heading');
   return <section className="page">
-    <PageHeading focusOnMount focusKey={`${clientName}:${check}:${detail?.profile ?? ''}:${detail?.state ?? ''}`}>{heading}</PageHeading>
+    <div className="check-overview__header">
+      <PageHeading focusOnMount focusKey={`${clientName}:${check}:${detail?.profile ?? ''}:${detail?.state ?? ''}`}>{heading}</PageHeading>
+      {detail && (deps.role === 'MANAGER' || (deps.role === 'INSPECTOR' && detail.state === 'OPEN')) && <DeleteEntityAction
+        name={detail.profile}
+        labels={{ action: 'checks.delete.action', accessible: 'checks.delete.accessible', title: 'checks.delete.title', cancel: 'checks.delete.cancel',
+          confirm: 'checks.delete.confirm', pending: 'checks.delete.pending', notFound: 'checks.delete.notFound' }}
+        description={t(detail.summary.recorded === 0 ? 'checks.delete.descriptionEmpty' : 'checks.delete.descriptionWithCount', {
+          profile: detail.profile, date: deletionDate, count: detail.summary.recorded,
+        })}
+        remove={() => (deps.remove ?? deleteCheck)(clientName, check)}
+        onDeleted={() => navigate(listPath, { state: { deletedCheckDate: deletionDate } })}
+        onGone={() => navigate(listPath)}
+        notFoundLink={{ to: listPath, label: 'checks.delete.backToList' }} compact />}
+    </div>
     <div className="check-overview__content">
       {!detail && !failed && <p className="check-overview__loading status-loading" role="status" aria-live="polite">{t('checks.overview.loading')}</p>}
       {failed && <div className="check-overview__error"><ErrorNotice code="GENERIC" />
@@ -155,24 +170,15 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
           <div><dt>{t('checks.overview.stateLabel')}</dt><dd>{detail.state === 'OPEN' ? t('checks.state.open') : t('checks.state.completed')}</dd></div>
           {deps.role === 'MANAGER' && detail.createdBy && <div><dt>{t('checks.overview.creatorLabel')}</dt><dd>{detail.createdBy}</dd></div>}
         </dl>
-        {detail.units.length > 0 && <div className="check-overview__search">
-          <label htmlFor="check-overview-search">{t('checks.overview.searchLabel')}</label>
-          <input id="check-overview-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </div>}
-        <p className="check-overview__counts" aria-live="polite">{query.trim()
+        {detail.state !== 'OPEN' && <p className="check-overview__counts" aria-live="polite">{query.trim()
           ? t('checks.overview.filteredCount', { count: visibleUnits.length, total: detail.counts.units })
           : t('checks.overview.unitCount', { count: detail.counts.units })}{t('checks.overview.countSeparator')}{[
           t('checks.overview.itemCount', { count: detail.counts.items }),
           t('checks.overview.ratingCount', { count: detail.counts.ratings }),
-        ].join(t('checks.overview.countSeparator'))}</p>
+        ].join(t('checks.overview.countSeparator'))}</p>}
         {detail.state === 'OPEN' && <section className="check-overview__progress">
-          <p role="status" aria-live="polite">{t('checks.overview.progress', { rated: detail.summary.rated, total: detail.summary.total })}</p>
-          <ul className="check-overview__summary">
-            <li>{t('checks.overview.missingSummary', { count: detail.summary.missing })}</li>
-            <li>{t('checks.overview.reasonedSummary', { count: detail.summary.reasonedItems })}</li>
-            <li>{t('checks.overview.zeroSummary', { count: detail.summary.zeroQuantityItems })}</li>
-          </ul>
           <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />
+          <p className="check-overview__progress-text" role="status" aria-live="polite">{t('checks.overview.progressRatings', { rated: detail.summary.rated, total: detail.summary.total })}</p>
         </section>}
         {detail.state === 'COMPLETED' && <>
           {detail.completedAt && <p className="check-overview__completed-at">{t('checks.overview.completedAt', { date: formatDateTime(detail.completedAt, i18n.resolvedLanguage) })}</p>}
@@ -191,17 +197,10 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
         {detail.state === 'OPEN' && (firstMissing
           ? <Link className="button check-overview__continue" to={capturePath(firstMissing.unit.name, firstMissing.item.checkElementType)}>{t('checks.overview.continue', { unit: firstMissing.unit.name })}</Link>
           : <p className="check-overview__all-done" role="status">{t('checks.overview.allDone')}</p>)}
-        {(deps.role === 'MANAGER' || (deps.role === 'INSPECTOR' && detail.state === 'OPEN')) && <DeleteEntityAction
-          name={detail.profile}
-          labels={{ action: 'checks.delete.action', accessible: 'checks.delete.accessible', title: 'checks.delete.title', cancel: 'checks.delete.cancel',
-            confirm: 'checks.delete.confirm', pending: 'checks.delete.pending', notFound: 'checks.delete.notFound' }}
-          description={t(detail.summary.recorded === 0 ? 'checks.delete.descriptionEmpty' : 'checks.delete.descriptionWithCount', {
-            profile: detail.profile, date: deletionDate, count: detail.summary.recorded,
-          })}
-          remove={() => (deps.remove ?? deleteCheck)(clientName, check)}
-          onDeleted={() => navigate(listPath, { state: { deletedCheckDate: deletionDate } })}
-          onGone={() => navigate(listPath)}
-          notFoundLink={{ to: listPath, label: 'checks.delete.backToList' }} compact />}
+        {detail.units.length > 0 && <div className="check-overview__search">
+          <label htmlFor="check-overview-search">{t('checks.overview.searchLabel')}</label>
+          <input id="check-overview-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </div>}
         {detail.units.length === 0
           ? <p className="check-overview__empty">{t('checks.overview.empty')}</p>
           : visibleUnits.length === 0
@@ -210,34 +209,44 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
             </div>
             : <ul className="check-overview__units" aria-label={t('checks.overview.unitsLabel')}>
             {visibleUnits.map((unit) => <li className="check-overview__unit" key={unit.name}>
-          <h2 ref={(element) => { unitHeadingRefs.current[unit.name] = element; }} tabIndex={-1}>{unit.name}</h2>
-              <p className="check-overview__category">{unit.category}</p>
-              {detail.state === 'OPEN' && <p className="check-overview__unit-count">{t('checks.overview.unitProgress', { rated: unit.items.reduce((total, item) => total + countDoneRatings(item), 0), total: unit.items.reduce((total, item) => total + item.ratings.length, 0) })}</p>}
+              <h2 ref={(element) => { unitHeadingRefs.current[unit.name] = element; }} tabIndex={-1}>{unit.category ? t('checks.overview.unitHeading', { name: unit.name, category: unit.category }) : unit.name}</h2>
               {unit.reason && <p className="check-overview__unit-reason">{t('checks.capture.unitReasonSaved', { reason: unit.reason })}</p>}
               {detail.state === 'OPEN' && unit.reason && <button className="button button--secondary" type="button" aria-busy={pending}
                 onClick={() => void includeUnit(unit.name)}>{t('checks.overview.includeUnit')}</button>}
-              <ul className="check-overview__items">
-                {unit.items.map((item) => <li className="check-overview__item" key={item.checkElementType}>
-                   {detail.state === 'OPEN'
-                     ? <Link className="check-overview__item-name" to={`${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit.name)}/items/${encodeURIComponent(item.checkElementType)}`}>{item.checkElementType}</Link>
-                     : <button className="check-overview__item-name check-overview__disclosure" type="button" aria-expanded={Boolean(expandedItems[`${unit.name}:${item.checkElementType}`])}
-                       onClick={() => setExpandedItems((previous) => ({ ...previous, [`${unit.name}:${item.checkElementType}`]: !previous[`${unit.name}:${item.checkElementType}`] }))}>{item.checkElementType}</button>}
-                   {detail.state === 'OPEN' && <p className="check-overview__item-progress">{item.ratings.some((rating) => rating.state === 'MISSING') ? t('checks.overview.itemOpen') : t('checks.overview.itemProgress', { rated: countDoneRatings(item), total: item.ratings.length })}</p>}
-                  {item.unit && <p className="check-overview__item-unit">{t('checks.overview.unit', { unit: item.unit })}</p>}
-                  {item.defaultQuantity !== null && <p className="check-overview__default">{t('checks.overview.defaultQuantity', { value: item.defaultQuantity })}</p>}
-                   {detail.state === 'OPEN' && <ul className="check-overview__ratings">
-                       {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.reasonLevel === 'UNIT' ? t('checks.capture.unitReasonSaved', { reason: rating.reason ?? '' }) : rating.state === 'RATED' ? t('checks.capture.stateRated', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 }) : rating.state === 'REASONED' ? t('checks.capture.stateReasoned', { reason: item.reason ?? '' }) : rating.state === 'QUANTITY_ZERO' ? t('checks.capture.stateZero') : t('checks.capture.stateMissing')}</li>)}
-                   </ul>}
-                   {detail.state === 'COMPLETED' && expandedItems[`${unit.name}:${item.checkElementType}`] && <ul className="check-overview__ratings">
-                      {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.reasonLevel === 'UNIT' ? t('checks.capture.unitReasonSaved', { reason: rating.reason ?? '' }) : rating.state === 'RATED'
-                       ? t('checks.overview.completedRated', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 })
-                        : rating.state === 'REASONED' ? t('checks.overview.completedReasoned', { reason: item.reason ?? '' })
-                          : t('checks.overview.completedMissing')}</li>)}
-                      {item.quantity === 0 && <li>{t('checks.overview.completedQuantityZero')}</li>}
-                   </ul>}
-                   {detail.state === 'OPEN' && item.quantity !== null && <p className="check-overview__item-unit">{t('checks.capture.quantitySummary', { value: item.quantity, unit: item.unit })}</p>}
-                </li>)}
-              </ul>
+              <table className="check-overview__items">
+                <caption className="visually-hidden">{t('checks.overview.itemsLabel', { unit: unit.name })}</caption>
+                <tbody>
+                  {unit.items.map((item) => {
+                    const key = `${unit.name}:${item.checkElementType}`;
+                    const quantity = item.quantity ?? item.defaultQuantity;
+                    const expanded = detail.state === 'COMPLETED' && Boolean(expandedItems[key]);
+                    return <Fragment key={item.checkElementType}>
+                      <tr className="check-overview__item">
+                        <th scope="row" className="check-overview__item-cell">
+                          {detail.state === 'OPEN'
+                            ? <Link className="check-overview__item-name" to={`${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit.name)}/items/${encodeURIComponent(item.checkElementType)}`}>{item.checkElementType}</Link>
+                            : <button className="check-overview__item-name check-overview__disclosure" type="button" aria-expanded={expanded}
+                              onClick={() => setExpandedItems((previous) => ({ ...previous, [key]: !previous[key] }))}>{item.checkElementType}</button>}
+                          {quantity !== null && <span className="check-overview__item-quantity">{item.unit
+                            ? t('checks.overview.itemQuantity', { value: formatQuantity(quantity), unit: item.unit })
+                            : t('checks.overview.itemQuantityNoUnit', { value: formatQuantity(quantity) })}</span>}
+                        </th>
+                        <td className="check-overview__item-status">{(() => {
+                          const done = !item.ratings.some((rating) => rating.state === 'MISSING');
+                          return <ItemStatusSymbol done={done} label={t(done ? 'checks.overview.itemDone' : 'checks.overview.itemOpen')} />;
+                        })()}</td>
+                      </tr>
+                      {expanded && <tr className="check-overview__item-details"><td colSpan={2}><ul className="check-overview__ratings">
+                        {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.reasonLevel === 'UNIT' ? t('checks.capture.unitReasonSaved', { reason: rating.reason ?? '' }) : rating.state === 'RATED'
+                          ? t('checks.overview.completedRated', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 })
+                          : rating.state === 'REASONED' ? t('checks.overview.completedReasoned', { reason: item.reason ?? '' })
+                            : t('checks.overview.completedMissing')}</li>)}
+                        {item.quantity === 0 && <li>{t('checks.overview.completedQuantityZero')}</li>}
+                      </ul></td></tr>}
+                    </Fragment>;
+                  })}
+                </tbody>
+              </table>
             </li>)}
           </ul>}
       </>}

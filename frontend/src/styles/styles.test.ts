@@ -54,6 +54,7 @@ const pairs: Array<{ name: string; fg: string; bg: string; min: number }> = [
   { name: 'Haken/Kreuz auf Symbol ok', fg: 'color-on-status', bg: 'color-status-ok', min: 3 },
   { name: 'Haken/Kreuz auf Symbol Fehler', fg: 'color-on-status', bg: 'color-status-error', min: 3 },
   { name: 'Haken/Kreuz auf Symbol unbekannt', fg: 'color-on-status', bg: 'color-status-unknown', min: 3 },
+  { name: 'Fragezeichen auf Symbol offen (Aktionsfarbe)', fg: 'color-on-status', bg: 'color-action', min: 3 },
 ];
 
 describe('Kontraste der Design-Tokens (WCAG 2.x)', () => {

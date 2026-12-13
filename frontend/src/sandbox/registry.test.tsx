@@ -328,7 +328,7 @@ describe('Sandbox registry', () => {
       const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check'] });
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
       await view.findByRole('heading', { level: 1, name: id === 'check-not-found' || id === 'server-error' || id === 'slow' ? 'Prüfung' : 'Standard – Version 3' });
-      if (['structure', 'partial', 'done', 'many', 'manager', 'unit-excluded-action', 'unit-excluded-completed'].includes(id)) await view.findByRole('heading', { level: 2, name: id === 'many' ? 'Prüfobjekt 1' : 'WC 2' });
+      if (['structure', 'partial', 'done', 'many', 'manager', 'unit-excluded-action', 'unit-excluded-completed'].includes(id)) await view.findByRole('heading', { level: 2, name: id === 'many' ? /^Prüfobjekt 1( \(.*\))?$/u : /^WC 2( \(.*\))?$/u });
       if (id === 'unit-excluded-action') {
         expect(await view.findByText('Nicht bewertet: Wiederverschmutzung')).toBeInTheDocument();
         const action = view.getByRole('button', { name: 'Wieder in die Wertung nehmen' });

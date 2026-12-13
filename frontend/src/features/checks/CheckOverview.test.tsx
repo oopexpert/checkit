@@ -41,21 +41,35 @@ describe('CheckOverview', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Standard – Version 3' });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getAllByRole('heading')).toHaveLength(3);
-    expect(screen.getByText('2 Prüfobjekte, 2 Prüfmerkmale, 3 Bewertungen')).toBeInTheDocument();
-    expect(screen.getByText('Standardmenge 2')).toBeInTheDocument();
-    expect(screen.getByText('0 von 2 bewertet')).toBeInTheDocument();
-    expect(screen.getByText('0 von 3 bewertet')).toBeInTheDocument();
+    expect(screen.queryByText('2 Prüfobjekte, 2 Prüfmerkmale, 3 Bewertungen')).not.toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Mülleimer, 2 Stück' })).toBeInTheDocument();
+    expect(screen.queryByText('0 von 2 bewertet')).not.toBeInTheDocument();
+    expect(screen.getByText('0 von 3 Bewertungen')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('max', '3');
+    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' }).compareDocumentPosition(screen.getByText('0 von 3 Bewertungen')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Fortsetzen: Weiter mit WC 2' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-id/units/WC%202/items/M%C3%BClleimer');
-    expect(screen.getByText('3 Bewertungen fehlen')).toBeInTheDocument();
-    expect(screen.getAllByText('0 von 2 bewertet')).toHaveLength(1);
+    expect(screen.queryByText('3 Bewertungen fehlen')).not.toBeInTheDocument();
     expect(screen.getAllByText('Offen')).toHaveLength(3);
-    expect(view.container.querySelectorAll('.check-overview__ratings')).toHaveLength(2);
-    expect(view.container.querySelector('.check-overview__ratings')).toHaveTextContent('fehlend');
+    expect(view.container.querySelectorAll('.check-overview__ratings')).toHaveLength(0);
+    expect(view.container).not.toHaveTextContent('fehlend');
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '0');
-    expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual(['WC 2', 'Flur EG']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual(['WC 2 (Sanitär)', 'Flur EG (Flur)']);
     expect(view.container.textContent).not.toContain('private-id');
     expect(screen.getByRole('link', { name: 'Zur Mandantenübersicht' })).toHaveAttribute('href', '/my-clients/Acme/checks');
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('zeigt je Prüfmerkmal Name, Menge ohne Text und ein Zustandssymbol in einer kompakten Tabelle', async () => {
+    const data: CheckStructure = { ...structure, units: [{ name: 'WC 2', category: 'Sanitär', items: [
+      { checkElementType: 'Sauberkeit', unit: 'Stück', defaultQuantity: 2, quantity: 3, reason: null, ratings: [{ qualityElementType: 'sichtbar', value: 3, state: 'RATED' }] },
+      { checkElementType: 'Tür', unit: '', defaultQuantity: null, quantity: null, reason: null, ratings: [{ qualityElementType: 'Geruch', value: null, state: 'MISSING' }] },
+      { checkElementType: 'Boden', unit: 'm²', defaultQuantity: null, quantity: 12.5, reason: null, ratings: [{ qualityElementType: 'sichtbar', value: 12.5, state: 'RATED' }] },
+    ] }] };
+    const view = renderOverview(async () => data);
+    const table = await screen.findByRole('table', { name: 'Prüfmerkmale von WC 2' });
+    expect(within(table).getAllByRole('row').map((row) => row.textContent)).toEqual(['Sauberkeit, 3 StückBewertet', 'TürOffen', 'Boden, 12,5 m²Bewertet']);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('WC 2 (Sanitär)');
+    expect(view.container.querySelector('.check-overview__ratings')).toBeNull();
     expect(await runAxe(view.container)).toEqual([]);
   });
 
@@ -65,13 +79,11 @@ describe('CheckOverview', () => {
     expect(await screen.findByText('anna')).toBeInTheDocument();
     const search = screen.getByRole('searchbox', { name: 'Prüfobjekt suchen' });
     await userEvent.type(search, 'wc sani');
-    expect(screen.getByText(/2 von 3 Prüfobjekten/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'WC 2' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2, name: 'Flur EG' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'WC 2 (Sanitär)' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Flur EG (Flur)' })).not.toBeInTheDocument();
     await userEvent.clear(search);
     await userEvent.type(search, 'nicht da');
     expect(screen.getByText('Kein Prüfobjekt entspricht der Suche.')).toBeInTheDocument();
-    expect(screen.getByText(/0 von 3 Prüfobjekten/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Suche zurücksetzen' }));
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3);
     expect(await runAxe(manager.container)).toEqual([]);
@@ -88,7 +100,7 @@ describe('CheckOverview', () => {
     const loading = renderOverview(() => new Promise((done) => { resolve = done; }));
     expect(await screen.findByText('Prüfung wird geladen…')).toBeInTheDocument();
     await resolve(structure);
-    expect(await screen.findByText('0 von 3 bewertet')).toBeInTheDocument();
+    expect(await screen.findByText('0 von 3 Bewertungen')).toBeInTheDocument();
     loading.unmount();
 
     const missing = renderOverview(async () => { throw new ApiError(404, 'CHECK_NOT_FOUND'); });
@@ -101,7 +113,7 @@ describe('CheckOverview', () => {
     const failed = renderOverview(async () => { attempt += 1; if (attempt === 1) throw new ApiError(503, 'SERVICE_UNAVAILABLE'); return structure; });
     expect(await screen.findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen.');
     await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
-    expect(await screen.findByText('0 von 3 bewertet')).toBeInTheDocument();
+    expect(await screen.findByText('0 von 3 Bewertungen')).toBeInTheDocument();
     expect(attempt).toBe(2);
     expect(await runAxe(failed.container)).toEqual([]);
   });
@@ -123,17 +135,17 @@ describe('CheckOverview', () => {
     await userEvent.click(action);
     expect(setUnitReason).toHaveBeenCalledOnce();
     expect(setUnitReason).toHaveBeenCalledWith('Acme', 'private-id', 'WC 2', null);
-    const heading = screen.getByRole('heading', { level: 2, name: 'WC 2' });
+    const heading = screen.getByRole('heading', { level: 2, name: 'WC 2 (Sanitär)' });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Wieder in die Wertung nehmen' })).not.toBeInTheDocument();
-    expect(screen.getByText('0 von 3 bewertet')).toBeInTheDocument();
+    expect(screen.getByText('0 von 3 Bewertungen')).toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
   });
 
   it('behält lange Namen vollständig und zeigt den strukturellen Leerzustand', async () => {
     const longName = 'Prüfobjekt '.repeat(10);
     const long = renderOverview(async () => ({ ...structure, units: [{ name: longName, category: 'Sanitär', items: [] }] }));
-    expect(await screen.findByRole('heading', { level: 2, name: longName.trim() })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: `${longName.trim()} (Sanitär)` })).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Prüfobjekte' })).getAllByRole('listitem')).toHaveLength(1);
     long.unmount();
     const empty = renderOverview(async () => ({ ...structure, units: [], counts: { units: 0, items: 0, ratings: 0 }, summary: { ...structure.summary, total: 0 } }));
@@ -150,18 +162,18 @@ describe('CheckOverview', () => {
     }));
     const view = renderOverview(async () => ({ ...structure, units, counts: { units: 200, items: 200, ratings: 200 },
       summary: { total: 200, rated: 0, recorded: 0, missing: 200, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
-    expect(await screen.findByText(/200 Prüfobjekte/)).toBeInTheDocument();
+    expect(await screen.findByText('0 von 200 Bewertungen')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(200);
-    expect(screen.getAllByText(/sichtbar sauber: fehlend/u)).toHaveLength(200);
-    expect(screen.getByRole('heading', { level: 2, name: 'Prüfobjekt 001' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Prüfobjekt 200' })).toBeInTheDocument();
+    expect(screen.getAllByRole('rowheader')).toHaveLength(200);
+    expect(screen.getByRole('heading', { level: 2, name: 'Prüfobjekt 001 (Bereich)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Prüfobjekt 200 (Bereich)' })).toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
     view.unmount();
   });
 
   it('zeigt 0 von 0, beendet Fortsetzen bei vollständig erledigten Daten und zählt begründete/Menge-0 Zustände', async () => {
     const empty = renderOverview(async () => ({ ...structure, units: [], counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, recorded: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
-    expect(await screen.findByText('0 von 0 bewertet')).toBeInTheDocument();
+    expect(await screen.findByText('0 von 0 Bewertungen')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
     expect(screen.getByText('Alles bewertet')).toBeInTheDocument();
     empty.unmount();

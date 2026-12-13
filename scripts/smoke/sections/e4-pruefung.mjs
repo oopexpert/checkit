@@ -37,10 +37,10 @@ export async function run(ctx) {
   await step('US-4.11 Prüfungsübersicht zeigt natürliche Reihenfolge und Zählwerte', async () => {
     await navigateDirect(`${baseUrl}${K.structureCheckPath }`)
     await waitExpression(`location.pathname===${JSON.stringify(K.structureCheckPath )}&&document.querySelectorAll('.check-overview__unit').length===2`, 'US-4.11 konkrete Prüfungsübersicht mit Prüfobjekten')
-    const names = await evaluate(`[...document.querySelectorAll('.check-overview__unit h2')].map(element=>element.textContent.trim())`)
+    const names = await evaluate(`[...document.querySelectorAll('.check-overview__unit h2')].map(element=>element.textContent.trim().split(' (')[0])`)
     await require(JSON.stringify(names) === JSON.stringify(['WC 2', 'WC 10']), `Prüfobjekte nicht natürlich sortiert: ${JSON.stringify(names)}`)
-    await require(await evaluate(`document.querySelector('.check-overview__counts')?.textContent.includes('2 Prüfobjekte')&&document.querySelector('.check-overview__counts')?.textContent.includes('4 Prüfmerkmale')&&document.querySelector('.check-overview__counts')?.textContent.includes('12 Bewertungen')&&document.querySelector('.check-overview__progress')?.textContent.includes('0 von 12 bewertet')`), 'Zählzeile/Fortschritt nennt nicht 2 Prüfobjekte, 4 Prüfmerkmale, 12 Bewertungen und 0 von 12 bewertet')
-    return 'WC 2 vor WC 10; 2 Prüfobjekte, 4 Prüfmerkmale, 12 Bewertungen; 0 von 12 bewertet'
+    await require(await evaluate(`!document.querySelector('.check-overview__counts')&&!document.querySelector('.check-overview__summary')&&document.querySelector('.check-overview__progress')?.textContent.includes('0 von 12 Bewertungen')`), 'Offene Prüfung zeigt keine Zählzeile/Zusammenfassung oder nicht "0 von 12 Bewertungen"')
+    return 'WC 2 vor WC 10; ohne Zählzeile und Zusammenfassung; 0 von 12 Bewertungen'
   })
 
   await step('US-4.11 Prüfungsübersicht bei 320 px', async () => {
@@ -331,7 +331,7 @@ export async function run(ctx) {
     await click(` [...document.querySelectorAll('.check-capture__actions a')].find(a=>a.textContent.trim()==='Weiter zur Zusammenfassung')`, 'US-4.16 WC 10 voll bewerten')
     await waitExpression(`location.pathname.endsWith(${JSON.stringify(`${CAPTURE_IDS.fortschritt}/summary`)})`, 'US-4.16 letztes Prüfmerkmal führt zur Zusammenfassung')
     await navigateDirect(`${baseUrl}${overviewPath}`)
-    await waitExpression(`location.pathname===${JSON.stringify(overviewPath)}&&document.querySelector('.check-overview__progress')?.textContent.includes('6 von 6 bewertet')`, 'US-4.16 Fortschritt 6 von 6 in Übersicht')
+    await waitExpression(`location.pathname===${JSON.stringify(overviewPath)}&&document.querySelector('.check-overview__progress')?.textContent.includes('6 von 6 Bewertungen')`, 'US-4.16 Fortschritt 6 von 6 in Übersicht')
     await waitExpression(`document.querySelector('.check-overview__all-done')?.textContent.includes('Alles bewertet')`, 'US-4.16 Alles bewertet')
     return 'Fortschritt ohne Neuladen aktualisiert; Sprung zur offenen Bewertung mit h1-Fokus; 6/6 und Alles bewertet in Übersicht'
   })
