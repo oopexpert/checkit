@@ -62,7 +62,6 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
           aria-label={text('checks.capture.ratingLabel', { quality, quantity: quantityText || '0' })}
           aria-invalid={Boolean(reasoned ? reasonError : valueError)} aria-describedby={`${hintId}${!reasoned && valueError ? ` ${errorId}` : ''}`}
           onChange={(event) => onValueChange(event.target.value)} onBlur={onValueBlur}
-          onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: 'center' })}
           onKeyDown={(event) => {
             if (event.key === 'Enter') { event.preventDefault(); onValueEnter(); }
             if (event.key === 'Escape') onValueEscape();

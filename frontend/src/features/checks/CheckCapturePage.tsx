@@ -630,9 +630,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     event.preventDefault();
     const ok = quality ? await commitRating(quality) : await commitQuantity();
     if (!ok) return;
-    if (nextField) { nextField.focus(); nextField.scrollIntoView?.({ block: 'center' }); }
+    if (nextField) nextField.focus();
     else if (quality) navigateTo(next);
-    else { const first = current?.item.ratings[0]?.qualityElementType; if (first) { ratingRefs.current[first]?.focus(); ratingRefs.current[first]?.scrollIntoView?.({ block: 'center' }); } }
+    else { const first = current?.item.ratings[0]?.qualityElementType; if (first) ratingRefs.current[first]?.focus(); }
   };
 
   if (membership === 'forbidden') return <ForbiddenPage />;
