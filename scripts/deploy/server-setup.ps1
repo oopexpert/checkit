@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
-  Richtet den Strato-Server fuer CheckIt ein (Windows PowerShell 5.1, Posh-SSH): laedt deployment/server/server-setup.sh
-  und deployment/server/checkit.service per SFTP nach /tmp und fuehrt das Skript per "sudo bash" aus.
+  Richtet den Strato-Server fuer CheckIt ein (Windows PowerShell 5.1, Posh-SSH): laedt deployment/server/server-setup.sh,
+  deployment/server/checkit.service und deployment/server/checkit-deploy-gate.sh per SFTP nach /tmp und fuehrt das
+  Skript per "sudo bash" aus (es installiert das Gate nach /usr/local/sbin und beschraenkt den Deploy-Schluessel darauf).
 
 .DESCRIPTION
   Das Skript ist idempotent (mehrfaches Ausfuehren schadet nicht, bestehende Konfiguration und Passwoerter bleiben).
@@ -52,7 +53,8 @@ try {
     $setupDir = Join-Path $repoRoot 'deployment\server'
     $files = @(
         (Join-Path $setupDir 'server-setup.sh'),
-        (Join-Path $setupDir 'checkit.service')
+        (Join-Path $setupDir 'checkit.service'),
+        (Join-Path $setupDir 'checkit-deploy-gate.sh')
     )
     $keyPath = Join-Path (Join-Path $ServerDir 'keys') $KeyFile
 
@@ -73,9 +75,11 @@ try {
         Write-Host 'DRYRUN: Es wird keine Verbindung aufgebaut und nichts veraendert. Geplante Schritte:'
         Write-Host "  1. Verbindung: ${User}@${HostName} (Key-Auth, Schluesseldatei ${keyPath}: ${keyState})"
         Write-Host '  2. Temporaeres Verzeichnis auf dem Server: mktemp -d /tmp/checkit-setup.XXXXXX (Modus 0700)'
-        Write-Host '  3. Upload per SFTP: server-setup.sh und checkit.service in dieses Verzeichnis'
+        Write-Host '  3. Upload per SFTP: server-setup.sh, checkit.service und checkit-deploy-gate.sh in dieses Verzeichnis'
         Write-Host '  4. Ausfuehren: sudo bash <Verzeichnis>/server-setup.sh (Pakete, PostgreSQL, Rolle/Datenbank,'
-        Write-Host '     /opt/checkit/releases, /etc/checkit/checkit.env, /etc/checkit/initial-admin-password, systemd-Unit)'
+        Write-Host '     /opt/checkit/releases, /etc/checkit/checkit.env, /etc/checkit/initial-admin-password, systemd-Unit,'
+        Write-Host '     sudo-Regeln, Gate /usr/local/sbin/checkit-deploy-gate (root:root 0755), Deploy-Schluessel mit'
+        Write-Host '     restrict,command="/usr/local/sbin/checkit-deploy-gate")'
         Write-Host '  5. Ausgabe des Skripts anzeigen (ohne Geheimnisse), temporaeres Verzeichnis loeschen'
         Write-Host ''
         Write-Host 'DRYRUN beendet.'

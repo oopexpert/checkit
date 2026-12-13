@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Liefert eine CheckIt-Version vom Linux-Runner (GitHub Actions) auf den Strato-Server aus.
-# Gegenstueck zu scripts/deploy/deploy.ps1 (Handweg von Windows aus); gleicher Ablauf, aber ohne Posh-SSH: Der Benutzer
-# "checkit" (kein sudo, nur zwei sudo-Regeln, siehe deployment/server/server-setup.sh) verbindet sich per Schluessel.
+# Gegenstueck zu scripts/deploy/deploy.ps1 (Handweg von Windows aus, Benutzer oopexpert mit sudo). Dieses Skript meldet sich
+# als Benutzer "checkit" mit dem Deploy-Schluessel an. Der Schluessel darf auf dem Server KEINE Shell starten: in
+# authorized_keys steht restrict,command="/usr/local/sbin/checkit-deploy-gate" (deployment/server/server-setup.sh,
+# Programm deployment/server/checkit-deploy-gate.sh). Das Gate kennt nur drei Befehle, deshalb gibt es hier keine freien
+# Remote-Befehle und kein scp; der Jar-Upload laeuft als Datenstrom ueber stdin des Befehls "upload".
 #
 # Aufruf:  deploy-remote.sh [--dry-run] <version> <pfad/zu/checkit-<version>.jar>
 #   <version>   X.Y.Z (ohne fuehrendes v); muss zum Dateinamen des Jars passen
@@ -15,17 +18,20 @@
 #                                oder ausgegeben, nur ssh liest die Datei)
 #   DEPLOY_KNOWN_HOSTS_FILE      known_hosts-Datei mit dem geprueften Host-Schluessel (Pflicht ausser bei --dry-run);
 #                                StrictHostKeyChecking=yes: ein anderer Host-Schluessel bricht die Verbindung ab
-#   DEPLOY_HEALTH_PORT           Port der Anwendung auf dem Server (Standard 8080, hinter Caddy)
-#   DEPLOY_HEALTH_WAIT_SECONDS   Wartezeit auf /api/health nach dem Neustart (Standard 90)
+#   DEPLOY_HEALTH_PORT           nur noch zur Kompatibilitaet akzeptiert: das Gate prueft fest 127.0.0.1:8080 (hinter Caddy);
+#                                ein abweichender Wert wird gemeldet, aber nicht an den Server gegeben
+#   DEPLOY_HEALTH_WAIT_SECONDS   wie oben: das Gate wartet fest 90 s auf /api/health nach dem Neustart
 #
-# Ablauf: Artefakt pruefen (Name, Groesse > 10 MB, Main-Class, static/index.html) -> Vorabpruefung auf dem Server ->
-# Upload als .part-Datei und atomares mv nach /opt/checkit/releases -> Symlink /opt/checkit/current.jar atomar umschalten
-# (ln -sfn + mv -T) -> sudo systemctl restart checkit -> bis zu 90 s auf http://127.0.0.1:8080/api/health warten.
-# Misslingt das: Journal (30 Zeilen, Geheimnisse maskiert), Rollback auf das vorige Ziel, Exit-Code 1.
-# Erfolg: Releases ausser den letzten 3 sowie der aktuellen und vorigen Version loeschen.
+# Ablauf: Artefakt pruefen (Name, Groesse > 10 MB, Main-Class, static/index.html) ->
+#   1. ssh ... status                       Vorabpruefung (Einrichtung, sudo-Regeln, aktives Release)
+#   2. ssh ... upload <version> <bytes> < jar   Jar als Datenstrom; das Gate prueft und legt atomar ab
+#   3. ssh ... activate <version>           Symlink umschalten, Neustart, Gesundheit, bei Fehler Journal und Rollback,
+#                                           bei Erfolg Aufraeumen (letzte 3 Releases plus aktuelle und vorige Version)
+# Die Ausgabe des Gate wird durchgereicht, sein Exit-Code uebernommen. Ist die Version schon aktiv, entfaellt der Upload
+# (activate prueft dann nur die Gesundheit).
 #
 # Geheimnisse: kein "set -x"; es wird nichts aus dem Schluessel, der Umgebungsdatei der Anwendung oder dem Environment
-# ausgegeben. Werte, die in Remote-Befehle eingehen, werden vorher gegen ^[0-9A-Za-z.-]+$ geprueft.
+# ausgegeben. Werte, die in Remote-Befehle eingehen, werden vorher gegen ^[0-9]+\.[0-9]+\.[0-9]+$ bzw. ^[0-9]+$ geprueft.
 set -euo pipefail
 
 readonly DEPLOY_HOST="${DEPLOY_HOST:-h2738179.stratoserver.net}"
@@ -36,15 +42,17 @@ readonly DEPLOY_KNOWN_HOSTS_FILE="${DEPLOY_KNOWN_HOSTS_FILE:-}"
 readonly HEALTH_PORT="${DEPLOY_HEALTH_PORT:-8080}"
 readonly HEALTH_WAIT_SECONDS="${DEPLOY_HEALTH_WAIT_SECONDS:-90}"
 
-# Server-Layout (siehe deployment/server/README.md)
+# Server-Layout und feste Werte des Gate (siehe deployment/server/README.md)
 readonly RELEASES_DIR="/opt/checkit/releases"
 readonly CURRENT_LINK="/opt/checkit/current.jar"
+readonly GATE_PATH="/usr/local/sbin/checkit-deploy-gate"
+readonly GATE_HEALTH_PORT="8080"
+readonly GATE_HEALTH_WAIT_SECONDS="90"
 readonly KEEP_RELEASES=3
 readonly MIN_JAR_BYTES=$((10 * 1024 * 1024))
 readonly EXPECTED_MAIN_CLASS="de.oopexpert.checkit.bootstrap.Main"
 readonly SAFE_PATTERN='^[0-9A-Za-z.-]+$'
 readonly VERSION_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+$'
-readonly TARGET_PATTERN='^/opt/checkit/releases/checkit-[0-9A-Za-z.-]+\.jar$'
 
 log() { echo "[deploy-remote] $*"; }
 die() { echo "FEHLER: $*" >&2; exit 1; }
@@ -78,7 +86,6 @@ jar_path="${positional[1]}"
 
 jar_name="checkit-${version}.jar"
 target="${RELEASES_DIR}/${jar_name}"
-part_file="${RELEASES_DIR}/.${jar_name}.part"
 [[ "${jar_name}" =~ ${SAFE_PATTERN} ]] || die "Ungueltiger Jar-Name."
 
 # --- 1. Artefakt lokal pruefen ----------------------------------------------------------------------------------
@@ -86,6 +93,7 @@ part_file="${RELEASES_DIR}/.${jar_name}.part"
 [ "$(basename -- "${jar_path}")" = "${jar_name}" ] \
   || die "Dateiname '$(basename -- "${jar_path}")' passt nicht zur Version (erwartet ${jar_name})."
 jar_bytes="$(wc -c < "${jar_path}" | tr -d '[:space:]')"
+[[ "${jar_bytes}" =~ ^[0-9]{1,12}$ ]] || die "Ungueltige Dateigroesse '${jar_bytes}'."
 
 problems=()
 size_note=""
@@ -113,7 +121,7 @@ if command -v unzip >/dev/null 2>&1; then
     fi
   fi
   jar_listing="$(unzip -Z1 "${jar_path}" 2>/dev/null || true)"
-  if ! printf '%s\n' "${jar_listing}" | grep -qx 'static/index.html'; then
+  if ! grep -qx 'static/index.html' <<< "${jar_listing}"; then
     problems+=("static/index.html fehlt (Frontend nicht im Jar)")
   fi
 else
@@ -127,8 +135,14 @@ if [ "${#problems[@]}" -gt 0 ]; then
 fi
 log "Artefakt geprueft: ${jar_name}, ${jar_bytes} Bytes, Main-Class und static/index.html vorhanden${size_note}"
 
+if [ "${HEALTH_PORT}" != "${GATE_HEALTH_PORT}" ] || [ "${HEALTH_WAIT_SECONDS}" != "${GATE_HEALTH_WAIT_SECONDS}" ]; then
+  echo "WARNUNG: DEPLOY_HEALTH_PORT und DEPLOY_HEALTH_WAIT_SECONDS werden nicht an den Server gegeben (das Gate prueft fest" >&2
+  echo "         127.0.0.1:${GATE_HEALTH_PORT} und wartet ${GATE_HEALTH_WAIT_SECONDS} s); die abweichenden Werte haben keine Wirkung." >&2
+fi
+
 # --- SSH-Optionen -----------------------------------------------------------------------------------------------
 ssh_common=(
+  -T
   -o BatchMode=yes
   -o StrictHostKeyChecking=yes
   -o "UserKnownHostsFile=${DEPLOY_KNOWN_HOSTS_FILE:-<DEPLOY_KNOWN_HOSTS_FILE>}"
@@ -148,14 +162,20 @@ if [ "${dry_run}" -eq 1 ]; then
   echo
   echo "DRYRUN: Es wird keine Verbindung aufgebaut und nichts veraendert. Geplante Schritte:"
   echo "  1. Verbindung: ${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_SSH_PORT} (Schluesseldatei ${key_state}, known_hosts-Datei ${kh_state})"
-  echo "     ssh/scp: BatchMode=yes, StrictHostKeyChecking=yes, nur der Host-Schluessel aus der known_hosts-Datei (ed25519), IdentitiesOnly=yes"
-  echo "  2. Vorabpruefung auf dem Server: ${RELEASES_DIR} beschreibbar, Unit vorhanden, sudo-Regeln (systemctl restart, journalctl) erlaubt; bisheriges Ziel von ${CURRENT_LINK} merken (readlink)"
-  echo "  3. Upload per scp: ${jar_name} (${jar_bytes} Bytes) -> ${part_file}; Groesse pruefen; mv -f -> ${target}"
-  echo "  4. Symlink atomar umschalten: ln -sfn ${target} ${CURRENT_LINK}.new; mv -T ${CURRENT_LINK}.new ${CURRENT_LINK}"
-  echo "  5. sudo -n /usr/bin/systemctl restart checkit"
-  echo "  6. Bis zu ${HEALTH_WAIT_SECONDS} s warten auf http://127.0.0.1:${HEALTH_PORT}/api/health (curl auf dem Server, \"status\":\"ok\")"
-  echo "  7. Fehlschlag: sudo -n /usr/bin/journalctl -u checkit -n 30 --no-pager (Geheimnisse maskiert), Rollback auf das vorige Ziel mit Neustart und Gesundheitspruefung, Exit-Code 1"
-  echo "  8. Erfolg: Releases ausser den letzten ${KEEP_RELEASES} (und aktueller/voriger Version) loeschen"
+  echo "     ssh -T: BatchMode=yes, StrictHostKeyChecking=yes, nur der Host-Schluessel aus der known_hosts-Datei (ed25519), IdentitiesOnly=yes"
+  echo "     Der Schluessel fuehrt auf dem Server nur ${GATE_PATH} aus (erzwungener Befehl); kein scp, keine freien Befehle."
+  echo "  2. ssh ... status"
+  echo "     Vorabpruefung: ${RELEASES_DIR} beschreibbar, Unit vorhanden, beide sudo-Regeln erlaubt; bisheriges Ziel von ${CURRENT_LINK}"
+  echo "     (Dienst oder Gesundheit vor der Auslieferung nicht in Ordnung ist nur ein Hinweis, die Einrichtung muss stimmen)"
+  echo "  3. ssh ... upload ${version} ${jar_bytes} < ${jar_name}   (entfaellt, wenn ${version} schon aktiv ist)"
+  echo "     Datenstrom ueber stdin: genau ${jar_bytes} Bytes nach ${RELEASES_DIR}/.${jar_name}.part; Groesse, Zip-Kennung, Main-Class und"
+  echo "     static/index.html pruefen; atomar nach ${target} umbenennen (bei Fehler wird die .part-Datei geloescht)"
+  echo "  4. ssh ... activate ${version}"
+  echo "     Symlink atomar umschalten: ln -sfn ${target} ${CURRENT_LINK}.new; mv -T ${CURRENT_LINK}.new ${CURRENT_LINK};"
+  echo "     sudo -n /usr/bin/systemctl restart checkit; bis zu ${GATE_HEALTH_WAIT_SECONDS} s auf http://127.0.0.1:${GATE_HEALTH_PORT}/api/health warten (\"status\":\"ok\")"
+  echo "  5. Fehlschlag: sudo -n /usr/bin/journalctl -u checkit -n 30 --no-pager (Geheimnisse maskiert) auf stdout, Rollback auf das vorige"
+  echo "     Ziel mit Neustart und Gesundheitspruefung, Exit-Code 1"
+  echo "  6. Erfolg: Releases ausser den letzten ${KEEP_RELEASES} (und aktueller/voriger Version) loeschen (nur checkit-X.Y.Z.jar in releases/)"
   echo
   echo "DRYRUN beendet."
   exit 0
@@ -167,176 +187,58 @@ fi
 [ -r "${DEPLOY_SSH_KEY_FILE}" ] || die "Schluesseldatei nicht lesbar: ${DEPLOY_SSH_KEY_FILE}"
 [ -r "${DEPLOY_KNOWN_HOSTS_FILE}" ] || die "known_hosts-Datei nicht lesbar: ${DEPLOY_KNOWN_HOSTS_FILE}"
 command -v ssh >/dev/null 2>&1 || die "ssh nicht gefunden."
-command -v scp >/dev/null 2>&1 || die "scp nicht gefunden."
 
-# ssh ruft den Remote-Befehl ueber die Login-Shell auf; das Skript kommt ueber stdin, die (geprueften) Werte als Argumente.
-remote() {
-  ssh "${ssh_common[@]}" -p "${DEPLOY_SSH_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" "$@"
+# Ruft das Gate auf dem Server auf. $1 ist der gesamte Gate-Befehl (nur aus den oben geprueften Werten gebaut); stdin
+# gehoert dem Aufrufer (Jar-Datenstrom bei "upload", sonst /dev/null).
+gate() {
+  ssh "${ssh_common[@]}" -p "${DEPLOY_SSH_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" "$1"
 }
-
-# Maskiert Zeilen, die ein Geheimnis enthalten koennten (Journal-Ausschnitt)
-mask() {
-  sed -E 's/(password|passwort|secret|token)([=: ]+)[^ ,;]+/\1\2***/Ig'
-}
-
-part_uploaded=0
-cleanup() {
-  if [ "${part_uploaded}" -eq 1 ]; then
-    remote "rm -f -- '${part_file}'" </dev/null >/dev/null 2>&1 || true
-  fi
-}
-trap cleanup EXIT
 
 # --- 2. Vorabpruefung -------------------------------------------------------------------------------------------
-log "Verbinde mit ${DEPLOY_USER}@${DEPLOY_HOST} und pruefe die Server-Einrichtung ..."
-pre_output="$(remote 'bash -s' <<'REMOTE'
-set -eu
-fail() { echo "FEHLT: $1" >&2; exit 10; }
-[ -d /opt/checkit/releases ] || fail "/opt/checkit/releases"
-[ -w /opt/checkit/releases ] || fail "Schreibrecht auf /opt/checkit/releases"
-[ -w /opt/checkit ] || fail "Schreibrecht auf /opt/checkit (Symlink-Tausch)"
-[ -f /etc/systemd/system/checkit.service ] || fail "/etc/systemd/system/checkit.service"
-sudo -n -l /usr/bin/systemctl restart checkit >/dev/null 2>&1 || fail "sudo-Regel fuer 'systemctl restart checkit' (server-setup.sh erneut ausfuehren)"
-sudo -n -l /usr/bin/journalctl -u checkit -n 30 --no-pager >/dev/null 2>&1 || fail "sudo-Regel fuer 'journalctl -u checkit -n 30 --no-pager' (server-setup.sh erneut ausfuehren)"
-echo "CURRENT=$(readlink /opt/checkit/current.jar 2>/dev/null || true)"
-REMOTE
-)" || die "Vorabpruefung auf dem Server fehlgeschlagen (Verbindung, Host-Schluessel oder Einrichtung; siehe Meldung oben)."
+log "Verbinde mit ${DEPLOY_USER}@${DEPLOY_HOST} und pruefe die Server-Einrichtung (status) ..."
+status_rc=0
+status_output="$(gate "status" </dev/null)" || status_rc=$?
+if ! grep -qx 'setup=ok' <<< "${status_output}"; then
+  echo "${status_output}"
+  die "Vorabpruefung auf dem Server fehlgeschlagen (Exit-Code ${status_rc}: Verbindung, Host-Schluessel, Gate nicht installiert oder Einrichtung unvollstaendig; siehe Meldung oben). Gegebenenfalls scripts\\deploy\\server-setup.ps1 ausfuehren."
+fi
+if [ "${status_rc}" -ne 0 ]; then
+  log "HINWEIS: Der Dienst ist vor dieser Auslieferung nicht vollstaendig in Ordnung (siehe Meldungen oben); die Einrichtung stimmt, die Auslieferung geht weiter."
+fi
 
-current="$(printf '%s\n' "${pre_output}" | sed -n 's/^CURRENT=//p' | head -n 1)"
-previous=""
+current="$(printf '%s\n' "${status_output}" | sed -n 's/^current=//p' | head -n 1)"
 if [ -n "${current}" ]; then
-  if [[ "${current}" =~ ${TARGET_PATTERN} ]]; then
-    previous="${current}"
-    log "Bisherige Version: $(basename -- "${previous}")"
-  else
-    echo "WARNUNG: Unerwartetes Ziel von ${CURRENT_LINK}: Rollback nicht moeglich." >&2
-  fi
+  log "Bisheriges Ziel: $(basename -- "${current}")"
 else
   log "Erste Auslieferung: kein Rollback-Ziel vorhanden."
 fi
 
-# Fuehrt auf dem Server Wartung des Symlinks und Neustart aus (Argument: Ziel-Pfad, vorher geprueft)
-set_current() {
-  local link_target="$1"
-  [[ "${link_target}" =~ ${TARGET_PATTERN} ]] || die "Unzulaessiges Symlink-Ziel: ${link_target}"
-  remote "bash -s -- '${link_target}'" <<'REMOTE'
-set -eu
-ln -sfn "$1" /opt/checkit/current.jar.new
-mv -T /opt/checkit/current.jar.new /opt/checkit/current.jar
-sudo -n /usr/bin/systemctl restart checkit
-REMOTE
-}
-
-# Wartet auf dem Server (curl gegen 127.0.0.1) bis zu $1 Sekunden auf {"status":"ok",...}. Der Endpunkt antwortet mit
-# JSON (HTTP 200 nur bei Gesamtstatus ok, sonst 503, was curl -f als Fehler wertet).
-wait_healthy() {
-  local seconds="$1" attempts
-  attempts=$(( seconds / 2 ))
-  [ "${attempts}" -ge 1 ] || attempts=1
-  remote "bash -s -- '${attempts}' '${HEALTH_PORT}'" <<'REMOTE'
-for _ in $(seq 1 "$1"); do
-  body=$(curl -fsS --max-time 3 "http://127.0.0.1:$2/api/health" 2>/dev/null) && printf '%s' "$body" | grep -Eq '"status" *: *"ok"' && { echo ok; exit 0; }
-  sleep 2
-done
-echo timeout
-exit 1
-REMOTE
-}
-
-healthy=0
-if [ "${previous}" = "${target}" ]; then
-  log "Version ${version} ist bereits aktiv (${target}): kein Upload, kein Neustart; pruefe nur die Gesundheit."
-  if wait_healthy "${HEALTH_WAIT_SECONDS}" >/dev/null; then
-    healthy=1
-  else
-    echo "FEHLER: Version ${version} ist aktiv, aber nicht gesund." >&2
-    remote 'bash -s' <<'REMOTE' 2>&1 | mask || true
-systemctl is-active checkit 2>&1 || true
-sudo -n /usr/bin/journalctl -u checkit -n 30 --no-pager 2>&1
-REMOTE
-    exit 1
-  fi
+# --- 3. Upload --------------------------------------------------------------------------------------------------
+if [ -n "${current}" ] && [ "$(basename -- "${current}")" = "${jar_name}" ]; then
+  log "Version ${version} ist bereits aktiv (${target}): kein Upload, kein Neustart; das Gate prueft nur die Gesundheit."
 else
-  # --- 3. Upload und Ablage -------------------------------------------------------------------------------------
-  log "Lade ${jar_name} (${jar_bytes} Bytes) nach ${part_file} hoch ..."
-  part_uploaded=1
-  scp -q "${ssh_common[@]}" -P "${DEPLOY_SSH_PORT}" -- "${jar_path}" "${DEPLOY_USER}@${DEPLOY_HOST}:${part_file}"
-  remote_size="$(remote "bash -s -- '${part_file}'" <<'REMOTE'
-set -eu
-stat -c %s -- "$1"
-REMOTE
-)" || die "Upload konnte nicht geprueft werden."
-  remote_size="$(printf '%s' "${remote_size}" | tr -d '[:space:]')"
-  [ "${remote_size}" = "${jar_bytes}" ] || die "Upload unvollstaendig (Server: ${remote_size} Bytes, lokal: ${jar_bytes} Bytes)."
-
-  log "Lege ${target} ab ..."
-  remote "bash -s -- '${part_file}' '${target}'" <<'REMOTE'
-set -eu
-chmod 0644 -- "$1"
-mv -f -- "$1" "$2"
-REMOTE
-  part_uploaded=0
-
-  # --- 4. Umschalten, Neustart, Gesundheitspruefung -------------------------------------------------------------
-  log "Schalte ${CURRENT_LINK} auf ${jar_name} um und starte checkit neu ..."
-  switch_ok=0
-  if set_current "${target}"; then
-    switch_ok=1
-    log "Warte bis zu ${HEALTH_WAIT_SECONDS} s auf /api/health ..."
-    if wait_healthy "${HEALTH_WAIT_SECONDS}" >/dev/null; then
-      healthy=1
-    fi
-  fi
-
-  if [ "${healthy}" -ne 1 ]; then
-    echo
-    if [ "${switch_ok}" -eq 1 ]; then
-      echo "FEHLER: Die neue Version wurde nicht gesund."
-    else
-      echo "FEHLER: Umschalten oder Neustart sind fehlgeschlagen."
-    fi
-    echo "--- Journal (letzte 30 Zeilen, Geheimnisse maskiert) ---"
-    remote 'bash -s' <<'REMOTE' 2>&1 | mask || true
-systemctl is-active checkit 2>&1 || true
-sudo -n /usr/bin/journalctl -u checkit -n 30 --no-pager 2>&1
-REMOTE
-    echo "--- Ende Journal ---"
-    if [ -n "${previous}" ]; then
-      log "Rollback auf $(basename -- "${previous}") ..."
-      rolled_back=0
-      if set_current "${previous}" && wait_healthy 60 >/dev/null; then
-        rolled_back=1
-      fi
-      if [ "${rolled_back}" -eq 1 ]; then
-        echo "Rollback erfolgreich: $(basename -- "${previous}") laeuft wieder."
-      else
-        echo "WARNUNG: Auch die vorige Version ist nicht gesund. Pruefen: sudo systemctl status checkit; sudo journalctl -u checkit -n 100"
-      fi
-    else
-      echo "Erste Auslieferung: kein Rollback-Ziel. Pruefen auf dem Server: sudo systemctl status checkit"
-    fi
-    exit 1
+  log "Lade ${jar_name} (${jar_bytes} Bytes) als Datenstrom hoch (upload) ..."
+  upload_rc=0
+  gate "upload ${version} ${jar_bytes}" < "${jar_path}" || upload_rc=$?
+  if [ "${upload_rc}" -ne 0 ]; then
+    echo "FEHLER: Upload fehlgeschlagen (Exit-Code ${upload_rc}); siehe Meldung des Gate oben." >&2
+    exit "${upload_rc}"
   fi
 fi
 
-# --- 5. Aufraeumen (nur nach Erfolg; Fehler hier sind nicht kritisch) -------------------------------------------
-keep_previous="${previous:--}"
-removed="$(remote "bash -s -- '${KEEP_RELEASES}' '${keep_previous}'" <<'REMOTE' || true
-cur=$(readlink /opt/checkit/current.jar || true)
-prev="$2"
-ls -1t /opt/checkit/releases | grep -E '^checkit-[0-9A-Za-z.-]+\.jar$' | tail -n +"$(( $1 + 1 ))" | while read -r f; do
-  p="/opt/checkit/releases/$f"
-  if [ "$p" != "$cur" ] && [ "$p" != "$prev" ]; then rm -f -- "$p"; echo "geloescht: $f"; fi
-done
-exit 0
-REMOTE
-)"
-[ -z "${removed}" ] || echo "${removed}"
+# --- 4. Aktivieren (Umschalten, Neustart, Gesundheit, Rollback, Aufraeumen: alles im Gate) -----------------------
+log "Aktiviere ${version} (activate) ..."
+activate_rc=0
+gate "activate ${version}" </dev/null || activate_rc=$?
+if [ "${activate_rc}" -ne 0 ]; then
+  echo "FEHLER: Aktivierung fehlgeschlagen (Exit-Code ${activate_rc}); siehe Ausgabe des Gate oben (Journal, Rollback)." >&2
+  exit "${activate_rc}"
+fi
 
 echo
 echo "Auslieferung erfolgreich."
 echo "  Version:  ${version}"
 echo "  Server:   ${DEPLOY_HOST}"
-if [ -n "${previous}" ] && [ "${previous}" != "${target}" ]; then
-  echo "  Rollback: Symlink ${CURRENT_LINK} zurueck auf ${previous} (oder Workflow Deploy mit der alten Version)"
+if [ -n "${current}" ] && [ "$(basename -- "${current}")" != "${jar_name}" ]; then
+  echo "  Rollback: Symlink ${CURRENT_LINK} zurueck auf ${current} (oder Workflow Deploy mit der alten Version)"
 fi

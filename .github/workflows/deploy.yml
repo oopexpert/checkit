@@ -7,8 +7,11 @@ name: Deploy
 # Der Job laeuft in der Umgebung "production" (Repository Settings > Environments; dort kann eine Freigabe verlangt und
 # die Branch-Regel auf main beschraenkt werden). Das Secret DEPLOY_SSH_KEY (privater Deploy-Schluessel) ist ein
 # Environment-Secret dieser Umgebung. Der Server ist ueber den festen ED25519-Fingerprint abgesichert (siehe unten);
-# ein anderer Host-Schluessel bricht den Lauf ab. Auf dem Server ist der oeffentliche Teil des Schluessels mit "restrict" und
-# nur mit zwei sudo-Regeln (Dienst neu starten, Journal lesen) eingerichtet (deployment/server/server-setup.sh).
+# ein anderer Host-Schluessel bricht den Lauf ab. Auf dem Server ist der oeffentliche Teil des Schluessels mit
+# restrict,command="/usr/local/sbin/checkit-deploy-gate" eingerichtet (deployment/server/server-setup.sh): der Schluessel
+# kann keine Shell und kein scp, nur die drei Befehle des Gate (status, upload <X.Y.Z> <bytes>, activate <X.Y.Z>; Programm
+# deployment/server/checkit-deploy-gate.sh, root-eigen). Das Gate nutzt zwei sudo-Regeln (Dienst neu starten, Journal lesen).
+# Aenderungen am Gate wirken erst, wenn server-setup.ps1 es neu installiert hat.
 # Handweg ohne GitHub: scripts/deploy/deploy.ps1 (Windows).
 
 on:

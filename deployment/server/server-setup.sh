@@ -5,7 +5,7 @@
 # scripts\deploy\server-setup.ps1, das dieses Skript und checkit.service nach /tmp hochlaedt und ausfuehrt.
 #
 # Was es tut (idempotent, bestehende Dinge bleiben unveraendert):
-#   - installiert openjdk-21-jre-headless und postgresql per apt
+#   - installiert openjdk-21-jre-headless, postgresql und unzip per apt
 #   - stellt sicher, dass PostgreSQL laeuft und beim Boot startet
 #   - legt Datenbankrolle und Datenbank "checkit" an, NUR wenn sie fehlen
 #   - legt /opt/checkit/releases an (Eigentuemer checkit)
@@ -19,9 +19,15 @@
 #       * /etc/sudoers.d/checkit-deploy (0440 root:root, vor dem Aktivieren mit visudo -cf geprueft): der Benutzer
 #         checkit darf OHNE Passwort genau "systemctl restart checkit" und "journalctl -u checkit -n 30 --no-pager"
 #         ausfuehren (keine Platzhalter, kein weiteres Recht)
-#       * traegt den OEFFENTLICHEN Deploy-Schluessel (checkit-github-deploy) mit der Option "restrict" (kein
-#         Terminal, keine Weiterleitungen) in ~checkit/.ssh/authorized_keys ein; vorhandene Schluessel bleiben
-#         (der private Teil liegt nur als GitHub-Secret DEPLOY_SSH_KEY in der Umgebung "production")
+#       * installiert das Gate checkit-deploy-gate.sh (liegt neben diesem Skript) atomar nach
+#         /usr/local/sbin/checkit-deploy-gate (root:root, 0755; checkit kann es nicht aendern): das einzige Programm,
+#         das der Deploy-Schluessel ausfuehren darf (nur status, upload <X.Y.Z> <bytes>, activate <X.Y.Z>)
+#       * traegt den OEFFENTLICHEN Deploy-Schluessel (checkit-github-deploy) mit den Optionen
+#         restrict,command="/usr/local/sbin/checkit-deploy-gate" (keine Shell, kein Terminal, keine Weiterleitungen,
+#         kein scp) in ~checkit/.ssh/authorized_keys ein; vorhandene Schluessel bleiben, eine Zeile mit demselben
+#         Schluessel und anderen Optionen wird ersetzt (der private Teil liegt nur als GitHub-Secret DEPLOY_SSH_KEY
+#         in der Umgebung "production")
+#   - installiert unzip (das Gate prueft damit das hochgeladene Jar; ohne unzip nutzt es python3)
 #
 # Geheimnisse: Dieses Skript gibt nie ein Geheimnis aus (kein "set -x", keine Passwoerter in Argumenten oder
 # Logzeilen). Datenbankpasswort nur ueber stdin (Heredoc) an psql, Verbindungstest nur ueber die Umgebung des
@@ -47,6 +53,9 @@ readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly UNIT_SOURCE="${SCRIPT_DIR}/checkit.service"
 readonly SUDOERS_DIR="/etc/sudoers.d"
 readonly SUDOERS_FILE="/etc/sudoers.d/checkit-deploy"
+readonly GATE_SOURCE="${SCRIPT_DIR}/checkit-deploy-gate.sh"
+readonly GATE_DIR="/usr/local/sbin"
+readonly GATE_TARGET="/usr/local/sbin/checkit-deploy-gate"
 
 # Oeffentlicher Teil des Deploy-Schluessels fuer GitHub Actions (nicht geheim; der private Teil ist das GitHub-Secret
 # DEPLOY_SSH_KEY). Eine Aenderung hier nimmt der naechste Lauf auf (die alte Zeile mit demselben Schluessel wird ersetzt).
@@ -58,7 +67,11 @@ readonly ALLOWED_ORIGINS_DEFAULT="http://h2738179.stratoserver.net,http://85.214
 tmp_env=""
 tmp_sudoers=""
 tmp_keys=""
+tmp_gate=""
 cleanup() {
+  if [ -n "${tmp_gate}" ]; then
+    rm -f -- "${tmp_gate}"
+  fi
   if [ -n "${tmp_env}" ]; then
     rm -f -- "${tmp_env}"
   fi
@@ -120,15 +133,16 @@ os_version="$( . /etc/os-release && echo "${VERSION_ID:-?}" )"
 
 id "${APP_USER}" >/dev/null 2>&1 || die "Der Benutzer '${APP_USER}' existiert nicht (er muss vorab angelegt sein)."
 [ -f "${UNIT_SOURCE}" ] || die "Datei fehlt: ${UNIT_SOURCE} (checkit.service muss neben dem Skript liegen)."
+[ -f "${GATE_SOURCE}" ] || die "Datei fehlt: ${GATE_SOURCE} (checkit-deploy-gate.sh muss neben dem Skript liegen)."
 log "Ubuntu ${os_version}, Benutzer ${APP_USER} vorhanden."
 
 # ---------------------------------------------------------------------------------------------------------------
 # 1. Pakete
 # ---------------------------------------------------------------------------------------------------------------
-log "Installiere openjdk-21-jre-headless und postgresql (apt) ..."
+log "Installiere openjdk-21-jre-headless, postgresql und unzip (apt) ..."
 APT_OPTS=(-o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confold -y -qq)
 apt-get "${APT_OPTS[@]}" update
-apt-get "${APT_OPTS[@]}" install --no-install-recommends openjdk-21-jre-headless postgresql
+apt-get "${APT_OPTS[@]}" install --no-install-recommends openjdk-21-jre-headless postgresql unzip
 
 # ---------------------------------------------------------------------------------------------------------------
 # 2. PostgreSQL laeuft und startet beim Boot
@@ -272,14 +286,14 @@ systemctl enable checkit.service
 # 7. Automatische Auslieferung aus GitHub Actions: sudo-Regeln und Deploy-Schluessel
 # ---------------------------------------------------------------------------------------------------------------
 # 7a. /etc/sudoers.d/checkit-deploy: genau zwei Befehle ohne Passwort, ohne Platzhalter. Die Programmpfade werden auf
-# dem Server ermittelt; sudoers vergleicht den vollen Pfad, und scripts/deploy/deploy-remote.sh ruft sie mit genau
+# dem Server ermittelt; sudoers vergleicht den vollen Pfad, und das Gate (checkit-deploy-gate.sh) ruft sie mit genau
 # diesen Pfaden auf (Ubuntu: /usr/bin). Jede Abweichung bricht ab, statt eine unpassende Regel zu schreiben.
 systemctl_bin="$(command -v systemctl || true)"
 journalctl_bin="$(command -v journalctl || true)"
 [ "${systemctl_bin}" = "/usr/bin/systemctl" ] \
-  || die "systemctl liegt unter '${systemctl_bin:-<nicht gefunden>}', erwartet /usr/bin/systemctl (sudoers-Regel und deploy-remote.sh anpassen)."
+  || die "systemctl liegt unter '${systemctl_bin:-<nicht gefunden>}', erwartet /usr/bin/systemctl (sudoers-Regel und checkit-deploy-gate.sh anpassen)."
 [ "${journalctl_bin}" = "/usr/bin/journalctl" ] \
-  || die "journalctl liegt unter '${journalctl_bin:-<nicht gefunden>}', erwartet /usr/bin/journalctl (sudoers-Regel und deploy-remote.sh anpassen)."
+  || die "journalctl liegt unter '${journalctl_bin:-<nicht gefunden>}', erwartet /usr/bin/journalctl (sudoers-Regel und checkit-deploy-gate.sh anpassen)."
 command -v visudo >/dev/null 2>&1 || die "visudo fehlt (Paket sudo installieren), die sudoers-Regel kann nicht geprueft werden."
 [ -d "${SUDOERS_DIR}" ] || die "${SUDOERS_DIR} fehlt (Paket sudo installieren)."
 
@@ -309,22 +323,45 @@ chmod 0440 "${SUDOERS_FILE}"
 # Gesamtkonfiguration nach dem Aktivieren erneut pruefen; ein Fehler hier waere schwerwiegend (sudo gesperrt)
 visudo -c >/dev/null 2>&1 || die "visudo -c meldet nach dem Aktivieren einen Fehler: ${SUDOERS_FILE} pruefen oder entfernen."
 
-# 7b. Oeffentlicher Deploy-Schluessel in ~checkit/.ssh/authorized_keys, mit "restrict" (kein pty, keine Weiterleitungen,
-# kein X11/Agent; Befehle ohne Terminal, scp und sftp bleiben moeglich). Vorhandene Schluessel bleiben unveraendert.
+# 7b. Gate: das einzige Programm, das der Deploy-Schluessel ausfuehren darf. Eigentuemer root, Modus 0755, Ablage in
+# /usr/local/sbin (root-eigenes Verzeichnis): der Benutzer checkit kann es weder aendern noch ersetzen. Zuerst Syntaxpruefung
+# der Quelle, dann atomar (Temp-Datei im selben Verzeichnis + mv); unveraendert, wenn der Inhalt schon stimmt.
+log "Pruefe und installiere ${GATE_TARGET} ..."
+bash -n "${GATE_SOURCE}" || die "${GATE_SOURCE} hat einen Syntaxfehler; ${GATE_TARGET} wurde nicht veraendert."
+install -d -o root -g root -m 0755 "${GATE_DIR}"
+tmp_gate="$(mktemp "${GATE_DIR}/.checkit-deploy-gate.XXXXXX")"
+install -m 0755 -o root -g root "${GATE_SOURCE}" "${tmp_gate}"
+if [ -f "${GATE_TARGET}" ] && [ ! -L "${GATE_TARGET}" ] && cmp -s "${tmp_gate}" "${GATE_TARGET}"; then
+  log "${GATE_TARGET} ist bereits aktuell."
+  rm -f -- "${tmp_gate}"
+else
+  mv -f -- "${tmp_gate}" "${GATE_TARGET}"
+  log "${GATE_TARGET} geschrieben (0755 root:root)."
+fi
+tmp_gate=""
+chown root:root "${GATE_TARGET}"
+chmod 0755 "${GATE_TARGET}"
+
+# 7c. Oeffentlicher Deploy-Schluessel in ~checkit/.ssh/authorized_keys, mit restrict (kein pty, keine Weiterleitungen,
+# kein X11/Agent) und erzwungenem Befehl command="<Gate>": sshd fuehrt bei jeder Verbindung dieses Schluessels nur das Gate
+# aus (keine Shell; auch scp und sftp gehen damit nicht). Vorhandene andere Schluessel bleiben unveraendert.
 app_home="$(getent passwd "${APP_USER}" | cut -d: -f6)"
 { [ -n "${app_home}" ] && [ -d "${app_home}" ]; } || die "Das Home-Verzeichnis von ${APP_USER} fehlt (getent passwd ${APP_USER})."
 ssh_dir="${app_home}/.ssh"
 keys_file="${ssh_dir}/authorized_keys"
 [[ "${DEPLOY_PUBLIC_KEY}" =~ ^ssh-ed25519\ [A-Za-z0-9+/]+=*\ [A-Za-z0-9._-]+$ ]] || die "DEPLOY_PUBLIC_KEY hat ein unerwartetes Format."
-deploy_key_line="restrict ${DEPLOY_PUBLIC_KEY}"
+deploy_key_line="restrict,command=\"${GATE_TARGET}\" ${DEPLOY_PUBLIC_KEY}"
 deploy_key_blob="$(printf '%s' "${DEPLOY_PUBLIC_KEY}" | cut -d' ' -f2)"
 
 install -d -o "${APP_USER}" -g "${APP_USER}" -m 0700 "${ssh_dir}"
 [ -f "${keys_file}" ] || install -m 0600 -o "${APP_USER}" -g "${APP_USER}" /dev/null "${keys_file}"
-if grep -qxF -- "${deploy_key_line}" "${keys_file}"; then
-  log "Deploy-Schluessel ist bereits in ${keys_file} eingetragen."
+# "Identisch" heisst: die Zeile mit allen Optionen steht exakt so in der Datei UND der Schluessel kommt in keiner
+# weiteren Zeile vor (eine zweite, unbeschraenkte Zeile mit demselben Schluessel wuerde das Gate umgehen).
+key_lines="$(grep -cF -- "${deploy_key_blob}" "${keys_file}" || true)"
+if grep -qxF -- "${deploy_key_line}" "${keys_file}" && [ "${key_lines}" = "1" ]; then
+  log "Deploy-Schluessel ist bereits mit Gate in ${keys_file} eingetragen."
 else
-  log "Trage den Deploy-Schluessel (restrict) in ${keys_file} ein ..."
+  log "Trage den Deploy-Schluessel (restrict, erzwungener Befehl ${GATE_TARGET}) in ${keys_file} ein ..."
   tmp_keys="$(mktemp "${ssh_dir}/.authorized_keys.XXXXXX")"
   # Eine fruehere Zeile mit demselben Schluessel (z. B. andere Optionen) wird ersetzt, alle anderen Zeilen bleiben.
   grep -vF -- "${deploy_key_blob}" "${keys_file}" > "${tmp_keys}" || true
@@ -353,7 +390,8 @@ if [ -f "${ADMIN_PW_FILE}" ]; then
   echo "  Startpasswort-Datei:  ${ADMIN_PW_FILE} (0600 root; Lesen: sudo cat ${ADMIN_PW_FILE})"
 fi
 echo "  systemd-Unit:         ${UNIT_TARGET} ($(systemctl is-enabled checkit.service))"
-echo "  Auto-Deployment:      ${SUDOERS_FILE} (0440 root:root), Deploy-Schluessel (restrict) in ${keys_file}"
+echo "  Auto-Deployment:      ${SUDOERS_FILE} (0440 root:root), Gate ${GATE_TARGET} (0755 root:root),"
+echo "                        Deploy-Schluessel (restrict, nur das Gate) in ${keys_file}"
 echo "  Naechste Schritte:    1. scripts\\deploy\\deploy.ps1 (liefert das Jar aus und startet den Dienst)"
 echo "                        2. scripts\\deploy\\server-https.ps1 -Mode staging   (Caddy, Test-Zertifikate)"
 echo "                        3. scripts\\deploy\\server-https.ps1 -Mode production (echte Zertifikate)"
