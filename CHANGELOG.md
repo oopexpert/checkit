@@ -1,0 +1,114 @@
+# Changelog
+
+## 0.1.0 (2026-12-13)
+
+- fix: Frontend-Tests laufen in fester Zeitzone Europe/Berlin (schlugen auf UTC-Runnern fehl)
+- feat: Javalin liefert das gebaute Frontend aus (Statik, SPA-Rueckfall, Sicherheitsheader)
+- US-4.30c: Pruefobjekt komplett nicht bewertet (V22, Route, Dialog, Uebersicht, Zusammenfassung, Rauchtest-Abschnitt)
+- US-4.30b: Pruefmerkmal-Ebene nicht bewertet (V21, ITEM_NOT_RATED, Schaltflaeche, Rauchtest-Abschnitt, Altabschnitte angepasst)
+- US-4.30a: Zeilenebene nicht bewertet (V20, Route, Zeile mit Umschaltern und Alles ok, Rauchtest-Abschnitt)
+- US-4.33: Rauchtest-Abschnitt (Regression), Story Done mit Einschraenkung; Design US-4.30
+- US-4.33 Teil 1: automatisches Senden nach Rueckkehr des Netzes (Hook, Komponententests); Browserbeleg offen
+- US-4.31, US-4.32: Zeilenlayout (Name oben), Toast beim Speichern, Fehlermeldung Menge zu klein
+- feat: start.ps1 spielt den Abzug basis automatisch ein (-Leer, -Snapshot)
+- US-4.29: Story abgeschlossen (smoke.mjs 5940 -> 81 Zeilen, Volllauf 255/255), Lehren Skript-Zerlegung
+- US-4.29 Stufe C: UI, Anmeldung, Schritte und Daten in lib/ui, auth, step, data; smoke.mjs auf 81 Zeilen (Volllauf 255/255)
+- US-4.29 Stufe B: Konfiguration und Browser-Funktionen in lib/config.mjs und lib/browser.mjs (Regression 69/69)
+- US-4.29 Stufe A: veraenderlicher Zustand als Objekt in lib/state.mjs (symbolgenau umgestellt, Regression 69/69)
+- US-4.29 Teil 1: smoke.mjs in 12 Abschnittsdateien geschnitten (sections/), Volllauf 255/255 mit identischer Schrittliste
+- US-4.28: Volllauf Welle 2 (255/255, 366 s statt 507 s), Plan/Protokoll, Lehren Altlauf-Umbau
+- US-4.28 Teil 3: US-4.4 datenbasiert (Freigabe Profile/Fremd), alter Altlauf-Block entfernt
+- US-4.28 Teil 2: US-4.2 datenbasiert (Freigabe Aendern, Kollegin cora), alter Altlauf-Block entfernt
+- US-4.28 Teil 1: US-4.3 datenbasiert (Freigabe Loeschen), alter Altlauf-Block entfernt
+- US-4.27: US-4.6, US-4.5, US-4.1 datenbasiert (Modul freigabe, sechs Mandanten), alte Altlauf-Bloecke entfernt
+- US-4.26: Volllauf Welle 1 des Altlauf-Umbaus (254/254, 390 s statt 507 s)
+- US-4.25: US-4.15 und US-4.16 datenbasiert, alte Einrichtungshilfen entfernt
+- US-4.24: US-4.12 bis US-4.14 datenbasiert (Mandant Erfassung)
+- US-4.23: US-4.9 und US-4.10 datenbasiert; Dev-Skripte starten ohne sichtbares Fenster (run-detached.ps1)
+- US-4.22: Datenbasis modular (dataset/), Konto cora, vier Pruefungsmandanten, group-Vorbereitung; US-4.8 und US-4.11 datenbasiert; Skriptfehler (Vorbereitung je Schritt, Endlosschleife, verify-Limit)
+- US-4.21: Gesamtlauf 262/262, Phasen-Klammer, Altlauf-Abschnitte 4.14-4.16 und 4.20 angepasst, Abnahme E4 Teil 2
+- fix: online-Wiederholung des lokalen Sendens wird nicht mehr verschluckt (Folgedurchlauf nach Netzfehler)
+- US-4.20: Lokaler Speicher, wiederholbares Senden, Sitzungsablauf ohne Datenverlust
+- US-4.19: Pruefung loeschen (Dialog mit Zahl, Kaskade in einer Transaktion, Rauchtest gegen Datenbasis)
+- US-4.18: Manager oeffnet abgeschlossene Pruefung wieder
+- US-4.17: Pruefung abschliessen (Zusammenfassung, Zeilensperre, Ansicht abgeschlossen, Rauchtest gegen Datenbasis)
+- E4 Teil 2 Welle 2: Rauchtest-Abschnitte US-4.12 bis US-4.16 (Gesamtlauf 232/232), Laufzeitanalyse
+- fix: natuerliche Reihenfolge in der Pruefungsantwort (Regression aus US-4.12), Struktur einmal laden, Smoke firstUnit
+- US-4.16: Fortschrittsbalken, Naechste offene Bewertung, Fortsetzen
+- US-4.14, US-4.15: Sammelklick, Nicht bewertet mit Begruendung, Menge 0
+- US-4.13: Erfassungsbildschirm je Pruefobjekt und Pruefmerkmal (Autospeichern, Zustandsanzeige)
+- US-4.12: Menge und Bewertung speichern (V19, Regeln, Sperre, idempotente PUTs)
+- E4 Teil 2 Welle 1: Rauchtest-Abschnitte US-4.8 bis US-4.11 (Gesamtlauf 216/216)
+- US-4.11: Uebersicht der Pruefung (Struktur aus der Version, natuerliche Reihenfolge)
+- US-4.10: Mandant loeschen entfernt auch die Pruefungen (Kaskade, Zaehler, Waechter-Test)
+- US-4.9: Pruefung anlegen und Pruefungsliste (V18, idempotentes PUT, Eigentumsregel)
+- US-4.8: Pruefer sieht die freigegebenen Pruefprofile (Bereich Pruefungen, Neue Pruefung)
+- US-4.7: Standardmenge statt Maximalwert (V17, Backend, Frontend, Rauchtest, Doku; Welle 205/205)
+- US-4.6: Mandant loeschen loescht alles (Administrator), Dialog mit Zahlen, Rauchtest
+- US-4.5: Pruefprofil nach der Freigabe nicht mehr loeschbar (Manager)
+- Revert "docs: Prozessregel Fragen einzeln stellen"
+- US-4.4: Rauchtest und Demo-Anleitung Versionierung (Welle E4 Teil 1, 195/195)
+- US-4.2: Aenderungen erkennen und erneut freigeben (changeToken, Version 2 ff., Rauchtest)
+- US-4.3: Mandant und Pruefprofil loeschen mit Versionen (Kaskade, Dialog, Rauchtest)
+- US-4.1: Pruefprofil erstmals freigeben (V15/V16, Version 1, Freigabe-Abschnitt, Rauchtest)
+- US-3.11: Maximalwert als Dezimalzahl (V14, Backend, Frontend, Rauchtest-Abschnitt), Vorarbeit vor E4
+- US-3.10: Rauchtest und Demo-Anleitung fuer E3 (Demo-Reise, README, Gegenproben), Retrospektive R4, AGENTS.md nach E3
+- US-3.9: Pruefprofil loeschen (Kaskade in einer Transaktion, Backend, Frontend, Rauchtest-Abschnitt), Transactions rollt bei Error zurueck
+- US-3.8: Qualitaetsmerkmaltyp loeschen (Backend, Frontend, Rauchtest-Abschnitt), Lehre Zeitstempel nach Gegenprobe
+- US-3.7: Vorschau der notwendigen Bewertungen (Backend, Frontend, Rauchtest-Abschnitt)
+- US-3.6: Loeschblockaden um Pruefprofile und Qualitaetsmerkmale ergaenzt (Backend, Frontend, Rauchtest-Abschnitt)
+- US-3.5: Qualitaetsmerkmale-Matrix (V13, Backend, Frontend, Rauchtest-Abschnitt), Rueckfalltext fuer leere Referenzlisten
+- US-3.4: Qualitaetsmerkmaltyp umbenennen (Backend, Frontend, Rauchtest-Abschnitt)
+- US-3.3: Qualitaetsmerkmaltypen je Pruefprofil (Detailseite, Frontend, Rauchtest-Abschnitt), ProfileRenamePage mit einer h1
+- US-3.3 (Backend): Qualitaetsmerkmaltypen je Pruefprofil (V12, HTTP), gemeinsamer Slice-Container, Health-Test umgestellt
+- US-3.2: Pruefprofil umbenennen (Backend, Frontend, Rauchtest-Abschnitt)
+- US-3.1: Pruefprofil anlegen und auflisten (V11, Backend, Frontend, Rauchtest, Arbeitsweise Abzug)
+- feat: Rauchtest-Abzug (Datenbank-Dump), Wiederherstellung und Teilausfuehrung (--only)
+- US-2.32: Zuletzt bearbeitet auf der Startseite (Frontend), Hilfsskript run-isolated.ps1, Lehren Welle 23
+- US-2.34: Kopfzeile mit Navigationssymbolen und Kontomenue, Rauchtest-Haertung (Schnellabbruch, Trefferpruefung, Netzwerkruhe)
+- US-2.31: Willkommensseite mit Erklaerung und Grafik statt leerer Startseite
+- US-2.33, US-2.35: Knoepfe und Links (Hover, Unterstreichung), Layout-Feinschliff
+- US-2.32 (Backend): Abruf zuletzt bearbeiteter Objekte mit Mandantengrenze
+- feat: Startskript start.cmd (saubere Umgebung, zufaelliges Initialpasswort in der Ausgabe)
+- US-2.30: Demo-Reise E2 im Rauchtest, README-Demo, Gegenproben
+- US-2.29: Mandant loeschen (nur wenn leer, Zuordnungen und Leserolle aufgeraeumt)
+- US-2.28: Pruefmerkmaltyp loeschen (blockiert durch Zuordnungen)
+- US-2.27: Kategorie loeschen (blockiert durch Pruefobjekte, Zuordnungen mitgeloescht)
+- US-2.26: Pruefobjekt loeschen (Kaskade auf Pruefmerkmale)
+- US-2.25: Zuordnung Pruefmerkmaltyp-Kategorie entfernen (Loeschmuster mit Blockade)
+- US-2.24: Pruefmerkmale eines Pruefobjekts anlegen, Maximalwert aendern, entfernen
+- US-2.23: Pruefmerkmaltyp einer Kategorie zuordnen, Gewichtung 1 bis 10
+- US-2.22: Pruefobjekt umbenennen
+- US-2.21: Pruefobjekte anlegen und auflisten
+- fix: Frontend-Korrekturen (toter Code Pruefer-Zuordnung) und Fokus-Assertions in Tests stabilisiert
+- feat: Manager als ausdrueckliche Pruefer zuordnen und entziehen (Aenderung US-2.15/2.16)
+- US-2.20: Pruefmerkmaltyp aendern (Name und Einheit)
+- US-2.19: Pruefmerkmaltypen anlegen und auflisten
+- US-2.18: Kategorie umbenennen
+- US-2.17: Kategorien anlegen und auflisten (inkl. Sandbox und deps-Muster)
+- US-2.16: Pruefer entziehen
+- US-2.15: Pruefer zuordnen, Liste der Pruefer
+- US-2.13, US-2.14: Manager entziehen, Meine Mandanten und Mandantenkontext
+- US-2.12: Manager einem Mandanten zuordnen, Liste der Manager
+- US-2.11: Mandant umbenennen (inkl. HTTP-Slice-Testebene ohne Docker)
+- fix: Leserolle darf keine Benutzerverwaltung freischalten (USER_CREATE zusaetzlich), 409/503-Codes, lookupKey
+- US-2.10: Vergabe-Protokoll (Einfuegen, keine Einsicht)
+- US-2.9: Mandant anlegen und auflisten
+- US-2.7: Rollen Pruefer, Manager und Leserolle einrichten, Obergrenze absichern
+- US-2.6: SessionToken als Wertobjekt mit maskiertem toString
+- US-2.5: Layout-Routen (angemeldet, Benutzerverwaltung)
+- US-2.4: JSON-Lesen zentral und streng, Feldmapping im Uebersetzer
+- US-2.2, US-2.3: Formularbausteine und strengeres Rueckkehrziel
+- US-2.1: Typisierte Routenrollen, sichere Vorgabe, zentrale CSRF-Pruefung
+- feat: wiederholbarer Browser-Rauchtest scripts/smoke (R1 A3)
+- US-1.6: Benutzer loeschen
+- US-1.5: Benutzer-Passwort zuruecksetzen mit Benutzerdetail
+- US-1.4: Benutzerliste und Benutzer anlegen
+- US-1.3: Passwort aendern mit Erstlogin-Zwang und Mein Konto
+- US-1.2: Abmelden, Anwendungsrahmen und Sitzungs-/Fehlerverhalten
+- US-1.1: Anmelden mit dem Start-Administrator
+- US-0.4: Gesamtstart, Testbefehle und README mit Demo-Anleitung
+- US-0.3: Statusseite im Frontend mit i18n
+- US-0.2: Backend mit Statusabfrage und Migrationen
+- US-0.1: Lokale Datenbank per Docker Compose
+
