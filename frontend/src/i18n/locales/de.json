@@ -438,7 +438,7 @@
       "notEvaluatedFor": "{{quality}}: nicht bewertet",
       "everythingOk": "Alles ok",
       "ratingReasonLabel": "Begründung für {{quality}}",
-      "reasonedRow": "Begründet nicht bewertet: {{reason}}",
+      "ratingReasonHeading": "Begründung",
       "ofQuantity": "von {{quantity}}",
       "nextTarget": "Als Nächstes: {{unit}}, {{item}}",
       "lastTarget": "Letztes Prüfmerkmal",

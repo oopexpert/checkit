@@ -133,7 +133,9 @@ describe('CheckCapture', () => {
     await userEvent.type(reason, 'Nicht zugänglich');
     fireEvent.blur(reason);
     await waitFor(() => expect(saveRatingReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', 'Nicht zugänglich'));
-    expect(await screen.findByText('Begründet nicht bewertet: Nicht zugänglich')).toBeInTheDocument();
+    expect(screen.queryByText('Begründet nicht bewertet: Nicht zugänglich')).not.toBeInTheDocument();
+    expect(within(reason.closest('.check-capture__rating') as HTMLElement).getAllByText('Begründung')).toHaveLength(1);
+    expect(reason).toHaveValue('Nicht zugänglich');
     const updatedRating: CheckStructure['units'][number]['items'][number]['ratings'][number] = {
       qualityElementType: 'bestückt', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' };
     const reload = vi.fn(async (_client: string, _check: string): Promise<CheckStructure> => ({ ...structuredClone(sheet), units: [{ ...sheet.units[0], items: [{
@@ -237,7 +239,8 @@ describe('CheckCapture', () => {
     await userEvent.type(reason, 'Tür verschlossen');
     fireEvent.blur(reason);
     await waitFor(() => expect(saveReason).not.toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText('Begründet nicht bewertet: Tür verschlossen')).toBeInTheDocument());
+    await waitFor(() => expect(reason).toHaveValue('Tür verschlossen'));
+    expect(screen.queryByText('Begründet nicht bewertet: Tür verschlossen')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Doch bewerten' })).not.toBeInTheDocument();
     expect(saveReason).not.toHaveBeenCalled();
     expect(await runAxe(view.container)).toEqual([]);

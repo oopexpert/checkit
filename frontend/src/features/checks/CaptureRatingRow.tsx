@@ -43,7 +43,7 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
   const itemNotRated = props.itemNotRated ?? false;
   const unitExcluded = props.unitExcluded ?? false;
   const locked = reasoned || itemNotRated || unitExcluded;
-  const hintText = unitExcluded ? text('checks.capture.unitReasonSaved', { reason: props.unitReason ?? '' }) : itemNotRated ? '' : reasoned ? text('checks.capture.reasonedRow', { reason: reasonText }) : '';
+  const hintText = unitExcluded ? text('checks.capture.unitReasonSaved', { reason: props.unitReason ?? '' }) : '';
   return <div className="check-capture__rating" data-quality={quality}>
     <label htmlFor={id}>{quality}</label>
     {local && <p className="check-capture__local-hint">{text('checks.capture.localValue')}</p>}
@@ -74,8 +74,8 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
     </div>
       {hintText && <p id={hintId} className="check-capture__hint">{hintText}</p>}
     {reasoned && !itemNotRated && !unitExcluded && <div className="check-capture__rating-reason">
-      <label htmlFor={reasonId}>{text('checks.capture.ratingReasonLabel', { quality })}</label>
-      <textarea ref={reasonRef} id={reasonId} maxLength={500} value={reasonText} required readOnly={readOnly}
+      <label htmlFor={reasonId}>{text('checks.capture.ratingReasonHeading')}</label>
+      <textarea ref={reasonRef} id={reasonId} aria-label={text('checks.capture.ratingReasonLabel', { quality })} maxLength={500} value={reasonText} required readOnly={readOnly}
         aria-invalid={Boolean(reasonError)} aria-describedby={`${id}-reason-hint${reasonError ? ` ${reasonErrorId}` : ''}`}
         onChange={(event) => onReasonChange(event.target.value)} onBlur={onReasonBlur} />
       <p id={`${id}-reason-hint`} className="check-capture__hint">{text('checks.capture.reasonCount', { count: reasonText.length })}</p>
