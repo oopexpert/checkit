@@ -36,9 +36,14 @@ Anlass (Auftraggeber, 2026-12-13): Die erste Version soll auf den Strato-Server.
 | 2026-12-13 | Jar aus dem committeten Stand gebaut (`-Drevision=0.0.0-local`, 66 s ohne Tests, 17,1 MB) und lokal gegen die Datenbank gestartet: Health ok, `/` mit Headern, Asset mit langem Cache, SPA-Rueckfall, unbekannte API-Route 404 |
 | 2026-12-13 | Server eingerichtet (`server-setup.ps1`: openjdk-21-jre-headless 21.0.13, PostgreSQL 18.7, Rolle und Datenbank `checkit`, `/etc/checkit/checkit.env` 0640 root:checkit, Startpasswort-Datei 0600 root, systemd-Unit aktiviert) |
 | 2026-12-13 | Erste Auslieferung (`deploy.ps1 -JarPath`, Version `0.0.0-local`): Dienst aktiv, Port 80, von aussen erreichbar: `http://h2738179.stratoserver.net/` (Seite, SPA-Rueckfall, `/api/health` ok) |
-
+| 2026-12-13 09:25 | Repository `oopexpert/checkit` oeffentlich angelegt und `main` gepusht (vorher die gesamte Historie auf Geheimnisse geprueft: keine Schluessel, keine Tokens; Treffer nur die bekannten Dummy-Werte aus `.env.example` und `architecture.md`). `.opencode/`, `.env`, `.dev/` sind nicht versioniert |
+| 2026-12-13 09:26 | Erster Build-Lauf auf GitHub rot: fuenf Frontend-Tests (`CheckOverview`, `registry`) schlugen auf dem UTC-Runner fehl, weil sie Datum und Uhrzeit in deutscher Ortszeit pruefen (lokal gruen, Rechner in Europe/Berlin). Mit `TZ=UTC` lokal reproduziert, Behebung `frontend/src/test/globalSetup.ts` (feste Zeitzone), danach auch unter `TZ=UTC` 819/819 |
+| 2026-12-13 09:35 | Build-Lauf (Commit `c84d59d`) gruen: Frontend 819 Tests, Backend inklusive Docker-Integrationstests |
+| 2026-12-13 09:38 | Release-Workflow erstmals gestartet: **`v0.1.0`** (Version aus den `feat:`/`fix:`-Commits), `CHANGELOG.md`, Commit `a8343a6`, Tag, GitHub-Release mit genau einem Artefakt `checkit-0.1.0.jar` (17,1 MB) |
+| 2026-12-13 09:44 | Auslieferung `v0.1.0` per `deploy.ps1 -Version 0.1.0` (Download aus dem Release, Pruefung, Umschalten, Health): Dienst aktiv, von aussen erreichbar, Rollback-Ziel `0.0.0-local` liegt auf dem Server |
 ## Offen
 
-1. **GitHub-Repository** `oopexpert/checkit` anlegen (Sichtbarkeit offen), `main` pushen, Release-Workflow erstmals ausfuehren (erwartet `v0.1.0`), danach `deploy.ps1` ohne `-JarPath`. Die Workflows sind nur statisch und in der Versionslogik geprueft, nicht auf GitHub.
-2. **HTTPS** (Auftraggeber: folgt danach): Entscheidung offen (Reverse-Proxy oder Zertifikat im Dienst); danach `CHECKIT_COOKIE_SECURE=true` und die erlaubten Ursprungs-Adressen auf `https://` umstellen.
-3. Bekannte Grenzen (siehe `deployment/server/README.md`): Anmeldung ueber HTTP bis zum Zertifikat, keine Firewall, keine Datenbank-Sicherungen.
+1. **HTTPS** (Auftraggeber: folgt danach): Entscheidung offen (Reverse-Proxy oder Zertifikat im Dienst); danach `CHECKIT_COOKIE_SECURE=true` und die erlaubten Ursprungs-Adressen in `/etc/checkit/checkit.env` auf `https://` umstellen.
+2. Bekannte Grenzen (siehe `deployment/server/README.md`): Anmeldung ueber HTTP bis zum Zertifikat (Startpasswort erst nach HTTPS aendern), keine Firewall (UFW 22/80/443), keine Datenbank-Sicherungen (`pg_dump`-Cron).
+3. Release-Branch-Schutz auf `main` ist nicht aktiv; der Workflow pusht mit dem Standard-Token direkt auf `main`. Wird ein Schutz aktiviert, braucht der Release-Push eine Ausnahme.
+4. Der alte lokale Test-Stand `0.0.0-local` liegt noch in `/opt/checkit/releases` (aeltere Versionen raeumt `deploy.ps1` ab der vierten auf).
