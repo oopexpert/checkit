@@ -183,7 +183,7 @@ export async function run(ctx) {
     const path = captureItemPath('dezimal')
     await navigateDirect(`${baseUrl}${path}`)
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-quantity')?.value==='3'&&!!document.querySelector('#capture-rating-0')`, 'US-4.13 konkrete Erfassungsfelder')
-    await require(await evaluate(`document.body.innerText.includes('Standardmenge 3')&&document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`), 'Standardmenge oder Speicherstatus fehlt')
+    await require(await evaluate(`document.querySelector('#capture-quantity')?.value==='3'&&!document.body.innerText.includes('Standardmenge')&&document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`), 'Vorbelegte Menge 3, fehlender Standardmengen-Text oder Speicherstatus fehlt')
     await fill('#capture-rating-0', '1,5')
     await click(`document.querySelector('#capture-quantity')`, 'US-4.13 Feld verlassen und speichern')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&document.querySelector('#capture-rating-0')?.value==='1,5'`, 'US-4.13 Bewertung gespeichert')

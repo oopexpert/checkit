@@ -410,7 +410,6 @@
       "context": "{{category}} · Prüfobjekt {{unit}} von {{unitCount}}, Prüfmerkmal {{item}} von {{itemCount}}",
       "quantityLabel": "Menge {{unit}}",
       "noDefault": "Keine Standardmenge hinterlegt",
-      "defaultHint": "Standardmenge {{value}}, hier {{current}}",
       "quantityPlaceholder": "Zählen und eintragen",
       "quantityRequired": "Menge eintragen",
       "quantityZeroHint": "Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.",

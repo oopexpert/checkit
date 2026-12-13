@@ -38,7 +38,7 @@ describe('CheckCapture', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'WC 1: Mülleimer' });
     await waitFor(() => expect(heading).toHaveFocus());
     await waitFor(() => expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('3'));
-    expect(screen.getByText('Standardmenge 3, hier 3')).toBeInTheDocument();
+    expect(screen.queryByText(/Standardmenge/u)).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('');
     expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
     expect(screen.getByText('1 von 3 bewertet')).toBeInTheDocument();
