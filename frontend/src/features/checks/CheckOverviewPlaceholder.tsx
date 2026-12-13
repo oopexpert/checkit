@@ -200,7 +200,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
         remove={() => (deps.remove ?? deleteCheck)(clientName, check)}
         onDeleted={() => navigate(listPath, { state: { deletedCheckDate: deletionDate } })}
         onGone={() => navigate(listPath)}
-        notFoundLink={{ to: listPath, label: 'checks.delete.backToList' }} compact />}
+        notFoundLink={{ to: listPath, label: 'checks.delete.backToList' }} compact className="check-overview__delete-action" />}
     </div>
     <div className="check-overview__content">
       {!detail && !failed && <p className="check-overview__loading status-loading" role="status" aria-live="polite">{t('checks.overview.loading')}</p>}
@@ -212,11 +212,11 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
       {reopenError && <ErrorNotice code="GENERIC" />}
       {detail && <>
         <dl className="check-overview__metadata">
-          {deps.role === 'MANAGER' && detail.createdBy && <div><dt>{t('checks.overview.creatorLabel')}</dt><dd>{detail.createdBy}</dd></div>}
-          <div><dt>{t('checks.overview.createdAt')}</dt><dd><time dateTime={detail.createdAt}>{formatDateTime(detail.createdAt, i18n.resolvedLanguage)}</time></dd></div>
+          {deps.role === 'MANAGER' && detail.createdBy && <div className="check-overview__creator"><dt>{t('checks.overview.creatorLabel')}</dt><dd>{detail.createdBy}</dd></div>}
+          <div className={!detail.createdBy || deps.role !== 'MANAGER' ? 'check-overview__created-at--grows' : ''}><dt>{t('checks.overview.createdAt')}</dt><dd><time dateTime={detail.createdAt}>{formatDateTime(detail.createdAt, i18n.resolvedLanguage)}</time></dd></div>
           {detail.state === 'COMPLETED' && <div className="check-overview__completed">
             {detail.completedAt && <><dt>{t('checks.overview.completedLabel')}</dt><dd><time dateTime={detail.completedAt}>{formatDateTime(detail.completedAt, i18n.resolvedLanguage)}</time></dd></>}
-            {deps.role === 'MANAGER' && <dd><button ref={actionRef} className="button" type="button" aria-busy={pending} onClick={() => void reopen()}>
+            {deps.role === 'MANAGER' && <dd><button ref={actionRef} className="button check-overview__reopen" type="button" aria-busy={pending} onClick={() => void reopen()}>
               {pending ? t('checks.overview.reopenPending') : t('checks.overview.reopen')}
             </button></dd>}
           </div>}

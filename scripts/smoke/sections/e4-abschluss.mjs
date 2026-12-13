@@ -165,9 +165,28 @@ export async function run(ctx) {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
       await waitExpression(`innerWidth===320&&!!${reopenButton}&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Manageraktion bei 320 px ohne Seitenscroll')
-      await require(await evaluate(`(()=>{const e=${reopenButton};const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=0&&r.right<=document.documentElement.clientWidth})()`), 'Wiederöffnen-Aktion ist bei 320 px nicht sichtbar')
+      const buttons = await evaluate(`(()=>{const reopen=${reopenButton};const remove=document.querySelector('.check-overview__header .delete-entity-action--compact > button');const rect=e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height,left:r.left,right:r.right}};return {reopen:rect(reopen),remove:rect(remove),scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth}})()`)
+      await require(Math.abs(buttons.reopen.width - buttons.remove.width) < 1
+        && buttons.reopen.height > 0 && buttons.reopen.left >= 0 && buttons.reopen.right <= buttons.clientWidth
+        && buttons.scrollWidth <= buttons.clientWidth, `Wieder öffnen und Prüfung löschen müssen gleich breit, sichtbar und bei 320 px ohne Seitenscroll sein: ${JSON.stringify(buttons)}`)
     } finally { await restoreWindowViewport() }
-    return 'Wieder öffnen sichtbar und nicht betätigt; 320 px ohne horizontalen Seitenscroll'
+    return `Wieder öffnen und Prüfung löschen je ${buttons.reopen.width.toFixed(0)} px breit; 320 px ohne horizontalen Seitenscroll`
+  })
+
+  await step('US-4.18 Wieder öffnen behält beim Warten die Breite', async () => {
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
+    const path = reopenPath('abgeschlossen')
+    const reopenButton = `document.querySelector('.check-overview__reopen')`
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&!!${reopenButton}`, 'Abgeschlossene Manageransicht mit Wiederöffnen-Aktion')
+    await evaluate(`(()=>{const nativeFetch=window.fetch.bind(window);window.__us418Pending=false;window.fetch=(input,init)=>{const url=String(input&&input.url?input.url:input);const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();if(method==='DELETE'&&url.endsWith(${JSON.stringify(path)})){window.__us418Pending=true;return new Promise(()=>{})}return nativeFetch(input,init)}})()`)
+    const before = await evaluate(`(()=>${reopenButton}.getBoundingClientRect().width)()`)
+    await click(reopenButton, 'Wieder öffnen für Wartetext-Breitenprüfung')
+    await waitExpression(`window.__us418Pending===true&&${reopenButton}?.textContent.trim()==='Prüfung wird wieder geöffnet…'`, 'Wartetext der Wiederöffnen-Aktion')
+    const during = await evaluate(`(()=>{const button=${reopenButton};return {width:button.getBoundingClientRect().width,text:button.textContent.trim()}})()`)
+    await require(Math.abs(before - during.width) < 1, `Knopfbreite darf beim Wartetext nicht springen: vorher ${before}px, währenddessen ${JSON.stringify(during)}`)
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&!!document.querySelector('.check-overview__reopen')`, 'Abgeschlossene Ansicht nach abgebrochener Breitenprüfung')
+    return `Breite vor und während „${during.text}“ unverändert: ${during.width.toFixed(0)} px; Request künstlich gehalten und vor Ausführung verlassen`
   })
 
 

@@ -32,13 +32,14 @@ export interface DeleteEntityActionProps {
   /** 409-Fehlercodes, die als veralteter Stand gelten: Meldung (i18n-Schluessel) im Dialog, beim Schliessen Neuladen. */
   staleByCode?: Record<string, string>;
   compact?: boolean;
+  className?: string;
   focusTargetAfterDelete?: () => HTMLElement | null;
   notFoundLink?: { to: string; label: string };
 }
 
 type DeleteError = { kind: 'notFound' } | { kind: 'stale'; messageKey: string } | { kind: 'blocked'; error: ApiError } | { kind: 'other'; code: string };
 
-export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, inUseByKind, countConflict, staleByCode, compact = false, focusTargetAfterDelete, notFoundLink }: DeleteEntityActionProps) {
+export function DeleteEntityAction({ name, labels, description, remove, onDeleted, onGone, blockedCode, inUse, inUseByKind, countConflict, staleByCode, compact = false, className, focusTargetAfterDelete, notFoundLink }: DeleteEntityActionProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const [open, setOpen] = useState(false);
@@ -140,7 +141,7 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
         ? <div className="confirm-dialog__error"><ErrorNotice code={resolvedError.code} /></div>
         : undefined;
 
-  return <div className={compact ? 'delete-entity-action delete-entity-action--compact' : 'danger-zone'}>
+  return <div className={[compact ? 'delete-entity-action delete-entity-action--compact' : 'danger-zone', className].filter(Boolean).join(' ')}>
     <button ref={triggerRef} className="button button--danger" type="button" aria-label={translate(labels.accessible, { name })}
       onClick={(event) => openDialog(event.currentTarget)}>{translate(labels.action)}</button>
     <ConfirmDialog open={open} title={translate(labels.title, { name })} description={description}

@@ -221,8 +221,11 @@ describe('CheckOverview', () => {
     await screen.findByText('Abgeschlossen am');
     const meta = manager.container.querySelector('.check-overview__metadata') as HTMLElement;
     expect([...meta.querySelectorAll('dt')].map((node) => node.textContent)).toEqual(['Erstellt von', 'Angelegt am', 'Abgeschlossen am']);
+    expect(meta.querySelector('.check-overview__creator')).toBeInTheDocument();
+    expect(meta.querySelector('.check-overview__created-at--grows')).toBeNull();
+    expect(manager.container.querySelector('.check-overview__delete-action')).toBeInTheDocument();
     const column = manager.container.querySelector('.check-overview__completed') as HTMLElement;
-    expect(within(column).getByRole('button', { name: 'Wieder öffnen' })).toBeInTheDocument();
+    expect(within(column).getByRole('button', { name: 'Wieder öffnen' })).toHaveClass('check-overview__reopen');
     expect(screen.queryByText('Zustand')).not.toBeInTheDocument();
     expect(screen.queryByText('Abgeschlossen')).not.toBeInTheDocument();
     expect(manager.container.querySelector('.check-overview__counts')).toBeNull();
@@ -232,6 +235,7 @@ describe('CheckOverview', () => {
     const inspector = renderOverview(async () => completed);
     await screen.findByText('Abgeschlossen am');
     expect([...inspector.container.querySelectorAll('.check-overview__metadata dt')].map((node) => node.textContent)).toEqual(['Angelegt am', 'Abgeschlossen am']);
+    expect(inspector.container.querySelector('.check-overview__created-at--grows')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
     inspector.unmount();
   });
