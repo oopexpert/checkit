@@ -1,0 +1,199 @@
+name: Release
+
+# Manueller Release (Muster: oopexpert/oopdi und oopexpert/mixer). Liest die Commits seit dem letzten Tag v*
+# (Conventional Commits: '!:' oder 'BREAKING CHANGE:' = major, 'feat:' = minor, 'fix:' = patch, alles andere = kein Release),
+# setzt die Version in der Wurzel-pom.xml (<revision>, einzige Versionsquelle, alle Module erben sie) und in CHANGELOG.md,
+# committet und setzt den Tag vX.Y.Z LOKAL, baut daraus das EINE Deployment-Artefakt checkit-X.Y.Z.jar (mit allen Tests) und pusht
+# Commit und Tag erst danach auf main; erst dann entsteht das GitHub-Release mit dem Artefakt. Scheitert der Build, wird nichts
+# gepusht (kein Tag ohne Release).
+# Commits ohne Conventional-Commit-Praefix (z. B. "US-4.30: ...") und chore/docs/test/ci/refactor loesen kein Release aus.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require main branch
+        run: |
+          set -e
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "Releases are cut from main only (started on ${GITHUB_REF})." >&2
+            exit 1
+          fi
+
+      - name: Determine next version
+        id: version
+        run: |
+          set -e
+          LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "")
+          if [ -z "$LAST_TAG" ]; then
+            RANGE="HEAD"
+          else
+            RANGE="${LAST_TAG}..HEAD"
+          fi
+          echo "Last tag: ${LAST_TAG:-<none>}"
+
+          COMMITS=$(git log $RANGE --pretty=format:"%s%n%b" || true)
+
+          BUMP="none"
+          if echo "$COMMITS" | grep -qE '^[a-zA-Z]+(\(.+\))?!:|BREAKING CHANGE:'; then
+            BUMP="major"
+          elif echo "$COMMITS" | grep -qE '^feat(\(.+\))?:'; then
+            BUMP="minor"
+          elif echo "$COMMITS" | grep -qE '^fix(\(.+\))?:'; then
+            BUMP="patch"
+          fi
+
+          echo "Bump: $BUMP"
+          if [ "$BUMP" = "none" ]; then
+            echo "No release-relevant commits found. Exiting."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Single version source: <revision> in the root pom (all modules inherit it via ${revision}).
+          CURRENT=$(sed -n 's|.*<revision>\(.*\)</revision>.*|\1|p' pom.xml | head -n1)
+          if ! echo "$CURRENT" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Cannot read a plain X.Y.Z version from <revision> in pom.xml (got '${CURRENT}')." >&2
+            exit 1
+          fi
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
+
+          case "$BUMP" in
+            major) MAJOR=$((MAJOR+1)); MINOR=0; PATCH=0 ;;
+            minor) MINOR=$((MINOR+1)); PATCH=0 ;;
+            patch) PATCH=$((PATCH+1)) ;;
+          esac
+
+          NEW_VERSION="${MAJOR}.${MINOR}.${PATCH}"
+          echo "Bumping ${CURRENT} -> ${NEW_VERSION}"
+          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Bump version and changelog
+        if: steps.version.outputs.skip == 'false'
+        run: |
+          set -e
+          NEW_VERSION="${{ steps.version.outputs.new_version }}"
+
+          # Only the <revision> property is replaced (modules reference it as ${revision}, dependencies carry their own versions).
+          sed -i "s|<revision>[^<]*</revision>|<revision>${NEW_VERSION}</revision>|" pom.xml
+          if [ "$(grep -c "<revision>${NEW_VERSION}</revision>" pom.xml)" != "1" ]; then
+            echo "Version replacement in pom.xml failed." >&2
+            exit 1
+          fi
+
+          DATE=$(date +%Y-%m-%d)
+          LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "")
+          if [ -z "$LAST_TAG" ]; then
+            RANGE="HEAD"
+          else
+            RANGE="${LAST_TAG}..HEAD"
+          fi
+          {
+            echo "## ${NEW_VERSION} (${DATE})"
+            echo
+            git log $RANGE --pretty=format:"- %s" | grep -Ev '^- (chore|docs|test|ci|refactor)(\(.+\))?:' || true
+            echo
+            if [ -f CHANGELOG.md ]; then
+              # skip the old "# Changelog" heading and the blank line after it
+              tail -n +3 CHANGELOG.md
+            fi
+          } > /tmp/CHANGELOG.new.md
+          { echo "# Changelog"; echo; cat /tmp/CHANGELOG.new.md; } > CHANGELOG.md
+
+      - name: Commit and tag (local)
+        if: steps.version.outputs.skip == 'false'
+        run: |
+          set -e
+          NEW_VERSION="${{ steps.version.outputs.new_version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add pom.xml CHANGELOG.md
+          git commit -m "chore(release): v${NEW_VERSION}"
+          git tag "v${NEW_VERSION}"
+          # Gepusht wird erst nach erfolgreichem Build (Schritt "Push release commit and tag").
+
+      # Ab hier nur noch, wenn ein Release noetig ist. Gebaut wird der lokal getaggte Stand (Commit chore(release)).
+      - uses: actions/setup-java@v4
+        if: steps.version.outputs.skip == 'false'
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Cache npm packages
+        if: steps.version.outputs.skip == 'false'
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
+
+      # Frontend (npm ci, Build, Tests), Backend (Tests inkl. Testcontainers) und das zusammengefuehrte Jar.
+      - name: Build deployment artifact
+        if: steps.version.outputs.skip == 'false'
+        run: ./mvnw -B -ntp package
+
+      - name: Check deployment artifact
+        if: steps.version.outputs.skip == 'false'
+        run: |
+          set -e
+          JAR="deployment/target/checkit-${{ steps.version.outputs.new_version }}.jar"
+          test -f "$JAR"
+          unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q '^Main-Class: de.oopexpert.checkit.bootstrap.Main'
+          unzip -l "$JAR" | grep -q ' static/index.html$'
+          unzip -l "$JAR" | grep -Eq ' db/migration/V[0-9]+__.*\.sql$'
+          ls -l "$JAR"
+
+      # Erst jetzt, nach erfolgreichem Build und Tests, werden Commit und Tag veroeffentlicht.
+      - name: Push release commit and tag
+        if: steps.version.outputs.skip == 'false'
+        run: |
+          set -e
+          NEW_VERSION="${{ steps.version.outputs.new_version }}"
+          # Releases are intentionally cut from main only.
+          git push origin HEAD:main
+          git push origin "v${NEW_VERSION}"
+
+      - name: Upload artifact to the workflow run
+        if: steps.version.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkit-${{ steps.version.outputs.new_version }}
+          path: deployment/target/checkit-${{ steps.version.outputs.new_version }}.jar
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: steps.version.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="v${{ steps.version.outputs.new_version }}"
+          JAR="deployment/target/checkit-${{ steps.version.outputs.new_version }}.jar"
+
+          # Release notes: the newest section of CHANGELOG.md (written above, part of the release commit).
+          awk '/^## /{n++} n==1' CHANGELOG.md | tail -n +2 > /tmp/release-notes.md
+          if grep -q '[^[:space:]]' /tmp/release-notes.md; then
+            NOTES=(--notes-file /tmp/release-notes.md)
+          else
+            NOTES=(--generate-notes)
+          fi
+
+          gh release create "$TAG" "$JAR" --verify-tag --title "$TAG" "${NOTES[@]}"

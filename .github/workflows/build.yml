@@ -1,0 +1,56 @@
+name: Build
+
+# Baut das gesamte Monorepo (Frontend, Backend, Deployment-Jar) und fuehrt ALLE Tests aus:
+# - Frontend: npm test (Vitest) ueber das frontend-maven-plugin (Node wird vom Plugin geladen)
+# - Backend: Unit-, Slice-, Start-/Verdrahtungs- und Integrationstests (Testcontainers startet PostgreSQL;
+#   Docker ist auf ubuntu-latest vorhanden, deshalb muss kein Test ausgeschlossen werden)
+# Die Rauchtests (scripts/smoke, echter Browser) gehoeren nicht zu diesem Workflow.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      # Node selbst laedt das frontend-maven-plugin (nach ~/.m2, vom Maven-Cache erfasst); nur der npm-Cache wird separat gehalten.
+      - name: Cache npm packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
+
+      - name: Build and test with Maven wrapper
+        run: ./mvnw -B -ntp verify
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: backend/target/surefire-reports
+          if-no-files-found: ignore
