@@ -128,4 +128,12 @@ export async function run(ctx) {
     await waitExpression(ratingsVisible, 'Bereich Bewertungen nach Abwählen wieder sichtbar')
     return 'Begründungsfeld ausgeblendet, nach Klick sichtbar und Bewertungen ausgeblendet (Umschalter gedrückt), nach erneutem Klick umgekehrt'
   })
+  await step('US-4.31 Desktop: "Als Nächstes" als Link rechts auf Höhe von "Übersicht"', async () => {
+    await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')
+    const bar = await evaluate(`(()=>{const top=document.querySelector('.check-capture__topbar');const links=[...top.querySelectorAll('a')];const overview=links.find(a=>a.textContent.trim()==='Übersicht')?.getBoundingClientRect();const next=top.querySelector('a.check-capture__next-link');const n=next?.getBoundingClientRect();return {nextText:next?.textContent.trim()??'',href:next?.getAttribute('href')??'',overview:overview&&{top:overview.top,bottom:overview.bottom,left:overview.left},next:n&&{top:n.top,bottom:n.bottom,left:n.left,right:n.right},width:innerWidth,graueWeiter:[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Weiter').length}})()`)
+    await require(bar.nextText.startsWith('Als Nächstes:') && bar.href.includes('/units/') && bar.overview && bar.next, `Link "Als Nächstes" oder "Übersicht" fehlt: ${JSON.stringify(bar)}`)
+    await require(bar.next.top < bar.overview.bottom && bar.next.bottom > bar.overview.top && bar.next.left > bar.overview.left, `Link muss rechts neben "Übersicht" in derselben Zeile stehen: ${JSON.stringify(bar)}`)
+    await require(bar.graueWeiter === 0, `Es darf keinen normalen Knopf "Weiter" mehr geben: ${bar.graueWeiter}`)
+    return `${bar.nextText} steht rechts auf Höhe von "Übersicht"; kein grauer Weiter-Knopf`
+  })
 }

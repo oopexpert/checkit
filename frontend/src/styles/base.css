@@ -326,6 +326,8 @@ body {
 .check-capture__pending-count, .check-capture__storage-warning { margin-block: var(--space-2); overflow-wrap: anywhere; }
 .check-capture__local-hint { margin: 0; overflow-wrap: anywhere; }
 .check-capture__body { min-width: 0; min-height: calc(var(--row-height) * 3); }
+.check-capture__topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2) var(--space-4); margin-block-end: var(--space-3); }
+.check-capture__next-link { margin-inline-start: auto; text-align: end; overflow-wrap: anywhere; }
 .check-capture__readonly { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
 .check-capture__quantity { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-block-end: var(--space-6); }
 .check-capture__quantity label { font-weight: var(--font-weight-action); }

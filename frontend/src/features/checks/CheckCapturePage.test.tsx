@@ -568,6 +568,20 @@ describe('CheckCapture', () => {
     view.unmount();
   });
 
+  it('zeigt "Als Nächstes" als Link rechts neben "Übersicht", mit Adresse, und prüft wie bisher der Knopf (Pflichtbegründung hält auf der Seite)', async () => {
+    const view = renderCapture();
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    const link = screen.getByRole('link', { name: 'Als Nächstes: WC 2, Mülleimer' });
+    expect(link).toHaveAttribute('href', expect.stringContaining('/units/WC%202/items/M%C3%BClleimer'));
+    expect(link.parentElement).toBe(view.container.querySelector('.check-capture__topbar'));
+    expect(link.parentElement).toContainElement(screen.getByRole('link', { name: 'Übersicht' }));
+    expect(screen.queryByRole('button', { name: 'Weiter' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'bestückt: nicht bewertet' }));
+    await userEvent.click(link);
+    expect(await screen.findByText('Begründung eintragen.')).toBeInTheDocument();
+    expect(view.router.state.location.pathname).toContain('/units/WC%201/items/M%C3%BClleimer');
+  });
+
   it('zeigt abgeschlossene Daten lesbar, Fehlerpfad behält Wert, Navigation linear', async () => {
     const failing = renderCapture({ saveQuantity: vi.fn(async () => { throw new ApiError(503, 'SERVICE_UNAVAILABLE'); }) });
     const input = await screen.findByLabelText('Menge (Stück)');
@@ -579,7 +593,7 @@ describe('CheckCapture', () => {
 
     const navigating = renderCapture();
     await screen.findByRole('heading', { name: 'WC 1: Mülleimer' });
-    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Als Nächstes: WC 2, Mülleimer' }));
     await waitFor(() => expect(navigating.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
     expect(navigating.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer');
     navigating.unmount();

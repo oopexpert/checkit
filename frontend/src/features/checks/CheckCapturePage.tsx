@@ -653,7 +653,14 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   return <section className="page check-capture">
     <SaveToast visible={saveToast.visible} announced={saveToast.announced} label={t('checks.capture.status.saved')} />
-    <Link to={overviewPath}>{t('checks.capture.overview')}</Link>
+    <div className="check-capture__topbar">
+      <Link to={overviewPath}>{t('checks.capture.overview')}</Link>
+      {current && !readOnly && !unitExcluded && (next
+        ? <Link className="check-capture__next-link" to={itemPath({ unit: next.unit.name, item: next.item.checkElementType })}
+          onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(next); }}>
+          {t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType })}</Link>
+        : <span className="check-capture__next-link">{t('checks.capture.lastTarget')}</span>)}
+    </div>
       <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
     <div className="check-capture__body">
       {!detail && !failedLoad && <p role="status">{t('checks.capture.loading')}</p>}
@@ -766,11 +773,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
               : unitExcluded
                 ? <button className="button" type="button" onClick={() => navigateTo(nextAfterUnit)}>{t('checks.capture.next')}</button>
               : <>
-               <p>{next ? t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType }) : t('checks.capture.lastTarget')}</p>
                 {itemReasoned(current.item, reasonSelected) && <button className="button button--secondary" type="button" disabled>
                   {t('checks.capture.remainingNext', { count: current.item.ratings.length, quantity: quantityText || current.item.defaultQuantity || current.item.ratings.length })}
                 </button>}
-                {!itemReasoned(current.item, reasonSelected) && quantityValue !== 0 && current.item.quantity !== 0 && current.item.ratings.some((rating) => !ratingTexts[rating.qualityElementType]?.trim()) && next && <button className="button button--secondary" type="button" onClick={() => void goTo(next)}>{t('checks.capture.next')}</button>}
                <div className="check-capture__back">{previous && <button className="button button--secondary" type="button" onClick={() => void goTo(previous)}>{t('checks.capture.previous')}</button>}</div>
              </>}
         </div>

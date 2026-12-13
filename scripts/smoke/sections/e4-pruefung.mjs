@@ -320,7 +320,7 @@ export async function run(ctx) {
     await waitExpression(`document.querySelector('.check-capture__progress')?.textContent.includes('1 von 6 bewertet')`, 'US-4.16 Fortschritt ohne Neuladen aktualisiert')
     await click(` [...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Übrige 2 erfüllt,'))`, 'US-4.16 WC 2 übrige Bewertungen erfassen')
     await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')`, 'US-4.16 nach WC 2 zum nächsten Prüfobjekt WC 10')
-    await require(await evaluate(`document.querySelector('.check-capture__progress')?.textContent.includes('3 von 6 bewertet')`), 'Fortschritt nach vollständigem ersten Prüfmerkmal ist nicht 3 von 6')
+    await waitExpression(`document.querySelector('.check-capture__progress')?.textContent.includes('3 von 6 bewertet')`, 'Fortschritt nach vollständigem ersten Prüfmerkmal ist nicht 3 von 6')
     await navigateDirect(`${baseUrl}${path}`)
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')`, 'US-4.16 erledigtes Prüfmerkmal geladen')
     await require(await evaluate(`!document.querySelector('.check-capture__next-missing')&&![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Nächste offene Bewertung')`), 'Knopf Nächste offene Bewertung darf es nicht mehr geben')
