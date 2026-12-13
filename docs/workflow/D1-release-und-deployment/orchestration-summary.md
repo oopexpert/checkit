@@ -29,3 +29,16 @@ Anlass (Auftraggeber, 2026-12-13): Die erste Version soll auf den Strato-Server.
 
 | Zeit | Ereignis |
 |---|---|
+| 2026-12-13 09:43 | Quellen gelesen (oopdi, mixer, Serververzeichnis), Server nur lesend geprueft (Ubuntu 26.04, leer), Entscheidungen festgelegt. Auftraggeber: Javalin liefert das Frontend aus (kein nginx) |
+| 2026-12-13 09:50 bis 10:50 | P1 (Javalin-Statik, 509 Backend-Tests gruen, 2 Gegenproben) und P2 (Wurzel-pom mit `${revision}`, Module `frontend`, `backend`, `deployment`, ein zusammengefuehrtes Jar per shade, `build.yml`, `release-version.yml`) parallel; P3 (Server-Einrichtung, `deploy.ps1`) danach |
+| 2026-12-13 | Orchestrator-Pruefung: Release-Workflow auf EINEN Job umgebaut (bauen und testen, dann erst Commit und Tag pushen und Release anlegen; sonst bleibt bei fehlgeschlagenem Build ein Tag ohne Release und ein neuer Lauf findet keine neuen Commits). Skripte vor der ersten Ausfuehrung gelesen |
+| 2026-12-13 | Commits: `506af6d` feat Statik, `706a9dc` chore Monorepo, `264c922` ci Workflows, `55c59b8` chore Server/Skripte |
+| 2026-12-13 | Jar aus dem committeten Stand gebaut (`-Drevision=0.0.0-local`, 66 s ohne Tests, 17,1 MB) und lokal gegen die Datenbank gestartet: Health ok, `/` mit Headern, Asset mit langem Cache, SPA-Rueckfall, unbekannte API-Route 404 |
+| 2026-12-13 | Server eingerichtet (`server-setup.ps1`: openjdk-21-jre-headless 21.0.13, PostgreSQL 18.7, Rolle und Datenbank `checkit`, `/etc/checkit/checkit.env` 0640 root:checkit, Startpasswort-Datei 0600 root, systemd-Unit aktiviert) |
+| 2026-12-13 | Erste Auslieferung (`deploy.ps1 -JarPath`, Version `0.0.0-local`): Dienst aktiv, Port 80, von aussen erreichbar: `http://h2738179.stratoserver.net/` (Seite, SPA-Rueckfall, `/api/health` ok) |
+
+## Offen
+
+1. **GitHub-Repository** `oopexpert/checkit` anlegen (Sichtbarkeit offen), `main` pushen, Release-Workflow erstmals ausfuehren (erwartet `v0.1.0`), danach `deploy.ps1` ohne `-JarPath`. Die Workflows sind nur statisch und in der Versionslogik geprueft, nicht auf GitHub.
+2. **HTTPS** (Auftraggeber: folgt danach): Entscheidung offen (Reverse-Proxy oder Zertifikat im Dienst); danach `CHECKIT_COOKIE_SECURE=true` und die erlaubten Ursprungs-Adressen auf `https://` umstellen.
+3. Bekannte Grenzen (siehe `deployment/server/README.md`): Anmeldung ueber HTTP bis zum Zertifikat, keine Firewall, keine Datenbank-Sicherungen.
