@@ -308,6 +308,9 @@ body {
 .check-overview__item-name { margin: 0; font-weight: var(--font-weight-action); overflow-wrap: anywhere; }
 .check-overview__item-quantity { min-width: 0; padding-inline-end: var(--space-2) !important; color: var(--color-text-muted); font-variant-numeric: tabular-nums; font-weight: normal !important; text-align: end !important; overflow-wrap: anywhere; }
 .check-overview__item-hint { min-width: 0; }
+.check-overview__reasoned-hint { position: relative; display: inline-flex; min-width: var(--target-size); min-height: var(--target-size); align-items: center; justify-content: center; color: var(--color-status-warning); cursor: help; }
+.check-overview__reasoned-icon { width: var(--icon-size); height: var(--icon-size); }
+.check-overview__reasoned-hint:focus-visible::after { position: absolute; z-index: 2; inset-block-end: calc(100% + var(--space-1)); inset-inline-start: 0; width: max-content; max-width: min(16rem, calc(100vw - var(--space-8))); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-1); background: var(--color-background); color: var(--color-text); content: attr(data-tooltip); font-weight: normal; box-shadow: var(--shadow-overlay); }
 .check-overview__item-status { inline-size: 1%; white-space: nowrap; }
 .check-overview__item-details td { padding-block-end: var(--space-2); }
 .status-symbol { display: inline-flex; align-items: center; justify-content: center; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; color: var(--color-on-status); vertical-align: middle; }

@@ -337,8 +337,47 @@ describe('CheckOverview', () => {
     const zeroDisclosure = screen.getByRole('button', { name: 'Fenster' });
     await userEvent.click(zeroDisclosure);
     expect(screen.getByText('Menge 0')).toBeInTheDocument();
-    expect(screen.getByText('1 Prüfmerkmal begründet nicht bewertet')).toBeInTheDocument();
+    expect(screen.queryByText('1 Prüfmerkmal begründet nicht bewertet')).not.toBeInTheDocument();
     expect(screen.getByText('1 Prüfmerkmal mit Menge 0')).toBeInTheDocument();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('stellt bei begründeten Zeilen Menge, Hinweis und Zustand getrennt und zugänglich dar', async () => {
+    const completed: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z', units: [{
+      name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Tür', unit: 'Stück', defaultQuantity: 2, quantity: 3, reason: null, ratings: [
+        { qualityElementType: 'Geruch', value: null, state: 'REASONED', reasonLevel: 'RATING', reason: 'Beschädigt' },
+        { qualityElementType: 'sichtbar', value: 1, state: 'RATED' },
+      ] }],
+    }] };
+    const view = renderOverview(async () => completed);
+    const table = await screen.findByRole('table', { name: 'Prüfmerkmale von WC 2' });
+    const row = within(table).getAllByRole('row').at(-1)!;
+    const cells = within(row).getAllByRole('cell');
+    expect(cells[0]).toHaveTextContent('3 Stück');
+    expect(within(cells[1]).getByRole('img', { name: '1 Bewertung begründet nicht bewertet' })).toHaveAttribute('title', '1 Bewertung begründet nicht bewertet');
+    expect(within(cells[1]).getByText('1 Bewertung begründet nicht bewertet', { selector: '.visually-hidden' })).toBeInTheDocument();
+    expect(within(cells[1]).getByRole('img')).toHaveAttribute('tabindex', '0');
+    expect(cells[1].querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(cells[2]).toHaveTextContent('Bewertet');
+    expect(view.container.querySelector('.check-overview__summary')).toHaveTextContent('3 Bewertungen fehlen');
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('zeigt Prüfmerkmalhinweis für ITEM-Begründung und ignoriert UNIT-Begründung', async () => {
+    const completed: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z', units: [{ name: 'WC 2', category: 'Sanitär', items: [
+      { checkElementType: 'Tür', unit: '', defaultQuantity: null, quantity: null, reason: 'Tür verschlossen', ratings: [
+        { qualityElementType: 'Geruch', value: null, state: 'REASONED', reasonLevel: 'ITEM', reason: 'Tür verschlossen' },
+        { qualityElementType: 'sichtbar', value: null, state: 'REASONED', reasonLevel: 'ITEM', reason: 'Tür verschlossen' },
+      ] },
+      { checkElementType: 'Fenster', unit: '', defaultQuantity: null, quantity: null, reason: null, ratings: [
+        { qualityElementType: 'Geruch', value: null, state: 'REASONED', reasonLevel: 'UNIT', reason: 'WC ausgeschlossen' },
+      ] },
+    ] }] };
+    const view = renderOverview(async () => completed);
+    await screen.findByRole('heading', { level: 2, name: 'WC 2 (Sanitär)' });
+    expect(screen.getAllByRole('img', { name: 'Prüfmerkmal begründet nicht bewertet' })).toHaveLength(1);
+    expect(screen.queryByRole('img', { name: '1 Bewertung begründet nicht bewertet' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Prüfmerkmale begründet nicht bewertet/u)).not.toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
   });
 

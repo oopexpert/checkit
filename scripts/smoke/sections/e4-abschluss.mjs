@@ -79,11 +79,28 @@ export async function run(ctx) {
   await step('US-4.17 Prüfmerkmale als Tabelle mit vier Spalten und eigener Mengenspalte', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&document.querySelectorAll('.check-overview__items tbody th[scope="row"]').length>0`, 'Prüfmerkmaltabelle mit Zeilenköpfen')
+    await click(`document.querySelector('.check-overview__disclosure')`, 'Sauberkeitdetails für Vier-Spalten-Prüfung aufklappen')
+    await waitExpression(`document.querySelector('.check-overview__item-details td')?.colSpan===4`, 'Aufgeklappte Prüfmerkmaldetails über vier Spalten')
     const table = await evaluate(`(()=>{const table=document.querySelector('.check-overview__items');const headers=[...table.querySelectorAll('thead th')].map(cell=>cell.textContent.trim());const row=table.querySelector('tbody tr.check-overview__item');return {headers,columns:row?.cells.length,quantity:row?.querySelector('.check-overview__item-quantity')?.textContent.trim(),name:row?.querySelector('th[scope="row"]')?.textContent.trim(),status:row?.querySelector('.check-overview__item-status')?.textContent.trim(),detailColSpan:table.querySelector('.check-overview__item-details td')?.colSpan}})()`)
     await require(table.headers.join('|') === 'Prüfmerkmal|Menge|Hinweis|Zustand', `Spaltenköpfe fehlen oder sind nicht korrekt: ${JSON.stringify(table.headers)}`)
     await require(table.columns === 4 && table.detailColSpan === 4, `Prüfmerkmalzeile und aufgeklappte Details müssen vier Spalten verwenden: ${JSON.stringify(table)}`)
     await require(table.name === 'Sauberkeit' && table.quantity === '2 Stück' && table.status === 'Offen', `Prüfmerkmalname, separate Menge oder Zustand fehlt: ${JSON.stringify(table)}`)
     return 'Vier Spalten semantisch benannt; Menge getrennt vom Prüfmerkmal, Details über vier Spalten'
+  })
+
+  await step('US-4.17 Begründungshinweis ist in der betroffenen Prüfmerkmalzeile zugänglich', async () => {
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&[...document.querySelectorAll('.check-overview__item')].some(row=>row.querySelector('th[scope="row"]')?.textContent.trim()==='Tür')`, 'Begründetes Prüfmerkmal Tür in der abgeschlossenen Übersicht')
+    const state = await evaluate(`(()=>{const row=[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Tür');const hint=row?.querySelector('.check-overview__reasoned-hint');const description=hint?.querySelector('.visually-hidden');const icon=hint?.querySelector('svg');const style=hint&&getComputedStyle(hint);const background=row&&getComputedStyle(row.closest('.check-overview__unit')).backgroundColor;const rgb=value=>value.match(/[\\d.]+/g)?.slice(0,3).map(Number)??[];const luminance=value=>{const [r,g,b]=rgb(value).map(component=>component/255).map(component=>component<=.04045?component/12.92:((component+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};const contrast=style&&background?(Math.max(luminance(style.color),luminance(background))+.05)/(Math.min(luminance(style.color),luminance(background))+.05):0;return {hint:hint?.getAttribute('aria-label'),description:description?.textContent.trim(),title:hint?.getAttribute('title'),tabIndex:hint?.tabIndex,iconHidden:icon?.getAttribute('aria-hidden'),iconPaths:icon?.querySelectorAll('path').length??0,color:style?.color,background,contrast,doorStatus:row?.querySelector('.check-overview__item-status')?.textContent.trim(),cleanRowHasHint:[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Sauberkeit')?.querySelector('.check-overview__reasoned-hint')!==null,reasonedSummary:document.querySelector('.check-overview__summary')?.innerText.includes('Prüfmerkmal begründet nicht bewertet')??false,zeroSummary:document.querySelector('.check-overview__summary')?.innerText.includes('Menge 0')??false}})()`)
+    await require(state.hint === 'Prüfmerkmal begründet nicht bewertet', `Hinweisdreieck fehlt in der Begründungszeile oder nennt den falschen Hinweis: ${JSON.stringify(state)}`)
+    await require(state.description === 'Prüfmerkmal begründet nicht bewertet' && state.title === state.description && state.tabIndex === 0, `Hinweistext muss für Screenreader und Tastatur erreichbar sein: ${JSON.stringify(state)}`)
+    await require(state.iconHidden === 'true' && state.iconPaths > 0, `Warndreieck muss als Symbolform sichtbar und vor Assistenztechnik verborgen sein: ${JSON.stringify(state)}`)
+    await require(state.contrast >= 3, `Warndreieck-Kontrast unter 3:1: ${JSON.stringify(state)}`)
+    await require(state.doorStatus === 'Bewertet', `Begründete, erledigte Zeile muss ihren Haken behalten: ${JSON.stringify(state)}`)
+    await require(state.cleanRowHasHint === false, `Nicht begründete Sauberkeit-Zeile darf kein Warndreieck zeigen: ${JSON.stringify(state)}`)
+    await require(state.reasonedSummary === false, `Übersicht zeigt weiterhin die entfallene Zusammenfassung begründeter Prüfmerkmale: ${JSON.stringify(state)}`)
+    await require(state.zeroSummary === true, `Zusammenfassung für Menge 0 wurde unerwartet entfernt: ${JSON.stringify(state)}`)
+    return `Dreieck nur an Tür, Text per Screenreader und Tastatur, Haken erhalten, Kontrast ${state.contrast.toFixed(2)}:1; Menge-0-Zeile bleibt`
   })
 
   await step('US-4.17 Prüfmerkmal-Tabelle bei 320 px ohne Seitenscroll und Mengen fluchten', async () => {

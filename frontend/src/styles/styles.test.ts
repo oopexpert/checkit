@@ -51,6 +51,7 @@ const pairs: Array<{ name: string; fg: string; bg: string; min: number }> = [
   { name: 'Symbol ok auf Flaeche', fg: 'color-status-ok', bg: 'color-surface', min: 3 },
   { name: 'Symbol Fehler auf Flaeche', fg: 'color-status-error', bg: 'color-surface', min: 3 },
   { name: 'Symbol unbekannt auf Flaeche', fg: 'color-status-unknown', bg: 'color-surface', min: 3 },
+  { name: 'Warndreieck auf Kartenflaeche', fg: 'color-status-warning', bg: 'color-surface', min: 3 },
   { name: 'Haken/Kreuz auf Symbol ok', fg: 'color-on-status', bg: 'color-status-ok', min: 3 },
   { name: 'Haken/Kreuz auf Symbol Fehler', fg: 'color-on-status', bg: 'color-status-error', min: 3 },
   { name: 'Haken/Kreuz auf Symbol unbekannt', fg: 'color-on-status', bg: 'color-status-unknown', min: 3 },

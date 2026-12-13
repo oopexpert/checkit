@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -226,9 +227,8 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
           <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />
           <p className="check-overview__progress-text" role="status" aria-live="polite">{t('checks.overview.progressRatings', { rated: detail.summary.rated, total: detail.summary.total })}</p>
         </section>}
-        {detail.state === 'COMPLETED' && (detail.summary.missing > 0 || detail.summary.reasonedItems > 0 || detail.summary.zeroQuantityItems > 0 || (detail.summary.excludedUnits ?? 0) > 0) && <ul className="check-overview__summary">
+        {detail.state === 'COMPLETED' && (detail.summary.missing > 0 || detail.summary.zeroQuantityItems > 0 || (detail.summary.excludedUnits ?? 0) > 0) && <ul className="check-overview__summary">
           {detail.summary.missing > 0 && <li>{t('checks.overview.missingSummary', { count: detail.summary.missing })}</li>}
-          {detail.summary.reasonedItems > 0 && <li>{t('checks.overview.reasonedSummary', { count: detail.summary.reasonedItems })}</li>}
           {detail.summary.zeroQuantityItems > 0 && <li>{t('checks.overview.zeroSummary', { count: detail.summary.zeroQuantityItems })}</li>}
           {(detail.summary.excludedUnits ?? 0) > 0 && <li>{t((detail.summary.excludedUnits ?? 0) === 1 ? 'checks.summary.excludedUnits_one' : 'checks.summary.excludedUnits_other', {
             count: detail.summary.excludedUnits, names: (detail.summary.excludedUnitNames ?? []).join(', '),
@@ -269,6 +269,14 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                     const key = `${unit.name}:${item.checkElementType}`;
                     const quantity = item.quantity ?? item.defaultQuantity;
                     const expanded = detail.state === 'COMPLETED' && Boolean(expandedItems[key]);
+                    const itemReasoned = Boolean(item.reason) || item.ratings.some((rating) => rating.reasonLevel === 'ITEM');
+                    const reasonedRatingCount = item.ratings.filter((rating) => rating.reasonLevel === 'RATING').length;
+                    const hint = itemReasoned
+                      ? t('checks.overview.itemReasoned')
+                      : reasonedRatingCount > 0
+                        ? t(reasonedRatingCount === 1 ? 'checks.overview.reasonedRatings_one' : 'checks.overview.reasonedRatings_other', { count: reasonedRatingCount })
+                        : undefined;
+                    const hintId = `check-overview-hint-${encodeURIComponent(unit.name)}-${encodeURIComponent(item.checkElementType)}`;
                     return <Fragment key={item.checkElementType}>
                       <tr className="check-overview__item">
                         <th scope="row" className="check-overview__item-cell">
@@ -280,7 +288,11 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                         <td className="check-overview__item-quantity">{quantity !== null && (item.unit
                             ? t('checks.overview.itemQuantity', { value: formatQuantity(quantity), unit: item.unit })
                             : t('checks.overview.itemQuantityNoUnit', { value: formatQuantity(quantity) }))}</td>
-                        <td className="check-overview__item-hint" />
+                        <td className="check-overview__item-hint">{hint && <span className="check-overview__reasoned-hint" role="img" tabIndex={0}
+                          aria-label={hint} aria-describedby={hintId} title={hint} data-tooltip={hint}>
+                          <TriangleAlert className="check-overview__reasoned-icon" aria-hidden="true" focusable={false} strokeWidth={2.5} />
+                          <span id={hintId} className="visually-hidden">{hint}</span>
+                        </span>}</td>
                         <td className="check-overview__item-status">{(() => {
                           const done = !item.ratings.some((rating) => rating.state === 'MISSING');
                           return <ItemStatusSymbol done={done} label={t(done ? 'checks.overview.itemDone' : 'checks.overview.itemOpen')} />;
