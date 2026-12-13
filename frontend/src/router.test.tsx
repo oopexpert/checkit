@@ -7,6 +7,7 @@ import { resetApiClientForTests } from './api/client';
 import { AuthProvider } from './auth/AuthProvider';
 import { createI18n } from './i18n';
 import { runAxe } from './test/axe';
+import { provider } from './legal/provider';
 import { createTestRouter, routes } from './router';
 
 const sessionResponse = (authenticated: boolean, passwordChangeRequired = false, manageUsers = true, manageClients = true, myClients = false) => new Response(JSON.stringify({
@@ -52,7 +53,9 @@ describe('Produktive Routentabelle', () => {
   });
 
   it('Layout-Routen: Aufbau der produktiven Tabelle', () => {
-    const authenticatedLayout = routes.find((route) => route.children?.some((child) => child.index));
+    const siteLayout = routes[0];
+    const pageRoutes = siteLayout.children ?? [];
+    const authenticatedLayout = pageRoutes.find((route) => route.children?.some((child) => child.index));
     expect(authenticatedLayout).toBeDefined();
     const children = authenticatedLayout?.children ?? [];
     expect(children.find((route) => route.index)?.path).toBeUndefined();
@@ -64,8 +67,9 @@ describe('Produktive Routentabelle', () => {
     expect(clientsLayout?.children?.map((route) => route.path)).toEqual(['clients', 'clients/new', 'clients/:client/rename', 'clients/:client/managers']);
     const memberLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'my-clients'));
     expect(memberLayout?.children?.map((route) => route.path)).toEqual(['my-clients', 'my-clients/:client', 'my-clients/:client/inspectors', 'my-clients/:client/categories', 'my-clients/:client/categories/new', 'my-clients/:client/categories/:category', 'my-clients/:client/check-element-types', 'my-clients/:client/check-element-types/new', 'my-clients/:client/check-element-types/:type/edit', 'my-clients/:client/units-under-test', 'my-clients/:client/units-under-test/new', 'my-clients/:client/units-under-test/:unit', 'my-clients/:client/units-under-test/:unit/rename', 'my-clients/:client/categories/:category/rename', 'my-clients/:client/profiles', 'my-clients/:client/profiles/new', 'my-clients/:client/profiles/:profile/rename', 'my-clients/:client/profiles/:profile/quality-element-types/:qualityElementType/rename', 'my-clients/:client/profiles/:profile', 'my-clients/:client/checks', 'my-clients/:client/checks/new', 'my-clients/:client/checks/:check/summary', 'my-clients/:client/checks/:check', 'my-clients/:client/checks/:check/units/:unit/items/:item']);
-    expect(routes.filter((route) => ['/password', '/login', '/status', '/forbidden', '*'].includes(route.path ?? '')).map((route) => route.path))
-      .toEqual(['/password', '/login', '/status', '/forbidden', '*']);
+    expect(pageRoutes.filter((route) => ['/password', '/login', '/status', '/impressum', '/forbidden', '*'].includes(route.path ?? '')).map((route) => route.path))
+      .toEqual(['/password', '/login', '/status', '/impressum', '/forbidden', '*']);
+    expect(siteLayout.children?.some((route) => route.path === '/impressum')).toBe(true);
   });
 
   it.each(['/', '/account', '/users', '/users/new', '/users/anna', '/clients', '/clients/new'])('leitet %s anonym mit Rueckkehrziel um', async (path) => {
@@ -150,7 +154,7 @@ describe('Produktive Routentabelle', () => {
   it('Prüfer ohne Fachnavigation erhält kein leeres nav, aber den Logo-Link zur Startseite', async () => {
     renderProductionRoutes(['/account'], true, false, false, undefined, false, false);
     await screen.findByRole('heading', { name: 'Mein Konto' });
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Hauptnavigation' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'CheckIt – zur Startseite' })).toHaveAttribute('href', '/');
   });
 
@@ -163,7 +167,7 @@ describe('Produktive Routentabelle', () => {
       ['/users/anna', 'Benutzer', 'Benutzerdetail – CheckIt'],
       ['/clients', 'Mandanten', 'Mandanten – CheckIt'],
       ['/clients/new', 'Mandant anlegen', 'Mandant anlegen – CheckIt'],
-      ['/clients/Acme/rename', 'Mandant umbenennen', 'Mandant umbenennen – CheckIt'],
+      ['/clients/Acme/rename', 'Mandant bearbeiten', 'Mandant bearbeiten – CheckIt'],
       ['/clients/Acme/managers', 'Manager von Acme', 'Manager von Acme – CheckIt'],
     ]) {
       const { router } = renderProductionRoutes([path], true, false, true);
@@ -228,7 +232,7 @@ describe('Produktive Routentabelle', () => {
   });
 
   it('reserviert profiles/new vor der Detailroute', () => {
-    const root = routes.find((route) => route.children?.some((child) => child.index));
+    const root = routes[0].children?.find((route) => route.children?.some((child) => child.index));
     const memberLayout = root?.children?.find((route) => route.children?.some((child) => child.path === 'my-clients'));
     const paths = memberLayout?.children?.map((route) => route.path) ?? [];
     expect(paths.indexOf('my-clients/:client/profiles/new')).toBeLessThan(paths.indexOf('my-clients/:client/profiles/:profile'));
@@ -282,5 +286,80 @@ describe('Produktive Routentabelle', () => {
     expect(screen.getByRole('link', { name: 'CheckIt – zur Startseite' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByRole('banner')).toHaveLength(1);
     expect(screen.getAllByRole('main')).toHaveLength(1);
+  });
+
+  it.each([
+    ['/login', false, false],
+    ['/status', false, false],
+    ['/password', true, true],
+    ['/forbidden', true, false],
+    ['/not-found', false, false],
+    ['/impressum', false, false],
+    ['/account', true, false],
+  ])('zeigt auf %s genau einen Fussbereich mit einem Impressumslink', async (path, authenticated, passwordChangeRequired) => {
+    renderProductionRoutes([path], authenticated, passwordChangeRequired);
+    await screen.findByRole('contentinfo');
+    expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getAllByRole('link', { name: 'Impressum' })).toHaveLength(1);
+    expect(within(footer).getByRole('link', { name: 'Impressum' })).toHaveAttribute('href', '/impressum');
+  });
+
+  it('zeigt auch auf einer verweigerten geschuetzten Route genau einen Fussbereich', async () => {
+    renderProductionRoutes(['/users'], true, false, false);
+    await screen.findByRole('heading', { name: 'Keine Berechtigung' });
+    expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
+    expect(within(screen.getByRole('contentinfo')).getAllByRole('link', { name: 'Impressum' })).toHaveLength(1);
+  });
+
+
+  it('stellt das öffentliche Impressum auch angemeldet im AppFrame dar', async () => {
+    const user = userEvent.setup();
+    const { router } = renderProductionRoutes(['/account'], true);
+    await screen.findByRole('heading', { name: 'Mein Konto' });
+    await user.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Impressum' }));
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Impressum' });
+    expect(router.state.location.pathname).toBe('/impressum');
+    expect(heading).toHaveFocus();
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
+    await router.navigate(-1);
+    expect(await screen.findByRole('heading', { name: 'Mein Konto' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/account');
+  });
+
+  it('erreicht das Impressum anonym über den Footer ohne Umleitung zur Anmeldung', async () => {
+    const user = userEvent.setup();
+    const { router } = renderProductionRoutes(['/login']);
+    await screen.findByRole('heading', { name: 'Anmelden' });
+    await user.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Impressum' }));
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Impressum' });
+    expect(router.state.location.pathname).toBe('/impressum');
+    expect(heading).toHaveFocus();
+    expect(screen.getByText(provider.name)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: provider.email })).toHaveAttribute('href', `mailto:${provider.email}`);
+    expect(screen.queryByRole('heading', { name: 'Anmelden' })).not.toBeInTheDocument();
+  });
+
+  it('stellt das Impressum anonym direkt bereit und bleibt auf /impressum', async () => {
+    const { router } = renderProductionRoutes(['/impressum']);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Impressum' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/impressum');
+    expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Impressum' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('stellt ein angemeldetes Impressum direkt mit Kopfzeile und Footer bereit', async () => {
+    renderProductionRoutes(['/impressum'], true);
+    await screen.findByRole('heading', { level: 1, name: 'Impressum' });
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
+  });
+
+  it('rendert Seiten-ohne-Route im Seitenrahmen mit genau einem Footer', async () => {
+    renderProductionRoutes(['/not-found']);
+    await screen.findByRole('heading', { name: 'Seite nicht gefunden' });
+    expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
+    expect(within(screen.getByRole('contentinfo')).getAllByRole('link', { name: 'Impressum' })).toHaveLength(1);
   });
 });

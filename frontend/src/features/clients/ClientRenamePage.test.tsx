@@ -57,12 +57,12 @@ describe('ClientRenamePage', () => {
     const { container } = renderPage(fetchMock);
     expect(screen.getByRole('status')).toHaveTextContent('Mandant wird geladen');
     await act(async () => resolveDetail?.(json(client)));
-    const heading = await screen.findByRole('heading', { name: 'Mandant umbenennen' });
+    const heading = await screen.findByRole('heading', { name: 'Mandant bearbeiten' });
     expect(heading).toHaveFocus();
-    expect(document.title).toBe('Mandant umbenennen – CheckIt');
+    expect(document.title).toBe('Mandant bearbeiten – CheckIt');
     expect(screen.getByLabelText('Name')).toHaveValue('Acme');
     expect(screen.getByText('1 bis 100 Zeichen, ohne „/“ und „\\“.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Umbenennen' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled();
     expect(screen.getByRole('link', { name: 'Abbrechen' })).toHaveAttribute('href', '/clients');
     expect(container.textContent).not.toContain('version');
     expect(window.location.href).not.toContain('version');
@@ -91,7 +91,7 @@ describe('ClientRenamePage', () => {
     const input = await screen.findByLabelText('Name');
     await userEvent.clear(input);
     await userEvent.type(input, ' Acme ');
-    await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/clients'));
     expect(fetchMock.mock.calls.filter(([url, options]) => url === '/api/clients/Acme' && (options as RequestInit | undefined)?.method === 'PUT')).toHaveLength(0);
   });
@@ -104,7 +104,7 @@ describe('ClientRenamePage', () => {
     const { router } = renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name'));
     await userEvent.type(screen.getByLabelText('Name'), 'ACME');
-    await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     const result = await screen.findByRole('cell', { name: 'ACME Umbenannt' });
     await waitFor(() => expect(result).toHaveFocus());
     expect(router.state.location.pathname).toBe('/clients');
@@ -130,7 +130,7 @@ describe('ClientRenamePage', () => {
     renderPage(fetchMock);
     const input = await screen.findByLabelText('Name');
     await userEvent.clear(input); await userEvent.type(input, 'Neu');
-    await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(input).toHaveFocus();
     expect(input).toHaveAttribute('aria-describedby', 'client-name-hint client-name-error');
@@ -142,7 +142,7 @@ describe('ClientRenamePage', () => {
     fetchMock.mockResolvedValueOnce(problem(409, 'CLIENT_ALREADY_EXISTS', [{ field: 'name', code: 'NAME_TAKEN', params: {} }]));
     renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name')); await userEvent.type(screen.getByLabelText('Name'), 'Other');
-    await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Dieser Mandantenname ist bereits vergeben.')).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveFocus();
     expect(screen.getByLabelText('Name')).toHaveValue('Other');
@@ -154,7 +154,7 @@ describe('ClientRenamePage', () => {
     fetchMock.mockResolvedValueOnce(json({ name: 'Servername', version: 9, counts: emptyCounts }));
     renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name')); await userEvent.type(screen.getByLabelText('Name'), 'Mein Name');
-    await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Zwischenzeitlich geändert, bitte neu laden.');
     expect(screen.getByLabelText('Name')).toHaveValue('Mein Name');
     await userEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
@@ -167,7 +167,7 @@ describe('ClientRenamePage', () => {
     fetchMock.mockResolvedValueOnce(problem(404, 'CLIENT_NOT_FOUND'));
     renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name')); await userEvent.type(screen.getByLabelText('Name'), 'Neu');
-    await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByRole('heading', { name: 'Dieser Mandant existiert nicht mehr.' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Zur Mandantenliste' })).toBeInTheDocument();
   });
@@ -263,7 +263,7 @@ describe('ClientRenamePage', () => {
     fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveRename = resolve; }));
     renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name')); await userEvent.type(screen.getByLabelText('Name'), 'Neu');
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Umbenennen' }));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Speichern' }));
     expect(fetchMock.mock.calls.filter(([url, options]) => url === '/api/clients/Acme' && (options as RequestInit).method === 'PUT')).toHaveLength(1);
     expect(screen.getByLabelText('Name')).toBeEnabled();
     await act(async () => resolveRename?.(json({ name: 'Neu', version: 8 })));
@@ -290,7 +290,7 @@ describe('ClientRenamePage', () => {
     fetchMock.mockResolvedValueOnce(problem(status, code));
     renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name')); await userEvent.type(screen.getByLabelText('Name'), 'Neu');
-    const submit = screen.getByRole('button', { name: 'Umbenennen' });
+    const submit = screen.getByRole('button', { name: 'Speichern' });
     await userEvent.click(submit);
     expect(await screen.findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut.');
     await waitFor(() => expect(submit).toHaveFocus());
@@ -302,7 +302,7 @@ describe('ClientRenamePage', () => {
     fetchMock.mockResolvedValueOnce(problem(401, 'SESSION_EXPIRED'));
     renderPage(fetchMock);
     await userEvent.clear(await screen.findByLabelText('Name')); await userEvent.type(screen.getByLabelText('Name'), 'Neu');
-    await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut.');
   });
 });

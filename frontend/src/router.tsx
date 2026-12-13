@@ -40,6 +40,12 @@ import { NewCheckPage } from './features/checks/NewCheckPage';
 import { CheckOverviewPlaceholder } from './features/checks/CheckOverviewPlaceholder';
 import { CheckCapturePage } from './features/checks/CheckCapturePage';
 import { CheckSummaryPage } from './features/checks/CheckSummaryPage';
+import { LegalFooter } from './components/LegalFooter';
+import { ImprintPage } from './features/legal/ImprintPage';
+
+function SiteLayout() {
+  return <div className="site-shell"><div className="site-content"><Outlet /></div><LegalFooter /></div>;
+}
 
 function AuthenticatedLayout() {
   return <RequireAuth><RequirePasswordChanged><AppFrame><Outlet /></AppFrame></RequirePasswordChanged></RequireAuth>;
@@ -62,6 +68,10 @@ function OptionalAppFrame({ children }: { children: ReactNode }) {
   const authenticated = auth?.state.status === 'authenticated';
   const keyedChildren = <Fragment key={authenticated ? 'authenticated' : 'public'}>{children}</Fragment>;
   return authenticated ? <AppFrame>{keyedChildren}</AppFrame> : <main>{keyedChildren}</main>;
+}
+
+function SiteNotFoundPage() {
+  return <OptionalAppFrame><PublicNotFoundPage /></OptionalAppFrame>;
 }
 
 function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
@@ -118,15 +128,16 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
       ],
     },
   ];
-
-  return [
+  const pageRoutes: RouteObject[] = [
     { element: <AuthenticatedLayout />, children: authenticatedChildren },
     { path: '/password', element: <RequireAuth><RequirePasswordChange><PasswordPage /></RequirePasswordChange></RequireAuth> },
     { path: '/login', element: <LoginPage /> },
     { path: '/status', element: <StatusPage /> },
+    { path: '/impressum', element: <OptionalAppFrame><ImprintPage /></OptionalAppFrame> },
     { path: '/forbidden', element: <OptionalAppFrame><ForbiddenPage /></OptionalAppFrame> },
-    { path: '*', element: <OptionalAppFrame><PublicNotFoundPage /></OptionalAppFrame> },
+    { path: '*', element: <SiteNotFoundPage /> },
   ];
+  return [{ element: <SiteLayout />, children: pageRoutes }];
 }
 
 /** Öffentliche Statusseite und geschützte Layout-Routen. */

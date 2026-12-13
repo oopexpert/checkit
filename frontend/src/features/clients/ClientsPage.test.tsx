@@ -67,11 +67,11 @@ describe('ClientsPage', () => {
     expect(screen.queryByRole('heading', { name: 'Mandanten' })).not.toHaveFocus();
   });
 
-  it('bietet pro Mandant einen Umbenennen-Link mit lesbarem Zugriffsname', async () => {
+  it('bietet pro Mandant einen Bearbeiten-Link mit lesbarem Zugriffsname', async () => {
     vi.mocked(fetchClients).mockResolvedValue({ clients: [{ name: 'Ähre & Co', version: 3 }] });
     renderPage();
-    expect(await screen.findByRole('link', { name: 'Mandant ‚Ähre & Co‘ umbenennen' })).toHaveAttribute('href', '/clients/%C3%84hre%20%26%20Co/rename');
-    expect(screen.getByRole('link', { name: 'Mandant ‚Ähre & Co‘ umbenennen' })).toHaveTextContent('Umbenennen');
+    expect(await screen.findByRole('link', { name: 'Mandant ‚Ähre & Co‘ bearbeiten' })).toHaveAttribute('href', '/clients/%C3%84hre%20%26%20Co/rename');
+    expect(screen.getByRole('link', { name: 'Mandant ‚Ähre & Co‘ bearbeiten' })).toHaveTextContent('Bearbeiten');
     expect(screen.getByRole('link', { name: 'Manager von ‚Ähre & Co‘' })).toHaveAttribute('href', '/clients/%C3%84hre%20%26%20Co/managers');
   });
 

@@ -177,7 +177,7 @@ export function ClientRename({ deps }: { deps: ClientRenameDeps }) {
         </FormField>
         {formError && <ErrorNotice code={formError} />}
         <div className="user-form__actions">
-          <button ref={submitButtonRef} className="button" type="submit" disabled={pending}>{pending ? t('clients.renamePending') : t('clients.rename')}</button>
+          <button ref={submitButtonRef} className="button" type="submit" disabled={pending}>{pending ? t('clients.renamePending') : t('clients.save')}</button>
           <Link ref={cancelRef} className="button button--secondary" to="/clients">{t('clients.cancel')}</Link>
         </div>
       </form>

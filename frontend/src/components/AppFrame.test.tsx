@@ -63,7 +63,7 @@ describe('AppFrame', () => {
   it('gibt ohne Navigationsrechte kein leeres nav aus', async () => {
     renderFrame(vi.fn().mockResolvedValue(session(false, false, false)));
     await screen.findByRole('heading', { name: 'Willkommen bei CheckIt' });
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Hauptnavigation' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'CheckIt – zur Startseite' })).toBeInTheDocument();
   });
 

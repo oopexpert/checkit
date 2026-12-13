@@ -31,7 +31,7 @@ describe('Sandbox registry', () => {
          const heading = entry.id === 'account-menu' ? 'Kontomenü'
             : entry.id === 'delete-entity-action'
             ? 'Komponenten'
-              : entry.id === 'client-rename-delete' ? 'Mandant umbenennen'
+              : entry.id === 'client-rename-delete' ? 'Mandant bearbeiten'
             : entry.id !== 'quality-element-type-rename' && scenario.id === 'forbidden'
           ? 'Keine Berechtigung'
               : entry.id === 'check-capture' ? (['server-error', 'pending', 'direct-completed'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : scenario.id === 'completed' ? 'Standard – Version 3' : 'WC 2: Mülleimer')

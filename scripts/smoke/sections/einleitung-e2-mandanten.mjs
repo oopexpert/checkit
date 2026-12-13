@@ -295,8 +295,8 @@ export async function run(ctx) {
 
   // US-2.33 endet als Administrator in der Mandantenliste mit einem Mandanten.
   await step('US-2.33 Link-Hover und geschlossene Unterstreichung', async () => {
-    await waitExpression(`location.pathname === '/clients' && !![...document.querySelectorAll('tbody a')].find((link)=>link.textContent.trim()==='Umbenennen')`, 'Mandantentabelle mit Inhaltslink')
-    const linkExpression = `[...document.querySelectorAll('tbody a')].find((link)=>link.textContent.trim()==='Umbenennen')`
+    await waitExpression(`location.pathname === '/clients' && !![...document.querySelectorAll('tbody a')].find((link)=>link.textContent.trim()==='Bearbeiten')`, 'Mandantentabelle mit Inhaltslink')
+    const linkExpression = `[...document.querySelectorAll('tbody a')].find((link)=>link.textContent.trim()==='Bearbeiten')`
     const resting = await evaluate(`(() => { const s=getComputedStyle(${linkExpression}); return {color:s.color,skipInk:s.textDecorationSkipInk,thickness:s.textDecorationThickness} })()`)
     await require(resting.skipInk === 'none', `Unterstreichung spart Unterlaengen aus: ${JSON.stringify(resting)}`)
     await hover(linkExpression, 'Umbenennen-Inhaltslink')
@@ -416,7 +416,7 @@ export async function run(ctx) {
     await fill('#client-name', renameOriginalName)
     await click(`document.querySelector('button[type=submit]')`, 'Ausgangsmandant anlegen')
     await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.includes(${JSON.stringify(renameOriginalName)}))`, 'Ausgangsmandant in Liste')
-    const accessibleName = `Mandant ‚${renameOriginalName}‘ umbenennen`
+    const accessibleName = `Mandant ‚${renameOriginalName}‘ bearbeiten`
     await click(`[...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(accessibleName)})`, accessibleName)
     const renamePath = `/clients/${encodeURIComponent(renameOriginalName)}/rename`
     await waitExpression(`location.pathname === ${JSON.stringify(renamePath)} && document.querySelector('#client-name')?.value === ${JSON.stringify(renameOriginalName)}`, 'Umbenennen-Seite mit vorbelegtem Namen')
@@ -438,7 +438,7 @@ export async function run(ctx) {
   })
 
   await step('US-2.11 vorhandenen Namen verwenden -> exakter Feldfehler, Eingabe bleibt', async () => {
-    const accessibleName = `Mandant ‚${renameCaseName}‘ umbenennen`
+    const accessibleName = `Mandant ‚${renameCaseName}‘ bearbeiten`
     await click(`[...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(accessibleName)})`, accessibleName)
     await waitExpression(`location.pathname === ${JSON.stringify(`/clients/${encodeURIComponent(renameCaseName)}/rename`)} && !!document.querySelector('#client-name')`, 'Formular fuer Namenskonflikt')
     await fill('#client-name', 'Acme')
@@ -479,7 +479,7 @@ export async function run(ctx) {
   })
 
   await step('US-2.11 veralteter Stand -> VERSION_CONFLICT, Eingabe bleibt und Neu laden', async () => {
-    const accessibleName = `Mandant ‚${renameDoubleClickName}‘ umbenennen`
+    const accessibleName = `Mandant ‚${renameDoubleClickName}‘ bearbeiten`
     await click(`[...document.querySelectorAll('a')].find((link) => link.getAttribute('aria-label') === ${JSON.stringify(accessibleName)})`, accessibleName)
     await waitExpression(`location.pathname === ${JSON.stringify(`/clients/${encodeURIComponent(renameDoubleClickName)}/rename`)} && !!document.querySelector('#client-name')`, 'Formular fuer Versionskonflikt')
     await fill('#client-name', conflictSubmitName)

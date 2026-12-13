@@ -105,6 +105,17 @@
     "checkedAt": "Zuletzt geprüft: {{time}}",
     "announcement": "Status aktualisiert. {{backend}}. {{database}}."
   },
+  "legal": {
+    "imprint": {
+      "documentTitle": "Impressum – CheckIt",
+      "heading": "Impressum",
+      "sectionHeading": "Angaben gemäß § 5 DDG",
+      "name": "Name",
+      "address": "Anschrift",
+      "contact": "Kontakt",
+      "email": "E-Mail"
+    }
+  },
   "users": {
     "documentTitle": "Benutzer – CheckIt",
     "createDocumentTitle": "Benutzer anlegen – CheckIt",
@@ -168,10 +179,10 @@
   "clients": {
     "documentTitle": "Mandanten – CheckIt",
     "createDocumentTitle": "Mandant anlegen – CheckIt",
-    "renameDocumentTitle": "Mandant umbenennen – CheckIt",
+    "renameDocumentTitle": "Mandant bearbeiten – CheckIt",
     "heading": "Mandanten",
     "createHeading": "Mandant anlegen",
-    "renameHeading": "Mandant umbenennen",
+    "renameHeading": "Mandant bearbeiten",
     "create": "Mandant anlegen",
     "cancel": "Abbrechen",
     "name": "Name",
@@ -185,11 +196,12 @@
     "count_other": "{{count}} Mandanten",
     "newlyCreated": "Neu angelegt",
     "renamed": "Umbenannt",
-    "rename": "Umbenennen",
+    "rename": "Bearbeiten",
+    "save": "Speichern",
     "managers": "Manager",
     "managersAccessible": "Manager von ‚{{name}}‘",
-    "renameAccessible": "Mandant ‚{{name}}‘ umbenennen",
-    "renamePending": "Mandant wird umbenannt…",
+    "renameAccessible": "Mandant ‚{{name}}‘ bearbeiten",
+    "renamePending": "Mandant wird gespeichert…",
     "loadingDetail": "Mandant wird geladen…",
     "notFound": "Dieser Mandant existiert nicht mehr.",
     "backToList": "Zur Mandantenliste",

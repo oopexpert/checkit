@@ -23,6 +23,18 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.app).not.toHaveProperty('name');
     expect(de.auth.login).not.toHaveProperty('lockoutHint');
   });
+  it('enthält alle Texte für Footer und Impressum', () => {
+    expect(de.legal).not.toHaveProperty('footerNavigation');
+    expect(de.legal.imprint).toEqual({
+      documentTitle: 'Impressum – CheckIt',
+      heading: 'Impressum',
+      sectionHeading: 'Angaben gemäß § 5 DDG',
+      name: 'Name',
+      address: 'Anschrift',
+      contact: 'Kontakt',
+      email: 'E-Mail',
+    });
+  });
   it('findet Quelldateien (Test ist nicht leer gelaufen)', () => {
     expect(Object.keys(sources).some((path) => path.endsWith('StatusPage.tsx'))).toBe(true);
   });
