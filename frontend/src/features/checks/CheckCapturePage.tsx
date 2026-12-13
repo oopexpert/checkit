@@ -652,8 +652,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       {detail && current && <>
         {readOnly && <p className="check-capture__readonly">{t('checks.capture.completed')}</p>}
         <section className="check-capture__progress">
-          <p>{t('checks.overview.progress', { rated: displayDetail!.summary.rated, total: displayDetail!.summary.total })}</p>
           <progress max={displayDetail!.summary.total || 1} value={displayDetail!.summary.rated} aria-label={t('checks.overview.progressLabel')} />
+          <p className="check-capture__progress-text">{t('checks.overview.progress', { rated: displayDetail!.summary.rated, total: displayDetail!.summary.total })}</p>
         </section>
         {!readOnly && (nextMissing
           ? <button className="button button--secondary check-capture__next-missing" type="button" onClick={() => void goTo(nextMissing)}>{t('checks.capture.nextMissing')}</button>
