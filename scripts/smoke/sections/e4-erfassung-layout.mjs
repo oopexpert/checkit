@@ -147,4 +147,12 @@ export async function run(ctx) {
     await require(open.length === 2 && open.every((row) => row.width === '1px' && row.hidden === ''), `Offene Bewertungen dürfen keinen grünen Rahmen haben: ${JSON.stringify(rows)}`)
     return `${rated.name} (gespeichert) mit 3 px grünem Rahmen und Text Bewertet, die zwei offenen Zeilen ohne Rahmen`
   })
+  await step('US-4.31 Desktop: Mengenfeld rechts auf Höhe der Überschrift, daneben nur die Einheit', async () => {
+    await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')
+    const r = await evaluate(`(()=>{const h=document.querySelector('h1').getBoundingClientRect();const f=document.querySelector('#capture-quantity').getBoundingClientRect();const unit=document.querySelector('.check-capture__unit');const u=unit?.getBoundingClientRect();const label=document.querySelector('label[for="capture-quantity"]').getBoundingClientRect();const bodyText=document.querySelector('.check-capture__body').innerText;return {width:innerWidth,heading:{top:h.top,bottom:h.bottom,left:h.left},field:{top:f.top,bottom:f.bottom,left:f.left,width:f.width},unitText:unit?.textContent.trim()??'',unit:u&&{left:u.left},labelPx:label.width*label.height,mengeSichtbar:bodyText.includes('Menge (')}})()`)
+    await require(r.field.top < r.heading.bottom && r.field.bottom > r.heading.top && r.field.left > r.heading.left + 200, `Mengenfeld muss rechts in der Zeile der Überschrift stehen: ${JSON.stringify(r)}`)
+    await require(r.unitText === 'Stück' && r.unit && r.unit.left >= r.field.left + r.field.width, `Einheit muss rechts neben dem Feld stehen: ${JSON.stringify(r)}`)
+    await require(r.labelPx <= 1 && !r.mengeSichtbar, `Beschriftung "Menge (Stück)" darf nicht sichtbar sein: ${JSON.stringify(r)}`)
+    return `Feld ${r.field.width.toFixed(0)} px breit rechts neben der Überschrift, Einheit "${r.unitText}" daneben, keine sichtbare Beschriftung`
+  })
 }

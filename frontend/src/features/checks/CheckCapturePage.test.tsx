@@ -592,6 +592,18 @@ describe('CheckCapture', () => {
     expect(screen.queryByText('Bewertet')).not.toBeInTheDocument();
   });
 
+  it('setzt das Mengenfeld in die Zeile der Überschrift, zeigt daneben nur die Einheit und behält den zugänglichen Namen', async () => {
+    const view = renderCapture();
+    const field = await screen.findByLabelText('Menge (Stück)');
+    const row = view.container.querySelector('.check-capture__heading-row') as HTMLElement;
+    expect(row).toContainElement(screen.getByRole('heading', { level: 1 }));
+    expect(row).toContainElement(field);
+    const unit = row.querySelector('.check-capture__unit') as HTMLElement;
+    expect(unit).toHaveTextContent('Stück');
+    expect(unit).toHaveAttribute('aria-hidden', 'true');
+    expect(row.querySelector('label[for="capture-quantity"]')).toHaveClass('visually-hidden');
+  });
+
   it('zeigt "Als Nächstes" als Link rechts neben "Übersicht", mit Adresse, und prüft wie bisher der Knopf (Pflichtbegründung hält auf der Seite)', async () => {
     const view = renderCapture();
     await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });

@@ -661,7 +661,17 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           {t('checks.capture.nextTarget', { unit: next.unit.name, item: next.item.checkElementType })}</Link>
         : <span className="check-capture__next-link">{t('checks.capture.lastTarget')}</span>)}
     </div>
-      <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
+    <div className="check-capture__heading-row">
+        <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
+      {detail && current && <div className="check-capture__quantity-field">
+        <label htmlFor="capture-quantity" className="visually-hidden">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
+              <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={current.item.defaultQuantity === null ? t('checks.capture.quantityPlaceholder') : undefined} value={unitExcluded || itemReasoned(current.item, reasonSelected) ? '' : quantityText} readOnly={readOnly} disabled={!readOnly && (unitExcluded || itemReasoned(current.item, reasonSelected))}
+                aria-invalid={Boolean(errors.quantity)} aria-describedby={`${current.item.defaultQuantity === null ? 'capture-quantity-hint ' : ''}${errors.quantity ? 'capture-quantity-error' : ''}`.trim() || undefined}
+                onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => { setQuantityText(event.target.value); setQuantityDirty(true); setErrors((prev) => ({ ...prev, quantity: '' })); }}
+                onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
+        {current.item.unit && <span className="check-capture__unit" aria-hidden="true">{current.item.unit}</span>}
+      </div>}
+    </div>
     <div className="check-capture__body">
       {!detail && !failedLoad && <p role="status">{t('checks.capture.loading')}</p>}
       {failedLoad && <div role="alert"><ErrorNotice code="GENERIC"/><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('checks.capture.retry')}</button></div>}
@@ -679,12 +689,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           disabled={actionPending || saveState === 'saving'} onClick={openUnitReasonDialog}>{t('checks.capture.unitReasonAction', { unit: current.unit.name })}</button>}
         {unitExcluded && <p className="check-capture__reason" role="status">{t('checks.capture.unitReasonSaved', { reason: current.unit.reason })}</p>}
         <div className="check-capture__quantity">
-          <label htmlFor="capture-quantity">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
           {!unitExcluded && !itemReasoned(current.item, reasonSelected) && hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
-          <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={current.item.defaultQuantity === null ? t('checks.capture.quantityPlaceholder') : undefined} value={unitExcluded || itemReasoned(current.item, reasonSelected) ? '' : quantityText} readOnly={readOnly} disabled={!readOnly && (unitExcluded || itemReasoned(current.item, reasonSelected))}
-            aria-invalid={Boolean(errors.quantity)} aria-describedby={`${current.item.defaultQuantity === null ? 'capture-quantity-hint ' : ''}${errors.quantity ? 'capture-quantity-error' : ''}`.trim() || undefined}
-            onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => { setQuantityText(event.target.value); setQuantityDirty(true); setErrors((prev) => ({ ...prev, quantity: '' })); }}
-            onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
           <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
           {current.item.defaultQuantity === null && <p id="capture-quantity-hint" className="check-capture__hint">{t('checks.capture.noDefault')}</p>}
           {(quantityValue === 0 || current.item.quantity === 0) && <p className="check-capture__hint">{t('checks.capture.quantityZeroHint')}</p>}

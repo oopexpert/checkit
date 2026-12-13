@@ -329,11 +329,15 @@ body {
 .check-capture__topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2) var(--space-4); margin-block-end: var(--space-3); }
 .check-capture__next-link { margin-inline-start: auto; text-align: end; overflow-wrap: anywhere; }
 .check-capture__readonly { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
-.check-capture__quantity { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-block-end: var(--space-6); }
-.check-capture__quantity label { font-weight: var(--font-weight-action); }
-.check-capture__quantity input, .check-capture__rating input { min-width: 5rem; min-height: var(--target-size); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-1); font: inherit; font-size: 1rem; }
-.check-capture__quantity input { inline-size: var(--capture-field-width); font-variant-numeric: tabular-nums; }
-.check-capture__quantity input, .check-capture__rating-input { grid-column: 1 / -1; }
+.check-capture__quantity { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-block-end: 0; }
+.check-capture__quantity-field input, .check-capture__rating input { min-width: 5rem; min-height: var(--target-size); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-1); font: inherit; font-size: 1rem; }
+.check-capture__quantity-field input { inline-size: var(--capture-field-width); font-variant-numeric: tabular-nums; }
+.check-capture__heading-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); margin-block-end: var(--space-6); }
+.check-capture__heading-row .page-heading { flex: 1 1 12rem; margin: 0; }
+.check-capture__quantity-field { display: flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
+.check-capture__unit { white-space: nowrap; }
+.check-capture__quantity .check-capture__error:empty { min-height: 0; }
+.check-capture__rating-input { grid-column: 1 / -1; }
 .check-capture__rating-input { display: grid; grid-template-columns: var(--capture-field-width) auto; align-items: center; gap: var(--space-3); }
 .check-capture__rating-input input { width: 100%; }
 .check-capture__rating-controls { display: grid; grid-template-areas: 'input' 'error' 'mode' 'ok'; grid-template-columns: minmax(0, 1fr); justify-items: start; row-gap: 0; min-width: 0; }
