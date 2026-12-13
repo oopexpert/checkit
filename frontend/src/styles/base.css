@@ -383,7 +383,7 @@ body {
 .check-capture__actions { display: grid; gap: var(--space-3); margin-block-start: var(--space-5); }
 .check-capture__actions > p { min-height: 1.5em; margin: 0; color: var(--color-text-muted); }
 .check-capture__actions .button { width: 100%; min-height: var(--target-size); }
-.check-capture__primary { width: 100%; min-height: var(--target-size); margin-block: var(--space-4); }
+.check-capture__primary { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: var(--target-size); margin-block: var(--space-4); text-align: center; text-decoration: none; }
 .check-capture__reason { display: grid; gap: var(--space-2); margin-block: var(--space-4) var(--space-6); }
 .check-capture__reason-toggle { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--target-size); text-align: center; }
 .check-capture__reason-toggle[aria-pressed="true"] { border-color: var(--color-action); box-shadow: inset 0 0 0 var(--focus-ring-width) var(--color-action); }

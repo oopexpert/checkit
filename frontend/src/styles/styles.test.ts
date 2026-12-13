@@ -96,6 +96,10 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(contrast(colorToken('color-text'), colorToken('color-background'))).toBeGreaterThanOrEqual(7);
   });
 
+  it('zeigt die Hauptaktion der Erfassung auch als Link (a) in voller Breite, mit Abstand und ohne Unterstreichung (a ist ohne display inline und ignorierte Breite und Abstand)', () => {
+    expect(baseCss).toMatch(/\.check-capture__primary\s*\{[^}]*display:\s*flex[^}]*width:\s*100%[^}]*margin-block:\s*var\(--space-4\)[^}]*text-decoration:\s*none/);
+  });
+
   it('rahmt erledigte Bewertungen kraeftig gruen (Eingabefeld bzw. ganze Zeile) mit ausreichendem Kontrast', () => {
     expect(baseCss).toMatch(/\.check-capture__rating--rated \.check-capture__rating-input input\s*\{[^}]*border:\s*var\(--focus-ring-width\) solid var\(--color-status-ok\)/);
     expect(baseCss).toMatch(/\.check-capture__rating--reasoned\s*\{[^}]*border:\s*var\(--focus-ring-width\) solid var\(--color-status-ok\)/);

@@ -167,4 +167,13 @@ export async function run(ctx) {
     await require(r.zurueckKnoepfe === 0, `Es darf keinen Zurück-Knopf unten mehr geben: ${r.zurueckKnoepfe}`)
     return `${r.prevText} links, Übersicht mittig (Abweichung ${Math.abs(center - barCenter).toFixed(1)} px), kein Zurück-Knopf`
   })
+  await step('US-4.31 Hauptaktion unter den Bewertungen: volle Breite und Abstand (Knopf und Link)', async () => {
+    // Letztes Prüfmerkmal (WC 10): dort ist die Hauptaktion ein Link ("Weiter zur Zusammenfassung"), ein <a> ist ohne display inline und ignorierte Breite und Abstand.
+    const path = capturePath('layout').replace('/units/WC%202/', '/units/WC%2010/')
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('.check-capture__primary')`, 'Letztes Prüfmerkmal mit Hauptaktion')
+    const r = await evaluate(`(()=>{const p=document.querySelector('.check-capture__primary');const pr=p.getBoundingClientRect();const rows=[...document.querySelectorAll('.check-capture__rating')];const last=rows[rows.length-1].getBoundingClientRect();const body=document.querySelector('.check-capture__body').getBoundingClientRect();return {tag:p.tagName,text:p.textContent.trim(),width:pr.width,bodyWidth:body.width,gap:pr.top-last.bottom,underline:getComputedStyle(p).textDecorationLine}})()`)
+    await require(r.width >= r.bodyWidth - 2 && r.gap >= 12 && r.underline === 'none', `Hauptaktion muss die volle Breite haben, mindestens 12 px Abstand zu den Bewertungen und ohne Unterstreichung: ${JSON.stringify(r)}`)
+    return `${r.tag} "${r.text}": ${r.width.toFixed(0)} von ${r.bodyWidth.toFixed(0)} px breit, ${r.gap.toFixed(0)} px Abstand zu den Bewertungen, nicht unterstrichen`
+  })
 }
