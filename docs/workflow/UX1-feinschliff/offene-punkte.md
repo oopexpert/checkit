@@ -42,7 +42,28 @@ Begleitend: erledigte Bewertungen/Zeilen jetzt ohne Statistikzeilen; Rauchtest U
 
 Volllauf im frischen Docker-Stack nach E1 bis E7 (2026-12-13): erster Lauf 290/291 (rot: Altlauf `US-3.5 Konflikt 409 aktualisiert Matrix`, Profilmatrix, nicht von diesen Änderungen berührt), zweiter Lauf 291/291 (Altlauf 187, Datenabschnitte 97). Frontend 849/849; ein sporadisch roter Test `ManagersPage` (Dokumenttitel) bestand beim Einzel- und Wiederholungslauf.
 
-## Prüfungsübersicht und Dialog, vorgemerkt (2026-12-13, Auftraggeber: mit der Umsetzung noch warten)
+## Prüfungsübersicht und Dialog, umgesetzt (2026-12-13, Auftraggeber: "abarbeiten")
+
+Je Punkt ein Commit `style:`; die Tabelle unten ist die ursprüngliche Vormerkung (Historie).
+
+| Punkt | Ergebnis (Commit) |
+|---|---|
+| Ü4 | Dialog „komplett nicht bewerten“: Textarea unter der Beschriftung, Beschriftung fett, Überschrift groß, nur über die eigene Klasse `.confirm-dialog--reason` (Löschdialoge unverändert), `5d6282e` |
+| Ü1 | Kopf der abgeschlossenen Prüfung: „Wieder öffnen“ und „Prüfung löschen“ gleich breit (224 px, auch beim Wartetext), Datumsfelder in Eigengröße, „Erstellt von“ nimmt den Rest, `492126b`, `6013a72` |
+| Zusatz | Auf Zuruf des Auftraggebers: „Zur Mandantenübersicht“ (führt zur Prüfungsliste) steht in der Prüfungsübersicht oben links über der Überschrift, nicht mehr unten, `8147595` |
+| Ü2 | Prüfmerkmale als Tabelle mit vier Spalten (Prüfmerkmal, Menge rechtsbündig, Hinweis, Zustand), Spaltenbreiten je Karte, `df9a7c8` |
+| Ü3 | Warndreieck in der Hinweisspalte (Tooltip bei Maus und Tastaturfokus, Text für Screenreader, Kontrast 6,56:1); Text „Prüfmerkmal begründet nicht bewertet“ bzw. „n Bewertung(en) begründet nicht bewertet“; Zusammenfassungszeile „n Prüfmerkmale begründet nicht bewertet“ entfällt, `ff06ce2`, `90b538a` |
+| Ü5 | Ausgeschlossenes Prüfobjekt: Dreieck rechts neben der Überschrift (Text „Nicht bewertet: <Grund>“), Absatz entfällt, Prüfmerkmale ohne Link und ohne Aufklappen (Menge und Zustandssymbol bleiben, kein Zeilendreieck), `17dfc52` |
+
+Annahmen des Orchestrators (bei Bedarf ändern): Anzahl im Tooltip zählt Bewertungen der Zeile mit Begründung; „Menge 0“ bekommt noch kein Dreieck (Zeile „n Prüfmerkmale mit Menge 0“ bleibt, offen); in ausgeschlossenen Karten bleibt der Haken.
+
+Belege: Frontend 859/859 (`npm test`), Teilläufe US-4.30c 6/6, US-4.17 13/13, US-4.18 6/6, US-4.31 13/13 (Berichte der Entwickler, Ergebniszeilen vom Orchestrator nur für die Gegenproben und `US-4.17 Pr*`, `US-4.17 Begr*`, `US-4.30c Pr*` selbst gelesen). Gegenproben des Orchestrators in Kopien unter `%TEMP%`, jeweils rot an der erwarteten Assertion: Beschriftung fett, Knopfbreiten gleich, Zurück-Link oben, Spaltenköpfe, Mengen fluchten, kein Dreieck in sauberer Zeile, kein Absatz mit Grund, Zeilenkopf ohne Link/Knopf. Die Entwickler lieferten die verlangten Gegenproben in beiden Aufträgen nicht (zweimal „nicht ausgeführt“); der Orchestrator holte sie nach.
+
+Volllauf im frischen Docker-Stack nach Ü1 bis Ü5 (2026-12-14 kurz nach Mitternacht): erster Lauf 298/299 (rot: Altlauf `US-3.4 Schreibweise ändern -> Marker und Fokus`, Zeitlimit "Fokus auf dem umbenannten Typ", Profilseite, nicht von diesen Änderungen berührt), zweiter Lauf 299/299 (Altlauf 187/187, Datenabschnitte 105/105, 368 s). Der Teillauf `US-3.4` gegen den Abzug ist nicht aussagekräftig (der Abzug enthält keinen Hilfsmandanten dafür). Der sporadische Rotstand von US-3.4 ist neu beobachtet und nicht untersucht (Regel: vor Diagnose sechsmal im Docker-Stack wiederholen).
+
+Beobachtung zum Linktext: „Zur Mandantenübersicht“ führt in der Prüfungsübersicht und der Zusammenfassung zur Prüfungsliste, nicht zur Mandantenübersicht; Beschriftung stimmt nicht mit dem Ziel überein (Frage an den Auftraggeber, nicht geändert).
+
+## Prüfungsübersicht und Dialog, vorgemerkt (2026-12-13, Historie der Vormerkung)
 
 | # | Vorgemerkte Änderung | Anmerkung |
 |---|---|---|
