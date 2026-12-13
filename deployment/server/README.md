@@ -167,7 +167,7 @@ Danach (oder davor) optional `.\scripts\deploy\server-firewall.ps1` (UFW: eingeh
 
 **Domainwechsel / neue Domain (z. B. `checkit-professional.de`):**
 
-1. Beim Domain-Anbieter einen **A-Eintrag** auf `85.214.149.200` anlegen. **Keinen AAAA-Eintrag**, solange die Anwendung nicht über IPv6 geprüft ist (der Server hat zwar eine globale IPv6, sie ist aber nicht veröffentlicht; Let's Encrypt würde bei einem AAAA-Eintrag über IPv6 prüfen).
+1. Beim Domain-Anbieter einen **A-Eintrag** auf `85.214.149.200` anlegen. Am besten **keinen AAAA-Eintrag**, solange die Anwendung nicht über IPv6 geprüft ist (Let's Encrypt würde bei einem AAAA-Eintrag über IPv6 prüfen). Lässt der Anbieter keinen leeren AAAA-Eintrag zu (Strato: nur Standardadresse des Webhostings oder eigene Adresse), die globale IPv6 des Servers eintragen (auf dem Server `ip -6 -o addr show scope global`; 2026-12-13: `2a01:239:502:4000::1`, vom Anbieter als `dynamic` geführt, bei einer Änderung muss der Eintrag nachgezogen werden); `server-https.sh` akzeptiert sie, weil sie lokal vorhanden ist. Vorher von außen prüfen, dass Port 443 über diese IPv6 erreichbar ist. Mehrere Hostnamen übergibt `-Hosts` als EIN String mit Leerzeichen (`-Hosts 'a.de www.a.de h.net'`).
 2. Prüfen (Arbeitsplatz): `nslookup -type=A checkit-professional.de` bzw. auf dem Server `dig +short A checkit-professional.de` (genau `85.214.149.200`) und `dig +short AAAA checkit-professional.de` (leer).
 3. `.\scripts\deploy\server-https.ps1 -Mode staging -Check`, dann `-Mode staging`, dann `-Mode production`. Das bestehende Produktionszertifikat des Strato-Namens bleibt dabei unangetastet; die Domain wird primär, der Strato-Name leitet um. Danach `deploy.ps1 -PublicUrl https://checkit-professional.de/` für die Erfolgsmeldung.
 
@@ -193,7 +193,7 @@ sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 ## Bekannte Grenzen
 
 - **Anmeldung über HTTP (Risiko, bis `server-https.ps1 -Mode production` gelaufen ist):** Bis ein vertrauenswürdiges Zertifikat steht, laufen Passwörter und Sitzungscookie unverschlüsselt (`CHECKIT_COOKIE_SECURE=false`). Empfehlung: das Startpasswort erst nach `-Mode production` ändern und bis dahin nur Testdaten verwenden.
-- **Firewall nur auf Anweisung:** `server-firewall.ps1` richtet UFW ein (eingehend nur SSH, 80/tcp, 443/tcp); solange es nicht gelaufen ist, ist aus dem Internet alles erreichbar, was lauscht (SSH, Caddy; die Anwendung und PostgreSQL lauschen nur auf `127.0.0.1`). Port 443/udp (HTTP/3) ist nicht freigegeben: Browser nutzen dann HTTP/2 über TCP.
+- **Firewall:** Seit 2026-12-13 aktiv (`server-firewall.ps1`: UFW, eingehend nur SSH, 80/tcp, 443/tcp, je IPv4 und IPv6). Neue Dienste mit Zugriff von außen müssen bewusst freigegeben werden (`sudo ufw allow <port>/tcp`). Die Anwendung und PostgreSQL lauschen zusätzlich nur auf `127.0.0.1`. Port 443/udp (HTTP/3) ist nicht freigegeben: Browser nutzen dann HTTP/2 über TCP.
 - **Keine Datenbanksicherung:** Empfehlung: täglicher Cron-Job als Benutzer `postgres` mit `pg_dump -Fc checkit`, Ablage außerhalb des Servers, Wiederherstellung regelmäßig üben.
 - **Kein HSTS:** Die Caddyfile setzt noch keinen `Strict-Transport-Security`-Header (erst sinnvoll, wenn die Produktion stabil läuft; zuerst mit kleinem `max-age`).
 - **Eine Instanz, kein Hochverfügbarkeitskonzept:** Ein Neustart unterbricht den Betrieb für die Startzeit der Anwendung (einige Sekunden bis zur Gesundheitsmeldung).
