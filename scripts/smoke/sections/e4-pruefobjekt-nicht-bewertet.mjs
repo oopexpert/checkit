@@ -19,6 +19,12 @@ export async function run(ctx) {
     await navigateDirect(`${baseUrl}${path}`)
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&document.querySelectorAll('.check-capture__rating').length===3`, label)
   }
+  const overviewTrigger = `[...document.querySelectorAll('.check-overview__unit button')].find(button=>button.textContent.trim()===${JSON.stringify(`${unitName} komplett nicht bewerten`)})`
+  const overviewPage = async (key, label) => {
+    const path = checkPath(key)
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!(${overviewTrigger})`, label)
+  }
   const readCheck = async (key) => evaluate(`fetch(${JSON.stringify(checkApi(key))},{cache:'no-store'}).then(async response=>({status:response.status,detail:response.ok?await response.json():null}))`)
   const waitCheck = async (key, matches, label) => {
     const started = Date.now()
@@ -83,11 +89,11 @@ export async function run(ctx) {
   // die separat vorab ausgeschlossene Zusammenfassungsprüfung bleibt ausgeschlossen.
   // Vor einem erneuten Lauf die Datenbasis frisch einspielen; danach folgt US-4.31.
   await step('US-4.30c Prüfobjekt-Dialog: Escape und Abbrechen ändern nichts', async () => {
-    await capturePage('pruefobjektDialogAbbrechen', unitName, 'Konkrete Erfassungsseite mit Prüfobjekt-Aktion')
+    await overviewPage('pruefobjektDialogAbbrechen', 'Übersicht mit Prüfobjekt-Aktion')
     const before = await readCheck('pruefobjektDialogAbbrechen')
     await require(before.status === 200 && seededUnitIsUnchanged(before.detail), `Vorbelegte Mengen/Werte für WC 2 und WC 10 fehlen: ${JSON.stringify(before)}`)
     const writesBefore = checkEntryWriteRequests.length
-    const trigger = `document.querySelector(${JSON.stringify(reasonAction)})`
+    const trigger = `(${overviewTrigger})`
     await require(await evaluate(`${trigger}?.textContent.trim()==='WC 2 komplett nicht bewerten'`), 'Prüfobjekt-Aktion hat nicht den erwarteten Wortlaut')
     await click(trigger, 'WC 2 komplett nicht bewerten öffnen')
     await waitExpression(`document.querySelector(${JSON.stringify(dialog)})?.open===true&&document.activeElement===document.querySelector(${JSON.stringify(reasonField)})&&${visibleReasonField}&&document.querySelector(${JSON.stringify(dialog)})?.textContent.includes(${JSON.stringify(description)})`, 'Dialog sichtbar, Fokus im Begründungsfeld und Hinweis vollständig')
@@ -105,11 +111,11 @@ export async function run(ctx) {
   })
 
   await step('US-4.30c leere Prüfobjekt-Begründung zeigt Pflichtfehler und sendet nichts', async () => {
-    await capturePage('pruefobjektLeer', unitName, 'Konkrete Erfassungsseite für den Pflichtfehler')
+    await overviewPage('pruefobjektLeer', 'Übersicht für den Pflichtfehler')
     const before = await readCheck('pruefobjektLeer')
     await require(before.status === 200 && seededUnitIsUnchanged(before.detail), `Vorbelegte Mengen/Werte fehlen: ${JSON.stringify(before)}`)
     const writesBefore = checkEntryWriteRequests.length
-    await click(`document.querySelector(${JSON.stringify(reasonAction)})`, 'Prüfobjekt-Dialog für den Fehlerpfad öffnen')
+    await click(overviewTrigger, 'Prüfobjekt-Dialog für den Fehlerpfad öffnen')
     await waitExpression(`document.querySelector(${JSON.stringify(dialog)})?.open===true&&document.activeElement===document.querySelector(${JSON.stringify(reasonField)})&&${visibleReasonField}`, 'Dialog und sichtbares Begründungsfeld')
     await click(findButton('dialog[open] button', 'Prüfobjekt nicht bewerten'), 'Leere Begründung bestätigen')
     await waitExpression(`document.querySelector(${JSON.stringify(dialog)})?.open===true&&document.querySelector('dialog[open] [role=alert]')?.textContent.trim()==='Begründung eintragen.'&&document.activeElement===document.querySelector(${JSON.stringify(reasonField)})`, 'Pflichtfehler im offenen Dialog mit Fokus auf dem Feld')
@@ -122,26 +128,24 @@ export async function run(ctx) {
     return '„Begründung eintragen.“ am Feld, Dialog offen und Feld fokussiert; kein PUT und unveränderte API-Werte'
   })
 
-  await step('US-4.30c Prüfobjekt komplett nicht bewerten und zu WC 10 springen', async () => {
-    await capturePage('pruefobjektSpeichern', unitName, 'Konkrete Erfassungsseite mit zwei vorbelegten Prüfobjekten')
+  await step('US-4.30c Prüfobjekt in der Übersicht komplett nicht bewerten, Direktaufruf der Erfassung gesperrt', async () => {
+    await overviewPage('pruefobjektSpeichern', 'Übersicht mit zwei vorbelegten Prüfobjekten')
     const writesBefore = checkEntryWriteRequests.length
-    await click(`document.querySelector(${JSON.stringify(reasonAction)})`, 'Prüfobjekt-Dialog für WC 2 öffnen')
+    await click(overviewTrigger, 'Prüfobjekt-Dialog für WC 2 öffnen')
     await waitExpression(`document.querySelector(${JSON.stringify(dialog)})?.open===true&&document.activeElement===document.querySelector(${JSON.stringify(reasonField)})`, 'Begründungsdialog vor dem Speichern')
     await fill(reasonField, reason)
     await click(findButton('dialog[open] button', 'Prüfobjekt nicht bewerten'), 'WC 2 mit Begründung aus der Wertung nehmen')
-    const nextPath = capturePath('pruefobjektSpeichern', nextUnitName)
     const write = await waitForUnitWrite('pruefobjektSpeichern', writesBefore)
-    await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')&&document.querySelector('h1')?.textContent.trim()==='WC 10: Erfassung'`, 'Konkretes Erfassungsfeld WC 10 nach dem Sprung')
-    await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach dem Seitenwechsel auf der WC-10-Überschrift')
+    await waitExpression(`!document.querySelector(${JSON.stringify(dialog)})&&document.querySelector('.check-overview__unit-reason')?.textContent.includes(${JSON.stringify(reason)})&&!!${findButton('.check-overview__unit button', 'Wieder in die Wertung nehmen')}&&document.activeElement===[...document.querySelectorAll('.check-overview__unit h2')].find(heading=>heading.textContent.trim().split(' (')[0]===${JSON.stringify(unitName)})`, 'Dialog zu, Grund und Wiederaufnahme-Aktion sichtbar, Fokus auf der Überschrift von WC 2')
     const stored = await waitCheck('pruefobjektSpeichern', (detail) => excludedUnitIsCleared(detail?.units.find((unit) => unit.name === unitName)), 'API bestätigt UNIT-Begründung und entfernte untere Ebenen')
     const nextUnit = stored.detail.units.find((unit) => unit.name === nextUnitName)
     await require(write.status === 200 && stored.status === 200 && excludedUnitIsCleared(stored.detail.units.find((unit) => unit.name === unitName))
       && nextUnit?.items[0]?.quantity === 1 && nextUnit.items[0].ratings.find((rating) => rating.qualityElementType === 'Geruch')?.value === 1,
-    `Ausschluss oder Sprungziel hat nicht den erwarteten API-Zustand: ${JSON.stringify({ write: write.status, units: snapshot(stored.detail) })}`)
+    `Ausschluss hat nicht den erwarteten API-Zustand: ${JSON.stringify({ write: write.status, units: snapshot(stored.detail) })}`)
 
     await capturePage('pruefobjektSpeichern', unitName, 'Direktaufruf des ausgeschlossenen Prüfobjekts')
     await waitExpression(`document.querySelector('#capture-quantity')?.disabled&&document.querySelector('#capture-quantity')?.value===''&&document.querySelectorAll('.check-capture__rating-input input').length===3&&[...document.querySelectorAll('.check-capture__rating-input input')].every(input=>input.disabled&&input.value==='')&&[...document.querySelectorAll('.check-capture__rating-mode button')].length===6&&[...document.querySelectorAll('.check-capture__rating-mode button')].every(button=>button.disabled)&&[...document.querySelectorAll('.check-capture__everything-ok')].length===3&&[...document.querySelectorAll('.check-capture__everything-ok')].every(button=>button.disabled)&&(!document.querySelector('#capture-item-not-rated')||document.querySelector('#capture-item-not-rated').disabled||document.querySelector('#capture-item-not-rated').getAttribute('aria-disabled')==='true')&&[...document.querySelectorAll('.check-capture__actions button, .check-capture__primary')].some(button=>button.textContent.trim()==='Weiter'&&!button.disabled)&&document.body.innerText.includes('Nicht bewertet: Baustelle')`, 'Ausgeschlossene Felder leer/gesperrt, keine bedienbare Zeilen- oder Prüfmerkmalaktion, Hinweis und Weiter erreichbar')
-    return 'API: WC 2 reason=Baustelle, Menge/Werte entfernt, REASONED/UNIT; Sprung und Fokus auf WC 10; Direktaufruf gesperrt und leer'
+    return 'API: WC 2 reason=Baustelle, Menge/Werte entfernt, REASONED/UNIT; Übersicht zeigt Grund, Fokus auf der Überschrift von WC 2; Direktaufruf der Erfassung gesperrt und leer'
   })
 
   await step('US-4.30c Prüfobjekt in der Übersicht wieder in die Wertung nehmen', async () => {
@@ -187,10 +191,10 @@ export async function run(ctx) {
   })
 
   await step('US-4.30c Begründungsdialog bei 320 px vollständig erreichbar', async () => {
-    await capturePage('pruefobjektLayout', unitName, 'Konkrete Erfassungsseite vor 320-px-Ansicht')
+    await overviewPage('pruefobjektLayout', 'Übersicht vor 320-px-Ansicht')
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
-      await click(`document.querySelector(${JSON.stringify(reasonAction)})`, 'Prüfobjekt-Dialog bei 320 px öffnen')
+      await click(overviewTrigger, 'Prüfobjekt-Dialog bei 320 px öffnen')
       await waitExpression(`innerWidth===320&&document.querySelector(${JSON.stringify(dialog)})?.open===true&&${visibleReasonField}&&!!${findButton('dialog[open] button', 'Abbrechen')}&&!!${findButton('dialog[open] button', 'Prüfobjekt nicht bewerten')}&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Sichtbarer Dialog, Feld und Aktionen ohne horizontalen Seitenscroll')
       const state = await evaluate(`(()=>{const dialog=document.querySelector('dialog[open]');const field=document.querySelector(${JSON.stringify(reasonField)});const buttons=[...dialog.querySelectorAll('button')];const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};return {width:innerWidth,height:innerHeight,clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,open:dialog.open,dialog:rect(dialog),field:rect(field),buttons:buttons.map(button=>({text:button.textContent.trim(),rect:rect(button)})),visible:[dialog,field,...buttons].map(element=>getComputedStyle(element).visibility!=='hidden'&&element.getBoundingClientRect().width>0&&element.getBoundingClientRect().height>0)}})()`)
       await require(state.width === 320 && state.open && state.scrollWidth <= state.clientWidth
@@ -204,25 +208,5 @@ export async function run(ctx) {
       }
       await restoreWindowViewport()
     }
-  })
-  await step('US-4.30d Übersicht: Prüfobjekt komplett nicht bewerten (Dialog, Pflichtbegründung, Fokus)', async () => {
-    // Nutzt die Prüfung pruefobjektLayout (der 320-px-Schritt davor öffnet den Dialog nur). Folgezustand: WC 2 ausgeschlossen.
-    const path = checkPath('pruefobjektLayout')
-    await navigateDirect(`${baseUrl}${path}`)
-    const trigger = `[...document.querySelectorAll('.check-overview__unit button')].find(button=>button.textContent.trim()==='WC 2 komplett nicht bewerten')`
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!(${trigger})`, 'Übersicht mit Aktion zum Ausschließen von WC 2')
-    const writesBefore = checkEntryWriteRequests.length
-    await click(trigger, 'WC 2 komplett nicht bewerten in der Übersicht öffnen')
-    await waitExpression(`document.querySelector(${JSON.stringify(dialog)})?.open===true&&${visibleReasonField}`, 'Dialog mit Begründungsfeld offen')
-    await click(findButton('dialog[open] button', 'Prüfobjekt nicht bewerten'), 'Leere Begründung absenden')
-    await waitExpression(`document.querySelector(${JSON.stringify(dialog)})?.textContent.includes('Begründung eintragen.')`, 'Pflichtfehler im Dialog')
-    await require(checkEntryWriteRequests.slice(writesBefore).filter((entry) => entry.path.includes(CAPTURE_IDS.pruefobjektLayout)).length === 0, 'Leere Begründung wurde gesendet')
-    await fill(reasonField, reason)
-    await click(findButton('dialog[open] button', 'Prüfobjekt nicht bewerten'), 'Begründung absenden')
-    await waitExpression(`!document.querySelector(${JSON.stringify(dialog)})&&document.querySelector('.check-overview__unit-reason')?.textContent.includes(${JSON.stringify(reason)})&&!!${findButton('.check-overview__unit button', 'Wieder in die Wertung nehmen')}&&document.activeElement===[...document.querySelectorAll('.check-overview__unit h2')].find(heading=>heading.textContent.trim().split(' (')[0]==='WC 2')`, 'Dialog zu, Grund und Wiederaufnahme-Aktion sichtbar, Fokus auf der Überschrift von WC 2')
-    const stored = await waitCheck('pruefobjektLayout', (detail) => detail.units.find((unit) => unit.name === unitName)?.reason === reason, 'API bestätigt den Ausschluss von WC 2')
-    const writes = checkEntryWriteRequests.slice(writesBefore).filter((entry) => entry.path.includes(CAPTURE_IDS.pruefobjektLayout) && entry.path.endsWith(unitReasonWritePath()))
-    await require(writes.length === 1, `Erwartet genau einen Schreibaufruf für den Ausschluss, erhalten ${writes.length}`)
-    return `Ausschluss in der Übersicht: Pflichtfehler ohne Schreibaufruf, dann ein PUT; API reason=${stored.detail.units.find((unit) => unit.name === unitName).reason}; Fokus auf der Überschrift`
   })
 }

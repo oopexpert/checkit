@@ -48,35 +48,11 @@ describe('CheckCapture', () => {
     expect(await runAxe(view.container)).toEqual([]);
   });
 
-  it('Prüfobjekt-Dialog verlangt Begründung, fokussiert das Feld und sendet nur einmal', async () => {
-    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
-    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
-    let finish!: (value: { unit: CheckStructure['units'][number] }) => void;
-    const saveUnitReason = vi.fn(() => new Promise<{ unit: CheckStructure['units'][number] }>((resolve) => { finish = resolve; }));
-    const view = renderCapture({ saveUnitReason, load: async () => ({ ...structuredClone(sheet), units: [
-      { ...sheet.units[0], reason: null }, { ...sheet.units[1], reason: null, items: sheet.units[1].items.map((item) => ({ ...item,
-        ratings: item.ratings.map((rating) => ({ ...rating, value: null, state: 'MISSING' })) })) },
-    ] }) });
-    const trigger = await screen.findByRole('button', { name: 'WC 1 komplett nicht bewerten' });
-    await userEvent.click(trigger);
-    const dialog = screen.getByRole('dialog', { name: 'WC 1 komplett nicht bewerten' });
-    expect(dialog).toHaveTextContent('WC 1 fällt komplett aus allen Bewertungen heraus.');
-    const field = screen.getByRole('textbox', { name: 'Begründung' });
-    await waitFor(() => expect(field).toHaveFocus());
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Prüfobjekt nicht bewerten' }));
-    expect(await within(dialog).findByText('Begründung eintragen.')).toBeInTheDocument();
-    expect(saveUnitReason).not.toHaveBeenCalled();
-    await userEvent.type(field, 'Wiederverschmutzung');
-    const confirm = within(dialog).getByRole('button', { name: 'Prüfobjekt nicht bewerten' });
-    await userEvent.click(confirm);
-    expect(saveUnitReason).toHaveBeenCalledTimes(1);
-    await userEvent.dblClick(confirm);
-    expect(saveUnitReason).toHaveBeenCalledTimes(1);
-    finish({ unit: { ...sheet.units[0], reason: 'Wiederverschmutzung', items: sheet.units[0].items.map((item) => ({ ...item, quantity: null,
-      ratings: item.ratings.map((rating) => ({ ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED' })) })) } });
-    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
-    await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
-    expect(await runAxe(view.container)).toEqual([]);
+  it('bietet auf der Erfassungsseite keinen Knopf "komplett nicht bewerten" mehr an (das Ausschließen eines Prüfobjekts steht in der Übersicht)', async () => {
+    renderCapture();
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    expect(screen.queryByRole('button', { name: /komplett nicht bewerten$/u })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('Sperrt bei komplett ausgeschlossenem Prüfobjekt Menge, Zeilen und beide Umschalter, lässt Weiter aktiv', async () => {
@@ -94,21 +70,6 @@ describe('CheckCapture', () => {
     expect(screen.getByRole('button', { name: 'bestückt: nicht bewertet' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Weiter' })).toBeEnabled();
     expect(await runAxe(view.container)).toEqual([]);
-  });
-
-  it('schließt den Prüfobjekt-Dialog mit Escape und gibt Fokus an den Auslöser zurück', async () => {
-    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
-    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
-    const saveUnitReason = vi.fn();
-    const rerendered = renderCapture({ saveUnitReason });
-    const trigger = await screen.findByRole('button', { name: 'WC 1 komplett nicht bewerten' });
-    await userEvent.click(trigger);
-    const dialog = screen.getByRole('dialog');
-    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
-    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
-    expect(trigger).toHaveFocus();
-    expect(saveUnitReason).not.toHaveBeenCalled();
-    rerendered.unmount();
   });
 
   it('Zeilenmodus, Pflichtbegründung, Sperre und Rückwechsel fokussieren den Umschalter', async () => {

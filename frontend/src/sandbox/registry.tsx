@@ -155,8 +155,6 @@ export const checkOverviewScenarios = [
   scenario('delete-503', 'Löschen: Serverfehler', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failDeleteWith(503, 'SERVICE_UNAVAILABLE'); }),
 ];
 export const checkCaptureScenarios = [
-  scenario('unit-reason-dialog', 'Dialog Prüfobjekt nicht bewerten', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); }),
-  scenario('unit-reason-required', 'Dialogfehler: Begründung fehlt', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failUnitReasonWith(422, 'REASON_REQUIRED'); }),
   scenario('unit-excluded-capture', 'Prüfobjekt ausgeschlossen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
     ...overviewBase, summary: { ...overviewBase.summary, rated: 2, missing: 1, excludedUnits: 1, excludedUnitNames: ['WC 2'], missingRatings: overviewBase.summary.missingRatings.slice(2) },
     units: [{ ...overviewBase.units[0], reason: 'Wiederverschmutzung', items: [{ ...overviewBase.units[0].items[0], quantity: null, ratings: overviewBase.units[0].items[0].ratings.map((rating) => ({ ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED' })) }] }, overviewBase.units[1]],
@@ -748,7 +746,6 @@ export const registry: SandboxEntry[] = [
     if (s.id === 'completed-during-entry') backend.completeBeforeNextEntryWrite();
     const membership = s.id === 'forbidden' ? 'forbidden' : s.id === 'client-not-found' ? 'not-found' : 'member';
       const deps: CheckCaptureDeps = { client: control.client, canonicalClient: control.client, check: 'demo-check', unit: 'WC 2', item: 'Mülleimer', membership,
-        initialUnitReasonDialog: s.id === 'unit-reason-dialog' || s.id === 'unit-reason-required',
         username: s.id === 'no-local-storage' ? undefined : 'sandbox', draftStore, persistentDrafts: s.id !== 'no-local-storage',
       load: (client, check) => backend.getStructure(client, check), saveQuantity: (client, check, unit, item, quantity) => backend.saveQuantity(client, check, unit, item, quantity),
         saveRating: (client, check, unit, item, quality, value) => backend.saveRating(client, check, unit, item, quality, value),

@@ -171,6 +171,35 @@ describe('CheckOverview', () => {
     completed.unmount();
   });
 
+  it('sendet den Ausschluss nur einmal (Doppelklick) und gibt bei Escape den Fokus an den Auslöser zurück', async () => {
+    dialogMocks();
+    let finish!: (value: { unit: CheckStructure['units'][number] }) => void;
+    const setUnitReason = vi.fn(() => new Promise<{ unit: CheckStructure['units'][number] }>((resolve) => { finish = resolve; }));
+    renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', load: async () => structure, setUnitReason }} /></MemoryRouter>);
+    const trigger = await screen.findByRole('button', { name: 'WC 2 komplett nicht bewerten' });
+    await userEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' });
+    expect(dialog).toHaveTextContent('WC 2 fällt komplett aus allen Bewertungen heraus.');
+    const field = within(dialog).getByRole('textbox', { name: 'Begründung' });
+    await waitFor(() => expect(field).toHaveFocus());
+    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    expect(trigger).toHaveFocus();
+    expect(setUnitReason).not.toHaveBeenCalled();
+
+    await userEvent.click(trigger);
+    const again = screen.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' });
+    await userEvent.type(within(again).getByRole('textbox', { name: 'Begründung' }), 'Wiederverschmutzung');
+    const confirm = within(again).getByRole('button', { name: 'Prüfobjekt nicht bewerten' });
+    await userEvent.click(confirm);
+    expect(setUnitReason).toHaveBeenCalledTimes(1);
+    await userEvent.dblClick(confirm);
+    expect(setUnitReason).toHaveBeenCalledTimes(1);
+    finish({ unit: { ...structure.units[0], reason: 'Wiederverschmutzung', items: structure.units[0].items.map((item) => ({ ...item,
+      ratings: item.ratings.map((rating) => ({ ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT' as const, state: 'REASONED' })) })) } });
+    await waitFor(() => expect(again).not.toHaveAttribute('open'));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'WC 2 (Sanitär)' })).toHaveFocus());
+  });
   it('meldet beim Ausschluss CHECK_COMPLETED, schließt den Dialog und zeigt die Prüfung als abgeschlossen', async () => {
     dialogMocks();
     const setUnitReason = vi.fn(async () => { throw new ApiError(409, 'CHECK_COMPLETED'); });

@@ -8,7 +8,6 @@ import { useOptionalAuth } from '../../auth/AuthProvider';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
-import { ReasonDialog } from '../../components/ReasonDialog';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
 import { SaveToast } from './SaveToast';
@@ -38,7 +37,6 @@ export interface CheckCaptureDeps {
   username?: string;
   draftStore?: LocalDraftStore;
   persistentDrafts?: boolean;
-  initialUnitReasonDialog?: boolean;
 }
 
 export function CheckCapturePage() {
@@ -107,7 +105,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       const updatedStructure = updatedUnit && detail ? applyUnitUpdate(detail, updatedUnit) : undefined;
       if (updatedStructure) setDetail(updatedStructure);
       if (draft.kind === 'unitReason' && draft.value !== null) {
-        setReasonDialogOpen(false); setUnitReasonText(''); setUnitReasonError('');
         if (updatedStructure) {
           setUnitExcludedDiscardedCount(0);
           checkStructureCache.set(structureCacheKey(clientName, check), updatedStructure);
@@ -153,14 +150,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [reasonError, setReasonError] = useState('');
   const [itemNotRatedDiscardedCount, setItemNotRatedDiscardedCount] = useState(0);
   const [unitExcludedDiscardedCount, setUnitExcludedDiscardedCount] = useState(0);
-  const [reasonDialogOpen, setReasonDialogOpen] = useState(Boolean(deps.initialUnitReasonDialog));
-  const [unitReasonText, setUnitReasonText] = useState('');
-  const [unitReasonError, setUnitReasonError] = useState('');
-  const [unitReasonPending, setUnitReasonPending] = useState(false);
-  const [dialogCompletedError, setDialogCompletedError] = useState(false);
-  useEffect(() => {
-    if (deps.initialUnitReasonDialog) setReasonDialogOpen(true);
-  }, [deps.initialUnitReasonDialog]);
   const [actionError, setActionError] = useState('');
   const [sendPending, setSendPending] = useState(false);
   const busy = useRef(false);
@@ -172,10 +161,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const actionRef = useRef<HTMLElement>(null);
   const { pending: actionPending, submit } = useSubmit(actionRef);
-  const unitReasonTriggerRef = useRef<HTMLButtonElement>(null);
-  const unitReasonFieldRef = useRef<HTMLTextAreaElement>(null);
-  const unitReasonConfirmRef = useRef<HTMLButtonElement>(null);
-  const { pending: unitReasonSubmitting, submit: submitUnitReason } = useSubmit(unitReasonConfirmRef);
   const ratingRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const ratingReasonRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const load = useRef(deps.load ?? fetchCheckStructure);
@@ -582,42 +567,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : summaryPath);
   };
 
-  const openUnitReasonDialog = () => {
-    if (!current || readOnly || unitExcluded) return;
-    setUnitReasonText(''); setUnitReasonError(''); setDialogCompletedError(false); setReasonDialogOpen(true);
-  };
-  const closeUnitReasonDialog = () => {
-    if (unitReasonPending) return;
-    setReasonDialogOpen(false); setUnitReasonText(''); setUnitReasonError('');
-  };
-  const confirmUnitReason = async () => {
-    if (!current || unitReasonSubmitting || readOnly) return;
-    const reason = unitReasonText.trim();
-    if (!reason) { setUnitReasonError(t('checks.capture.reasonRequired')); unitReasonFieldRef.current?.focus(); return; }
-    if (reason.length > 500) { setUnitReasonError(t('checks.capture.reasonTooLong')); unitReasonFieldRef.current?.focus(); return; }
-    await submitUnitReason(async () => {
-      setUnitReasonPending(true); setUnitReasonError('');
-      try {
-      await saveDraft({ unit: current.unit.name, item: '', kind: 'unitReason', value: reason });
-      setReasonDialogOpen(false); setUnitReasonText(''); setUnitReasonError('');
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 422) {
-        const code = error.fieldErrors[0]?.code ?? error.code;
-        setUnitReasonError(code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired'));
-        window.requestAnimationFrame(() => unitReasonFieldRef.current?.focus());
-        } else if (error instanceof ApiError && error.status === 409 && error.code === 'UNIT_EXCLUDED') {
-          setUnitReasonError(t('errors.action.GENERIC'));
-        } else if (error instanceof ApiError && error.status === 409 && error.code === 'CHECK_COMPLETED') {
-        setCompletedConflict(true); completedConflictRef.current = true; setUnitReasonError('');
-        setDialogCompletedError(true);
-        window.requestAnimationFrame(() => document.querySelector<HTMLElement>('.check-capture h1')?.focus());
-      } else {
-        setUnitReasonError(t('errors.action.GENERIC'));
-      }
-      } finally { setUnitReasonPending(false); }
-    });
-  };
-
   const retryPending = async () => {
     if (sendPending || autosave.pendingCount === 0) return;
     setSendPending(true);
@@ -685,8 +634,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         {!readOnly && !nextMissing && <p className="check-capture__all-done">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>}
         {autosave.pendingCount > 0 && <p className="check-capture__pending-count">{t('checks.capture.unsent', { count: autosave.pendingCount })}</p>}
         {!autosave.persistentAvailable && <p className="check-capture__storage-warning">{t('checks.capture.localStorageUnavailable')}</p>}
-        {!unitExcluded && !readOnly && <button ref={unitReasonTriggerRef} className="button button--secondary check-capture__unit-reason" type="button"
-          disabled={actionPending || saveState === 'saving'} onClick={openUnitReasonDialog}>{t('checks.capture.unitReasonAction', { unit: current.unit.name })}</button>}
         {unitExcluded && <p className="check-capture__reason" role="status">{t('checks.capture.unitReasonSaved', { reason: current.unit.reason })}</p>}
         <div className="check-capture__quantity">
           {!unitExcluded && !itemReasoned(current.item, reasonSelected) && hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
@@ -783,10 +730,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         </div>
        </>}
     </div>
-      <ReasonDialog open={reasonDialogOpen} unit={current?.unit.name ?? routeUnit} value={unitReasonText} error={dialogCompletedError ? t('checks.capture.completedDuringEntry') : unitReasonError} pending={unitReasonPending || unitReasonSubmitting}
-      fieldRef={unitReasonFieldRef} confirmRef={unitReasonConfirmRef} returnFocusRef={unitReasonTriggerRef}
-      text={(key, params) => String(t(key, params as never))} onChange={(value) => { setUnitReasonText(value); setUnitReasonError(''); }}
-      onCancel={closeUnitReasonDialog} onConfirm={() => void confirmUnitReason()} />
   </section>;
 }
 

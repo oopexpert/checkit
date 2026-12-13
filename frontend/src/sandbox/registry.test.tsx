@@ -163,7 +163,7 @@ describe('Sandbox registry', () => {
 
   it('covers capture screen states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-capture')!;
-    for (const id of ['unit-reason-dialog', 'unit-reason-required', 'unit-excluded-capture', 'unit-excluded-discarded', 'empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'item-reason-set', 'item-reason-withdrawn', 'item-reason-discarded', 'rating-not-rated', 'rating-reason-required', 'rating-everything-ok', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
+    for (const id of ['unit-excluded-capture', 'unit-excluded-discarded', 'empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'item-reason-set', 'item-reason-withdrawn', 'item-reason-discarded', 'rating-not-rated', 'rating-reason-required', 'rating-everything-ok', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
       const current = entry.scenarios.find((scenario) => scenario.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       const draftStore = new MemoryDraftStore();
@@ -180,8 +180,6 @@ describe('Sandbox registry', () => {
           expect(view.getByLabelText('Menge (Stück)')).toBeDisabled();
           expect(view.getByRole('button', { name: 'Weiter' })).toBeEnabled();
         }
-        if (id === 'unit-reason-dialog') expect(view.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' })).toBeInTheDocument();
-        if (id === 'unit-reason-required') expect(view.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' })).toBeInTheDocument();
         if (id === 'unit-excluded-discarded') await view.findByText('WC 2 wurde inzwischen aus der Wertung genommen. 1 Eingabe wurde nicht übernommen.');
         if (id === 'completed-during-entry') {
          const quantity = view.getByRole('textbox', { name: 'Menge (Stück)' });
