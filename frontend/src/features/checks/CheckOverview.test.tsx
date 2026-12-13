@@ -142,6 +142,46 @@ describe('CheckOverview', () => {
     expect(await runAxe(view.container)).toEqual([]);
   });
 
+  it('schließt ein Prüfobjekt in der Übersicht komplett aus der Wertung aus (Dialog mit Pflichtbegründung) und bietet es nur bei offener Prüfung an', async () => {
+    dialogMocks();
+    const excluded: CheckStructure = { ...structure, units: [
+      { ...structure.units[0], reason: 'Baustelle', items: [{ ...structure.units[0].items[0], ratings: structure.units[0].items[0].ratings.map((rating) => ({ ...rating, reason: 'Baustelle', reasonLevel: 'UNIT' as const, state: 'REASONED' })) }] },
+      structure.units[1]] };
+    const setUnitReason = vi.fn(async (_client: string, _check: string, _unit: string, _reason: string | null) => ({ unit: excluded.units[0] }));
+    const view = renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', load: async () => structure, setUnitReason }} /></MemoryRouter>);
+    expect(await screen.findAllByRole('button', { name: /komplett nicht bewerten$/u })).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'WC 2 komplett nicht bewerten' }));
+    const dialog = screen.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Prüfobjekt nicht bewerten' }));
+    expect(await within(dialog).findByText('Begründung eintragen.')).toBeInTheDocument();
+    expect(setUnitReason).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Begründung' }), 'Baustelle');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Prüfobjekt nicht bewerten' }));
+    await waitFor(() => expect(setUnitReason).toHaveBeenCalledWith('Acme', 'private-id', 'WC 2', 'Baustelle'));
+    expect(await screen.findByText('Nicht bewertet: Baustelle')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wieder in die Wertung nehmen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'WC 2 komplett nicht bewerten' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Flur EG komplett nicht bewerten' })).toBeInTheDocument();
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount();
+
+    const completed = renderOverview(async () => ({ ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z' }));
+    await screen.findByRole('heading', { level: 2, name: 'WC 2 (Sanitär)' });
+    expect(screen.queryByRole('button', { name: /komplett nicht bewerten$/u })).not.toBeInTheDocument();
+    completed.unmount();
+  });
+
+  it('meldet beim Ausschluss CHECK_COMPLETED, schließt den Dialog und zeigt die Prüfung als abgeschlossen', async () => {
+    dialogMocks();
+    const setUnitReason = vi.fn(async () => { throw new ApiError(409, 'CHECK_COMPLETED'); });
+    renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', load: async () => structure, setUnitReason }} /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: 'WC 2 komplett nicht bewerten' }));
+    const dialog = screen.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Begründung' }), 'Baustelle');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Prüfobjekt nicht bewerten' }));
+    await waitFor(() => expect(setUnitReason).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /komplett nicht bewerten$/u })).not.toBeInTheDocument());
+  });
   it('behält lange Namen vollständig und zeigt den strukturellen Leerzustand', async () => {
     const longName = 'Prüfobjekt '.repeat(10);
     const long = renderOverview(async () => ({ ...structure, units: [{ name: longName, category: 'Sanitär', items: [] }] }));

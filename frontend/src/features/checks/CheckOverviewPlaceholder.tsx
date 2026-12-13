@@ -7,6 +7,7 @@ import { ClientNotFound } from '../../components/ClientNotFound';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
+import { ReasonDialog } from '../../components/ReasonDialog';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
 import { formatDate, formatDateTime } from '../../lib/formatDate';
@@ -51,6 +52,14 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
   const actionRef = useRef<HTMLButtonElement>(null);
   const unitHeadingRefs = useRef<Record<string, HTMLHeadingElement | null>>({});
   const { pending, submit } = useSubmit(actionRef);
+  const [reasonUnit, setReasonUnit] = useState<string>();
+  const [reasonText, setReasonText] = useState('');
+  const [reasonError, setReasonError] = useState('');
+  const [reasonPending, setReasonPending] = useState(false);
+  const reasonFieldRef = useRef<HTMLTextAreaElement>(null);
+  const reasonConfirmRef = useRef<HTMLButtonElement>(null);
+  const reasonReturnRef = useRef<HTMLElement | null>(null);
+  const { pending: reasonSubmitting, submit: submitReason } = useSubmit(reasonConfirmRef);
   const [query, setQuery] = useState('');
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
   const load = useRef(deps.load ?? fetchCheckStructure);
@@ -124,6 +133,43 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
           window.requestAnimationFrame(() => unitHeadingRefs.current[unitName]?.focus());
         }
       }
+    });
+  };
+  const openReason = (unitName: string, trigger: HTMLElement) => {
+    reasonReturnRef.current = trigger;
+    setReasonText(''); setReasonError(''); setReasonUnit(unitName);
+  };
+  const closeReason = () => {
+    if (reasonPending) return;
+    setReasonUnit(undefined); setReasonText(''); setReasonError('');
+  };
+  const confirmReason = async () => {
+    const unitName = reasonUnit;
+    if (!unitName || reasonSubmitting || detail?.state !== 'OPEN') return;
+    const reason = reasonText.trim();
+    if (!reason) { setReasonError(t('checks.capture.reasonRequired')); reasonFieldRef.current?.focus(); return; }
+    if (reason.length > 500) { setReasonError(t('checks.capture.reasonTooLong')); reasonFieldRef.current?.focus(); return; }
+    await submitReason(async () => {
+      setReasonPending(true); setReasonError('');
+      try {
+        const response = await (deps.setUnitReason ?? updateCheckUnitReason)(clientName, check, unitName, reason);
+        setDetail((previous) => previous ? applyUnitUpdate(previous, response.unit) : previous);
+        reasonReturnRef.current = unitHeadingRefs.current[unitName] ?? null;
+        setReasonUnit(undefined); setReasonText('');
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 422) {
+          const code = error.fieldErrors[0]?.code ?? error.code;
+          setReasonError(code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired'));
+          window.requestAnimationFrame(() => reasonFieldRef.current?.focus());
+        } else if (error instanceof ApiError && error.status === 409 && error.code === 'CHECK_COMPLETED') {
+          setDetail((previous) => previous ? { ...previous, state: 'COMPLETED' } : previous);
+          setReasonUnit(undefined); setReasonText('');
+        } else if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') {
+          setReasonUnit(undefined); setNotFound(true); setDetail(undefined);
+        } else {
+          setReasonError(t('errors.action.GENERIC'));
+        }
+      } finally { setReasonPending(false); }
     });
   };
   if (membership === 'forbidden') return <ForbiddenPage />;
@@ -211,6 +257,8 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
             {visibleUnits.map((unit) => <li className="check-overview__unit" key={unit.name}>
               <h2 ref={(element) => { unitHeadingRefs.current[unit.name] = element; }} tabIndex={-1}>{unit.category ? t('checks.overview.unitHeading', { name: unit.name, category: unit.category }) : unit.name}</h2>
               {unit.reason && <p className="check-overview__unit-reason">{t('checks.capture.unitReasonSaved', { reason: unit.reason })}</p>}
+              {detail.state === 'OPEN' && !unit.reason && <button className="button button--secondary check-overview__exclude" type="button"
+                onClick={(event) => openReason(unit.name, event.currentTarget)}>{t('checks.capture.unitReasonAction', { unit: unit.name })}</button>}
               {detail.state === 'OPEN' && unit.reason && <button className="button button--secondary" type="button" aria-busy={pending}
                 onClick={() => void includeUnit(unit.name)}>{t('checks.overview.includeUnit')}</button>}
               <table className="check-overview__items">
@@ -251,6 +299,10 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
           </ul>}
       </>}
     </div>
+    <ReasonDialog open={reasonUnit !== undefined} unit={reasonUnit ?? ''} value={reasonText} error={reasonError} pending={reasonPending || reasonSubmitting}
+      fieldRef={reasonFieldRef} confirmRef={reasonConfirmRef} returnFocusRef={reasonReturnRef}
+      text={(key, params) => String(t(key, params as never))} onChange={(value) => { setReasonText(value); setReasonError(''); }}
+      onCancel={closeReason} onConfirm={() => void confirmReason()} />
     <Link className="manager-back-link" to={listPath}>{t('checks.back')}</Link>
   </section>;
 }

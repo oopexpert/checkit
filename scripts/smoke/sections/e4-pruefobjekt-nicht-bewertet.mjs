@@ -205,4 +205,24 @@ export async function run(ctx) {
       await restoreWindowViewport()
     }
   })
+  await step('US-4.30d Übersicht: Prüfobjekt komplett nicht bewerten (Dialog, Pflichtbegründung, Fokus)', async () => {
+    // Nutzt die Prüfung pruefobjektLayout (der 320-px-Schritt davor öffnet den Dialog nur). Folgezustand: WC 2 ausgeschlossen.
+    const path = checkPath('pruefobjektLayout')
+    await navigateDirect(`${baseUrl}${path}`)
+    const trigger = `[...document.querySelectorAll('.check-overview__unit button')].find(button=>button.textContent.trim()==='WC 2 komplett nicht bewerten')`
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!(${trigger})`, 'Übersicht mit Aktion zum Ausschließen von WC 2')
+    const writesBefore = checkEntryWriteRequests.length
+    await click(trigger, 'WC 2 komplett nicht bewerten in der Übersicht öffnen')
+    await waitExpression(`document.querySelector(${JSON.stringify(dialog)})?.open===true&&${visibleReasonField}`, 'Dialog mit Begründungsfeld offen')
+    await click(findButton('dialog[open] button', 'Prüfobjekt nicht bewerten'), 'Leere Begründung absenden')
+    await waitExpression(`document.querySelector(${JSON.stringify(dialog)})?.textContent.includes('Begründung eintragen.')`, 'Pflichtfehler im Dialog')
+    await require(checkEntryWriteRequests.slice(writesBefore).filter((entry) => entry.path.includes(CAPTURE_IDS.pruefobjektLayout)).length === 0, 'Leere Begründung wurde gesendet')
+    await fill(reasonField, reason)
+    await click(findButton('dialog[open] button', 'Prüfobjekt nicht bewerten'), 'Begründung absenden')
+    await waitExpression(`!document.querySelector(${JSON.stringify(dialog)})&&document.querySelector('.check-overview__unit-reason')?.textContent.includes(${JSON.stringify(reason)})&&!!${findButton('.check-overview__unit button', 'Wieder in die Wertung nehmen')}&&document.activeElement===[...document.querySelectorAll('.check-overview__unit h2')].find(heading=>heading.textContent.trim().split(' (')[0]==='WC 2')`, 'Dialog zu, Grund und Wiederaufnahme-Aktion sichtbar, Fokus auf der Überschrift von WC 2')
+    const stored = await waitCheck('pruefobjektLayout', (detail) => detail.units.find((unit) => unit.name === unitName)?.reason === reason, 'API bestätigt den Ausschluss von WC 2')
+    const writes = checkEntryWriteRequests.slice(writesBefore).filter((entry) => entry.path.includes(CAPTURE_IDS.pruefobjektLayout) && entry.path.endsWith(unitReasonWritePath()))
+    await require(writes.length === 1, `Erwartet genau einen Schreibaufruf für den Ausschluss, erhalten ${writes.length}`)
+    return `Ausschluss in der Übersicht: Pflichtfehler ohne Schreibaufruf, dann ein PUT; API reason=${stored.detail.units.find((unit) => unit.name === unitName).reason}; Fokus auf der Überschrift`
+  })
 }
