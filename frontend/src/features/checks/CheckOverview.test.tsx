@@ -55,7 +55,7 @@ describe('CheckOverview', () => {
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '0');
     expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual(['WC 2 (Sanitär)', 'Flur EG (Flur)']);
     expect(view.container.textContent).not.toContain('private-id');
-    expect(screen.getByRole('link', { name: 'Zur Mandantenübersicht' })).toHaveAttribute('href', '/my-clients/Acme/checks');
+    expect(screen.getByRole('link', { name: 'Zu den Prüfungen' })).toHaveAttribute('href', '/my-clients/Acme/checks');
     expect(await runAxe(view.container)).toEqual([]);
   });
 
@@ -109,7 +109,7 @@ describe('CheckOverview', () => {
 
     const missing = renderOverview(async () => { throw new ApiError(404, 'CHECK_NOT_FOUND'); });
     expect(await screen.findByRole('alert')).toHaveTextContent('Diese Prüfung existiert nicht oder ist nicht zugänglich.');
-    const missingBackLink = screen.getByRole('link', { name: 'Zur Mandantenübersicht' });
+    const missingBackLink = screen.getByRole('link', { name: 'Zu den Prüfungen' });
     const missingHeading = screen.getByRole('heading', { level: 1, name: 'Prüfung' });
     expect(missingBackLink.compareDocumentPosition(missingHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(missing.container.querySelector('.manager-back-link')).toBe(missingBackLink);
@@ -204,6 +204,7 @@ describe('CheckOverview', () => {
     const dialog = screen.getByRole('dialog', { name: 'WC 2 komplett nicht bewerten' });
     expect(dialog).toHaveTextContent('WC 2 fällt komplett aus allen Bewertungen heraus.');
     expect(dialog).toHaveClass('confirm-dialog--reason');
+    expect(within(dialog).getByRole('heading', { name: 'WC 2 komplett nicht bewerten' })).toBeInTheDocument();
     const field = within(dialog).getByRole('textbox', { name: 'Begründung' });
     expect(field.previousElementSibling).toBe(within(dialog).getByText('Begründung'));
     expect(await runAxe(dialog)).toEqual([]);
@@ -242,7 +243,7 @@ describe('CheckOverview', () => {
       summary: { ...structure.summary, missing: 0, rated: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } };
     const manager = renderOverview(async () => completed, 'MANAGER');
     await screen.findByText('Abgeschlossen am');
-    const backLink = screen.getByRole('link', { name: 'Zur Mandantenübersicht' });
+    const backLink = screen.getByRole('link', { name: 'Zu den Prüfungen' });
     const heading = screen.getByRole('heading', { level: 1, name: 'Standard – Version 3' });
     expect(backLink.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([...manager.container.querySelectorAll('a[href]')].find((link) => link.classList.contains('manager-back-link'))).toBe(backLink);

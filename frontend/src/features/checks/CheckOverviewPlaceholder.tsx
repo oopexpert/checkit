@@ -176,7 +176,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (notFound) return <section className="page">
-    <Link className="manager-back-link check-overview__back" to={listPath}>{t('checks.back')}</Link>
+    <Link className="manager-back-link check-overview__back" to={listPath}>{t('checks.backToChecks')}</Link>
     <PageHeading focusOnMount>{t('checks.overview.heading')}</PageHeading>
     <p role="alert">{t('checks.overview.notFound')}</p>
   </section>;
@@ -189,7 +189,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
 
   const heading = detail ? t('checks.overview.title', { profile: detail.profile, number: detail.releaseNumber }) : t('checks.overview.heading');
   return <section className="page">
-    <Link className="manager-back-link check-overview__back" to={listPath}>{t('checks.back')}</Link>
+    <Link className="manager-back-link check-overview__back" to={listPath}>{t('checks.backToChecks')}</Link>
     <div className="check-overview__header">
       <PageHeading focusOnMount focusKey={`${clientName}:${check}:${detail?.profile ?? ''}:${detail?.state ?? ''}`}>{heading}</PageHeading>
       {detail && (deps.role === 'MANAGER' || (deps.role === 'INSPECTOR' && detail.state === 'OPEN')) && <DeleteEntityAction

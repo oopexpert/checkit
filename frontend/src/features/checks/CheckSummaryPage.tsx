@@ -124,7 +124,7 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
         </button>
       </>}
     </div>
-    <Link className="manager-back-link" to={listPath}>{t('checks.back')}</Link>
+    <Link className="manager-back-link" to={listPath}>{t('checks.backToChecks')}</Link>
   </section>;
 }
 

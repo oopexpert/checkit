@@ -40,6 +40,7 @@ describe('CheckSummary', () => {
     expect(screen.getAllByRole('link', { name: /sauber/u })).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'Fehlende ausfüllen' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-check/units/WC%201/items/M%C3%BClleimer');
     expect(view.container.textContent).not.toContain('private-check');
+    expect(screen.getByRole('link', { name: 'Zu den Prüfungen' })).toHaveAttribute('href', '/my-clients/Acme/checks');
     expect(await runAxe(view.container)).toEqual([]);
   });
 
