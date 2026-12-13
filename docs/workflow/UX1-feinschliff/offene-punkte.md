@@ -39,3 +39,5 @@ Je Schritt ein Commit mit Tests (Frontend), gezieltem Rauchtest im Entwicklungss
 | E2 | Neu in der Prüfungsübersicht: Knopf "<Prüfobjekt> komplett nicht bewerten" je Karte (offene Prüfung) mit Dialog und Pflichtbegründung (`feat:`); von der Erfassungsseite entfernt. Rauchtests US-4.30c auf die Übersicht umgestellt, Sandbox-Szenarien der Erfassung dazu entfernt. Offline-Entwürfe der Art `unitReason` werden weiter gesendet (Altbestand). Die Story-Dokumente US-4.30 bleiben unverändert (Historie). |
 
 Begleitend: erledigte Bewertungen/Zeilen jetzt ohne Statistikzeilen; Rauchtest US-4.16 wartet auf den Fortschritt (war zeitempfindlich).
+
+Volllauf im frischen Docker-Stack nach E1 bis E7 (2026-12-13): erster Lauf 290/291 (rot: Altlauf `US-3.5 Konflikt 409 aktualisiert Matrix`, Profilmatrix, nicht von diesen Änderungen berührt), zweiter Lauf 291/291 (Altlauf 187, Datenabschnitte 97). Frontend 849/849; ein sporadisch roter Test `ManagersPage` (Dokumenttitel) bestand beim Einzel- und Wiederholungslauf.
