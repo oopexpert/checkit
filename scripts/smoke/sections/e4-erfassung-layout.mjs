@@ -136,4 +136,15 @@ export async function run(ctx) {
     await require(bar.graueWeiter === 0, `Es darf keinen normalen Knopf "Weiter" mehr geben: ${bar.graueWeiter}`)
     return `${bar.nextText} steht rechts auf Höhe von "Übersicht"; kein grauer Weiter-Knopf`
   })
+  await step('US-4.31 Erledigte Bewertung grün gerahmt, offene nicht', async () => {
+    // Nutzt die Prüfung toast: Der Toast-Schritt hat dort genau eine Bewertung gespeichert (Folgezustand dieses Abschnitts).
+    await waitCapture('toast', 'Konkrete Erfassungsfelder der Prüfung toast')
+    const rows = await evaluate(`[...document.querySelectorAll('.check-capture__rating')].map(row=>{const input=row.querySelector('.check-capture__rating-input input');const s=getComputedStyle(input);return {name:row.querySelector('label').textContent.trim(),rated:row.classList.contains('check-capture__rating--rated'),width:s.borderTopWidth,color:s.borderTopColor,hidden:row.querySelector('.visually-hidden')?.textContent.trim()??''}})`)
+    const done = rows.filter((row) => row.rated)
+    const rated = done[0]
+    const open = rows.filter((row) => !row.rated)
+    await require(done.length === 1 && rated.width === '3px' && rated.color === 'rgb(23, 105, 47)' && rated.hidden === 'Bewertet', `Gespeicherte Bewertung braucht 3 px grünen Rahmen und den Text Bewertet: ${JSON.stringify(rows)}`)
+    await require(open.length === 2 && open.every((row) => row.width === '1px' && row.hidden === ''), `Offene Bewertungen dürfen keinen grünen Rahmen haben: ${JSON.stringify(rows)}`)
+    return `${rated.name} (gespeichert) mit 3 px grünem Rahmen und Text Bewertet, die zwei offenen Zeilen ohne Rahmen`
+  })
 }

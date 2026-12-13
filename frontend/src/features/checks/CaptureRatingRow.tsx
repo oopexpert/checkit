@@ -44,8 +44,10 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
   const unitExcluded = props.unitExcluded ?? false;
   const locked = reasoned || itemNotRated || unitExcluded;
   const hintText = unitExcluded ? text('checks.capture.unitReasonSaved', { reason: props.unitReason ?? '' }) : '';
-  return <div className="check-capture__rating" data-quality={quality}>
+  const doneClass = rating.state === 'RATED' ? ' check-capture__rating--rated' : rating.state === 'REASONED' ? ' check-capture__rating--reasoned' : '';
+  return <div className={`check-capture__rating${doneClass}`} data-quality={quality}>
     <label htmlFor={id}>{quality}</label>
+    {doneClass && <span className="visually-hidden">{text('checks.overview.itemDone')}</span>}
     {local && <p className="check-capture__local-hint">{text('checks.capture.localValue')}</p>}
     <div className="check-capture__rating-controls">
       <div role="group" aria-label={text('checks.capture.ratingGroup', { quality })} className="check-capture__rating-mode">

@@ -568,6 +568,29 @@ describe('CheckCapture', () => {
     view.unmount();
   });
 
+  it('kennzeichnet erledigte Bewertungszeilen (gespeicherter Wert, begründet nicht bewertet) mit grünem Rahmen, offene nicht', async () => {
+    const data = structuredClone(sheet);
+    data.units[0].items[0].quantity = 3;
+    data.units[0].items[0].ratings = [
+      { qualityElementType: 'bestückt', value: 2, state: 'RATED', reason: null, reasonLevel: null },
+      { qualityElementType: 'geleert', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' },
+    ];
+    const view = renderCapture({ load: async () => data });
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    const rated = view.container.querySelector('[data-quality="bestückt"]') as HTMLElement;
+    const reasoned = view.container.querySelector('[data-quality="geleert"]') as HTMLElement;
+    expect(rated).toHaveClass('check-capture__rating--rated');
+    expect(reasoned).toHaveClass('check-capture__rating--reasoned');
+    expect(within(rated).getByText('Bewertet')).toHaveClass('visually-hidden');
+    expect(within(reasoned).getByText('Bewertet')).toHaveClass('visually-hidden');
+    view.unmount();
+
+    const open = renderCapture();
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    expect(open.container.querySelector('.check-capture__rating--rated, .check-capture__rating--reasoned')).toBeNull();
+    expect(screen.queryByText('Bewertet')).not.toBeInTheDocument();
+  });
+
   it('zeigt "Als Nächstes" als Link rechts neben "Übersicht", mit Adresse, und prüft wie bisher der Knopf (Pflichtbegründung hält auf der Seite)', async () => {
     const view = renderCapture();
     await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });

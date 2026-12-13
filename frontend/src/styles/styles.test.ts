@@ -96,6 +96,12 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(contrast(colorToken('color-text'), colorToken('color-background'))).toBeGreaterThanOrEqual(7);
   });
 
+  it('rahmt erledigte Bewertungen kraeftig gruen (Eingabefeld bzw. ganze Zeile) mit ausreichendem Kontrast', () => {
+    expect(baseCss).toMatch(/\.check-capture__rating--rated \.check-capture__rating-input input\s*\{[^}]*border:\s*var\(--focus-ring-width\) solid var\(--color-status-ok\)/);
+    expect(baseCss).toMatch(/\.check-capture__rating--reasoned\s*\{[^}]*border:\s*var\(--focus-ring-width\) solid var\(--color-status-ok\)/);
+    expect(contrast(colorToken('color-status-ok'), colorToken('color-background'))).toBeGreaterThanOrEqual(3);
+  });
+
   it('blendet das Begruendungsfeld des Pruefmerkmals aus, solange es nicht aktiviert ist (hidden darf nicht von display: grid ueberschrieben werden)', () => {
     expect(baseCss).toMatch(/\.check-capture__reason-field\[hidden\]\s*\{[^}]*display:\s*none/);
     expect(baseCss).toMatch(/\.check-capture__ratings\[hidden\]\s*\{[^}]*display:\s*none/);

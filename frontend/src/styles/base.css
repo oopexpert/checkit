@@ -358,6 +358,8 @@ body {
 .check-capture__ratings[hidden] { display: none; }
 .check-capture__column-heading { margin: 0; font-weight: var(--font-weight-action); }
 .check-capture__rating { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-2); min-width: 0; padding-block: var(--space-2); border-block-start: var(--border-width) solid var(--color-border); }
+.check-capture__rating--rated .check-capture__rating-input input { border: var(--focus-ring-width) solid var(--color-status-ok); }
+.check-capture__rating--reasoned { border: var(--focus-ring-width) solid var(--color-status-ok); border-radius: var(--radius-1); padding-inline: var(--space-3); }
 .check-capture__rating label { width: fit-content; max-width: 100%; overflow-wrap: break-word; word-break: normal; }
 .check-capture__rating span { white-space: nowrap; }
 .check-capture__rating .check-capture__hint { color: var(--color-text); }
