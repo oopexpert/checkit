@@ -6,14 +6,15 @@ Zweck: CheckIt läuft auf dem Server `h2738179.stratoserver.net` als systemd-Die
 
 | Datei | Inhalt |
 |---|---|
-| `server-setup.sh` | Einrichtung auf dem Server (bash, idempotent): Java 21 und PostgreSQL per apt, Datenbankrolle und Datenbank `checkit`, `/opt/checkit/releases`, `/etc/checkit/checkit.env`, systemd-Unit |
+| `server-setup.sh` | Einrichtung auf dem Server (bash, idempotent): Java 21 und PostgreSQL per apt, Datenbankrolle und Datenbank `checkit`, `/opt/checkit/releases`, `/etc/checkit/checkit.env`, systemd-Unit, sudo-Regeln und Deploy-Schlüssel für die automatische Auslieferung aus GitHub Actions |
 | `checkit.service` | systemd-Unit (Port 8080 ohne Capability, gehärtet, Logs im Journal) |
 | `server-https.sh` | HTTPS auf dem Server (bash, idempotent): Caddy installieren, DNS-Vorprüfung, Anwendung auf `127.0.0.1:8080` und Cookie `Secure` umstellen, Caddyfile erzeugen, Zertifikate (Staging oder Produktion) |
 | `server-firewall.sh` | UFW (bash, idempotent): eingehend nur SSH-Port, 80 und 443 |
 | `..\..\scripts\deploy\server-setup.ps1` | Arbeitsplatz-Hilfsskript: lädt `server-setup.sh` und `checkit.service` nach `/tmp` und führt `server-setup.sh` per `sudo bash` aus |
 | `..\..\scripts\deploy\server-https.ps1` | wie oben für `server-https.sh` (`-Mode staging\|production`, `-Hosts`, `-DryRun`, `-Check`) |
 | `..\..\scripts\deploy\server-firewall.ps1` | wie oben für `server-firewall.sh` (`-DryRun`, `-Check`) |
-| `..\..\scripts\deploy\deploy.ps1` | Auslieferung einer Version (Download, Prüfung, Upload, Umschalten, Gesundheitsprüfung, Rollback) |
+| `..\..\scripts\deploy\deploy.ps1` | Auslieferung einer Version von Hand (Windows; Download, Prüfung, Upload, Umschalten, Gesundheitsprüfung, Rollback) |
+| `..\..\scripts\deploy\deploy-remote.sh` | Auslieferung vom Linux-Runner (bash, gleicher Ablauf wie `deploy.ps1`, Anmeldung als `checkit` per Schlüssel); aufgerufen vom Workflow `.github/workflows/deploy.yml` |
 
 Voraussetzungen am Arbeitsplatz: Windows PowerShell 5.1, Modul Posh-SSH, für Release-Downloads `gh` (angemeldet), der Schlüssel `keys\oopexpert.ppl.ppk` im Serververzeichnis. Alle Skripte kennen `-DryRun` (lokale Prüfung und Ausgabe der geplanten Schritte, keine Verbindung, keine Änderung); `server-https.ps1` und `server-firewall.ps1` zusätzlich `-Check` (verbindet sich und führt auf dem Server nur die Prüfungen aus, ändert nichts).
 
@@ -30,11 +31,39 @@ Das Skript ist wiederholbar: Vorhandene Rolle, Datenbank und `/etc/checkit/check
 - `/opt/checkit/releases/` (Eigentümer `checkit`),
 - `/etc/checkit/checkit.env` (Modus 0640, `root:checkit`) mit den Variablen `CHECKIT_DB_URL`, `CHECKIT_DB_USER`, `CHECKIT_DB_PASSWORD`, `SECURITY_ADMIN_PASSWORD`, `CHECKIT_HTTP_HOST` (`127.0.0.1`), `CHECKIT_HTTP_PORT` (`8080`), `CHECKIT_ALLOWED_ORIGINS`, `CHECKIT_COOKIE_SECURE` (`false`, bis HTTPS steht), `CHECKIT_CSRF_SECRET`,
 - `/etc/checkit/initial-admin-password` (Modus 0600, nur root) mit dem Startpasswort des Administrators `security_admin`,
-- die aktivierte (nicht gestartete) Unit `/etc/systemd/system/checkit.service`. Bei einer **bestehenden** Umgebungsdatei mit Port unter 1024 (der alte Betrieb auf Port 80) bleibt die alte Unit erhalten, bis `server-https.sh` die Umgebungsdatei umgestellt hat: die neue Unit hat keine Capability für Port 80.
+- die aktivierte (nicht gestartete) Unit `/etc/systemd/system/checkit.service`. Bei einer **bestehenden** Umgebungsdatei mit Port unter 1024 (der alte Betrieb auf Port 80) bleibt die alte Unit erhalten, bis `server-https.sh` die Umgebungsdatei umgestellt hat: die neue Unit hat keine Capability für Port 80,
+- `/etc/sudoers.d/checkit-deploy` (Modus 0440, `root:root`, vor dem Aktivieren mit `visudo -cf` geprüft, bei einem Fehler bleibt nichts zurück): der Benutzer `checkit` darf **ohne Passwort genau** `/usr/bin/systemctl restart checkit` und `/usr/bin/journalctl -u checkit -n 30 --no-pager` als root ausführen (keine Platzhalter, kein weiteres Recht; weichen die Programmpfade von `/usr/bin` ab, bricht das Skript ab),
+- den **öffentlichen** Deploy-Schlüssel `checkit-github-deploy` in `~checkit/.ssh/authorized_keys` mit der Option `restrict` (kein Terminal, keine Weiterleitungen, kein Agent; Befehle ohne Terminal, `scp` und `sftp` bleiben möglich). Verzeichnis 0700, Datei 0600, Eigentümer `checkit`; vorhandene Schlüssel bleiben, die Zeile wird nur ergänzt (oder ersetzt, wenn derselbe Schlüssel mit anderen Optionen steht). Der **private** Teil liegt ausschließlich als GitHub-Secret `DEPLOY_SSH_KEY` (siehe „Automatische Auslieferung“).
 
 Die Ausgabe enthält keine Geheimnisse.
 
 ## Auslieferung
+
+Drei Wege, derselbe Ablauf (Artefakt prüfen, hochladen, Symlink umschalten, Neustart, Gesundheitsprüfung, Rollback):
+
+| Weg | Wann | Aufruf |
+|---|---|---|
+| Automatisch | nach jedem erfolgreichen Release | Der Workflow `Release` (`release-version.yml`) ruft nach dem Release den Workflow `Deploy` auf; kein Eingriff nötig |
+| Manuell per GitHub | Wiederholung nach einem Fehler, Zurückrollen auf eine ältere Version | `gh workflow run deploy.yml -f version=<X.Y.Z>` oder *Actions > Deploy > Run workflow* |
+| Handweg | ohne GitHub-Lauf, lokal gebautes Jar (vor einem Release) | `scripts\deploy\deploy.ps1` (Windows, Benutzer `oopexpert` mit sudo), siehe unten |
+
+Ein Fehler im Deployment macht das bereits erstellte Release **nicht** rückgängig (Release und Tag bleiben); das Deployment kann jederzeit wiederholt werden.
+
+### Automatische Auslieferung (GitHub Actions)
+
+`.github/workflows/deploy.yml` (Name `Deploy`, Trigger `workflow_dispatch` und `workflow_call`, Eingabe `version` im Format `X.Y.Z`) lädt das Jar `checkit-<version>.jar` aus dem GitHub-Release `v<version>` und ruft `scripts/deploy/deploy-remote.sh` auf. Der Job läuft in der Umgebung `production`, Nebenläufigkeit ist auf einen Lauf begrenzt (Gruppe `deploy`, kein Abbruch eines laufenden Laufs).
+
+**Einmalige Einrichtung (Auftraggeber):**
+
+1. Server: `scripts\deploy\server-setup.ps1` ausführen (sudo-Regeln und öffentlicher Schlüssel, siehe oben; idempotent).
+2. GitHub: *Repository Settings > Environments > New environment* `production` anlegen; optional dort *Required reviewers* (Freigabe vor jedem Deployment) und *Deployment branches: Selected branches* `main`.
+3. GitHub: *Environments > production > Environment secrets > Add secret* `DEPLOY_SSH_KEY` mit dem **gesamten** privaten Schlüssel (Datei mit `-----BEGIN ... KEY-----` bis `-----END ... KEY-----`). Fehlt das Secret, bricht der Lauf mit einem Hinweis darauf ab.
+
+**Sicherheit:** Der Deploy-Schlüssel ist ein eigener ED25519-Schlüssel (Kommentar `checkit-github-deploy`), nur für `checkit` (ohne sudo außer den zwei Regeln), mit `restrict`. Der Workflow akzeptiert den Server nur, wenn sein ED25519-Host-Schlüssel den festen Fingerprint `SHA256:UEzWRNCdgeCYxl6NtH4mpYoRj98lya9A+vtkFvhysEQ` hat (sonst Abbruch); ändert sich der Host-Schlüssel (Neuinstallation des Servers), den Wert in `deploy.yml` (`EXPECTED_HOST_FINGERPRINT`) nach Prüfung auf dem Server nachziehen. Das Secret wird nie ausgegeben; die Schlüsseldatei liegt nur mit Modus 0600 in `$RUNNER_TEMP` und wird am Ende gelöscht. Eingaben gelangen nur über `env:` in die Skripte. Der Lauf startet nur von `main`.
+
+**Ablauf von `deploy-remote.sh`:** Jar prüfen (Name, Größe über 10 MB, `Main-Class`, `static/index.html`); Server-Einrichtung prüfen (Schreibrechte, Unit, beide sudo-Regeln); Upload per `scp` als `/opt/checkit/releases/.checkit-<version>.jar.part`, Größenvergleich, `mv` auf den endgültigen Namen; Symlink `/opt/checkit/current.jar` atomar umschalten (`ln -sfn` + `mv -T`, möglich, weil `checkit` das Verzeichnis `/opt/checkit` besitzt); `sudo systemctl restart checkit`; bis zu 90 Sekunden auf `http://127.0.0.1:8080/api/health` (`curl` auf dem Server) mit `"status":"ok"` warten. Bei einem Fehler: Journal (30 Zeilen, Passwörter/Geheimnisse maskiert), Rollback auf das vorige Ziel, Exit-Code 1. Nach Erfolg bleiben die letzten drei Releases (plus aktuelle und vorige Version). Ist die Version bereits aktiv, gibt es keinen Upload und keinen Neustart (nur Gesundheitsprüfung). Lokaler Trockenlauf (keine Verbindung): `bash scripts/deploy/deploy-remote.sh --dry-run <version> <checkit-<version>.jar>`.
+
+### Handweg (`deploy.ps1`)
 
 ```powershell
 .\scripts\deploy\deploy.ps1 -DryRun                                   # Plan ansehen

@@ -1,0 +1,121 @@
+name: Deploy
+
+# Liefert eine veroeffentlichte Version (GitHub-Release vX.Y.Z, Artefakt checkit-X.Y.Z.jar) auf den Strato-Server aus.
+#   - automatisch: release-version.yml ruft diesen Workflow nach einem erfolgreichen Release auf (workflow_call)
+#   - manuell:     Actions > Deploy > Run workflow, Eingabe version (X.Y.Z); auch zum Zurueckrollen auf eine aeltere Version
+#                  (gh workflow run deploy.yml -f version=X.Y.Z)
+# Der Job laeuft in der Umgebung "production" (Repository Settings > Environments; dort kann eine Freigabe verlangt und
+# die Branch-Regel auf main beschraenkt werden). Das Secret DEPLOY_SSH_KEY (privater Deploy-Schluessel) ist ein
+# Environment-Secret dieser Umgebung. Der Server ist ueber den festen ED25519-Fingerprint abgesichert (siehe unten);
+# ein anderer Host-Schluessel bricht den Lauf ab. Auf dem Server ist der oeffentliche Teil des Schluessels mit "restrict" und
+# nur mit zwei sudo-Regeln (Dienst neu starten, Journal lesen) eingerichtet (deployment/server/server-setup.sh).
+# Handweg ohne GitHub: scripts/deploy/deploy.ps1 (Windows).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (X.Y.Z, ohne v) eines bestehenden GitHub-Release, z. B. 0.1.1'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version (X.Y.Z, ohne v) eines bestehenden GitHub-Release'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ inputs.version }}
+      DEPLOY_HOST: h2738179.stratoserver.net
+      DEPLOY_USER: checkit
+      # Oeffentlicher Fingerprint des ED25519-Host-Schluessels des Servers (nicht geheim)
+      EXPECTED_HOST_FINGERPRINT: SHA256:UEzWRNCdgeCYxl6NtH4mpYoRj98lya9A+vtkFvhysEQ
+    steps:
+      - name: Check out repository (deployment script)
+        uses: actions/checkout@v4
+
+      - name: Validate input
+        run: |
+          set -eu
+          if ! printf '%s' "${VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid version (expected X.Y.Z without leading v)." >&2
+            exit 1
+          fi
+          # The deploy script comes from the checked-out ref: deploy only from main.
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "Deployments run from main only (started on ${GITHUB_REF})." >&2
+            exit 1
+          fi
+
+      - name: Download release artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p "${RUNNER_TEMP}/artifact"
+          gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" --pattern "checkit-${VERSION}.jar" --dir "${RUNNER_TEMP}/artifact"
+          test -f "${RUNNER_TEMP}/artifact/checkit-${VERSION}.jar"
+          ls -l "${RUNNER_TEMP}/artifact"
+
+      - name: Prepare SSH key and pinned host key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -eu
+          umask 077
+          if [ -z "${DEPLOY_SSH_KEY}" ]; then
+            echo "Secret DEPLOY_SSH_KEY is missing. Add it under: Repository Settings > Environments > production > Environment secrets > DEPLOY_SSH_KEY (private deploy key, ed25519)." >&2
+            exit 1
+          fi
+          SSH_DIR="${RUNNER_TEMP}/deploy-ssh"
+          mkdir -p "${SSH_DIR}"
+          printf '%s\n' "${DEPLOY_SSH_KEY}" | tr -d '\r' > "${SSH_DIR}/id_ed25519"
+          chmod 600 "${SSH_DIR}/id_ed25519"
+          # Only checks that the file is a usable private key; the output (public key) is discarded.
+          if ! ssh-keygen -y -f "${SSH_DIR}/id_ed25519" > /dev/null 2>&1; then
+            echo "DEPLOY_SSH_KEY is not a valid private key (the full file including the BEGIN/END lines is required)." >&2
+            exit 1
+          fi
+
+          # Fetch the host key and accept it ONLY if its fingerprint is the pinned one.
+          ssh-keyscan -T 15 -t ed25519 "${DEPLOY_HOST}" > "${SSH_DIR}/scanned_host" 2> /dev/null || true
+          if [ "$(grep -c '^' "${SSH_DIR}/scanned_host")" != "1" ]; then
+            echo "Expected exactly one ed25519 host key from ${DEPLOY_HOST}." >&2
+            exit 1
+          fi
+          ACTUAL=$(ssh-keygen -lf "${SSH_DIR}/scanned_host" | awk '{print $2}')
+          if [ "${ACTUAL}" != "${EXPECTED_HOST_FINGERPRINT}" ]; then
+            echo "Host key fingerprint mismatch for ${DEPLOY_HOST}: got ${ACTUAL}, expected ${EXPECTED_HOST_FINGERPRINT}. Aborting." >&2
+            exit 1
+          fi
+          mv "${SSH_DIR}/scanned_host" "${SSH_DIR}/known_hosts"
+          echo "Host key fingerprint verified (${ACTUAL})."
+
+      - name: Deploy
+        run: |
+          set -eu
+          export DEPLOY_SSH_KEY_FILE="${RUNNER_TEMP}/deploy-ssh/id_ed25519"
+          export DEPLOY_KNOWN_HOSTS_FILE="${RUNNER_TEMP}/deploy-ssh/known_hosts"
+          bash scripts/deploy/deploy-remote.sh "${VERSION}" "${RUNNER_TEMP}/artifact/checkit-${VERSION}.jar"
+          {
+            echo "### Deployed CheckIt ${VERSION}"
+            echo
+            echo "Server: ${DEPLOY_HOST}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Remove key material
+        if: always()
+        run: rm -rf -- "${RUNNER_TEMP}/deploy-ssh"

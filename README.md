@@ -261,6 +261,8 @@ Das Repository ist ein Maven-Monorepo: Die Wurzel-`pom.xml` ist Aggregator und *
 
 **Release auslösen (GitHub Actions):** Im Repository unter *Actions* den Workflow **Release** auf `main` per *Run workflow* starten. Er liest die Commit-Betreffs seit dem letzten Tag `v*` (Conventional Commits): `feat!:`/`fix!:` oder `BREAKING CHANGE:` im Text = Hauptversion, `feat:` = Nebenversion, `fix:` = Patch; alle anderen Betreffe (`docs:`, `chore:`, `test:`, `ci:`, `refactor:` und Story-Betreffe wie `US-4.30: …`) lösen **kein** Release aus (dann endet der Lauf ohne Änderung). Sonst erhöht er `<revision>` in der Wurzel-`pom.xml`, ergänzt `CHANGELOG.md`, committet `chore(release): vX.Y.Z`, setzt den Tag `vX.Y.Z`, pusht beides auf `main`, baut den getaggten Stand mit allen Tests und legt das GitHub-Release mit `checkit-X.Y.Z.jar` an. Der Workflow **Build** (`build.yml`) führt bei jedem Push und Pull Request auf `main` `./mvnw -B verify` mit allen Tests aus (inklusive Testcontainers; Docker ist auf `ubuntu-latest` vorhanden).
 
+**Automatisches Deployment:** Nach einem erfolgreichen Release liefert der Workflow **Deploy** (`deploy.yml`, Umgebung `production`) die neue Version auf den Strato-Server aus (Artefakt aus dem GitHub-Release, Anmeldung per Deploy-Schlüssel als Benutzer `checkit`, Gesundheitsprüfung und automatischer Rollback). Ein Fehler dort lässt das Release bestehen; wiederholen oder auf eine ältere Version zurückrollen: `gh workflow run deploy.yml -f version=<X.Y.Z>`. Handweg ohne GitHub: `scripts/deploy/deploy.ps1`. Voraussetzungen (Secret `DEPLOY_SSH_KEY` in der Umgebung `production`, `server-setup`): `deployment/server/README.md`, Abschnitt „Auslieferung“.
+
 **Starten:**
 
 ```
@@ -279,14 +281,14 @@ Ergebnis: `deployment/target/checkit-<version>.jar` (neben `original-checkit-<ve
 
 Der Entwicklungsablauf bleibt unverändert: `mvn package` im Ordner `backend` erzeugt weiter `backend/target/checkit-backend.jar` mit `backend/target/lib/` (Dev-Skripte, `backend/Dockerfile`); das Modul `deployment` wird dabei nicht gebaut. Docker Compose und der nginx-Container des Frontends bleiben für Entwicklung und Rauchtest bestehen.
 
-**Server-Einrichtung und Auslieferung (Strato-Server):** siehe [`deployment/server/README.md`](deployment/server/README.md) (`scripts/deploy/server-setup.ps1`, `scripts/deploy/deploy.ps1`). **HTTPS** (Caddy, Let's Encrypt, mit Schutz vor den Limits der Zertifizierungsstelle) und Firewall: Abschnitt „HTTPS (Caddy)“ dort; Reihenfolge `server-setup` → `deploy` → `server-https -Mode staging` → `server-https -Mode production` (`scripts/deploy/server-https.ps1`, `scripts/deploy/server-firewall.ps1`).
+**Server-Einrichtung und Auslieferung (Strato-Server):** siehe [`deployment/server/README.md`](deployment/server/README.md) (`scripts/deploy/server-setup.ps1`, `scripts/deploy/deploy.ps1`, `scripts/deploy/deploy-remote.sh`). **HTTPS** (Caddy, Let's Encrypt, mit Schutz vor den Limits der Zertifizierungsstelle) und Firewall: Abschnitt „HTTPS (Caddy)“ dort; Reihenfolge `server-setup` → `deploy` → `server-https -Mode staging` → `server-https -Mode production` (`scripts/deploy/server-https.ps1`, `scripts/deploy/server-firewall.ps1`).
 
 ## Projektstruktur
 
 ```
 pom.xml              Wurzel-pom: Aggregator und einzige Versionsquelle (<revision>)
 mvnw, mvnw.cmd       Maven-Wrapper (.mvn/wrapper)
-.github/workflows/   build.yml (Build und Tests), release-version.yml (Release)
+.github/workflows/   build.yml (Build und Tests), release-version.yml (Release), deploy.yml (Deployment auf den Server)
 docker-compose.yml   Dienste db, backend, frontend (Projektname checkit)
 .env.example         Konfigurationsvorlage (nur Dummy-Werte)
 backend/             Java 21, Javalin, oopdi, Flyway (Dockerfile, libs-repo, src)

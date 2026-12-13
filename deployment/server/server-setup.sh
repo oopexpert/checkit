@@ -15,6 +15,13 @@
 #     Port unter 1024 bleibt die alte Unit, bis server-https.sh umgestellt hat)
 #   - neue Umgebungsdatei: Betrieb hinter Caddy (CHECKIT_HTTP_HOST=127.0.0.1, CHECKIT_HTTP_PORT=8080); ohne Caddy
 #     (server-https.sh) ist die Anwendung von aussen nicht erreichbar
+#   - automatische Auslieferung aus GitHub Actions (scripts/deploy/deploy-remote.sh):
+#       * /etc/sudoers.d/checkit-deploy (0440 root:root, vor dem Aktivieren mit visudo -cf geprueft): der Benutzer
+#         checkit darf OHNE Passwort genau "systemctl restart checkit" und "journalctl -u checkit -n 30 --no-pager"
+#         ausfuehren (keine Platzhalter, kein weiteres Recht)
+#       * traegt den OEFFENTLICHEN Deploy-Schluessel (checkit-github-deploy) mit der Option "restrict" (kein
+#         Terminal, keine Weiterleitungen) in ~checkit/.ssh/authorized_keys ein; vorhandene Schluessel bleiben
+#         (der private Teil liegt nur als GitHub-Secret DEPLOY_SSH_KEY in der Umgebung "production")
 #
 # Geheimnisse: Dieses Skript gibt nie ein Geheimnis aus (kein "set -x", keine Passwoerter in Argumenten oder
 # Logzeilen). Datenbankpasswort nur ueber stdin (Heredoc) an psql, Verbindungstest nur ueber die Umgebung des
@@ -38,14 +45,28 @@ readonly ADMIN_PW_FILE="/etc/checkit/initial-admin-password"
 readonly UNIT_TARGET="/etc/systemd/system/checkit.service"
 readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly UNIT_SOURCE="${SCRIPT_DIR}/checkit.service"
+readonly SUDOERS_DIR="/etc/sudoers.d"
+readonly SUDOERS_FILE="/etc/sudoers.d/checkit-deploy"
+
+# Oeffentlicher Teil des Deploy-Schluessels fuer GitHub Actions (nicht geheim; der private Teil ist das GitHub-Secret
+# DEPLOY_SSH_KEY). Eine Aenderung hier nimmt der naechste Lauf auf (die alte Zeile mit demselben Schluessel wird ersetzt).
+readonly DEPLOY_PUBLIC_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH3nyCKm1k+4reFMkUCwyRULyWhoccfp/5xr07mvW6wR checkit-github-deploy"
 
 # Vorbelegung fuer neue Umgebungsdatei (anpassbar ueber die Umgebung des Aufrufs)
 readonly ALLOWED_ORIGINS_DEFAULT="http://h2738179.stratoserver.net,http://85.214.149.200"
 
 tmp_env=""
+tmp_sudoers=""
+tmp_keys=""
 cleanup() {
   if [ -n "${tmp_env}" ]; then
     rm -f -- "${tmp_env}"
+  fi
+  if [ -n "${tmp_sudoers}" ]; then
+    rm -f -- "${tmp_sudoers}"
+  fi
+  if [ -n "${tmp_keys}" ]; then
+    rm -f -- "${tmp_keys}"
   fi
 }
 trap cleanup EXIT
@@ -248,7 +269,76 @@ systemctl daemon-reload
 systemctl enable checkit.service
 
 # ---------------------------------------------------------------------------------------------------------------
-# 7. Zusammenfassung (ohne Geheimnisse)
+# 7. Automatische Auslieferung aus GitHub Actions: sudo-Regeln und Deploy-Schluessel
+# ---------------------------------------------------------------------------------------------------------------
+# 7a. /etc/sudoers.d/checkit-deploy: genau zwei Befehle ohne Passwort, ohne Platzhalter. Die Programmpfade werden auf
+# dem Server ermittelt; sudoers vergleicht den vollen Pfad, und scripts/deploy/deploy-remote.sh ruft sie mit genau
+# diesen Pfaden auf (Ubuntu: /usr/bin). Jede Abweichung bricht ab, statt eine unpassende Regel zu schreiben.
+systemctl_bin="$(command -v systemctl || true)"
+journalctl_bin="$(command -v journalctl || true)"
+[ "${systemctl_bin}" = "/usr/bin/systemctl" ] \
+  || die "systemctl liegt unter '${systemctl_bin:-<nicht gefunden>}', erwartet /usr/bin/systemctl (sudoers-Regel und deploy-remote.sh anpassen)."
+[ "${journalctl_bin}" = "/usr/bin/journalctl" ] \
+  || die "journalctl liegt unter '${journalctl_bin:-<nicht gefunden>}', erwartet /usr/bin/journalctl (sudoers-Regel und deploy-remote.sh anpassen)."
+command -v visudo >/dev/null 2>&1 || die "visudo fehlt (Paket sudo installieren), die sudoers-Regel kann nicht geprueft werden."
+[ -d "${SUDOERS_DIR}" ] || die "${SUDOERS_DIR} fehlt (Paket sudo installieren)."
+
+log "Pruefe und installiere ${SUDOERS_FILE} ..."
+# Temporaere Datei im selben Verzeichnis (atomares mv); der Name beginnt mit einem Punkt, sudo ignoriert ihn.
+tmp_sudoers="$(mktemp "${SUDOERS_DIR}/.checkit-deploy.XXXXXX")"
+cat > "${tmp_sudoers}" <<EOF
+# Von server-setup.sh erzeugt (Auslieferung aus GitHub Actions, scripts/deploy/deploy-remote.sh).
+# Genau diese beiden Befehle, ohne Passwort und ohne Platzhalter; mehr darf ${APP_USER} nicht als root ausfuehren.
+${APP_USER} ALL=(root) NOPASSWD: ${systemctl_bin} restart ${APP_USER}, ${journalctl_bin} -u ${APP_USER} -n 30 --no-pager
+EOF
+chown root:root "${tmp_sudoers}"
+chmod 0440 "${tmp_sudoers}"
+if ! visudo -cf "${tmp_sudoers}" >/dev/null 2>&1; then
+  die "visudo lehnt die erzeugte sudoers-Regel ab; ${SUDOERS_FILE} wurde nicht veraendert."
+fi
+if [ -f "${SUDOERS_FILE}" ] && cmp -s "${tmp_sudoers}" "${SUDOERS_FILE}"; then
+  log "${SUDOERS_FILE} ist bereits aktuell."
+  rm -f -- "${tmp_sudoers}"
+else
+  mv -f -- "${tmp_sudoers}" "${SUDOERS_FILE}"
+  log "${SUDOERS_FILE} geschrieben (0440 root:root)."
+fi
+tmp_sudoers=""
+chown root:root "${SUDOERS_FILE}"
+chmod 0440 "${SUDOERS_FILE}"
+# Gesamtkonfiguration nach dem Aktivieren erneut pruefen; ein Fehler hier waere schwerwiegend (sudo gesperrt)
+visudo -c >/dev/null 2>&1 || die "visudo -c meldet nach dem Aktivieren einen Fehler: ${SUDOERS_FILE} pruefen oder entfernen."
+
+# 7b. Oeffentlicher Deploy-Schluessel in ~checkit/.ssh/authorized_keys, mit "restrict" (kein pty, keine Weiterleitungen,
+# kein X11/Agent; Befehle ohne Terminal, scp und sftp bleiben moeglich). Vorhandene Schluessel bleiben unveraendert.
+app_home="$(getent passwd "${APP_USER}" | cut -d: -f6)"
+{ [ -n "${app_home}" ] && [ -d "${app_home}" ]; } || die "Das Home-Verzeichnis von ${APP_USER} fehlt (getent passwd ${APP_USER})."
+ssh_dir="${app_home}/.ssh"
+keys_file="${ssh_dir}/authorized_keys"
+[[ "${DEPLOY_PUBLIC_KEY}" =~ ^ssh-ed25519\ [A-Za-z0-9+/]+=*\ [A-Za-z0-9._-]+$ ]] || die "DEPLOY_PUBLIC_KEY hat ein unerwartetes Format."
+deploy_key_line="restrict ${DEPLOY_PUBLIC_KEY}"
+deploy_key_blob="$(printf '%s' "${DEPLOY_PUBLIC_KEY}" | cut -d' ' -f2)"
+
+install -d -o "${APP_USER}" -g "${APP_USER}" -m 0700 "${ssh_dir}"
+[ -f "${keys_file}" ] || install -m 0600 -o "${APP_USER}" -g "${APP_USER}" /dev/null "${keys_file}"
+if grep -qxF -- "${deploy_key_line}" "${keys_file}"; then
+  log "Deploy-Schluessel ist bereits in ${keys_file} eingetragen."
+else
+  log "Trage den Deploy-Schluessel (restrict) in ${keys_file} ein ..."
+  tmp_keys="$(mktemp "${ssh_dir}/.authorized_keys.XXXXXX")"
+  # Eine fruehere Zeile mit demselben Schluessel (z. B. andere Optionen) wird ersetzt, alle anderen Zeilen bleiben.
+  grep -vF -- "${deploy_key_blob}" "${keys_file}" > "${tmp_keys}" || true
+  printf '%s\n' "${deploy_key_line}" >> "${tmp_keys}"
+  chown "${APP_USER}:${APP_USER}" "${tmp_keys}"
+  chmod 0600 "${tmp_keys}"
+  mv -f -- "${tmp_keys}" "${keys_file}"
+  tmp_keys=""
+fi
+chown "${APP_USER}:${APP_USER}" "${keys_file}"
+chmod 0600 "${keys_file}"
+
+# ---------------------------------------------------------------------------------------------------------------
+# 8. Zusammenfassung (ohne Geheimnisse)
 # ---------------------------------------------------------------------------------------------------------------
 java_output="$(java -version 2>&1 || true)"
 java_line="${java_output%%$'\n'*}"
@@ -263,6 +353,7 @@ if [ -f "${ADMIN_PW_FILE}" ]; then
   echo "  Startpasswort-Datei:  ${ADMIN_PW_FILE} (0600 root; Lesen: sudo cat ${ADMIN_PW_FILE})"
 fi
 echo "  systemd-Unit:         ${UNIT_TARGET} ($(systemctl is-enabled checkit.service))"
+echo "  Auto-Deployment:      ${SUDOERS_FILE} (0440 root:root), Deploy-Schluessel (restrict) in ${keys_file}"
 echo "  Naechste Schritte:    1. scripts\\deploy\\deploy.ps1 (liefert das Jar aus und startet den Dienst)"
 echo "                        2. scripts\\deploy\\server-https.ps1 -Mode staging   (Caddy, Test-Zertifikate)"
 echo "                        3. scripts\\deploy\\server-https.ps1 -Mode production (echte Zertifikate)"

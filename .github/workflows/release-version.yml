@@ -7,6 +7,9 @@ name: Release
 # Commit und Tag erst danach auf main; erst dann entsteht das GitHub-Release mit dem Artefakt. Scheitert der Build, wird nichts
 # gepusht (kein Tag ohne Release).
 # Commits ohne Conventional-Commit-Praefix (z. B. "US-4.30: ...") und chore/docs/test/ci/refactor loesen kein Release aus.
+# Danach liefert der Job "deploy" die neue Version automatisch aus (deploy.yml, Umgebung "production"). Ein Fehler dort macht das
+# bereits erstellte Release NICHT rueckgaengig (Release und Tag bleiben bestehen); das Deployment laesst sich wiederholen mit
+# "gh workflow run deploy.yml -f version=X.Y.Z" (oder Actions > Deploy > Run workflow).
 
 on:
   workflow_dispatch:
@@ -22,6 +25,9 @@ jobs:
   version:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      new_version: ${{ steps.version.outputs.new_version }}
+      skip: ${{ steps.version.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -197,3 +203,14 @@ jobs:
           fi
 
           gh release create "$TAG" "$JAR" --verify-tag --title "$TAG" "${NOTES[@]}"
+
+  # Automatische Auslieferung nach erfolgreichem Release (nur wenn ein Release entstanden ist). Laeuft in der Umgebung
+  # "production" (siehe deploy.yml); ein Fehler hier laesst das Release unberuehrt.
+  deploy:
+    needs: version
+    if: needs.version.outputs.skip == 'false'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      version: ${{ needs.version.outputs.new_version }}
+    permissions:
+      contents: read
