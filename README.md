@@ -253,13 +253,45 @@ Alle Befehle betreffen nur das Compose-Projekt `checkit`; andere Container auf d
 - **Build schlägt wegen fehlender Netzverbindung fehl:** Beim ersten Build werden Images (Docker Hub) und Pakete (Maven Central, npm) geladen; die beiden Bibliotheken `oopdi-core` und `security` liegen im Repository (`backend/libs-repo`) und brauchen keinen Zugang.
 - **`mvn test` meldet Docker-/Testcontainers-Fehler:** Docker muss laufen; ohne Docker `mvn test "-DexcludedGroups=integration"` verwenden.
 
+## Release und Deployment
+
+Das Repository ist ein Maven-Monorepo: Die Wurzel-`pom.xml` ist Aggregator und **einzige Versionsquelle** (`<revision>`, Startwert `0.0.0`; alle Module erben sie). Module: `frontend` (React, Node wird vom `frontend-maven-plugin` geladen), `backend` (Javalin, wie bisher) und `deployment` (erzeugt das Deployment-Artefakt). Der Maven-Wrapper (`mvnw`, `mvnw.cmd`) lädt Maven 3.9.15 selbst; nötig sind nur JDK 21 und Internetzugang.
+
+**Das Artefakt:** genau eine ausführbare Datei `checkit-<version>.jar` mit Backend, allen Abhängigkeiten und dem gebauten Frontend (Javalin liefert das Frontend aus dem Klassenpfad aus: `static/index.html`, `static/assets/...`).
+
+**Release auslösen (GitHub Actions):** Im Repository unter *Actions* den Workflow **Release** auf `main` per *Run workflow* starten. Er liest die Commit-Betreffs seit dem letzten Tag `v*` (Conventional Commits): `feat!:`/`fix!:` oder `BREAKING CHANGE:` im Text = Hauptversion, `feat:` = Nebenversion, `fix:` = Patch; alle anderen Betreffe (`docs:`, `chore:`, `test:`, `ci:`, `refactor:` und Story-Betreffe wie `US-4.30: …`) lösen **kein** Release aus (dann endet der Lauf ohne Änderung). Sonst erhöht er `<revision>` in der Wurzel-`pom.xml`, ergänzt `CHANGELOG.md`, committet `chore(release): vX.Y.Z`, setzt den Tag `vX.Y.Z`, pusht beides auf `main`, baut den getaggten Stand mit allen Tests und legt das GitHub-Release mit `checkit-X.Y.Z.jar` an. Der Workflow **Build** (`build.yml`) führt bei jedem Push und Pull Request auf `main` `./mvnw -B verify` mit allen Tests aus (inklusive Testcontainers; Docker ist auf `ubuntu-latest` vorhanden).
+
+**Starten:**
+
+```
+java -jar checkit-<version>.jar
+```
+
+Die Konfiguration kommt ausschließlich aus Umgebungsvariablen; Pflicht sind `CHECKIT_DB_URL` (`jdbc:postgresql://<host>:<port>/<datenbank>`), `CHECKIT_DB_USER`, `CHECKIT_DB_PASSWORD` und `SECURITY_ADMIN_PASSWORD` (mindestens 12 Zeichen, wirkt nur beim ersten Start einer leeren Datenbank). Optional: `CHECKIT_HTTP_HOST` (Standard `0.0.0.0`), `CHECKIT_HTTP_PORT` (Standard `8080`), `CHECKIT_ALLOWED_ORIGINS` (Komma-getrennte Origins der Seite, z. B. `http://127.0.0.1:8080`; der Standard passt nur zur lokalen Entwicklung), `CHECKIT_COOKIE_SECURE` (`true` nur bei HTTPS, siehe Tabelle oben), `CHECKIT_CSRF_SECRET`, `CHECKIT_DB_STARTUP_TIMEOUT_SECONDS`. Das Schema legt Flyway beim Start an. Die Anwendung ist danach unter `http://<host>:<port>/` erreichbar (Gesundheit: `/api/health`).
+
+**Lokal bauen:**
+
+```powershell
+.\mvnw.cmd -B -DskipTests package      # Windows; Linux/macOS: ./mvnw -B -DskipTests package
+```
+
+Ergebnis: `deployment/target/checkit-<version>.jar` (neben `original-checkit-<version>.jar`, dem unvollständigen Zwischenstand; ausgeliefert wird nur das große Jar). Ohne `-DskipTests` laufen alle Tests (Frontend, Backend inklusive Docker-Tests; ohne Docker zusätzlich `"-DexcludedGroups=integration"`). Ein erster Lauf lädt Maven, Node und alle Abhängigkeiten (einige Minuten).
+
+Der Entwicklungsablauf bleibt unverändert: `mvn package` im Ordner `backend` erzeugt weiter `backend/target/checkit-backend.jar` mit `backend/target/lib/` (Dev-Skripte, `backend/Dockerfile`); das Modul `deployment` wird dabei nicht gebaut. Docker Compose und der nginx-Container des Frontends bleiben für Entwicklung und Rauchtest bestehen.
+
+**Server-Einrichtung und Auslieferung (Strato-Server):** siehe [`deployment/server/README.md`](deployment/server/README.md) (`scripts/deploy/server-setup.ps1`, `scripts/deploy/deploy.ps1`).
+
 ## Projektstruktur
 
 ```
+pom.xml              Wurzel-pom: Aggregator und einzige Versionsquelle (<revision>)
+mvnw, mvnw.cmd       Maven-Wrapper (.mvn/wrapper)
+.github/workflows/   build.yml (Build und Tests), release-version.yml (Release)
 docker-compose.yml   Dienste db, backend, frontend (Projektname checkit)
 .env.example         Konfigurationsvorlage (nur Dummy-Werte)
 backend/             Java 21, Javalin, oopdi, Flyway (Dockerfile, libs-repo, src)
-frontend/            React, TypeScript, Vite (Dockerfile, nginx.conf, src)
+frontend/            React, TypeScript, Vite (pom.xml, Dockerfile, nginx.conf, src)
+deployment/          Maven-Modul: fasst Backend, Abhaengigkeiten und Frontend zu checkit-<version>.jar zusammen
 docs/                Masterplan, Architektur, Stories (docs/stories/INDEX.md)
 ```
 

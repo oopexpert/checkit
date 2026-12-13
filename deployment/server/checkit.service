@@ -1,0 +1,44 @@
+# systemd-Unit der Anwendung CheckIt (Installation: /etc/systemd/system/checkit.service, siehe server-setup.sh).
+#
+# Zielpfad des Jars: /opt/checkit/current.jar ist ein SYMLINK auf die Datei
+# /opt/checkit/releases/checkit-<version>.jar. Ein Versionswechsel oder Zurueckrollen ist damit genau ein
+# atomarer Symlink-Tausch (ln -sfn + mv -T) und ein Neustart des Dienstes. "java -jar" folgt dem Symlink.
+[Unit]
+Description=CheckIt (Qualitaetspruefung im Reinigungsgewerbe)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=checkit
+Group=checkit
+
+# Konfiguration ausschliesslich ueber Umgebungsvariablen (Datei: root:checkit, Modus 0640; enthaelt Geheimnisse).
+EnvironmentFile=/etc/checkit/checkit.env
+WorkingDirectory=/opt/checkit
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=50 -jar /opt/checkit/current.jar
+
+Restart=on-failure
+RestartSec=5
+# 143 = SIGTERM der JVM beim regulaeren Stoppen
+SuccessExitStatus=143
+TimeoutStopSec=30
+
+# Logs nach stdout/stderr -> journald (journalctl -u checkit)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=checkit
+
+# Port 80 ohne Root-Rechte
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Haertung: Die Anwendung schreibt nichts auf die Platte (nur nach stdout), daher kein ReadWritePaths.
+# PrivateTmp gibt der JVM ein eigenes, beschreibbares /tmp.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
