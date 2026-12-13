@@ -1,6 +1,6 @@
 export async function run(ctx) {
   const { step, baseUrl, navigateDirect, waitExpression, evaluate, send, restoreWindowViewport,
-    fill, click, require, until, CAPTURE_IDS, checkEntryWriteRequests } = ctx
+    fill, click, clickText, require, until, CAPTURE_IDS, checkEntryWriteRequests } = ctx
   const capturePath = (key) => `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/WC%202/items/Erfassung`
   const waitCapture = async (key, label) => {
     const path = capturePath(key)
@@ -188,5 +188,31 @@ export async function run(ctx) {
     await click(`document.querySelector('#capture-item-not-rated')`, 'Umschalter wieder abwählen')
     await waitExpression(`document.querySelector('#capture-item-not-rated')?.getAttribute('aria-pressed')==='false'&&!!document.querySelector('a.check-capture__primary')`, 'Hauptaktion nach Abwählen wieder da')
     return 'Link "Zur Zusammenfassung" rechts neben Übersicht; bei aktivem Umschalter keine Hauptaktion unten, nach Abwählen wieder da'
+  })
+
+  // Datenbasis: layout ist vor diesem Schritt leer. Der Schritt speichert eine Bewertung und eine Zeilenbegründung;
+  // vor einem erneuten Lauf diesen Schritt daher mit frisch eingespielter Datenbasis basis ausführen.
+  await step('US-4.31 Rest erfüllt ohne Zahl und ohne begründet nicht bewertete Zeile', async () => {
+    await waitCapture('layout', 'Prüfmerkmal mit drei Qualitätsmerkmalen für Rest erfüllt')
+    await fill('[data-quality="Sichtbar"] input', '1')
+    await click(`document.querySelector('#capture-quantity')`, 'Erste Bewertung speichern')
+    await waitExpression(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.layout}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung').ratings.some(r=>r.qualityElementType==='Sichtbar'&&r.value===1))`, 'Erste Bewertung ist auf dem Server gespeichert')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'Erste Bewertung ist lokal als gespeichert angezeigt')
+    await waitExpression(`![...document.querySelectorAll('.check-capture__rating-mode button')].some(button=>button.getAttribute('aria-disabled')==='true')`, 'Erfassungszeilen sind nicht mehr im Speicherzustand')
+    await clickText('[data-quality="Geruch"] button', 'nicht bewertet', 'Geruch begründet nicht bewerten')
+    await waitExpression(`document.querySelector('[data-quality="Geruch"] button[aria-label="Geruch: nicht bewertet"]')?.getAttribute('aria-pressed')==='true'`, 'Zeilenmodus nicht bewertet ist aktiv')
+    await waitExpression(`!!document.querySelector('[data-quality="Geruch"] textarea')`, 'Begründungsfeld der Zeile sichtbar')
+    await fill('[data-quality="Geruch"] textarea', 'Nicht zugänglich')
+    await click(`document.querySelector('#capture-quantity')`, 'Begründung speichern und Fokus verlassen')
+    await waitExpression(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.layout}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung').ratings.some(r=>r.reasonLevel==='RATING'&&r.reason==='Nicht zugänglich'))`, 'Zeilenbegründung ist auf dem Server gespeichert')
+    const button = await evaluate(`(()=>{const e=document.querySelector('.check-capture__primary');return e?{text:e.textContent.trim(),tag:e.tagName}:null})()`)
+    await require(button?.text === 'Rest erfüllt, weiter', `Rest-Aktion muss ohne Anzahl benannt sein: ${JSON.stringify(button)}`)
+    const stored = await evaluate(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.layout}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung').ratings.map(r=>({name:r.qualityElementType,value:r.value,reasonLevel:r.reasonLevel})))`)
+    await require(stored.some((rating) => rating.reasonLevel === 'RATING'), `Datenbasis muss die begründet nicht bewertete Zeile enthalten: ${JSON.stringify(stored)}`)
+    await require(stored.filter((rating) => rating.reasonLevel !== 'RATING' && rating.value !== null).length === 1,
+      `Es muss genau eine bewertete Zeile in der Prüfung vorliegen: ${JSON.stringify(stored)}`)
+    await require(stored.filter((rating) => rating.reasonLevel !== 'RATING' && rating.value === null).length === 1,
+      `Es muss genau eine noch leere bewertbare Zeile vorliegen: ${JSON.stringify(stored)}`)
+    return 'Rest erfüllt ohne Zählung; zwei Zeilen gespeichert, davon eine begründet nicht bewertet; eine bewertbare Zeile leer'
   })
 }

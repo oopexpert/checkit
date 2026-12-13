@@ -300,6 +300,7 @@
     "state": { "open": "Offen", "completed": "Abgeschlossen" },
     "filter": { "state": "Status", "profile": "Prüfprofil", "all": "Alle", "noResults": "Keine Prüfung entspricht dem Filter.", "reset": "Filter zurücksetzen" },
     "back": "Zur Mandantenübersicht",
+    "backToChecks": "Zu den Prüfungen",
     "overview": {
       "documentTitle": "Prüfung – {{client}} – CheckIt",
       "heading": "Prüfung",
@@ -408,8 +409,8 @@
       "quantityZeroHint": "Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.",
       "allNext": "Alle {{quantity}} erfüllt, weiter",
       "allNextSummary": "Alle {{quantity}} erfüllt, weiter zur Zusammenfassung",
-      "remainingNext": "Übrige {{count}} erfüllt, weiter",
-      "remainingNextSummary": "Übrige {{count}} erfüllt, weiter zur Zusammenfassung",
+      "remainingNext": "Rest erfüllt, weiter",
+      "remainingNextSummary": "Rest erfüllt, weiter zur Zusammenfassung",
       "zeroNext": "Keine Gegenstände, weiter",
       "zeroNextSummary": "Keine Gegenstände, weiter zur Zusammenfassung",
       "actionFailed": "Die Bewertungen konnten nicht gespeichert werden. Prüfen Sie die Eingaben und versuchen Sie es erneut.",

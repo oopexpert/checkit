@@ -590,16 +590,20 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   if (membership !== 'member') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
   if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t(checkNotFound ? 'checks.capture.checkNotFound' : 'checks.capture.itemNotFound')}</p><Link to={checkNotFound ? basePath : overviewPath}>{t(checkNotFound ? 'checks.delete.backToList' : 'checks.capture.overview')}</Link></section>;
 
-  const emptyCount = current ? current.item.ratings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length : 0;
-  const filledCount = current ? current.item.ratings.length - emptyCount : 0;
+  const evaluatedRatings = current
+    ? current.item.ratings.filter((rating) => !ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes))
+    : [];
+  const reasonedRatingCount = (current?.item.ratings.length ?? 0) - evaluatedRatings.length;
+  const emptyCount = evaluatedRatings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length;
+  const filledCount = evaluatedRatings.length - emptyCount;
   const allQuantity = quantityText || current?.item.defaultQuantity || current?.item.ratings.length;
   const toSummary = !next;
   const primaryLabel = !current ? '' : quantityValue === 0 || current.item.quantity === 0
       ? t(toSummary ? 'checks.capture.zeroNextSummary' : 'checks.capture.zeroNext')
       : emptyCount === 0
         ? t(toSummary ? 'checks.capture.toSummary' : 'checks.capture.next')
-        : filledCount > 0
-          ? t(toSummary ? 'checks.capture.remainingNextSummary' : 'checks.capture.remainingNext', { count: emptyCount, quantity: allQuantity })
+        : filledCount > 0 || reasonedRatingCount > 0
+          ? t(toSummary ? 'checks.capture.remainingNextSummary' : 'checks.capture.remainingNext')
           : t(toSummary ? 'checks.capture.allNextSummary' : 'checks.capture.allNext', { count: emptyCount, quantity: allQuantity });
   const primaryButton = readOnly || unitExcluded || !current || itemReasoned(current.item, reasonSelected) ? null : (
     next

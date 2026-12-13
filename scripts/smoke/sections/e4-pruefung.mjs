@@ -227,16 +227,16 @@ export async function run(ctx) {
   await step('US-4.14 vorhandener Wert bleibt, übrige zwei mit einem PUT erfassen', async () => {
     const path = captureItemPath('sammelBestand')
     await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim().startsWith('Übrige 2 erfüllt,'))`, 'US-4.14 vorhandener Wert zeigt Übrige 2 erfüllt')
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Rest erfüllt, weiter')`, 'US-4.14 vorhandener Wert zeigt Rest erfüllt')
     const before = checkEntryWriteRequests.length
-    await click(` [...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Übrige 2 erfüllt,'))`, 'US-4.14 übrige Werte per Sammelklick')
+    await click(` [...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Rest erfüllt, weiter')`, 'US-4.14 übrige Werte per Sammelklick')
     const nextPath = captureItemPath('sammelBestand', 'WC 10')
     await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')`, 'US-4.14 vom ersten Prüfmerkmal zum zweiten')
     await require(checkEntryWriteRequests.length === before + 1 && checkEntryWriteRequests.at(-1)?.path.endsWith('/ratings'), `Erwartet genau ein Sammel-PUT, erhalten ${checkEntryWriteRequests.length - before}`)
     const stored = await evaluate(`fetch(${JSON.stringify(captureCheckApi('sammelBestand'))},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung'))`)
     const savedValues = Object.fromEntries(stored.ratings.map((rating) => [rating.qualityElementType, rating.value]))
     await require(savedValues.Sichtbar === 1 && ['Geruch', 'Vollständig'].every((name) => savedValues[name] === 3), `Sammelklick überschrieb Bestand oder ließ Felder offen: ${JSON.stringify(savedValues)}`)
-    return 'Übrige 2; ein Sammel-PUT; vorhandener 1 bleibt, übrige Werte 3'
+    return 'Rest erfüllt; ein Sammel-PUT; vorhandener 1 bleibt, übrige Werte 3'
   })
 
   await step('US-4.14 typischer Fall: genau ein Klick pro Prüfmerkmal', async () => {
@@ -318,7 +318,7 @@ export async function run(ctx) {
     await fill('#capture-rating-0', '1')
     await click(`document.querySelector('#capture-quantity')`, 'US-4.16 einzelne Bewertung speichern')
     await waitExpression(`document.querySelector('.check-capture__progress')?.textContent.includes('1 von 6 bewertet')`, 'US-4.16 Fortschritt ohne Neuladen aktualisiert')
-    await click(` [...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Übrige 2 erfüllt,'))`, 'US-4.16 WC 2 übrige Bewertungen erfassen')
+    await click(` [...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Rest erfüllt, weiter')`, 'US-4.16 WC 2 übrige Bewertungen erfassen')
     await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')`, 'US-4.16 nach WC 2 zum nächsten Prüfobjekt WC 10')
     await waitExpression(`document.querySelector('.check-capture__progress')?.textContent.includes('3 von 6 bewertet')`, 'Fortschritt nach vollständigem ersten Prüfmerkmal ist nicht 3 von 6')
     await navigateDirect(`${baseUrl}${path}`)

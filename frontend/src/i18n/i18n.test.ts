@@ -264,7 +264,7 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.capture.errors.VALUE_ABOVE_QUANTITY).toContain('Höchstens {{quantity}} möglich');
     expect(de.checks.capture.errors.QUANTITY_BELOW_VALUES).toContain('Zuerst die erfüllte Anzahl korrigieren.');
     expect(de.checks.capture.allNext).toBe('Alle {{quantity}} erfüllt, weiter');
-    expect(de.checks.capture.remainingNext).toBe('Übrige {{count}} erfüllt, weiter');
+    expect(de.checks.capture.remainingNext).toBe('Rest erfüllt, weiter');
     expect(de.checks.capture.reasonLabel).toBe('Begründung');
     expect(de.checks.capture.reasonRequired).toBe('Begründung eintragen.');
     expect(de.checks.capture.reasonTooLong).toBe('Höchstens 500 Zeichen.');

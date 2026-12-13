@@ -212,7 +212,7 @@ describe('CheckCapture', () => {
     let resolve!: () => void;
     const saveRatings = vi.fn(() => new Promise<void>((done) => { resolve = done; }));
     const view = renderCapture({ load, saveRatings });
-    const button = await screen.findByRole('button', { name: 'Übrige 1 erfüllt, weiter' });
+    const button = await screen.findByRole('button', { name: 'Rest erfüllt, weiter' });
     await userEvent.dblClick(button);
     await waitFor(() => expect(saveRatings).toHaveBeenCalledTimes(1));
     expect(saveRatings).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', { geleert: 3 });
@@ -234,7 +234,7 @@ describe('CheckCapture', () => {
     await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
     await userEvent.click(screen.getByRole('button', { name: 'bestückt: nicht bewertet' }));
     const reason = await screen.findByRole('textbox', { name: 'Begründung für bestückt' });
-    await userEvent.click(screen.getByRole('button', { name: 'Alle 3 erfüllt, weiter' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Rest erfüllt, weiter' }));
     expect(await screen.findByText('Begründung eintragen.')).toBeInTheDocument();
     await waitFor(() => expect(reason).toHaveFocus());
     expect(view.deps.saveRating).not.toHaveBeenCalled();
@@ -302,7 +302,7 @@ describe('CheckCapture', () => {
       expect(view.container.querySelector(`[data-quality="${quality}"] .check-capture__everything-ok`)).toBeDisabled();
       expect(screen.queryByRole('textbox', { name: `Begründung für ${quality}` })).not.toBeInTheDocument();
     }
-    expect(screen.queryByRole('button', { name: 'Übrige 2 erfüllt, weiter' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rest erfüllt, weiter' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Weiter' })).not.toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
   });
@@ -583,7 +583,7 @@ describe('CheckCapture', () => {
     expect(screen.queryByRole('link', { name: /^Zurück:/u })).not.toBeInTheDocument();
     first.unmount();
   });
-  it('bietet am letzten Prüfmerkmal dieselbe Sammelaktion als Link zur Zusammenfassung an ("Alle 2 erfüllt, weiter zur Zusammenfassung", "Übrige 1 ...", sonst "Weiter zur Zusammenfassung")', async () => {
+  it('bietet am letzten Prüfmerkmal dieselbe Sammelaktion als Link zur Zusammenfassung an ("Alle 2 erfüllt, weiter zur Zusammenfassung", "Rest erfüllt ...", sonst "Weiter zur Zusammenfassung")', async () => {
     const last = (ratings: CheckStructure['units'][number]['items'][number]['ratings']) => async () => {
       const data = structuredClone(sheet);
       data.units[1].items[0].quantity = 2;
@@ -599,8 +599,41 @@ describe('CheckCapture', () => {
     const some = renderCapture({ unit: 'WC 2', load: last([
       { qualityElementType: 'sauber', value: 1, state: 'RATED', reason: null, reasonLevel: null },
       { qualityElementType: 'trocken', value: null, state: 'MISSING', reason: null, reasonLevel: null }]) });
-    expect(await screen.findByRole('link', { name: 'Übrige 1 erfüllt, weiter zur Zusammenfassung' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Rest erfüllt, weiter zur Zusammenfassung' })).toBeInTheDocument();
     some.unmount();
+
+    const reasonedWithMissing = renderCapture({ unit: 'WC 2', load: last([
+      { qualityElementType: 'sauber', value: 1, state: 'RATED', reason: null, reasonLevel: null },
+      { qualityElementType: 'trocken', value: null, state: 'MISSING', reason: null, reasonLevel: null },
+      { qualityElementType: 'vollständig', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' },
+    ]) });
+    const remaining = await screen.findByRole('link', { name: 'Rest erfüllt, weiter zur Zusammenfassung' });
+    expect(remaining.textContent).not.toMatch(/\d/u);
+    reasonedWithMissing.unmount();
+
+    const emptyAndReasoned = renderCapture({ unit: 'WC 2', load: last([
+      { qualityElementType: 'sauber', value: null, state: 'MISSING', reason: null, reasonLevel: null },
+      { qualityElementType: 'trocken', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' },
+    ]) });
+    expect(await screen.findByRole('link', { name: 'Rest erfüllt, weiter zur Zusammenfassung' })).toBeInTheDocument();
+    emptyAndReasoned.unmount();
+
+    const reasonedAndRated = renderCapture({ unit: 'WC 2', load: last([
+      { qualityElementType: 'sauber', value: 1, state: 'RATED', reason: null, reasonLevel: null },
+      { qualityElementType: 'trocken', value: 2, state: 'RATED', reason: null, reasonLevel: null },
+      { qualityElementType: 'vollständig', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' },
+    ]) });
+    expect(await screen.findByRole('link', { name: 'Weiter zur Zusammenfassung' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Rest erfüllt/u })).not.toBeInTheDocument();
+    reasonedAndRated.unmount();
+
+    const savedAndReasoned = renderCapture({ unit: 'WC 2', load: last([
+      { qualityElementType: 'sauber', value: 1, state: 'RATED', reason: null, reasonLevel: null },
+      { qualityElementType: 'trocken', value: 2, state: 'RATED', reason: null, reasonLevel: null },
+      { qualityElementType: 'vollständig', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' },
+    ]) });
+    expect(await screen.findByRole('link', { name: 'Weiter zur Zusammenfassung' })).toBeInTheDocument();
+    savedAndReasoned.unmount();
 
     const done = renderCapture({ unit: 'WC 2', load: last([
       { qualityElementType: 'sauber', value: 1, state: 'RATED', reason: null, reasonLevel: null },
