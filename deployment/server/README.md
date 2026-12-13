@@ -46,7 +46,7 @@ Drei Wege, derselbe Ablauf (Artefakt prüfen, hochladen, Symlink umschalten, Neu
 
 | Weg | Wann | Aufruf |
 |---|---|---|
-| Automatisch | nach jedem erfolgreichen Release | Der Workflow `Release` (`release-version.yml`) ruft nach dem Release den Workflow `Deploy` auf; kein Eingriff nötig |
+| Automatisch | nach jedem erfolgreichen Release | Der Workflow `Release` (`release-version.yml`) startet nach dem Release den Workflow `Deploy` als eigenen Lauf (`workflow_dispatch`) und wartet auf ihn; kein Eingriff nötig. Hinweis: Als wiederverwendbarer Workflow (`uses:`) bekam der Deploy-Job das Environment-Secret nicht (Release v0.2.0, 2026-12-13), deshalb der eigene Lauf |
 | Manuell per GitHub | Wiederholung nach einem Fehler, Zurückrollen auf eine ältere Version | `gh workflow run deploy.yml -f version=<X.Y.Z>` oder *Actions > Deploy > Run workflow* |
 | Handweg | ohne GitHub-Lauf, lokal gebautes Jar (vor einem Release) | `scripts\deploy\deploy.ps1` (Windows, Benutzer `oopexpert` mit sudo), siehe unten |
 

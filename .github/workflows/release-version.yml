@@ -7,7 +7,7 @@ name: Release
 # Commit und Tag erst danach auf main; erst dann entsteht das GitHub-Release mit dem Artefakt. Scheitert der Build, wird nichts
 # gepusht (kein Tag ohne Release).
 # Commits ohne Conventional-Commit-Praefix (z. B. "US-4.30: ...") und chore/docs/test/ci/refactor loesen kein Release aus.
-# Danach liefert der Job "deploy" die neue Version automatisch aus (deploy.yml, Umgebung "production"). Ein Fehler dort macht das
+# Danach startet der Job "deploy" den Workflow deploy.yml (Umgebung "production") und wartet auf ihn. Ein Fehler dort macht das
 # bereits erstellte Release NICHT rueckgaengig (Release und Tag bleiben bestehen); das Deployment laesst sich wiederholen mit
 # "gh workflow run deploy.yml -f version=X.Y.Z" (oder Actions > Deploy > Run workflow).
 
@@ -204,13 +204,37 @@ jobs:
 
           gh release create "$TAG" "$JAR" --verify-tag --title "$TAG" "${NOTES[@]}"
 
-  # Automatische Auslieferung nach erfolgreichem Release (nur wenn ein Release entstanden ist). Laeuft in der Umgebung
-  # "production" (siehe deploy.yml); ein Fehler hier laesst das Release unberuehrt.
+  # Automatische Auslieferung nach erfolgreichem Release (nur wenn ein Release entstanden ist). Der Deploy-Workflow wird als
+  # EIGENER Lauf gestartet (workflow_dispatch, wie der manuelle Weg) und hier abgewartet. Grund: Als wiederverwendbarer
+  # Workflow (uses:) erhielt der Deploy-Job das Environment-Secret DEPLOY_SSH_KEY nicht (Release v0.2.0: "Secret is missing");
+  # der eigene Lauf in der Umgebung "production" funktioniert. Ein Fehler hier laesst das Release unberuehrt.
   deploy:
     needs: version
     if: needs.version.outputs.skip == 'false'
-    uses: ./.github/workflows/deploy.yml
-    with:
-      version: ${{ needs.version.outputs.new_version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
+      actions: write
       contents: read
+    steps:
+      - name: Start and await the Deploy workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.new_version }}
+        run: |
+          set -eu
+          START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run deploy.yml --repo "${GITHUB_REPOSITORY}" --ref main -f version="${VERSION}"
+          RUN_ID=""
+          for _ in $(seq 1 12); do
+            sleep 5
+            # nur Laeufe, die nach dem Start dieses Schritts entstanden sind (nicht ein frueherer manueller Lauf)
+            RUN_ID=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow deploy.yml --event workflow_dispatch --branch main --limit 5 --json databaseId,createdAt --jq "[.[] | select(.createdAt >= \"${START}\")][0].databaseId // empty" || true)
+            [ -n "${RUN_ID}" ] && break
+          done
+          if [ -z "${RUN_ID}" ]; then
+            echo "Deploy-Lauf nicht gefunden." >&2
+            exit 1
+          fi
+          echo "Deploy-Lauf: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}"
+          gh run watch "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --exit-status
