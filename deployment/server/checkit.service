@@ -29,9 +29,11 @@ StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=checkit
 
-# Port 80 ohne Root-Rechte
-AmbientCapabilities=CAP_NET_BIND_SERVICE
-CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+# Die Anwendung lauscht hinter dem Reverse-Proxy Caddy auf 127.0.0.1:8080 (Port ueber 1024): sie braucht keine
+# Capability (auch nicht CAP_NET_BIND_SERVICE). Ein leeres CapabilityBoundingSet= entzieht ihr alle.
+# ACHTUNG: Diese Unit passt nur zu CHECKIT_HTTP_PORT=8080. Sie wird deshalb erst von server-https.sh installiert,
+# nachdem es /etc/checkit/checkit.env umgestellt hat (und von server-setup.sh nur bei einem Port ab 1024).
+CapabilityBoundingSet=
 
 # Haertung: Die Anwendung schreibt nichts auf die Platte (nur nach stdout), daher kein ReadWritePaths.
 # PrivateTmp gibt der JVM ein eigenes, beschreibbares /tmp.

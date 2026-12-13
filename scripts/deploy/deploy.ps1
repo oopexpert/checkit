@@ -23,6 +23,15 @@
 .PARAMETER JarPath
   Lokal gebaute Datei checkit-<version>.jar statt eines GitHub-Release (erste Auslieferung vor dem Release, Tests).
 
+.PARAMETER HealthPort
+  Port der Anwendung auf dem Server (Gesundheitstest gegen 127.0.0.1). Standard 8080: Betrieb hinter Caddy
+  (server-https.sh). Ein Server, der noch direkt auf Port 80 lauscht (vor server-https.sh), braucht -HealthPort 80;
+  mit dem Standard wuerde der Test dort scheitern und die Auslieferung zurueckgerollt.
+
+.PARAMETER PublicUrl
+  Adresse, die in der Erfolgsmeldung steht. Standard: https://<HostName>/ (der Strato-Name). Bei einem Domainwechsel
+  (z. B. checkit-professional.de) hier die neue Adresse angeben.
+
 .PARAMETER DryRun
   Fuehrt lokale Pruefungen aus, baut keine Verbindung auf, laedt nichts herunter und veraendert nichts; gibt die
   geplanten Schritte aus.
@@ -36,7 +45,8 @@ param(
     [string]$KeyFile = 'oopexpert.ppl.ppk',
     [string]$HostName = 'h2738179.stratoserver.net',
     [string]$User = 'oopexpert',
-    [int]$HealthPort = 80,
+    [int]$HealthPort = 8080,
+    [string]$PublicUrl,
     [switch]$DryRun
 )
 
@@ -340,7 +350,8 @@ exit 0
         Write-Host ''
         Write-Host 'Auslieferung erfolgreich.'
         Write-Host "  Version:  $Version"
-        Write-Host "  Adresse:  http://$HostName/"
+        Write-Host "  Adresse:  $(if ($PublicUrl) { $PublicUrl } else { "https://$HostName/" })"
+        if (-not $PublicUrl) { Write-Host '            (Strato-Name; nach einem Domainwechsel mit -PublicUrl die neue Adresse angeben)' }
         if ($previous) { Write-Host "  Rollback: Symlink $CurrentLink zurueck auf $previous (siehe deployment/server/README.md)" }
     }
 }

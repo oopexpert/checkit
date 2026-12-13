@@ -11,7 +11,10 @@
 #   - legt /opt/checkit/releases an (Eigentuemer checkit)
 #   - legt /etc/checkit/checkit.env an, NUR wenn sie fehlt (Zufallsgeheimnisse, Modus 0640 root:checkit)
 #     und /etc/checkit/initial-admin-password (Modus 0600 root) mit dem Startpasswort des Administrators
-#   - installiert und aktiviert (nicht: startet) die systemd-Unit checkit.service
+#   - installiert und aktiviert (nicht: startet) die systemd-Unit checkit.service (bei bestehender Umgebungsdatei mit
+#     Port unter 1024 bleibt die alte Unit, bis server-https.sh umgestellt hat)
+#   - neue Umgebungsdatei: Betrieb hinter Caddy (CHECKIT_HTTP_HOST=127.0.0.1, CHECKIT_HTTP_PORT=8080); ohne Caddy
+#     (server-https.sh) ist die Anwendung von aussen nicht erreichbar
 #
 # Geheimnisse: Dieses Skript gibt nie ein Geheimnis aus (kein "set -x", keine Passwoerter in Argumenten oder
 # Logzeilen). Datenbankpasswort nur ueber stdin (Heredoc) an psql, Verbindungstest nur ueber die Umgebung des
@@ -156,10 +159,11 @@ CHECKIT_DB_USER=${APP_USER}
 CHECKIT_DB_PASSWORD=${db_password}
 # Startpasswort des Administrators security_admin: wirkt nur beim ersten Start einer leeren Datenbank
 SECURITY_ADMIN_PASSWORD=${admin_password}
-CHECKIT_HTTP_HOST=0.0.0.0
-CHECKIT_HTTP_PORT=80
+# Betrieb hinter dem Reverse-Proxy Caddy (server-https.sh): die Anwendung lauscht nur lokal auf 8080
+CHECKIT_HTTP_HOST=127.0.0.1
+CHECKIT_HTTP_PORT=8080
 CHECKIT_ALLOWED_ORIGINS=${ALLOWED_ORIGINS_DEFAULT}
-# Auf true setzen, sobald die Anwendung ueber HTTPS ausgeliefert wird
+# server-https.sh setzt true und stellt die Ursprungsadressen auf https:// um, sobald HTTPS steht
 CHECKIT_COOKIE_SECURE=false
 # Fester Wert, damit CSRF-Tokens einen Neustart ueberleben
 CHECKIT_CSRF_SECRET=${csrf_secret}
@@ -222,8 +226,23 @@ unset db_password
 # ---------------------------------------------------------------------------------------------------------------
 # 6. systemd-Unit
 # ---------------------------------------------------------------------------------------------------------------
-log "Installiere ${UNIT_TARGET} ..."
-install -m 0644 -o root -g root "${UNIT_SOURCE}" "${UNIT_TARGET}"
+# Die Unit im Repository gehoert zu CHECKIT_HTTP_PORT=8080 (ohne Capability). Eine bestehende Installation, deren
+# Umgebungsdatei noch auf einem Port unter 1024 (Port 80) lauscht, behaelt ihre alte Unit, bis server-https.sh die
+# Umgebungsdatei umgestellt hat; sonst koennte die Anwendung beim naechsten Neustart nicht mehr an Port 80 binden.
+env_port="$(sed -n 's/^CHECKIT_HTTP_PORT=//p' "${ENV_FILE}" | tail -n 1)"
+if [[ "${env_port}" =~ ^[0-9]+$ ]] && [ "${env_port}" -lt 1024 ]; then
+  if [ -f "${UNIT_TARGET}" ]; then
+    log "Die Anwendung lauscht noch auf Port ${env_port}: bestehende Unit ${UNIT_TARGET} bleibt unveraendert (server-https.sh ersetzt sie)."
+  else
+    echo "WARNUNG: CHECKIT_HTTP_PORT=${env_port} liegt unter 1024, die neue Unit hat aber keine Capability CAP_NET_BIND_SERVICE:" >&2
+    echo "         die Anwendung kann so nicht starten. Port auf 8080 setzen (Betrieb hinter Caddy) oder die Unit anpassen." >&2
+    log "Installiere ${UNIT_TARGET} ..."
+    install -m 0644 -o root -g root "${UNIT_SOURCE}" "${UNIT_TARGET}"
+  fi
+else
+  log "Installiere ${UNIT_TARGET} ..."
+  install -m 0644 -o root -g root "${UNIT_SOURCE}" "${UNIT_TARGET}"
+fi
 systemctl daemon-reload
 # Nur aktivieren, nicht starten: ohne Jar startet der Dienst nicht (das erledigt scripts\deploy\deploy.ps1).
 systemctl enable checkit.service
@@ -244,4 +263,13 @@ if [ -f "${ADMIN_PW_FILE}" ]; then
   echo "  Startpasswort-Datei:  ${ADMIN_PW_FILE} (0600 root; Lesen: sudo cat ${ADMIN_PW_FILE})"
 fi
 echo "  systemd-Unit:         ${UNIT_TARGET} ($(systemctl is-enabled checkit.service))"
-echo "  Naechster Schritt:    scripts\\deploy\\deploy.ps1 (liefert das Jar aus und startet den Dienst)"
+echo "  Naechste Schritte:    1. scripts\\deploy\\deploy.ps1 (liefert das Jar aus und startet den Dienst)"
+echo "                        2. scripts\\deploy\\server-https.ps1 -Mode staging   (Caddy, Test-Zertifikate)"
+echo "                        3. scripts\\deploy\\server-https.ps1 -Mode production (echte Zertifikate)"
+if [[ "${env_port}" =~ ^[0-9]+$ ]] && [ "${env_port}" -ge 1024 ]; then
+  echo "  Hinweis:              Die Anwendung lauscht nur lokal auf 127.0.0.1:${env_port}. Ohne Caddy (Schritt 2) ist sie"
+  echo "                        von aussen NICHT erreichbar. Optional: scripts\\deploy\\server-firewall.ps1 (UFW 22/80/443)."
+else
+  echo "  Hinweis:              Die Anwendung lauscht noch direkt auf Port ${env_port:-?} (alter Betrieb ueber HTTP);"
+  echo "                        server-https.ps1 stellt sie auf den Betrieb hinter Caddy (127.0.0.1:8080) um."
+fi

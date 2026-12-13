@@ -279,7 +279,7 @@ Ergebnis: `deployment/target/checkit-<version>.jar` (neben `original-checkit-<ve
 
 Der Entwicklungsablauf bleibt unverändert: `mvn package` im Ordner `backend` erzeugt weiter `backend/target/checkit-backend.jar` mit `backend/target/lib/` (Dev-Skripte, `backend/Dockerfile`); das Modul `deployment` wird dabei nicht gebaut. Docker Compose und der nginx-Container des Frontends bleiben für Entwicklung und Rauchtest bestehen.
 
-**Server-Einrichtung und Auslieferung (Strato-Server):** siehe [`deployment/server/README.md`](deployment/server/README.md) (`scripts/deploy/server-setup.ps1`, `scripts/deploy/deploy.ps1`).
+**Server-Einrichtung und Auslieferung (Strato-Server):** siehe [`deployment/server/README.md`](deployment/server/README.md) (`scripts/deploy/server-setup.ps1`, `scripts/deploy/deploy.ps1`). **HTTPS** (Caddy, Let's Encrypt, mit Schutz vor den Limits der Zertifizierungsstelle) und Firewall: Abschnitt „HTTPS (Caddy)“ dort; Reihenfolge `server-setup` → `deploy` → `server-https -Mode staging` → `server-https -Mode production` (`scripts/deploy/server-https.ps1`, `scripts/deploy/server-firewall.ps1`).
 
 ## Projektstruktur
 
