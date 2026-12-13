@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 (2026-12-13)
+
+- feat: Impressum und Fussbereich auf jeder Seite; Mandant bearbeiten statt umbenennen (US-C1.1)
+
 ## 0.1.1 (2026-12-13)
 
 - US-4.34: Logo ersetzt Markentext und Start, schlanke Anmeldeseite
