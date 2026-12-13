@@ -105,6 +105,10 @@ describe('CheckOverview', () => {
 
     const missing = renderOverview(async () => { throw new ApiError(404, 'CHECK_NOT_FOUND'); });
     expect(await screen.findByRole('alert')).toHaveTextContent('Diese Prüfung existiert nicht oder ist nicht zugänglich.');
+    const missingBackLink = screen.getByRole('link', { name: 'Zur Mandantenübersicht' });
+    const missingHeading = screen.getByRole('heading', { level: 1, name: 'Prüfung' });
+    expect(missingBackLink.compareDocumentPosition(missingHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(missing.container.querySelector('.manager-back-link')).toBe(missingBackLink);
     expect(screen.queryByText('private-id')).not.toBeInTheDocument();
     expect(await runAxe(missing.container)).toEqual([]);
     missing.unmount();
@@ -219,6 +223,11 @@ describe('CheckOverview', () => {
       summary: { ...structure.summary, missing: 0, rated: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } };
     const manager = renderOverview(async () => completed, 'MANAGER');
     await screen.findByText('Abgeschlossen am');
+    const backLink = screen.getByRole('link', { name: 'Zur Mandantenübersicht' });
+    const heading = screen.getByRole('heading', { level: 1, name: 'Standard – Version 3' });
+    expect(backLink.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([...manager.container.querySelectorAll('a[href]')].find((link) => link.classList.contains('manager-back-link'))).toBe(backLink);
+    expect(backLink).toHaveAttribute('href', '/my-clients/Acme/checks');
     const meta = manager.container.querySelector('.check-overview__metadata') as HTMLElement;
     expect([...meta.querySelectorAll('dt')].map((node) => node.textContent)).toEqual(['Erstellt von', 'Angelegt am', 'Abgeschlossen am']);
     expect(meta.querySelector('.check-overview__creator')).toBeInTheDocument();

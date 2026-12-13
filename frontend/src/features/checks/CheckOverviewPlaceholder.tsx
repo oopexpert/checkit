@@ -175,9 +175,9 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (notFound) return <section className="page">
+    <Link className="manager-back-link check-overview__back" to={listPath}>{t('checks.back')}</Link>
     <PageHeading focusOnMount>{t('checks.overview.heading')}</PageHeading>
     <p role="alert">{t('checks.overview.notFound')}</p>
-    <Link className="manager-back-link" to={listPath}>{t('checks.back')}</Link>
   </section>;
   if (membership === 'failed') return <section className="page">
     <PageHeading focusOnMount>{t('checks.overview.heading')}</PageHeading><ErrorNotice code="GENERIC" />
@@ -188,6 +188,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
 
   const heading = detail ? t('checks.overview.title', { profile: detail.profile, number: detail.releaseNumber }) : t('checks.overview.heading');
   return <section className="page">
+    <Link className="manager-back-link check-overview__back" to={listPath}>{t('checks.back')}</Link>
     <div className="check-overview__header">
       <PageHeading focusOnMount focusKey={`${clientName}:${check}:${detail?.profile ?? ''}:${detail?.state ?? ''}`}>{heading}</PageHeading>
       {detail && (deps.role === 'MANAGER' || (deps.role === 'INSPECTOR' && detail.state === 'OPEN')) && <DeleteEntityAction
@@ -296,7 +297,6 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
       fieldRef={reasonFieldRef} confirmRef={reasonConfirmRef} returnFocusRef={reasonReturnRef}
       text={(key, params) => String(t(key, params as never))} onChange={(value) => { setReasonText(value); setReasonError(''); }}
       onCancel={closeReason} onConfirm={() => void confirmReason()} />
-    <Link className="manager-back-link" to={listPath}>{t('checks.back')}</Link>
   </section>;
 }
 

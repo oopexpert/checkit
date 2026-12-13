@@ -267,6 +267,7 @@ body {
 .checks-filters select { max-width: 100%; }
 .check-overview__header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3) var(--space-4); margin-block-end: var(--space-6); }
 .check-overview__header .page-heading { margin: 0; }
+.check-overview__back { display: inline-flex; min-height: var(--target-size); align-items: center; margin: 0 0 var(--space-3); }
 .check-overview__content { min-width: 0; min-height: calc(var(--row-height) * 2); }
 .check-overview__loading { min-height: calc(var(--row-height) * 2); }
 .check-overview__error { display: grid; justify-items: start; gap: var(--space-3); }
