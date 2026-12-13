@@ -670,7 +670,6 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           : <p className="check-capture__all-done">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>)}
         {autosave.pendingCount > 0 && <p className="check-capture__pending-count">{t('checks.capture.unsent', { count: autosave.pendingCount })}</p>}
         {!autosave.persistentAvailable && <p className="check-capture__storage-warning">{t('checks.capture.localStorageUnavailable')}</p>}
-        <p className="check-capture__context">{t('checks.capture.context', { category: current.unit.category, unit: displayDetail!.units.findIndex((entry) => entry.name === current.unit.name) + 1, unitCount: displayDetail!.units.length, item: current.unit.items.findIndex((entry) => entry.checkElementType === current.item.checkElementType) + 1, itemCount: current.unit.items.length })}</p>
         {!unitExcluded && !readOnly && <button ref={unitReasonTriggerRef} className="button button--secondary check-capture__unit-reason" type="button"
           disabled={actionPending || saveState === 'saving'} onClick={openUnitReasonDialog}>{t('checks.capture.unitReasonAction', { unit: current.unit.name })}</button>}
         {unitExcluded && <p className="check-capture__reason" role="status">{t('checks.capture.unitReasonSaved', { reason: current.unit.reason })}</p>}

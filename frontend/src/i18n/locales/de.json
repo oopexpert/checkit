@@ -407,7 +407,6 @@
       "sendNow": "Jetzt senden",
       "viewCheck": "Zur Ansicht der Prüfung",
       "toSummary": "Weiter zur Zusammenfassung",
-      "context": "{{category}} · Prüfobjekt {{unit}} von {{unitCount}}, Prüfmerkmal {{item}} von {{itemCount}}",
       "quantityLabel": "Menge {{unit}}",
       "noDefault": "Keine Standardmenge hinterlegt",
       "quantityPlaceholder": "Zählen und eintragen",

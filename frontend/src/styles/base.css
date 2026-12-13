@@ -327,7 +327,7 @@ body {
 .check-capture__pending-count, .check-capture__storage-warning { margin-block: var(--space-2); overflow-wrap: anywhere; }
 .check-capture__local-hint { margin: 0; overflow-wrap: anywhere; }
 .check-capture__body { min-width: 0; min-height: calc(var(--row-height) * 3); }
-.check-capture__context, .check-capture__readonly { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
+.check-capture__readonly { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
 .check-capture__quantity { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-block-end: var(--space-6); }
 .check-capture__quantity label { font-weight: var(--font-weight-action); }
 .check-capture__quantity input, .check-capture__rating input { min-width: 5rem; min-height: var(--target-size); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-1); font: inherit; font-size: 1rem; }
