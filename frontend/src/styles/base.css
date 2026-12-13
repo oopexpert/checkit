@@ -321,7 +321,6 @@ body {
 .check-capture__progress { min-height: 3.5rem; margin-block-end: var(--space-3); }
 .check-capture__progress p { margin: var(--space-2) 0 0; text-align: center; }
 .check-capture__progress progress { display: block; width: 100%; }
-.check-capture__next-missing { min-height: var(--target-size); margin-block-end: var(--space-4); }
 .check-capture__unit-reason { min-height: var(--target-size); margin-block: var(--space-3) var(--space-4); }
 .check-capture__all-done { min-height: 1.5em; margin-block: 0 var(--space-4); }
 .check-capture__pending-count, .check-capture__storage-warning { margin-block: var(--space-2); overflow-wrap: anywhere; }

@@ -309,7 +309,7 @@ export async function run(ctx) {
   })
 
 
-  await step('US-4.16 Fortschritt aktualisiert, nächste offene Bewertung und Abschlusszustand', async () => {
+  await step('US-4.16 Fortschritt aktualisiert und Abschlusszustand', async () => {
     const path = captureCheckUrl('fortschritt')
     const nextPath = captureCheckUrl('fortschritt', 'WC 10')
     const overviewPath = `${captureClientPath}/checks/${encodeURIComponent(CAPTURE_IDS.fortschritt)}`
@@ -322,8 +322,9 @@ export async function run(ctx) {
     await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')`, 'US-4.16 nach WC 2 zum nächsten Prüfobjekt WC 10')
     await require(await evaluate(`document.querySelector('.check-capture__progress')?.textContent.includes('3 von 6 bewertet')`), 'Fortschritt nach vollständigem ersten Prüfmerkmal ist nicht 3 von 6')
     await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('button.check-capture__next-missing')`, 'US-4.16 nächste offene Aktion auf erledigtem Prüfmerkmal')
-    await clickText('button', 'Nächste offene Bewertung', 'US-4.16 zur nächsten fehlenden Bewertung springen')
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')`, 'US-4.16 erledigtes Prüfmerkmal geladen')
+    await require(await evaluate(`!document.querySelector('.check-capture__next-missing')&&![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Nächste offene Bewertung')`), 'Knopf Nächste offene Bewertung darf es nicht mehr geben')
+    await navigateDirect(`${baseUrl}${nextPath}`)
     await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&document.activeElement===document.querySelector('h1')&&document.querySelector('#capture-quantity')&&document.querySelector('.check-capture__progress')?.textContent.includes('3 von 6 bewertet')`, 'US-4.16 Sprung fokussiert h1 und lädt nächste Bewertung mit Fortschritt')
     await fill('#capture-quantity', '3')
     await click(`document.querySelector('#capture-rating-0')`, 'US-4.16 Menge ohne Standard speichern')

@@ -43,7 +43,7 @@ describe('CheckCapture', () => {
     expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
     expect(screen.getByText('1 von 3 bewertet')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '1');
-    expect(screen.getByRole('button', { name: 'Nächste offene Bewertung' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nächste offene Bewertung' })).not.toBeInTheDocument();
     expect(view.deps.saveQuantity).not.toHaveBeenCalled();
     expect(await runAxe(view.container)).toEqual([]);
   });
@@ -293,23 +293,12 @@ describe('CheckCapture', () => {
     expect(saveRatings).not.toHaveBeenCalled();
   });
 
-  it('springt zur nächsten fehlenden Bewertung in Server-Reihenfolge und aktualisiert nach Speicherantwort den Fortschritt', async () => {
+  it('aktualisiert nach Speicherantwort den Fortschritt und bietet keinen Knopf Nächste offene Bewertung', async () => {
     const saveRating = vi.fn(async () => ({ item: { ...sheet.units[0].items[0], quantity: 3,
       ratings: [{ qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] } }));
-    const navigationLoad = vi.fn(async () => {
-      const data = structuredClone(sheet);
-      data.units[1].items[0].ratings[0].state = 'MISSING';
-      data.units[1].items[0].ratings[0].value = null;
-      return data;
-    });
-    const view = renderCapture({ load: navigationLoad, saveRating });
-    const next = await screen.findByRole('button', { name: 'Nächste offene Bewertung' });
-    await userEvent.click(next);
-    await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
-    view.unmount();
-
     const refreshing = renderCapture({ load: vi.fn(async () => structuredClone(sheet)), saveRating });
     const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    expect(screen.queryByRole('button', { name: 'Nächste offene Bewertung' })).not.toBeInTheDocument();
     await userEvent.type(rating, '2');
     await userEvent.tab();
     await waitFor(() => expect(saveRating).toHaveBeenCalled());

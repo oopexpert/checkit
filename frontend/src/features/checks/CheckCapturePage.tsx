@@ -665,9 +665,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           <progress max={displayDetail!.summary.total || 1} value={displayDetail!.summary.rated} aria-label={t('checks.overview.progressLabel')} />
           <p className="check-capture__progress-text">{t('checks.overview.progress', { rated: displayDetail!.summary.rated, total: displayDetail!.summary.total })}</p>
         </section>
-        {!readOnly && (nextMissing
-          ? <button className="button button--secondary check-capture__next-missing" type="button" onClick={() => void goTo(nextMissing)}>{t('checks.capture.nextMissing')}</button>
-          : <p className="check-capture__all-done">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>)}
+        {!readOnly && !nextMissing && <p className="check-capture__all-done">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>}
         {autosave.pendingCount > 0 && <p className="check-capture__pending-count">{t('checks.capture.unsent', { count: autosave.pendingCount })}</p>}
         {!autosave.persistentAvailable && <p className="check-capture__storage-warning">{t('checks.capture.localStorageUnavailable')}</p>}
         {!unitExcluded && !readOnly && <button ref={unitReasonTriggerRef} className="button button--secondary check-capture__unit-reason" type="button"

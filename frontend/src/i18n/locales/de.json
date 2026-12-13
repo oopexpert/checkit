@@ -388,7 +388,6 @@
       "title": "{{unit}}: {{item}}",
       "loading": "Prüfmerkmal wird geladen…",
       "overview": "Übersicht",
-      "nextMissing": "Nächste offene Bewertung",
       "itemNotFound": "Dieses Prüfmerkmal existiert nicht mehr.",
       "checkNotFound": "Diese Prüfung existiert nicht mehr.",
       "retry": "Erneut versuchen",
