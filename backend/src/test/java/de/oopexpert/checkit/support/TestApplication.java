@@ -123,6 +123,23 @@ public class TestApplication implements AutoCloseable {
         return application;
     }
 
+    public static TestApplication startedWithClassLoader(Map<String, String> settings, String profile,
+            ClassLoader classLoader) {
+        TestApplication application = new TestApplication(settings, profile);
+        Thread thread = Thread.currentThread();
+        ClassLoader previousClassLoader = thread.getContextClassLoader();
+        try {
+            thread.setContextClassLoader(classLoader);
+            application.start();
+        } catch (RuntimeException e) {
+            application.close();
+            throw e;
+        } finally {
+            thread.setContextClassLoader(previousClassLoader);
+        }
+        return application;
+    }
+
     public void start() {
         ApplicationRoot proxy = container.getInstance(ApplicationRoot.class);
         proxy.start();

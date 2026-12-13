@@ -139,9 +139,13 @@ public class HttpServer {
         config.http.strictContentTypes = false;
         config.jsonMapper(json.javalinMapper());
         config.router.handlerWrapper(contextWrapper);
+        StaticFrontend.configure(config, exceptionMapper);
         config.routes.before(ctx -> {
             ctx.header("Cache-Control", "no-store");
+            ctx.header("Content-Security-Policy",
+                    "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
             ctx.header("X-Content-Type-Options", "nosniff");
+            ctx.header("Referrer-Policy", "no-referrer");
         });
         config.routes.before(originGuard::before);
         apiAccess.get(config.routes, HealthController.PATH, healthController::health, RouteRole.PUBLIC);
