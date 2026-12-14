@@ -28,13 +28,13 @@ export async function run(ctx) {
     await navigateDirect(`${baseUrl}${K.checkUrl ('luecken')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('luecken'))}&&!!document.querySelector('.check-summary__units a')`, 'Konkreter Link der vollständigen Lückenliste')
     const text = await evaluate(`document.querySelector('.check-summary__content')?.innerText ?? ''`)
-    await require(text.includes('3 Bewertungen fehlen.') && text.includes('1 Prüfmerkmal wurde begründet nicht bewertet.') && text.includes('1 Prüfmerkmal mit Menge 0.'), `Lückenzusammenfassung unvollständig: ${text}`)
+    await require(text.includes('3 Bewertungen fehlen.') && text.includes('2 Prüfmerkmale wurden begründet nicht bewertet.'), `Lückenzusammenfassung unvollständig: ${text}`)
     const links = await evaluate(`([...document.querySelectorAll('.check-summary__units a')]).map((link)=>({text:link.textContent.trim(),href:link.getAttribute('href')}))`)
     await require(links.length===3&&links.some((link)=>link.text==='WC 2: Waschbecken, vollständig')&&links.some((link)=>link.text==='WC 10: Tür, geruchsfrei')&&links.every((link)=>link.href?.includes('/units/')), `Erwartet alle drei verständlichen fehlenden Bewertungen als Links: ${JSON.stringify(links)}`)
     await require(await evaluate(`!![...document.querySelectorAll('a')].find((link)=>link.textContent.trim()==='Fehlende ausfüllen')&&!![...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Mit 3 fehlenden Bewertungen abschließen')`), 'Primär- oder Sekundäraktion fehlt')
     await clickFirstLine(`document.querySelector('.check-summary__units a')`, 'Linkzeile zur fehlenden Bewertung')
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('luecken','/units/WC%202/items/Waschbecken'))}&&!!document.querySelector('#capture-quantity')`, 'Konkretes Erfassungsfeld nach Linknavigation')
-    return `3 fehlende Bewertungen verlinkt; Begründung und Menge 0 genannt; ${await pageState()}`
+    return `3 fehlende Bewertungen verlinkt; begründetes Nichtbewerten genannt; ${await pageState()}`
   })
 
 
@@ -44,7 +44,7 @@ export async function run(ctx) {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
       await waitExpression(`innerWidth===320&&document.querySelectorAll('.check-summary__units a').length===3&&document.querySelector('.check-summary__fill')&&document.querySelector('.check-summary__content button')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Liste und beide Aktionen bei 320 px ohne Seitenscroll')
-      await require(await evaluate(`document.querySelector('.check-summary__units')?.innerText.includes('WC 10: Tür, geruchsfrei')&&document.querySelector('.check-summary__content')?.innerText.includes('1 Prüfmerkmal wurde begründet nicht bewertet.')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Zusammenfassung unvollständig oder horizontaler Seitenscroll bei 320 px')
+      await require(await evaluate(`document.querySelector('.check-summary__units')?.innerText.includes('WC 10: Tür, geruchsfrei')&&document.querySelector('.check-summary__content')?.innerText.includes('2 Prüfmerkmale wurden begründet nicht bewertet.')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Zusammenfassung unvollständig oder horizontaler Seitenscroll bei 320 px')
     } finally { await restoreWindowViewport() }
     return '3 Links, Hinweise und Aktionen bei 320 px vorhanden; kein horizontaler Seitenscroll'
   })
@@ -75,12 +75,12 @@ export async function run(ctx) {
     await require(await evaluate(`document.querySelector('#capture-quantity')?.readOnly===true&&[...document.querySelectorAll('#capture-rating-0,#capture-rating-1,#capture-rating-2')].every(field=>field.readOnly)`), 'Menge und Bewertungsfelder der Tür müssen readonly sein')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&[...document.querySelectorAll('.check-overview__item-name')].some(link=>link.tagName==='A'&&link.textContent.trim()==='Waschbecken')`, 'Konkreter Link zum abgeschlossenen Prüfmerkmal Waschbecken')
-    const zeroLink = `[...document.querySelectorAll('.check-overview__item-name')].filter((link)=>link.textContent.trim()==='Waschbecken').at(-1)`
-    await click(zeroLink, 'Link Waschbecken mit Menge 0 zur Erfassung')
-    const zeroPath = K.checkUrl ('abgeschlossen','/units/WC%2010/items/Waschbecken')
-    await waitExpression(`location.pathname===${JSON.stringify(zeroPath)}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsseite Waschbecken mit Menge 0')
-    await require(await evaluate(`document.body.innerText.includes('Menge 0: Die Merkmale gelten als begründet nicht bewertet.')`), 'Hinweis für Menge 0 fehlt im Lesemodus')
-    await require(await evaluate(`document.querySelector('#capture-quantity')?.value==='0'&&document.querySelector('#capture-quantity')?.readOnly===true`), 'Menge 0 muss sichtbar und readonly sein')
+    const reasonedLink = `[...document.querySelectorAll('.check-overview__item-name')].filter((link)=>link.textContent.trim()==='Waschbecken').at(-1)`
+    await click(reasonedLink, 'Link begründet nicht bewertetes Waschbecken zur Erfassung')
+    const reasonedPath = K.checkUrl ('abgeschlossen','/units/WC%2010/items/Waschbecken')
+    await waitExpression(`location.pathname===${JSON.stringify(reasonedPath)}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsseite begründet nicht bewertetes Waschbecken')
+    await require(await evaluate(`document.body.innerText.includes('Prüfmerkmal nicht bewertet: Prüfmerkmal nicht vorhanden')`), 'Begründetes Nichtbewerten fehlt im Lesemodus')
+    await require(await evaluate(`document.querySelector('#capture-quantity')?.value===''&&document.querySelector('#capture-quantity')?.readOnly===true`), 'Begründetes Nichtbewerten muss ohne Menge lesbar sein')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','/units/WC%2010/items/T%C3%BCr')}`)
     const missingPath = K.checkUrl ('abgeschlossen','/units/WC%2010/items/T%C3%BCr')
     await waitExpression(`location.pathname===${JSON.stringify(missingPath)}&&!!document.querySelector('#capture-rating-0')`, 'Erfassungsseite Tür mit fehlender Qualitätsbewertung')
@@ -91,7 +91,7 @@ export async function run(ctx) {
     await require(await evaluate(`document.querySelector('#capture-quantity')?.readOnly===true`), 'Erfassungsfeld im Direktaufruf nicht readonly')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&!!document.querySelector('.check-overview__items')`, 'Zusammenfassungsaufruf leitet weiterhin zur Übersicht um')
-    return 'Abgeschlossene Übersicht verlinkt in readonly Erfassung; Begründung, fehlende Zeile und Menge 0 lesbar; ausgeschlossene Prüfobjekte ohne Link'
+    return 'Abgeschlossene Übersicht verlinkt in readonly Erfassung; Begründung und fehlende Zeile lesbar; ausgeschlossene Prüfobjekte ohne Link'
   })
 
 
@@ -141,7 +141,7 @@ export async function run(ctx) {
   await step('US-4.17 Begründungshinweis ist in der betroffenen Prüfmerkmalzeile zugänglich', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&[...document.querySelectorAll('.check-overview__item')].some(row=>row.querySelector('th[scope="row"]')?.textContent.trim()==='Tür')`, 'Begründetes Prüfmerkmal Tür in der abgeschlossenen Übersicht')
-    const state = await evaluate(`(()=>{const row=[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Tür');const hint=row?.querySelector('.check-overview__reasoned-hint');const description=hint?.querySelector('.visually-hidden');const icon=hint?.querySelector('svg');const style=hint&&getComputedStyle(hint);const background=row&&getComputedStyle(row.closest('.check-overview__unit')).backgroundColor;const rgb=value=>value.match(/[\\d.]+/g)?.slice(0,3).map(Number)??[];const luminance=value=>{const [r,g,b]=rgb(value).map(component=>component/255).map(component=>component<=.04045?component/12.92:((component+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};const contrast=style&&background?(Math.max(luminance(style.color),luminance(background))+.05)/(Math.min(luminance(style.color),luminance(background))+.05):0;return {hint:hint?.getAttribute('aria-label'),description:description?.textContent.trim(),title:hint?.getAttribute('title'),tabIndex:hint?.tabIndex,iconHidden:icon?.getAttribute('aria-hidden'),iconPaths:icon?.querySelectorAll('path').length??0,color:style?.color,background,contrast,doorStatus:row?.querySelector('.check-overview__item-status')?.textContent.trim(),cleanRowHasHint:[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Waschbecken')?.querySelector('.check-overview__reasoned-hint')!==null,reasonedSummary:document.querySelector('.check-overview__summary')?.innerText.includes('Prüfmerkmal begründet nicht bewertet')??false,zeroSummary:document.querySelector('.check-overview__summary')?.innerText.includes('Menge 0')??false}})()`)
+    const state = await evaluate(`(()=>{const row=[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Tür');const hint=row?.querySelector('.check-overview__reasoned-hint');const description=hint?.querySelector('.visually-hidden');const icon=hint?.querySelector('svg');const style=hint&&getComputedStyle(hint);const background=row&&getComputedStyle(row.closest('.check-overview__unit')).backgroundColor;const rgb=value=>value.match(/[\\d.]+/g)?.slice(0,3).map(Number)??[];const luminance=value=>{const [r,g,b]=rgb(value).map(component=>component/255).map(component=>component<=.04045?component/12.92:((component+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};const contrast=style&&background?(Math.max(luminance(style.color),luminance(background))+.05)/(Math.min(luminance(style.color),luminance(background))+.05):0;return {hint:hint?.getAttribute('aria-label'),description:description?.textContent.trim(),title:hint?.getAttribute('title'),tabIndex:hint?.tabIndex,iconHidden:icon?.getAttribute('aria-hidden'),iconPaths:icon?.querySelectorAll('path').length??0,color:style?.color,background,contrast,doorStatus:row?.querySelector('.check-overview__item-status')?.textContent.trim(),cleanRowHasHint:[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Waschbecken')?.querySelector('.check-overview__reasoned-hint')!==null,reasonedSummary:document.querySelector('.check-overview__summary')?.innerText.includes('Prüfmerkmal begründet nicht bewertet')??false}})()`)
     await require(state.hint === 'Prüfmerkmal begründet nicht bewertet', `Hinweisdreieck fehlt in der Begründungszeile oder nennt den falschen Hinweis: ${JSON.stringify(state)}`)
     await require(state.description === 'Prüfmerkmal begründet nicht bewertet' && state.title === state.description && state.tabIndex === 0, `Hinweistext muss für Screenreader und Tastatur erreichbar sein: ${JSON.stringify(state)}`)
     await require(state.iconHidden === 'true' && state.iconPaths > 0, `Warndreieck muss als Symbolform sichtbar und vor Assistenztechnik verborgen sein: ${JSON.stringify(state)}`)
@@ -149,8 +149,7 @@ export async function run(ctx) {
     await require(state.doorStatus === 'Bewertet', `Begründete, erledigte Zeile muss ihren Haken behalten: ${JSON.stringify(state)}`)
     await require(state.cleanRowHasHint === false, `Nicht begründete Waschbecken-Zeile darf kein Warndreieck zeigen: ${JSON.stringify(state)}`)
     await require(state.reasonedSummary === false, `Übersicht zeigt weiterhin die entfallene Zusammenfassung begründeter Prüfmerkmale: ${JSON.stringify(state)}`)
-    await require(state.zeroSummary === true, `Zusammenfassung für Menge 0 wurde unerwartet entfernt: ${JSON.stringify(state)}`)
-    return `Dreieck nur an Tür, Text per Screenreader und Tastatur, Haken erhalten, Kontrast ${state.contrast.toFixed(2)}:1; Menge-0-Zeile bleibt`
+    return `Dreieck nur an Tür, Text per Screenreader und Tastatur, Haken erhalten, Kontrast ${state.contrast.toFixed(2)}:1`
   })
 
   await step('US-4.17 Prüfmerkmal-Tabelle bei 320 px ohne Seitenscroll und Mengen fluchten', async () => {

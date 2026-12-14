@@ -1,6 +1,6 @@
 // Pruefschema (gleiche Namen in "Klinik Nord" und "Abschluss")
 // Annahme: neben "Waschbecken" gibt es ein zweites Pruefmerkmal "Tuer", damit eine Pruefung Luecken,
-// eine Begruendung und Menge 0 gleichzeitig zeigen kann (vier Eintraege: WC 2 und WC 10 je Waschbecken und Tuer).
+// eine Begruendung und fehlende Bewertungen gleichzeitig zeigen kann (vier Eintraege: WC 2 und WC 10 je Waschbecken und Tuer).
 // Namen: Pruefmerkmaltyp "Waschbecken" (vor 2026-12-14 "Sauberkeit"), Qualitaetsmerkmaltypen "sichtrein",
 // "geruchsfrei", "vollst\u00e4ndig" (vorher "Sichtbar", "Geruch", "Vollst\u00e4ndig"); Kleinschreibung gewollt.
 export const category = 'Sanit\u00e4r'

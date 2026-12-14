@@ -38,7 +38,7 @@ describe('checks API', () => {
     const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
       units: [{ name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 2,
         quantity: null, reason: null, ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING' }] }] }],
-       summary: { total: 1, rated: 0, recorded: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [{ unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] }, counts: { units: 1, items: 1, ratings: 1 } };
+       summary: { total: 1, rated: 0, recorded: 0, missing: 1, reasonedItems: 0, missingRatings: [{ unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] }, counts: { units: 1, items: 1, ratings: 1 } };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'CHECK_NOT_FOUND', requestId: 'req-2' }), { status: 404 }));
@@ -122,7 +122,7 @@ describe('checks API', () => {
 
   it('Abschluss: exakte Codes und POST ohne Body mit CSRF', async () => {
     const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'COMPLETED',
-      completedAt: '2026-12-10T13:00:00Z', units: [], summary: { total: 1, rated: 0, recorded: 0, missing: 1, reasonedItems: 0, zeroQuantityItems: 0,
+      completedAt: '2026-12-10T13:00:00Z', units: [], summary: { total: 1, rated: 0, recorded: 0, missing: 1, reasonedItems: 0,
         missingRatings: [{ unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' }] },
       counts: { units: 1, items: 1, ratings: 1 } };
     const fetchMock = vi.fn()
@@ -142,7 +142,7 @@ describe('checks API', () => {
 
   it('Wiederöffnen: DELETE ohne Body mit CSRF und exakte Backend-Fehlercodes', async () => {
     const body = { check: 'a1b2', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
-      units: [], summary: { total: 0, rated: 0, recorded: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] }, counts: { units: 0, items: 0, ratings: 0 } };
+      units: [], summary: { total: 0, rated: 0, recorded: 0, missing: 0, reasonedItems: 0, missingRatings: [] }, counts: { units: 0, items: 0, ratings: 0 } };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }))

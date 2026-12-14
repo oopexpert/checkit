@@ -63,21 +63,22 @@ function isNetworkFailure(error: unknown): boolean {
     && (error.status === 0 || error.status === 503 || error.code === 'BACKEND_UNREACHABLE'));
 }
 
-function parseValue(text: string): number | null | 'invalid' | 'negative' | 'too-large' | 'decimals' {
+function parseValue(text: string): number | null | 'invalid' | 'negative' | 'zero' | 'too-large' | 'decimals' {
   if (!text.trim()) return null;
   if (text.includes('.')) return 'invalid';
   if (text.trim().startsWith('-')) return 'negative';
   if (/^\d+,\d{7,}$/u.test(text.trim())) return 'decimals';
   if (!/^\d+(,\d{1,6})?$/u.test(text.trim())) return 'invalid';
   const value = Number(text.trim().replace(',', '.'));
+  if (value === 0) return 'zero';
   if (value > 1_000_000) return 'too-large';
   return value;
 }
 
-type ParsedValue = number | null | 'invalid' | 'negative' | 'too-large' | 'decimals';
+type ParsedValue = number | null | 'invalid' | 'negative' | 'zero' | 'too-large' | 'decimals';
 
-function isInputIssue(value: ParsedValue): value is 'invalid' | 'negative' | 'too-large' | 'decimals' {
-  return value === 'invalid' || value === 'negative' || value === 'too-large' || value === 'decimals';
+function isInputIssue(value: ParsedValue): value is 'invalid' | 'negative' | 'zero' | 'too-large' | 'decimals' {
+  return value === 'invalid' || value === 'negative' || value === 'zero' || value === 'too-large' || value === 'decimals';
 }
 
 export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
@@ -266,13 +267,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     const restoredErrors: FieldErrors = {};
     const quantityState = autosave.fields[`${current.unit.name}/${current.item.checkElementType}/quantity/`];
     if (typeof quantityState === 'object' && 'rejected' in quantityState) {
-      restoredErrors.quantity = validationMessage(quantityState.rejected, current.item, quantityText, t);
+      restoredErrors.quantity = validationMessage(quantityState.rejected, current.item, quantityText, t, current.unit.name);
     }
     for (const rating of current.item.ratings) {
       const field = `${current.unit.name}/${current.item.checkElementType}/rating/${rating.qualityElementType}`;
       const state = autosave.fields[field];
       if (typeof state === 'object' && 'rejected' in state) {
-        restoredErrors[rating.qualityElementType] = validationMessage(state.rejected, current.item, quantityText, t);
+        restoredErrors[rating.qualityElementType] = validationMessage(state.rejected, current.item, quantityText, t, current.unit.name);
       }
       const reasonField = `${current.unit.name}/${current.item.checkElementType}/ratingReason/${rating.qualityElementType}`;
       const reasonState = autosave.fields[reasonField];
@@ -281,7 +282,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired');
       }
     }
-    if (Object.keys(restoredErrors).length) setErrors((previous) => ({ ...previous, ...restoredErrors }));
+    if (Object.keys(restoredErrors).length) {
+      setErrors((previous) => ({ ...previous, ...restoredErrors }));
+      if (quantityState && typeof quantityState === 'object' && 'rejected' in quantityState) {
+        window.requestAnimationFrame(() => quantityRef.current?.focus());
+      }
+    }
   }, [autosave.fields, current, quantityText, t]);
 
   useDocumentTitle('checks.capture.documentTitle', { item: current?.item.checkElementType ?? '', unit: current?.unit.name ?? '', client: clientName });
@@ -318,7 +324,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         const isRatingReason = field.startsWith('ratingReason:');
         const message = field === 'reason' || isRatingReason
           ? code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired')
-          : validationMessage(code, current?.item, quantityText, t);
+          : validationMessage(code, current?.item, quantityText, t, current?.unit.name);
         setErrors((previousErrors) => ({ ...previousErrors, [field]: message }));
         window.requestAnimationFrame(() => (field === 'quantity' ? quantityRef.current : field === 'reason' ? reasonRef.current
           : errorField.startsWith('ratingReason:') ? ratingReasonRefs.current[errorField.slice('ratingReason:'.length)]
@@ -346,11 +352,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   const quantityValue = parseValue(quantityText);
   const commitQuantity = async () => {
-    if (!current || readOnly || completedConflictRef.current || itemReasoned(current.item, reasonSelected) || !quantityDirty) return true;
+    if (!current || readOnly || completedConflictRef.current || itemReasoned(current.item, reasonSelected)) return true;
     if (isInputIssue(quantityValue)) {
-      setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t) }));
+      setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t, current.unit.name) }));
       quantityRef.current?.focus(); return false;
     }
+    if (!quantityDirty) return true;
     if (quantityValue === current.item.quantity) { setQuantityDirty(false); return true; }
     const saved = await save(() => saveDraft({ unit: current.unit.name, item: current.item.checkElementType, kind: 'quantity', value: quantityValue }));
     if (saved) { setQuantityDirty(false); quantitySaved.current = quantityValue !== null; }
@@ -359,6 +366,10 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   const commitRating = async (quality: string, valueText?: string) => {
     if (!current || readOnly || completedConflictRef.current || itemReasoned(current.item, reasonSelected)) return true;
+    if (isInputIssue(quantityValue)) {
+      setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t, current.unit.name) }));
+      quantityRef.current?.focus(); return false;
+    }
     const existingRating = current.item.ratings.find((rating) => rating.qualityElementType === quality);
     if (ratingIsReasoned(quality, current.item.ratings, ratingModes)) {
       setRatingTexts((values) => ({ ...values, [quality]: '' }));
@@ -377,8 +388,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     }
     const action = async () => {
       if (!quantitySaved.current) {
-        const quantityToSave = quantityValue === 'invalid' || quantityValue === 'negative' || quantityValue === 'too-large' || quantityValue === 'decimals'
-          ? null : quantityValue ?? current.item.defaultQuantity;
+        const quantityToSave = quantityValue ?? current.item.defaultQuantity;
         if (quantityToSave === null) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_REQUIRED' }]);
         await saveDraft({ unit: current.unit.name, item: current.item.checkElementType, kind: 'quantity', value: quantityToSave });
         setQuantityDirty(false); quantitySaved.current = true;
@@ -447,7 +457,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     if (!current || readOnly || saveState === 'saving' || itemReasoned(current.item, reasonSelected)
       || ratingIsReasoned(quality, current.item.ratings, ratingModes)) return;
     if (isInputIssue(quantityValue)) {
-      setErrors((previous) => ({ ...previous, quantity: validationMessage(quantityValue, current.item, quantityText, t) }));
+      setErrors((previous) => ({ ...previous, quantity: validationMessage(quantityValue, current.item, quantityText, t, current.unit.name) }));
       quantityRef.current?.focus();
       return;
     }
@@ -541,16 +551,21 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       const needsQuantity = current.item.ratings.some((rating) => !ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes));
       if (needsQuantity && (isInputIssue(quantityValue) || quantityValue === null && current.item.quantity === null && current.item.defaultQuantity === null)) {
         setErrors((previousErrors) => ({ ...previousErrors, quantity: isInputIssue(quantityValue)
-          ? validationMessage(quantityValue, current.item, quantityText, t) : t('checks.capture.quantityRequired') }));
+          ? validationMessage(quantityValue, current.item, quantityText, t, current.unit.name) : t('checks.capture.quantityRequired') }));
         quantityRef.current?.focus();
         return;
       }
+      if (quantityValue === 'zero') {
+        setErrors((previousErrors) => ({ ...previousErrors,
+          quantity: validationMessage(quantityValue, current.item, quantityText, t, current.unit.name) }));
+        quantityRef.current?.focus(); return;
+      }
       if (isInputIssue(quantityValue)) {
-        setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t) }));
+        setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t, current.unit.name) }));
         quantityRef.current?.focus(); return;
       }
       if (!await commitQuantity()) return;
-      if (current.item.quantity === 0 || quantityValue === 0 || reasonSelected || current.item.reason) {
+      if (reasonSelected || current.item.reason) {
         if (reasonSelected) {
           if (!reasonText.trim()) { setReasonError(t('checks.capture.reasonRequired')); reasonRef.current?.focus(); return; }
           if (reasonText.trim().length > 500) { setReasonError(t('checks.capture.reasonTooLong')); reasonRef.current?.focus(); return; }
@@ -621,11 +636,10 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const reasonedRatingCount = (current?.item.ratings.length ?? 0) - evaluatedRatings.length;
   const emptyCount = evaluatedRatings.filter((rating) => !ratingTexts[rating.qualityElementType]?.trim()).length;
   const filledCount = evaluatedRatings.length - emptyCount;
-  const allQuantity = quantityText || current?.item.defaultQuantity || current?.item.ratings.length;
+  const allQuantity = quantityValue === 'zero' ? current?.item.defaultQuantity || current?.item.ratings.length
+    : quantityText || current?.item.defaultQuantity || current?.item.ratings.length;
   const toSummary = !next;
-  const primaryLabel = !current ? '' : quantityValue === 0 || current.item.quantity === 0
-      ? t(toSummary ? 'checks.capture.zeroNextSummary' : 'checks.capture.zeroNext')
-      : emptyCount === 0
+  const primaryLabel = !current ? '' : emptyCount === 0
         ? t(toSummary ? 'checks.capture.toSummary' : 'checks.capture.next')
         : filledCount > 0 || reasonedRatingCount > 0
           ? t(toSummary ? 'checks.capture.remainingNextSummary' : 'checks.capture.remainingNext')
@@ -661,7 +675,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         <label htmlFor="capture-quantity" className="visually-hidden">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
               <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={!readOnly && current.item.defaultQuantity === null ? t('checks.capture.quantityPlaceholder') : undefined} value={readOnly ? completedConflict ? quantityText : current.item.quantity === null ? '' : formatQuantity(current.item.quantity) : unitExcluded || itemReasoned(current.item, reasonSelected) ? '' : quantityText} readOnly={readOnly} disabled={!readOnly && (unitExcluded || itemReasoned(current.item, reasonSelected))}
                 aria-invalid={Boolean(errors.quantity)} aria-describedby={`${current.item.defaultQuantity === null ? 'capture-quantity-hint ' : ''}${errors.quantity ? 'capture-quantity-error' : ''}`.trim() || undefined}
-                onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => { setQuantityText(event.target.value); setQuantityDirty(true); setErrors((prev) => ({ ...prev, quantity: '' })); }}
+                onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => {
+                  const value = event.target.value;
+                  setQuantityText(value); setQuantityDirty(true);
+                  setErrors((previous) => ({ ...previous, quantity: parseValue(value) === 'zero'
+                    ? validationMessage('QUANTITY_MUST_BE_POSITIVE', current.item, value, t, current.unit.name) : '' }));
+                }}
                 onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
         {current.item.unit && <span className="check-capture__unit" aria-hidden="true">{current.item.unit}</span>}
       </div>}
@@ -684,9 +703,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           {!unitExcluded && !itemReasoned(current.item, reasonSelected) && hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
           <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
           {current.item.defaultQuantity === null && <p id="capture-quantity-hint" className="check-capture__hint">{t('checks.capture.noDefault')}</p>}
-          {(quantityValue === 0 || current.item.quantity === 0) && <p className="check-capture__hint">{t('checks.capture.quantityZeroHint')}</p>}
         </div>
-          {!readOnly && !unitExcluded && quantityValue !== 0 && current.item.quantity !== 0 && <div className="check-capture__reason">
+          {!readOnly && !unitExcluded && <div className="check-capture__reason">
             <button id="capture-item-not-rated" type="button" className="button button--secondary check-capture__reason-toggle"
              aria-pressed={itemReasoned(current.item, reasonSelected)} aria-disabled={readOnly || saveState === 'saving'}
              aria-controls="capture-reason-field" onClick={() => {
@@ -843,11 +861,10 @@ function applyItemUpdate(structure: CheckStructure, unitName: string, updatedIte
     summary: {
       ...structure.summary,
       total: ratings.length,
-      rated: ratings.filter((rating) => rating.state === 'RATED' || rating.state === 'REASONED' || rating.state === 'QUANTITY_ZERO').length,
+      rated: ratings.filter((rating) => rating.state === 'RATED' || rating.state === 'REASONED').length,
       recorded: ratings.filter((rating) => rating.value !== null).length,
       missing: ratings.filter((rating) => rating.state === 'MISSING').length,
       reasonedItems: items.filter((item) => item.reason !== null || item.ratings.some((rating) => rating.reasonLevel === 'ITEM')).length,
-      zeroQuantityItems: items.filter((item) => item.quantity === 0).length,
       notRatedRatings: ratings.filter((rating) => rating.reasonLevel === 'RATING').length,
     },
     counts: { units: units.length, items: items.length, ratings: ratings.length },
@@ -860,11 +877,10 @@ function applyUnitUpdate(structure: CheckStructure, updatedUnit: CheckStructureU
   const ratings = items.flatMap((item) => item.ratings);
   const excludedUnitNames = units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
   return { ...structure, units, summary: { ...structure.summary, total: ratings.length,
-    rated: ratings.filter((rating) => rating.state === 'RATED' || rating.state === 'REASONED' || rating.state === 'QUANTITY_ZERO').length,
+    rated: ratings.filter((rating) => rating.state === 'RATED' || rating.state === 'REASONED').length,
     recorded: ratings.filter((rating) => rating.value !== null).length,
     missing: ratings.filter((rating) => rating.state === 'MISSING').length,
     reasonedItems: items.filter((item) => item.reason !== null || item.ratings.some((rating) => rating.reasonLevel === 'ITEM')).length,
-    zeroQuantityItems: items.filter((item) => item.quantity === 0).length,
     notRatedRatings: ratings.filter((rating) => rating.reasonLevel === 'RATING').length,
     excludedUnits: excludedUnitNames.length, excludedUnitNames } };
 }
@@ -930,7 +946,7 @@ function applyLocalDrafts(structure: CheckStructure, drafts: LocalDraft[]): Chec
         if (!latestDraft) return rating;
         if (latestDraft.kind === 'ratingReason') return latestDraft.value
           ? { ...rating, value: null, reason: latestDraft.value as string, reasonLevel: 'RATING' as const, state: 'REASONED' }
-          : { ...rating, value: null, reason: null, reasonLevel: null, state: item.quantity === 0 ? 'QUANTITY_ZERO' : item.reason ? 'REASONED' : 'MISSING' };
+          : { ...rating, value: null, reason: null, reasonLevel: null, state: item.reason ? 'REASONED' : 'MISSING' };
         return { ...rating, value: latestDraft.value as number | null,
           reason: null, reasonLevel: null, state: latestDraft.value === null ? 'MISSING' : 'RATED' };
       });
@@ -984,7 +1000,10 @@ function ratingWithGreatestValue(item: CheckStructureItem | undefined): { value:
     : greatest, { value: 0, quality: '' });
 }
 
-function validationMessage(code: string, item: CheckStructureItem | undefined, quantityText: string, t: TFunction): string {
+function validationMessage(code: string, item: CheckStructureItem | undefined, quantityText: string, t: TFunction, unitName = ''): string {
+  if (code === 'QUANTITY_MUST_BE_POSITIVE' || code === 'zero') return t('checks.capture.errors.QUANTITY_MUST_BE_POSITIVE', {
+    action: t('checks.capture.itemNotRatedAction', { unit: unitName, item: item?.checkElementType ?? '' }),
+  });
   if (code === 'VALUE_ABOVE_QUANTITY') return t('checks.capture.errors.VALUE_ABOVE_QUANTITY', { quantity: quantityText || item?.quantity || item?.defaultQuantity || 0 });
   if (code === 'QUANTITY_BELOW_VALUES') {
     const greatest = ratingWithGreatestValue(item);

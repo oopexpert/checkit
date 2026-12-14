@@ -13,7 +13,7 @@ import { PageHeading } from '../../components/PageHeading';
 const sample: CheckStructure = {
   check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
   units: [], counts: { units: 1, items: 1, ratings: 4 },
-  summary: { total: 4, rated: 0, recorded: 0, missing: 4, reasonedItems: 2, zeroQuantityItems: 1, notRatedRatings: 0, missingRatings: [
+  summary: { total: 4, rated: 0, recorded: 0, missing: 4, reasonedItems: 2, notRatedRatings: 0, missingRatings: [
     { unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' },
     { unit: 'WC 1', checkElementType: 'Mülleimer', qualityElementType: 'geleert' },
     { unit: 'WC 1', checkElementType: 'Boden', qualityElementType: 'sauber' },
@@ -36,7 +36,7 @@ describe('CheckSummary', () => {
     const view = renderPage();
     await screen.findByText('4 Bewertungen fehlen.');
     expect(screen.getByText('2 Prüfmerkmale wurden begründet nicht bewertet.')).toBeInTheDocument();
-    expect(screen.getByText('1 Prüfmerkmal mit Menge 0.')).toBeInTheDocument();
+    expect(screen.queryByText(/Menge 0/u)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'WC 1: Mülleimer, bestückt' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-check/units/WC%201/items/M%C3%BClleimer');
     expect(screen.getAllByRole('link', { name: /sauber/u })).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'Fehlende ausfüllen' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-check/units/WC%201/items/M%C3%BClleimer');
@@ -95,7 +95,7 @@ describe('CheckSummary', () => {
   });
 
   it('ist ohne jede Bewertung abschließbar und listet alle fehlenden Bewertungen', async () => {
-    const noRatings = { ...sample, summary: { ...sample.summary, total: 30, missing: 30, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: Array.from({ length: 30 }, (_, index) => ({ unit: `WC ${index + 1}`, checkElementType: 'Boden', qualityElementType: 'sauber' })) } };
+    const noRatings = { ...sample, summary: { ...sample.summary, total: 30, missing: 30, reasonedItems: 0, missingRatings: Array.from({ length: 30 }, (_, index) => ({ unit: `WC ${index + 1}`, checkElementType: 'Boden', qualityElementType: 'sauber' })) } };
     renderPage({ load: async () => noRatings });
     expect(await screen.findByText('30 Bewertungen fehlen.')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /sauber/u })).toHaveLength(30);

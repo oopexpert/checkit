@@ -18,7 +18,7 @@ const structure: CheckStructure = {
     { name: 'Flur EG', category: 'Flur', items: [{ checkElementType: 'Boden', unit: 'm²', defaultQuantity: null, quantity: null, reason: null,
       ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'MISSING' }] }] },
   ],
-  summary: { total: 3, rated: 0, recorded: 12, missing: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [
+  summary: { total: 3, rated: 0, recorded: 12, missing: 3, reasonedItems: 0, missingRatings: [
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'bestückt' },
     { unit: 'WC 2', checkElementType: 'Mülleimer', qualityElementType: 'geleert' },
     { unit: 'Flur EG', checkElementType: 'Boden', qualityElementType: 'sichtbar sauber' },
@@ -242,7 +242,7 @@ describe('CheckOverview', () => {
   });
   it('ordnet den Kopf abgeschlossener Prüfungen in einer Zeile an (Erstellt von, Angelegt am, Abgeschlossen am mit Wieder-öffnen-Knopf darunter) ohne Zähl- und Zustandszeilen', async () => {
     const completed: CheckStructure = { ...structure, createdBy: 'anna', state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z',
-      summary: { ...structure.summary, missing: 0, rated: 3, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } };
+      summary: { ...structure.summary, missing: 0, rated: 3, reasonedItems: 0, missingRatings: [] } };
     const manager = renderOverview(async () => completed, 'MANAGER');
     await screen.findByText('Abgeschlossen am');
     const backLink = screen.getByRole('link', { name: 'Zu den Prüfungen' });
@@ -311,7 +311,7 @@ describe('CheckOverview', () => {
         ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'MISSING' }] }],
     }));
     const view = renderOverview(async () => ({ ...structure, units, counts: { units: 200, items: 200, ratings: 200 },
-      summary: { total: 200, rated: 0, recorded: 0, missing: 200, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
+      summary: { total: 200, rated: 0, recorded: 0, missing: 200, reasonedItems: 0, missingRatings: [] } }));
     expect(await screen.findByText('0 von 200 Bewertungen')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(200);
     expect(screen.getAllByRole('rowheader')).toHaveLength(200);
@@ -321,16 +321,16 @@ describe('CheckOverview', () => {
     view.unmount();
   });
 
-  it('zeigt 0 von 0, beendet Fortsetzen bei vollständig erledigten Daten und zählt begründete/Menge-0 Zustände', async () => {
-    const empty = renderOverview(async () => ({ ...structure, units: [], counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, recorded: 0, missing: 0, reasonedItems: 0, zeroQuantityItems: 0, missingRatings: [] } }));
+  it('zeigt 0 von 0 und beendet Fortsetzen bei vollständig erledigten Daten', async () => {
+    const empty = renderOverview(async () => ({ ...structure, units: [], counts: { units: 0, items: 0, ratings: 0 }, summary: { total: 0, rated: 0, recorded: 0, missing: 0, reasonedItems: 0, missingRatings: [] } }));
     expect(await screen.findByText('0 von 0 Bewertungen')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
     expect(screen.getByText('Alles bewertet')).toBeInTheDocument();
     empty.unmount();
 
-    const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z', summary: { total: 3, rated: 3, recorded: 3, missing: 0, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, units: [
-      { ...structure.units[0], items: [{ ...structure.units[0].items[0], quantity: 0, reason: null, ratings: [
-        { qualityElementType: 'bestückt', value: null, state: 'QUANTITY_ZERO' }, { qualityElementType: 'geleert', value: null, state: 'QUANTITY_ZERO' },
+    const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T12:00:00Z', summary: { total: 3, rated: 3, recorded: 3, missing: 0, reasonedItems: 1, missingRatings: [] }, units: [
+      { ...structure.units[0], items: [{ ...structure.units[0].items[0], quantity: null, reason: 'Wartungsarbeiten', ratings: [
+        { qualityElementType: 'bestückt', value: null, state: 'REASONED', reason: 'Wartungsarbeiten', reasonLevel: 'ITEM' }, { qualityElementType: 'geleert', value: null, state: 'REASONED', reason: 'Wartungsarbeiten', reasonLevel: 'ITEM' },
       ] }] },
       { ...structure.units[1], items: [{ ...structure.units[1].items[0], ratings: [{ qualityElementType: 'sichtbar sauber', value: null, state: 'REASONED' }] }] },
     ] };
@@ -343,13 +343,13 @@ describe('CheckOverview', () => {
 
   it('abgeschlossen: Prüfmerkmal ist ein Link zum Lesemodus statt Aufklappen', async () => {
     const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T13:32:00Z',
-      summary: { ...structure.summary, rated: 1, missing: 2, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: structure.summary.missingRatings.slice(0, 2) }, units: [
+      summary: { ...structure.summary, rated: 1, missing: 2, reasonedItems: 1, missingRatings: structure.summary.missingRatings.slice(0, 2) }, units: [
       { ...structure.units[0], items: [
         { ...structure.units[0].items[0], quantity: 3, reason: 'Tür verschlossen', ratings: [
           { qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'REASONED' },
         ] },
-        { ...structure.units[0].items[0], checkElementType: 'Fenster', quantity: 0, reason: null, ratings: [
-          { qualityElementType: 'sauber', value: null, state: 'QUANTITY_ZERO' },
+        { ...structure.units[0].items[0], checkElementType: 'Fenster', quantity: null, reason: 'Fenster fehlt', ratings: [
+          { qualityElementType: 'sauber', value: null, state: 'REASONED', reason: 'Fenster fehlt', reasonLevel: 'ITEM' },
         ] },
       ] },
       ] };
@@ -364,7 +364,7 @@ describe('CheckOverview', () => {
     expect(screen.queryByRole('link', { name: 'Fenster' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-id/units/WC%202/items/Fenster');
     expect(view.container.querySelector('.check-overview__item-details, .check-overview__ratings')).toBeNull();
     expect(screen.queryByText('1 Prüfmerkmal begründet nicht bewertet')).not.toBeInTheDocument();
-    expect(screen.getByText('1 Prüfmerkmal mit Menge 0')).toBeInTheDocument();
+    expect(screen.queryByText(/Menge 0/u)).not.toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
   });
 

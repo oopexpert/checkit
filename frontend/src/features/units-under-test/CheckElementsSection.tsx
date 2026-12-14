@@ -131,7 +131,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
     if (!selectedType) next.checkElementType = t('unitsUnderTest.checkElements.errors.typeRequired');
     const parsedQuantity = parseQuantityInput(defaultQuantity);
     if (parsedQuantity.kind === 'invalid') next.defaultQuantity = t('unitsUnderTest.checkElements.errors.defaultQuantityFormat');
-    if (parsedQuantity.kind === 'out-of-range') next.defaultQuantity = t('unitsUnderTest.checkElements.errors.defaultQuantityRange');
+    if (parsedQuantity.kind === 'zero' || parsedQuantity.kind === 'out-of-range') next.defaultQuantity = t('unitsUnderTest.checkElements.errors.defaultQuantityRange');
     setErrors(next);
     if (Object.keys(next).length) { focusFirstError([Boolean(next.checkElementType), Boolean(next.defaultQuantity)]); return; }
     await submit(async () => {
@@ -182,7 +182,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
     if (editPending) return;
     const parsedQuantity = parseQuantityInput(editValue);
     if (parsedQuantity.kind === 'invalid') { setEditError(t('unitsUnderTest.checkElements.errors.defaultQuantityFormat')); editInput.current?.focus(); return; }
-    if (parsedQuantity.kind === 'out-of-range') { setEditError(t('unitsUnderTest.checkElements.errors.defaultQuantityRange')); editInput.current?.focus(); return; }
+    if (parsedQuantity.kind === 'zero' || parsedQuantity.kind === 'out-of-range') { setEditError(t('unitsUnderTest.checkElements.errors.defaultQuantityRange')); editInput.current?.focus(); return; }
     const nextValue = parsedQuantity.kind === 'value' ? parsedQuantity.value : null;
     if (nextValue === item.defaultQuantity) { cancelEdit(); return; }
     setEditPending(true);

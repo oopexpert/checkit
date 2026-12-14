@@ -271,7 +271,7 @@ describe('Sandbox registry', () => {
          expect(view.container.querySelector('.check-capture__readonly')).toHaveTextContent('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.');
          expect(view.container.querySelector('#capture-quantity')).toHaveAttribute('readonly');
        }
-       if (id === 'reasoned') expect(view.container).toHaveTextContent('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.');
+       if (id === 'reasoned') expect(view.container).toHaveTextContent('Begründet nicht bewertet: Tür verschlossen');
       expect(await runAxe(view.container), `check-capture/${id}`).toEqual([]);
       view.unmount(); router.dispose();
     }

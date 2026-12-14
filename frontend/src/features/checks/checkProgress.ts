@@ -6,7 +6,7 @@ export interface CheckPosition {
 }
 
 export function isRatingDone(state: string): boolean {
-  return state === 'RATED' || state === 'REASONED' || state === 'QUANTITY_ZERO';
+  return state === 'RATED' || state === 'REASONED';
 }
 
 export function flattenCheckItems(structure: CheckStructure): CheckPosition[] {

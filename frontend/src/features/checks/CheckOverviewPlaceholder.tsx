@@ -232,9 +232,8 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
           <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />
           <p className="check-overview__progress-text" role="status" aria-live="polite">{t('checks.overview.progressRatings', { rated: detail.summary.rated, total: detail.summary.total })}</p>
         </section>}
-        {detail.state === 'COMPLETED' && (detail.summary.missing > 0 || detail.summary.zeroQuantityItems > 0 || (detail.summary.excludedUnits ?? 0) > 0) && <ul className="check-overview__summary">
+        {detail.state === 'COMPLETED' && (detail.summary.missing > 0 || (detail.summary.excludedUnits ?? 0) > 0) && <ul className="check-overview__summary">
           {detail.summary.missing > 0 && <li>{t('checks.overview.missingSummary', { count: detail.summary.missing })}</li>}
-          {detail.summary.zeroQuantityItems > 0 && <li>{t('checks.overview.zeroSummary', { count: detail.summary.zeroQuantityItems })}</li>}
           {(detail.summary.excludedUnits ?? 0) > 0 && <li>{t((detail.summary.excludedUnits ?? 0) === 1 ? 'checks.summary.excludedUnits_one' : 'checks.summary.excludedUnits_other', {
             count: detail.summary.excludedUnits, names: (detail.summary.excludedUnitNames ?? []).join(', '),
           })}</li>}
@@ -329,11 +328,10 @@ function applyUnitUpdate(structure: CheckStructure, updatedUnit: CheckStructureU
   const ratings = items.flatMap((item) => item.ratings);
   const excludedUnitNames = units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
   return { ...structure, units, summary: { ...structure.summary, total: ratings.length,
-    rated: ratings.filter((rating) => ['RATED', 'REASONED', 'QUANTITY_ZERO'].includes(rating.state)).length,
+    rated: ratings.filter((rating) => ['RATED', 'REASONED'].includes(rating.state)).length,
     recorded: ratings.filter((rating) => rating.value !== null).length,
     missing: ratings.filter((rating) => rating.state === 'MISSING').length,
     reasonedItems: items.filter((item) => item.reason !== null || item.ratings.some((rating) => rating.reasonLevel === 'ITEM')).length,
-    zeroQuantityItems: items.filter((item) => item.quantity === 0).length,
     notRatedRatings: ratings.filter((rating) => rating.reasonLevel === 'RATING').length,
     excludedUnits: excludedUnitNames.length, excludedUnitNames } };
 }

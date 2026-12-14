@@ -4,21 +4,21 @@ import { countDoneRatings, findFirstMissingItem, findNextMissingItem } from './c
 
 const structure: CheckStructure = {
   check: 'internal', profile: 'Standard', releaseNumber: 1, createdAt: '', state: 'OPEN',
-  summary: { total: 4, rated: 2, recorded: 2, missing: 2, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 4 },
+  summary: { total: 4, rated: 2, recorded: 2, missing: 2, reasonedItems: 1, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 4 },
   units: [
     { name: 'WC 2', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: '', defaultQuantity: 1, quantity: null, reason: null, ratings: [
       { qualityElementType: 'bestückt', value: null, state: 'MISSING' },
       { qualityElementType: 'geleert', value: null, state: 'REASONED' },
     ] }] },
-    { name: 'Flur EG', category: 'Flur', items: [{ checkElementType: 'Boden', unit: '', defaultQuantity: 1, quantity: 0, reason: null, ratings: [
-      { qualityElementType: 'sichtbar sauber', value: null, state: 'QUANTITY_ZERO' },
+    { name: 'Flur EG', category: 'Flur', items: [{ checkElementType: 'Boden', unit: '', defaultQuantity: 1, quantity: null, reason: null, ratings: [
+      { qualityElementType: 'sichtbar sauber', value: null, state: 'MISSING' },
       { qualityElementType: 'frei', value: null, state: 'MISSING' },
     ] }] },
   ],
 };
 
 describe('check progress navigation', () => {
-  it('counts rated, reasoned and zero quantity as done, but returns only missing entries', () => {
+  it('counts rated and reasoned as done, but returns only missing entries', () => {
     expect(countDoneRatings(structure.units[0].items[0])).toBe(1);
     expect(findFirstMissingItem(structure)?.item.checkElementType).toBe('Mülleimer');
   });

@@ -15,7 +15,7 @@ Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true
 
 const sheet: CheckStructure = {
   check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
-  summary: { total: 3, rated: 1, recorded: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, notRatedRatings: 0, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 3 },
+  summary: { total: 3, rated: 1, recorded: 1, missing: 2, reasonedItems: 0, notRatedRatings: 0, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 3 },
   units: [
     { name: 'WC 1', category: 'Sanitär', items: [{ checkElementType: 'Mülleimer', unit: 'Stück', defaultQuantity: 3, quantity: null, reason: null,
       ratings: [{ qualityElementType: 'bestückt', value: null, state: 'MISSING', reason: null, reasonLevel: null }, { qualityElementType: 'geleert', value: null, state: 'MISSING', reason: null, reasonLevel: null }] }] },
@@ -50,15 +50,13 @@ describe('CheckCapture', () => {
     expect(await runAxe(view.container)).toEqual([]);
   });
 
-  it('zeigt im abgeschlossenen Lesemodus Werte, Zeilen- und Prüfmerkmalbegründung, Menge 0 und fehlende Zeilen', async () => {
+  it('zeigt im abgeschlossenen Lesemodus Werte, Zeilen- und Prüfmerkmalbegründung und fehlende Zeilen', async () => {
     const completed = structuredClone(sheet);
     completed.state = 'COMPLETED';
     completed.units[0].items[0] = { ...completed.units[0].items[0], quantity: 3, reason: null, ratings: [
       { qualityElementType: 'bestückt', value: 2, state: 'RATED', reason: null, reasonLevel: null },
       { qualityElementType: 'geleert', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' },
     ] };
-    completed.units.push({ name: 'WC 3', category: 'Sanitär', reason: null, items: [{ checkElementType: 'Waschbecken', unit: 'Stück', defaultQuantity: 2, quantity: 0, reason: null,
-      ratings: [{ qualityElementType: 'sichtrein', value: null, state: 'QUANTITY_ZERO', reason: null, reasonLevel: null }] }] });
     completed.units[0].items[0].ratings.push({ qualityElementType: 'vollständig', value: null, state: 'MISSING', reason: null, reasonLevel: null });
 
     const view = renderCapture({ load: async () => completed });
@@ -83,11 +81,6 @@ describe('CheckCapture', () => {
     expect(screen.getByText('Nicht bewertet')).toBeInTheDocument();
     reasonView.unmount();
 
-    const zeroView = renderCapture({ unit: 'WC 3', item: 'Waschbecken', load: async () => completed });
-    expect(await screen.findByText('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.')).toBeInTheDocument();
-    expect(screen.getByText('Nicht bewertet: Menge 0')).toBeInTheDocument();
-    expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('0');
-    expect(await runAxe(zeroView.container)).toEqual([]);
   });
 
   it('zeigt den Ausschlussgrund im direkten Lesemodus und hält Eingaben unverändert gesperrt', async () => {
@@ -384,18 +377,38 @@ describe('CheckCapture', () => {
     expect(view.deps.saveRating).not.toHaveBeenCalled();
   });
 
-  it('bietet bei Menge 0 keinen Sammelklick und spart den Begründungsschalter aus', async () => {
-    const saveQuantity = vi.fn(async () => undefined);
-    const saveRatings = vi.fn(async () => undefined);
-    renderCapture({ load: vi.fn(async () => { const data = structuredClone(sheet); data.units[0].items[0].defaultQuantity = null; return data; }), saveQuantity, saveRatings });
+  it('zeigt Menge 0 lokal als Feldfehler und sendet weder beim Verlassen noch beim Sammelklick', async () => {
+    const view = renderCapture({ saveQuantity: vi.fn(async () => undefined), saveRatings: vi.fn(async () => undefined) });
     const quantity = await screen.findByLabelText('Menge (Stück)');
+    await userEvent.clear(quantity);
     await userEvent.type(quantity, '0');
-    expect(await screen.findByText('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /: nicht bewertet$/u })).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: 'WC 1 Mülleimer nicht bewerten' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Keine Gegenstände, weiter' }));
-    expect(saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 0);
-    expect(saveRatings).not.toHaveBeenCalled();
+    const error = 'Menge 0 ist nicht möglich. Ist nichts zu bewerten, wählen Sie „WC 1 Mülleimer nicht bewerten“ und geben Sie eine Begründung ein.';
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(quantity).toHaveValue('0');
+    expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    expect(quantity).toHaveAttribute('aria-describedby', expect.stringContaining('capture-quantity-error'));
+    expect(screen.getByRole('button', { name: 'WC 1 Mülleimer nicht bewerten' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Alle 3 erfüllt, weiter' }));
+    expect(quantity).toHaveFocus();
+    expect(view.deps.saveQuantity).not.toHaveBeenCalled();
+    expect(view.deps.saveRatings).not.toHaveBeenCalled();
+    expect(view.router.state.location.pathname).toContain('/units/WC%201/items/M%C3%BClleimer');
+  });
+
+  it('zeigt QUANTITY_MUST_BE_POSITIVE aus der realen 422-Fehlerform am Mengenfeld und blockiert den Wechsel', async () => {
+    const view = renderCapture({ saveQuantity: vi.fn(async () => { throw new ApiError(422, 'VALIDATION_FAILED', [
+      { field: 'quantity', code: 'QUANTITY_MUST_BE_POSITIVE' },
+    ]); }) });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '2');
+    await userEvent.click(screen.getByRole('link', { name: 'Als Nächstes: WC 2, Mülleimer' }));
+    const error = 'Menge 0 ist nicht möglich. Ist nichts zu bewerten, wählen Sie „WC 1 Mülleimer nicht bewerten“ und geben Sie eine Begründung ein.';
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(quantity).toHaveValue('2');
+    expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(quantity).toHaveFocus());
+    expect(view.router.state.location.pathname).toContain('/units/WC%201/items/M%C3%BClleimer');
   });
 
   it('aktualisiert nach Speicherantwort den Fortschritt und bietet keinen Knopf Nächste offene Bewertung', async () => {
@@ -1014,6 +1027,27 @@ describe('CheckCapture', () => {
     expect(await screen.findByText('Höchstens 3 möglich, die Menge ist 3.')).toBeInTheDocument();
     expect(rating).toHaveAttribute('aria-invalid', 'true');
     expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
+  });
+
+  it('behält einen offline gespeicherten Menge-0-Entwurf bei 422 als Feldfehler', async () => {
+    const store = new MemoryDraftStore();
+    await store.put({ id: 'legacy-zero-quantity', client: 'Demo', check: 'private-check', username: 'anna',
+      unit: 'WC 1', item: 'Mülleimer', kind: 'quantity', value: 0, enteredAt: 1 });
+    const saveQuantity = vi.fn(async () => { throw new ApiError(422, 'VALIDATION_FAILED', [
+      { field: 'quantity', code: 'QUANTITY_MUST_BE_POSITIVE' },
+    ]); });
+    const view = renderCapture({ username: 'anna', draftStore: store, saveQuantity });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    const error = 'Menge 0 ist nicht möglich. Ist nichts zu bewerten, wählen Sie „WC 1 Mülleimer nicht bewerten“ und geben Sie eine Begründung ein.';
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(quantity).toHaveValue('0');
+    expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(quantity).toHaveFocus());
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toMatchObject([
+      { kind: 'quantity', value: 0 },
+    ]);
+    expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
+    expect(saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 0);
   });
 
   it('CHECK_COMPLETED mit mehreren verworfenen Eingaben nennt die Zahl', async () => {

@@ -15,7 +15,8 @@ describe('Mengenformat', () => {
     ['1 2', { kind: 'invalid' }],
     ['-3', { kind: 'invalid' }],
     ['1e2', { kind: 'invalid' }],
-    ['0', { kind: 'out-of-range' }],
+    ['0', { kind: 'zero' }],
+    ['0,0', { kind: 'zero' }],
     ['1000000,1', { kind: 'out-of-range' }],
   ])('parst %s', (input, expected) => {
     expect(parseQuantityInput(input)).toEqual(expected);

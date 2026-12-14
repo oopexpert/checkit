@@ -53,9 +53,7 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
         ? rating.reasonLevel === 'ITEM' || rating.reasonLevel === 'UNIT'
           ? text('checks.capture.readOnlyNotRated')
           : text('checks.capture.readOnlyReasoned', { reason: rating.reason ?? '' })
-        : rating.state === 'QUANTITY_ZERO'
-          ? text('checks.capture.readOnlyQuantityZero')
-          : text('checks.capture.readOnlyMissing')
+        : text('checks.capture.readOnlyMissing')
     : '';
   const doneClass = rating.state === 'RATED' ? ' check-capture__rating--rated' : rating.state === 'REASONED' ? ' check-capture__rating--reasoned' : '';
   return <div className={`check-capture__rating${doneClass}`} data-quality={quality}>

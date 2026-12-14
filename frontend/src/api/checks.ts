@@ -23,7 +23,6 @@ export interface CheckSummary {
   recorded: number;
   missing: number;
   reasonedItems: number;
-  zeroQuantityItems: number;
   notRatedRatings?: number;
   excludedUnits?: number;
   excludedUnitNames?: string[];

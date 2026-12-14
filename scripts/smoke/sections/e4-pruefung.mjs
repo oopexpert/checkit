@@ -313,22 +313,24 @@ export async function run(ctx) {
     return 'Pflichtfehler mit Feldfokus; Begründung gespeichert und alle drei Merkmale begründet unbewertet'
   })
 
-  await step('US-4.15 Menge 0: Hinweis und automatisch begründet unbewertet bei 320 px', async () => {
-    const path = captureCheckUrl('menge0', 'WC 10')
+  await step('US-4.15 Eingabe 0 zeigt Feldfehler, speichert nichts; 320 px ohne Seitenscroll', async () => {
+    const path = captureCheckUrl('eingabe0', 'WC 10')
     await navigateDirect(`${baseUrl}${path}`)
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')`, 'US-4.15 konkretes Mengenfeld ohne Standard')
+    const writesBefore = checkEntryWriteRequests.length
     await fill('#capture-quantity', '0')
-    await click(`document.querySelector('#capture-rating-0')`, 'US-4.15 Menge 0 speichern')
-    await waitExpression(`document.body.innerText.includes('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.')&&document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'US-4.15 Menge-0-Hinweis und gespeicherter Status')
-    await require(await evaluate(`!document.querySelector('#capture-item-not-rated')&&document.querySelector('a.check-capture__primary')?.textContent.trim()==='Keine Gegenstände, weiter zur Zusammenfassung'`), 'Menge 0 zeigt Prüfmerkmal-Umschalter oder falsche Aktion')
-    const summary = await evaluate(`fetch(${JSON.stringify(captureCheckApi('menge0'))}, { cache: 'no-store' }).then(r => r.json()).then(b => ({ item: b.units.find(u => u.name === 'WC 10').items.find(i => i.checkElementType === 'Erfassung'), summary: b.summary }))`)
-    await require(summary.item.quantity === 0 && summary.item.ratings.every(r => r.state === 'QUANTITY_ZERO') && summary.summary.zeroQuantityItems === 1, `Menge 0 nicht als begründet unbewertet gelesen: ${JSON.stringify(summary)}`)
+    await require(await evaluate(`document.querySelector('#capture-quantity')?.value==='0'&&document.querySelector('#capture-quantity')?.getAttribute('aria-invalid')==='true'&&document.querySelector('#capture-quantity-error')?.textContent.includes('Menge 0 ist nicht möglich')&&document.activeElement===document.querySelector('#capture-quantity')`), 'Eingabe 0 muss den verknüpften Feldfehler zeigen und fokussiert bleiben')
+    await require(await evaluate(`document.querySelector('#capture-quantity')?.getAttribute('aria-describedby')?.includes('capture-quantity-error')&&document.body.innerText.includes('Prüfmerkmal nicht bewerten')&&document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`), 'Feldfehler muss auf Nichtbewerten verweisen, ohne Speichern')
+    await require(checkEntryWriteRequests.length === writesBefore, `Eingabe 0 darf keine Schreibanfrage senden: ${JSON.stringify(checkEntryWriteRequests.slice(writesBefore))}`)
+    await click(`document.querySelector('a.check-capture__next-link')`, 'US-4.15 Als Nächstes bei ungültiger Eingabe 0')
+    await require(await evaluate(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-quantity')?.value==='0'&&document.activeElement===document.querySelector('#capture-quantity')`), 'Navigation muss bei Menge 0 mit Fokus am Feld blockiert bleiben')
+    await require(checkEntryWriteRequests.length === writesBefore, `Navigation mit Menge 0 darf nichts senden: ${JSON.stringify(checkEntryWriteRequests.slice(writesBefore))}`)
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
       await waitExpression(`innerWidth===320&&document.querySelector('#capture-quantity')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'US-4.15 Bildschirm bei 320 px')
       await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'US-4.15 hat bei 320 px Seitenscroll')
     } finally { await restoreWindowViewport() }
-    return 'Menge 0 automatisch begründet unbewertet, genauer Hinweis; 320 px ohne Seitenscroll'
+    return 'Eingabe 0 mit Feldfehler und Nichtbewerten-Hinweis; keine Schreibanfrage, Navigation blockiert; 320 px ohne Seitenscroll'
   })
 
 

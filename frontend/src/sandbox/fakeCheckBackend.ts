@@ -109,6 +109,7 @@ export class FakeCheckBackend {
 
   async saveQuantity(client: string, check: string, unit: string, item: string, quantity: number | null): Promise<{ item: CheckItemUpdate }> {
     this.quantityCalls.push({ client, check, unit, item, quantity });
+    if (quantity === 0) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_MUST_BE_POSITIVE' }]);
     return this.updateItem(check, unit, item, (target) => { target.quantity = quantity; });
   }
 
@@ -117,7 +118,7 @@ export class FakeCheckBackend {
     return this.updateItem(check, unit, item, (target) => {
       const rating = target.ratings.find((entry) => entry.qualityElementType === quality);
       if (rating) { rating.value = value; rating.reason = null; rating.reasonLevel = null;
-        rating.state = value === null ? (target.quantity === 0 ? 'QUANTITY_ZERO' : target.reason ? 'REASONED' : 'MISSING') : 'RATED'; }
+        rating.state = value === null ? (target.reason ? 'REASONED' : 'MISSING') : 'RATED'; }
     });
   }
 
@@ -162,7 +163,7 @@ export class FakeCheckBackend {
       rating.reason = reason?.trim() ?? null;
       rating.reasonLevel = reason === null ? null : 'RATING';
       rating.value = null;
-      rating.state = reason !== null ? 'REASONED' : target.reason ? 'REASONED' : target.quantity === 0 ? 'QUANTITY_ZERO' : 'MISSING';
+      rating.state = reason !== null ? 'REASONED' : target.reason ? 'REASONED' : 'MISSING';
     });
   }
 
@@ -225,11 +226,10 @@ function summarizeStructure(structure: CheckStructure): CheckStructure {
   const ratings = items.flatMap((item) => item.ratings);
   const excludedUnitNames = structure.units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
   return { ...structure, summary: { ...structure.summary, total: ratings.length,
-    rated: ratings.filter((rating) => ['RATED', 'REASONED', 'QUANTITY_ZERO'].includes(rating.state)).length,
+    rated: ratings.filter((rating) => ['RATED', 'REASONED'].includes(rating.state)).length,
     recorded: ratings.filter((rating) => rating.value !== null).length,
     missing: ratings.filter((rating) => rating.state === 'MISSING').length,
     reasonedItems: items.filter((item) => item.reason !== null || item.ratings.some((rating) => rating.reasonLevel === 'ITEM')).length,
-    zeroQuantityItems: items.filter((item) => item.quantity === 0).length,
     notRatedRatings: ratings.filter((rating) => rating.reasonLevel === 'RATING').length,
     excludedUnits: excludedUnitNames.length, excludedUnitNames } };
 }

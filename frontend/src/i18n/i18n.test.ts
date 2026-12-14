@@ -242,8 +242,8 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.summary.missing_other).toBe('{{count}} Bewertungen fehlen.');
     expect(de.checks.summary.reasoned_one).toContain('Prüfmerkmal wurde');
     expect(de.checks.summary.reasoned_other).toContain('Prüfmerkmale wurden');
-    expect(de.checks.summary.zero_one).toBe('{{count}} Prüfmerkmal mit Menge 0.');
-    expect(de.checks.summary.zero_other).toContain('{{count}} Prüfmerkmale mit Menge 0.');
+    expect(de.checks.summary).not.toHaveProperty('zero_one');
+    expect(de.checks.summary).not.toHaveProperty('zero_other');
     expect(de.checks.summary.inspectorHint).toBe('Danach ist die Prüfung nur noch lesbar. Nur ein Manager kann sie wieder öffnen.');
     expect(de.checks.summary.managerHint).toContain('Sie können sie wieder öffnen.');
   });
@@ -268,7 +268,9 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.capture.reasonLabel).toBe('Begründung');
     expect(de.checks.capture.reasonRequired).toBe('Begründung eintragen.');
     expect(de.checks.capture.reasonTooLong).toBe('Höchstens 500 Zeichen.');
-    expect(de.checks.capture.quantityZeroHint).toContain('Menge 0:');
+    expect(de.checks.capture.errors.QUANTITY_MUST_BE_POSITIVE).toContain('Menge 0 ist nicht möglich');
+    expect(de.checks.capture.errors.QUANTITY_MUST_BE_POSITIVE).toContain('{{action}}');
+    expect(de.checks.capture).not.toHaveProperty('zeroNext');
     expect(de.checks.overview.missingSummary_other).toContain('Bewertungen fehlen');
   });
 });

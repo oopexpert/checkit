@@ -116,7 +116,6 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
         {excludedUnitNames.length > 0 && <p>{t(excludedUnitNames.length === 1 ? 'checks.summary.excludedUnits_one' : 'checks.summary.excludedUnits_other', {
           count: excludedUnitNames.length, names: excludedUnitNames.join(', '),
         })} <Link to={overviewPath} aria-label={t('checks.summary.viewExcludedUnits')}>{t('checks.summary.viewCheck')}</Link></p>}
-        {detail.summary.zeroQuantityItems > 0 && <p>{t('checks.summary.zero', { count: detail.summary.zeroQuantityItems })}</p>}
         <p>{deps.role === 'MANAGER' ? t('checks.summary.managerHint') : t('checks.summary.inspectorHint')}</p>
         {alreadyCompleted && <p role="alert">{t('checks.summary.errors.CHECK_COMPLETED')} <Link to={overviewPath}>{t('checks.summary.viewCheck')}</Link></p>}
         {submitError && <ErrorNotice code="GENERIC" />}
