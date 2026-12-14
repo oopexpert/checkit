@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import de.oopexpert.checkit.AuthenticationPort;
@@ -47,7 +48,7 @@ class OriginGuardTest {
     @Test void safeMethodsPassWithoutProof() {
         for (String method : new String[] {"GET", "HEAD", "OPTIONS"}) {
             TestContext request = context(method, null);
-            new OriginGuard(new Settings(), request.csrf()).before(request.context());
+            assertDoesNotThrow(() -> new OriginGuard(new Settings(), request.csrf()).before(request.context()), method);
         }
     }
 

@@ -83,7 +83,7 @@ class AuthApiIT {
             assertTrue(correctPasswordWhileLocked.body().contains("LOGIN_FAILED"));
             assertTrue(lastIncorrectAttempt.body().contains("LOGIN_FAILED"));
             assertTrue(correctPasswordWhileLocked.headers().allValues("set-cookie").stream()
-                    .noneMatch(value -> value.matches(".*checkit_session=[^;\\s]+;.*")));
+                    .noneMatch(AuthApiIT::containsActiveSessionCookie));
         }
     }
 
@@ -333,6 +333,16 @@ class AuthApiIT {
 
     private static String sessionToken(String body) {
         return body.substring(body.indexOf("\"csrfToken\":\"") + 13, body.indexOf('"', body.indexOf("\"csrfToken\":\"") + 13));
+    }
+
+    private static boolean containsActiveSessionCookie(String header) {
+        String cookieName = "checkit_session=";
+        int valueStart = header.indexOf(cookieName);
+        if (valueStart < 0) return false;
+        valueStart += cookieName.length();
+        int valueEnd = header.indexOf(';', valueStart);
+        if (valueEnd <= valueStart) return false;
+        return header.substring(valueStart, valueEnd).chars().noneMatch(Character::isWhitespace);
     }
 
     private static String jsonField(String json, String field) {

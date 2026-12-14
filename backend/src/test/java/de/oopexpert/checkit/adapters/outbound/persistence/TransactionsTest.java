@@ -97,6 +97,21 @@ class TransactionsTest {
     }
 
     @Test
+    void suppressesAutoCommitResetFailureWhenWorkAlreadyFailed() {
+        SQLException workFailure = new SQLException("work");
+        SQLException resetFailure = new SQLException("reset");
+        List<String> calls = new ArrayList<>();
+        Connection connection = connection(calls, null, resetFailure, null);
+
+        SQLException thrown = assertThrows(SQLException.class,
+                () -> Transactions.run(source(connection), ignored -> { throw workFailure; }));
+
+        assertSame(workFailure, thrown);
+        assertEquals(List.of(resetFailure), List.of(thrown.getSuppressed()));
+        assertEquals(List.of("setAutoCommit:false", "rollback", "setAutoCommit:true", "close"), calls);
+    }
+
+    @Test
     void mapsRestrictAndForeignKeyRemovalFailuresButPreservesOtherSqlErrors() {
         assertTrue(Transactions.removalFailure(new SQLException("restrict", "23001")) instanceof ReferenceRestrictedException);
         assertTrue(Transactions.removalFailure(new SQLException("foreign key", "23503")) instanceof ReferenceRestrictedException);

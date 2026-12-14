@@ -33,7 +33,6 @@ class JsonSupportTest {
         }
     }
 
-    @Test
     private CheckElementController.CreateRequest read(String body) {
         return json.read(context(body), CheckElementController.CreateRequest.class);
     }

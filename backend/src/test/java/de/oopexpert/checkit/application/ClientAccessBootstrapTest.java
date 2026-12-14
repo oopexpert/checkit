@@ -61,7 +61,6 @@ class ClientAccessBootstrapTest {
         assertEquals(1, calls.get());
     }
 
-    @Test
     private static ClientAccessService service(AuthenticatedUser user, AtomicInteger calls, boolean fail) {
         ClientAccessPort access = new ClientAccessPort() {
             @Override public void ensureAuthorities() {

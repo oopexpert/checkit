@@ -66,20 +66,18 @@ class AssignmentLogRepositoryIT {
 
     private static void assertCheckViolation(Fixture fixture, String role, String action, String outcome, String reason)
             throws SQLException {
-        SQLException failure = assertThrows(SQLException.class, () -> {
-            try (var connection = DriverManager.getConnection(fixture.database.jdbcUrl(), fixture.database.user(), fixture.database.password());
-                    var statement = connection.prepareStatement("""
-                            INSERT INTO assignment_log (actor_username, client_name, target_username, role, action, outcome, reason)
-                            VALUES ('actor', 'Acme', 'target', ?, ?, ?, ?)
-                            """)) {
-                statement.setString(1, role);
-                statement.setString(2, action);
-                statement.setString(3, outcome);
-                statement.setString(4, reason);
-                statement.executeUpdate();
-            }
-        });
-        assertEquals("23514", failure.getSQLState());
+        try (var connection = DriverManager.getConnection(fixture.database.jdbcUrl(), fixture.database.user(), fixture.database.password());
+                var statement = connection.prepareStatement("""
+                        INSERT INTO assignment_log (actor_username, client_name, target_username, role, action, outcome, reason)
+                        VALUES ('actor', 'Acme', 'target', ?, ?, ?, ?)
+                        """)) {
+            statement.setString(1, role);
+            statement.setString(2, action);
+            statement.setString(3, outcome);
+            statement.setString(4, reason);
+            SQLException failure = assertThrows(SQLException.class, statement::executeUpdate);
+            assertEquals("23514", failure.getSQLState());
+        }
     }
 
     private static Fixture fixture() {

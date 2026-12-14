@@ -55,7 +55,7 @@ class SeedAdminIT {
                 java.net.http.HttpResponse.BodyHandlers.ofString());
         String csrfCookie = session.headers().allValues("set-cookie").stream().filter(value -> value.startsWith("checkit_csrf="))
                 .map(value -> value.substring(0, value.indexOf(';'))).findFirst().orElseThrow();
-        String token = session.body().replaceAll(".*\\\"csrfToken\\\":\\\"([^\\\"]+)\\\".*", "$1");
+        String token = session.body().split("\\\"csrfToken\\\":\\\"", 2)[1].split("\\\"", 2)[0];
         var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/auth/login"))
                 .header("Content-Type", "application/json").header("Origin", "http://localhost:18081")
                 .header("Cookie", csrfCookie).header("X-CSRF-Token", token)
