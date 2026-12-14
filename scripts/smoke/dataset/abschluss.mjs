@@ -34,7 +34,7 @@ const withGaps = [
   // WC 2 / Tuer: "nicht bewertet" mit Begruendung
   { unit: WC2, item: DOOR, reason: 'T\u00fcr verschlossen, kein Zutritt' },
   // WC 10 / Waschbecken: begruendet nicht bewertet
-  { unit: WC10, item: CLEAN, reason: 'Pruefmerkmal nicht vorhanden' },
+  { unit: WC10, item: CLEAN, reason: 'Pr\u00fcfmerkmal nicht vorhanden' },
   // WC 10 / Tuer: Menge 1, nur eine Bewertung -> 2 fehlen
   { unit: WC10, item: DOOR, quantity: 1, ratings: { [VISIBLE]: 1 } },
 ]
