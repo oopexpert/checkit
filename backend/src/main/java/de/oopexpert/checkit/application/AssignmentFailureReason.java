@@ -20,7 +20,9 @@ final class AssignmentFailureReason {
 
     private static boolean hasSqlCause(Throwable failure) {
         Throwable cause = failure.getCause();
+        // java.sql is forbidden in application (ArchitectureTest); use the class name without an infrastructure dependency.
         return cause != null && cause != failure
-                && (cause.getClass().getName().equals("java.sql.SQLException") || hasSqlCause(cause));
+                && (cause.getClass().getName().equals("java.sql.SQLException") // NOSONAR java:S1872: avoid forbidden java.sql dependency in application
+                        || hasSqlCause(cause));
     }
 }

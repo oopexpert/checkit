@@ -45,7 +45,7 @@ public class SecurityContextWrapper implements HandlerWrapper {
                 handler.handle(context);
                 return;
             }
-            SessionToken token = cookies.session(context);
+            SessionToken token = cookies.sessionCookie(context);
             try {
                 boolean authenticated = false;
                 if (token != null && policy.bindSession()) {

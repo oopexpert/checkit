@@ -28,12 +28,12 @@ public class CsrfProtection {
                 .getBytes(StandardCharsets.UTF_8);
     }
     public String token(Context context) {
-        String cookie = cookies.csrf(context);
+        String cookie = cookies.csrfCookie(context);
         if (cookie == null || cookie.isBlank()) {
             cookie = randomSecret();
             cookies.setCsrf(context, cookie);
         }
-        return token(cookie, cookies.session(context));
+        return token(cookie, cookies.sessionCookie(context));
     }
 
     public String rotateAndIssue(Context context, SessionToken sessionToken) {

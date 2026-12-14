@@ -123,14 +123,6 @@ public class Settings {
         return get(CSRF_SECRET).orElse(null);
     }
 
-    public String csrfKey() {
-        String configured = csrfSecret();
-        if (!configured.isEmpty()) return configured;
-        byte[] bytes = new byte[32];
-        new java.security.SecureRandom().nextBytes(bytes);
-        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }

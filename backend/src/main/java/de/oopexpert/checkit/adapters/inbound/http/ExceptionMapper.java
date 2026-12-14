@@ -206,7 +206,8 @@ public class ExceptionMapper {
 
     private static boolean hasSqlCause(Throwable error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
-            if (cause.getClass().getName().equals("java.sql.SQLException")) return true;
+            // java.sql ist gemaess ArchitectureTest ausserhalb des Persistence-Adapters verboten.
+            if (cause.getClass().getName().equals("java.sql.SQLException")) return true; // NOSONAR java:S1872: preserve layer boundary
         }
         return false;
     }

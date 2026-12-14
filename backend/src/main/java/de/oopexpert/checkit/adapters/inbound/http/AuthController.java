@@ -31,7 +31,7 @@ public class AuthController {
     public void session(Context context) {
         AuthenticatedUser user = null;
         boolean expired = false;
-        SessionToken oldToken = cookies.session(context);
+        SessionToken oldToken = cookies.sessionCookie(context);
         if (oldToken != null) {
             try {
                 if (!session.bind(oldToken)) expired = true;
@@ -62,7 +62,7 @@ public class AuthController {
     public void login(Context context) {
         LoginRequest request = json.read(context, LoginRequest.class);
         AuthenticatedUser user;
-        SessionToken previousToken = cookies.session(context);
+        SessionToken previousToken = cookies.sessionCookie(context);
         auth.logout();
         try {
             if (previousToken != null) auth.revoke(previousToken);
@@ -92,7 +92,7 @@ public class AuthController {
     }
 
     public void logout(Context context) {
-        auth.logout(cookies.session(context));
+        auth.logout(cookies.sessionCookie(context));
         cookies.clearSession(context);
         cookies.clearCsrf(context);
         String csrfToken = csrf.rotateAndIssue(context, null);

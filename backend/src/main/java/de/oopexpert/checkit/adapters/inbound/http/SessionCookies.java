@@ -14,11 +14,11 @@ public class SessionCookies {
     public static final int SESSION_MAX_AGE = 28_800;
     private final Settings settings;
     public SessionCookies(Settings settings) { this.settings = settings; }
-    public SessionToken session(Context context) {
+    public SessionToken sessionCookie(Context context) {
         String value = context.cookie(SESSION);
         return value == null ? null : new SessionToken(value);
     }
-    public String csrf(Context context) { return context.cookie(CSRF); }
+    public String csrfCookie(Context context) { return context.cookie(CSRF); }
     public void setSession(Context context, SessionToken token) {
         context.cookie(new Cookie(SESSION, token.value(), "/", SESSION_MAX_AGE, settings.cookieSecure(), true, null, SameSite.STRICT));
     }

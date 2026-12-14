@@ -177,7 +177,7 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                         && persistItem(connection, new CheckScope(scope.clientId(), null), checkId, unitId, assignmentId, version, changed) == 0) {
                     throw new CheckItemNotFoundException();
                 }
-                if (qualityId != null && !java.util.Objects.equals(current.ratings().get(qualityId), changed.ratings().get(qualityId))) {
+                if (qualityId != null && !sameRating(current.ratings().get(qualityId), changed.ratings().get(qualityId))) {
                     persistRating(connection, scope, checkId, unitId, assignmentId, qualityId, version, changed.ratings().get(qualityId));
                 }
                 if (qualityId != null && !java.util.Objects.equals(current.notRated().get(qualityId), changed.notRated().get(qualityId))) {
@@ -195,6 +195,10 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
             if ("23503".equals(failure.getSQLState())) throw new CheckItemNotFoundException();
             throw new IllegalStateException("Check entry write failed", failure);
         }
+    }
+
+    static boolean sameRating(BigDecimal left, BigDecimal right) {
+        return left == right || left != null && right != null && left.compareTo(right) == 0;
     }
 
     /** First statement of every write: tenant/owner filtered check row lock. */
