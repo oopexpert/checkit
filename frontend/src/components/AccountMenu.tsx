@@ -65,12 +65,10 @@ export function AccountMenu({ username, canOpenAccount, accountActive, defaultOp
   };
 
   return (
-    <div
+    <div // NOSONAR typescript:S6848 Fokusverlust schliesst nur den Disclosure-Bereich, keine eigene Interaktion
       className="app-account account-menu"
       ref={rootRef}
-      onBlur={ // NOSONAR typescript:S6848 Fokusverlust schliesst nur den Disclosure-Bereich, keine eigene Interaktion
-        handleBlur
-      }
+      onBlur={handleBlur}
       onKeyDown={handleKeyDown}
     >
       <button
