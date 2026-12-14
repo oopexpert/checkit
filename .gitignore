@@ -26,3 +26,6 @@ scripts/smoke/snapshots/
 
 # Entwicklungsumgebung ohne Docker (PID-Dateien, Logs; scripts/dev)
 .dev/
+
+# SonarQube-Scanner (lokal)
+.scannerwork/
