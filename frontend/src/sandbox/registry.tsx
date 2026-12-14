@@ -210,7 +210,7 @@ export const checkCaptureScenarios = [
   scenario('below-values', 'Menge unter Bewertung', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [{ qualityElementType: 'bestückt', value: 3, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'MISSING' }] }] }] })),
   scenario('completed', 'Abgeschlossen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED' })),
   scenario('completed-during-entry', 'Prüfung währenddessen abgeschlossen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
-  scenario('direct-completed', 'Abgeschlossene Prüfung leitet um', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt })),
+  scenario('direct-completed', 'Abgeschlossene Prüfung zeigt Lesemodus', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', { ...overviewBase, state: 'COMPLETED', completedAt: releasedAt })),
   scenario('server-error', '503', ({ checkBackend }) => checkBackend?.failCheckWith(503, 'SERVICE_UNAVAILABLE')),
   scenario('save-error', '503 beim Speichern', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failEntryWith(503, 'SERVICE_UNAVAILABLE'); }),
   scenario('pending', 'Wartezustand', ({ checkBackend }) => { if (checkBackend) { checkBackend.delayMs = 1200; checkBackend.replaceStructure('demo-check', overviewBase); } }),

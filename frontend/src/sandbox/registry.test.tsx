@@ -34,7 +34,7 @@ describe('Sandbox registry', () => {
               : entry.id === 'client-rename-delete' ? 'Mandant bearbeiten'
             : entry.id !== 'quality-element-type-rename' && scenario.id === 'forbidden'
           ? 'Keine Berechtigung'
-              : entry.id === 'check-capture' ? (['server-error', 'pending', 'direct-completed'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : scenario.id === 'completed' ? 'Standard – Version 3' : 'WC 2: Mülleimer')
+               : entry.id === 'check-capture' ? (['server-error', 'pending'].includes(scenario.id) ? 'Prüfmerkmal erfassen' : 'WC 2: Mülleimer')
                : entry.id === 'check-overview' && ['check-not-found', 'server-error', 'slow'].includes(scenario.id) ? 'Prüfung'
               : entry.id === 'check-overview' && scenario.id === 'client-not-found' ? 'Dieser Mandant existiert nicht mehr.'
                : entry.id === 'check-overview' && scenario.id === 'forbidden' ? 'Keine Berechtigung'
@@ -173,9 +173,8 @@ describe('Sandbox registry', () => {
         clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
        const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/units/WC%202/items/M%C3%BClleimer'] });
        const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
-        await view.findByRole('heading', { name: ['server-error', 'pending', 'direct-completed'].includes(id) ? 'Prüfmerkmal erfassen' : ['completed', 'direct-completed'].includes(id) ? 'Standard – Version 3' : 'WC 2: Mülleimer' });
-       if (['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/demo-check'));
-        if (id !== 'pending' && !['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
+        await view.findByRole('heading', { name: ['server-error', 'pending'].includes(id) ? 'Prüfmerkmal erfassen' : 'WC 2: Mülleimer' });
+        if (id !== 'pending') await waitFor(() => expect(view.container.querySelector('.check-capture__body')?.textContent).not.toContain('wird geladen'));
         if (id === 'unit-excluded-capture') {
           expect(view.getByLabelText('Menge (Stück)')).toBeDisabled();
           expect(view.getByRole('button', { name: 'Weiter' })).toBeEnabled();
@@ -268,7 +267,10 @@ describe('Sandbox registry', () => {
           await waitFor(() => expect(view.container.querySelector('.check-capture__toast')).toBeInTheDocument());
           expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
         }
-       if (['completed', 'direct-completed'].includes(id)) await waitFor(() => expect(view.container.querySelector('.check-overview__metadata')).toBeInTheDocument());
+       if (['completed', 'direct-completed'].includes(id)) {
+         expect(view.container.querySelector('.check-capture__readonly')).toHaveTextContent('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.');
+         expect(view.container.querySelector('#capture-quantity')).toHaveAttribute('readonly');
+       }
        if (id === 'reasoned') expect(view.container).toHaveTextContent('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.');
       expect(await runAxe(view.container), `check-capture/${id}`).toEqual([]);
       view.unmount(); router.dispose();

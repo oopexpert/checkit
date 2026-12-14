@@ -8,7 +8,6 @@ import type { CheckStructure } from '../../api/checks';
 import { runAxe } from '../../test/axe';
 import { renderWithI18n } from '../../test/render';
 import { CheckCapture, type CheckCaptureDeps } from './CheckCapturePage';
-import { CheckOverview } from './CheckOverviewPlaceholder';
 import { MemoryDraftStore } from './localDraft/LocalDraftStore';
 
 Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
@@ -28,7 +27,7 @@ const sheet: CheckStructure = {
 function renderCapture(overrides: Partial<CheckCaptureDeps> = {}) {
   const deps: CheckCaptureDeps = { client: 'Demo', canonicalClient: 'Demo', check: 'private-check', unit: 'WC 1', item: 'Mülleimer', membership: 'member',
     load: vi.fn(async () => structuredClone(sheet)), saveQuantity: vi.fn(async () => undefined), saveRating: vi.fn(async () => undefined), ...overrides };
-  const router = createMemoryRouter([{ path: '*', element: <CheckCapture deps={deps} /> }], { initialEntries: ['/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer'] });
+  const router = createMemoryRouter([{ path: '*', element: <CheckCapture deps={deps} /> }], { initialEntries: [`/my-clients/Demo/checks/private-check/units/${encodeURIComponent(deps.unit)}/items/${encodeURIComponent(deps.item)}`] });
   const view = renderWithI18n(<RouterProvider router={router} />);
   return { ...view, deps, router };
 }
@@ -48,6 +47,59 @@ describe('CheckCapture', () => {
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '1');
     expect(screen.queryByRole('button', { name: 'Nächste offene Bewertung' })).not.toBeInTheDocument();
     expect(view.deps.saveQuantity).not.toHaveBeenCalled();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('zeigt im abgeschlossenen Lesemodus Werte, Zeilen- und Prüfmerkmalbegründung, Menge 0 und fehlende Zeilen', async () => {
+    const completed = structuredClone(sheet);
+    completed.state = 'COMPLETED';
+    completed.units[0].items[0] = { ...completed.units[0].items[0], quantity: 3, reason: null, ratings: [
+      { qualityElementType: 'bestückt', value: 2, state: 'RATED', reason: null, reasonLevel: null },
+      { qualityElementType: 'geleert', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' },
+    ] };
+    completed.units.push({ name: 'WC 3', category: 'Sanitär', reason: null, items: [{ checkElementType: 'Waschbecken', unit: 'Stück', defaultQuantity: 2, quantity: 0, reason: null,
+      ratings: [{ qualityElementType: 'sichtrein', value: null, state: 'QUANTITY_ZERO', reason: null, reasonLevel: null }] }] });
+    completed.units[0].items[0].ratings.push({ qualityElementType: 'vollständig', value: null, state: 'MISSING', reason: null, reasonLevel: null });
+
+    const view = renderCapture({ load: async () => completed });
+    const amount = await screen.findByLabelText('Menge (Stück)');
+    expect(amount).toHaveValue('3');
+    expect(amount).toHaveAttribute('readonly');
+    expect(await screen.findByText('2 von 3 erfüllt')).toBeInTheDocument();
+    expect(screen.getByText('Nicht bewertet: Nicht zugänglich')).toBeInTheDocument();
+    expect(screen.getByText('Fehlt: nicht bewertet')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Begründung für geleert' })).toHaveValue('Nicht zugänglich');
+    expect(screen.getByRole('textbox', { name: 'Begründung für geleert' })).toHaveAttribute('readonly');
+    expect(view.container.querySelector('.check-capture__readonly')).toBeInTheDocument();
+    expect(await runAxe(view.container)).toEqual([]);
+    view.unmount();
+
+    const itemReason = structuredClone(completed);
+    itemReason.units[0].items[0] = { ...itemReason.units[0].items[0], quantity: null, reason: 'Tür verschlossen', ratings: [
+      { qualityElementType: 'bestückt', value: null, state: 'REASONED', reason: 'Tür verschlossen', reasonLevel: 'ITEM' },
+    ] };
+    const reasonView = renderCapture({ load: async () => itemReason });
+    expect(await screen.findByText('Prüfmerkmal nicht bewertet: Tür verschlossen')).toBeInTheDocument();
+    expect(screen.getByText('Nicht bewertet')).toBeInTheDocument();
+    reasonView.unmount();
+
+    const zeroView = renderCapture({ unit: 'WC 3', item: 'Waschbecken', load: async () => completed });
+    expect(await screen.findByText('Menge 0: Die Merkmale gelten als begründet nicht bewertet. Eine Begründung ist nicht nötig.')).toBeInTheDocument();
+    expect(screen.getByText('Nicht bewertet: Menge 0')).toBeInTheDocument();
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveValue('0');
+    expect(await runAxe(zeroView.container)).toEqual([]);
+  });
+
+  it('zeigt den Ausschlussgrund im direkten Lesemodus und hält Eingaben unverändert gesperrt', async () => {
+    const excluded = structuredClone(sheet);
+    excluded.state = 'COMPLETED';
+    excluded.units[0].reason = 'Wiederverschmutzung';
+    excluded.units[0].items[0].ratings = excluded.units[0].items[0].ratings.map((rating) => ({
+      ...rating, value: null, reason: 'Wiederverschmutzung', reasonLevel: 'UNIT', state: 'REASONED',
+    }));
+    const view = renderCapture({ load: async () => excluded });
+    expect(await screen.findAllByText('Nicht bewertet: Wiederverschmutzung')).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).toHaveAttribute('readonly');
     expect(await runAxe(view.container)).toEqual([]);
   });
 
@@ -826,19 +878,18 @@ describe('CheckCapture', () => {
     view.unmount();
   });
 
-  it('leitet den Direktaufruf einer abgeschlossenen Prüfung zur Übersicht und fokussiert deren h1', async () => {
+  it('zeigt den Direktaufruf einer abgeschlossenen Prüfung lesend auf dem Prüfmerkmal', async () => {
     const load = vi.fn(async () => ({ ...sheet, state: 'COMPLETED' as const }));
     const deps: CheckCaptureDeps = { client: 'Demo', canonicalClient: 'Demo', check: 'private-check', unit: 'WC 1', item: 'Mülleimer', membership: 'member', load };
-    const overviewDeps = { client: 'Demo', canonicalClient: 'Demo', check: 'private-check', membership: 'member' as const, load };
     const router = createMemoryRouter([
       { path: '/my-clients/Demo/checks/private-check/units/:unit/items/:item', element: <CheckCapture deps={deps} /> },
-      { path: '/my-clients/Demo/checks/private-check', element: <CheckOverview deps={overviewDeps} /> },
     ], { initialEntries: ['/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer'] });
     const view = renderWithI18n(<RouterProvider router={router} />);
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Standard – Version 1' });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check'));
-    await waitFor(() => expect(heading).toHaveFocus());
-    expect(load).toHaveBeenCalledTimes(2);
+    await screen.findByRole('heading', { level: 1, name: 'WC 1: Mülleimer' });
+    expect(await screen.findByText('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveAttribute('readonly');
+    expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer');
+    expect(load).toHaveBeenCalledTimes(1);
     view.unmount(); router.dispose();
   });
 
