@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason, updateCheckUnitReason, type CheckItemUpdate, type CheckStructure, type CheckStructureItem, type CheckStructureRating, type CheckStructureUnit } from '../../api/checks';
 import { useOptionalAuth } from '../../auth/AuthProvider';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
@@ -161,6 +162,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const quantityRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const actionRef = useRef<HTMLElement>(null);
+  const stayOnCaptureNavigation = useRef(false);
+  const overviewLinkRef = useRef<HTMLAnchorElement>(null);
+  const discardConfirmRef = useRef<HTMLButtonElement>(null);
   const { pending: actionPending, submit } = useSubmit(actionRef);
   const ratingRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const ratingReasonRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
@@ -213,6 +217,25 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const nextMissing = displayDetail && current ? findNextMissingItem(displayDetail, current.unit.name, current.item.checkElementType) : undefined;
   const unitExcluded = Boolean(current?.unit.reason);
   const nextAfterUnit = displayDetail && current ? findNextUnitItem(displayDetail, current.unit.name) : undefined;
+
+  const unfinishedInput = current ? findUnfinishedCaptureInput({
+    current, quantityText, quantityDirty, errors, reasonError, reasonText, reasonSelected,
+    ratingModes, ratingReasonTexts, localDrafts: autosave.localDrafts, saveFailed: saveState === 'failed',
+  }) : undefined;
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => Boolean(unfinishedInput)
+    && !stayOnCaptureNavigation.current && currentLocation.pathname !== nextLocation.pathname);
+  const hasUnfinishedInput = Boolean(unfinishedInput);
+
+  useEffect(() => {
+    stayOnCaptureNavigation.current = false;
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!hasUnfinishedInput) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnfinishedInput]);
 
   useEffect(() => {
     if (!current) return;
@@ -451,8 +474,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         if (reasonText.trim().length > 500) { setReasonError(t('checks.capture.reasonTooLong')); reasonRef.current?.focus(); return; }
         if (!await saveReason(reasonText)) return;
       }
-      if (target) navigate(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
-      else navigate(summaryPath);
+      if (target) navigateWithUnfinishedInputBypass(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
+      else navigateWithUnfinishedInputBypass(summaryPath);
       return;
     }
     if (!readOnly) {
@@ -469,8 +492,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       if (!await commitQuantity()) return;
       for (const rating of current?.item.ratings ?? []) if (!await commitRating(rating.qualityElementType)) return;
     }
-    if (target) navigate(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
-    else navigate(summaryPath);
+    if (target) navigateWithUnfinishedInputBypass(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
+    else navigateWithUnfinishedInputBypass(summaryPath);
+  };
+
+  const navigateWithUnfinishedInputBypass = (path: string) => {
+    stayOnCaptureNavigation.current = true;
+    navigate(path);
   };
 
   const saveReason = async (reason: string | null) => {
@@ -511,7 +539,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
             ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? '', false)) return;
       }
       if (current.item.ratings.every((rating) => ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes))) {
-        navigateTo(next);
+        navigateWithUnfinishedInputBypass(next ? itemPath({ unit: next.unit.name, item: next.item.checkElementType }) : summaryPath);
         return;
       }
       const needsQuantity = current.item.ratings.some((rating) => !ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes));
@@ -560,7 +588,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           return;
         }
       }
-      navigateTo(next);
+      navigateWithUnfinishedInputBypass(next ? itemPath({ unit: next.unit.name, item: next.item.checkElementType }) : summaryPath);
     });
   };
 
@@ -622,7 +650,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       {current && !readOnly && !unitExcluded && previous && <Link className="check-capture__prev-link" to={itemPath({ unit: previous.unit.name, item: previous.item.checkElementType })}
         onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(previous); }}>
         {t('checks.capture.previousTarget', { unit: previous.unit.name, item: previous.item.checkElementType })}</Link>}
-      <Link className="check-capture__overview-link" to={overviewPath}>{t('checks.capture.overview')}</Link>
+      <Link ref={overviewLinkRef} className="check-capture__overview-link" to={overviewPath}>{t('checks.capture.overview')}</Link>
       {current && !readOnly && !unitExcluded && (next
         ? <Link className="check-capture__next-link" to={itemPath({ unit: next.unit.name, item: next.item.checkElementType })}
           onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(next); }}>
@@ -750,7 +778,60 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         </div>
        </>}
     </div>
-  </section>;
+     <ConfirmDialog open={blocker.state === 'blocked'} title={t('checks.capture.discardTitle')}
+       description={unfinishedInput?.reason === 'missing'
+         ? t('checks.capture.discardReasonMissing', { item: unfinishedInput.item })
+         : unfinishedInput?.reason === 'invalid'
+           ? t('checks.capture.discardInvalid', { item: unfinishedInput.item })
+           : t('checks.capture.discardUnsaved', { item: unfinishedInput?.item ?? '' })}
+       cancelLabel={t('checks.capture.stayOnPage')} confirmLabel={t('checks.capture.discard')}
+       confirmButtonRef={discardConfirmRef} returnFocusRef={overviewLinkRef}
+       onCancel={() => blocker.reset?.()}
+       onConfirm={() => { stayOnCaptureNavigation.current = true; blocker.proceed?.(); }} />
+   </section>;
+}
+
+function findUnfinishedCaptureInput({ current, quantityText, quantityDirty, errors, reasonError, reasonText, reasonSelected,
+  ratingModes, ratingReasonTexts, localDrafts, saveFailed }: {
+  current: { unit: CheckStructureUnit; item: CheckStructureItem };
+  quantityText: string;
+  quantityDirty: boolean;
+  errors: FieldErrors;
+  reasonError: string;
+  reasonText: string;
+  reasonSelected: boolean | undefined;
+  ratingModes: Record<string, boolean>;
+  ratingReasonTexts: Record<string, string>;
+  localDrafts: LocalDraft[];
+  saveFailed: boolean;
+}): { item: string; reason: 'missing' | 'invalid' | 'unsaved' } | undefined {
+  const itemReasonActive = reasonSelected ?? current.item.reason !== null;
+  if (itemReasonActive && !current.item.reason && !reasonText.trim()) return { item: current.item.checkElementType, reason: 'missing' };
+  if (itemReasonActive && !current.item.reason && reasonText.trim() && !localDraftMatches(localDrafts, current.unit.name,
+    current.item.checkElementType, 'reason', undefined, reasonText.trim())) return { item: current.item.checkElementType, reason: 'unsaved' };
+  if (reasonError || errors.reason) return { item: current.item.checkElementType, reason: 'invalid' };
+
+  for (const rating of current.item.ratings) {
+    const quality = rating.qualityElementType;
+    const reasonActive = ratingModes[quality] === false || ratingModes[quality] === undefined && rating.reasonLevel === 'RATING';
+    if (reasonActive && rating.reasonLevel !== 'RATING' && !ratingReasonTexts[quality]?.trim()) return { item: quality, reason: 'missing' };
+    const reason = ratingReasonTexts[quality]?.trim();
+    if (reasonActive && reason && !(rating.reasonLevel === 'RATING' && rating.reason === reason)
+      && !localDraftMatches(localDrafts, current.unit.name, current.item.checkElementType, 'ratingReason', quality, reason)) {
+      return { item: quality, reason: 'unsaved' };
+    }
+    if (errors[ratingReasonErrorKey(quality)] || errors[quality]) return { item: quality, reason: 'invalid' };
+  }
+
+  const quantityInvalid = Boolean(errors.quantity) || quantityDirty && isInputIssue(parseValue(quantityText));
+  if (quantityInvalid) return { item: current.item.checkElementType, reason: 'invalid' };
+  if (saveFailed) return { item: current.item.checkElementType, reason: 'unsaved' };
+  return undefined;
+}
+
+function localDraftMatches(drafts: LocalDraft[], unit: string, item: string, kind: LocalDraft['kind'], quality: string | undefined, value: string): boolean {
+  return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.kind === kind
+    && draft.quality === quality && String(draft.value ?? '').trim() === value);
 }
 
 function applyItemUpdate(structure: CheckStructure, unitName: string, updatedItem: CheckItemUpdate): CheckStructure {

@@ -11,6 +11,9 @@ import { CheckCapture, type CheckCaptureDeps } from './CheckCapturePage';
 import { CheckOverview } from './CheckOverviewPlaceholder';
 import { MemoryDraftStore } from './localDraft/LocalDraftStore';
 
+Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+
 const sheet: CheckStructure = {
   check: 'private-check', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN',
   summary: { total: 3, rated: 1, recorded: 1, missing: 2, reasonedItems: 0, zeroQuantityItems: 0, notRatedRatings: 0, missingRatings: [] }, counts: { units: 2, items: 2, ratings: 3 },
@@ -111,6 +114,95 @@ describe('CheckCapture', () => {
     expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toBeEnabled();
     expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('');
     expect(await runAxe(nextView.container)).toEqual([]);
+  });
+
+  it('fragt beim Verlassen mit nicht bewerteter Zeile ohne Begründung nach und verwirft erst nach Bestätigung', async () => {
+    const view = renderCapture();
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.click(screen.getByRole('button', { name: 'bestückt: nicht bewertet' }));
+    const overview = screen.getByRole('link', { name: 'Übersicht' });
+    await userEvent.click(overview);
+
+    const dialog = screen.getByRole('dialog', { name: 'Eingaben verwerfen?' });
+    expect(dialog).toHaveTextContent('Ihre Angaben zu bestückt sind noch nicht vollständig: eine Begründung fehlt.');
+    expect(screen.getByRole('button', { name: 'Auf der Seite bleiben' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Auf der Seite bleiben' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(view.router.state.location.pathname).toContain('/units/WC%201/items/M%C3%BClleimer');
+    expect(overview).toHaveFocus();
+
+    await userEvent.click(overview);
+    await userEvent.click(screen.getByRole('button', { name: 'Angaben verwerfen' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check'));
+  });
+
+  it('fragt bei gespeicherten oder lokal gesicherten Eingaben nicht nach', async () => {
+    const cleanView = renderCapture();
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.click(screen.getByRole('link', { name: 'Übersicht' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    cleanView.unmount();
+
+    const saved: CheckStructure = structuredClone(sheet);
+    saved.units[0].items[0].ratings[0] = {
+      qualityElementType: 'bestückt', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING',
+    };
+    const savedView = renderCapture({ load: async () => saved });
+    await screen.findByRole('textbox', { name: 'Begründung für bestückt' });
+    await userEvent.click(screen.getByRole('link', { name: 'Übersicht' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    savedView.unmount();
+
+    const store = new MemoryDraftStore();
+    await store.put({ id: 'stored-rating', client: 'Demo', check: 'private-check', username: 'anna',
+      unit: 'WC 1', item: 'Mülleimer', quality: 'bestückt', kind: 'rating', value: 1, enteredAt: 1 });
+    const localView = renderCapture({ username: 'anna', draftStore: store,
+      saveRating: vi.fn().mockRejectedValue(new ApiError(0, 'BACKEND_UNREACHABLE')) });
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('1'));
+    await userEvent.click(screen.getByRole('link', { name: 'Übersicht' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    localView.unmount();
+  });
+
+  it('blockiert Browser-Zurück bei einer aktiven nicht bewerteten Zeile', async () => {
+    const deps: CheckCaptureDeps = { client: 'Demo', canonicalClient: 'Demo', check: 'private-check', unit: 'WC 1', item: 'Mülleimer',
+      membership: 'member', load: async () => structuredClone(sheet) };
+    const router = createMemoryRouter([{ path: '*', element: <CheckCapture deps={deps} /> }], {
+      initialEntries: ['/my-clients/Demo/checks/private-check', '/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer'],
+      initialIndex: 1,
+    });
+    const view = renderWithI18n(<RouterProvider router={router} />);
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.click(screen.getByRole('button', { name: 'bestückt: nicht bewertet' }));
+    await router.navigate(-1);
+    expect(await screen.findByRole('dialog', { name: 'Eingaben verwerfen?' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Angaben verwerfen' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check'));
+    view.unmount(); router.dispose();
+  });
+
+  it('fragt bei einem nicht sendbaren ungültigen Wert mit Feldfehler nach', async () => {
+    renderCapture();
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(rating, 'abc');
+    fireEvent.blur(rating);
+    expect(await screen.findByText('Mit Komma schreiben, z. B. 1,5')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Übersicht' }));
+    expect(await screen.findByRole('dialog', { name: 'Eingaben verwerfen?' })).toHaveTextContent('Ihre Eingabe zu bestückt ist ungültig und kann nicht gespeichert werden.');
+  });
+
+  it('registriert beforeunload nur solange eine nicht gespeicherte Eingabe vorliegt', async () => {
+    const addListener = vi.spyOn(window, 'addEventListener');
+    const removeListener = vi.spyOn(window, 'removeEventListener');
+    const view = renderCapture();
+    await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    expect(addListener.mock.calls.some(([event]) => event === 'beforeunload')).toBe(false);
+
+    await userEvent.click(screen.getByRole('button', { name: 'bestückt: nicht bewertet' }));
+    await waitFor(() => expect(addListener.mock.calls.some(([event]) => event === 'beforeunload')).toBe(true));
+    view.unmount();
+    expect(removeListener.mock.calls.some(([event]) => event === 'beforeunload')).toBe(true);
   });
 
   it('Alles ok setzt nur den Zeilenwert und fordert bei fehlender Menge diese am Mengenfeld an', async () => {

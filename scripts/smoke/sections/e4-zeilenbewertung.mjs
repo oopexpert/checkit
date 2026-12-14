@@ -146,4 +146,44 @@ export async function run(ctx) {
     await waitExpression(`${toggle}?.getAttribute('aria-pressed')==='true'`, 'Enter aktiviert nicht bewertet per Tastatur')
     return 'Mausklick behaelt echten Fokus; Enter und Leertaste wechseln den Zeilenzustand'
   })
+
+  // Datenbasis: begruendungLeer bleibt serverseitig unveraendert. Beide Schritte enden auf der Uebersicht.
+  await step('UX1 E8 Übersicht fragt bei leerer Zeilenbegründung nach und bleibt auf Wunsch hier', async () => {
+    await waitCapture('begruendungLeer', 'Konkrete Erfassungsfelder für den Verwerfungsdialog')
+    await click(notEvaluatedButtonExpression, 'Geruch auf nicht bewertet setzen')
+    await waitExpression(`${notEvaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!!document.querySelector(${JSON.stringify(reasonInputSelector)})`, 'Nicht bewertet und leeres Begründungsfeld')
+    const capturePathBefore = await evaluate('location.pathname')
+    await click(`document.querySelector('.check-capture__overview-link')`, 'Übersicht bei leerer Begründung öffnen')
+    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('Ihre Angaben zu Geruch sind noch nicht vollständig: eine Begründung fehlt.')&&document.activeElement===document.querySelector('dialog[open] button:not(:disabled)')`, 'Dialogtext zum Prüfmerkmal und Fokus auf der sicheren Aktion')
+    const dialog = await evaluate(`(()=>{const dialog=document.querySelector('dialog[open]');return {open:dialog?.open===true,text:dialog?.textContent.trim(),safe:dialog?.querySelector('button')?.textContent.trim(),active:document.activeElement?.textContent?.trim()}})()`)
+    await require(dialog.open, `Dialog muss mit dialog[open] sichtbar sein: ${JSON.stringify(dialog)}`)
+    await require(dialog.text.includes('Geruch'), `Dialog muss das betroffene Prüfmerkmal nennen: ${JSON.stringify(dialog)}`)
+    await require(dialog.safe === 'Auf der Seite bleiben' && dialog.active === 'Auf der Seite bleiben', `Sichere Aktion muss benannt und fokussiert sein: ${JSON.stringify(dialog)}`)
+    await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Auf der Seite bleiben')`, 'Auf der Seite bleiben')
+    await waitExpression(`!document.querySelector('dialog[open]')&&location.pathname===${JSON.stringify(capturePath('begruendungLeer'))}`, 'Dialog geschlossen und Erfassungsadresse unverändert')
+    const focus = await evaluate(`(()=>({overview:document.activeElement===document.querySelector('.check-capture__overview-link'),input:document.activeElement===document.querySelector(${JSON.stringify(reasonInputSelector)})}))()`)
+    await require(focus.overview || focus.input, `Fokus muss zum Auslöser oder Begründungsfeld zurückkehren: ${JSON.stringify(focus)}`)
+    await require(await evaluate(`location.pathname===${JSON.stringify(capturePath('begruendungLeer'))}`), `Adresse hat sich beim Bleiben geändert: ${capturePathBefore}`)
+    await click(evaluatedButtonExpression, 'Geruch nach dem Abbruch wieder als bewertet markieren')
+    await waitExpression(`${evaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!document.querySelector('dialog[open]')`, 'Abgebrochene lokale Auswahl zurückgesetzt')
+    return 'Dialog nennt Geruch; sichere Aktion fokussiert; Abbrechen bleibt auf Erfassung und gibt Fokus zurück; lokaler Zustand zurückgesetzt'
+  })
+
+  await step('UX1 E8 Angaben zur leeren Zeilenbegründung verwerfen, ohne Serveränderung', async () => {
+    await waitCapture('nichtBewertetFokus', 'Konkrete Erfassungsfelder der unabhängigen Prüfung')
+    await click(notEvaluatedButtonExpression, 'Geruch erneut auf nicht bewertet setzen')
+    await waitExpression(`${notEvaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!!document.querySelector(${JSON.stringify(reasonInputSelector)})`, 'Nicht bewertet und leeres Begründungsfeld vor dem Verwerfen')
+    const writesBefore = checkEntryWriteRequests.length
+    await click(`document.querySelector('.check-capture__overview-link')`, 'Übersicht erneut öffnen')
+    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('Geruch')`, 'Verwerfungsdialog für Geruch geöffnet')
+    await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Angaben verwerfen')`, 'Angaben verwerfen')
+    const overviewPath = `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS.nichtBewertetFokus)}`
+    await waitExpression(`location.pathname===${JSON.stringify(overviewPath)}&&!!document.querySelector('.check-overview__units')`, 'Prüfungsübersicht nach dem Verwerfen geladen')
+    const stored = await until(() => evaluate(`fetch(${JSON.stringify(captureApi('nichtBewertetFokus'))},{cache:'no-store'}).then(async response=>{if(!response.ok)return false;const detail=await response.json();const item=detail.units.find(unit=>unit.name==='WC 2')?.items.find(entry=>entry.checkElementType==='Erfassung');const rating=item?.ratings.find(entry=>entry.qualityElementType===${JSON.stringify(quality)});return Boolean(item)&&item.reason===null&&rating?.reason===null&&rating?.value===null})`), 'Serverzustand ohne Zeilenbegründung und Wert', 10000)
+    const writes = checkEntryWriteRequests.slice(writesBefore).filter((entry) => entry.path.includes(CAPTURE_IDS.nichtBewertetFokus))
+    await require(stored === true, `Verworfene Begründung oder Wert wurde serverseitig gespeichert: ${JSON.stringify(await serverRating('nichtBewertetFokus'))}`)
+    await require(writes.length === 0, `Beim Verwerfen darf kein Schreibrequest gesendet werden: ${JSON.stringify(writes)}`)
+    await require(await evaluate(`location.pathname===${JSON.stringify(overviewPath)}`), `Adresse muss nach Verwerfen die Übersicht sein: ${await evaluate('location.pathname')}`)
+    return 'Übersicht erreicht; API bestätigt weiterhin leere, nicht begründete Geruch-Zeile; kein Schreibrequest'
+  })
 }
