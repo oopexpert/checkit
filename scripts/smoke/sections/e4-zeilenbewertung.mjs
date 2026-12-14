@@ -1,6 +1,6 @@
 export async function run(ctx) {
   const { step, baseUrl, navigateDirect, waitExpression, evaluate, send, fill, click, require, pressKey, pressEnter,
-    restoreWindowViewport, CAPTURE_IDS, checkEntryWriteRequests } = ctx
+    restoreWindowViewport, until, CAPTURE_IDS, checkEntryWriteRequests } = ctx
   const quality = 'Geruch'
   const capturePath = (key) => `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/WC%202/items/Erfassung`
   const captureApi = (key) => `/api/clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}`
@@ -17,7 +17,7 @@ export async function run(ctx) {
   }
   const serverRating = async (key) => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>({status:response.status,detail:response.ok?await response.json():null})).then(({status,detail})=>({status,rating:detail?.units.find(unit=>unit.name==='WC 2')?.items.find(item=>item.checkElementType==='Erfassung')?.ratings.find(rating=>rating.qualityElementType===${JSON.stringify(quality)})}))`)
   const waitServerRating = async (key, predicate, label) => {
-    await waitExpression(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>{if(!response.ok)return false;const detail=await response.json();const rating=detail.units.find(unit=>unit.name==='WC 2')?.items.find(item=>item.checkElementType==='Erfassung')?.ratings.find(entry=>entry.qualityElementType===${JSON.stringify(quality)});return Boolean(rating)&&(${predicate})})`, label, 15000)
+    await until(() => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>{if(!response.ok)return false;const detail=await response.json();const rating=detail.units.find(unit=>unit.name==='WC 2')?.items.find(item=>item.checkElementType==='Erfassung')?.ratings.find(entry=>entry.qualityElementType===${JSON.stringify(quality)});return Boolean(rating)&&(${predicate})})`), label, 15000)
     return serverRating(key)
   }
   const waitForWrite = async (key, fromIndex, suffix) => {
