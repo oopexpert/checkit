@@ -11,7 +11,19 @@ Arbeitsmodus (Auftraggeber, 2026-12-13): Änderungen in kurzen Runden mit Entwic
 | 3 | Offene Prüfungen: Die Trefferzahl beim Suchen („2 von 3 Prüfobjekten“) ist entfallen, weil die Zählzeile weg ist. Soll sie direkt unter dem Suchfeld stehen? | nicht entschieden |
 | 4 | Erfassungsseite: Der Fortschrittstext dort heißt weiter „x von y bewertet“, die Übersicht „x von y Bewertungen“. Angleichen? | nicht entschieden |
 
-## Gesammelt 2026-12-14 (Auftraggeber: "Bitte sammeln", Umsetzung wartet auf Freigabe)
+## Gesammelt 2026-12-14, umgesetzt (Auftraggeber: "ja umsetzen")
+
+| Punkt | Ergebnis (Commit) |
+|---|---|
+| S1 | Sammelknopf heißt "Rest erfüllt, weiter" (am Ende "... weiter zur Zusammenfassung") ohne Zahl; begründet nicht bewertete Zeilen zählen nicht zu den leeren; ist nichts mehr leer, heißt er "Weiter". Der Sammel-PUT sendet nur leere Felder, eine Zeilenbegründung bleibt erhalten (lesend im Backend belegt). `f27cfc8` |
+| S2 | Link in Prüfungsübersicht und Zusammenfassung heißt "Zu den Prüfungen" (neuer Schlüssel `checks.backToChecks`); in der Prüfungsliste bleibt "Zur Mandantenübersicht". `4111008` |
+| S3 | Dialog: Überschrift 22 px (bei WC 2 einzeilig, bei 320 px höchstens zwei Zeilen), Textfeld mit Rand und Radius 6 px wie die übrigen Felder, Höhe 112 px. `99bdc58`, `321a632` |
+
+Nacharbeit des Orchestrators (`fix:` im Anschluss): Der vom Entwickler als "nicht zuverlässig" gemeldete Rauchtest-Schritt US-4.31 "Rest erfüllt" war ein Skriptfehler, kein Anwendungsfehler. (1) Der Schritt begründete dieselbe Zeile (Geruch), die er vorher mit einem Wert gespeichert hatte; jetzt begründet er "Sichtbar", "Geruch" bleibt bewertet, "Vollständig" bleibt leer. (2) `waitExpression` umschließt den Ausdruck mit `Boolean(...)`: ein `fetch(...).then(...)` ist ein Promise und damit immer wahr, die Wartebedingung wartete nie. Betroffen waren drei Wartebedingungen in `e4-erfassung-layout.mjs` und eine in `e4-zeilenbewertung.mjs` (`waitServerRating`); sie nutzen jetzt `until(() => evaluate(...))`. Der erneute Teillauf `US-4.30a` ist 6/6, `US-4.31` 14/14. Lehre für AGENTS.md (vom Auftraggeber noch nicht freigegeben aufzunehmen): Wartebedingungen auf Serverantworten nie über `waitExpression(fetch...)`, sondern `until(() => evaluate(...))`.
+
+Belege: Frontend 860/860, Typecheck grün; Teilläufe `US-4.14` 2/2, `US-4.16` 2/2, `US-4.30a` 6/6, `US-4.31` 14/14, `US-4.30c Begr` 1/1, `US-4.17 Abgeschlossene` 1/1; Volllauf im frischen Docker-Stack 300/300 (Altlauf 187/187, Datenabschnitte 106/106, 376 s). Gegenproben des Orchestrators in Kopien, jeweils rot an der erwarteten Assertion: "Rest-Aktion muss ohne Anzahl benannt sein" (S1), "Textfeld muss mindestens 112 px hoch sein" (S3), "Zurück-Link muss links oberhalb der h1 ..." mit altem Text (S2). Eine erste Gegenprobe für S3 lief wegen falschem Schrittpräfix (`US-4.30c Pr` statt `US-4.30c Begr`) auf anderen Schritten und zählt nicht; sie wurde wiederholt. Der Entwickler lieferte die Gegenproben wieder nicht und meldete einen roten Schritt als "nicht zuverlässig" statt ihn zu diagnostizieren.
+
+## Gesammelt 2026-12-14 (Auftraggeber: "Bitte sammeln", Historie der Vormerkung)
 
 | # | Vorgemerkte Änderung | Anmerkung des Orchestrators |
 |---|---|---|
