@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.3.0 (2026-12-14)
+
+- style: Pruefungsuebersicht abgeschlossen, Pruefmerkmal als Link in den Lesemodus statt Aufklappen; Rauchtest umgestellt
+- style: Lesemodus der Erfassung zeigt Begruendungen, Menge 0 und fehlende Zeilen vollstaendig; Rauchtest misst es
+- fix: Rauchtest US-4.17 Kopf der abgeschlossenen Uebersicht auch fuer Pruefer (ohne Wieder-oeffnen-Knopf)
+- style: Erfassung, Rueckfrage beim Verlassen mit unvollstaendigen Angaben (Uebersicht, Menue, Browser-Zurueck); Rauchtest misst es
+- style: Zurueck-Links oben links ueber der Ueberschrift (Teil 2); Rauchtest misst es
+- style: Zurueck-Links oben links ueber der Ueberschrift (Teil 1: Stammdaten); Rauchtest misst es
+- style: Fortschrittstext der Erfassungsseite wie Uebersicht ('x von y Bewertungen')
+- style: Knoepfe aus Links ohne Unterstreichung; Rauchtest misst es
+- style: Pruefungsuebersicht, Zelle fuer 'Abgeschlossen am' bleibt frei, Abschliessen-Knopf eine Zeile tiefer; Rauchtest misst es
+- style: Pruefungsuebersicht, offene Pruefung mit Spalte 'Abgeschlossen am' ohne Datum und Knopf 'Pruefung abschliessen' darunter; Rauchtest misst es
+- fix: Rauchtest, Wartebedingungen mit fetch warteten nicht (Promise ist immer wahr) und US-4.31 Rest erfuellt begruendet die richtige Zeile
+- fix: US-4.31 Rauchmessung der begruendeten Zeile stabilisieren
+- style: Dialog-Rauchmessung unabhängig von Erfassungsfeldern machen
+- style: Dialog komplett nicht bewerten, kleinere Ueberschrift, Textfeld wie andere Textfelder und hoeher; Rauchtest misst es
+- style: Zurueck-Link der Pruefungsuebersicht und Zusammenfassung heisst 'Zu den Pruefungen'; Rauchtest angepasst
+- fix: Erfassung, Sammelknopf 'Rest erfuellt' ohne Zaehlung und ohne nicht bewertete Zeilen; Rauchtest misst es
+- style: Pruefungsuebersicht, ausgeschlossenes Pruefobjekt mit Hinweisdreieck an der Ueberschrift, Pruefmerkmale nicht navigierbar; Rauchtest misst es
+- style: i18n-Tests pruefen vier Spalten und Hinweisbegriffe der Pruefungsuebersicht
+- style: Pruefungsuebersicht, Hinweisdreieck bei begruendet nicht bewerteten Zeilen mit Text fuer Screenreader, Zusammenfassungszeile entfaellt; Rauchtest misst es
+- style: Pruefungsuebersicht, Pruefmerkmale als Tabelle mit Spalten Pruefmerkmal, Menge, Hinweis, Zustand; Rauchtest misst es
+- style: Pruefungsuebersicht, Zurueck-Link oben links ueber der Ueberschrift; Rauchtest misst es
+- style: Pruefungsuebersicht, Breitenmessung stabil und Loeschaktion gezielt; Rauchtest
+- style: Pruefungsuebersicht, Knopfbreiten und Metadatenlayout; Rauchtest misst es
+- style: Dialog komplett nicht bewerten, Feld unter Beschriftung und groessere Ueberschrift; Rauchtest misst es
+- style: Pruefungsuebersicht, Kopf in einer Zeile (Erstellt von, Angelegt am, Abgeschlossen am mit Wieder-oeffnen-Knopf), ohne Zaehl-, Zustands- und Keine-Fehlenden-Zeile; offene Pruefung ohne dritte Spalte; Rauchtest misst den Kopf
+- style: Erfassung, am letzten Pruefmerkmal oben rechts 'Zur Zusammenfassung' als Link; bei aktivem 'Pruefmerkmal nicht bewerten' entfaellt der Link unter den Bewertungen; Rauchtest belegt es
+- style: Erfassung, am letzten Pruefmerkmal Sammelaktion als Link 'Alle x erfuellt, weiter zur Zusammenfassung' (Uebrige/Weiter-Varianten); Rauchtests angepasst
+- fix: Hauptaktion der Erfassung als Link in voller Breite mit Abstand und ohne Unterstreichung (klebte an den Bewertungen); Rauchtest misst es
+- style: Erfassung, oben links 'Zurueck: ...' (nur mit vorherigem Pruefmerkmal), 'Uebersicht' in der Mitte, Zurueck-Knopf unten entfaellt; Rauchtest misst es
+- style: Erfassungsseite ohne 'Pruefobjekt komplett nicht bewerten' (Funktion steht in der Pruefungsuebersicht); Rauchtests US-4.30c auf die Uebersicht umgestellt
+- feat: Pruefobjekt in der Pruefungsuebersicht komplett nicht bewerten (Dialog mit Pflichtbegruendung); Rauchtest US-4.30d
+- style: Erfassung, Mengenfeld rechts auf Hoehe der Ueberschrift mit der Einheit daneben (Beschriftung nur fuer Screenreader); Rauchtest misst es
+- style: Erfassung, bei aktivem 'Pruefmerkmal nicht bewerten' kein Sammel- und kein Weiter-Knopf mehr (Weg weiter: Link 'Als Naechstes')
+- style: Erfassung, erledigte Bewertungen gruen gerahmt (Feld bzw. Zeile), Text 'Bewertet' fuer Screenreader; Rauchtest belegt es
+- style: Erfassung, 'Als Naechstes' als Navigationslink rechts neben 'Uebersicht', grauer Weiter-Knopf entfaellt; Rauchtest misst die Zeile
+- style: Erfassung ohne Knopf 'Naechste offene Bewertung' (Hinweis 'Alles bewertet' bleibt)
+- style: Bewertungszeile 'nicht bewertet' zeigt die Begruendung nur einmal (Beschriftung 'Begruendung', kein Zusatztext)
+- style: Erfassung, Bereich 'Bewertungen' ausgeblendet solange 'Pruefmerkmal nicht bewerten' aktiv ist; Rauchtest belegt es
+- style: Umschalter 'Pruefmerkmal nicht bewerten' zentriert und im aktiven Zustand hervorgehoben
+- style: Erfassung, Bewertungszeilen kompakter (kein reservierter Platz unter jeder Zeile ohne Fehlermeldung); Rauchtest misst den Platz
+- style: Erfassung, mehr Abstand zwischen 'Pruefmerkmal nicht bewerten' und den Bewertungen
+- style: Begruendungsfeld des Pruefmerkmals nur nach Aktivieren sichtbar (hidden wurde von display: grid ueberschrieben); Rauchtest-Schritt belegt es
+- style: Erfassung ohne Kontextzeile 'Kategorie, Pruefobjekt x von y, Pruefmerkmal x von y'
+- style: Erfassung, Eingabefeld schmaler (6rem), Feld und Knoepfe einer Bewertung in einer Zeile, Fehlermeldung direkt darunter; Rauchtest misst die Zeile
+- style: Erfassung, 'Alle x erfuellt, weiter' unter den Bewertungen, Pruefmerkmal-nicht-bewerten mit Begruendungsfeld darueber
+- style: Eingabefelder der Erfassung schmaler (8rem), damit die Knoepfe nicht umbrechen
+- style: Erfassung, Fehlermeldung der Bewertung unter dem Feld, Beschriftung direkt am Feld
+- style: Ueberschrift der Bewertungsfelder in der Erfassung 'Bewertungen' statt 'erfuellt'
+- style: Erfassung zeigt 'x von y bewertet' zentriert unter dem Fortschrittsbalken
+- style: Erfassung ohne Text 'Standardmenge x, hier y' am Mengenfeld
+- style: Erfassung ohne Text 'x von y erfuellt' an den Bewertungszeilen
+- style: Erfassung zentriert den Bildschirmausschnitt nicht mehr beim Fokussieren eines Feldes
+- style: Mengenfeld der Erfassung wie die anderen Felder (Schriftgroesse), Beschriftung direkt am Feld, Fehlertext unter dem Feld
+- style: Beschriftungen der Pruefungsuebersicht (Angelegt am, Zustand, Erstellt von, Pruefobjekt suchen) fett
+- style: Pruefungsuebersicht umgebaut (Suche ueber der Liste, Loeschen neben der Ueberschrift, nur noch 'x von y Bewertungen' unter dem Balken, Pruefobjekt-Karten als kompakte Tabelle mit Statussymbolen)
+
 ## 0.2.0 (2026-12-13)
 
 - feat: Impressum und Fussbereich auf jeder Seite; Mandant bearbeiten statt umbenennen (US-C1.1)
