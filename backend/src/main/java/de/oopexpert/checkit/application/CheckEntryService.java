@@ -132,7 +132,6 @@ public class CheckEntryService {
         int recorded = 0;
         int missing = 0;
         int reasonedItems = 0;
-        int zeroQuantityItems = 0;
         int notRatedRatings = 0;
         List<MissingRating> missingRatings = new ArrayList<>();
         List<String> excludedUnitNames = new ArrayList<>();
@@ -147,10 +146,9 @@ public class CheckEntryService {
                 if (view.reason() != null && view.ratings().stream().anyMatch(rating -> "ITEM".equals(rating.reasonLevel()))) {
                     reasonedItems++;
                 }
-                if (view.quantity() != null && view.quantity().signum() == 0) zeroQuantityItems++;
                 for (var rating : view.ratings()) {
                     if (rating.value() != null) recorded++;
-                    if (rating.state().equals("RATED") || rating.state().equals("QUANTITY_ZERO") || rating.state().equals("REASONED")) rated++;
+                    if (rating.state().equals("RATED") || rating.state().equals("REASONED")) rated++;
                     if ("RATING".equals(rating.reasonLevel())) notRatedRatings++;
                     if (rating.state().equals("MISSING")) {
                         missing++;
@@ -160,7 +158,7 @@ public class CheckEntryService {
             }
         }
         return new View(access.check(), access.client().role(), units,
-                new Summary(required.ratings().size(), rated, recorded, missing, reasonedItems, zeroQuantityItems,
+                new Summary(required.ratings().size(), rated, recorded, missing, reasonedItems,
                         notRatedRatings, excludedUnitNames.size(), excludedUnitNames, missingRatings));
     }
 
@@ -268,7 +266,7 @@ public class CheckEntryService {
             String reason, List<RatingView> ratings) { public ItemView { ratings = List.copyOf(ratings); } }
     public record RatingView(String qualityElementType, BigDecimal value, String state, String reason, String reasonLevel) { }
     public record MissingRating(String unit, String checkElementType, String qualityElementType) { }
-    public record Summary(int total, int rated, int recorded, int missing, int reasonedItems, int zeroQuantityItems,
+    public record Summary(int total, int rated, int recorded, int missing, int reasonedItems,
             int notRatedRatings, int excludedUnits, List<String> excludedUnitNames, List<MissingRating> missingRatings) {
         public Summary { excludedUnitNames = List.copyOf(excludedUnitNames); missingRatings = List.copyOf(missingRatings); }
     }

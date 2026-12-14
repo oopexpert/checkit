@@ -59,6 +59,7 @@ class CheckEntryRepositoryIT {
     @Order(1)
     void v21NormalizesReasonedItemLegacyDataAndEnforcesItsCheck() throws Exception {
         Fixture fixture = fixture("entries-v21-legacy");
+        Fixture zeroQuantityFixture = fixture("entries-v23-zero-quantity");
         try (var connection = pool.getConnection();
                 var item = connection.prepareStatement("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,"
                         + "categorized_check_element_type_id,quantity,reason) SELECT id,profile_release_id,schema_release_id,?,?,3,'alt' "
@@ -72,11 +73,35 @@ class CheckEntryRepositoryIT {
             rating.setLong(3, fixture.qualityId()); rating.setLong(4, fixture.checkRowId());
             assertEquals(1, rating.executeUpdate());
         }
+        Flyway.configure().dataSource(pool).locations("classpath:db/migration").target("21").load().migrate();
+        try (var connection = pool.getConnection();
+                var item = connection.prepareStatement("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,"
+                        + "categorized_check_element_type_id,quantity) SELECT id,profile_release_id,schema_release_id,?,?,0 FROM check_record WHERE id=?");
+                var rating = connection.prepareStatement("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,"
+                        + "categorized_check_element_type_id,quality_element_type_id,value) SELECT id,profile_release_id,schema_release_id,?,?,?,0 "
+                        + "FROM check_record WHERE id=?")) {
+            item.setLong(1, zeroQuantityFixture.unitId()); item.setLong(2, zeroQuantityFixture.assignmentId());
+            item.setLong(3, zeroQuantityFixture.checkRowId());
+            assertEquals(1, item.executeUpdate());
+            rating.setLong(1, zeroQuantityFixture.unitId()); rating.setLong(2, zeroQuantityFixture.assignmentId());
+            rating.setLong(3, zeroQuantityFixture.qualityId()); rating.setLong(4, zeroQuantityFixture.checkRowId());
+            assertEquals(1, rating.executeUpdate());
+        }
 
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
 
         assertEquals(List.of("null:alt"), queryItem(fixture.checkRowId()));
         assertEquals(0, count("check_rating", fixture.checkRowId()), "V21 entfernt Ratings zu begründeten Prüfmerkmalen");
+        assertEquals(List.of("null:Menge 0"), queryItem(zeroQuantityFixture.checkRowId()));
+        assertEquals(0, countRatings(zeroQuantityFixture.checkRowId(), zeroQuantityFixture.unitId(), zeroQuantityFixture.assignmentId()),
+                "Menge-0-Ratings werden wie V21-Begründungen entfernt");
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "UPDATE check_item SET reason=NULL,quantity=0 WHERE check_id=? AND unit_id=? AND categorized_check_element_type_id=?")) {
+            statement.setLong(1, zeroQuantityFixture.checkRowId()); statement.setLong(2, zeroQuantityFixture.unitId());
+            statement.setLong(3, zeroQuantityFixture.assignmentId());
+            SQLException failure = assertThrows(SQLException.class, statement::executeUpdate);
+            assertEquals("23514", failure.getSQLState(), "direktes SQL darf keine Menge 0 speichern");
+        }
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
                 "UPDATE check_item SET quantity=1 WHERE check_id=? AND unit_id=? AND categorized_check_element_type_id=?")) {
             statement.setLong(1, fixture.checkRowId()); statement.setLong(2, fixture.unitId()); statement.setLong(3, fixture.assignmentId());
@@ -202,9 +227,10 @@ class CheckEntryRepositoryIT {
         assertEquals(0, count("check_item", fixture.checkRowId()));
         entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ZERO);
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ZERO);
-        assertEquals(0, count("check_rating", fixture.checkRowId()), "Menge null entfernt Null-Bewertungen vor der Item-Zeile");
-        assertEquals(1, count("check_item", fixture.checkRowId()), "Menge null bleibt als gespeicherte Menge erhalten");
+        assertThrows(ValidationException.class,
+                () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ZERO));
+        assertEquals(BigDecimal.ZERO, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
+                .ratings().get(fixture.qualityId()), "abgelehnte Menge 0 ändert die vorhandene Bewertung nicht");
 
         entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), BigDecimal.ONE);
@@ -225,9 +251,8 @@ class CheckEntryRepositoryIT {
         entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund B");
         assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
                 .notRated().get(fixture.secondQualityId()), "geänderte Begründung wird aktualisiert");
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ZERO);
         assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
-                .notRated().get(fixture.secondQualityId()), "Menge 0 lässt die Zeilenbegründung stehen");
+                .notRated().get(fixture.secondQualityId()), "Prüfmerkmal-Begründung bleibt gespeichert");
 
         var emptyRating = new java.util.LinkedHashMap<Long, BigDecimal>();
         emptyRating.put(fixture.secondQualityId(), null);
@@ -237,8 +262,9 @@ class CheckEntryRepositoryIT {
         entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund B");
         entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(),
                 java.util.Map.of(fixture.secondQualityId(), BigDecimal.ZERO));
-        assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
-                .notRated().get(fixture.secondQualityId()), "Begründung bleibt nach Sammel-PUT mit 0");
+        CheckEntry zeroValue = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
+        assertEquals(BigDecimal.ZERO, zeroValue.ratings().get(fixture.secondQualityId()), "0 bei positiver Menge ist ein gültiger Messwert");
+        assertTrue(!zeroValue.notRated().containsKey(fixture.secondQualityId()), "Bewertung ersetzt die vorherige Begründung");
 
         assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), BigDecimal.ONE, "direct SQL reason"),
                 "Constraint verletzt (23514): Wert und Begründung dürfen nicht gleichzeitig gesetzt sein");
@@ -622,6 +648,13 @@ class CheckEntryRepositoryIT {
     private static int count(String table,long checkId) throws SQLException {
         try(var connection=pool.getConnection(); var statement=connection.prepareStatement("SELECT count(*) FROM " + table + " WHERE check_id=?")) {
             statement.setLong(1,checkId); try(var rows=statement.executeQuery()) { rows.next(); return rows.getInt(1); }
+        }
+    }
+    private static int countRatings(long checkId, long unitId, long assignmentId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "SELECT count(*) FROM check_rating WHERE check_id=? AND unit_id=? AND categorized_check_element_type_id=?")) {
+            statement.setLong(1, checkId); statement.setLong(2, unitId); statement.setLong(3, assignmentId);
+            try (var rows = statement.executeQuery()) { rows.next(); return rows.getInt(1); }
         }
     }
     private static int countForUnit(String table, long checkId, long unitId) throws SQLException {

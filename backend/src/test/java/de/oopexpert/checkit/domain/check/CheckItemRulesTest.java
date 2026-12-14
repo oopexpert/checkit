@@ -26,6 +26,7 @@ class CheckItemRulesTest {
     @Test
     void rejectsNegativeTooPreciseAboveQuantityAndLoweringQuantity() {
         assertError(() -> CheckItemRules.setQuantity(new CheckEntry(null, null, Map.of()), -1), "QUANTITY_NEGATIVE");
+        assertError(() -> CheckItemRules.setQuantity(new CheckEntry(null, null, Map.of()), 0), "QUANTITY_MUST_BE_POSITIVE");
         assertError(() -> CheckItemRules.setQuantity(new CheckEntry(null, null, Map.of()), Double.NaN), "VALUE_NOT_A_NUMBER");
         assertError(() -> CheckItemRules.setQuantity(new CheckEntry(null, null, Map.of()), new BigDecimal("0.0000001")), "TOO_MANY_DECIMALS");
         CheckEntry rated = CheckItemRules.setRating(CheckItemRules.setQuantity(new CheckEntry(null, null, Map.of()), 3), 9, 3);
@@ -42,14 +43,9 @@ class CheckItemRulesTest {
     }
 
     @Test
-    void zeroQuantityIsReasonedAndItemReasonClearsAllLowerState() {
-        CheckEntry ratedZero = CheckItemRules.setRating(CheckItemRules.setQuantity(new CheckEntry(null, null, Map.of()), 3), 1, 0);
-        assertTrue(ratedZero.ratings().containsKey(1L));
-        CheckEntry zero = CheckItemRules.setQuantity(ratedZero, 0);
-        assertTrue(zero.ratings().isEmpty());
-        assertEquals("QUANTITY_ZERO", RatingStates.state(zero, 1));
+    void missingAndItemReasonStatesRemainDistinct() {
         assertEquals("MISSING", RatingStates.state(new CheckEntry(null, null, Map.of()), 1));
-        CheckEntry itemReason = CheckItemRules.setReason(zero, "nicht vorhanden");
+        CheckEntry itemReason = CheckItemRules.setReason(new CheckEntry(null, null, Map.of()), "nicht vorhanden");
         assertEquals("REASONED", RatingStates.state(itemReason, 1));
         assertEquals("ITEM", RatingStates.reasonLevel(itemReason, 1));
         assertEquals(null, itemReason.quantity());
@@ -85,7 +81,7 @@ class CheckItemRulesTest {
         assertError(() -> CheckItemRules.setRatingReason(empty, 4, "x".repeat(501)), "REASON_TOO_LONG");
         CheckEntry reasoned = CheckItemRules.setRatingReason(empty, 4, "valid");
         CheckEntry itemNotRated = new CheckEntry(null, "Prüfmerkmal-Grund", Map.of(), reasoned.notRated());
-        assertThrows(ItemNotRatedException.class, () -> CheckItemRules.setQuantity(itemNotRated, 0));
+        assertThrows(ItemNotRatedException.class, () -> CheckItemRules.setQuantity(itemNotRated, 1));
         assertThrows(ItemNotRatedException.class, () -> CheckItemRules.setRating(itemNotRated, 8, 0));
         assertThrows(ItemNotRatedException.class, () -> CheckItemRules.setRatingReason(itemNotRated, 8, "another"));
         assertEquals(Map.of(4L, "valid"), reasoned.notRated());
@@ -95,11 +91,9 @@ class CheckItemRulesTest {
     }
 
     @Test
-    void reasonedRatingDoesNotAffectQuantityValidation() {
+    void reasonedRatingDoesNotAllowZeroQuantity() {
         CheckEntry reasoned = CheckItemRules.setRatingReason(new CheckEntry(null, null, Map.of()), 4, "not applicable");
-        CheckEntry quantity = CheckItemRules.setQuantity(reasoned, 0);
-        assertEquals("REASONED", RatingStates.state(quantity, 4));
-        assertEquals("RATING", RatingStates.reasonLevel(quantity, 4));
+        assertError(() -> CheckItemRules.setQuantity(reasoned, 0), "QUANTITY_MUST_BE_POSITIVE");
     }
 
     @Test
@@ -120,33 +114,6 @@ class CheckItemRulesTest {
         assertEquals(Map.of(), cleared.notRated());
         assertError(() -> CheckItemRules.setReason(lowerState, "   "), "REASON_REQUIRED");
         assertError(() -> CheckItemRules.setReason(lowerState, "x".repeat(501)), "REASON_TOO_LONG");
-    }
-
-    @Test
-    void zeroOfZeroKeepsExistingRatingReason() {
-        CheckEntry zero = CheckItemRules.setQuantity(new CheckEntry(null, null, Map.of()), 0);
-        CheckEntry reasoned = CheckItemRules.setRatingReason(zero, 4, "not applicable");
-
-        CheckEntry updated = CheckItemRules.setRating(reasoned, 4, 0);
-        assertEquals(Map.of(4L, "not applicable"), updated.notRated());
-        assertEquals("REASONED", RatingStates.state(updated, 4));
-        assertEquals("RATING", RatingStates.reasonLevel(updated, 4));
-    }
-
-    @Test
-    void itemReasonTakesPrecedenceOverRatingReasonAndZeroQuantity() {
-        CheckEntry entry = new CheckEntry(BigDecimal.ZERO, "Prüfmerkmal-Grund", Map.of(), Map.of(4L, "Zeilen-Grund"));
-
-        assertEquals("REASONED", RatingStates.state(entry, 4));
-        assertEquals("ITEM", RatingStates.reasonLevel(entry, 4));
-    }
-
-    @Test
-    void ratingReasonTakesPrecedenceOverZeroQuantity() {
-        CheckEntry entry = new CheckEntry(BigDecimal.ZERO, null, Map.of(), Map.of(4L, "Zeilen-Grund"));
-
-        assertEquals("REASONED", RatingStates.state(entry, 4));
-        assertEquals("RATING", RatingStates.reasonLevel(entry, 4));
     }
 
     @Test

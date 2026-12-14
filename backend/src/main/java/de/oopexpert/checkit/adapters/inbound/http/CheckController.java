@@ -76,7 +76,7 @@ public class CheckController {
             return unitView;
         }).toList());
         response.put("summary", Map.of("total", view.summary().total(), "rated", view.summary().rated(), "recorded", view.summary().recorded(), "missing", view.summary().missing(),
-                "reasonedItems", view.summary().reasonedItems(), "zeroQuantityItems", view.summary().zeroQuantityItems(),
+                "reasonedItems", view.summary().reasonedItems(),
                 "notRatedRatings", view.summary().notRatedRatings(), "excludedUnits", view.summary().excludedUnits(),
                 "excludedUnitNames", view.summary().excludedUnitNames(),
                 "missingRatings", view.summary().missingRatings().stream().map(missing -> Map.of("unit", missing.unit(),

@@ -17,14 +17,13 @@ public final class CheckItemRules {
         BigDecimal quantity = decimal(raw, "quantity");
         requireUnitIncluded(current);
         requireItemRated(current);
+        if (quantity != null && quantity.signum() == 0) invalid("quantity", "QUANTITY_MUST_BE_POSITIVE");
         if (quantity != null && quantity.compareTo(MAX) > 0) invalid("quantity", "QUANTITY_TOO_LARGE");
         BigDecimal highest = current.ratings().values().stream().max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
         if (quantity == null && !current.ratings().isEmpty() || quantity != null && quantity.compareTo(highest) < 0) {
             invalid("quantity", "QUANTITY_BELOW_VALUES");
         }
-        Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
-        if (quantity != null && quantity.signum() == 0) ratings.values().removeIf(value -> value.signum() == 0);
-        return new CheckEntry(quantity, current.reason(), ratings, current.notRated(), current.unitReason());
+        return new CheckEntry(quantity, current.reason(), current.ratings(), current.notRated(), current.unitReason());
     }
 
     public static CheckEntry setRating(CheckEntry current, long qualityId, Number raw) {
@@ -40,12 +39,8 @@ public final class CheckItemRules {
         if (value.compareTo(current.quantity()) > 0) invalid("value", "VALUE_ABOVE_QUANTITY");
         Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
         Map<Long, String> notRated = new HashMap<>(current.notRated());
-        if (current.quantity().signum() != 0 || value.signum() != 0) {
-            ratings.put(qualityId, value);
-            notRated.remove(qualityId);
-        } else {
-            ratings.remove(qualityId);
-        }
+        ratings.put(qualityId, value);
+        notRated.remove(qualityId);
         return new CheckEntry(current.quantity(), current.reason(), ratings, notRated, current.unitReason());
     }
 

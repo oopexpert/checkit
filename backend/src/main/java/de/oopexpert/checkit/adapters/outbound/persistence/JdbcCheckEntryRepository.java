@@ -184,14 +184,9 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                     persistRatingReason(connection, scope, checkId, unitId, assignmentId, qualityId, version,
                             changed.notRated().get(qualityId));
                 }
-                if (changed.quantity() != null && changed.quantity().signum() == 0) {
-                    deleteZeroRatings(connection, scope, checkId, unitId, assignmentId);
-                }
                 boolean itemReasonAdded = qualityId == null && current.reason() == null && changed.reason() != null;
                 if (itemReasonAdded) {
                     deleteAllRatings(connection, scope, checkId, unitId, assignmentId);
-                } else if (qualityId == null && !current.ratings().equals(changed.ratings())) {
-                    deleteRatingsNotRetained(connection, scope, checkId, unitId, assignmentId, changed.ratings());
                 }
                 if (changed.isEmpty()) deleteEmptyItem(connection, scope, checkId, unitId, assignmentId);
                 return changed;
@@ -425,27 +420,6 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
             statement.setLong(5, version[0]); statement.setLong(6, scope.clientId()); statement.setObject(7, checkId);
             statement.setString(8, scope.owner()); statement.setString(9, scope.owner());
             if (statement.executeUpdate() != 1) throw new CheckItemNotFoundException();
-        }
-    }
-
-    private static void deleteZeroRatings(Connection connection, CheckScope scope, UUID checkId, long unitId, long assignmentId) throws SQLException {
-        try (var statement=connection.prepareStatement("DELETE FROM check_rating r USING check_record cr WHERE r.check_id=cr.id AND cr.client_id=? "
-                + "AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND r.unit_id=? AND r.categorized_check_element_type_id=? AND r.value=0")) {
-            statement.setLong(1,scope.clientId()); statement.setObject(2,checkId); statement.setString(3,scope.owner()); statement.setString(4,scope.owner());
-            statement.setLong(5,unitId); statement.setLong(6,assignmentId); statement.executeUpdate();
-        }
-    }
-
-    private static void deleteRatingsNotRetained(Connection connection, CheckScope scope, UUID checkId, long unitId, long assignmentId,
-            java.util.Map<Long, BigDecimal> retained) throws SQLException {
-        String sql = "DELETE FROM check_rating r USING check_record cr WHERE r.check_id=cr.id AND cr.client_id=? AND cr.public_id=? "
-                + "AND (?::varchar IS NULL OR cr.created_by=?) AND r.unit_id=? AND r.categorized_check_element_type_id=? "
-                + "AND r.value=0 AND NOT (r.quality_element_type_id=ANY(?))";
-        try (var statement=connection.prepareStatement(sql)) {
-            Long[] qualityIds = retained.keySet().toArray(Long[]::new);
-            statement.setLong(1,scope.clientId()); statement.setObject(2,checkId); statement.setString(3,scope.owner());
-            statement.setString(4,scope.owner()); statement.setLong(5,unitId); statement.setLong(6,assignmentId);
-            statement.setArray(7,connection.createArrayOf("bigint",qualityIds)); statement.executeUpdate();
         }
     }
 

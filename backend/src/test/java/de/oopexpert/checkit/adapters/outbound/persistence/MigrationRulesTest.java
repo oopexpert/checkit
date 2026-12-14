@@ -51,7 +51,8 @@ class MigrationRulesTest {
                 "V12__quality_element_type.sql", "V13__quality_element.sql", "V14__check_element_max_value_decimal.sql",
                 "V15__schema_release.sql", "V16__profile_release.sql", "V17__check_element_default_quantity.sql",
                 "V18__check_record.sql", "V19__check_item_rating.sql", "V20__check_rating_reason.sql",
-                "V21__check_item_reason_exclusive.sql", "V22__check_unit_exclusion.sql"), migrationFileNames());
+                "V21__check_item_reason_exclusive.sql", "V22__check_unit_exclusion.sql",
+                "V23__positive_check_item_quantity.sql"), migrationFileNames());
         String rename = Files.readString(MIGRATIONS.resolve("V17__check_element_default_quantity.sql")).toLowerCase(Locale.ROOT);
         assertEquals(2, Pattern.compile("rename column max_value to default_quantity").matcher(rename).results().count());
         assertTrue(rename.contains("alter table check_element rename constraint ck_check_element_max_value to ck_check_element_default_quantity"));
@@ -118,6 +119,11 @@ class MigrationRulesTest {
         assertTrue(unitExclusion.contains("on delete restrict"));
         assertTrue(unitExclusion.contains("check (length(btrim(reason)) between 1 and 500)"));
         assertIndexesEveryForeignKeyColumn(unitExclusion, "V22__check_unit_exclusion.sql");
+        String positiveQuantity = Files.readString(MIGRATIONS.resolve("V23__positive_check_item_quantity.sql")).toLowerCase(Locale.ROOT);
+        assertTrue(positiveQuantity.indexOf("delete from check_rating") < positiveQuantity.indexOf("update check_item"));
+        assertTrue(positiveQuantity.contains("set reason = coalesce(reason, 'menge 0'), quantity = null"));
+        assertTrue(positiveQuantity.contains("where quantity = 0"));
+        assertTrue(positiveQuantity.contains("quantity > 0"));
     }
 
     private static void assertIndexesEveryForeignKeyColumn(String sql, String name) {

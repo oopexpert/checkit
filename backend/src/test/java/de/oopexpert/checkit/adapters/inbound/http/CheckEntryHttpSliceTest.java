@@ -82,6 +82,7 @@ class CheckEntryHttpSliceTest {
         assertEquals(1, structure.path("summary").path("rated").asInt());
         assertEquals(1, structure.path("summary").path("recorded").asInt());
         assertEquals(0, structure.path("summary").path("missing").asInt());
+        assertTrue(structure.path("summary").path("zeroQuantityItems").isMissingNode());
 
         var clear = client.put(ratingPath(), "{\"value\":null}");
         assertEquals(200, clear.statusCode(), clear.body());
@@ -406,9 +407,15 @@ class CheckEntryHttpSliceTest {
         var belowRatings = client.put(quantityPath(), "{\"quantity\":1}");
         assertEquals(422, belowRatings.statusCode());
         assertEquals("QUANTITY_BELOW_VALUES", json(belowRatings.body()).path("fieldErrors").get(0).path("code").asText());
-        var positiveAtZero = client.put(quantityPath(), "{\"quantity\":0}");
-        assertEquals(422, positiveAtZero.statusCode());
-        assertEquals("QUANTITY_BELOW_VALUES", json(positiveAtZero.body()).path("fieldErrors").get(0).path("code").asText());
+        var zeroQuantity = client.put(quantityPath(), "{\"quantity\":0}");
+        assertEquals(422, zeroQuantity.statusCode());
+        JsonNode zeroProblem = json(zeroQuantity.body());
+        assertEquals("VALIDATION_FAILED", zeroProblem.path("code").asText());
+        assertEquals("quantity", zeroProblem.path("fieldErrors").get(0).path("field").asText());
+        assertEquals("QUANTITY_MUST_BE_POSITIVE", zeroProblem.path("fieldErrors").get(0).path("code").asText());
+        var negativeQuantity = client.put(quantityPath(), "{\"quantity\":-1}");
+        assertEquals(422, negativeQuantity.statusCode());
+        assertEquals("QUANTITY_NEGATIVE", json(negativeQuantity.body()).path("fieldErrors").get(0).path("code").asText());
     }
 
     @Test
