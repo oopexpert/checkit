@@ -38,6 +38,18 @@ Belege: Frontend 860/860, Typecheck grün; Teilläufe `US-4.14` 2/2, `US-4.16` 2
 | Abschließen-Zelle | Datumszelle von "Abgeschlossen am" frei halten | `cc9f61e` |
 
 Volllauf im frischen Docker-Stack: 308/309 (Altlauf 187/187, Datenabschnitte 114/115); der eine rote Schritt (US-4.17 Kopf der abgeschlossenen Übersicht) war ein Skriptfehler für die Rolle Prüfer (kein "Wieder öffnen"), behoben in `fix:` danach (Teilläufe ben und anna je 1/1). Gegenproben des Orchestrators rot an der erwarteten Assertion: Rücklink oberhalb der h1, E8-Dialog offen, "darf nicht unterstrichen sein". Der Entwickler lieferte wieder keine Gegenproben und nur Teilprüfungen zur Frontend-Gesamtsuite (Orchestrator: 868/868).
+## Menge 0 in der Prüfung nicht mehr erlaubt (2026-12-14, Auftraggeber: Variante A)
+
+Entscheidung V-E4-16 (`docs/workflow/E4-pruefung/entscheidungen.md`): 0 in der Prüfung hieß "ich kann/will nicht bewerten" und braucht eine Begründung; dafür gibt es "Prüfmerkmal nicht bewerten". Die Standardmenge 0 war schon unzulässig.
+
+| Teil | Ergebnis (Commit) |
+|---|---|
+| Backend | 422 `QUANTITY_MUST_BE_POSITIVE`, Zustand `QUANTITY_ZERO` und `summary.zeroQuantityItems` entfernt, Migration V23 (Altzeilen mit Menge 0 werden zu "Prüfmerkmal nicht bewertet" mit Begründung "Menge 0", Bewertungen darunter einschließlich Zeilenbegründungen entfallen), `cfbffd5`; Positivkontrolle der Migration `1bda59b` |
+| Frontend | Feldfehler bei Eingabe 0 mit Hinweis auf "<Prüfobjekt> <Prüfmerkmal> nicht bewerten", Sonderfunktion (Knopf "Keine Gegenstände", Hinweiszeile) entfernt, `91e6f54` |
+| Mangel im Volllauf | Die Null-Regel galt versehentlich auch für Bewertungen (x = 0 ist weiter gültig); gefunden vom Rauchtest US-4.20 (2 von 2 Läufen rot), Komponententests sahen es nicht; behoben mit Test, `3c17089` |
+| Datenbasis | Abzug auf V23, Prüfmerkmal mit früherer Menge 0 jetzt "Prüfmerkmal nicht vorhanden" begründet, `38007f9` |
+
+Review (unabhängig, Befunde): hoch "Schutz ohne Test" bei V23 (DELETE-Filter) behoben; Annahme des Orchestrators zum Verwerfen von Zeilenbegründungen in V23 steht in V-E4-16; offen im Backlog: `COALESCE(reason, 'Menge 0')` ist toter Pfad, 'Menge 0' als fester deutscher Text in der Datenbank, Prüfreihenfolge (negative Menge 422 vor 409 gegenüber 0 nach 409). Belege: Backend 502 Unit-Tests grün, Migration-IT 5/5; Frontend 874/874; Gegenproben rot an der erwarteten Assertion (Backend `CheckItemRulesTest`, V23-Positivkontrolle, Frontend Bewertung 0, Rauchtest "Eingabe 0 darf keine Schreibanfrage senden"); Volllauf im frischen Docker-Stack 309/309 im dritten Anlauf: Lauf 1 brach nach der Datenbasis ohne Ergebniszeile ab (nicht untersucht), Lauf 2 rot bei `US-4.21 Klicks bis zur fertigen Prüfung` (Seite lud neu, "ratings: []"), 3 Teilläufe im Vite-Dev-Server grün; Lauf 3 309/309. Der sporadische Rotstand von US-4.21 wie zuvor US-3.4 ist nicht untersucht (Regel: sechs Wiederholungen im Docker-Stack).
 ## S4 (2026-12-14, Auftraggeber): Abschließen aus der Prüfungsübersicht
 
 Anlass: Frage "Wie schließe ich eine Prüfung ab, wenn ich auf der Seite mit allen Prüfungen bin?" Bisher führte der einzige Weg über das letzte Prüfmerkmal der Erfassung; die Übersicht der offenen Prüfung hatte keinen Link zur Zusammenfassung (Nebeneffekt von E5). Wunsch: Die Spalte "Abgeschlossen am" rechts oben steht auch bei offener Prüfung, ohne Datum, darunter der Knopf zum Abschließen.
