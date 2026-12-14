@@ -395,6 +395,18 @@ describe('CheckCapture', () => {
     expect(view.router.state.location.pathname).toContain('/units/WC%201/items/M%C3%BClleimer');
   });
 
+  it('akzeptiert und sendet die Bewertung 0 ohne Feldfehler', async () => {
+    const saveRating = vi.fn(async () => undefined);
+    renderCapture({ saveRating });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.type(rating, '0');
+    fireEvent.blur(rating);
+
+    await waitFor(() => expect(saveRating).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', 0));
+    expect(rating).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText('Mit Komma schreiben, z. B. 1,5')).not.toBeInTheDocument();
+  });
+
   it('zeigt QUANTITY_MUST_BE_POSITIVE aus der realen 422-Fehlerform am Mengenfeld und blockiert den Wechsel', async () => {
     const view = renderCapture({ saveQuantity: vi.fn(async () => { throw new ApiError(422, 'VALIDATION_FAILED', [
       { field: 'quantity', code: 'QUANTITY_MUST_BE_POSITIVE' },

@@ -74,7 +74,7 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
         <input ref={valueRef} id={id} type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off"
             value={readOnly && !props.showReadOnlyControls ? rating.value === null ? valueText : formatQuantity(rating.value) : locked && !readOnly ? '' : valueText} readOnly={readOnly} disabled={!readOnly && locked}
           aria-label={text('checks.capture.ratingLabel', { quality, quantity: quantityText || '0' })}
-          aria-invalid={Boolean(reasoned ? reasonError : valueError)} aria-describedby={`${hintText ? `${hintId} ` : ''}${!reasoned && valueError ? errorId : ''}`.trim() || undefined}
+          aria-invalid={Boolean(reasoned ? reasonError : valueError) || undefined} aria-describedby={`${hintText ? `${hintId} ` : ''}${!reasoned && valueError ? errorId : ''}`.trim() || undefined}
           onChange={(event) => onValueChange(event.target.value)} onBlur={onValueBlur}
           onKeyDown={(event) => {
             if (event.key === 'Enter') { event.preventDefault(); onValueEnter(); }

@@ -63,16 +63,20 @@ function isNetworkFailure(error: unknown): boolean {
     && (error.status === 0 || error.status === 503 || error.code === 'BACKEND_UNREACHABLE'));
 }
 
-function parseValue(text: string): number | null | 'invalid' | 'negative' | 'zero' | 'too-large' | 'decimals' {
+function parseValue(text: string): number | null | 'invalid' | 'negative' | 'too-large' | 'decimals' {
   if (!text.trim()) return null;
   if (text.includes('.')) return 'invalid';
   if (text.trim().startsWith('-')) return 'negative';
   if (/^\d+,\d{7,}$/u.test(text.trim())) return 'decimals';
   if (!/^\d+(,\d{1,6})?$/u.test(text.trim())) return 'invalid';
   const value = Number(text.trim().replace(',', '.'));
-  if (value === 0) return 'zero';
   if (value > 1_000_000) return 'too-large';
   return value;
+}
+
+function parseQuantity(text: string): ReturnType<typeof parseValue> | 'zero' {
+  const value = parseValue(text);
+  return value === 0 ? 'zero' : value;
 }
 
 type ParsedValue = number | null | 'invalid' | 'negative' | 'zero' | 'too-large' | 'decimals';
@@ -350,7 +354,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     } finally { busy.current = false; }
   };
 
-  const quantityValue = parseValue(quantityText);
+  const quantityValue = parseQuantity(quantityText);
   const commitQuantity = async () => {
     if (!current || readOnly || completedConflictRef.current || itemReasoned(current.item, reasonSelected)) return true;
     if (isInputIssue(quantityValue)) {
@@ -678,7 +682,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
                 onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => {
                   const value = event.target.value;
                   setQuantityText(value); setQuantityDirty(true);
-                  setErrors((previous) => ({ ...previous, quantity: parseValue(value) === 'zero'
+                  setErrors((previous) => ({ ...previous, quantity: parseQuantity(value) === 'zero'
                     ? validationMessage('QUANTITY_MUST_BE_POSITIVE', current.item, value, t, current.unit.name) : '' }));
                 }}
                 onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
@@ -837,7 +841,7 @@ function findUnfinishedCaptureInput({ current, quantityText, quantityDirty, erro
     if (errors[ratingReasonErrorKey(quality)] || errors[quality]) return { item: quality, reason: 'invalid' };
   }
 
-  const quantityInvalid = Boolean(errors.quantity) || quantityDirty && isInputIssue(parseValue(quantityText));
+  const quantityInvalid = Boolean(errors.quantity) || quantityDirty && isInputIssue(parseQuantity(quantityText));
   if (quantityInvalid) return { item: current.item.checkElementType, reason: 'invalid' };
   if (saveFailed) return { item: current.item.checkElementType, reason: 'unsaved' };
   return undefined;
