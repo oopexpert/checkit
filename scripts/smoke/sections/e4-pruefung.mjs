@@ -192,10 +192,10 @@ export async function run(ctx) {
       const h={'Content-Type':'application/json','X-CSRF-Token':s.csrfToken};
       const base=${JSON.stringify(`${captureCheckApi('api')}/units/WC%202/items/Erfassung`)};
       const quantity=await fetch(base+'/quantity',{method:'PUT',headers:h,body:JSON.stringify({quantity:3}),cache:'no-store'});
-      const rating=await fetch(base+'/ratings/'+encodeURIComponent('Sichtbar'),{method:'PUT',headers:h,body:JSON.stringify({value:1.5}),cache:'no-store'});
+      const rating=await fetch(base+'/ratings/'+encodeURIComponent('sichtrein'),{method:'PUT',headers:h,body:JSON.stringify({value:1.5}),cache:'no-store'});
       const stored=await fetch(${JSON.stringify(captureCheckApi('api'))},{cache:'no-store'}).then(r=>r.json());
       const item=stored.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung');
-      return {quantity:quantity.status,rating:rating.status,storedQuantity:item.quantity,value:item.ratings.find(r=>r.qualityElementType==='Sichtbar').value,state:stored.state};
+      return {quantity:quantity.status,rating:rating.status,storedQuantity:item.quantity,value:item.ratings.find(r=>r.qualityElementType==='sichtrein').value,state:stored.state};
     })()`)
     await require(result.quantity===200&&result.rating===200&&result.storedQuantity===3&&result.value===1.5&&result.state==='OPEN', `US-4.12 Browser-API-Werte stimmen nicht: ${JSON.stringify(result)}`)
     return 'Browser-API PUT Menge 3 und x 1,5, GET bestätigt persistierte Werte; Prüfung offen'
@@ -258,7 +258,7 @@ export async function run(ctx) {
     await require(checkEntryWriteRequests.length === before + 1 && checkEntryWriteRequests.at(-1)?.path.endsWith('/ratings'), `Erwartet genau ein Sammel-PUT, erhalten ${checkEntryWriteRequests.length - before}`)
     const stored = await evaluate(`fetch(${JSON.stringify(captureCheckApi('sammelBestand'))},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung'))`)
     const savedValues = Object.fromEntries(stored.ratings.map((rating) => [rating.qualityElementType, rating.value]))
-    await require(savedValues.Sichtbar === 1 && ['Geruch', 'Vollständig'].every((name) => savedValues[name] === 3), `Sammelklick überschrieb Bestand oder ließ Felder offen: ${JSON.stringify(savedValues)}`)
+    await require(savedValues.sichtrein === 1 && ['geruchsfrei', 'vollständig'].every((name) => savedValues[name] === 3), `Sammelklick überschrieb Bestand oder ließ Felder offen: ${JSON.stringify(savedValues)}`)
     return 'Rest erfüllt; ein Sammel-PUT; vorhandener 1 bleibt, übrige Werte 3'
   })
 

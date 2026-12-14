@@ -15,13 +15,13 @@ export async function run(ctx) {
   const ratingLayout = async (expectedWidth, label) => {
     await waitExpression(`innerWidth===${expectedWidth}&&document.querySelectorAll('.check-capture__rating label').length===3&&document.querySelectorAll('.check-capture__rating-input input').length===3`, `${label}: alle Zeilenfelder geladen`)
     const rows = await evaluate(`([...document.querySelectorAll('.check-capture__rating')].map(row=>{const name=row.querySelector('label');const input=row.querySelector('.check-capture__rating-input input');const n=name.getBoundingClientRect();const i=input.getBoundingClientRect();return {name:name.textContent.trim(),nameRect:{x:n.x,y:n.y,width:n.width,height:n.height,bottom:n.bottom},inputRect:{x:i.x,y:i.y,width:i.width,height:i.height,top:i.top},lineHeight:parseFloat(getComputedStyle(name).lineHeight)}}))`)
-    await require(rows.every((row) => ['Sichtbar', 'Geruch', 'Vollständig'].includes(row.name) && row.nameRect.bottom <= row.inputRect.top && row.nameRect.height <= row.lineHeight * 1.15),
+    await require(rows.every((row) => ['sichtrein', 'geruchsfrei', 'vollständig'].includes(row.name) && row.nameRect.bottom <= row.inputRect.top && row.nameRect.height <= row.lineHeight * 1.15),
       `${label}: Name jeder Zeile muss oberhalb des Felds auf höchstens einer Textzeile stehen: ${JSON.stringify(rows)}`)
     return rows
   }
 
   // Phase 3: direkt nach US-4.12 bis US-4.16. Nutzt vier eigene offene Prüfungen aus der Datenbasis.
-  // Folgezustand: layout enthält nur den Fehlerwert aus dem Feldtest; toast hat Sichtbar=1; offline bleibt lokal im Browserprofil.
+  // Folgezustand: layout enthält nur den Fehlerwert aus dem Feldtest; toast hat sichtrein=1; offline bleibt lokal im Browserprofil.
   // Vor jedem erneuten Abschnittslauf Datenbasis basis frisch einspielen; ohne --only ueberspringt step() die Datenbasis-Schritte.
   await step('US-4.31 Name oberhalb des Felds bei 320 px', async () => {
     await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')
@@ -44,7 +44,7 @@ export async function run(ctx) {
 
   await step('US-4.31 Toast erscheint erst nach erfolgreicher Speicherantwort', async () => {
     const path = capturePath('toast')
-    const delayedFetch = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const nativeFetch=window.fetch.bind(window);window.__us431FetchStarted=false;window.__us431DelayWaiting=false;window.fetch=(input,init)=>{const url=String(input&&input.url?input.url:input);const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();if(method==='PUT'&&url.includes(${JSON.stringify(CAPTURE_IDS.toast)})&&url.endsWith('/ratings/Geruch')){window.__us431FetchStarted=true;window.__us431DelayWaiting=true;return new Promise(resolve=>setTimeout(resolve,2000)).then(()=>{window.__us431DelayWaiting=false;return nativeFetch(input,init)}).then(response=>{window.__us431ResponseAt=performance.now();return response})}return nativeFetch(input,init)}})()` })
+    const delayedFetch = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const nativeFetch=window.fetch.bind(window);window.__us431FetchStarted=false;window.__us431DelayWaiting=false;window.fetch=(input,init)=>{const url=String(input&&input.url?input.url:input);const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();if(method==='PUT'&&url.includes(${JSON.stringify(CAPTURE_IDS.toast)})&&url.endsWith('/ratings/geruchsfrei')){window.__us431FetchStarted=true;window.__us431DelayWaiting=true;return new Promise(resolve=>setTimeout(resolve,2000)).then(()=>{window.__us431DelayWaiting=false;return nativeFetch(input,init)}).then(response=>{window.__us431ResponseAt=performance.now();return response})}return nativeFetch(input,init)}})()` })
     try {
       await waitCapture('toast', 'Konkretes Toast-Erfassungsfeld nach Direktnavigation')
       await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 800, deviceScaleFactor: 1, mobile: false })
@@ -52,12 +52,12 @@ export async function run(ctx) {
       await fill('#capture-rating-0', '1')
       await click(`document.querySelector('#capture-quantity')`, 'Bewertungsfeld verlassen und Speichern auslösen')
       await waitExpression(`window.__us431FetchStarted===true&&window.__us431DelayWaiting===true&&!document.querySelector('.check-capture__toast')`, 'Zwei-Sekunden-Verzögerung läuft und noch kein Toast sichtbar')
-      await require(!checkEntryWriteRequests.slice(before).some((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.endsWith('/ratings/Geruch')),
+      await require(!checkEntryWriteRequests.slice(before).some((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.endsWith('/ratings/geruchsfrei')),
         `Speicheranfrage wurde vor Ende der erzwungenen Verzögerung gesendet: ${JSON.stringify(checkEntryWriteRequests.slice(before))}`)
-      await until(() => checkEntryWriteRequests.some((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.endsWith('/ratings/Geruch')), 'Verzögerte PUT-Anfrage nach zwei Sekunden abgesendet', 5000)
+      await until(() => checkEntryWriteRequests.some((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.endsWith('/ratings/geruchsfrei')), 'Verzögerte PUT-Anfrage nach zwei Sekunden abgesendet', 5000)
       await waitExpression(`window.__us431ResponseAt!==undefined`, 'Verzögerte Speicherantwort ist im Browser eingetroffen', 5000)
       await waitExpression(`document.querySelector('.check-capture__toast')!==null`, 'Toast nach Speicherantwort sichtbar', 3000)
-      const response = checkEntryWriteRequests.findLast((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.endsWith('/ratings/Geruch'))
+      const response = checkEntryWriteRequests.findLast((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.endsWith('/ratings/geruchsfrei'))
       const toast = await evaluate(`(()=>{const e=document.querySelector('.check-capture__toast');const r=e?.getBoundingClientRect();return e&&r?{text:e.innerText.trim(),rect:{right:r.right,top:r.top,width:r.width,height:r.height},viewport:{width:document.documentElement.clientWidth,height:innerHeight},responseAt:window.__us431ResponseAt,observedAt:performance.now()}:null})()`)
       await require(response?.status === 200, `Speicherantwort war nicht 200 vor Toast-Erscheinen: ${JSON.stringify({status:response?.status,toast})}`)
       await require(toast && toast.responseAt <= toast.observedAt && toast.text === '' && toast.rect.right >= toast.viewport.width - 24 && toast.rect.top <= 24,
@@ -194,17 +194,17 @@ export async function run(ctx) {
   // vor einem erneuten Lauf diesen Schritt daher mit frisch eingespielter Datenbasis basis ausführen.
   await step('US-4.31 Rest erfüllt ohne Zahl und ohne begründet nicht bewertete Zeile', async () => {
     await waitCapture('layout', 'Prüfmerkmal mit drei Qualitätsmerkmalen für Rest erfüllt')
-    await fill('[data-quality="Geruch"] input', '1')
+    await fill('[data-quality="geruchsfrei"] input', '1')
     await click(`document.querySelector('#capture-quantity')`, 'Erste Bewertung speichern')
-    await until(() => evaluate(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.layout}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung').ratings.some(r=>r.qualityElementType==='Geruch'&&r.value===1))`), 'Erste Bewertung ist auf dem Server gespeichert')
+    await until(() => evaluate(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.layout}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung').ratings.some(r=>r.qualityElementType==='geruchsfrei'&&r.value===1))`), 'Erste Bewertung ist auf dem Server gespeichert')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'Erste Bewertung ist lokal als gespeichert angezeigt')
-    await clickText('[data-quality="Sichtbar"] button[aria-pressed="false"]', 'nicht bewertet', 'Sichtbar begründet nicht bewerten')
-    await waitExpression(`document.querySelector('[data-quality="Sichtbar"] button[aria-pressed="true"]')?.getAttribute('aria-label')==='Sichtbar: nicht bewertet'`, 'Zeilenmodus nicht bewertet ist aktiv')
-    await waitExpression(`!!document.querySelector('[data-quality="Sichtbar"] textarea')`, 'Begründungsfeld der Zeile sichtbar')
-    await fill('[data-quality="Sichtbar"] textarea', 'Nicht zugänglich')
-    await waitExpression(`document.querySelector('[data-quality="Sichtbar"] textarea')?.value==='Nicht zugänglich'`, 'Begründung in der Zeile erfasst')
-    await until(() => evaluate(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.layout}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung').ratings.some(r=>r.qualityElementType==='Geruch'&&r.value===1))`), 'Vor Wechsel gespeicherter Wert noch vorhanden')
-    await clickText('[data-quality="Sichtbar"] button[aria-pressed="true"]', 'nicht bewertet', 'Zeilenbegründung speichern')
+    await clickText('[data-quality="sichtrein"] button[aria-pressed="false"]', 'nicht bewertet', 'sichtrein begründet nicht bewerten')
+    await waitExpression(`document.querySelector('[data-quality="sichtrein"] button[aria-pressed="true"]')?.getAttribute('aria-label')==='sichtrein: nicht bewertet'`, 'Zeilenmodus nicht bewertet ist aktiv')
+    await waitExpression(`!!document.querySelector('[data-quality="sichtrein"] textarea')`, 'Begründungsfeld der Zeile sichtbar')
+    await fill('[data-quality="sichtrein"] textarea', 'Nicht zugänglich')
+    await waitExpression(`document.querySelector('[data-quality="sichtrein"] textarea')?.value==='Nicht zugänglich'`, 'Begründung in der Zeile erfasst')
+    await until(() => evaluate(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.layout}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung').ratings.some(r=>r.qualityElementType==='geruchsfrei'&&r.value===1))`), 'Vor Wechsel gespeicherter Wert noch vorhanden')
+    await clickText('[data-quality="sichtrein"] button[aria-pressed="true"]', 'nicht bewertet', 'Zeilenbegründung speichern')
     await until(() => evaluate(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.layout}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='WC 2').items.find(i=>i.checkElementType==='Erfassung').ratings.some(r=>r.reasonLevel==='RATING'&&r.reason==='Nicht zugänglich'))`), 'Zeilenbegründung ist auf dem Server gespeichert')
     const button = await evaluate(`(()=>{const e=document.querySelector('.check-capture__primary');return e?{text:e.textContent.trim(),tag:e.tagName}:null})()`)
     await require(button?.text === 'Rest erfüllt, weiter', `Rest-Aktion muss ohne Anzahl benannt sein: ${JSON.stringify(button)}`)

@@ -45,8 +45,8 @@ export async function run(ctx) {
   await step('US-4.30b Prüfmerkmal: Begründung verdrängt Menge und Zeilenwerte', async () => {
     await waitCapture('nichtBewertetPruefmerkmal', 'Konkrete Erfassungsfelder des vorbelegten Prüfmerkmals')
     const before = await getItem('nichtBewertetPruefmerkmal')
-    await require(before.status === 200 && before.item?.quantity === 3 && before.item.ratings.find(rating=>rating.qualityElementType==='Geruch')?.value === 1,
-      `Seed-Vorbelegung Menge 3 und Geruch 1 fehlt: ${JSON.stringify(before)}`)
+    await require(before.status === 200 && before.item?.quantity === 3 && before.item.ratings.find(rating=>rating.qualityElementType==='geruchsfrei')?.value === 1,
+      `Seed-Vorbelegung Menge 3 und geruchsfrei 1 fehlt: ${JSON.stringify(before)}`)
     const writesBefore = checkEntryWriteRequests.length
     const tag = async (name, fn) => { try { return await fn() } catch (error) { throw new Error('[' + name + '] ' + error.message) } }
     await tag('klick', () => clickToggleAndWait('Prüfmerkmal WC 2 Erfassung nicht bewerten', 'true'))

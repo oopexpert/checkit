@@ -22,18 +22,18 @@ export const CHECK_IDS = {
 
 const WC2 = 'WC 2'
 const WC10 = 'WC 10'
-const CLEAN = 'Sauberkeit'
+const CLEAN = 'Waschbecken'
 const DOOR = 'T\u00fcr'
 const [VISIBLE, SMELL, COMPLETE] = qualityElementTypes
 
 // Eintrag = { unit, item, quantity, ratings?: { Qualitaetsmerkmaltyp: Wert }, reason? }
 // Reihenfolge je Eintrag beim Anlegen: optionale Menge, optionale Bewertungen, Begruendung zuletzt.
 const withGaps = [
-  // WC 2 / Sauberkeit: Menge 2, nur zwei von drei Bewertungen -> 1 fehlt
+  // WC 2 / Waschbecken: Menge 2, nur zwei von drei Bewertungen -> 1 fehlt
   { unit: WC2, item: CLEAN, quantity: 2, ratings: { [VISIBLE]: 2, [SMELL]: 1 } },
   // WC 2 / Tuer: "nicht bewertet" mit Begruendung
   { unit: WC2, item: DOOR, reason: 'T\u00fcr verschlossen, kein Zutritt' },
-  // WC 10 / Sauberkeit: Menge 0
+  // WC 10 / Waschbecken: Menge 0
   { unit: WC10, item: CLEAN, quantity: 0 },
   // WC 10 / Tuer: Menge 1, nur eine Bewertung -> 2 fehlen
   { unit: WC10, item: DOOR, quantity: 1, ratings: { [VISIBLE]: 1 } },

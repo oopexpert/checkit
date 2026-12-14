@@ -78,9 +78,9 @@ export async function run(ctx) {
     const unit = detail?.units.find((entry) => entry.name === unitName)
     const nextUnit = detail?.units.find((entry) => entry.name === nextUnitName)
     return unit?.reason == null && unit?.items[0]?.quantity === 3
-      && unit.items[0]?.ratings.find((rating) => rating.qualityElementType === 'Geruch')?.value === 1
+      && unit.items[0]?.ratings.find((rating) => rating.qualityElementType === 'geruchsfrei')?.value === 1
       && nextUnit?.reason == null && nextUnit?.items[0]?.quantity === 1
-      && nextUnit?.items[0]?.ratings.find((rating) => rating.qualityElementType === 'Geruch')?.value === 1
+      && nextUnit?.items[0]?.ratings.find((rating) => rating.qualityElementType === 'geruchsfrei')?.value === 1
   }
 
   // Phase 3 direkt nach US-4.30b; jedes Setzen und Zurücknehmen hat eine eigene Prüfung.
@@ -160,7 +160,7 @@ export async function run(ctx) {
     const stored = await waitCheck('pruefobjektSpeichern', (detail) => excludedUnitIsCleared(detail?.units.find((unit) => unit.name === unitName)), 'API bestätigt UNIT-Begründung und entfernte untere Ebenen')
     const nextUnit = stored.detail.units.find((unit) => unit.name === nextUnitName)
     await require(write.status === 200 && stored.status === 200 && excludedUnitIsCleared(stored.detail.units.find((unit) => unit.name === unitName))
-      && nextUnit?.items[0]?.quantity === 1 && nextUnit.items[0].ratings.find((rating) => rating.qualityElementType === 'Geruch')?.value === 1,
+      && nextUnit?.items[0]?.quantity === 1 && nextUnit.items[0].ratings.find((rating) => rating.qualityElementType === 'geruchsfrei')?.value === 1,
     `Ausschluss hat nicht den erwarteten API-Zustand: ${JSON.stringify({ write: write.status, units: snapshot(stored.detail) })}`)
 
     await capturePage('pruefobjektSpeichern', unitName, 'Direktaufruf des ausgeschlossenen Prüfobjekts')

@@ -9,7 +9,7 @@ export const FREIGABE = {
 
 const schema = {
   category: 'Sanit\u00e4r',
-  checkElementTypes: [{ name: 'Sauberkeit', unit: 'St\u00fcck', importance: 5 }],
+  checkElementTypes: [{ name: 'Waschbecken', unit: 'St\u00fcck', importance: 5 }],
   unitsUnderTest: [{ name: 'WC 1', elements: [] }],
 }
 

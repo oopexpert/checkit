@@ -18,11 +18,11 @@ export async function run(ctx) {
     await navigateDirect(`${baseUrl}${path}`)
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, label)
   }
-  const serverRating = async (key) => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>({status:response.status,detail:response.ok?await response.json():null})).then(({status,detail})=>({status,value:detail?.units.find(unit=>unit.name==='WC 2')?.items.find(item=>item.checkElementType==='Erfassung')?.ratings.find(rating=>rating.qualityElementType==='Geruch')?.value}))`)
+  const serverRating = async (key) => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>({status:response.status,detail:response.ok?await response.json():null})).then(({status,detail})=>({status,value:detail?.units.find(unit=>unit.name==='WC 2')?.items.find(item=>item.checkElementType==='Erfassung')?.ratings.find(rating=>rating.qualityElementType==='geruchsfrei')?.value}))`)
   const waitWriteRequest = async (key, fromIndex, startedAt) => {
     const deadline = startedAt + 40000
     while (Date.now() < deadline) {
-      const request = checkEntryWriteRequests.slice(fromIndex).find((entry) => entry.path.includes(CAPTURE_IDS[key]) && entry.path.endsWith('/ratings/Geruch') && entry.startedAt >= startedAt && entry.status !== undefined)
+      const request = checkEntryWriteRequests.slice(fromIndex).find((entry) => entry.path.includes(CAPTURE_IDS[key]) && entry.path.endsWith('/ratings/geruchsfrei') && entry.startedAt >= startedAt && entry.status !== undefined)
       if (request) return {
         request,
         requestStartedMs: request.startedAt - startedAt,
@@ -57,7 +57,7 @@ export async function run(ctx) {
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__local-hint')`, `${label}: Status Gespeichert und lokaler Zeilenhinweis entfernt`)
   }
   // Phase 3 direkt nach US-4.31; beide Prüfungen sind eigenständig, weil beide Interaktionen Werte schreiben.
-  // Folgezustand: autoSenden enthält Geruch=2 auf dem Server; vor erneutem Lauf Basis frisch einspielen.
+  // Folgezustand: autoSenden enthält geruchsfrei=2 auf dem Server; vor erneutem Lauf Basis frisch einspielen.
   await step('US-4.33 Netz weg: Eingabe lokal sichern', async () => {
     await waitCapture('autoSenden', 'Konkrete Erfassungsfelder nach Direktnavigation')
     await fill('#capture-rating-0', '1')

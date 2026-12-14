@@ -1,7 +1,7 @@
 export async function run(ctx) {
   const { step, baseUrl, navigateDirect, waitExpression, evaluate, send, fill, click, require, pressKey, pressEnter,
     restoreWindowViewport, until, CAPTURE_IDS, checkEntryWriteRequests } = ctx
-  const quality = 'Geruch'
+  const quality = 'geruchsfrei'
   const capturePath = (key) => `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/WC%202/items/Erfassung`
   const captureApi = (key) => `/api/clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}`
   const rowSelector = `.check-capture__rating[data-quality="${quality}"]`
@@ -41,7 +41,7 @@ export async function run(ctx) {
   await step('US-4.30a Zeile begründet nicht bewertet speichern und nach Neuladen behalten', async () => {
     await waitCapture('nichtBewertet', 'Konkrete Erfassungsfelder nach Direktnavigation')
     const writesBefore = checkEntryWriteRequests.length
-    await click(notEvaluatedButtonExpression, 'Geruch auf nicht bewertet setzen')
+    await click(notEvaluatedButtonExpression, 'geruchsfrei auf nicht bewertet setzen')
       await waitExpression(`${notEvaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&document.querySelector(${JSON.stringify(ratingInputSelector)})?.disabled&&document.querySelector(${JSON.stringify(ratingInputSelector)})?.value===''&&!!document.querySelector(${JSON.stringify(reasonInputSelector)})`, 'Nicht bewertet, leeres deaktiviertes Feld und Begründung')
     await fill(reasonInputSelector, 'Baustelle, Wiederverschmutzung')
     await click('document.querySelector("#capture-quantity")', 'Begründungsfeld verlassen und speichern')
@@ -60,7 +60,7 @@ export async function run(ctx) {
   await step('US-4.30a Leere Zeilenbegründung zeigt Feldfehler und speichert nichts', async () => {
     await waitCapture('begruendungLeer', 'Konkrete Erfassungsfelder nach Direktnavigation')
     const writesBefore = checkEntryWriteRequests.length
-    await click(notEvaluatedButtonExpression, 'Geruch auf nicht bewertet setzen')
+    await click(notEvaluatedButtonExpression, 'geruchsfrei auf nicht bewertet setzen')
     await waitExpression(`!!document.querySelector(${JSON.stringify(reasonInputSelector)})`, 'Begruendungsfeld der Zeile sichtbar')
     await fill(reasonInputSelector, '   ')
     await click('document.querySelector("#capture-quantity")', 'Leere Begründung verlassen')
@@ -81,19 +81,19 @@ export async function run(ctx) {
     await waitCapture('allesOk', 'Konkrete Erfassungsfelder nach Direktnavigation')
     const writesBefore = checkEntryWriteRequests.length
     await require(await evaluate(`document.querySelector('#capture-quantity')?.value==='3'`), 'Vorbelegte Menge 3 fehlt')
-    await click(`document.querySelector(${JSON.stringify(`${rowSelector} .check-capture__everything-ok`)})`, 'Alles ok für Geruch ausführen')
+    await click(`document.querySelector(${JSON.stringify(`${rowSelector} .check-capture__everything-ok`)})`, 'Alles ok für geruchsfrei ausführen')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&document.querySelector(${JSON.stringify(ratingInputSelector)})?.value==='3'`, 'Alles-ok-Wert und Speicherstatus')
     const write = await waitForWrite('allesOk', writesBefore, '')
     const stored = await serverRating('allesOk')
     await require(write.status === 200 && stored.status === 200 && stored.rating?.value === 3 && stored.rating?.state === 'RATED',
       `Alles ok wurde nicht als bewerteter Wert 3 gespeichert: ${JSON.stringify({ write: write.status, stored })}`)
-    return 'Geruch bleibt bewertet; Browser-API bestaetigt Wert 3'
+    return 'geruchsfrei bleibt bewertet; Browser-API bestaetigt Wert 3'
   })
 
   await step('US-4.30a Begründete Zeile zurück auf bewertet setzen', async () => {
     await waitCapture('bewertetZurueck', 'Konkrete Erfassungsfelder nach Direktnavigation')
     const writesBefore = checkEntryWriteRequests.length
-    await click(notEvaluatedButtonExpression, 'Geruch auf nicht bewertet setzen')
+    await click(notEvaluatedButtonExpression, 'geruchsfrei auf nicht bewertet setzen')
     await fill(reasonInputSelector, 'Baustelle, Wiederverschmutzung')
     await click('document.querySelector("#capture-quantity")', 'Begruendung speichern')
     const savedReason = await waitForWrite('bewertetZurueck', writesBefore, '/reason')
@@ -101,7 +101,7 @@ export async function run(ctx) {
     const reasonedState = await waitServerRating('bewertetZurueck', `rating.state==='REASONED'&&rating.reason==='Baustelle, Wiederverschmutzung'&&rating.reasonLevel==='RATING'`, 'Backend hat Zeilenbegruendung vor dem Zuruecksetzen bestaetigt')
     await require(reasonedState.rating?.state === 'REASONED', `Vorbedingung fuer Zuruecksetzen nicht persistiert: ${JSON.stringify(reasonedState)}`)
     const clearWriteIndex = checkEntryWriteRequests.length
-    await click(evaluatedButtonExpression, 'Geruch wieder auf bewertet setzen')
+    await click(evaluatedButtonExpression, 'geruchsfrei wieder auf bewertet setzen')
     const write = await waitForWrite('bewertetZurueck', clearWriteIndex, '/reason')
     await require(write.status === 200, `Wechsel auf bewertet wurde nicht gespeichert: ${JSON.stringify(write)}`)
     const stored = await waitServerRating('bewertetZurueck', `rating.state!=='REASONED'&&rating.reason===null&&rating.value===null`, 'Backend hat Zuruecksetzen der Zeilenbegruendung bestaetigt')
@@ -116,7 +116,7 @@ export async function run(ctx) {
     await waitCapture('layoutNichtBewertet', 'Konkrete Erfassungsfelder nach Direktnavigation')
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
-      await click(notEvaluatedButtonExpression, 'Geruch bei 320 px auf nicht bewertet setzen')
+      await click(notEvaluatedButtonExpression, 'geruchsfrei bei 320 px auf nicht bewertet setzen')
       await waitExpression(`innerWidth===320&&!!document.querySelector(${JSON.stringify(reasonInputSelector)})&&document.documentElement.scrollWidth<=innerWidth`, 'Begruendung und gesamte Zeile bei 320 px ohne Seitenscroll')
       const state = await evaluate(`(()=>{const row=document.querySelector(${JSON.stringify(rowSelector)});const name=row.querySelector('label');const input=row.querySelector('.check-capture__rating-input input');const controls=row.querySelector('.check-capture__rating-controls');const reason=row.querySelector('.check-capture__rating-reason textarea');const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};return {width:innerWidth,clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,name:name.textContent.trim(),nameRect:rect(name),inputRect:rect(input),controlsRect:rect(controls),reasonRect:rect(reason),lineHeight:parseFloat(getComputedStyle(name).lineHeight),buttons:[...row.querySelectorAll('button')].map(button=>({text:button.textContent.trim(),rect:rect(button)}))}})()`)
       await require(state.width === 320 && state.scrollWidth <= state.width && state.name === quality
@@ -130,7 +130,7 @@ export async function run(ctx) {
   await step('US-4.30a Fokus bleibt auf dem Umschalter und Tastaturbedienung funktioniert', async () => {
     await waitCapture('fokusNichtBewertet', 'Konkrete Erfassungsfelder nach Direktnavigation')
     const toggle = notEvaluatedButtonExpression
-    await click(toggle, 'Geruch mit echtem Mausereignis auf nicht bewertet setzen')
+    await click(toggle, 'geruchsfrei mit echtem Mausereignis auf nicht bewertet setzen')
     await waitExpression(`${toggle}?.getAttribute('aria-pressed')==='true'`, 'Nicht bewertet aktiv nach Mausklick')
     const focus = await focusState()
     await require(focus.active && focus.pressed === 'true', `Fokus bleibt auf dem Umschalter nach dem Klick; ermittelt: ${JSON.stringify(focus)}`)
@@ -150,32 +150,32 @@ export async function run(ctx) {
   // Datenbasis: begruendungLeer bleibt serverseitig unveraendert. Beide Schritte enden auf der Uebersicht.
   await step('UX1 E8 Übersicht fragt bei leerer Zeilenbegründung nach und bleibt auf Wunsch hier', async () => {
     await waitCapture('begruendungLeer', 'Konkrete Erfassungsfelder für den Verwerfungsdialog')
-    await click(notEvaluatedButtonExpression, 'Geruch auf nicht bewertet setzen')
+    await click(notEvaluatedButtonExpression, 'geruchsfrei auf nicht bewertet setzen')
     await waitExpression(`${notEvaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!!document.querySelector(${JSON.stringify(reasonInputSelector)})`, 'Nicht bewertet und leeres Begründungsfeld')
     const capturePathBefore = await evaluate('location.pathname')
     await click(`document.querySelector('.check-capture__overview-link')`, 'Übersicht bei leerer Begründung öffnen')
-    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('Ihre Angaben zu Geruch sind noch nicht vollständig: eine Begründung fehlt.')&&document.activeElement===document.querySelector('dialog[open] button:not(:disabled)')`, 'Dialogtext zum Prüfmerkmal und Fokus auf der sicheren Aktion')
+    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('Ihre Angaben zu geruchsfrei sind noch nicht vollständig: eine Begründung fehlt.')&&document.activeElement===document.querySelector('dialog[open] button:not(:disabled)')`, 'Dialogtext zum Prüfmerkmal und Fokus auf der sicheren Aktion')
     const dialog = await evaluate(`(()=>{const dialog=document.querySelector('dialog[open]');return {open:dialog?.open===true,text:dialog?.textContent.trim(),safe:dialog?.querySelector('button')?.textContent.trim(),active:document.activeElement?.textContent?.trim()}})()`)
     await require(dialog.open, `Dialog muss mit dialog[open] sichtbar sein: ${JSON.stringify(dialog)}`)
-    await require(dialog.text.includes('Geruch'), `Dialog muss das betroffene Prüfmerkmal nennen: ${JSON.stringify(dialog)}`)
+    await require(dialog.text.includes('geruchsfrei'), `Dialog muss das betroffene Prüfmerkmal nennen: ${JSON.stringify(dialog)}`)
     await require(dialog.safe === 'Auf der Seite bleiben' && dialog.active === 'Auf der Seite bleiben', `Sichere Aktion muss benannt und fokussiert sein: ${JSON.stringify(dialog)}`)
     await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Auf der Seite bleiben')`, 'Auf der Seite bleiben')
     await waitExpression(`!document.querySelector('dialog[open]')&&location.pathname===${JSON.stringify(capturePath('begruendungLeer'))}`, 'Dialog geschlossen und Erfassungsadresse unverändert')
     const focus = await evaluate(`(()=>({overview:document.activeElement===document.querySelector('.check-capture__overview-link'),input:document.activeElement===document.querySelector(${JSON.stringify(reasonInputSelector)})}))()`)
     await require(focus.overview || focus.input, `Fokus muss zum Auslöser oder Begründungsfeld zurückkehren: ${JSON.stringify(focus)}`)
     await require(await evaluate(`location.pathname===${JSON.stringify(capturePath('begruendungLeer'))}`), `Adresse hat sich beim Bleiben geändert: ${capturePathBefore}`)
-    await click(evaluatedButtonExpression, 'Geruch nach dem Abbruch wieder als bewertet markieren')
+    await click(evaluatedButtonExpression, 'geruchsfrei nach dem Abbruch wieder als bewertet markieren')
     await waitExpression(`${evaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!document.querySelector('dialog[open]')`, 'Abgebrochene lokale Auswahl zurückgesetzt')
-    return 'Dialog nennt Geruch; sichere Aktion fokussiert; Abbrechen bleibt auf Erfassung und gibt Fokus zurück; lokaler Zustand zurückgesetzt'
+    return 'Dialog nennt geruchsfrei; sichere Aktion fokussiert; Abbrechen bleibt auf Erfassung und gibt Fokus zurück; lokaler Zustand zurückgesetzt'
   })
 
   await step('UX1 E8 Angaben zur leeren Zeilenbegründung verwerfen, ohne Serveränderung', async () => {
     await waitCapture('nichtBewertetFokus', 'Konkrete Erfassungsfelder der unabhängigen Prüfung')
-    await click(notEvaluatedButtonExpression, 'Geruch erneut auf nicht bewertet setzen')
+    await click(notEvaluatedButtonExpression, 'geruchsfrei erneut auf nicht bewertet setzen')
     await waitExpression(`${notEvaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!!document.querySelector(${JSON.stringify(reasonInputSelector)})`, 'Nicht bewertet und leeres Begründungsfeld vor dem Verwerfen')
     const writesBefore = checkEntryWriteRequests.length
     await click(`document.querySelector('.check-capture__overview-link')`, 'Übersicht erneut öffnen')
-    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('Geruch')`, 'Verwerfungsdialog für Geruch geöffnet')
+    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('geruchsfrei')`, 'Verwerfungsdialog für geruchsfrei geöffnet')
     await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Angaben verwerfen')`, 'Angaben verwerfen')
     const overviewPath = `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS.nichtBewertetFokus)}`
     await waitExpression(`location.pathname===${JSON.stringify(overviewPath)}&&!!document.querySelector('.check-overview__units')`, 'Prüfungsübersicht nach dem Verwerfen geladen')
@@ -184,6 +184,6 @@ export async function run(ctx) {
     await require(stored === true, `Verworfene Begründung oder Wert wurde serverseitig gespeichert: ${JSON.stringify(await serverRating('nichtBewertetFokus'))}`)
     await require(writes.length === 0, `Beim Verwerfen darf kein Schreibrequest gesendet werden: ${JSON.stringify(writes)}`)
     await require(await evaluate(`location.pathname===${JSON.stringify(overviewPath)}`), `Adresse muss nach Verwerfen die Übersicht sein: ${await evaluate('location.pathname')}`)
-    return 'Übersicht erreicht; API bestätigt weiterhin leere, nicht begründete Geruch-Zeile; kein Schreibrequest'
+    return 'Übersicht erreicht; API bestätigt weiterhin leere, nicht begründete geruchsfrei-Zeile; kein Schreibrequest'
   })
 }
