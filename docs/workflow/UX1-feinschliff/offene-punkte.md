@@ -28,7 +28,7 @@ Belege: Frontend 860/860, Typecheck grün; Teilläufe `US-4.14` 2/2, `US-4.16` 2
 | Punkt | Entscheidung des Auftraggebers | Ergebnis (Commit) |
 |---|---|---|
 | Nr. 1 Testdaten | umbenennen, nur per SQL (kein Neu-Seed) | "Sauberkeit" zu "Waschbecken", "Sichtbar" zu "sichtrein", "Geruch" zu "geruchsfrei", "Vollständig" zu "vollständig"; Abzug per SQL umgeschrieben (inklusive Namensschlüssel und Digests der Freigaben, in SQL nachgebildet), `e24eaf6` |
-| Nr. 2 | Prüfmerkmaltyp-Name klappt in abgeschlossenen Prüfungen nicht mehr auf: **"ja" noch zu klären** (wie sind dann die Einzelbewertungen lesbar?) | offen |
+| Nr. 2 | Prüfmerkmal in abgeschlossenen Prüfungen klappt nicht mehr auf, nur Link in den Lesemodus (Variante B), Lesemodus zeigt alles | Link statt Aufklappen `42dbdf2`; Lesemodus mit sichtbaren Werten, Begründungen, "Fehlt: nicht bewertet" `fd5fb0b`; Volllauf im frischen Docker-Stack 309/309, Teillauf US-4.17 mit ben und anna je 15/15, Frontend 870/870; Gegenprobe (Menge 0 im Lesemodus) rot an der erwarteten Assertion |
 | Nr. 3 | Trefferzahl beim Suchen entfällt | nichts zu tun (Zeile ist bereits weg) |
 | Nr. 4 | Fortschrittstext angleichen | beide "x von y Bewertungen", `24d30b4` |
 | E8 | Rückfrage beim Verlassen mit unvollständigen Angaben | Dialog "Eingaben verwerfen?" bei Übersicht-Link und Browser-Zurück, `e8d240a` |
