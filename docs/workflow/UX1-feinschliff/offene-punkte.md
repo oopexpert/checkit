@@ -23,6 +23,21 @@ Nacharbeit des Orchestrators (`fix:` im Anschluss): Der vom Entwickler als "nich
 
 Belege: Frontend 860/860, Typecheck grün; Teilläufe `US-4.14` 2/2, `US-4.16` 2/2, `US-4.30a` 6/6, `US-4.31` 14/14, `US-4.30c Begr` 1/1, `US-4.17 Abgeschlossene` 1/1; Volllauf im frischen Docker-Stack 300/300 (Altlauf 187/187, Datenabschnitte 106/106, 376 s). Gegenproben des Orchestrators in Kopien, jeweils rot an der erwarteten Assertion: "Rest-Aktion muss ohne Anzahl benannt sein" (S1), "Textfeld muss mindestens 112 px hoch sein" (S3), "Zurück-Link muss links oberhalb der h1 ..." mit altem Text (S2). Eine erste Gegenprobe für S3 lief wegen falschem Schrittpräfix (`US-4.30c Pr` statt `US-4.30c Begr`) auf anderen Schritten und zählt nicht; sie wurde wiederholt. Der Entwickler lieferte die Gegenproben wieder nicht und meldete einen roten Schritt als "nicht zuverlässig" statt ihn zu diagnostizieren.
 
+## Entscheidungen und Umsetzung 2026-12-14 (zweite Runde)
+
+| Punkt | Entscheidung des Auftraggebers | Ergebnis (Commit) |
+|---|---|---|
+| Nr. 1 Testdaten | umbenennen, nur per SQL (kein Neu-Seed) | "Sauberkeit" zu "Waschbecken", "Sichtbar" zu "sichtrein", "Geruch" zu "geruchsfrei", "Vollständig" zu "vollständig"; Abzug per SQL umgeschrieben (inklusive Namensschlüssel und Digests der Freigaben, in SQL nachgebildet), `e24eaf6` |
+| Nr. 2 | Prüfmerkmaltyp-Name klappt in abgeschlossenen Prüfungen nicht mehr auf: **"ja" noch zu klären** (wie sind dann die Einzelbewertungen lesbar?) | offen |
+| Nr. 3 | Trefferzahl beim Suchen entfällt | nichts zu tun (Zeile ist bereits weg) |
+| Nr. 4 | Fortschrittstext angleichen | beide "x von y Bewertungen", `24d30b4` |
+| E8 | Rückfrage beim Verlassen mit unvollständigen Angaben | Dialog "Eingaben verwerfen?" bei Übersicht-Link und Browser-Zurück, `e8d240a` |
+| Menge 0 | "gibt es nicht" | Annahme: kein Hinweisdreieck, nichts geändert; bei Bedarf nachfragen |
+| Zurück-Links | alle nach oben links über die Überschrift | gemeinsame Komponente `BackLink`, `d313053`, `c1d3de3` |
+| Unterstrichene Knopftexte | nie unterstrichen | zentrale Regel für Links mit Klasse `button`, `93ca937` |
+| Abschließen-Zelle | Datumszelle von "Abgeschlossen am" frei halten | `cc9f61e` |
+
+Volllauf im frischen Docker-Stack: 308/309 (Altlauf 187/187, Datenabschnitte 114/115); der eine rote Schritt (US-4.17 Kopf der abgeschlossenen Übersicht) war ein Skriptfehler für die Rolle Prüfer (kein "Wieder öffnen"), behoben in `fix:` danach (Teilläufe ben und anna je 1/1). Gegenproben des Orchestrators rot an der erwarteten Assertion: Rücklink oberhalb der h1, E8-Dialog offen, "darf nicht unterstrichen sein". Der Entwickler lieferte wieder keine Gegenproben und nur Teilprüfungen zur Frontend-Gesamtsuite (Orchestrator: 868/868).
 ## S4 (2026-12-14, Auftraggeber): Abschließen aus der Prüfungsübersicht
 
 Anlass: Frage "Wie schließe ich eine Prüfung ab, wenn ich auf der Seite mit allen Prüfungen bin?" Bisher führte der einzige Weg über das letzte Prüfmerkmal der Erfassung; die Übersicht der offenen Prüfung hatte keinen Link zur Zusammenfassung (Nebeneffekt von E5). Wunsch: Die Spalte "Abgeschlossen am" rechts oben steht auch bei offener Prüfung, ohne Datum, darunter der Knopf zum Abschließen.
