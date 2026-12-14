@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchCategories, type CategorySummary } from '../../api/categories';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
@@ -97,6 +98,7 @@ export function Categories({ deps }: { deps: CategoriesDeps }) {
   const createPath = `/my-clients/${encodeURIComponent(canonicalClient)}/categories/new`;
   const overviewPath = `/my-clients/${encodeURIComponent(canonicalClient)}`;
   return <section className="page">
+    <BackLink to={overviewPath}>{t('categories.back')}</BackLink>
     <p className="category-context">{clientName}</p>
     <PageHeading focusOnMount={headingFocused || fallbackFocus} focusKey={clientName}>{t('categories.heading')}</PageHeading>
     <div className="clients-actions"><Link className="button users-create-link" to={createPath} onClick={() => setMarkerName(undefined)}>{t('categories.create')}</Link></div>
@@ -119,6 +121,5 @@ export function Categories({ deps }: { deps: CategoriesDeps }) {
         </div>
       </>}
     </section>
-    <Link className="manager-back-link" to={overviewPath}>{t('categories.back')}</Link>
   </section>;
 }

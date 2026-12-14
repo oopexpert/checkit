@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchCheckElementTypes, type CheckElementTypeSummary } from '../../api/checkElementTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -51,7 +52,7 @@ export function CheckElementTypes({ deps }: { deps: CheckElementTypesDeps }) {
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('checkElementTypes.heading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
   if (membership === 'loading') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
   const path = `/my-clients/${encodeURIComponent(canonicalClient)}`;
-  return <section className="page"><p className="category-context">{clientName}</p>
+  return <section className="page"><BackLink to={path}>{t('categories.back')}</BackLink><p className="category-context">{clientName}</p>
     <PageHeading focusOnMount={headingFocused || fallback}>{t('checkElementTypes.heading')}</PageHeading>
     <div className="clients-actions"><Link className="button users-create-link" to={`${path}/check-element-types/new`}>{t('checkElementTypes.create')}</Link></div>
     {values === undefined && !failed && <p className="status-loading" role="status" aria-live="polite">{t('checkElementTypes.loading')}</p>}
@@ -67,5 +68,5 @@ export function CheckElementTypes({ deps }: { deps: CheckElementTypesDeps }) {
             <td>{unit ?? <span aria-label={t('checkElementTypes.withoutUnit')}>–</span>}</td>
             <td><Link to={editPath} aria-label={t('checkElementTypes.editAccessName', { name })}>{t('checkElementTypes.edit')}</Link></td></tr>; })}
         </tbody></table></div></>}
-    <Link className="manager-back-link" to={path}>{t('categories.back')}</Link></section>;
+    </section>;
 }

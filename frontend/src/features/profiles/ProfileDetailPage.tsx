@@ -8,6 +8,7 @@ import { deleteProfile, fetchProfile, type ProfileSummary } from '../../api/prof
 import { fetchCurrentProfileRelease, releaseProfile } from '../../api/profileReleases';
 import { fetchRequiredRatings, type RequiredRatings } from '../../api/requiredRatings';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
@@ -165,11 +166,12 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
   }, [deps.canonicalClient, deps.client, deps.profile, detail, selectedTab, requiredRatingsRetryKey]);
   if (deps.membership === 'forbidden' || forbidden) return <ForbiddenPage />;
   if (deps.membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
-  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('profiles.notFound')}</PageHeading><Link to={listPath}>{t('profiles.detail.backToList')}</Link></section>;
+  if (notFound) return <section className="page"><BackLink to={listPath}>{t('profiles.detail.backToList')}</BackLink><PageHeading focusOnMount>{t('profiles.notFound')}</PageHeading></section>;
   if (deps.membership === 'failed' || failed) return <section className="page"><PageHeading focusOnMount>{t('profiles.detail.heading', { profile: profileName })}</PageHeading><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={reload}>{t('profiles.retry')}</button></section>;
   if (deps.membership !== 'manager') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
 
   return <section className="page profile-detail">
+    <BackLink to={listPath}>{t('profiles.detail.backToList')}</BackLink>
     <PageHeading focusOnMount focusKey={profileName}>{t('profiles.detail.heading', { profile: profileName })}</PageHeading>
     {detail && <div className="clients-actions"><Link className="button button--secondary users-create-link" to={`${listPath}/${encodeURIComponent(profileName)}/rename`}>{t('profiles.detail.rename')}</Link></div>}
     {detail && <>
@@ -224,7 +226,6 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
     {detail && releaseCount !== undefined && releaseCount !== null
       && <p className="profile-detail__delete-hint">{t('profiles.delete.releasedHint')}</p>}
     {!detail && !failed && <p className="status-loading" role="status">{t('profiles.detail.loading')}</p>}
-    <Link className="manager-back-link" to={listPath}>{t('profiles.detail.backToList')}</Link>
   </section>;
 
   async function refreshMatrix() {

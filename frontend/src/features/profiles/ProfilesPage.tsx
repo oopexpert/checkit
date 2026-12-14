@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchProfiles, type ProfileSummary } from '../../api/profiles';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -87,6 +88,7 @@ export function Profiles({ deps }: { deps: ProfilesDeps }) {
 
   const listPath = `/my-clients/${encodeURIComponent(canonicalClient)}/profiles`;
   return <section className="page">
+    <BackLink to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('profiles.back')}</BackLink>
     <p className="category-context">{clientName}</p>
     <PageHeading focusOnMount={headingFocused || fallback} focusKey={clientName}>{t('profiles.heading')}</PageHeading>
     <div className="clients-actions"><Link className="button users-create-link" to={`${listPath}/new`}>{t('profiles.create')}</Link></div>
@@ -112,6 +114,5 @@ export function Profiles({ deps }: { deps: ProfilesDeps }) {
         </div>
       </>}
     </section>
-    <Link className="manager-back-link" to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('profiles.back')}</Link>
   </section>;
 }

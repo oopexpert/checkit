@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { fetchUnitUnderTest, renameUnitUnderTest, type UnitUnderTestSummary } from '../../api/unitsUnderTest';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { FormField } from '../../components/FormField';
 import { fieldErrorMessage, mapApiFieldErrors, unitUnderTestFieldErrorOverrides } from '../../components/formMessages';
@@ -95,7 +96,7 @@ export function UnitUnderTestRename({ deps }: { deps: UnitUnderTestRenameDeps })
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('unitsUnderTest.renameHeading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   const listPath = `/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test`;
-  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('unitsUnderTest.notFound')}</PageHeading><Link to={listPath}>{t('unitsUnderTest.backToList')}</Link></section>;
+  if (notFound) return <section className="page"><BackLink to={listPath}>{t('unitsUnderTest.backToList')}</BackLink><PageHeading focusOnMount>{t('unitsUnderTest.notFound')}</PageHeading></section>;
   if (membership !== 'manager') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
   const guard = blocker as { state: 'blocked' | 'unblocked'; reset?(): void; proceed?(): void };
   return <section className="page">

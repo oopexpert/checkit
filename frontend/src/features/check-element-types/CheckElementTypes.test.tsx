@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FakeCategoryBackend } from '../../sandbox/fakeCategoryBackend';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { CheckElementTypes, type CheckElementTypesDeps } from './CheckElementTypesPage';
 
 function renderList(backend = new FakeCategoryBackend(), initialMarker?: string, membership: CheckElementTypesDeps['membership'] = 'manager') {
@@ -17,6 +18,7 @@ describe('CheckElementTypes', () => {
     const empty = renderList(); expect(await screen.findByText('Noch keine Prüfmerkmaltypen.', { exact: false })).toBeInTheDocument(); empty.unmount();
     const created = new FakeCategoryBackend(); created.replaceCheckElementTypes(['Zebra', 'Ähre']);
     const { container } = renderList(created, 'Ähre');
+    expectBackLinkBeforeHeading('Zur Mandantenübersicht', 'Prüfmerkmaltypen');
     const cell = await screen.findByRole('cell', { name: 'Ähre Neu angelegt' }); await waitFor(() => expect(cell).toHaveFocus());
     expect(screen.getByText('2 Prüfmerkmaltypen')).toBeInTheDocument();
     expect(screen.getAllByText('–')[0]).toHaveAttribute('aria-label', 'ohne Einheit');

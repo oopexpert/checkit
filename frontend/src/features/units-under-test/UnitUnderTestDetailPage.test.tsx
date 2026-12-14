@@ -8,6 +8,7 @@ import { I18nextProvider } from 'react-i18next';
 import { createI18n } from '../../i18n';
 import { createTestRouter } from '../../router';
 import { renderWithI18n } from '../../test/render';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 
 const session = { authenticated: true, sessionExpired: false, csrfToken: 'csrf', user: { username: 'manager', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: true } } };
 const list = { client: { name: 'Ähre & Co' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [] };
@@ -38,6 +39,7 @@ describe('UnitUnderTestDetailPage', () => {
     expect(await screen.findByRole('link', { name: 'Sanitär' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/categories/Sanit%C3%A4r');
     expect(screen.getByRole('link', { name: 'Umbenennen' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/units-under-test/WC/rename');
     expect(await screen.findByRole('link', { name: 'Zurück zu den Prüfobjekten' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/units-under-test');
+    expectBackLinkBeforeHeading('Zurück zu den Prüfobjekten', 'Prüfobjekt ‚WC‘');
     expect(document.title).toBe('Prüfobjekt WC – Ähre & Co – CheckIt');
     const calls = fetcher.mock.calls.map(([url]) => String(url));
     const listIndex = calls.findIndex((url) => url.endsWith('/units-under-test/WC/check-elements'));

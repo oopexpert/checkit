@@ -5,6 +5,7 @@ import { ApiError, resetApiClientForTests } from '../../api/client';
 import { fetchUnitsUnderTest } from '../../api/unitsUnderTest';
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { UnitsUnderTestPage } from './UnitsUnderTestPage';
 
 vi.mock('../../api/unitsUnderTest', () => ({ fetchUnitsUnderTest: vi.fn(), fetchUnitUnderTest: vi.fn(), renameUnitUnderTest: vi.fn() }));
@@ -26,6 +27,7 @@ describe('UnitsUnderTestPage Router-Verdrahtung', () => {
     vi.mocked(fetchUnitsUnderTest).mockResolvedValue({ client: { name: 'Acme' }, unitsUnderTest: [{ name: 'Raum 1', category: 'Büro', version: 0 }] });
     const { router, unmount } = renderPage({ newlyCreated: 'Raum 1' });
     const cell = await screen.findByRole('cell', { name: 'Raum 1 Neu angelegt' });
+    expectBackLinkBeforeHeading('Zur Mandantenübersicht', 'Prüfobjekte');
     await waitFor(() => expect(cell).toHaveFocus());
     expect(screen.getByRole('link', { name: 'Raum 1' })).toHaveAttribute('href', '/my-clients/Acme/units-under-test/Raum%201');
     await waitFor(() => expect(router.state.location.state).toBeNull());

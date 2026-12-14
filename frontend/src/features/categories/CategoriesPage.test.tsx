@@ -6,6 +6,7 @@ import { fetchCategories } from '../../api/categories';
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { CategoriesPage } from './CategoriesPage';
 
 vi.mock('../../api/categories', () => ({ fetchCategories: vi.fn() }));
@@ -36,6 +37,7 @@ describe('CategoriesPage', () => {
     expect(screen.getByText('Legen Sie die erste Kategorie an.', { exact: false })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Kategorie anlegen' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/categories/new');
     expect(screen.getByRole('link', { name: 'Zur Mandantenübersicht' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co');
+    expectBackLinkBeforeHeading('Zur Mandantenübersicht', 'Kategorien');
     expect(document.title).toBe('Kategorien von Ähre & Co – CheckIt');
     expect(screen.queryByText('0 Kategorien')).not.toBeInTheDocument();
     expect(screen.getAllByRole('heading', { name: 'Kategorien' })).toHaveLength(1);

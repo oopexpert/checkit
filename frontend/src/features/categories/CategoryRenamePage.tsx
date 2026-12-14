@@ -4,6 +4,7 @@ import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchCategory, renameCategory, type CategorySummary } from '../../api/categories';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { BackLink } from '../../components/BackLink';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { FormField } from '../../components/FormField';
@@ -132,7 +133,7 @@ export function CategoryRename({ deps }: { deps: CategoryRenameDeps }) {
   if (membership === 'forbidden' || forbidden) return <ForbiddenPage />;
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('categories.renameHeading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
-  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('categories.notFound')}</PageHeading><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/categories`}>{t('categories.backToList')}</Link></section>;
+  if (notFound) return <section className="page"><BackLink to={`/my-clients/${encodeURIComponent(canonicalClient)}/categories`}>{t('categories.backToList')}</BackLink><PageHeading focusOnMount>{t('categories.notFound')}</PageHeading></section>;
   if (membership !== 'manager') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
   const guard = blocker as { state: 'blocked' | 'unblocked'; reset?(): void; proceed?(): void };
   return <section className="page">

@@ -6,6 +6,7 @@ import { ApiError, resetApiClientForTests } from '../../api/client';
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { PageHeading } from '../../components/PageHeading';
 import { ProfileDetail, ProfileDetailPage, type ProfileDetailDeps } from './ProfileDetailPage';
 import { Profiles } from './ProfilesPage';
@@ -58,6 +59,7 @@ describe('ProfileDetailPage', () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByRole('link', { name: 'Umbenennen' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/profiles/Standard%20%26%20K%C3%BCche/rename');
     expect(screen.getByRole('link', { name: 'Zurück zu den Prüfprofilen' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/profiles');
+    expectBackLinkBeforeHeading('Zurück zu den Prüfprofilen', 'Prüfprofil ‚Standard & Küche‘');
     expect(screen.getByRole('heading', { level: 2, name: 'Freigabe' })).toBeInTheDocument();
     const typesTab = screen.getByRole('tab', { name: 'Qualitätsmerkmaltypen (0)' });
     expect(screen.getByRole('tabpanel', { name: 'Qualitätsmerkmaltypen (0)' })).toBeInTheDocument();

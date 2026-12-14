@@ -6,6 +6,7 @@ import { deleteCategory } from '../../api/categories';
 import { assignCategoryType, deleteCategoryType, fetchCategoryTypes, updateCategoryTypeImportance, type CategoryTypesList } from '../../api/categoryTypes';
 import { fetchCheckElementTypes, type CheckElementTypeSummary } from '../../api/checkElementTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
@@ -80,15 +81,16 @@ export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
   const reload = () => setReloadKey((key) => key + 1);
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
-  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('categories.notFound')}</PageHeading><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/categories`}>{t('categories.detailBackToList')}</Link></section>;
+  const listPath = `/my-clients/${encodeURIComponent(canonicalClient)}/categories`;
+  if (notFound) return <section className="page"><BackLink to={listPath}>{t('categories.detailBackToList')}</BackLink><PageHeading focusOnMount>{t('categories.notFound')}</PageHeading></section>;
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('categories.detailHeading', { category })}</PageHeading><ErrorNotice code="GENERIC" /></section>;
   if (membership !== 'manager') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
 
   const categoryName = detail?.category.name ?? category;
-  const listPath = `/my-clients/${encodeURIComponent(canonicalClient)}/categories`;
   const typePath = `/my-clients/${encodeURIComponent(canonicalClient)}/check-element-types`;
   const heading = t('categories.detailHeading', { category: categoryName });
   return <section className="page">
+    <BackLink to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('categories.detailBackToList')}</BackLink>
     {detail && <p className="category-context">{clientName}</p>}
     <PageHeading focusOnMount focusKey={categoryName}>{heading}</PageHeading>
     {loading && <p className="status-loading" role="status" aria-live="polite">{t('categories.detail.loading')}</p>}
@@ -104,7 +106,6 @@ export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
          blockedCode="CATEGORY_IN_USE" inUse={{ intro: 'categories.delete.inUse.intro', hint: 'categories.delete.inUse.hint' }}
          inUseByKind={{ UNIT_UNDER_TEST: { intro: 'categories.delete.inUse.intro' }, PROFILE: { intro: 'categories.delete.inUse.profiles.intro', hint: 'categories.delete.inUse.profiles.hint' } }} />
     </>}
-    <Link className="manager-back-link" to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('categories.detailBackToList')}</Link>
   </section>;
 }
 

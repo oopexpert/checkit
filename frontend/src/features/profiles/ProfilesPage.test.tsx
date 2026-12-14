@@ -6,6 +6,7 @@ import { fetchProfiles } from '../../api/profiles';
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { ProfilesPage } from './ProfilesPage';
 
 vi.mock('../../api/profiles', () => ({ fetchProfiles: vi.fn() }));
@@ -32,6 +33,7 @@ describe('ProfilesPage', () => {
     await act(async () => resolve({ client: { name: 'Ähre & Co' }, profiles: [] }));
     expect(document.title).toBe('Prüfprofile von Ähre & Co – CheckIt');
     const heading = await screen.findByRole('heading', { name: 'Prüfprofile' });
+    expectBackLinkBeforeHeading('Zur Mandantenübersicht', 'Prüfprofile');
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByText('Noch keine Prüfprofile.', { exact: false })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Prüfprofil anlegen' })).toHaveLength(1);

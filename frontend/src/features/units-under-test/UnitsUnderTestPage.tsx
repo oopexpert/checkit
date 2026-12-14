@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchUnitsUnderTest, type UnitUnderTestSummary } from '../../api/unitsUnderTest';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -46,7 +47,7 @@ export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('unitsUnderTest.heading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
   if (membership !== 'manager') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
   const path = `/my-clients/${encodeURIComponent(canonicalClient)}`;
-  return <main className="page"><p className="category-context">{clientName}</p>
+  return <main className="page"><BackLink to={path}>{t('categories.back')}</BackLink><p className="category-context">{clientName}</p>
     <PageHeading focusOnMount={headingFocused || fallback}>{t('unitsUnderTest.heading')}</PageHeading>
     <div className="clients-actions"><Link className="button users-create-link" to={`${path}/units-under-test/new`}>{t('unitsUnderTest.create')}</Link></div>
     {values === undefined && !failed && <p className="status-loading" role="status" aria-live="polite">{t('unitsUnderTest.loading')}</p>}
@@ -61,5 +62,5 @@ export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
              <td><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test/${encodeURIComponent(name)}/rename`}
                aria-label={t('unitsUnderTest.renameAccessName', { name })}>{t('unitsUnderTest.rename')}</Link></td><td>{category}</td></tr>; })}
         </tbody></table></div></>}
-    <Link className="manager-back-link" to={path}>{t('categories.back')}</Link></main>;
+    </main>;
 }

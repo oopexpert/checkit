@@ -4,6 +4,7 @@ import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchQualityElementType, renameQualityElementType, type QualityElementTypeSummary } from '../../api/qualityElementTypes';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { BackLink } from '../../components/BackLink';
 import { FormField } from '../../components/FormField';
 import { fieldErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
 import { PageHeading } from '../../components/PageHeading';
@@ -112,8 +113,8 @@ export function QualityElementTypeRename({ deps }: { deps: QualityElementTypeRen
   const guard = blocker as { state: 'blocked' | 'unblocked'; reset?(): void; proceed?(): void };
   const heading = <PageHeading focusOnMount>{t('qualityElementTypes.rename.heading')}</PageHeading>;
   if (deps.membership === 'forbidden' || forbidden) return <section className="page">{heading}<p role="alert">{t('errors.forbidden.explanation')}</p></section>;
-  if (deps.membership === 'not-found' || errorCode === 'CLIENT_NOT_FOUND') return <section className="page">{heading}<ErrorNotice code="CLIENT_NOT_FOUND" /><Link to="/my-clients">{t('qualityElementTypes.rename.backToClients')}</Link></section>;
-  if (errorCode === 'PROFILE_NOT_FOUND' || errorCode === 'QUALITY_ELEMENT_TYPE_NOT_FOUND') return <section className="page">{heading}<p role="alert">{t(errorCode === 'PROFILE_NOT_FOUND' ? 'profiles.notFound' : 'qualityElementTypes.notFound')}</p><Link to={detailPath}>{t('qualityElementTypes.rename.backToProfile')}</Link></section>;
+  if (deps.membership === 'not-found' || errorCode === 'CLIENT_NOT_FOUND') return <section className="page"><BackLink to="/my-clients">{t('qualityElementTypes.rename.backToClients')}</BackLink>{heading}<ErrorNotice code="CLIENT_NOT_FOUND" /></section>;
+  if (errorCode === 'PROFILE_NOT_FOUND' || errorCode === 'QUALITY_ELEMENT_TYPE_NOT_FOUND') return <section className="page"><BackLink to={detailPath}>{t('qualityElementTypes.rename.backToProfile')}</BackLink>{heading}<p role="alert">{t(errorCode === 'PROFILE_NOT_FOUND' ? 'profiles.notFound' : 'qualityElementTypes.notFound')}</p></section>;
   if (deps.membership === 'failed') return <section className="page">{heading}<ErrorNotice code="GENERIC" /></section>;
   if (deps.membership !== 'manager') return <section className="page">{heading}<p role="status">{t('categories.loadingMembership')}</p></section>;
 

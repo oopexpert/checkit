@@ -7,6 +7,7 @@ import { AuthProvider } from '../../auth/AuthProvider';
 import { createI18n } from '../../i18n';
 import { I18nextProvider } from 'react-i18next';
 import { renderWithI18n } from '../../test/render';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { runAxe } from '../../test/axe';
 import { createTestRouter } from '../../router';
 
@@ -69,6 +70,7 @@ describe('CategoryDetailPage', () => {
     const heading = await screen.findByRole('heading', { name: 'Diese Kategorie existiert nicht mehr.' });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByRole('link', { name: 'Zurück zu den Kategorien' })).toHaveAttribute('href', '/my-clients/Acme/categories');
+    expectBackLinkBeforeHeading('Zurück zu den Kategorien', 'Diese Kategorie existiert nicht mehr.');
   });
 
   it('Rückweg fokussiert h1', async () => {

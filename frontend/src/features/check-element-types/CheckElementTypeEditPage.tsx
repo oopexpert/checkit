@@ -4,6 +4,7 @@ import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { deleteCheckElementType, fetchCheckElementType, updateCheckElementType, type CheckElementTypeSummary } from '../../api/checkElementTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -88,7 +89,7 @@ export function CheckElementTypeEdit({ deps }: { deps: CheckElementTypeEditDeps 
   if (deps.membership === 'forbidden' || forbidden) return <ForbiddenPage />;
   if (deps.membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   const listPath = `/my-clients/${encodeURIComponent(deps.canonicalClient)}/check-element-types`;
-  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checkElementTypes.editHeading')}</PageHeading><p role="alert">{t('checkElementTypes.notFound')}</p><Link to={listPath}>{t('checkElementTypes.backToList')}</Link></section>;
+  if (notFound) return <section className="page"><BackLink to={listPath}>{t('checkElementTypes.backToList')}</BackLink><PageHeading focusOnMount>{t('checkElementTypes.editHeading')}</PageHeading><p role="alert">{t('checkElementTypes.notFound')}</p></section>;
   if (deps.membership !== 'manager') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
   return <section className="page"><PageHeading focusOnMount>{t('checkElementTypes.editHeading')}</PageHeading>
     {(loading || (!detail && !failed)) && <p role="status" aria-live="polite">{t('checkElementTypes.loading')}</p>}

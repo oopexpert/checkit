@@ -6,6 +6,7 @@ import { createCheckElement, deleteCheckElement, fetchCheckElementTypes, fetchCh
 import { deleteUnitUnderTest } from '../../api/unitsUnderTest';
 import type { CategoryTypeAssignment } from '../../api/categoryTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
@@ -73,13 +74,14 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
   const heading = t('unitsUnderTest.detailHeading', { unit: detail?.unitUnderTest.name ?? unit });
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
-  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('unitsUnderTest.notFound')}</PageHeading><Link to={listPath}>{t('unitsUnderTest.backToList')}</Link></section>;
+  if (notFound) return <section className="page"><BackLink to={listPath}>{t('unitsUnderTest.backToList')}</BackLink><PageHeading focusOnMount>{t('unitsUnderTest.notFound')}</PageHeading></section>;
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{heading}</PageHeading><ErrorNotice code="GENERIC" /></section>;
   if (membership !== 'manager') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
 
   const categoryName = detail?.unitUnderTest.category.name ?? '';
   const categoryPath = `/my-clients/${encodeURIComponent(canonicalClient)}/categories/${encodeURIComponent(categoryName)}`;
   return <section className="page">
+    <BackLink to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('unitsUnderTest.detailBackToList')}</BackLink>
     {detail && <p className="category-context">{clientName}</p>}
     <PageHeading focusOnMount focusKey={detail?.unitUnderTest.name ?? unit}>{heading}</PageHeading>
     {loading && <p className="status-loading" role="status" aria-live="polite">{t('unitsUnderTest.detail.loading')}</p>}
@@ -94,6 +96,5 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
           : t(detail.checkElements.length === 1 ? 'unitsUnderTest.delete.descriptionWithCount_one' : 'unitsUnderTest.delete.descriptionWithCount_other', { count: detail.checkElements.length })}
         remove={() => deps.deleteUnit(canonicalClient || client, unit)} onDeleted={deps.onDeleted} onGone={onGone} />
     </>}
-    <Link className="manager-back-link" to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('unitsUnderTest.detailBackToList')}</Link>
   </section>;
 }

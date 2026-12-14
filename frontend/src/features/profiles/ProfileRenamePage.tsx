@@ -15,6 +15,7 @@ import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useManagerClient } from '../clients/useManagerClient';
 import type { CategoryMembership } from '../categories/CategoriesPage';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { BackLink } from '../../components/BackLink';
 
 export type ProfileRenameDeps = {
   client: string; canonicalClient: string; membership: CategoryMembership; profile: string;
@@ -137,7 +138,7 @@ export function ProfileRename({ deps }: { deps: ProfileRenameDeps }) {
   if (membership === 'forbidden' || forbidden) return <ForbiddenPage />;
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('profiles.rename.heading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
-  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('profiles.notFound')}</PageHeading><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/profiles`}>{t('profiles.rename.backToList')}</Link></section>;
+  if (notFound) return <section className="page"><BackLink to={`/my-clients/${encodeURIComponent(canonicalClient)}/profiles`}>{t('profiles.rename.backToList')}</BackLink><PageHeading focusOnMount>{t('profiles.notFound')}</PageHeading></section>;
   if (membership !== 'manager') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
   const guard = blocker as { state: 'blocked' | 'unblocked'; reset?(): void; proceed?(): void };
   return <section className="page">
