@@ -43,7 +43,7 @@ describe('CheckOverview', () => {
     expect(screen.getAllByRole('heading')).toHaveLength(3);
     expect(screen.queryByText('2 Prüfobjekte, 2 Prüfmerkmale, 3 Bewertungen')).not.toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: 'Mülleimer' })).toBeInTheDocument();
-    expect(screen.queryByText('0 von 2 bewertet')).not.toBeInTheDocument();
+    expect(screen.queryByText('0 von 2 Bewertungen')).not.toBeInTheDocument();
     expect(screen.getByText('0 von 3 Bewertungen')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('max', '3');
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' }).compareDocumentPosition(screen.getByText('0 von 3 Bewertungen')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

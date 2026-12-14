@@ -314,7 +314,7 @@
       "noResults": "Kein Prüfobjekt entspricht der Suche.",
       "resetSearch": "Suche zurücksetzen",
       "progressLabel": "Fortschritt der Prüfung",
-      "progress": "{{rated}} von {{total}} bewertet",
+      "progress": "{{rated}} von {{total}} Bewertungen",
       "progressRatings": "{{rated}} von {{total}} Bewertungen",
       "missingSummary_one": "{{count}} Bewertung fehlt",
       "missingSummary_other": "{{count}} Bewertungen fehlen",

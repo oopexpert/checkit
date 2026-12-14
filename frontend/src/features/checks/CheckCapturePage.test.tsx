@@ -41,7 +41,7 @@ describe('CheckCapture', () => {
     expect(screen.queryByText(/Standardmenge/u)).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('');
     expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
-    expect(screen.getByText('1 von 3 bewertet')).toBeInTheDocument();
+    expect(screen.getByText('1 von 3 Bewertungen')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '1');
     expect(screen.queryByRole('button', { name: 'Nächste offene Bewertung' })).not.toBeInTheDocument();
     expect(view.deps.saveQuantity).not.toHaveBeenCalled();
@@ -263,7 +263,7 @@ describe('CheckCapture', () => {
     await userEvent.type(rating, '2');
     await userEvent.tab();
     await waitFor(() => expect(saveRating).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText('2 von 3 bewertet')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('2 von 3 Bewertungen')).toBeInTheDocument());
     expect(await runAxe(refreshing.container)).toEqual([]);
   });
 

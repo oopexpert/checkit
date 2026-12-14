@@ -205,7 +205,7 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.overview.completedLabel).toBe('Abgeschlossen am');
     expect(de.checks.overview).not.toHaveProperty('stateLabel');
     expect(de.checks.overview).not.toHaveProperty('unitCount_one');
-    expect(de.checks.overview.progress).toBe('{{rated}} von {{total}} bewertet');
+    expect(de.checks.overview.progress).toBe('{{rated}} von {{total}} Bewertungen');
     expect(de.checks.overview.progressRatings).toBe('{{rated}} von {{total}} Bewertungen');
     expect(de.checks.overview.progressLabel).toBe('Fortschritt der Prüfung');
     expect(de.checks.overview.unitHeading).toBe('{{name}} ({{category}})');
