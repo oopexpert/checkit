@@ -315,7 +315,8 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
 }
 
 function ReasonedHint({ label, id }: { label: string; id: string }) {
-  return <span className="check-overview__reasoned-hint" role="img" tabIndex={0}
+  return <span className="check-overview__reasoned-hint" role="img" tabIndex={0 // NOSONAR typescript:S6845 Hinweis muss fuer Tastaturfokus erreichbar sein
+  }
     aria-label={label} aria-describedby={id} title={label} data-tooltip={label}>
     <TriangleAlert className="check-overview__reasoned-icon" aria-hidden="true" focusable={false} strokeWidth={2.5} />
     <span id={id} className="visually-hidden">{label}</span>

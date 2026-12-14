@@ -508,7 +508,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
 
   const navigateWithUnfinishedInputBypass = (path: string) => {
     stayOnCaptureNavigation.current = true;
-    navigate(path);
+    void navigate(path);
   };
 
   const saveReason = async (reason: string | null) => {
@@ -608,7 +608,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   };
 
   const navigateTo = (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
-    navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : summaryPath);
+    void navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : summaryPath);
   };
 
   const retryPending = async () => {

@@ -13,7 +13,7 @@ export function PasswordPage() {
   useDocumentTitle('auth.password.documentTitle');
   const changed = async () => {
     await refresh();
-    navigate('/', { replace: true });
+    void navigate('/', { replace: true });
   };
 
   return <AppFrame><section className="page">

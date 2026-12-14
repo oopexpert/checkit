@@ -33,7 +33,8 @@ export function UsersPage() {
       {users && users.length === 0 && <p>{t('users.empty')}</p>}
       {users && users.length > 0 && <>
         <p className="users-count" aria-live="polite">{users.length === 1 ? t('users.count_one', { count: users.length }) : t('users.count_other', { count: users.length })}</p>
-        <div className="users-table-scroll" role="region" aria-label={t('users.tableRegion')} tabIndex={0}>
+        <div className="users-table-scroll" role="region" aria-label={t('users.tableRegion')} tabIndex={0 // NOSONAR typescript:S6845 Scrollbereich muss fuer Tastaturbedienung fokussierbar sein
+        }>
           <table className="users-table">
             <thead><tr><th scope="col">{t('users.username')}</th></tr></thead>
           <tbody>{users.map((user) => <tr key={user.username}>

@@ -54,7 +54,8 @@ export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
     {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setReload((n) => n + 1)}>{t('unitsUnderTest.retry')}</button></div>}
     {values && values.length === 0 && <p role="status" aria-live="polite">{t('unitsUnderTest.empty')} {t('unitsUnderTest.emptyHint')}</p>}
     {values && values.length > 0 && <><p className="clients-count" aria-live="polite">{t(values.length === 1 ? 'unitsUnderTest.count_one' : 'unitsUnderTest.count_other', { count: values.length })}</p>
-      <div className="users-table-scroll" role="region" aria-label={t('unitsUnderTest.tableRegion')} tabIndex={0}><table className="users-table categories-table">
+      <div className="users-table-scroll" role="region" aria-label={t('unitsUnderTest.tableRegion')} tabIndex={0 // NOSONAR typescript:S6845 Scrollbereich muss fuer Tastaturbedienung fokussierbar sein
+      }><table className="users-table categories-table">
          <thead><tr><th scope="col">{t('unitsUnderTest.name')}</th><th scope="col"><span className="visually-hidden">{t('unitsUnderTest.actions')}</span></th><th scope="col">{t('unitsUnderTest.category')}</th></tr></thead><tbody>
           {values.map(({ name, category }) => { const isMarker = name.toLocaleLowerCase() === marker?.toLocaleLowerCase(); return <tr key={name}>
               <td ref={isMarker ? markerCell : undefined} tabIndex={isMarker ? -1 : undefined} className="clients-name"

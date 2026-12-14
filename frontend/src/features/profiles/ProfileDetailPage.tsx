@@ -133,7 +133,7 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const deletionDescription = deletionConsequences(types?.length, selectedCount, translate);
   const selectedTab = parseTab(location.search);
-  const selectTab = (tab: ProfileTab) => navigate({ pathname: location.pathname, search: tab === 'quality-element-types' ? '' : `?tab=${tab}` });
+  const selectTab = (tab: ProfileTab) => void navigate({ pathname: location.pathname, search: tab === 'quality-element-types' ? '' : `?tab=${tab}` });
   const onTabKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
@@ -146,7 +146,7 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
   useEffect(() => {
     const tab = new URLSearchParams(location.search).get('tab');
     if (location.search && !profileTabs.includes(tab as ProfileTab)) {
-      navigate({ pathname: location.pathname, search: '' }, { replace: true });
+      void navigate({ pathname: location.pathname, search: '' }, { replace: true });
     }
   }, [location.pathname, location.search, navigate]);
   useEffect(() => {

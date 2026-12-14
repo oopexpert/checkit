@@ -112,7 +112,8 @@ export function QualityElementMatrix({ deps }: { deps: QualityElementMatrixDeps 
       <h2>{category.name}</h2>
       {category.rows.length === 0
         ? <p>{t('qualityElements.empty.noRows')} <Link to={`/my-clients/${encodeURIComponent(deps.client)}/categories/${encodeURIComponent(category.name)}`}>{t('qualityElements.categoryLink', { category: category.name })}</Link></p>
-        : <div className="quality-matrix__scroll" tabIndex={0} aria-label={t('qualityElements.tableScroll', { category: category.name })}>
+        : <div className="quality-matrix__scroll" tabIndex={0 // NOSONAR typescript:S6845 Tabellen-Scrollbereich muss fuer Tastaturbedienung fokussierbar sein
+        } aria-label={t('qualityElements.tableScroll', { category: category.name })}>
           <table className="quality-matrix__table">
             <caption>{t('qualityElements.caption', { category: category.name })}</caption>
             <thead><tr><th scope="col">{t('qualityElements.checkElementType')}</th>{qualityTypes.map((type) => <th scope="col" key={type}>{type}</th>)}</tr></thead>

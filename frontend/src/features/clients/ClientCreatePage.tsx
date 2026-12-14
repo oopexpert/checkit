@@ -55,7 +55,7 @@ export function ClientCreatePage() {
         const client = await createClient(name);
         allowNavigation.current = true;
         setDirty(false);
-        navigate('/clients', { replace: true, state: { newlyCreated: client.name } });
+        void navigate('/clients', { replace: true, state: { newlyCreated: client.name } });
       } catch (reason) {
         if (reason instanceof ApiError && reason.fieldErrors.length) {
           const mapped = mapApiFieldErrors(reason, { name: { fallbackKey: 'clients.errors.generic' } }, t);

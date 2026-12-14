@@ -72,7 +72,7 @@ export function UserCreatePage() {
         const createdUser = await createUser(username, initialPassword);
         allowNavigation.current = true;
         setDirty(false);
-        navigate('/users', { replace: true, state: { newlyCreated: createdUser.username } });
+        void navigate('/users', { replace: true, state: { newlyCreated: createdUser.username } });
       } catch (reason) {
         if (reason instanceof ApiError && reason.fieldErrors.length) {
           const mapped = mapApiFieldErrors(reason, {

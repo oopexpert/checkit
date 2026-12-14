@@ -108,7 +108,8 @@ export function Categories({ deps }: { deps: CategoriesDeps }) {
       {categories && categories.length === 0 && <p role="status" aria-live="polite">{t('categories.empty')} {t('categories.emptyHint')}</p>}
       {categories && categories.length > 0 && <>
         <p className="clients-count" aria-live="polite">{categories.length === 1 ? t('categories.count_one', { count: categories.length }) : t('categories.count_other', { count: categories.length })}</p>
-        <div className="users-table-scroll" role="region" aria-label={t('categories.tableRegion')} tabIndex={0}>
+        <div className="users-table-scroll" role="region" aria-label={t('categories.tableRegion')} tabIndex={0 // NOSONAR typescript:S6845 Scrollbereich muss fuer Tastaturbedienung fokussierbar sein
+        }>
           <table className="users-table categories-table"><thead><tr><th scope="col">{t('categories.name')}</th><th scope="col"><span className="visually-hidden">{t('categories.actions')}</span></th></tr></thead>
             <tbody>{categories.map(({ name }) => {
               const isNew = name === markerName;

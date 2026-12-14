@@ -52,7 +52,7 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
     setDetail(undefined); setLoadingError(false); setNotFound(false);
     void load.current(clientName, check).then((result) => {
       if (!active) return;
-      if (result.state === 'COMPLETED') navigate(overviewPath, { replace: true });
+      if (result.state === 'COMPLETED') void navigate(overviewPath, { replace: true });
       else setDetail(result);
     }).catch((error: unknown) => {
       if (!active) return;
@@ -75,7 +75,7 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
     await submit(async () => {
       try {
         await (deps.complete ?? completeCheck)(clientName, check);
-        navigate(overviewPath);
+        void navigate(overviewPath);
       } catch (error) {
         if (error instanceof ApiError && error.status === 409 && error.code === 'CHECK_COMPLETED') setAlreadyCompleted(true);
         else if (error instanceof ApiError && error.status === 404 && error.code === 'CHECK_NOT_FOUND') { setNotFound(true); setDetail(undefined); }

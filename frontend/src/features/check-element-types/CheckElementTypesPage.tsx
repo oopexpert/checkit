@@ -59,7 +59,8 @@ export function CheckElementTypes({ deps }: { deps: CheckElementTypesDeps }) {
     {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setReload((n) => n + 1)}>{t('checkElementTypes.retry')}</button></div>}
     {values && values.length === 0 && <p role="status" aria-live="polite">{t('checkElementTypes.empty')} {t('checkElementTypes.emptyHint')}</p>}
     {values && values.length > 0 && <><p className="clients-count" aria-live="polite">{t(values.length === 1 ? 'checkElementTypes.count_one' : 'checkElementTypes.count_other', { count: values.length })}</p>
-      <div className="users-table-scroll" role="region" aria-label={t('checkElementTypes.tableRegion')} tabIndex={0}><table className="users-table categories-table check-element-types-table">
+      <div className="users-table-scroll" role="region" aria-label={t('checkElementTypes.tableRegion')} tabIndex={0 // NOSONAR typescript:S6845 Scrollbereich muss fuer Tastaturbedienung fokussierbar sein
+      }><table className="users-table categories-table check-element-types-table">
         <thead><tr><th scope="col">{t('checkElementTypes.name')}</th><th scope="col">{t('checkElementTypes.unit')}</th><th scope="col"><span className="visually-hidden">{t('clients.actions')}</span></th></tr></thead><tbody>
           {values.map(({ name, unit }) => { const isMarker = name === marker; const markerText = markerKind === 'changed' ? t('checkElementTypes.changed') : t('checkElementTypes.newlyCreated');
             const editPath = `${path}/check-element-types/${encodeURIComponent(name)}/edit`;

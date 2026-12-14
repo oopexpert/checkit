@@ -27,7 +27,8 @@ export function MyClientsPage() {
       {clients && clients.length === 0 && <p role="status">{t('myClients.empty')}</p>}
       {clients && clients.length > 0 && <>
         <p className="clients-count" aria-live="polite">{clients.length === 1 ? t('myClients.count_one', { count: clients.length }) : t('myClients.count_other', { count: clients.length })}</p>
-        <div className="users-table-scroll" role="region" aria-label={t('myClients.tableRegion')} tabIndex={0}>
+        <div className="users-table-scroll" role="region" aria-label={t('myClients.tableRegion')} tabIndex={0 // NOSONAR typescript:S6845 Scrollbereich muss fuer Tastaturbedienung fokussierbar sein
+        }>
           <table className="users-table my-clients-table">
             <thead><tr><th scope="col">{t('clients.name')}</th><th scope="col">{t('myClients.role')}</th></tr></thead>
             <tbody>{clients.map((client) => <tr key={client.name}>

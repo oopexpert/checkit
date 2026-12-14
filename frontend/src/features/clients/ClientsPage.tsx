@@ -31,7 +31,7 @@ export function ClientsPage() {
   useEffect(() => { load(); }, []);
   useEffect(() => {
     if (!resultMarker) return;
-    navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null });
+    void navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null });
   }, [location.hash, location.pathname, location.search, navigate, resultMarker]);
   useEffect(() => {
     if (!resultMarker) return;
@@ -57,7 +57,8 @@ export function ClientsPage() {
         {clients && clients.length === 0 && <div role="status" aria-live="polite"><p>{t('clients.empty')}</p></div>}
         {clients && clients.length > 0 && <>
           <p className="clients-count" aria-live="polite">{clients.length === 1 ? t('clients.count_one', { count: clients.length }) : t('clients.count_other', { count: clients.length })}</p>
-          <div className="users-table-scroll" role="region" aria-label={t('clients.tableRegion')} tabIndex={0}>
+          <div className="users-table-scroll" role="region" aria-label={t('clients.tableRegion')} tabIndex={0 // NOSONAR typescript:S6845 Scrollbereich muss fuer Tastaturbedienung fokussierbar sein
+          }>
             <table className="users-table">
                <thead><tr><th scope="col">{t('clients.name')}</th><th scope="col">{t('clients.actions')}</th></tr></thead>
               <tbody>{clients.map((client) => {

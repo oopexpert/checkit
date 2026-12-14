@@ -77,7 +77,7 @@ export function UserDetailPage() {
     await submitDelete(async () => {
       try {
         await deleteUser(username);
-        navigate('/users', { replace: true });
+        void navigate('/users', { replace: true });
       } catch (reason) {
         if (reason instanceof ApiError && reason.status === 404 && reason.code === 'USER_NOT_FOUND') {
           setDeleteError('NOT_FOUND');

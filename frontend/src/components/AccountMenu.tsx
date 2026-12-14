@@ -68,7 +68,9 @@ export function AccountMenu({ username, canOpenAccount, accountActive, defaultOp
     <div
       className="app-account account-menu"
       ref={rootRef}
-      onBlur={handleBlur}
+      onBlur={ // NOSONAR typescript:S6848 Fokusverlust schliesst nur den Disclosure-Bereich, keine eigene Interaktion
+        handleBlur
+      }
       onKeyDown={handleKeyDown}
     >
       <button
@@ -90,7 +92,9 @@ export function AccountMenu({ username, canOpenAccount, accountActive, defaultOp
           {t('auth.start.signedInAsLabel')} <strong>{username}</strong>
         </p>
         {canOpenAccount && (
-          <div className="account-menu__link" onClick={() => close()}>
+          <div className="account-menu__link" onClick={ // NOSONAR typescript:S6848 Reicht nur Click-Bubbling des enthaltenen Links weiter und schliesst das Menue
+            () => close()
+          }>
             {renderAccountLink({ className: 'account-menu__link-control', ariaCurrent: accountActive ? 'page' : undefined })}
           </div>
         )}

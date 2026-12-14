@@ -82,7 +82,7 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
   const updateFilter = (key: 'state' | 'profile', value: string) => {
     const next = new URLSearchParams(location.search);
     if (value) next.set(key, value); else next.delete(key);
-    navigate({ search: next.toString() ? `?${next.toString()}` : '' }, { replace: true });
+    void navigate({ search: next.toString() ? `?${next.toString()}` : '' }, { replace: true });
   };
   return <section className="page">
     <BackLink to={clientPath}>{t('checks.back')}</BackLink>

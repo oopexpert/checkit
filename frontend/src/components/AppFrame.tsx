@@ -27,11 +27,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
     try {
       await logout();
       clearSession();
-      navigate('/login', { replace: true, state: { from: '/', logout: true } });
+      void navigate('/login', { replace: true, state: { from: '/', logout: true } });
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401 && reason.code === 'SESSION_EXPIRED') {
         expireSession();
-        navigate('/login', { replace: true, state: { from: `${location.pathname}${location.search}${location.hash}`, sessionExpired: true } });
+        void navigate('/login', { replace: true, state: { from: `${location.pathname}${location.search}${location.hash}`, sessionExpired: true } });
         return;
       }
       setError(reason instanceof ApiError ? reason.code : 'INTERNAL_ERROR');
