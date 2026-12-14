@@ -105,6 +105,11 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(baseCss).toMatch(/\.check-capture__primary\s*\{[^}]*display:\s*flex[^}]*width:\s*100%[^}]*margin-block:\s*var\(--space-4\)[^}]*text-decoration:\s*none/);
   });
 
+  it('entfernt die Unterstreichung bei Link-Buttons auch im Hover und Fokus', () => {
+    expect(baseCss).toMatch(/a\.button\s*,\s*a\.button:hover\s*,\s*a\.button:focus\s*\{\s*text-decoration:\s*none/);
+    expect(baseCss).toMatch(/:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)/);
+  });
+
   it('formatiert nur das Begründungsdialogfeld wie andere Textfelder und mindestens 7 rem hoch', () => {
     expect(baseCss).toMatch(/\.confirm-dialog--reason h2\s*\{[^}]*font-size:\s*var\(--font-size-heading-2\)/);
     expect(baseCss).toMatch(/\.confirm-dialog--reason textarea\s*\{[^}]*min-height:\s*7rem[^}]*border:\s*var\(--border-width\) solid var\(--color-border\)[^}]*border-radius:\s*var\(--radius-1\)[^}]*background:\s*var\(--color-background\)[^}]*font:\s*inherit/);

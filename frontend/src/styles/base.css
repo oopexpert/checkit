@@ -790,6 +790,10 @@ body {
   transition: background-color var(--transition-fast);
 }
 
+a.button,
+a.button:hover,
+a.button:focus { text-decoration: none; }
+
 .button:hover:not(:disabled) {
   background: var(--color-action-hover);
   border-color: var(--color-action-hover);
