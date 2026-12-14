@@ -65,22 +65,33 @@ export async function run(ctx) {
 
   await step('US-4.17 Abgeschlossen: nur lesbar und Erfassung leitet um', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Konkreter aufklappbarer Prüfmerkmal-Schalter')
-    await require(await evaluate(`!document.querySelector('#capture-quantity,#capture-rating-0,#capture-reason')&&!document.querySelector('.check-overview__continue')&&!document.querySelector('.check-overview__progress')&&!document.body.innerText.includes('Fortsetzen')`), 'Abgeschlossene Ansicht enthält Erfassungsfelder oder Fortsetzen/Fortschritt')
-    const doorDisclosure = `[...document.querySelectorAll('.check-overview__disclosure')].find((button)=>button.textContent.trim()==='Tür')`
-    await click(doorDisclosure, 'Begründetes Prüfmerkmal Tür aufklappen')
-    await waitExpression(`(${doorDisclosure})?.getAttribute('aria-expanded')==='true'&&!!document.querySelector('.check-overview__ratings')`, 'Textzeilen des begründeten Prüfmerkmals')
-    const zeroQuantityDisclosure = `[...document.querySelectorAll('.check-overview__disclosure')].filter((button)=>button.textContent.trim()==='Waschbecken').at(-1)`
-    await click(zeroQuantityDisclosure, 'Prüfmerkmal mit Menge 0 aufklappen')
-    await waitExpression(`(${zeroQuantityDisclosure})?.getAttribute('aria-expanded')==='true'&&[...document.querySelectorAll('.check-overview__ratings')].length>=2`, 'Textzeilen des Prüfmerkmals mit Menge 0')
-    const lines = await evaluate(`[...document.querySelectorAll('.check-overview__ratings')].map((list)=>list.innerText).join(' | ')`)
-    await require(lines.includes('Nicht bewertet: Tür verschlossen')&&lines.includes('Menge 0'), `Lesbare begründete/mengenlose Werte fehlen: ${lines}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&[...document.querySelectorAll('.check-overview__item-name')].some(link=>link.tagName==='A'&&link.textContent.trim()==='Tür')`, 'Konkreter Link zum abgeschlossenen Prüfmerkmal Tür')
+    const doorLink = `[...document.querySelectorAll('.check-overview__item-name')].find((link)=>link.textContent.trim()==='Tür')`
+    await click(doorLink, 'Link Tür zur Erfassung im Lesemodus')
+    const doorPath = K.checkUrl ('abgeschlossen','/units/WC%202/items/T%C3%BCr')
+    await waitExpression(`location.pathname===${JSON.stringify(doorPath)}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsseite Tür im Lesemodus')
+    await require(await evaluate(`document.body.innerText.includes('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.')`), 'Lesemodus-Hinweis für Tür fehlt')
+    await require(await evaluate(`document.body.innerText.includes('Tür verschlossen, kein Zutritt')`), 'Prüfmerkmalbegründung Tür verschlossen fehlt im Lesemodus')
+    await require(await evaluate(`document.querySelector('#capture-quantity')?.readOnly===true&&[...document.querySelectorAll('#capture-rating-0,#capture-rating-1,#capture-rating-2')].every(field=>field.readOnly)`), 'Menge und Bewertungsfelder der Tür müssen readonly sein')
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&[...document.querySelectorAll('.check-overview__item-name')].some(link=>link.tagName==='A'&&link.textContent.trim()==='Waschbecken')`, 'Konkreter Link zum abgeschlossenen Prüfmerkmal Waschbecken')
+    const zeroLink = `[...document.querySelectorAll('.check-overview__item-name')].filter((link)=>link.textContent.trim()==='Waschbecken').at(-1)`
+    await click(zeroLink, 'Link Waschbecken mit Menge 0 zur Erfassung')
+    const zeroPath = K.checkUrl ('abgeschlossen','/units/WC%2010/items/Waschbecken')
+    await waitExpression(`location.pathname===${JSON.stringify(zeroPath)}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsseite Waschbecken mit Menge 0')
+    await require(await evaluate(`document.body.innerText.includes('Menge 0: Die Merkmale gelten als begründet nicht bewertet.')`), 'Hinweis für Menge 0 fehlt im Lesemodus')
+    await require(await evaluate(`document.querySelector('#capture-quantity')?.value==='0'&&document.querySelector('#capture-quantity')?.readOnly===true`), 'Menge 0 muss sichtbar und readonly sein')
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','/units/WC%2010/items/T%C3%BCr')}`)
+    const missingPath = K.checkUrl ('abgeschlossen','/units/WC%2010/items/T%C3%BCr')
+    await waitExpression(`location.pathname===${JSON.stringify(missingPath)}&&!!document.querySelector('#capture-rating-0')`, 'Erfassungsseite Tür mit fehlender Qualitätsbewertung')
+    await require(await evaluate(`document.body.innerText.includes('Fehlt: nicht bewertet')`), 'Fehlende Zeile muss im Lesemodus textlich gekennzeichnet sein')
+    await require(await evaluate(`[...document.querySelectorAll('.check-capture__rating-input input')].every(field=>field.readOnly)`), 'Fehlende Bewertung muss ebenfalls readonly sein')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','/units/WC%202/items/Waschbecken')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Erfassungsaufruf leitet zur konkreten Ansicht um')
-    await require(await evaluate(`!document.querySelector('#capture-quantity')`), 'Erfassungsfeld nach Redirect sichtbar')
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen','/units/WC%202/items/Waschbecken'))}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsdirektaufruf bleibt im Lesemodus auf dem konkreten Prüfmerkmal')
+    await require(await evaluate(`document.querySelector('#capture-quantity')?.readOnly===true`), 'Erfassungsfeld im Direktaufruf nicht readonly')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Zusammenfassungsaufruf leitet zur konkreten Ansicht um')
-    return 'Abgeschlossene Ansicht textbasiert und ohne Eingaben; Erfassungsdirektaufruf umgeleitet'
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&!!document.querySelector('.check-overview__items')`, 'Zusammenfassungsaufruf leitet weiterhin zur Übersicht um')
+    return 'Abgeschlossene Übersicht verlinkt in readonly Erfassung; Begründung, fehlende Zeile und Menge 0 lesbar; ausgeschlossene Prüfobjekte ohne Link'
   })
 
 
@@ -120,13 +131,11 @@ export async function run(ctx) {
   await step('US-4.17 Prüfmerkmale als Tabelle mit vier Spalten und eigener Mengenspalte', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&document.querySelectorAll('.check-overview__items tbody th[scope="row"]').length>0`, 'Prüfmerkmaltabelle mit Zeilenköpfen')
-    await click(`[...document.querySelectorAll('.check-overview__disclosure')].find((button)=>button.textContent.trim()==='Waschbecken')`, 'Waschbeckendetails für Vier-Spalten-Prüfung aufklappen')
-    await waitExpression(`document.querySelector('.check-overview__item-details td')?.colSpan===4`, 'Aufgeklappte Prüfmerkmaldetails über vier Spalten')
-    const table = await evaluate(`(()=>{const table=document.querySelector('.check-overview__items');const headers=[...table.querySelectorAll('thead th')].map(cell=>cell.textContent.trim());const row=[...table.querySelectorAll('tbody tr.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Waschbecken');return {headers,columns:row?.cells.length,quantity:row?.querySelector('.check-overview__item-quantity')?.textContent.trim(),name:row?.querySelector('th[scope="row"]')?.textContent.trim(),status:row?.querySelector('.check-overview__item-status')?.textContent.trim(),detailColSpan:table.querySelector('.check-overview__item-details td')?.colSpan}})()`)
+    const table = await evaluate(`(()=>{const table=document.querySelector('.check-overview__items');const headers=[...table.querySelectorAll('thead th')].map(cell=>cell.textContent.trim());const row=[...table.querySelectorAll('tbody tr.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Waschbecken');return {headers,columns:row?.cells.length,quantity:row?.querySelector('.check-overview__item-quantity')?.textContent.trim(),name:row?.querySelector('th[scope="row"]')?.textContent.trim(),status:row?.querySelector('.check-overview__item-status')?.textContent.trim(),link:row?.querySelector('th[scope="row"] a')?.getAttribute('href')}})()`)
     await require(table.headers.join('|') === 'Prüfmerkmal|Menge|Hinweis|Zustand', `Spaltenköpfe fehlen oder sind nicht korrekt: ${JSON.stringify(table.headers)}`)
-    await require(table.columns === 4 && table.detailColSpan === 4, `Prüfmerkmalzeile und aufgeklappte Details müssen vier Spalten verwenden: ${JSON.stringify(table)}`)
-    await require(table.name === 'Waschbecken' && table.quantity === '2 Stück' && table.status === 'Offen', `Prüfmerkmalname, separate Menge oder Zustand fehlt: ${JSON.stringify(table)}`)
-    return 'Vier Spalten semantisch benannt; Menge getrennt vom Prüfmerkmal, Details über vier Spalten'
+    await require(table.columns === 4, `Prüfmerkmalzeile muss vier Spalten verwenden: ${JSON.stringify(table)}`)
+    await require(table.name === 'Waschbecken' && table.quantity === '2 Stück' && table.status === 'Offen' && table.link, `Prüfmerkmalname, Link, separate Menge oder Zustand fehlt: ${JSON.stringify(table)}`)
+    return 'Vier Spalten semantisch benannt; Menge getrennt vom Prüfmerkmal, Name als Link'
   })
 
   await step('US-4.17 Begründungshinweis ist in der betroffenen Prüfmerkmalzeile zugänglich', async () => {
@@ -233,7 +242,7 @@ export async function run(ctx) {
   await step('US-4.18 Prüfer ohne Aktion und API-Rechtsschutz', async () => {
     await K.inspectLogin ('ben', 'US-4.18 Prüfer ben')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Konkrete abgeschlossene Prüfungsansicht')
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&!!document.querySelector('.check-overview__items')`, 'Konkrete abgeschlossene Prüfungsansicht')
     await require(await evaluate(`![...document.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Wieder öffnen')`), 'Prüfer sieht unerwartet die Aktion „Wieder öffnen“')
     const benApi = new ApiClient(baseUrl, 'ben')
     await benApi.login(accounts.ben.username, accounts.ben.password)
@@ -358,7 +367,7 @@ export async function run(ctx) {
   await step('US-4.19 Prüfer ohne Aktion und API-Rechtsschutz', async () => {
     await K.inspectLogin ('ben', 'US-4.19 Prüfer ben')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&!!document.querySelector('.check-overview__disclosure')`, 'Konkrete abgeschlossene Prüfungsansicht')
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&!!document.querySelector('.check-overview__items')`, 'Konkrete abgeschlossene Prüfungsansicht')
     await require(await evaluate(`![...document.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Prüfung löschen')`), 'Prüfer sieht unerwartet die Aktion „Prüfung löschen“')
     const benApi = new ApiClient(baseUrl, 'ben')
     await benApi.login(accounts.ben.username, accounts.ben.password)

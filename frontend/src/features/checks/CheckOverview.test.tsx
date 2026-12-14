@@ -341,7 +341,7 @@ describe('CheckOverview', () => {
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
   });
 
-  it('abgeschlossen: lesbar, aufklappbar, ohne Felder und Sprungaktionen', async () => {
+  it('abgeschlossen: Prüfmerkmal ist ein Link zum Lesemodus statt Aufklappen', async () => {
     const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T13:32:00Z',
       summary: { ...structure.summary, rated: 1, missing: 2, reasonedItems: 1, zeroQuantityItems: 1, missingRatings: structure.summary.missingRatings.slice(0, 2) }, units: [
       { ...structure.units[0], items: [
@@ -358,17 +358,11 @@ describe('CheckOverview', () => {
     expect((await screen.findByText('Abgeschlossen am')).parentElement).toHaveTextContent('10.12.2026, 14:32');
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Mülleimer' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mülleimer' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-id/units/WC%202/items/M%C3%BClleimer');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    const disclosure = screen.getByRole('button', { name: 'Mülleimer' });
-    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(disclosure);
-    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('bestückt: 2 von 3 erfüllt')).toBeInTheDocument();
-    expect(screen.getByText('geleert: Nicht bewertet: Tür verschlossen')).toBeInTheDocument();
-    const zeroDisclosure = screen.getByRole('button', { name: 'Fenster' });
-    await userEvent.click(zeroDisclosure);
-    expect(screen.getByText('Menge 0')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mülleimer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Fenster' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-id/units/WC%202/items/Fenster');
+    expect(view.container.querySelector('.check-overview__item-details, .check-overview__ratings')).toBeNull();
     expect(screen.queryByText('1 Prüfmerkmal begründet nicht bewertet')).not.toBeInTheDocument();
     expect(screen.getByText('1 Prüfmerkmal mit Menge 0')).toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);

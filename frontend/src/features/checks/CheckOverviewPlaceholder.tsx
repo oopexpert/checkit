@@ -63,7 +63,6 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
   const reasonReturnRef = useRef<HTMLElement | null>(null);
   const { pending: reasonSubmitting, submit: submitReason } = useSubmit(reasonConfirmRef);
   const [query, setQuery] = useState('');
-  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
   const load = useRef(deps.load ?? fetchCheckStructure);
   load.current = deps.load ?? fetchCheckStructure;
 
@@ -274,9 +273,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                 </tr></thead>
                 <tbody>
                   {unit.items.map((item) => {
-                    const key = `${unit.name}:${item.checkElementType}`;
                     const quantity = item.quantity ?? item.defaultQuantity;
-                    const expanded = detail.state === 'COMPLETED' && !unit.reason && Boolean(expandedItems[key]);
                     const itemReasoned = Boolean(item.reason) || item.ratings.some((rating) => rating.reasonLevel === 'ITEM');
                     const reasonedRatingCount = item.ratings.filter((rating) => rating.reasonLevel === 'RATING').length;
                     const hint = itemReasoned
@@ -292,8 +289,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                             ? <span className="check-overview__item-name">{item.checkElementType}</span>
                             : detail.state === 'OPEN'
                             ? <Link className="check-overview__item-name" to={`${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit.name)}/items/${encodeURIComponent(item.checkElementType)}`}>{item.checkElementType}</Link>
-                            : <button className="check-overview__item-name check-overview__disclosure" type="button" aria-expanded={expanded}
-                              onClick={() => setExpandedItems((previous) => ({ ...previous, [key]: !previous[key] }))}>{item.checkElementType}</button>}
+                            : <Link className="check-overview__item-name" to={capturePath(unit.name, item.checkElementType)}>{item.checkElementType}</Link>}
                         </th>
                         <td className="check-overview__item-quantity">{quantity !== null && (item.unit
                             ? t('checks.overview.itemQuantity', { value: formatQuantity(quantity), unit: item.unit })
@@ -304,13 +300,6 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                           return <ItemStatusSymbol done={done} label={t(done ? 'checks.overview.itemDone' : 'checks.overview.itemOpen')} />;
                         })()}</td>
                       </tr>
-                      {expanded && <tr className="check-overview__item-details"><td colSpan={4}><ul className="check-overview__ratings">
-                        {item.ratings.map((rating) => <li key={rating.qualityElementType}>{rating.qualityElementType}: {rating.reasonLevel === 'UNIT' ? t('checks.capture.unitReasonSaved', { reason: rating.reason ?? '' }) : rating.state === 'RATED'
-                          ? t('checks.overview.completedRated', { value: rating.value, quantity: item.quantity ?? item.defaultQuantity ?? 0 })
-                          : rating.state === 'REASONED' ? t('checks.overview.completedReasoned', { reason: item.reason ?? '' })
-                            : t('checks.overview.completedMissing')}</li>)}
-                        {item.quantity === 0 && <li>{t('checks.overview.completedQuantityZero')}</li>}
-                      </ul></td></tr>}
                     </Fragment>;
                   })}
                 </tbody>
