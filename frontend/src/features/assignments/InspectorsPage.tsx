@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
@@ -17,9 +17,9 @@ export function InspectorsPage() {
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found') return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (membership === 'failed') return <section className="page">
+    <BackLink to={`/my-clients/${encodeURIComponent(routeClient)}`}>{t('inspectors.back')}</BackLink>
     <PageHeading focusOnMount>{translate('inspectors.heading', { client: canonicalClient })}</PageHeading>
     <ErrorNotice code="GENERIC" />
-    <Link className="manager-back-link" to={`/my-clients/${encodeURIComponent(routeClient)}`}>{t('inspectors.back')}</Link>
   </section>;
   if (membership === 'loading') return <section className="page"><p className="status-loading" role="status">{t('inspectors.loading')}</p></section>;
   return <InspectorAssignmentView clientName={canonicalClient} />;
@@ -34,10 +34,10 @@ function InspectorAssignmentView({ clientName }: { clientName: string }) {
 
   if (data.notFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (data.failed) return <section className="page">
+    <BackLink to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('inspectors.back')}</BackLink>
     <PageHeading focusOnMount>{translate('inspectors.heading', { client: canonicalClient })}</PageHeading>
     <ErrorNotice code="GENERIC" />
     <button className="button button--secondary" type="button" onClick={data.reload}>{t('inspectors.retry')}</button>
-    <Link className="manager-back-link" to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('inspectors.back')}</Link>
   </section>;
 
   const rolesByUsername = Object.fromEntries((data.list?.inspectors ?? []).map(({ username, role, manager }) => [
@@ -46,6 +46,7 @@ function InspectorAssignmentView({ clientName }: { clientName: string }) {
   ])) as Record<string, 'inspectors.role' | 'inspectors.managerRole' | 'inspectors.inspectorManagerRole'>;
   const usernames = data.list?.inspectors.map(({ username }) => username) ?? [];
   return <section className="page">
+    <BackLink to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('inspectors.back')}</BackLink>
     <PageHeading focusOnMount focusKey={canonicalClient}>{translate('inspectors.heading', { client: canonicalClient })}</PageHeading>
     {data.loading && <p className="status-loading" role="status" aria-live="polite">{t('inspectors.loading')}</p>}
     {data.list && <AssignmentPanel assignLabelKey="inspectors.assign" assignPendingKey="inspectors.assignPending"
@@ -59,6 +60,5 @@ function InspectorAssignmentView({ clientName }: { clientName: string }) {
        clientName={canonicalClient}
         usernames={usernames} candidates={data.candidates}
       loading={data.loading} failed={data.candidatesFailed} onRetry={data.reload} onAssign={data.assign} />}
-    <Link className="manager-back-link" to={`/my-clients/${encodeURIComponent(canonicalClient)}`}>{t('inspectors.back')}</Link>
   </section>;
 }

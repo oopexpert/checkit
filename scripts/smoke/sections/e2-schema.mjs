@@ -279,7 +279,7 @@ export async function run(ctx) {
       await require(widths.scroll <= widths.client && widths.client <= 320, `Prüfobjekte: horizontaler Seitenscroll ${JSON.stringify(widths)}`)
     } finally { await restoreWindowViewport() }
     await navigateDirect(`${baseUrl}${K.unitsUnderTestPath }`)
-    await waitExpression(`!!document.querySelector('a.manager-back-link') && document.querySelector('a.manager-back-link').textContent.trim() === 'Zur Mandantenübersicht'`, 'Mandanten-Rücklink')
+    await waitExpression(`!!document.querySelector('a.manager-back-link--top') && document.querySelector('a.manager-back-link--top').textContent.trim() === 'Zur Mandantenübersicht'`, 'Mandanten-Rücklink oben im Inhalt')
     return 'Duplikat und Pflichtfehler erhalten Eingabe/Fokus; Abbruchdialog, 320 px und Rücklink'
   })
 

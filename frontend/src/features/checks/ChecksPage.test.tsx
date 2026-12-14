@@ -7,6 +7,7 @@ import { fetchMyClient } from '../../api/myClients';
 import { fetchCheckStructure, fetchChecks, type CheckRecord, type CheckStructure } from '../../api/checks';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { ChecksPage } from './ChecksPage';
 
 vi.mock('../../api/myClients', () => ({ fetchMyClient: vi.fn() }));
@@ -30,8 +31,8 @@ describe('ChecksPage', () => {
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'INSPECTOR' });
     vi.mocked(fetchChecks).mockResolvedValue({ checks: [] });
     const { container } = renderPage();
-    expect(await screen.findByText('Mandant wird geladen…')).toBeInTheDocument();
     const heading = await screen.findByRole('heading', { name: 'Prüfungen' });
+    expectBackLinkBeforeHeading('Zur Mandantenübersicht', 'Prüfungen');
     await waitFor(() => expect(heading).toHaveFocus());
     expect(document.title).toBe('Prüfungen von Ähre & Co – CheckIt');
     expect(screen.getAllByRole('heading')).toHaveLength(1);

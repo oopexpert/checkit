@@ -9,6 +9,7 @@ import { ErrorNotice } from '../../components/ErrorNotice';
 import { FormField } from '../../components/FormField';
 import { apiErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
 import { PageHeading } from '../../components/PageHeading';
+import { BackLink } from '../../components/BackLink';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
@@ -165,7 +166,7 @@ export function UserDetailPage() {
   if (forbidden) return <ForbiddenPage />;
 
   return <section className="page">
-    <Link className="user-detail-back" to="/users">{t('users.backToList')}</Link>
+    <BackLink to="/users">{t('users.backToList')}</BackLink>
     {loading && <p className="status-loading" role="status" aria-live="polite">{t('users.loadingDetail')}</p>}
     {notFound && <PageHeading focusOnMount focusKey={username}>{t('users.notFound')}</PageHeading>}
     {loadError && <><PageHeading focusOnMount>{t('users.heading')}</PageHeading><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>{t('users.retry')}</button></>}

@@ -6,6 +6,7 @@ import { fetchCheckableProfiles, type CheckableProfile } from '../../api/checkab
 import { createCheck } from '../../api/checks';
 import type { ClientRole } from '../../api/myClients';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -65,6 +66,7 @@ export function NewCheck({ deps }: { deps: NewCheckDeps }) {
 
   const clientPath = `/my-clients/${encodeURIComponent(clientName)}`;
   return <section className="page">
+    <BackLink to={`${clientPath}/checks`}>{t('checks.new.back')}</BackLink>
     <p className="category-context">{clientName}</p>
     <PageHeading focusOnMount focusKey={clientName}>{t('checks.new.heading')}</PageHeading>
     <section className="categories-results">
@@ -85,7 +87,6 @@ export function NewCheck({ deps }: { deps: NewCheckDeps }) {
         </li>)}
       </ul>}
     </section>
-    <Link className="manager-back-link" to={`${clientPath}/checks`}>{t('checks.new.back')}</Link>
   </section>;
 }
 

@@ -9,6 +9,7 @@ import { ErrorNotice } from '../../components/ErrorNotice';
 import { FormField } from '../../components/FormField';
 import { fieldErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
 import { PageHeading } from '../../components/PageHeading';
+import { BackLink } from '../../components/BackLink';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError';
 import { useSubmit } from '../../hooks/useSubmit';
@@ -160,7 +161,7 @@ export function ClientRename({ deps }: { deps: ClientRenameDeps }) {
 
   return <section className="page">
     {loading && <><PageHeading focusOnMount>{t('clients.renameHeading')}</PageHeading><p className="status-loading" role="status" aria-live="polite">{t('clients.loadingDetail')}</p></>}
-    {notFound && <><PageHeading focusOnMount>{t('clients.notFound')}</PageHeading><Link to="/clients">{t('clients.backToList')}</Link></>}
+    {notFound && <><BackLink to="/clients">{t('clients.backToList')}</BackLink><PageHeading focusOnMount>{t('clients.notFound')}</PageHeading></>}
     {loadError && <><PageHeading focusOnMount>{t('clients.renameHeading')}</PageHeading><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>{t('clients.retry')}</button></>}
     {client && !notFound && <>
       <PageHeading focusOnMount focusKey={routeName}>{t('clients.renameHeading')}</PageHeading>

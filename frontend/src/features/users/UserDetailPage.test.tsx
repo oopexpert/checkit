@@ -7,6 +7,7 @@ import { fetchPolicies } from '../../api/policies';
 import { deleteUser, getUser, resetPassword } from '../../api/users';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { UserDetailPage } from './UserDetailPage';
 import { PageHeading } from '../../components/PageHeading';
 
@@ -40,6 +41,7 @@ describe('UserDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'anna' })).toBeInTheDocument();
     expect(screen.getByText('Passwort gesetzt')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Zur Benutzerliste' })).toHaveAttribute('href', '/users');
+    expectBackLinkBeforeHeading('Zur Benutzerliste', 'anna');
     expect(screen.getByRole('heading', { name: 'Passwort' })).toBeInTheDocument();
     expect(screen.getByText('Das Initialpasswort muss mindestens 8 und höchstens 128 Zeichen enthalten.')).toBeInTheDocument();
     expect(screen.getByText('Der Benutzer muss das Passwort bei der nächsten Anmeldung ändern. Bestehende Sitzungen enden.')).toBeInTheDocument();

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -18,12 +19,14 @@ export function ManagersPage() {
 
   if (data.notFound) return <ClientNotFound backTo="/clients" />;
   if (data.failed) return <section className="page">
+    <BackLink to="/clients">{t('clients.backToList')}</BackLink>
     <PageHeading focusOnMount>{translate('managers.heading', { client: clientName })}</PageHeading>
     <ErrorNotice code="GENERIC" />
     <button className="button button--secondary" type="button" onClick={data.reload}>{t('managers.retry')}</button>
   </section>;
 
   return <section className="page">
+    <BackLink to="/clients">{t('clients.backToList')}</BackLink>
     <PageHeading focusOnMount focusKey={canonicalClientName}>{translate('managers.heading', { client: canonicalClientName })}</PageHeading>
     {data.loading && <p className="status-loading" role="status" aria-live="polite">{t('managers.loading')}</p>}
     {data.list && <AssignmentPanel assignLabelKey="managers.assign" assignPendingKey="managers.assignPending"
@@ -32,6 +35,5 @@ export function ManagersPage() {
       candidates={data.candidates.filter((username) => !data.list?.managers.some((manager) => manager.username === username))}
       loading={data.loading} failed={data.candidatesFailed} onRetry={data.reload} onAssign={data.assign}
       canRevoke onRevoke={data.revoke} clientName={canonicalClientName} />}
-    <Link className="manager-back-link" to="/clients">{t('clients.backToList')}</Link>
   </section>;
 }

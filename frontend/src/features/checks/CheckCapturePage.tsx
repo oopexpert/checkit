@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client';
 import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason, updateCheckUnitReason, type CheckItemUpdate, type CheckStructure, type CheckStructureItem, type CheckStructureRating, type CheckStructureUnit } from '../../api/checks';
 import { useOptionalAuth } from '../../auth/AuthProvider';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -588,7 +589,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   if (membership === 'not-found') return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
   if (membership !== 'member') return <section className="page"><p role="status">{t('categories.loadingMembership')}</p></section>;
-  if (notFound) return <section className="page"><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t(checkNotFound ? 'checks.capture.checkNotFound' : 'checks.capture.itemNotFound')}</p><Link to={checkNotFound ? basePath : overviewPath}>{t(checkNotFound ? 'checks.delete.backToList' : 'checks.capture.overview')}</Link></section>;
+  if (notFound) return <section className="page"><BackLink to={checkNotFound ? basePath : overviewPath}>{t(checkNotFound ? 'checks.delete.backToList' : 'checks.capture.overview')}</BackLink><PageHeading focusOnMount>{t('checks.capture.heading')}</PageHeading><p role="alert">{t(checkNotFound ? 'checks.capture.checkNotFound' : 'checks.capture.itemNotFound')}</p></section>;
 
   const evaluatedRatings = current
     ? current.item.ratings.filter((rating) => !ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes))

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { completeCheck, fetchCheckStructure, type CheckStructure, type MissingRating } from '../../api/checks';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -90,11 +91,12 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
   if (membership !== 'member') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
 
   return <section className="page check-summary">
+    <BackLink to={listPath}>{t(notFound ? 'checks.summary.backToList' : 'checks.backToChecks')}</BackLink>
     <PageHeading focusOnMount focusKey={`${clientName}:${check}:${detail?.profile ?? ''}`}>{t('checks.summary.heading')}</PageHeading>
     <div className="check-summary__content">
       {!detail && !loadingError && !notFound && <p role="status">{t('checks.summary.loading')}</p>}
       {loadingError && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('checks.summary.retry')}</button></div>}
-      {notFound && <><p role="alert">{t('checks.summary.notFound')}</p><Link to={listPath}>{t('checks.summary.backToList')}</Link></>}
+      {notFound && <p role="alert">{t('checks.summary.notFound')}</p>}
       {detail && <>
         <p className="check-summary__missing" role="status">{detail.summary.missing === 0
           ? t('checks.summary.noMissing') : t('checks.summary.missing', { count: detail.summary.missing })}</p>
@@ -124,7 +126,6 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
         </button>
       </>}
     </div>
-    <Link className="manager-back-link" to={listPath}>{t('checks.backToChecks')}</Link>
   </section>;
 }
 

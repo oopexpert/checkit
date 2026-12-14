@@ -293,7 +293,7 @@ export async function run(ctx) {
     await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-3.9 404 im Löschdialog auslösen')
     await waitExpression(`!!document.querySelector('dialog[open] [role=alert]') && document.querySelector('dialog[open] [role=alert]').textContent.trim()==='Dieses Prüfprofil existiert nicht mehr.' && !!document.querySelector('dialog[open]')`, '404 hält den Dialog mit verständlicher Meldung offen')
     await clickText('dialog[open] button', 'Abbrechen', 'US-3.9 404-Dialog schließen')
-    await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Dieses Prüfprofil existiert nicht mehr.' && !![...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Zurück zu den Prüfprofilen')`, 'Schließen des 404-Dialogs lädt den Zustand mit Listenrückweg')
+    await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Dieses Prüfprofil existiert nicht mehr.' && !![...document.querySelectorAll('a.manager-back-link--top')].find(a=>a.textContent.trim()==='Zurück zu den Prüfprofilen')`, 'Schließen des 404-Dialogs lädt den Zustand mit Listenrückweg oben im Inhalt')
     await navigateDirect(`${baseUrl}${K.demoCategoryPath }`)
     await waitExpression(`document.querySelector('h1')?.textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Detailseite Sanitär in Klinik Nord')
     return 'Ein DELETE 204 bei Doppelklick; Zahlen, Abbruch/Escape, h1-Fokus und 404-Neuladen geprüft; Name wiederverwendbar, Hilfsdaten bereinigt; anna zurück auf Sanitärdetail'

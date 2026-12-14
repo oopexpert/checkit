@@ -1,6 +1,29 @@
 export async function run(ctx) {
   const { step, navigateDirect, baseUrl, inspectionClientPath, waitExpression, hasNavigationLink, inspectionProfilePath, require, evaluate, send, restoreWindowViewport, loginAs, logout, structureCheckPath, checkCreateRequests, doubleClick, accounts, click, clientDeleteRequests, clickText, pressEscape, CAPTURE_IDS, fill, checkEntryWriteRequests, settle, pressKey, S, K } = ctx
 
+  const assertBackLinkLayout = async (path, label, headingName, pageName) => {
+    await navigateDirect(`${baseUrl}${path}`)
+    await waitExpression(`!![...document.querySelectorAll('a.manager-back-link--top')].find(a=>a.textContent.trim()===${JSON.stringify(label)})&&document.querySelector('h1')?.textContent.trim()===${JSON.stringify(headingName)}`, `${pageName}: konkreter Rücklink und h1`)
+    const layout = await evaluate(`(()=>{const a=[...document.querySelectorAll('a.manager-back-link--top')].find(link=>link.textContent.trim()===${JSON.stringify(label)}).getBoundingClientRect();const h=document.querySelector('h1').getBoundingClientRect();return {link:{top:a.top,left:a.left},heading:{top:h.top,left:h.left}}})()`)
+    await require(layout.link.top < layout.heading.top && Math.abs(layout.link.left - layout.heading.left) <= 1,
+      `${pageName}: Rücklink muss oberhalb der h1 und linksbündig stehen: ${JSON.stringify(layout)}`)
+    return `Rücklink ${layout.link.top.toFixed(1)} px oberhalb der h1 bei gleicher linker Kante (${layout.link.left.toFixed(1)} px)`
+  }
+
+  // Neue UX1-Messungen lesen nur vorbereitete Inhalte aus der festen Datenbasis Klinik/Abschluss.
+  // Aufruf: --only "UX1" --login anna; Folgezustand: anna auf der Seite „Neue Prüfung“, keine Daten geändert.
+  await step('UX1 Rücklinks Mandantenübersicht: oben links über der h1', async () => {
+    return assertBackLinkLayout('/my-clients/Abschluss', 'Meine Mandanten', 'Abschluss', 'Mandantenübersicht')
+  })
+  await step('UX1 Rücklinks Kategorien: oben links über der h1', async () =>
+    assertBackLinkLayout('/my-clients/Abschluss/categories', 'Zur Mandantenübersicht', 'Kategorien', 'Kategorien'))
+  await step('UX1 Rücklinks Prüfprofile: oben links über der h1', async () =>
+    assertBackLinkLayout('/my-clients/Abschluss/profiles', 'Zur Mandantenübersicht', 'Prüfprofile', 'Prüfprofile'))
+  await step('UX1 Rücklinks Prüfungsliste: oben links über der h1', async () =>
+    assertBackLinkLayout('/my-clients/Abschluss/checks', 'Zur Mandantenübersicht', 'Prüfungen', 'Prüfungsliste'))
+  await step('UX1 Rücklinks Neue Prüfung: oben links über der h1', async () =>
+    assertBackLinkLayout('/my-clients/Abschluss/checks/new', 'Zu den Prüfungen', 'Neue Prüfung', 'Neue Prüfung'))
+
   await step('US-4.8 Prüfer sieht Prüfungen und nur das freigegebene Profil', async () => {
     await navigateDirect(`${baseUrl}${K.inspectionClientPath }`)
     await waitExpression(`location.pathname===${JSON.stringify(K.inspectionClientPath )}&&${K.hasNavigationLink ('Prüfungen')}`, 'US-4.8 Prüfernavigation im Mandanten')

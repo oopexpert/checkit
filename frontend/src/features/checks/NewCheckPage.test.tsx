@@ -8,6 +8,7 @@ import { createCheck, fetchCheckStructure } from '../../api/checks';
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { NewCheck, NewCheckPage } from './NewCheckPage';
 import { CheckOverviewPlaceholder } from './CheckOverviewPlaceholder';
 
@@ -36,6 +37,7 @@ describe('NewCheckPage', () => {
     ] });
     const { container } = renderPage();
     const heading = await screen.findByRole('heading', { level: 1, name: 'Neue Prüfung' });
+    expectBackLinkBeforeHeading('Zu den Prüfungen', 'Neue Prüfung');
     await waitFor(() => expect(heading).toHaveFocus());
     expect(document.title).toBe('Neue Prüfung – Ähre & Co – CheckIt');
     const cards = await screen.findAllByRole('listitem');

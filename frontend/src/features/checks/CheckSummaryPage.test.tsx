@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client';
 import type { CheckStructure } from '../../api/checks';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { CheckSummary, type CheckSummaryDeps } from './CheckSummaryPage';
 import { PageHeading } from '../../components/PageHeading';
 
@@ -41,6 +42,7 @@ describe('CheckSummary', () => {
     expect(screen.getByRole('link', { name: 'Fehlende ausfüllen' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-check/units/WC%201/items/M%C3%BClleimer');
     expect(view.container.textContent).not.toContain('private-check');
     expect(screen.getByRole('link', { name: 'Zu den Prüfungen' })).toHaveAttribute('href', '/my-clients/Acme/checks');
+    expectBackLinkBeforeHeading('Zu den Prüfungen', 'Prüfung abschließen');
     expect(await runAxe(view.container)).toEqual([]);
   });
 
@@ -89,6 +91,7 @@ describe('CheckSummary', () => {
     renderPage({ load: async () => { throw new ApiError(404, 'CHECK_NOT_FOUND'); } });
     expect(await screen.findByRole('alert')).toHaveTextContent('Diese Prüfung existiert nicht mehr.');
     expect(screen.getByRole('link', { name: 'Zur Prüfungsliste' })).toHaveAttribute('href', '/my-clients/Acme/checks');
+    expectBackLinkBeforeHeading('Zur Prüfungsliste', 'Prüfung abschließen');
   });
 
   it('ist ohne jede Bewertung abschließbar und listet alle fehlenden Bewertungen', async () => {

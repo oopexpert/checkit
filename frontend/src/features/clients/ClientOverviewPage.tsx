@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { fetchMyClient, type MyClient } from '../../api/myClients';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -40,6 +41,7 @@ export function ClientOverviewPage() {
 
   const areas = areasForRole(clientAreas, client.role);
   return <section className="page">
+    <BackLink to="/my-clients">{t('myClients.heading')}</BackLink>
     <PageHeading focusOnMount focusKey={client.name}>{client.name}</PageHeading>
     <p className="client-overview-role">{t(client.role === 'MANAGER' ? 'myClients.manager' : 'myClients.inspector')}</p>
     {areas.length === 0
@@ -47,6 +49,5 @@ export function ClientOverviewPage() {
       : <nav className="client-areas" aria-label={t('clientOverview.areas')}>
         {areas.map((area) => <Link key={area.key} to={`/my-clients/${encodeURIComponent(client.name)}/${area.path}`}>{translate(area.titleKey)}</Link>)}
       </nav>}
-    <Link className="manager-back-link" to="/my-clients">{t('myClients.heading')}</Link>
   </section>;
 }

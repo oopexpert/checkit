@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { fetchCheckStructure, fetchChecks, type CheckRecord, type CheckStructure } from '../../api/checks';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -84,6 +85,7 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
     navigate({ search: next.toString() ? `?${next.toString()}` : '' }, { replace: true });
   };
   return <section className="page">
+    <BackLink to={clientPath}>{t('checks.back')}</BackLink>
     <p className="category-context">{clientName}</p>
     <PageHeading focusOnMount focusKey={clientName}>{t('checks.heading')}</PageHeading>
     <div className="clients-actions"><Link className="button users-create-link" to={`${clientPath}/checks/new`}>{t('checks.newAction')}</Link></div>
@@ -125,6 +127,5 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
         </ul>
       </>}
     </section>
-    <Link className="manager-back-link" to={clientPath}>{t('checks.back')}</Link>
   </section>;
 }

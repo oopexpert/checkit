@@ -6,6 +6,7 @@ import { ApiError, resetApiClientForTests } from '../../api/client';
 import { fetchManagerCandidates, fetchManagers, assignManager, revokeManager } from '../../api/assignments';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { ManagersPage } from './ManagersPage';
 
 vi.mock('../../api/assignments', () => ({ fetchManagers: vi.fn(), fetchManagerCandidates: vi.fn(), assignManager: vi.fn(), revokeManager: vi.fn() }));
@@ -40,6 +41,7 @@ describe('ManagersPage', () => {
   it('zeigt Fokus, Titel, Leerzustand, Auswahl und keine technischen Angaben', async () => {
     const { container } = renderPage();
     const heading = await screen.findByRole('heading', { name: 'Manager von Ähre & Co' });
+    expectBackLinkBeforeHeading('Zur Mandantenliste', 'Manager von Ähre & Co');
     await waitFor(() => expect(heading).toHaveFocus());
     expect(await screen.findByText('Dieser Mandant hat noch keinen Manager.')).toBeInTheDocument();
     expect(screen.getByText('0 Manager')).toBeInTheDocument();

@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client';
 import type { CheckStructure } from '../../api/checks';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { CheckOverview, type CheckOverviewDeps } from './CheckOverviewPlaceholder';
 import { Checks } from './ChecksPage';
 
@@ -56,6 +57,7 @@ describe('CheckOverview', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual(['WC 2 (Sanitär)', 'Flur EG (Flur)']);
     expect(view.container.textContent).not.toContain('private-id');
     expect(screen.getByRole('link', { name: 'Zu den Prüfungen' })).toHaveAttribute('href', '/my-clients/Acme/checks');
+    expectBackLinkBeforeHeading('Zu den Prüfungen', 'Standard – Version 3');
     expect(await runAxe(view.container)).toEqual([]);
   });
 
@@ -112,7 +114,7 @@ describe('CheckOverview', () => {
     const missingBackLink = screen.getByRole('link', { name: 'Zu den Prüfungen' });
     const missingHeading = screen.getByRole('heading', { level: 1, name: 'Prüfung' });
     expect(missingBackLink.compareDocumentPosition(missingHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(missing.container.querySelector('.manager-back-link')).toBe(missingBackLink);
+    expect(missing.container.querySelector('.manager-back-link--top')).toBe(missingBackLink);
     expect(screen.queryByText('private-id')).not.toBeInTheDocument();
     expect(await runAxe(missing.container)).toEqual([]);
     missing.unmount();

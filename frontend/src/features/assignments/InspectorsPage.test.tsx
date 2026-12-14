@@ -7,6 +7,7 @@ import { assignInspector, fetchInspectorCandidates, fetchInspectors, revokeInspe
 import { fetchMyClient } from '../../api/myClients';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { InspectorsPage } from './InspectorsPage';
 
 vi.mock('../../api/assignments', () => ({ fetchInspectors: vi.fn(), fetchInspectorCandidates: vi.fn(), assignInspector: vi.fn(), revokeInspector: vi.fn() }));
@@ -55,6 +56,7 @@ describe('InspectorsPage', () => {
     expect(screen.getByText('0 Personen mit Prüfrecht')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Prüfer zuordnen' })).toBeEnabled();
     expect(screen.getByRole('link', { name: 'Zur Mandantenübersicht' })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co');
+    expectBackLinkBeforeHeading('Zur Mandantenübersicht', 'Prüfer von Ähre & Co');
     expect(await runAxe(container)).toEqual([]);
   });
 

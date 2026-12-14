@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { resetApiClientForTests } from '../../api/client';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
+import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHeading';
 import { ClientOverviewPage } from './ClientOverviewPage';
 import { areasForRole, clientAreas } from './clientAreas';
 function renderPage(name = 'Acme') {
@@ -29,6 +30,7 @@ describe('ClientOverviewPage', () => {
     expect(screen.queryByRole('link', { name: 'Prüfprofile' })).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Meine Mandanten' })).toHaveAttribute('href', '/my-clients');
+    expectBackLinkBeforeHeading('Meine Mandanten', 'Ähre');
     expect(await runAxe(document.body)).toEqual([]);
   });
 

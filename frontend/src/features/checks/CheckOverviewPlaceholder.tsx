@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { deleteCheck, fetchCheckStructure, reopenCheck, updateCheckUnitReason, type CheckStructure, type CheckStructureUnit } from '../../api/checks';
 import { ClientNotFound } from '../../components/ClientNotFound';
+import { BackLink } from '../../components/BackLink';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
@@ -176,7 +177,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found' || clientNotFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (notFound) return <section className="page">
-    <Link className="manager-back-link check-overview__back" to={listPath}>{t('checks.backToChecks')}</Link>
+    <BackLink className="check-overview__back" to={listPath}>{t('checks.backToChecks')}</BackLink>
     <PageHeading focusOnMount>{t('checks.overview.heading')}</PageHeading>
     <p role="alert">{t('checks.overview.notFound')}</p>
   </section>;
@@ -189,7 +190,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
 
   const heading = detail ? t('checks.overview.title', { profile: detail.profile, number: detail.releaseNumber }) : t('checks.overview.heading');
   return <section className="page">
-    <Link className="manager-back-link check-overview__back" to={listPath}>{t('checks.backToChecks')}</Link>
+    <BackLink className="check-overview__back" to={listPath}>{t('checks.backToChecks')}</BackLink>
     <div className="check-overview__header">
       <PageHeading focusOnMount focusKey={`${clientName}:${check}:${detail?.profile ?? ''}:${detail?.state ?? ''}`}>{heading}</PageHeading>
       {detail && (deps.role === 'MANAGER' || (deps.role === 'INSPECTOR' && detail.state === 'OPEN')) && <DeleteEntityAction
