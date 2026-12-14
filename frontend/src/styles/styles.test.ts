@@ -97,6 +97,10 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(contrast(colorToken('color-text'), colorToken('color-background'))).toBeGreaterThanOrEqual(7);
   });
 
+  it('reserviert in der offenen Abschlussspalte die Datumszeile ohne sichtbaren Platzhalter', () => {
+    expect(baseCss).toMatch(/\.check-overview__completed\s*>\s*dd:first-of-type\s*\{[^}]*min-block-size:\s*1lh/);
+  });
+
   it('zeigt die Hauptaktion der Erfassung auch als Link (a) in voller Breite, mit Abstand und ohne Unterstreichung (a ist ohne display inline und ignorierte Breite und Abstand)', () => {
     expect(baseCss).toMatch(/\.check-capture__primary\s*\{[^}]*display:\s*flex[^}]*width:\s*100%[^}]*margin-block:\s*var\(--space-4\)[^}]*text-decoration:\s*none/);
   });

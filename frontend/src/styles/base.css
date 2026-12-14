@@ -278,6 +278,7 @@ body {
 .check-overview__metadata .check-overview__created-at--grows { flex: 1 1 0; text-align: right; }
 .check-overview__metadata dt { color: var(--color-text-muted); font-weight: var(--font-weight-heading); }
 .check-overview__metadata dd { margin: 0; overflow-wrap: anywhere; }
+.check-overview__completed > dd:first-of-type { min-block-size: 1lh; }
 .check-overview__completed dd + dd { margin-top: var(--space-3); }
 .check-overview__delete-action > .button,
 .check-overview__reopen,
