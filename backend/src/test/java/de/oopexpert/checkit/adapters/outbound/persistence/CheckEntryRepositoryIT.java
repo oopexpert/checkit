@@ -33,7 +33,7 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 
-/** Integrationsrisiko: PostgreSQL-Constraints, Composite-FKs, tenant/owner SQL-Filter und FOR UPDATE-Serialisierung. */
+/** Integrationsrisiko: PostgreSQL-Migrationen, Constraints, Composite-FKs, tenant/owner SQL-Filter und FOR UPDATE-Serialisierung. */
 @Tag("integration")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class CheckEntryRepositoryIT {
@@ -60,6 +60,7 @@ class CheckEntryRepositoryIT {
     void v21NormalizesReasonedItemLegacyDataAndEnforcesItsCheck() throws Exception {
         Fixture fixture = fixture("entries-v21-legacy");
         Fixture zeroQuantityFixture = fixture("entries-v23-zero-quantity");
+        Fixture positiveQuantityFixture = fixture("entries-v23-positive-quantity");
         try (var connection = pool.getConnection();
                 var item = connection.prepareStatement("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,"
                         + "categorized_check_element_type_id,quantity,reason) SELECT id,profile_release_id,schema_release_id,?,?,3,'alt' "
@@ -87,6 +88,25 @@ class CheckEntryRepositoryIT {
             rating.setLong(3, zeroQuantityFixture.qualityId()); rating.setLong(4, zeroQuantityFixture.checkRowId());
             assertEquals(1, rating.executeUpdate());
         }
+        try (var connection = pool.getConnection();
+                var item = connection.prepareStatement("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,"
+                        + "categorized_check_element_type_id,quantity) SELECT id,profile_release_id,schema_release_id,?,?,4 FROM check_record WHERE id=?");
+                var value = connection.prepareStatement("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,"
+                        + "categorized_check_element_type_id,quality_element_type_id,value) SELECT id,profile_release_id,schema_release_id,?,?,?,1 "
+                        + "FROM check_record WHERE id=?");
+                var reason = connection.prepareStatement("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,"
+                        + "categorized_check_element_type_id,quality_element_type_id,reason) SELECT id,profile_release_id,schema_release_id,?,?,?,'Zeilengrund' "
+                        + "FROM check_record WHERE id=?")) {
+            item.setLong(1, positiveQuantityFixture.unitId()); item.setLong(2, positiveQuantityFixture.assignmentId());
+            item.setLong(3, positiveQuantityFixture.checkRowId());
+            assertEquals(1, item.executeUpdate());
+            value.setLong(1, positiveQuantityFixture.unitId()); value.setLong(2, positiveQuantityFixture.assignmentId());
+            value.setLong(3, positiveQuantityFixture.qualityId()); value.setLong(4, positiveQuantityFixture.checkRowId());
+            assertEquals(1, value.executeUpdate());
+            reason.setLong(1, positiveQuantityFixture.unitId()); reason.setLong(2, positiveQuantityFixture.assignmentId());
+            reason.setLong(3, positiveQuantityFixture.secondQualityId()); reason.setLong(4, positiveQuantityFixture.checkRowId());
+            assertEquals(1, reason.executeUpdate());
+        }
 
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
 
@@ -95,6 +115,11 @@ class CheckEntryRepositoryIT {
         assertEquals(List.of("null:Menge 0"), queryItem(zeroQuantityFixture.checkRowId()));
         assertEquals(0, countRatings(zeroQuantityFixture.checkRowId(), zeroQuantityFixture.unitId(), zeroQuantityFixture.assignmentId()),
                 "Menge-0-Ratings werden wie V21-Begründungen entfernt");
+        assertEquals(List.of("4:null"), queryItem(positiveQuantityFixture.checkRowId()),
+                "V23 lässt ein Prüfmerkmal mit positiver Menge unverändert");
+        assertEquals(List.of("1:null", "null:Zeilengrund"), queryRatingsForUnit(
+                positiveQuantityFixture.checkRowId(), positiveQuantityFixture.unitId()),
+                "V23 erhält Wert und Zeilenbegründung bei positiver Menge");
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
                 "UPDATE check_item SET reason=NULL,quantity=0 WHERE check_id=? AND unit_id=? AND categorized_check_element_type_id=?")) {
             statement.setLong(1, zeroQuantityFixture.checkRowId()); statement.setLong(2, zeroQuantityFixture.unitId());
@@ -251,9 +276,6 @@ class CheckEntryRepositoryIT {
         entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund B");
         assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
                 .notRated().get(fixture.secondQualityId()), "geänderte Begründung wird aktualisiert");
-        assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
-                .notRated().get(fixture.secondQualityId()), "Prüfmerkmal-Begründung bleibt gespeichert");
-
         var emptyRating = new java.util.LinkedHashMap<Long, BigDecimal>();
         emptyRating.put(fixture.secondQualityId(), null);
         entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), emptyRating);
@@ -676,7 +698,7 @@ class CheckEntryRepositoryIT {
     }
     private static List<String> queryItem(long checkId) throws SQLException {
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
-                "SELECT COALESCE(quantity::text,'null') || ':' || reason FROM check_item WHERE check_id=?")) {
+                "SELECT COALESCE(quantity::text,'null') || ':' || COALESCE(reason,'null') FROM check_item WHERE check_id=?")) {
             statement.setLong(1, checkId);
             try (var rows = statement.executeQuery()) { return rows.next() ? List.of(rows.getString(1)) : List.of(); }
         }
