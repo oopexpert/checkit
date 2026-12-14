@@ -255,6 +255,8 @@ describe('CheckOverview', () => {
     expect(manager.container.querySelector('.check-overview__delete-action')).toBeInTheDocument();
     const column = manager.container.querySelector('.check-overview__completed') as HTMLElement;
     expect(within(column).getByRole('button', { name: 'Wieder öffnen' })).toHaveClass('check-overview__reopen');
+    expect(within(column).queryByRole('link', { name: 'Prüfung abschließen' })).not.toBeInTheDocument();
+    expect(within(column).getByRole('time')).toHaveTextContent('10.12.2026');
     expect(manager.container.querySelector('.check-overview__delete-action')).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader', { name: 'Zustand' })).toHaveLength(2);
     expect(screen.queryByText('Abgeschlossen')).not.toBeInTheDocument();
@@ -267,14 +269,26 @@ describe('CheckOverview', () => {
     expect([...inspector.container.querySelectorAll('.check-overview__metadata dt')].map((node) => node.textContent)).toEqual(['Angelegt am', 'Abgeschlossen am']);
     expect(inspector.container.querySelector('.check-overview__created-at--grows')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Prüfung abschließen' })).not.toBeInTheDocument();
     inspector.unmount();
   });
 
-  it('nennt bei offenen Prüfungen keinen Zustand und lässt die dritte Spalte leer', async () => {
-    const view = renderOverview(async () => structure, 'MANAGER');
-    await screen.findByRole('heading', { level: 1, name: 'Standard – Version 3' });
-    expect([...view.container.querySelectorAll('.check-overview__metadata dt')].map((node) => node.textContent)).toEqual(['Angelegt am']);
-    expect(view.container.querySelector('.check-overview__completed')).toBeNull();
+  it('zeigt bei offenen Prüfungen die leere Abschlussspalte mit Link zur Zusammenfassung', async () => {
+    for (const role of ['MANAGER', 'INSPECTOR'] as const) {
+      const openCheck = role === 'MANAGER' ? { ...structure, createdBy: 'anna' } : structure;
+      const view = renderWithI18n(<MemoryRouter><CheckOverview deps={{ client: 'Acme', canonicalClient: 'Acme', check: 'private-id', membership: 'member', role, load: async () => openCheck }} /></MemoryRouter>);
+      await screen.findByRole('heading', { level: 1, name: 'Standard – Version 3' });
+      expect([...view.container.querySelectorAll('.check-overview__metadata dt')].map((node) => node.textContent)).toEqual(
+        role === 'MANAGER' ? ['Erstellt von', 'Angelegt am', 'Abgeschlossen am'] : ['Angelegt am', 'Abgeschlossen am'],
+      );
+      const column = view.container.querySelector('.check-overview__completed') as HTMLElement;
+      expect(within(column).queryByRole('time')).not.toBeInTheDocument();
+      expect(within(column).getByText('noch nicht abgeschlossen')).toHaveClass('visually-hidden');
+      const completeLink = within(column).getByRole('link', { name: 'Prüfung abschließen' });
+      expect(completeLink).toHaveAttribute('href', '/my-clients/Acme/checks/private-id/summary');
+      expect(await runAxe(view.container)).toEqual([]);
+      view.unmount();
+    }
   });
   it('behält lange Namen vollständig und zeigt den strukturellen Leerzustand', async () => {
     const longName = 'Prüfobjekt '.repeat(10);
@@ -437,7 +451,9 @@ describe('CheckOverview', () => {
     await screen.findByText('Abgeschlossen am');
     const button = screen.getByRole('button', { name: 'Wieder öffnen' });
     await userEvent.dblClick(button);
-    await waitFor(() => expect(screen.queryByText('Abgeschlossen am')).not.toBeInTheDocument());
+    await waitFor(() => expect(view.container.querySelector('.check-overview__completed time')).not.toBeInTheDocument());
+    expect(screen.getByText('Abgeschlossen am')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Prüfung abschließen' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
     expect(reopenCalls).toBe(1);
     const heading = screen.getByRole('heading', { level: 1, name: 'Standard – Version 3' });

@@ -216,12 +216,17 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
         <dl className="check-overview__metadata">
           {deps.role === 'MANAGER' && detail.createdBy && <div className="check-overview__creator"><dt>{t('checks.overview.creatorLabel')}</dt><dd>{detail.createdBy}</dd></div>}
           <div className={!detail.createdBy || deps.role !== 'MANAGER' ? 'check-overview__created-at--grows' : ''}><dt>{t('checks.overview.createdAt')}</dt><dd><time dateTime={detail.createdAt}>{formatDateTime(detail.createdAt, i18n.resolvedLanguage)}</time></dd></div>
-          {detail.state === 'COMPLETED' && <div className="check-overview__completed">
-            {detail.completedAt && <><dt>{t('checks.overview.completedLabel')}</dt><dd><time dateTime={detail.completedAt}>{formatDateTime(detail.completedAt, i18n.resolvedLanguage)}</time></dd></>}
-            {deps.role === 'MANAGER' && <dd><button ref={actionRef} className="button check-overview__reopen" type="button" aria-busy={pending} onClick={() => void reopen()}>
-              {pending ? t('checks.overview.reopenPending') : t('checks.overview.reopen')}
-            </button></dd>}
-          </div>}
+          <div className="check-overview__completed">
+            <dt>{t('checks.overview.completedLabel')}</dt>
+            {detail.state === 'COMPLETED'
+              ? <dd>{detail.completedAt && <time dateTime={detail.completedAt}>{formatDateTime(detail.completedAt, i18n.resolvedLanguage)}</time>}</dd>
+              : <dd><span className="visually-hidden">{t('checks.overview.notCompleted')}</span></dd>}
+            {detail.state === 'COMPLETED'
+              ? deps.role === 'MANAGER' && <dd><button ref={actionRef} className="button check-overview__reopen" type="button" aria-busy={pending} onClick={() => void reopen()}>
+                {pending ? t('checks.overview.reopenPending') : t('checks.overview.reopen')}
+              </button></dd>
+              : <dd><Link className="button check-overview__complete" to={`${listPath}/${encodeURIComponent(check)}/summary`}>{t('checks.summary.complete')}</Link></dd>}
+          </div>
         </dl>
         {detail.state === 'OPEN' && <section className="check-overview__progress">
           <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />

@@ -2,6 +2,23 @@ export async function run(ctx) {
   const { step, navigateDirect, baseUrl, checkUrl, waitExpression, evaluate, require, clickFirstLine, pageState, send, restoreWindowViewport, checkCompletionRequests, clickText, completionPath, click, inspectLogin, doubleClick, until, pause, fill, ApiClient, accounts, CHECK_IDS, checkBase, checkReopenRequests, pressEscape, checkDeleteRequests, checkEntryWriteRequests, focusDescription, timeoutMs, recentResponses, logout, INSPECTION_IDS, S, K } = ctx
 
 
+  await step('US-4.17 Offene Übersicht: Abschließen-Spalte im Kopf', async () => {
+    await navigateDirect(`${baseUrl}${K.checkUrl ('luecken', '')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('luecken', ''))}&&!!document.querySelector('.check-overview__complete')`, 'Konkreter Abschlusslink der offenen Übersicht')
+    const state = await evaluate(`(()=>{const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width}};const label=[...document.querySelectorAll('.check-overview__completed dt')].find(e=>e.textContent.trim()==='Abgeschlossen am');const link=document.querySelector('.check-overview__complete');const column=document.querySelector('.check-overview__completed');const del=[...document.querySelectorAll('.check-overview__header button')].find(e=>e.textContent.trim()==='Prüfung löschen');const meta=document.querySelector('.check-overview__metadata');return {label:label?rect(label):null,link:link?rect(link):null,href:link?.getAttribute('href'),times:column?.querySelectorAll('time').length,del:del?rect(del):null,meta:meta?rect(meta):null}})()`)
+    await require(state.label !== null, `Spaltenbeschriftung „Abgeschlossen am“ fehlt: ${JSON.stringify(state)}`)
+    await require(state.times === 0, `Offene Prüfung darf in der Abschlussspalte kein time-Element zeigen: ${JSON.stringify(state)}`)
+    await require(state.link !== null && state.link.top >= state.label.bottom, `Abschlusslink muss unter der Beschriftung liegen: ${JSON.stringify(state)}`)
+    await require(await evaluate(`document.querySelector('.check-overview__complete')?.getAttribute('href')===location.pathname+'/summary'`), `Abschlusslink muss auf die konkrete Zusammenfassung zeigen: ${JSON.stringify(state)}`)
+    await require(state.link !== null && state.meta !== null && Math.abs(state.meta.right - state.link.right) <= 2, `Abschlusslink muss rechts am Kopfbereich liegen: ${JSON.stringify(state)}`)
+    await require(state.del === null || Math.abs(state.del.width - state.link.width) <= 1, `Abschlusslink muss dieselbe Breite wie „Prüfung löschen“ haben: ${JSON.stringify(state)}`)
+    await click(`document.querySelector('.check-overview__complete')`, 'Prüfung abschließen zur Zusammenfassung')
+    await waitExpression(`location.pathname===${JSON.stringify(`${K.checkUrl ('luecken', '')}/summary`)}&&document.querySelector('.check-summary__units a')`, 'Konkreter Link zu fehlender Bewertung in der Zusammenfassung')
+    await require(await evaluate(`document.querySelector('h1')?.textContent.trim()==='Prüfung abschließen'`), 'Zusammenfassung muss die Überschrift „Prüfung abschließen“ zeigen')
+    return `Abschlusslink unter der Beschriftung, ohne Datum und mit gleicher Aktionsbreite; Zusammenfassung zeigt fehlende Bewertungen; ${await pageState()}`
+  })
+
+
   await step('US-4.17 Lücken: Zusammenfassung und Link zur Erfassung', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('luecken')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('luecken'))}&&!!document.querySelector('.check-summary__units a')`, 'Konkreter Link der vollständigen Lückenliste')
@@ -75,6 +92,22 @@ export async function run(ctx) {
     await click(`document.querySelector('.check-overview__back')`, 'Zu den Prüfungen von der Prüfungsübersicht')
     await waitExpression(`location.pathname==='/my-clients/Abschluss/checks'&&!!document.querySelector('.checks-list')`, 'Prüfungsliste nach Rücknavigation')
     return `Zurück-Link links oberhalb h1 (Abstand ${r.backMargin}), Klick öffnet Prüfungsliste; Beschriftungen ${r.labels.join(', ')} in einer Zeile; keine Zähl- oder Zustandszeile; "Abgeschlossen am" einmal`
+  })
+
+
+  await step('US-4.17 Offene Übersicht bei 320 px: Aktionsbreite und kein Seitenscroll', async () => {
+    await navigateDirect(`${baseUrl}${K.checkUrl ('komplett', '')}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('komplett', ''))}&&!!document.querySelector('.check-overview__completed dt')`, 'Abschlussspalte der offenen Prüfung komplett vor 320 px')
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+    try {
+      await waitExpression(`innerWidth===320&&!!document.querySelector('.check-overview__completed dt')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Abschlussspalte bei 320 px ohne Seitenscroll')
+      await waitExpression(`!!document.querySelector('.check-overview__complete')`, 'Abschlusslink nach responsive Umbruch')
+      const state = await evaluate(`(()=>{const link=document.querySelector('.check-overview__complete');const del=[...document.querySelectorAll('.check-overview__header button')].find(e=>e.textContent.trim()==='Prüfung löschen');const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,left:r.left,right:r.right,width:r.width}};return {link:link?rect(link):null,del:del?rect(del):null,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth}})()`)
+      await require(state.scrollWidth <= state.clientWidth, `Seitenscroll bei 320 px: ${JSON.stringify(state)}`)
+      await require(state.link !== null && state.link.right <= state.clientWidth, `Abschlusslink ragt bei 320 px aus dem Viewport: ${JSON.stringify(state)}`)
+      await require(state.del === null || state.link?.width === state.del.width, `Aktionsbreite springt bei 320 px: ${JSON.stringify(state)}`)
+    } finally { await restoreWindowViewport() }
+    return 'Abschlusslink bei 320 px vollständig erreichbar, Aktionsbreite bleibt stabil, kein Seitenscroll'
   })
   await step('US-4.17 Prüfmerkmale als Tabelle mit vier Spalten und eigener Mengenspalte', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
@@ -254,7 +287,7 @@ export async function run(ctx) {
     await pause(500)
     const requests = checkReopenRequests.slice(before).filter((request) => request.path === reopenPath('wiederoeffnen'))
     await require(requests.length === 1 && requests[0]?.status === 200, `Doppelklick muss genau ein DELETE mit 200 senden: ${JSON.stringify(requests)}`)
-    await require(await evaluate(`!!document.querySelector('.check-overview__progress')&&!!document.querySelector('.check-overview__continue')&&!document.querySelector('.check-overview__completed')&&!document.querySelector('[role=alert]')`), 'Offener Zustand, Erfassungsaktionen oder unerwartete Erfolgsmeldung nicht korrekt')
+    await require(await evaluate(`!!document.querySelector('.check-overview__progress')&&!!document.querySelector('.check-overview__continue')&&!!document.querySelector('.check-overview__complete')&&!document.querySelector('[role=alert]')`), 'Offener Zustand, Erfassungsaktionen oder Abschlusslink fehlen oder unerwartete Erfolgsmeldung sichtbar')
     const detail = await api.get(`/api/clients/Abschluss/checks/${CHECK_IDS.wiederoeffnen}`)
     await require(detail.state === 'OPEN' && detail.summary.missing === 3 && !detail.completedAt, `Wiederöffnen änderte Daten oder Abschlusszeitpunkt unerwartet: ${JSON.stringify({ state: detail.state, missing: detail.summary.missing, completedAt: detail.completedAt })}`)
     const values = (value) => value.units.map((unit) => ({ name: unit.name, items: unit.items.map((item) => ({ checkElementType: item.checkElementType, quantity: item.quantity, reason: item.reason, ratings: item.ratings.map((rating) => ({ qualityElementType: rating.qualityElementType, value: rating.value, state: rating.state })) })) }))
@@ -289,7 +322,7 @@ export async function run(ctx) {
     await click(reopenButton, 'Wieder öffnen nach Änderung im zweiten Fenster')
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('bereitsOffen', ''))}&&!!document.querySelector('.check-overview__progress')&&!!document.querySelector('.check-overview__continue')`, 'Nach Konflikt neu geladene bearbeitbare Ansicht')
     await waitExpression(`document.activeElement===document.querySelector('h1')`, 'Fokus nach Konflikt auf das tatsächlich fokussierte Element h1')
-    await require(await evaluate(`document.body.innerText.includes('Diese Prüfung ist bereits offen.')&&!document.querySelector('.check-overview__completed')`), 'CHECK_NOT_COMPLETED-Meldung oder geladener offener Zustand fehlt')
+    await require(await evaluate(`document.body.innerText.includes('Diese Prüfung ist bereits offen.')&&!!document.querySelector('.check-overview__completed')&&!!document.querySelector('.check-overview__complete')`), 'CHECK_NOT_COMPLETED-Meldung oder geladener offener Kopfbereich mit Abschlusslink fehlt')
     const requests = checkReopenRequests.slice(before).filter((request) => request.path === reopenPath('bereitsOffen'))
     await require(requests.length === 1 && requests[0]?.status === 409, `Erwartet genau ein Konflikt-DELETE mit 409: ${JSON.stringify(requests)}`)
     return 'Hintergrund-DELETE 200; Klick ergibt genau ein DELETE 409, Meldung „Diese Prüfung ist bereits offen.“, neu geladen/bearbeitbar, Fokus auf h1'

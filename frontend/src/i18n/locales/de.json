@@ -324,6 +324,7 @@
       "reasonedRatings_other": "{{count}} Bewertungen begründet nicht bewertet",
       "itemReasoned": "Prüfmerkmal begründet nicht bewertet",
       "completedLabel": "Abgeschlossen am",
+      "notCompleted": "noch nicht abgeschlossen",
       "completedRated": "{{value}} von {{quantity}} erfüllt",
       "completedReasoned": "Nicht bewertet: {{reason}}",
       "completedMissing": "nicht bewertet",
