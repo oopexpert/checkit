@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, FREIGABE, userKeys } from './dataset.mjs'
+import { accounts, clients, FREIGABE, PROFILE_SPERRE, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -92,6 +92,25 @@ for (const key of ['freigabeErst', 'freigabeAendern', 'freigabeLoeschen', 'freig
   if (key === 'freigabeAendern') check(dataClient.managers.includes('anna') && dataClient.managers.includes('cora'), 'Freigabe Aendern: anna und cora sind Managerinnen')
   if (key === 'freigabeFremd') check(dataClient.managers.length === 1 && dataClient.managers[0] === 'cora', 'Freigabe Fremd: cora ist Managerin')
   if (key === 'freigabeProfile') check(dataClient.inspectors.includes('ben'), 'Freigabe Profile: ben ist Pruefer')
+}
+// Profile Sperre (US-3.6): anna verwaltet den Mandanten, genau ein Profil mit gesetzter Zelle (sonst gibt es keine Blockade),
+// Zuordnung und Kategorie vorhanden, kein Pruefobjekt (sonst waere der Blockadegrund ein anderer).
+{
+  const sperre = clients.find((client) => client.key === 'profileSperre')
+  check(Boolean(sperre) && sperre.name === PROFILE_SPERRE.name, `Mandant ${PROFILE_SPERRE.name} vorhanden`)
+  const anna = clientsByUser.anna
+  if (sperre && anna) {
+    check(sperre.managers.length === 1 && sperre.managers[0] === 'anna' && sperre.inspectors.length === 0, `Mandant ${PROFILE_SPERRE.name}: anna ist Managerin, kein Pruefer`)
+    const base = `/api/clients/${encodeURIComponent(PROFILE_SPERRE.name)}`
+    const profileList = await anna.get(`${base}/profiles`)
+    check((profileList.profiles ?? []).map((profile) => profile.name).join(',') === PROFILE_SPERRE.profile, `Mandant ${PROFILE_SPERRE.name}: Profile ${(profileList.profiles ?? []).map((profile) => profile.name).join(', ')} (erwartet ${PROFILE_SPERRE.profile})`)
+    const units = await anna.get(`${base}/units-under-test`)
+    check((units.unitsUnderTest ?? []).length === 0, `Mandant ${PROFILE_SPERRE.name}: ${(units.unitsUnderTest ?? []).length} Pruefobjekte (erwartet 0)`)
+    const matrix = await anna.get(`${base}/profiles/${encodeURIComponent(PROFILE_SPERRE.profile)}/quality-elements`)
+    const row = matrix.categories?.find((entry) => entry.name === PROFILE_SPERRE.category)?.rows?.find((entry) => entry.checkElementType === PROFILE_SPERRE.checkType)
+    check(Boolean(row) && row.selected.length === 1 && row.selected[0] === PROFILE_SPERRE.qualityType,
+      `Mandant ${PROFILE_SPERRE.name}: Zelle ${PROFILE_SPERRE.category} / ${PROFILE_SPERRE.checkType} / ${PROFILE_SPERRE.qualityType} gesetzt (gefunden: ${JSON.stringify(row?.selected ?? null)})`)
+  }
 }
 console.log(`Ergebnis: ${failures === 0 ? 'Datenbasis in Ordnung' : `${failures} Abweichung(en)`}, ${Date.now() - started} ms`)
 process.exit(failures === 0 ? 0 : 1)

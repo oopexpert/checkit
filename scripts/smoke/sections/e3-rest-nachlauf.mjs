@@ -1,105 +1,11 @@
 export async function run(ctx) {
-  const { step, evaluate, require, profileHelperClientName, randomBytes, navigateDirect, baseUrl, waitExpression, click, send, restoreWindowViewport, clickText, logout, loggedIn, fill, newPassword, deletionManagerNewPassword, demoCategoryPath, demoCategoryName, profileDeleteRequests, pressEscape, doubleClick, demoClientName, demoProfileListPath, demoProfileName, demoProfilePath, demoVisibleQualityName, demoSmellQualityName, demoFlurCategoryName, demoGeruchTypeName, demoFensterTypeName, demoTypeName, demoProfileApiPath, demoManagerClientPath, demoUnitsPath, categoryTypeDeleteRequests, demoCategoriesPath, S, K } = ctx
+  const { step, evaluate, require, profileHelperClientName, randomBytes, navigateDirect, baseUrl, waitExpression, click, send, restoreWindowViewport, clickText, fill, demoCategoryPath, demoCategoryName, profileDeleteRequests, pressEscape, doubleClick, demoClientName, demoProfileListPath, demoProfileName, demoProfilePath, demoVisibleQualityName, demoSmellQualityName, demoFlurCategoryName, demoGeruchTypeName, demoFensterTypeName, demoTypeName, demoProfileApiPath, demoManagerClientPath, demoUnitsPath, categoryTypeDeleteRequests, demoCategoriesPath, S, K } = ctx
 
-  // US-3.6 nutzt ausschließlich den E3-Hilfsmandanten. Die angelegten Inhalte bleiben dort bewusst bestehen;
-  // bestehende US-3.x-Aufräumschritte am Demo-Mandanten bleiben dadurch unverändert. Endzustand: anna auf Sanitärdetail.
-  await step('US-3.6 Löschblockaden durch Prüfprofile', async () => {
-    const helper = await evaluate(`fetch('/api/my/clients',{cache:'no-store'}).then(r=>r.json()).then(b=>b.clients?.find(c=>c.name.startsWith('Prüfprofile ')))`)
-    await require(Boolean(helper), 'Der Snapshot enthält keinen zugeordneten Hilfsmandanten für US-3.6')
-    S.profileHelperClientName  = helper.name
-    const suffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
-    const profile = `Blockade ${suffix}`
-    const category = `Löschprobe ${suffix}`
-    const checkType = `Merkmal ${suffix}`
-    const qualityType = `Sauber ${suffix}`
-    const api = `/api/clients/${encodeURIComponent(S.profileHelperClientName )}`
-    const result = await evaluate(`(async()=>{
-      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json())
-      const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken}
-      const post=async(path,body)=>{const r=await fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});const b=await r.json().catch(()=>({}));return {status:r.status,code:b.code}}
-      const ready=(r,code)=>r.status===201||(r.status===409&&r.code===code)
-      const profileResult=await post(${JSON.stringify(`${api}/profiles`)},{name:${JSON.stringify(profile)}})
-      const categoryResult=await post(${JSON.stringify(`${api}/categories`)},{name:${JSON.stringify(category)}})
-      const typeResult=await post(${JSON.stringify(`${api}/check-element-types`)},{name:${JSON.stringify(checkType)},unit:'Stück'})
-      const assignmentResult=await post(${JSON.stringify(`${api}/categories/${encodeURIComponent(category)}/check-element-types`)},{checkElementType:${JSON.stringify(checkType)},importance:5})
-      const qualityTypeResult=await post(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-element-types`)},{name:${JSON.stringify(qualityType)}})
-      const cellResult=await post(${JSON.stringify(`${api}/profiles/${encodeURIComponent(profile)}/quality-elements`)},{category:${JSON.stringify(category)},checkElementType:${JSON.stringify(checkType)},qualityElementType:${JSON.stringify(qualityType)}})
-      return {profile:ready(profileResult,'PROFILE_ALREADY_EXISTS'),category:ready(categoryResult,'CATEGORY_ALREADY_EXISTS'),type:ready(typeResult,'CHECK_ELEMENT_TYPE_ALREADY_EXISTS'),assignment:ready(assignmentResult,'CATEGORY_TYPE_ALREADY_EXISTS'),qualityType:ready(qualityTypeResult,'QUALITY_ELEMENT_TYPE_ALREADY_EXISTS'),cell:cellResult.status===201||(cellResult.status===409&&cellResult.code==='QUALITY_ELEMENT_ALREADY_EXISTS'),profileStatus:profileResult,categoryStatus:categoryResult,typeStatus:typeResult,assignmentStatus:assignmentResult,qualityTypeStatus:qualityTypeResult,cellStatus:cellResult}
-    })()`)
-    await require(result.profile && result.category && result.type && result.assignment && result.qualityType && result.cell,
-      `US-3.6-Daten konnten nicht angelegt werden: ${JSON.stringify(result)}`)
-
-    const categoryPath = `/my-clients/${encodeURIComponent(S.profileHelperClientName )}/categories/${encodeURIComponent(category)}`
-    const assignmentButton = `button[aria-label=${JSON.stringify(`Zuordnung von ‚${checkType}‘ entfernen`)}]`
-    await navigateDirect(`${baseUrl}${categoryPath}`)
-    await waitExpression(`!!document.querySelector(${JSON.stringify(assignmentButton)})`, 'Konkrete Zuordnung für US-3.6')
-    await click(`document.querySelector(${JSON.stringify(assignmentButton)})`, 'US-3.6 Zuordnung entfernen öffnen')
-    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-3.6 Profilblockade auslösen')
-    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('.reference-conflict[role=alert]')?.innerText.includes(${JSON.stringify(profile)})`, 'Zuordnungsdialog nennt das Prüfprofil')
-    await waitExpression(`document.activeElement===document.querySelector('dialog[open] button.button--danger')`, 'Fokus bleibt auf der Zuordnungsaktion')
-    const assignmentAlertText = await evaluate(`document.querySelector('.reference-conflict[role=alert]')?.innerText ?? 'kein Alert'`)
-    await require(assignmentAlertText.includes('Betroffenes Prüfprofil (1):') && assignmentAlertText.includes('Entfernen Sie zuerst diese Qualitätsmerkmale in den Prüfprofilen.'), `Zuordnungsblockade hat keine lesbare Einleitung oder Handlung: ${assignmentAlertText}`)
-    await require(await evaluate(`!!document.querySelector(${JSON.stringify(assignmentButton)})`), 'Zuordnung wurde trotz Prüfprofil gelöscht')
-    await send('Emulation.setDeviceMetricsOverride', {width:320,height:800,deviceScaleFactor:1,mobile:true})
-    await waitExpression(`innerWidth===320 && document.documentElement.scrollWidth<=320 && !!document.querySelector('dialog[open] .reference-conflict[role=alert]') && !!document.querySelector('dialog[open] button')`, 'Zuordnungsblockade bei 320 px ohne Seitenscroll')
-    await restoreWindowViewport()
-    await clickText('dialog[open] button', 'Abbrechen', 'US-3.6 Zuordnungsdialog schließen')
-
-    const categoryButton = `button[aria-label=${JSON.stringify(`Kategorie ‚${category}‘ löschen`)}]`
-    await click(`document.querySelector(${JSON.stringify(categoryButton)})`, 'US-3.6 Kategorie löschen öffnen')
-    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-3.6 Kategorieblockade auslösen')
-    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('.reference-conflict[role=alert]')?.innerText.includes(${JSON.stringify(profile)})`, 'Kategorie bleibt offen und nennt Prüfprofil')
-    await waitExpression(`document.activeElement===document.querySelector('dialog[open] button.button--danger')`, 'Fokus bleibt auf der Kategorieaktion')
-    await clickText('dialog[open] button', 'Abbrechen', 'US-3.6 Kategoriedialog schließen')
-
-    const profileOnlyClientName = `Profilblockade ${suffix}`
-    await logout('anna vor US-3.6 Profilmandant abmelden')
-    await waitExpression(`location.pathname==='/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für Profilmandant')
-    S.loggedIn  = false
-    await fill('#username','security_admin'); await fill('#password',newPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'US-3.6 Profilmandant als Administrator anlegen')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Profilmandant angemeldet')
-    S.loggedIn  = true
-    const clientCreated = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken};const client=await fetch('/api/clients',{method:'POST',headers,body:JSON.stringify({name:${JSON.stringify(profileOnlyClientName)}}),cache:'no-store'});const body=await client.json().catch(()=>({}));if(client.status!==201)return {status:client.status,code:body.code};const assigned=await fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(profileOnlyClientName)})+'/managers',{method:'POST',headers,body:JSON.stringify({username:'anna'}),cache:'no-store'});const assignedBody=await assigned.json().catch(()=>({}));return {status:assigned.status,code:assignedBody.code}})()`)
-    await require(clientCreated.status === 201, `Profilmandant konnte nicht erstellt/zugeordnet werden: ${clientCreated.status} ${clientCreated.code ?? ''}`)
-    await logout('Administrator vor Profilanlage im Profilmandanten abmelden')
-    await waitExpression(`location.pathname==='/login' && !!document.querySelector('#username')`, 'anna für Profilanlage anmelden')
-    S.loggedIn  = false
-    await fill('#username','anna'); await fill('#password',deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'anna für Profilanlage anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('anna')`, 'anna für Profilanlage angemeldet')
-    S.loggedIn  = true
-    const profileOnlyResult = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const response=await fetch(${JSON.stringify(`/api/clients/${encodeURIComponent(profileOnlyClientName)}/profiles`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({name:${JSON.stringify(`Einzelprofil ${suffix}`)}}),cache:'no-store'});const body=await response.json().catch(()=>({}));return {status:response.status,code:body.code}})()`)
-    await require(profileOnlyResult.status === 201, `Profil für Profilmandant konnte nicht angelegt werden: ${profileOnlyResult.status} ${profileOnlyResult.code ?? ''}`)
-
-    await logout('anna vor US-3.6 Mandantenlöschprüfung abmelden')
-    await waitExpression(`location.pathname==='/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für US-3.6')
-    S.loggedIn  = false
-    await fill('#username','security_admin'); await fill('#password',newPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'US-3.6 als Administrator anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für US-3.6 angemeldet')
-    S.loggedIn  = true
-    const clientPath = `/clients/${encodeURIComponent(profileOnlyClientName)}/rename`
-    const clientDelete = `button[aria-label=${JSON.stringify(`Mandant ‚${profileOnlyClientName}‘ mit allen Daten löschen`)}]`
-    await navigateDirect(`${baseUrl}${clientPath}`)
-    await waitExpression(`!!document.querySelector(${JSON.stringify(clientDelete)})`, 'Konkrete Mandantenlöschaktion nach Direktnavigation')
-    await click(`document.querySelector(${JSON.stringify(clientDelete)})`, 'US-3.6 Mandantenlöschdialog öffnen')
-    await waitExpression(`!!document.querySelector('dialog[open] p')?.textContent.includes('Endgültig entfernt werden: 1 Prüfprofil')`, 'US-3.6 Zählung des freigegebenen Hilfsprofils')
-    await click(`document.querySelector('dialog[open] button.button--danger')`, 'US-3.6 Mandant mit Prüfprofil bestätigen')
-    await waitExpression(`location.pathname==='/clients'&&! [...document.querySelectorAll('tbody tr')].some(row=>row.textContent.includes(${JSON.stringify(profileOnlyClientName)}))`, 'US-3.6 Hilfsmandant mitsamt Profil entfernt')
-    await logout('Administrator nach US-3.6 abmelden')
-    await waitExpression(`location.pathname==='/login' && !!document.querySelector('#username')`, 'anna nach US-3.6 anmelden')
-    S.loggedIn  = false
-    await fill('#username','anna'); await fill('#password',deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'anna nach US-3.6 anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('anna')`, 'anna nach US-3.6 angemeldet')
-    S.loggedIn  = true
-    await navigateDirect(`${baseUrl}${K.demoCategoryPath }`)
-    await waitExpression(`!!document.querySelector('h1') && document.querySelector('h1').textContent.includes(${JSON.stringify(demoCategoryName)})`, 'Folgezustand: anna auf Sanitärdetail')
-    return 'Zuordnung und Kategorie durch Profil blockiert; separater Mandant mit Profil in einem Schritt entfernt; anna endet auf Sanitärdetail'
-  })
-
-  // US-3.7 folgt auf US-3.6, anna ist auf der Detailseite Sanitär in Klinik Nord angemeldet.
+  // US-3.6 (Löschblockaden durch Prüfprofile) läuft seit der Umstellung als Datenabschnitt in Phase 3:
+  // sections/e3-profilsperre.mjs (Präfix "US-3.6 ", Mandant "Profile Sperre"). Der frühere Altlauf-Schritt legte im
+  // Hilfsmandanten Profil/Kategorie/Typen mit Zufallssuffix an und hinterließ sie dort; US-3.7 bis "Prüfprofilmandant bereinigt"
+  // brauchen diese Objekte nicht (sie legen eigene an, die Bereinigung löscht per Auflistung).
+  // US-3.7 folgt auf den letzten Schritt von e3-profile-1-5, anna ist auf der Detailseite Sanitär in Klinik Nord angemeldet.
   // Endzustand: anna ist wieder auf der Detailseite Sanitär; Profil, Kategorie, Typen, Zuordnung und Prüfobjekt
   // mit Zufallssuffix bleiben ausschließlich im Hilfsmandanten (sie blockieren dessen Löschung bewusst).
   await step('US-3.7 Notwendige Bewertungen vorbereiten', async () => {
