@@ -66,7 +66,7 @@ Basislinie 376 bis 378 s: **keine Verbesserung der Volllaufzeit** (+6 bis +9 %).
 **Schlüsse (Hypothesen, nicht umgesetzt):**
 1. Ein Abspielen der Aufzeichnung statt des Browsers würde die 52 % und 23 % streichen, also genau die Oberflächenprüfung, die echte Mängel gefunden hat (R5, F6). Abgelehnt.
 2. Die Umstellung der Altlauf-Abschnitte auf die Datenbasis kann höchstens die Aufbauschritte sparen: obere Grenze ca. 65 s von 412 s (16 %), realistisch weniger, weil manche dieser Schritte die Anlege-Oberfläche selbst prüfen. Die Aufzeichnung liefert die Vorlage dafür (welcher Abschnitt legt welche Objekte an), nicht den Zeitgewinn.
-3. **Größerer Hebel: die Passwort-Hash-Berechnung.** 41 % der Altlaufzeit liegen in Schritten mit Anmeldung. `docs/workflow/E4-pruefung/analyse-smoke-laufzeit.md` schätzte schon "schwächere, konfigurierbare Hash-Stärke im Rauchtest-Stack, ca. 200 s". Offen und vor einer Umsetzung zu klären: ob die Sicherheitsbibliothek eine Stärke konfigurieren lässt (Quellen lesen, nicht raten), und ob ein Rauchtest-Stack mit schwächerem Hash noch den Produktionspfad prüft (Entscheidung des Auftraggebers: Sicherheitsbezug).
+3. ~~Größerer Hebel: die Passwort-Hash-Berechnung (41 %)~~ **Korrigiert nach der Hash-Analyse (Abschnitt 5b):** Die 41 % sind die Zeit ganzer Schritte, in denen auch angemeldet wird (samt aller Oberflächenaktionen dieser Schritte), nicht die Hash-Zeit. Der Hash kostet gemessen ca. 65 bis 70 s von rund 380 bis 410 s (ca. 16 %).
 4. Aufzeichnung der API-Aufrufe als Wiedergabe gegen das Backend (Rückkopplung des Backend-Entwicklers): **verworfen** (Auftraggeber, 2026-12-15). Begründung: In den Protokollen von E2 bis UX1 ist kein Backend-Fehler belegt, der erst im Volllauf über die Oberfläche auffiel (die späten Funde lagen im Frontend und im Skript; Backend-Fehler fanden Slice-Test und Review). Die Aussage beruht auf einer Textsuche, nicht auf einer Einzelprüfung jeder Story. Offen bleibt die Frage nach der Wartezeit des Backend-Entwicklers (Slice-Lauf ca. 30 bis 60 s, nicht gemessen; Integrationstests ca. 10 Minuten).
 5. Aufzeichnung als Vertragsprüfung für die Fakes bleibt als Idee für eine eigene kleine Story, mit Antworten aus den HTTP-Slice-Tests statt aus dem Volllauf; nicht begonnen.
 
@@ -87,6 +87,29 @@ Befunde der Umstellung:
 Muster für die weiteren Abschnitte: eigene Datei mit `run(ctx)`, Aufruf in `smoke.mjs` vor `runK`, Eintrag in `DATA_SECTIONS`, Namen nur über Konstanten, Direktnavigation mit Warten auf das konkrete Element, Positivkontrolle neben dem Negativschritt, alter Block gelöscht, Gegenprobe am Schutz.
 
 Nächster Kandidat nach Analyse B1: `US-3.11 Dezimal-Standardmenge` (klein, Gewinn ca. 0,4 s, sucht aber den Hilfsmandanten per Präfix) oder die Rollenabschnitte (`Prüfer ohne Pflegefunktionen`, `Administrator ohne Fachdaten`, `Manager ernennt keinen Manager`; größter Gewinn laut Analyse, legen `ben` per Oberfläche an). Noch nicht entschieden.
+
+## 5b. Analyse Passwort-Hash (2026-12-15, nur lesend, nichts geändert)
+
+**Quellen:** `Pbkdf2PasswordHasher` der Sicherheitsbibliothek (öffentliches Repository `oopexpert/oopsecurity`, `main` = `security:1.1.0`), `LibrarySecurity.java` des Projekts, eigene Messung.
+
+| Befund | Beleg |
+|---|---|
+| Der Hasher ist PBKDF2-HMAC-SHA256 mit **fest einkompilierten 600.000 Iterationen**; die Klasse ist `final`, die Stärke ist nicht konfigurierbar. Ältere Hashes werden akzeptiert (bis 5.000.000 Iterationen), `needsRehash` meldet alles unter 600.000. | Quelltext der Bibliothek |
+| Die Bibliothek bietet einen **unterstützten Erweiterungspunkt** `SecurityConfig.withPasswordHasher(PasswordHasherPort)`. Das Projekt nutzt ihn schon: `LibrarySecurity.initialize()` übergibt per Reflexion den `TestPasswordHasher`, wenn die Testklasse auf dem Klassenpfad liegt und aktiviert ist; im Betrieb fehlt die Klasse, es gilt der Standard. | `LibrarySecurity.java:29-45` |
+| Ein Hash kostet auf diesem Rechner **ca. 0,5 s** (625, 527, 515, 500, 522 ms bei 600.000 Iterationen; 85 ms bei 100.000; 8,9 ms bei 10.000). | Einzelmessung mit dem JDK, 5 Läufe |
+| Eine Anmeldung kostet im lokalen Backend **ca. 0,6 s** (638, 604, 605, 625, 621, 603 ms), die Sitzungsabfrage 1 bis 2 ms. | 6 + 6 Aufrufe am Dev-Backend |
+| Im Volllauf (Lauf 2) fallen **103 Anmeldungen** an (Selbstaufbau/Vortest 45, Datenabschnitte 58, davon 19 über den Node-ApiClient) plus 3 Passwortwechsel und 7 Benutzeranlagen: rund **116 Hash-Berechnungen = ca. 65 bis 70 s** (ca. 16 % von 412 s). Die frühere Schätzung "ca. 200 s" (`E4-pruefung/analyse-smoke-laufzeit.md`) stammt aus der Zeit mit 440 s Altlauf und ist durch die Umstellungen überholt. | `rec-r6-2.jsonl` (Aufzeichnung, Auswertung durch Zählen) |
+| Im Entwickler-Teillauf eines Abschnitts fällt 1 bis 3 Mal ein Hash an (0,6 bis 2 s): **kein Hebel für die Rückkopplung eines Entwicklers**. | Zählung |
+
+**Optionen (nicht umgesetzt, Entscheidung des Auftraggebers):**
+
+| Option | Gewinn | Risiko / Aufwand |
+|---|---|---|
+| F: eigener Hasher mit konfigurierbarer Iterationszahl, nur im Rauchtest-Stack per Umgebungsvariable (Erweiterungspunkt der Bibliothek) | ca. 60 bis 65 s je Volllauf | Sicherheitsbezug: eine Einstellung, die im Betrieb schwache Hashes erzeugen würde (fail-open bei Fehlkonfiguration). Nötig wären: Standard unverändert, `needsRehash` für alles unter 600.000, Startwarnung, Test, dass die Betriebs-Compose-Datei die Variable nicht setzt. Der Rauchtest prüfte dann nicht mehr die Betriebsstärke. |
+| C: Anmeldungen der Datenabschnitte durch Sitzungs-Cookies ersetzen (je Konto einmal anmelden, in `prepareDataSection` das Cookie setzen) | ca. 20 bis 30 s | nur Testcode, keine Sicherheitsänderung; berührt die Vorbereitung ALLER Datenabschnitte; Abschnitte mit Sitzungsablauf und parallelen Sitzungen brauchen echte Anmeldungen. |
+| D: weitere Abschnitte umstellen (jede entfernte Anmeldung spart 0,6 s) | schon in 5a enthalten | läuft bereits. |
+
+**Einschätzung des Orchestrators:** Der Hash ist **kein großer Hebel** (ca. 16 %, einmal je Welle, für den Entwickler-Teillauf ohne Wirkung). Option F bringt rund eine Minute je Volllauf gegen eine sicherheitsrelevante Einstellung; ich empfehle sie nicht. Option C ist unkritisch, aber nur ca. 20 s wert.
 
 ## 6. Auswertung
 
