@@ -1,5 +1,5 @@
 export async function run(ctx) {
-  const { step, clickText, waitExpression, pageState, fill, newPassword, click, focusDescription, require, evaluate, userName, managerInitialPassword, userCreated, managerClientName, foreignClientName, pressKey, send, restoreWindowViewport, secondManagerName, managerNewPassword, secondManagerCreated, navigateDirect, baseUrl, doubleClick, verifyManagerLoginOverApi, logout, loggedIn, clientSuffix, S, K } = ctx
+  const { step, clickText, waitExpression, pageState, fill, newPassword, click, focusDescription, require, evaluate, userName, managerInitialPassword, userCreated, managerClientName, foreignClientName, pressKey, send, restoreWindowViewport, secondManagerName, managerNewPassword, secondManagerCreated, navigateDirect, baseUrl, doubleClick, verifyManagerLoginOverApi, logout, loggedIn, S, K } = ctx
 
   await step('Navigation zu Benutzer', async () => {
     await clickText('nav a', 'Benutzer')
@@ -253,9 +253,4 @@ export async function run(ctx) {
     return 'Übersicht mit Mandantenname und Manager-Rolle; 320 px ohne Seitenscroll'
   })
 
-  const categoriesPath = K.categoriesPath = `/my-clients/${encodeURIComponent(K.managerClientName )}/categories`
-
-  const categoriesCreatePath = K.categoriesCreatePath = `${K.categoriesPath }/new`
-
-  const categoryName = K.categoryName = `Ähre & Öl ${K.clientSuffix }`
 }

@@ -212,7 +212,7 @@ node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US
 node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.24 " --login anna
 ```
 
-Gegenproben mit frischer Basis: G1 verfälscht „Prüfmerkmaltypen (1)“ zu „(2)“ im Zuordnungsschritt; erwartet wird Rot an „Zähler Prüfmerkmaltypen (1) fehlt“. G2 verfälscht „Prüfmerkmale (0)“ zu „(1)“ im Entfernen-Schritt; erwartet wird Rot an „Prüfmerkmale (0) und Abschnittsfokus“. Danach Originalhash prüfen und denselben Abschnitt wieder grün ausführen. Die bestehenden US-2.17 bis 2.20 bleiben bis Paket 8 im Altlauf. Screenreader, andere Browser und Zoom/Textskalierung bleiben unverifiziert.
+Gegenproben mit frischer Basis: G1 verfälscht „Prüfmerkmaltypen (1)“ zu „(2)“ im Zuordnungsschritt; erwartet wird Rot an „Zähler Prüfmerkmaltypen (1) fehlt“. G2 verfälscht „Prüfmerkmale (0)“ zu „(1)“ im Entfernen-Schritt; erwartet wird Rot an „Prüfmerkmale (0) und Abschnittsfokus“. Danach Originalhash prüfen und denselben Abschnitt wieder grün ausführen. US-2.17 bis 2.20 sind in `sections/e2-kategorien-typen.mjs` als Datenabschnitte umgesetzt. Screenreader, andere Browser und Zoom/Textskalierung bleiben unverifiziert.
 
 ## US-2.28: Prüfmerkmaltyp löschen
 
@@ -232,7 +232,13 @@ node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US
 node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.22 " --login anna
 ```
 
-Der verbleibende Altlauf behält US-2.17 bis 2.20 und 2.23/2.24. Das US-2.23-Setup erzeugt und benennt das Prüfobjekt für US-2.24 lokal neu; `unitUnderTestName` und `renamedUnitName` bleiben dort erhalten, `duplicateUnitName` entfällt, da nach dem Entfernen von US-2.22 und US-2.32 keine verbleibende Assertion es nutzt. Die Altlaufschritte US-2.17 der `e2-pruefer-demo.mjs` (320 px/Rücklink) sowie US-2.14 und US-2.12 (Schritte 10–12) bleiben erhalten. Screenreader, andere Browser und Zoom/Textskalierung bleiben unverifiziert.
+US-2.17 bis 2.22 sind in `sections/e2-kategorien-typen.mjs` und `sections/e2-objekte.mjs` Datenabschnitte. Das US-2.23-Setup erzeugt und benennt das Prüfobjekt für US-2.24 lokal neu; `unitUnderTestName` und `renamedUnitName` bleiben dort erhalten, `duplicateUnitName` entfällt, da nach dem Entfernen von US-2.22 und US-2.32 keine verbleibende Assertion es nutzt. Die US-2.17-Schritte aus `e2-pruefer-demo.mjs` (320 px/Rücklink) sind in `sections/e2-kategorien-typen.mjs` auf „Kategorien Anlegen“ integriert; US-2.14 und US-2.12 (Schritte 10–12) bleiben erhalten. Screenreader, andere Browser und Zoom/Textskalierung bleiben unverifiziert.
+
+## US-2.17 bis US-2.20: Kategorien und Prüfmerkmaltypen
+
+`sections/e2-kategorien-typen.mjs` ersetzt die bisherigen Schema-Altlaufschritte sowie die zwei Kategorien-Responsive-/Rücklinkschritte aus `e2-pruefer-demo.mjs`. Jeder Schritt navigiert selbst, verwendet die Seed-Mandanten aus `dataset/e2schema.mjs` und läuft mit anna in `e2-anna`. US-2.17 prüft `Schema Leer`, „1 Kategorie“ vor der Anlage und „2 Kategorien“ danach auf `Kategorien Anlegen`, einschließlich `Vorhanden K`, Umlaut/`&`, Markierung/Fokus, Duplikat, Pflichtfeld, Verwerfungsdialog/Escape, 320 px und Rücklink. US-2.18 ändert `kategorie schreibweise` und prüft `Kategorie Quelle` gegen `Kategorie Ziel` mit Feldfehler und Abbrechen. US-2.19 prüft den Typen-Leerzustand, `Vorhanden T`, legt `Fenster` mit „Stück“ und `Fläche` ohne Einheit an und deckt Duplikat, 21-Zeichen-Einheit, Pflichtfeld, Verwerfen, 320 px und Rücklink ab. US-2.20 ändert `Einheit Aendern` auf „m²“ samt Marker/Fokus/Neuladen und leert bei `Einheit Leeren` die Einheit; `Typ Ziel` dient als Duplikatkontrolle, anschließend werden 21 Zeichen und Abbrechen geprüft. Die Kategorienschritte mit 320 px und Rücklink sind getrennt und beide auf `Kategorien Anlegen` lesend.
+
+Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.17 " --login anna` (entsprechend US-2.18, US-2.19 oder US-2.20). Jeder Lauf benötigt eine frische Basis, da Kategorienamen und Einheiten verändert beziehungsweise angelegt werden. Screenreader, weitere Browser, Touch und Zoom/Textskalierung bleiben unverifiziert.
 
 ## US-2.27 und US-2.28: Kategorien und Prüfmerkmaltypen löschen
 

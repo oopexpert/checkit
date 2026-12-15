@@ -2,28 +2,6 @@ export async function run(ctx) {
   const { step, send, navigateDirect, baseUrl, waitExpression, evaluate, require, restoreWindowViewport,
     clickText, click, foreignClientName, managerPagePath, pageState, logout, fill, newPassword, S, K } = ctx
 
-  await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
-    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
-    try {
-      await navigateDirect(`${baseUrl}${K.categoriesPath}`)
-      await waitExpression(`location.pathname === ${JSON.stringify(K.categoriesPath)} && !!document.querySelector('table')`, 'Kategorienliste bei 320 px')
-      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
-      await require(widths.scroll <= widths.client && widths.client <= 320, `Kategorienliste: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
-      await require(await evaluate(`[...document.querySelectorAll('tbody td')].some((cell) => cell.textContent.toLowerCase().includes(${JSON.stringify(K.categoryName.toLowerCase())}))`), 'Kategorie bei 320 px nicht erreichbar')
-    } finally { await restoreWindowViewport() }
-    return '320 px; Tabelle und Kategorie ohne horizontalen Seitenscroll'
-  })
-
-  await step('US-2.17 Rücklink zur Mandantenübersicht', async () => {
-    await navigateDirect(`${baseUrl}${K.categoriesPath}`)
-    await waitExpression(`!!document.querySelector('a.manager-back-link--top')`, 'Rücklink zur Mandantenübersicht')
-    await clickText('a', 'Zur Mandantenübersicht')
-    const destination = `/my-clients/${encodeURIComponent(K.managerClientName)}`
-    await waitExpression(`location.pathname === ${JSON.stringify(destination)} && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(K.managerClientName)}`, 'Mandantenübersicht nach Kategorienbereich')
-    await require(await evaluate(`document.activeElement === document.querySelector('h1')`), 'Fokus nach Rücklink nicht auf der Hauptüberschrift')
-    return 'Mandantenübersicht wieder geöffnet'
-  })
-
   await step('US-2.14 fremder Mandant -> gleicher Nichtvorhanden-Text mit Rückweg', async () => {
     await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(K.foreignClientName)}`)
     await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.'`, '404-Seite für fremden Mandanten')
