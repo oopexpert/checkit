@@ -1,7 +1,7 @@
 import { PROFILE_MATRIX } from '../dataset.mjs'
 
 // US-3.5 Matrix der Qualitätsmerkmale (Datenabschnitt, Phase 3; Aufruf: --only "US-3.5 " --login anna).
-// Ersetzt die sechs Altlauf-Schritte "US-3.5 ..." (e3-profile-1-5.mjs), die im Hilfsmandanten Profil, Kategorie, Prüfmerkmaltyp,
+// Ersetzt die sechs Altlauf-Schritte "US-3.5 ..." (e3-profile-1-5.mjs), die Profil, Kategorie, Prüfmerkmaltyp,
 // Zuordnung und Qualitätsmerkmaltyp per fetch anlegten. Nutzt nur die Datenbasis (Mandant "Profile Matrix",
 // scripts/smoke/dataset/profilmatrix.mjs: anna Managerin, Kategorie "Matrix" mit Prüfmerkmaltyp "Sauberkeit"; Profil "Matrix Setzen"
 // mit den Typen "Krümelfrei" (Zelle gesetzt) und "Staubfrei" (Zelle frei); Profil "Matrix Konflikt" mit dem Typ "Konflikt" ohne Zelle).

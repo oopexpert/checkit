@@ -96,8 +96,8 @@ export async function run(ctx) {
   await step('Rollen admin Prüfprofile gesperrt', async () => {
     await navigateDirect(`${baseUrl}${profilesPath}`)
     await waitExpression(`${forbiddenPage(profilesPath)}&&document.body.innerText.includes(${JSON.stringify(forbiddenText)})`, 'Administrator hat keinen Fachdatenzugriff auf Prüfprofile')
-    await require(await evaluate(`!(${navLink('Prüfprofile')})`), 'Administrator darf den Navigationspunkt Prüfprofile nicht sehen')
-    return 'Administrator sieht Keine Berechtigung auf der Prüfprofilliste und keinen Navigationspunkt Prüfprofile'
+    await require(await evaluate(`!(${navLink('Prüfprofile')})&&! [...document.querySelectorAll('a,button')].some((item)=>item.textContent.trim()==='Prüfprofil anlegen')`), 'Administrator darf weder Prüfprofile noch die Anlegeaktion sehen')
+    return 'Administrator sieht Keine Berechtigung auf der Prüfprofilliste, keinen Prüfprofile-Link und keine Anlegeaktion'
   })
 
   await step('Rollen admin Kategorien gesperrt', async () => {

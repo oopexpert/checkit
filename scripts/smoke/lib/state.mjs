@@ -19,12 +19,10 @@ export const S = {
   deletionOtherManagerCreated: false,
   deletionOtherManagerName: undefined,
   demoClientCreated: false,
-  profileHelperClientCreated: false,
   secondManagerName: undefined,
   pageTargetId: undefined,
   consecutiveCdpTimeouts: 0,
   browserDead: false,
-  profileHelperClientName: undefined,
   us421CheckId: undefined,
   startedCheckId: undefined,
 }

@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, FREIGABE, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_REISE, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, userKeys } from './dataset.mjs'
+import { accounts, clients, FREIGABE, PROFILE_ANLEGEN, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_REISE, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -301,6 +301,38 @@ for (const key of ['freigabeErst', 'freigabeAendern', 'freigabeLoeschen', 'freig
     }
   }
   check(expectedTravelClients.every((name) => clients.some((client) => client.name === name)), 'US-3.10 Reise: alle vier Mandanten sind im Dataset eingetragen')
+
+  // US-3.1/US-3.2 Profile anlegen und umbenennen: genau die Profile fuer die Schritte,
+  // ausschliesslich anna als Managerin und kein Pruefschema oder Pruefobjekt.
+  const profileAnlegenSpecs = [
+    { key: 'profileAnlegenLeer', name: PROFILE_ANLEGEN.nameEmpty, profiles: [] },
+    { key: 'profileAnlegen', name: PROFILE_ANLEGEN.nameCreate, profiles: [PROFILE_ANLEGEN.profileStandard] },
+    { key: 'profileFormular', name: PROFILE_ANLEGEN.nameForm, profiles: [PROFILE_ANLEGEN.profileStandard] },
+    { key: 'profileAendern', name: PROFILE_ANLEGEN.nameChange, profiles: [
+      PROFILE_ANLEGEN.profileSpelling,
+      PROFILE_ANLEGEN.profileCancel,
+      PROFILE_ANLEGEN.profileDuplicateSource,
+      PROFILE_ANLEGEN.profileDuplicateTarget,
+    ] },
+  ]
+  for (const spec of profileAnlegenSpecs) {
+    const dataClient = clients.find((client) => client.key === spec.key)
+    check(Boolean(dataClient) && dataClient.name === spec.name, `Mandant ${spec.name} vorhanden`)
+    if (!dataClient || !anna) continue
+    check(dataClient.managers.length === 1 && dataClient.managers[0] === 'anna' && dataClient.inspectors.length === 0,
+      `Mandant ${spec.name}: anna ist Managerin, kein Pruefer`)
+    const base = `/api/clients/${enc(spec.name)}`
+    const profiles = await profileNames(base)
+    const expectedProfiles = [...spec.profiles].sort()
+    check(profiles.length === expectedProfiles.length && profiles.join(',') === expectedProfiles.join(','),
+      `Mandant ${spec.name}: ${profiles.length} Profile ${profiles.join(', ')} (erwartet ${expectedProfiles.length}: ${expectedProfiles.join(', ') || 'keine'})`)
+    const categories = (await anna.get(`${base}/categories`)).categories ?? []
+    check(categories.length === 0, `Mandant ${spec.name}: ${categories.length} Kategorien (erwartet 0)`)
+    const checkTypes = (await anna.get(`${base}/check-element-types`)).checkElementTypes ?? []
+    check(checkTypes.length === 0, `Mandant ${spec.name}: ${checkTypes.length} Pruefmerkmaltypen (erwartet 0)`)
+    const units = (await anna.get(`${base}/units-under-test`)).unitsUnderTest ?? []
+    check(units.length === 0, `Mandant ${spec.name}: ${units.length} Pruefobjekte (erwartet 0)`)
+  }
 
   // Profile Detail (US-3.3): 'Oel & Wasser' mit genau einem Typ (Duplikatvergleich), 'Anlegeprofil' ohne Typen (Zaehler 0).
   if (chainClient('profileDetail', PROFILE_DETAIL.name)) {

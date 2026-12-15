@@ -1,7 +1,7 @@
 import { PROFILE_TYP_UMBENENNEN } from '../dataset.mjs'
 
 // US-3.4 Qualitätsmerkmaltyp umbenennen (Datenabschnitt, Phase 3; Aufruf: --only "US-3.4 " --login anna).
-// Ersetzt die vier Altlauf-Schritte "US-3.4 ..." (e3-profile-1-5.mjs), die im Hilfsmandanten Profil und Typ per fetch anlegten und
+// Ersetzt die vier Altlauf-Schritte "US-3.4 ..." (e3-profile-1-5.mjs), die Profil und Typ per fetch anlegten und
 // über den umbenannten Namen des Vorgängers verkettet waren. Nutzt nur die Datenbasis (Mandant "Profile Typ Umbenennen",
 // scripts/smoke/dataset/profilmatrix.mjs: anna Managerin, Profil "Umbenennung" mit den Typen "Krümelfrei", "Abbruchtyp", "Doppelt")
 // und legt nichts per fetch an. Das Konto stellt prepareDataSection her (DATA_SECTIONS: anna, Gruppe rollen-anna); die Schritte

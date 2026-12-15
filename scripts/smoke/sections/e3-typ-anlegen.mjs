@@ -1,7 +1,7 @@
 import { PROFILE_DETAIL } from '../dataset.mjs'
 
 // US-3.3 Prüfprofil-Detailseite und Qualitätsmerkmaltyp anlegen (Datenabschnitt, Phase 3; Aufruf: --only "US-3.3 " --login anna).
-// Ersetzt die sechs Altlauf-Schritte "US-3.3 ..." (e3-profile-1-5.mjs), die im Hilfsmandanten ein Profil per fetch anlegten und
+// Ersetzt die sechs Altlauf-Schritte "US-3.3 ..." (e3-profile-1-5.mjs), die ein Profil per fetch anlegten und
 // über den angelegten Typ des Vorgängers verkettet waren (Doppelter Name, leerer Name und 320 px nutzten den Typ aus "anlegen").
 // Nutzt nur die Datenbasis (Mandant "Profile Detail", scripts/smoke/dataset/profilmatrix.mjs: anna Managerin; Profil "Öl & Wasser"
 // mit dem Typ "Krümelfrei"; Profil "Anlegeprofil" ohne Typen) und legt nichts per fetch an. Das Konto stellt prepareDataSection her

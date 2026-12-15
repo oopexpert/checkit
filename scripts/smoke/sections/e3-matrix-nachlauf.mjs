@@ -1,9 +1,7 @@
 export async function run(ctx) {
-  const { step, onlyPrefix, logout, loggedIn, fill, click, seed, demoManagerName, newPassword,
-    deletionManagerNewPassword, require, demoClientName, snapshotDir, createSnapshot,
-    profileHelperClientName, profileHelperClientCreated, readDemoClientContentCountsAsAdministrator,
+  const { step, onlyPrefix, logout, loggedIn, fill, click, seed, newPassword, require, demoClientName, snapshotDir, createSnapshot,
     demoClientPath, demoClientDeleteTrigger, assertClientDeleteCounts, pressEscape,
-    CHECK_IDS, accounts, FREIGABE, S, K } = ctx
+    CHECK_IDS, FREIGABE, S, K, accounts, readDemoClientContentCountsAsAdministrator } = ctx
   const { baseUrl, navigateDirect, waitExpression, evaluate } = ctx
 
   // Abzug vor dem Aufräumen: Er bleibt ein reproduzierbarer Stand für die E3-Storyschritte.
@@ -11,46 +9,11 @@ export async function run(ctx) {
     await step('Abzug erzeugen: vor Aufräumen und Mandant löschen', async () => createSnapshot())
   }
 
-  // US-3.11 (Dezimal-Standardmenge) läuft seit der Umstellung als Datenabschnitt in Phase 3: sections/e3-dezimal.mjs
-  // (Präfix "US-3.11 ", Mandant "Profile Dezimal"). Der frühere Altlauf-Schritt legte im Hilfsmandanten Kategorie, Typen und
-  // Prüfobjekt mit Zufallssuffix an und hinterließ sie dort; die Bereinigung unten braucht sie nicht (sie löscht per Auflistung).
-  // S.profileHelperClientName setzen vorher die Altlauf-Schritte (einleitung-e2-mandanten.mjs, US-3.2 bis US-3.9).
-  // Nach dem Aufräumen ist anna angemeldet; die Datenreise läuft in Profile Reise.
-  if (!onlyPrefix) await step('US-3.10 Prüfprofilmandant bereinigt', async () => {
-    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(S.profileHelperClientName )}`)
-    await waitExpression(`location.pathname===${JSON.stringify(`/my-clients/${encodeURIComponent(S.profileHelperClientName )}`)}&&!!document.querySelector('h1')`,'Prüfprofil-Hilfsmandant vor Bereinigung')
-    const removed = await evaluate(`(async()=>{
-      const base='/api/clients/'+encodeURIComponent(${JSON.stringify(S.profileHelperClientName )});const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'X-CSRF-Token':session.csrfToken}
-      const get=async(path)=>fetch(path,{cache:'no-store'}).then(async r=>({ok:r.ok,body:await r.json().catch(()=>({}))}))
-      const del=async(path)=>fetch(path,{method:'DELETE',headers,cache:'no-store'}).then(r=>r.status)
-      const profiles=await get(base+'/profiles');for(const p of profiles.body.profiles??[])await del(base+'/profiles/'+encodeURIComponent(p.name))
-      const units=await get(base+'/units-under-test');for(const u of units.body.unitsUnderTest??[]){const d=await get(base+'/units-under-test/'+encodeURIComponent(u.name)+'/check-elements');for(const e of d.body.checkElements??[])await del(base+'/units-under-test/'+encodeURIComponent(u.name)+'/check-elements/'+encodeURIComponent(e.checkElementType));await del(base+'/units-under-test/'+encodeURIComponent(u.name))}
-      const categories=await get(base+'/categories');for(const c of categories.body.categories??[]){const d=await get(base+'/categories/'+encodeURIComponent(c.name)+'/check-element-types');for(const t of d.body.checkElementTypes??[])await del(base+'/categories/'+encodeURIComponent(c.name)+'/check-element-types/'+encodeURIComponent(t.name));await del(base+'/categories/'+encodeURIComponent(c.name))}
-      const types=await get(base+'/check-element-types');for(const t of types.body.checkElementTypes??[])await del(base+'/check-element-types/'+encodeURIComponent(t.name))
-      await fetch('/api/auth/logout',{method:'POST',headers,cache:'no-store'})
-      const loginSession=await fetch('/api/auth/session',{cache:'no-store'});const csrf=await loginSession.json();const cookie=loginSession.headers.getSetCookie().map(c=>c.split(';',1)[0]).join('; ')
-      const login=await fetch('/api/auth/login',{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':csrf.csrfToken},body:JSON.stringify({username:'security_admin',password:${JSON.stringify(newPassword)}}),cache:'no-store'})
-      if(!login.ok)return {status:login.status}
-      const current=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json())
-      const deleted=await fetch(base,{method:'DELETE',headers:{'X-CSRF-Token':current.csrfToken},cache:'no-store'})
-      return {status:deleted.status,username:current.user?.username}
-    })()`)
-    await require(removed.status===204&&removed.username==='security_admin',`Hilfsmandant nicht bereinigt: ${JSON.stringify(removed)}`)
-    S.profileHelperClientCreated =false
-    await logout('Administrator nach Hilfsmandantbereinigung abmelden')
-    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für die Klinik-Nord-Reise anmelden')
-    S.loggedIn =false
-    await fill('#username',demoManagerName);await fill('#password',deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`,'Als anna zur Klinik-Nord-Reise anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna für die Klinik-Nord-Reise angemeldet')
-    S.loggedIn =true
-    return 'US-3.x-Hilfsmandant vollständig entfernt; anna bleibt für die Klinik-Nord-Reise angemeldet'
-  })
-
-  // Rollen-/Berechtigungsgrenzen (Prüfer, Administrator, Manager) laufen seit der Umstellung als Datenabschnitt in Phase 3:
-  // sections/e3-rollen.mjs (Präfixe "Rollen anna ", "Rollen ben ", "Rollen admin "). Hier ist nach dem Hilfsmandanten anna angemeldet.
+  // Die US-3.x-Prüfprofilabschnitte lesen ihre Profile aus der Datenbasis.
 
   await step('Mandant mit Inhalt -> Löschfolgen sichtbar, Abbruch ohne Wirkung', async () => {
+    // Letzter Schritt davor ist im Volllauf „Löschen mit Abhängigkeit“ aus e3-profile-1-5.mjs (Konto anna);
+    // der optionale Snapshot-Schritt direkt darüber verändert die Sitzung ebenfalls nicht.
     await logout('anna vor Mandantenlöschprüfung abmelden')
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator vor Mandantenlöschprüfung anmelden')
     S.loggedIn =false

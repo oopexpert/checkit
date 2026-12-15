@@ -116,22 +116,6 @@ export async function attemptCleanup() {
         if (status === 204 || status === 404) S.demoClientCreated = false
       } catch { /* Bereinigung darf einen bereits fehlgeschlagenen Lauf nicht zusaetzlich rot machen */ }
     }
-  if (S.profileHelperClientCreated) {
-      try {
-        if (S.loggedIn) {
-          await logout('Für Prüfprofil-Hilfsmandantbereinigung abmelden')
-          await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Prüfprofil-Hilfsmandantbereinigung')
-          S.loggedIn = false
-        } else {
-          await navigateDirect(`${baseUrl}/login`)
-          await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Prüfprofil-Hilfsmandantbereinigung')
-        }
-        const removed = await deleteClientAsAdministrator(S.profileHelperClientName, 'Prüfprofil-Hilfsmandant bereinigen')
-        S.profileHelperClientCreated = false
-      } catch (error) {
-        console.error(`HINWEIS Bereinigung des Prüfprofil-Hilfsmandanten fehlgeschlagen: ${String(error?.message ?? error).slice(0, 160)}`)
-      }
-    }
     if (!S.loggedIn) {
       await navigateDirect(`${baseUrl}/login`)
       await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratorlogin zur Benutzerbereinigung')

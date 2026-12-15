@@ -15,12 +15,6 @@ export async function run(ctx) {
 
   const foreignClientName = K.foreignClientName = `Fremd ${K.clientSuffix }`
 
-  let profileHelperClientName = S.profileHelperClientName = `Prüfprofile ${K.clientSuffix }`
-
-  const profileSuffix = K.profileSuffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
-
-  const profileName = K.profileName = `Öl & Wasser ${K.profileSuffix }`
-
   S.secondManagerName  = `rauchtest-z-${randomBytes(4).toString('hex')}`
 
   S.deletionManagerName  = 'anna'
