@@ -8,6 +8,7 @@ export async function require(condition, reason) {
 }
 
 export async function step(name, action, releaseDataStep = false) {
+  if (name === 'US-2.9 Leerzustand Mandantenliste' && (onlyPrefix || dataOnly || legacyOnly)) return
   if (name.startsWith('US-4.5 ') || name.startsWith('US-4.6 ')) {
     if (!releaseDataStep) return
   }

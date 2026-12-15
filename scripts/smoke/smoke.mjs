@@ -12,7 +12,8 @@ import { ApiClient } from './lib/api.mjs'
 import { datasetHash, validateSnapshot } from './lib/snapshot.mjs'
 import { installPaths } from './lib/paths.mjs'
 import { accounts, CAPTURE_IDS, CHECK_IDS, FREIGABE, INSPECTION_IDS } from './dataset.mjs'
-import { run as runA } from './sections/einleitung-e2-mandanten.mjs'
+import { run as runVortest } from './sections/vortest.mjs'
+import { run as runE2Mandanten } from './sections/e2-mandanten.mjs'
 import { runUserCreation as runManagerUserCreation, run as runManager } from './sections/e2-manager.mjs'
 import { run as runSchemaCategoriesTypes } from './sections/e2-kategorien-typen.mjs'
 import { run as runPruefer } from './sections/e2-pruefer.mjs'
@@ -64,12 +65,12 @@ if (!chromePath) {
   console.error('FAIL Konfiguration: Chrome/Edge nicht gefunden; CHROME_PATH setzen.')
   process.exit(2)
 }
-  const K = { clientSuffix: undefined, checkElementTypesPath: undefined, checkElementTypeCreatePath: undefined, unitsUnderTestPath: undefined, unitUnderTestCreatePath: undefined, checkBase: undefined, checkUrl: undefined, completionPath: undefined, releaseProfileListPath: undefined, releaseProfilePath: undefined, profileDeleteTrigger: undefined, inspectLogin: undefined, allDeleteName: undefined, allDeleteClientPath: undefined, allDeleteTrigger: undefined, inspectionClientPath: undefined, inspectionProfilePath: undefined, structureCheckPath: undefined, hasNavigationLink: undefined }
+  const K = { checkElementTypesPath: undefined, checkElementTypeCreatePath: undefined, unitsUnderTestPath: undefined, unitUnderTestCreatePath: undefined, checkBase: undefined, checkUrl: undefined, completionPath: undefined, releaseProfileListPath: undefined, releaseProfilePath: undefined, profileDeleteTrigger: undefined, inspectLogin: undefined, allDeleteName: undefined, allDeleteClientPath: undefined, allDeleteTrigger: undefined, inspectionClientPath: undefined, inspectionProfilePath: undefined, structureCheckPath: undefined, hasNavigationLink: undefined }
 try {
   const smokeDir = SMOKE_DIR
   const ctx = { smokeDir, spawn, mkdtemp, rm, randomBytes, tmpdir, dirname, join, resolve, fileURLToPath, existsSync, mkdirSync, readFileSync, writeFileSync, execFileSync, ApiClient, datasetHash, validateSnapshot, accounts, CAPTURE_IDS, CHECK_IDS, FREIGABE, INSPECTION_IDS, args, argument, snapshotDir, snapshotName, composeProject, basisName, basisRestored, legacyOnly, dataOnly, adminChanged, onlyPrefix, partialLoginAccount, seedMode, DATA_SECTIONS, DATA_PREFIXES, deferredDataSteps, PRETEST_STEPS, positional, baseUrl, seed, startPassword, newPassword, managerInitialPassword, managerNewPassword, deletionManagerInitialPassword, deletionManagerNewPassword, deletionOtherManagerInitialPassword, deletionOtherManagerNewPassword, demoClientName, timeoutMs, findChrome, chromePath, port, pending, inflightRequests, completed, recentBrowserErrors, recentResponses, categoryTypeDeleteRequests, unitUnderTestDeleteRequests, categoryDeleteRequests, checkElementTypeDeleteRequests, checkElementCreateRequests, clientDeleteRequests, userDeleteRequests, profileDeleteRequests, profileCreateRequests, profileRenameRequests, profileReleaseRequests, profileReleaseResponses, qualityElementTypeCreateRequests, qualityElementTypeRenameRequests, qualityElementCreateRequests, qualityElementDeleteRequests, checkCreateRequests, checkCompletionRequests, checkReopenRequests, checkDeleteRequests, checkEntryWriteRequests, pause, maxConsecutiveCdpTimeouts, BrowserDeadError, send, evaluate, until, waitExpression, settle, restoreWindowViewport, connectToPage, navigateDirect, leaveUnsavedCreateForm, targetRect, click, hover, clickFirstLine, doubleClick, clickText, logout, loginAs, apiSession, ensureAdministrator, deleteClientAsAdministrator, fill, focusDescription, pageState, safeDiagnosticText, failureDiagnostic, verifyManagerLoginOverApi, require, clientContentCountPhrase, assertClientDeleteCounts, readDemoClientContentCountsAsAdministrator, pressEscape, pressEnter, pressKey, step, LoginPretestError, startBrowser, docker, restoreBasisSnapshot, createSnapshot, loginForPartialRun, attemptCleanup, nextId: S.nextId, consecutiveCdpTimeouts: S.consecutiveCdpTimeouts, browserDead: S.browserDead, pageTargetId: S.pageTargetId, socket: S.socket, lastNetworkActivity: S.lastNetworkActivity, loggedIn: S.loggedIn, activeDataSection: S.activeDataSection, activeDataGroup: S.activeDataGroup, inLoginPretest: S.inLoginPretest, profile: S.profile, chrome: S.chrome, userCreated: S.userCreated, secondManagerCreated: S.secondManagerCreated, deletionManagerCreated: S.deletionManagerCreated, deletionOtherManagerCreated: S.deletionOtherManagerCreated, userName: S.userName, secondManagerName: S.secondManagerName, deletionManagerName: S.deletionManagerName, deletionOtherManagerName: S.deletionOtherManagerName, us421CheckId: S.us421CheckId, startedCheckId: S.startedCheckId, dataPhase: S.dataPhase, prepareDataSection: S.prepareDataSection, S, K }
   installPaths(ctx)
-  await runA(ctx)
+  await runVortest(ctx)
   await runManagerUserCreation(ctx)
   await runManager(ctx)
   await runSchemaCategoriesTypes(ctx)
@@ -100,6 +101,7 @@ try {
   await runProfilAnlegen(ctx)
   await runProfilAendern(ctx)
   await runClientDeleteAdmin(ctx)
+  await runE2Mandanten(ctx)
   await runE1Users(ctx)
   await runClientDeleteAnna(ctx)
   await runSchemaDelete(ctx)

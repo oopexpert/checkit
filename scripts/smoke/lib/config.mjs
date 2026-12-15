@@ -53,11 +53,17 @@ export const DATA_SECTIONS = [{ prefix: 'US-4.6 ', login: 'admin' }, { prefix: '
 DATA_SECTIONS.unshift(
   { prefix: 'E2 admin E2-Demo ', login: 'admin', group: 'e2-admin' },
   { prefix: 'E2 admin Mandant mit Inhalt ', login: 'admin', group: 'e2-admin' },
-  { prefix: 'E2 admin E1 ', login: 'admin', group: 'e2-admin' },
   { prefix: 'E2 admin US-2.12 ', login: 'admin', group: 'e2-admin' },
   { prefix: 'E2 admin US-2.13 ', login: 'admin', group: 'e2-admin' },
   { prefix: 'E2 admin US-2.35 ', login: 'admin', group: 'e2-admin' },
+  { prefix: 'E2 admin US-2.31 ', login: 'admin', group: 'e2-admin' },
+  { prefix: 'E2 admin US-2.32 ', login: 'admin', group: 'e2-admin' },
+  { prefix: 'E2 admin US-2.34 ', login: 'admin', group: 'e2-admin' },
+  { prefix: 'E2 admin US-2.33 ', login: 'admin', group: 'e2-admin' },
+  { prefix: 'E2 admin US-2.9 ', login: 'admin', group: 'e2-admin' },
+  { prefix: 'E2 admin US-2.11 ', login: 'admin', group: 'e2-admin' },
   { prefix: 'E2 admin US-2.29 ', login: 'admin', group: 'e2-admin' },
+  { prefix: 'E2 admin E1 ', login: 'admin', group: 'e2-admin' },
   { prefix: 'E2 anna E2-Demo Reise ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna E2-Demo Fertig ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna US-2.25 ', login: 'anna', group: 'e2-anna' },
@@ -91,9 +97,11 @@ export const PRETEST_STEPS = [
   'Geschuetzte Seite ohne Anmeldung -> Login',
   'Anmeldefehler: Eingabefelder bleiben bedienbar und Fokus bleibt im Formular',
   'Administrator anmelden -> Passwortwechsel mit Titel, h1 und Fokus',
+  'US-2.34 Passwortwechsel: Kontomenue nur mit Abmelden',
   '/users waehrend Pflichtwechsel gesperrt',
   'Zu kurzes Passwort -> Feldfehler und Fokus auf erstes ungueltiges Feld',
   'Passwort aendern -> Startseite',
+  'US-2.9 Leerzustand Mandantenliste',
 ]
 
 export const positional = args.find((value, index) => !value.startsWith('--') && !(index > 0 && args[index - 1].startsWith('--') && !['--seed'].includes(args[index - 1])))

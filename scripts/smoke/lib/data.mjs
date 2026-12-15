@@ -95,7 +95,7 @@ export async function attemptCleanup() {
       await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator zur Benutzerbereinigung angemeldet')
       S.loggedIn = true
     }
-  const cleanupUsers = [
+    const cleanupUsers = [
       ...(S.deletionManagerCreated && S.deletionManagerName ? [{ username: S.deletionManagerName, markDeleted: () => { S.deletionManagerCreated  = false } }] : []),
       ...(S.deletionOtherManagerCreated && S.deletionOtherManagerName ? [{ username: S.deletionOtherManagerName, markDeleted: () => { S.deletionOtherManagerCreated  = false } }] : []),
     ]

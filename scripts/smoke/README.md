@@ -72,29 +72,22 @@ Ausgefuehrte Gegenproben: Variante A war rot am benannten Fokus-/Eingabeschritt 
 
 ## US-2.9: Mandanten anlegen und auflisten
 
-Der Zusatzabschnitt prueft als Administrator den Navigationspunkt und den fokussierten Leerzustand, Pflichtfeldfehler, das Anlegen eines Namens mit Umlaut und `&` samt Fokus/Markierung ohne Erfolgsmeldung, den exakten Duplikatfehler samt erhaltener Eingabe, unzulaessige `/`-Eingabe, Doppelklick mit genau einem Listeneintrag, den Verwerfungsdialog samt sicherem Fokus und Escape sowie 320-px-Layout mit einem 100-Zeichen-Namen. Fuer den Doppelklick wird der Request absichtlich verlangsamt. Testmandanten werden wie die bestehende Datenbank nach dem Lauf durch `docker compose down` bereinigt; fuer jeden Lauf ist ein frischer Stack noetig.
-
-Gegenproben fuer die Erweiterung laufen in einer Repo-Kopie nach den obigen Regeln (Compose-Projekt `checkitprobe`, Origin `http://127.0.0.1:38081`):
-
-1. Unveraenderte Kopie: die vorhandenen und US-2.9-Schritte muessen gruen sein.
-2. Variante A: in `frontend/src/features/clients/ClientsPage.tsx` den Fokusaufruf auf `newCellRef.current` entfernen. Der Schritt „US-2.9 Umlaut und & anlegen -> markierter, fokussierter Eintrag ohne Erfolgsmeldung“ muss rot werden.
-3. Variante B: in `frontend/src/i18n/locales/de.json` den Wert `clients.errors.nameTaken` aendern, sodass der Duplikattext nicht mehr „Dieser Mandantenname ist bereits vergeben.“ lautet. Der Schritt „US-2.9 Duplikat ACME gegen Acme -> exakter Feldfehler, Eingabe bleibt“ muss rot werden.
-
-Nach jeder Variante frisch bauen und starten. Anschliessend ausschliesslich Probe-Ressourcen mit `docker compose -p checkitprobe down -v --rmi local` entfernen und die Temp-Kopie loeschen. Der Browser-Rauchtest prueft keine Manager-/Pruefer-Berechtigung: In US-2.9 ist noch keine Rollenzuordnung moeglich (US-2.12). Screenreader-Ausgabe, weitere Browser, Touchgeraete und Zoom/Textskalierung bleiben ebenfalls nicht verifiziert.
+Die Vortest-Abdeckung des leeren Mandantenbestands steht als letzter Schritt in `sections/vortest.mjs` und laeuft ausschliesslich vor Datenbasis/Seed im Volllauf. Datenabschnitte pruefen Pflichtfeld, Umlaut/`&`, exakten Duplikatfehler gegen `Klinik Nord`, unzulaessigen Schraegstrich, Doppelklick, Abbrechen/Escape und 320-px-Layout mit 100 Zeichen. Feste Anlegenamen stammen aus `dataset/e2mandanten.mjs` und verbleiben als Browsermutationen; jeder Schritt navigiert eigenstaendig. Details und Teillaeufe stehen im Paket-11-Abschnitt weiter unten.
 
 ## US-2.11: Mandant umbenennen
 
-Der Zusatzabschnitt prueft das Oeffnen der Umbenennen-Seite ueber den Mandanten-Zugriffsnamen, Vorbelegung und Seitenfokus, eine reine Schreibweisen-Aenderung mit „Umbenannt“-Markierung und Fokus auf dem Eintrag ohne Erfolgsmeldung, den exakten Duplikatfehler mit erhaltener Eingabe, Doppelklick mit genau einem Ergebnis, einen Versionskonflikt samt „Neu laden“ bei erhaltener Eingabe, die alte Adresse mit Listenlink sowie 320-px-Layout ohne horizontalen Seitenscroll.
+Die Vorbelegung, Schreibweisen-Aenderung, Duplikat, Doppelklick, Versionskonflikt, alte Adresse und 320-px-Pruefung laufen jetzt lesend oder gezielt schreibend auf den Seed-Mandanten aus `dataset/e2mandanten.mjs`. Der Versionskonflikt wird im bestehenden Browserkontext per direktem API-Aufruf mit Sitzung und CSRF erzeugt; die zwei Zwischen-Updates stellen den Namen wieder her, erhoehen aber bewusst seine Version. Feste Testnamen und die beiden Gegenproben G1/G2 sind im Paket-11-Abschnitt dokumentiert.
 
-Der Versionskonflikt wird im bestehenden Browserkontext per direktem API-Aufruf aus dem Browser erzeugt: Das Skript liest aktuelle Version, Sitzung und CSRF-Token mit den echten Browser-Cookies, benennt den Mandanten einmal zwischenzeitlich um und wieder zurueck. Anschliessend speichert das Formular mit dem zuvor geladenen Versionsstand. Es wird kein zweiter Browserkontext verwendet.
+Paket 11 verschiebt die Mandantenpruefungen aus dem Altlauf nach `sections/e2-mandanten.mjs` und die vorgeschalteten Anmeldungsschritte nach `sections/vortest.mjs`. Die Vortest-Reihenfolge ist: geschuetzte Seite ohne Anmeldung, Anmeldefehler mit bedienbaren Feldern/Fokus, Administrator anmelden zum Pflichtwechsel, Kontomenue beim Pflichtwechsel (nur Abmelden), `/users`-Sperre, zu kurzes Passwort, Passwortwechsel zur Startseite, zuletzt der Leerzustand „Noch keine Mandanten.“ samt fester Aktion und h1-Fokus. Dieser letzte Schritt laeuft ausschliesslich im Volllauf vor der Datenbasis auf leerer Datenbank. `--data-only`, `--legacy-only` und `--only`-Teillaeufe ueberspringen ihn.
 
-Gegenproben fuer die Erweiterung laufen in einer Repo-Kopie nach den obigen Regeln (Compose-Projekt `checkitprobe`, Origin `http://127.0.0.1:38081`):
+Die Admin-Datenabschnitte `E2 admin US-2.31 `, `US-2.32 `, `US-2.34 `, `US-2.33 `, `US-2.9 ` und `US-2.11 ` liegen vor `E2 admin E1 ` in der Gruppe `e2-admin`. Mandanten-Anlage verwendet feste Namen aus `dataset/e2mandanten.mjs`; sie bleiben bestehen. Duplikate pruefen gegen den Seed-Mandanten `Klinik Nord`. Umbenennen ist lesend auf `Umbenennen`, `Umbenennen Schreibweise`, `Umbenennen Doppelklick` und `Umbenennen Konflikt`; der Konfliktschritt baut den Versionskonflikt per Browser-API bewusst als Schreibaktion auf. Jede Pruefung navigiert eigenstaendig. Vor jedem der beiden Kettenlaeufe eine frische Basis verwenden:
 
-1. Unveraenderte Kopie: vorhandene, US-2.9- und US-2.11-Schritte muessen gruen sein.
-2. Variante A: in `frontend/src/features/clients/ClientsPage.tsx` den Text `t('clients.renamed')` fuer die Markierung entfernen. „US-2.11 Schreibweise ändern -> Liste, Marker und Fokus ohne Erfolgsmeldung“ muss rot werden.
-3. Variante B: in `frontend/src/i18n/locales/de.json` den Wert `clients.versionConflict` so aendern, dass der erwartete Meldungstext nicht mehr erscheint. „US-2.11 veralteter Stand -> VERSION_CONFLICT, Eingabe bleibt und Neu laden“ muss rot werden.
+```powershell
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 admin US-2.9 " --login admin
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 admin US-2.11 " --login admin
+```
 
-Nach jeder Variante frisch bauen und starten; fuer die Probe-Ports sind `CHECKIT_DB_PORT=57440`, `CHECKIT_BACKEND_PORT=38080`, `CHECKIT_FRONTEND_PORT=38081` und `CHECKIT_ALLOWED_ORIGINS=http://localhost:38081,http://127.0.0.1:38081` zu setzen. Anschliessend ausschliesslich Probe-Ressourcen mit `docker compose -p checkitprobe down -v --rmi local` entfernen und die Temp-Kopie loeschen. Der direkte API-Konfliktaufbau deckt den Konfliktvertrag mit echter Sitzung und CSRF ab, prueft aber nicht die Koordination getrennter Browser-Sitzungen. Screenreader-Ausgabe, weitere Browser, Touchgeraete und Zoom/Textskalierung bleiben ebenfalls nicht verifiziert.
+Gegenproben fuer die Umbenennung verwenden frische Basis: G1 verfremdet den erwarteten Text „Umbenannt“ im Schritt `E2 admin US-2.11 Schreibweise aendern ...`; erwartet wird Rot an der Assertion der Markierung. G2 verfremdet den erwarteten VERSION_CONFLICT-Text im Schritt `E2 admin US-2.11 veralteter Stand ...`; erwartet wird Rot an dieser Meldungsassertion. Nach jeder Gegenprobe muessen Originalhash und anschliessender gruener Lauf belegt sein. Frontend-Komponententest fuer den Leerzustand: `frontend/src/features/clients/ClientsPage.test.tsx`, Test findet „Noch keine Mandanten. Legen Sie den ersten Mandanten an.“.
 
 ## US-2.12: Manager einem Mandanten zuordnen
 
@@ -640,10 +633,10 @@ un-isolated.ps1, ohne --only) läuft seit E4 Teil 2 in drei Phasen. Grundlage is
 
 | Phase | Inhalt | Schritte mit Präfix | Dauer (Richtwert) |
 |---|---|---|---|
-| 0 Vortest | geschützte Route, falscher Login, Administrator-Login mit Startpasswort, Pflichtwechsel, Zugriffssperre, Feldfehler und erfolgreicher Wechsel auf Seed-Passwort | fest registrierte Einleitungsschritte | wenige Sekunden |
+| 0 Vortest | geschützte Route, falscher Login, Administrator-Login mit Startpasswort, Pflichtwechsel inklusive eingeschränktem Kontomenü, Zugriffssperre, Feldfehler und erfolgreicher Wechsel auf Seed-Passwort; zuletzt der Mandanten-Leerzustand auf der noch leeren Datenbank | fest registrierte Schritte aus `sections/vortest.mjs` | wenige Sekunden |
 | 1 Altlauf | noch nicht datenbasierte Abschnitte mit eigenen Daten und Aufräumen; benötigt eine leere Datenbank | übrige Altlaufabschnitte | abhängig vom verbleibenden Altlauf |
 | 2 Datenbasis | spielt den gültigen Abzug ein; falls nicht gültig, legt `seed.mjs` Daten über die Backend-API an und schreibt den Abzug neu | Datenbasis | abhängig von Restore oder Seed |
-| 3 Datenabschnitte | datenbasierte Abschnitte, Registrierung `DATA_SECTIONS` in `smoke.mjs` (Präfix und Startkonto); jeder Abschnitt startet auf einer frischen Seite und mit passendem Konto; direkt aufeinanderfolgende Abschnitte derselben Gruppe können die Anmeldung teilen | E2 admin E2-Demo, E2 admin Mandant mit Inhalt, E2 anna E2-Demo, US-4.x, US-3.10 Mandantengrenze, E3-Reisen, Rollen, E2 admin E1 | ca. 2 Minuten |
+| 3 Datenabschnitte | datenbasierte Abschnitte, Registrierung `DATA_SECTIONS` in `lib/config.mjs` (Präfix und Startkonto); jeder Abschnitt navigiert zum eigenen Ausgangszustand und nutzt das passende Konto; direkt aufeinanderfolgende Abschnitte derselben Gruppe können die Anmeldung teilen | E2 admin US-2.31 bis US-2.11, E2 admin E2-Demo, E2 admin Mandant mit Inhalt, E2 anna E2-Demo, US-4.x, US-3.10 Mandantengrenze, E3-Reisen, Rollen, E2 admin E1 | ca. 2 Minuten |
 
 Scheitert einer der Vortest-Schritte, bricht der Volllauf mit `ABBRUCH: Vortest Erstanmeldung fehlgeschlagen` sofort ab; Altlauf und Datenbasis starten nicht. Am Ende steht je ausgeführter Phase eine Zeile `PHASE <Name>: <n>/<m> OK, <s> s`, danach `Ergebnis: n/m Schritte OK` über alle Phasen.
 
@@ -652,6 +645,7 @@ Scheitert einer der Vortest-Schritte, bricht der Volllauf mit `ABBRUCH: Vortest 
 **Schalter für Entwicklerproben (ohne Docker, Dev-Umgebung):**
 - `--legacy-only`: nur Phase 1 (Altlauf; überspringt den Vortest).
 - `--data-only`: nur Phase 2 und 3; der Vortest bleibt aus, weil der Seed-Administrator im Dev-Modus bereits mit Start- oder Seed-Passwort genutzt wird. Die Datenbasis wird per API angelegt und `basis` neu geschrieben; Voraussetzung: leere Datenbank, laufendes Backend und `SMOKE_ADMIN_START_PASSWORD` aus der lokalen `.env` (nie ausgeben). Mit `--admin-changed` hat der Administrator das Seed-Passwort bereits.
+- Der letzte Vortest-Schritt `US-2.9 Leerzustand Mandantenliste` setzt eine leere Datenbank voraus. Er wird nur im Volllauf vor Altlauf und Datenbasis ausgeführt; `--data-only`, `--legacy-only` und jeder `--only`-Teillauf überspringen ihn.
 - `--data-only --basis-restored`: der Aufrufer hat den Abzug bereits eingespielt und Backend gestartet; Phase 2 prüft nur noch mit `verify-dataset.mjs`, dass Konten, Rechte und Prüfungen vorhanden sind, und legt keinen neuen Abzug an. Dev-Vorbereitung: `scripts\dev\db-up.ps1 -Fresh -Name basis`, danach `scripts\dev\backend-up.ps1`.
 - `--basis <Name>`: Snapshotname für den Volllauf (Standard `basis`). Im Volllauf wird bei gültigem Abzug das Backend gestoppt, die Datenbank geleert und der Dump wiederhergestellt; anschließend startet das Backend und `/api/health` muss innerhalb von 120 s HTTP 200 liefern.
 - `--only "<Präfix>" --login <Konto>`: wie bisher, gegen die eingespielte Datenbasis; im Teillauf läuft keine Phase 2 und kein Startzustand.
