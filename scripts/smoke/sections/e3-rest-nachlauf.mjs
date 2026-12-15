@@ -6,9 +6,12 @@ export async function run(ctx) {
   // e3-profil-loeschen.mjs (Präfixe "US-3.6 ", "US-3.7 ", "US-3.8 ", "US-3.9 "). Die früheren Altlauf-Schritte legten im Hilfsmandanten
   // Profile, Kategorien, Typen und Prüfobjekte mit Zufallssuffix an und hinterließen sie dort; die Bereinigung unten braucht nichts
   // davon (sie löscht per Auflistung).
-  // S.profileHelperClientName setzen vorher einleitung-e2-mandanten.mjs und die Altlauf-Schritte US-3.2 bis US-3.5 (e3-profile-1-5.mjs).
-  // Der erste Schritt hier ("US-3.10 Prüfprofil und Qualitätsmerkmaltypen anlegen") folgt auf "US-3.5 Matrix bei 320 px" (anna auf der
-  // Detailseite Sanitär in Klinik Nord), liest per fetch nur die Sitzung und navigiert danach selbst (navigateDirect auf das Profilformular).
+  // US-3.5 (Matrix), US-3.4 und US-3.3 (Qualitätsmerkmaltypen) laufen seit der Umstellung ebenfalls als Datenabschnitte in Phase 3:
+  // sections/e3-matrix.mjs, e3-typ-umbenennen.mjs, e3-typ-anlegen.mjs (Präfixe "US-3.5 ", "US-3.4 ", "US-3.3 ").
+  // S.profileHelperClientName setzen vorher einleitung-e2-mandanten.mjs und die Altlauf-Schritte US-3.1/US-3.2 (e3-profile-1-5.mjs).
+  // Der erste Schritt hier ("US-3.10 Prüfprofil und Qualitätsmerkmaltypen anlegen") folgt auf "US-3.1 Administrator ohne Prüfprofile"
+  // (anna auf der Detailseite Sanitär in Klinik Nord, derselbe Zustand wie vorher nach den letzten US-3.3/3.4/3.5-Altlaufschritten),
+  // liest per fetch nur die Sitzung und navigiert danach selbst (navigateDirect auf das Profilformular).
 
 
   // US-3.10 ist eine zusammenhängende Reise in Klinik Nord. Die E2-Daten Sanitär,

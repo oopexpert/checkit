@@ -6,7 +6,7 @@
   Gedacht fuer die Arbeit an einem Teilbereich: Statt den ganzen Rauchtest zu fahren, wird der Zustand
   eingespielt, den ein Volllauf mit -Snapshot erzeugt hat (scripts/smoke/snapshots/<Name>.dump), und danach nur
   der gerade bearbeitete Abschnitt ausgefuehrt:
-    node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:38091 --only "US-3.5" --login anna
+    node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:38091 --only "US-3.2" --login anna
 
   Ablauf: 1. Projekt verwerfen (down -v), 2. nur die Datenbank starten, 3. Abzug per docker cp und pg_restore
   einspielen, 4. Backend und Frontend starten (Flyway migriert die Datenbank beim Start auf den Stand des Codes,

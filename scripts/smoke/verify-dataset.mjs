@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, FREIGABE, PROFILE_DEZIMAL, PROFILE_LOESCHEN, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_VORSCHAU, userKeys } from './dataset.mjs'
+import { accounts, clients, FREIGABE, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -112,7 +112,7 @@ for (const key of ['freigabeErst', 'freigabeAendern', 'freigabeLoeschen', 'freig
       `Mandant ${PROFILE_SPERRE.name}: Zelle ${PROFILE_SPERRE.category} / ${PROFILE_SPERRE.checkType} / ${PROFILE_SPERRE.qualityType} gesetzt (gefunden: ${JSON.stringify(row?.selected ?? null)})`)
   }
 }
-// E3-Kette Welle 1 (profilkette.mjs): vier Mandanten, nur anna als Managerin, je die fuer die Schritte noetigen Zaehler.
+// E3-Kette Welle 1 (profilkette.mjs) und Welle 2 (profilmatrix.mjs): vier bzw. drei Mandanten, nur anna als Managerin, je die fuer die Schritte noetigen Zaehler.
 {
   const anna = clientsByUser.anna
   const enc = encodeURIComponent
@@ -177,6 +177,46 @@ for (const key of ['freigabeErst', 'freigabeAendern', 'freigabeLoeschen', 'freig
       check(ratings.total === expectedTotal && uncovered === expectedUncovered && (ratings.groups ?? []).length === (expectedTotal === 0 ? 0 : 2),
         `Mandant ${PROFILE_VORSCHAU.name}, ${profile}: ${ratings.total} notwendige Bewertungen (erwartet ${expectedTotal}), ${uncovered} nicht abgedeckte Pruefobjekte (erwartet ${expectedUncovered})`)
     }
+  }
+
+  // E3-Kette Welle 2 (profilmatrix.mjs): drei Mandanten, nur anna als Managerin.
+  // Profile Matrix (US-3.5): 'Matrix Setzen' mit zwei Typen und genau einer gesetzten Zelle (Zaehler 1 vor dem Klick),
+  // 'Matrix Konflikt' mit einem Typ ohne Zelle.
+  if (chainClient('profileMatrix', PROFILE_MATRIX.name)) {
+    const base = `/api/clients/${enc(PROFILE_MATRIX.name)}`
+    const profiles = await profileNames(base)
+    check(profiles.join(',') === [PROFILE_MATRIX.profileSet, PROFILE_MATRIX.profileConflict].sort().join(','), `Mandant ${PROFILE_MATRIX.name}: Profile ${profiles.join(', ')}`)
+    const setTypes = await typeNames(base, PROFILE_MATRIX.profileSet)
+    check(setTypes.join(',') === [PROFILE_MATRIX.qualityPreset, PROFILE_MATRIX.qualityClick].sort().join(','), `Mandant ${PROFILE_MATRIX.name}, ${PROFILE_MATRIX.profileSet}: Qualitaetsmerkmaltypen ${setTypes.join(', ')}`)
+    const setMatrix = await anna.get(`${base}/profiles/${enc(PROFILE_MATRIX.profileSet)}/quality-elements`)
+    const setRow = setMatrix.categories?.find((entry) => entry.name === PROFILE_MATRIX.category)?.rows?.find((entry) => entry.checkElementType === PROFILE_MATRIX.checkType)
+    check(cellCount(setMatrix) === 1 && setRow?.selected?.length === 1 && setRow.selected[0] === PROFILE_MATRIX.qualityPreset,
+      `Mandant ${PROFILE_MATRIX.name}, ${PROFILE_MATRIX.profileSet}: Zellen ${cellCount(setMatrix)} (erwartet 1, nur ${PROFILE_MATRIX.qualityPreset}; gefunden ${JSON.stringify(setRow?.selected ?? null)})`)
+    const conflictTypes = await typeNames(base, PROFILE_MATRIX.profileConflict)
+    check(conflictTypes.join(',') === PROFILE_MATRIX.qualityConflict, `Mandant ${PROFILE_MATRIX.name}, ${PROFILE_MATRIX.profileConflict}: Qualitaetsmerkmaltypen ${conflictTypes.join(', ')} (erwartet ${PROFILE_MATRIX.qualityConflict})`)
+    const conflictCells = cellCount(await anna.get(`${base}/profiles/${enc(PROFILE_MATRIX.profileConflict)}/quality-elements`))
+    check(conflictCells === 0, `Mandant ${PROFILE_MATRIX.name}, ${PROFILE_MATRIX.profileConflict}: ${conflictCells} Zellen (erwartet 0)`)
+  }
+
+  // Profile Typ Umbenennen (US-3.4): ein Profil mit genau drei Typen.
+  if (chainClient('profileTypUmbenennen', PROFILE_TYP_UMBENENNEN.name)) {
+    const base = `/api/clients/${enc(PROFILE_TYP_UMBENENNEN.name)}`
+    const profiles = await profileNames(base)
+    check(profiles.join(',') === PROFILE_TYP_UMBENENNEN.profile, `Mandant ${PROFILE_TYP_UMBENENNEN.name}: Profile ${profiles.join(', ')} (erwartet ${PROFILE_TYP_UMBENENNEN.profile})`)
+    const types = await typeNames(base, PROFILE_TYP_UMBENENNEN.profile)
+    check(types.join(',') === [PROFILE_TYP_UMBENENNEN.renameType, PROFILE_TYP_UMBENENNEN.cancelType, PROFILE_TYP_UMBENENNEN.duplicateType].sort().join(','),
+      `Mandant ${PROFILE_TYP_UMBENENNEN.name}: Qualitaetsmerkmaltypen ${types.join(', ')}`)
+  }
+
+  // Profile Detail (US-3.3): 'Oel & Wasser' mit genau einem Typ (Duplikatvergleich), 'Anlegeprofil' ohne Typen (Zaehler 0).
+  if (chainClient('profileDetail', PROFILE_DETAIL.name)) {
+    const base = `/api/clients/${enc(PROFILE_DETAIL.name)}`
+    const profiles = await profileNames(base)
+    check(profiles.join(',') === [PROFILE_DETAIL.profileLink, PROFILE_DETAIL.profileCreate].sort().join(','), `Mandant ${PROFILE_DETAIL.name}: Profile ${profiles.join(', ')}`)
+    const linkTypes = await typeNames(base, PROFILE_DETAIL.profileLink)
+    check(linkTypes.join(',') === PROFILE_DETAIL.existingType, `Mandant ${PROFILE_DETAIL.name}, ${PROFILE_DETAIL.profileLink}: Qualitaetsmerkmaltypen ${linkTypes.join(', ')} (erwartet ${PROFILE_DETAIL.existingType})`)
+    const createTypes = await typeNames(base, PROFILE_DETAIL.profileCreate)
+    check(createTypes.length === 0, `Mandant ${PROFILE_DETAIL.name}, ${PROFILE_DETAIL.profileCreate}: ${createTypes.length} Qualitaetsmerkmaltypen (erwartet 0)`)
   }
 }
 console.log(`Ergebnis: ${failures === 0 ? 'Datenbasis in Ordnung' : `${failures} Abweichung(en)`}, ${Date.now() - started} ms`)

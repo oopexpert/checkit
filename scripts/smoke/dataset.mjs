@@ -25,6 +25,7 @@ export { CAPTURE_IDS } from './dataset/erfassung.mjs'
 export { FREIGABE } from './dataset/freigabe.mjs'
 export { PROFILE_SPERRE } from './dataset/profilsperre.mjs'
 export { PROFILE_DEZIMAL, PROFILE_LOESCHEN, PROFILE_TYP_LOESCHEN, PROFILE_VORSCHAU } from './dataset/profilkette.mjs'
+export { PROFILE_MATRIX, PROFILE_TYP_UMBENENNEN, PROFILE_DETAIL } from './dataset/profilmatrix.mjs'
 
 import { clients as basisClients } from './dataset/basis.mjs'
 import { clients as abschlussClients } from './dataset/abschluss.mjs'
@@ -33,6 +34,7 @@ import { clients as captureClients } from './dataset/erfassung.mjs'
 import { clients as releaseClients } from './dataset/freigabe.mjs'
 import { clients as profileLockClients } from './dataset/profilsperre.mjs'
 import { clients as profileChainClients } from './dataset/profilkette.mjs'
+import { clients as profileMatrixClients } from './dataset/profilmatrix.mjs'
 
 export const clients = [
   ...basisClients,
@@ -42,6 +44,7 @@ export const clients = [
   ...releaseClients,
   ...profileLockClients,
   ...profileChainClients,
+  ...profileMatrixClients,
 ]
 
 /** Mandantennamen nach Schluessel (fuer den Rauchtest). */
