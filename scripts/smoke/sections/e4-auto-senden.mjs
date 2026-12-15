@@ -1,10 +1,12 @@
+import { captureType, odorFreeQuality, wc2Unit } from '../dataset.mjs'
+
 export async function run(ctx) {
   const { step, baseUrl, navigateDirect, waitExpression, evaluate, send, fill, click, require, pause,
     until, CAPTURE_IDS, checkEntryWriteRequests } = ctx
   const clickText = async (selector, text, label = text) => {
     await click(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(element=>element.offsetParent!==null&&element.textContent.trim().includes(${JSON.stringify(text)}))`, label)
   }
-  const capturePath = (key) => `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/WC%202/items/Erfassung`
+  const capturePath = (key) => `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/${encodeURIComponent(wc2Unit)}/items/${captureType}`
   const captureApi = (key) => `/api/clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}`
   const expectedValue = 2
   const setNetworkOffline = async (offline) => {
@@ -18,11 +20,11 @@ export async function run(ctx) {
     await navigateDirect(`${baseUrl}${path}`)
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, label)
   }
-  const serverRating = async (key) => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>({status:response.status,detail:response.ok?await response.json():null})).then(({status,detail})=>({status,value:detail?.units.find(unit=>unit.name==='WC 2')?.items.find(item=>item.checkElementType==='Erfassung')?.ratings.find(rating=>rating.qualityElementType==='geruchsfrei')?.value}))`)
+  const serverRating = async (key) => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>({status:response.status,detail:response.ok?await response.json():null})).then(({status,detail})=>({status,value:detail?.units.find(unit=>unit.name==='${wc2Unit}')?.items.find(item=>item.checkElementType==='${captureType}')?.ratings.find(rating=>rating.qualityElementType==='${odorFreeQuality}')?.value}))`)
   const waitWriteRequest = async (key, fromIndex, startedAt) => {
     const deadline = startedAt + 40000
     while (Date.now() < deadline) {
-      const request = checkEntryWriteRequests.slice(fromIndex).find((entry) => entry.path.includes(CAPTURE_IDS[key]) && entry.path.endsWith('/ratings/geruchsfrei') && entry.startedAt >= startedAt && entry.status !== undefined)
+      const request = checkEntryWriteRequests.slice(fromIndex).find((entry) => entry.path.includes(CAPTURE_IDS[key]) && entry.path.endsWith(`/ratings/${odorFreeQuality}`) && entry.startedAt >= startedAt && entry.status !== undefined)
       if (request) return {
         request,
         requestStartedMs: request.startedAt - startedAt,

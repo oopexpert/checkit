@@ -7,6 +7,17 @@ export {
   profile,
   qualityElementTypes,
   structure,
+  // Namenskonstanten des Pruefschemas (neue Abschnitte: diese statt Literalen)
+  sinkType,
+  doorType,
+  captureType,
+  captureProfile,
+  draftProfile,
+  wc2Unit,
+  wc10Unit,
+  visuallyCleanQuality,
+  odorFreeQuality,
+  completeQuality,
 } from './dataset/schema.mjs'
 export { CHECK_IDS, abschlussChecks } from './dataset/abschluss.mjs'
 export { INSPECTION_IDS } from './dataset/pruefung.mjs'

@@ -1,3 +1,5 @@
+import { category, sinkType, wc2Unit } from '../dataset.mjs'
+
 export async function run(ctx) {
   const { step, navigateDirect, baseUrl, allDeleteClientPath, waitExpression, allDeleteTrigger, click, evaluate, require, allDeleteName, clientDeleteRequests, pressEscape, send, restoreWindowViewport, clickText, apiSession, FREIGABE, releaseProfilePath, profileDeleteTrigger, profileReleaseRequests, doubleClick, releaseProfileListPath, profileDeleteRequests, fill, onlyPrefix, until, profileReleaseResponses, loginAs, inspectLogin, S, K } = ctx
 
@@ -275,7 +277,7 @@ export async function run(ctx) {
 
   await step('US-4.2 Änderungen erkennen und erneut freigeben', async () => {
     const manager = await apiSession('anna')
-    await manager.post(`${releaseChangeClientApi}/units-under-test`, { name: 'WC 2', category: 'Sanitär' }, [201])
+    await manager.post(`${releaseChangeClientApi}/units-under-test`, { name: wc2Unit, category: category }, [201])
     await manager.post(`${releaseChangeProfileApi}/quality-element-types`, { name: 'Geruchsfrei' }, [201])
     await navigateDirect(`${baseUrl}${releaseChangePath}`)
     await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Seit Version 1 geändert: Prüfschema, Prüfprofil'))&&document.querySelector('.profile-release')?.innerText.includes('Das Prüfschema gilt für alle Prüfprofile dieses Mandanten.')&&!!${releaseChangeAction}`, 'US-4.2 Änderungen an Schema und Profil erkannt')
@@ -306,7 +308,7 @@ export async function run(ctx) {
     const beforeConflict = profileReleaseRequests.length
     await click(releaseChangeAction, 'US-4.2 Konfliktdialog öffnen')
     await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] p')?.textContent.includes('Version 3')`, 'US-4.2 Konfliktdialog nennt Version 3')
-    await colleague.post(`${releaseChangeClientApi}/units-under-test`, { name: 'WC 3', category: 'Sanitär' }, [201])
+    await colleague.post(`${releaseChangeClientApi}/units-under-test`, { name: 'WC 3', category: category }, [201])
     await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Prüfprofil freigeben')`, 'US-4.2 veraltete Bestätigung auslösen')
     await waitExpression(`!!document.querySelector('dialog[open] [role=alert]')`, 'US-4.2 DRAFT_CHANGED-Meldung im Dialog')
     const draftChanged = await evaluate(`({message:document.querySelector('dialog[open] [role=alert]')?.textContent.trim(),description:document.querySelector('dialog[open] p')?.textContent.trim(),focus:document.activeElement?.textContent.trim()})`)
@@ -372,14 +374,14 @@ export async function run(ctx) {
       await waitExpression(`location.pathname===${JSON.stringify(detailPath)}&&document.querySelector('.profile-release [role=status]')?.textContent.includes('Aktuell freigegeben: Version 1')&&[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Keine Änderungen seit Version 1'))&&!${releaseProfileAction}&&!document.querySelector(${JSON.stringify(deleteAction(profileName))})`, `US-4.4 ${profileName} Version 1 unverändert und nicht löschbar`)
     }
 
-    const schemaChange = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const response=await fetch(${JSON.stringify(`${releaseProfilesApi}/units-under-test`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({name:'WC 2',category:'Sanitär'}),cache:'no-store'});return response.status})()`)
+    const schemaChange = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const response=await fetch(${JSON.stringify(`${releaseProfilesApi}/units-under-test`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({name:'${wc2Unit}',category:'${category}'}),cache:'no-store'});return response.status})()`)
     await require(schemaChange===201, `US-4.4 gemeinsame Schemaänderung fehlgeschlagen: ${schemaChange}`)
     for (const [profileName, detailPath] of [[releaseProfiles.standard, standardProfilePath], [releaseProfiles.reserve, reserveProfilePath]]) {
       await navigateDirect(`${baseUrl}${detailPath}`)
       await waitExpression(`location.pathname===${JSON.stringify(detailPath)}&&!!document.querySelector('.profile-release [role=status]')`, `US-4.4 Freigabe für ${profileName} nach Schemaänderung`)
       await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Seit Version 1 geändert: Prüfschema'))&&[...document.querySelectorAll('.profile-release button')].some(button=>button.textContent.trim()==='Prüfprofil freigeben')`, `US-4.4 ${profileName} erkennt gemeinsames Prüfschema`)
     }
-    const profileChange = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const response=await fetch(${JSON.stringify(`${releaseProfilesApi}/profiles/${encodeURIComponent(releaseProfiles.standard)}/quality-elements`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({category:'Sanitär',checkElementType:'Waschbecken',qualityElementType:'Standardmerkmal'}),cache:'no-store'});return response.status})()`)
+    const profileChange = await evaluate(`(async()=>{const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const response=await fetch(${JSON.stringify(`${releaseProfilesApi}/profiles/${encodeURIComponent(releaseProfiles.standard)}/quality-elements`)},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:JSON.stringify({category:'${category}',checkElementType:'${sinkType}',qualityElementType:'Standardmerkmal'}),cache:'no-store'});return response.status})()`)
     await require(profileChange===201, `US-4.4 Qualitätsmerkmaländerung an Standard fehlgeschlagen: ${profileChange}`)
     await navigateDirect(`${baseUrl}${standardProfilePath}`)
     await waitExpression(`[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Seit Version 1 geändert: Prüfschema, Prüfprofil'))`, 'US-4.4 Standard nennt Prüfschema und Prüfprofil')

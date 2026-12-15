@@ -1,8 +1,10 @@
+import { captureType, odorFreeQuality, wc2Unit } from '../dataset.mjs'
+
 export async function run(ctx) {
   const { step, baseUrl, navigateDirect, waitExpression, evaluate, send, fill, click, require, pressKey, pressEnter,
     restoreWindowViewport, until, CAPTURE_IDS, checkEntryWriteRequests } = ctx
-  const quality = 'geruchsfrei'
-  const capturePath = (key) => `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/WC%202/items/Erfassung`
+  const quality = odorFreeQuality
+  const capturePath = (key) => `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/${encodeURIComponent(wc2Unit)}/items/${captureType}`
   const captureApi = (key) => `/api/clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}`
   const rowSelector = `.check-capture__rating[data-quality="${quality}"]`
   const ratingInputSelector = `${rowSelector} .check-capture__rating-input input`
@@ -15,9 +17,9 @@ export async function run(ctx) {
     await navigateDirect(`${baseUrl}${path}`)
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector(${JSON.stringify(rowSelector)})`, label)
   }
-  const serverRating = async (key) => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>({status:response.status,detail:response.ok?await response.json():null})).then(({status,detail})=>({status,rating:detail?.units.find(unit=>unit.name==='WC 2')?.items.find(item=>item.checkElementType==='Erfassung')?.ratings.find(rating=>rating.qualityElementType===${JSON.stringify(quality)})}))`)
+  const serverRating = async (key) => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>({status:response.status,detail:response.ok?await response.json():null})).then(({status,detail})=>({status,rating:detail?.units.find(unit=>unit.name==='${wc2Unit}')?.items.find(item=>item.checkElementType==='${captureType}')?.ratings.find(rating=>rating.qualityElementType===${JSON.stringify(quality)})}))`)
   const waitServerRating = async (key, predicate, label) => {
-    await until(() => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>{if(!response.ok)return false;const detail=await response.json();const rating=detail.units.find(unit=>unit.name==='WC 2')?.items.find(item=>item.checkElementType==='Erfassung')?.ratings.find(entry=>entry.qualityElementType===${JSON.stringify(quality)});return Boolean(rating)&&(${predicate})})`), label, 15000)
+    await until(() => evaluate(`fetch(${JSON.stringify(captureApi(key))},{cache:'no-store'}).then(async response=>{if(!response.ok)return false;const detail=await response.json();const rating=detail.units.find(unit=>unit.name==='${wc2Unit}')?.items.find(item=>item.checkElementType==='${captureType}')?.ratings.find(entry=>entry.qualityElementType===${JSON.stringify(quality)});return Boolean(rating)&&(${predicate})})`), label, 15000)
     return serverRating(key)
   }
   const waitForWrite = async (key, fromIndex, suffix) => {
@@ -154,10 +156,10 @@ export async function run(ctx) {
     await waitExpression(`${notEvaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!!document.querySelector(${JSON.stringify(reasonInputSelector)})`, 'Nicht bewertet und leeres Begründungsfeld')
     const capturePathBefore = await evaluate('location.pathname')
     await click(`document.querySelector('.check-capture__overview-link')`, 'Übersicht bei leerer Begründung öffnen')
-    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('Ihre Angaben zu geruchsfrei sind noch nicht vollständig: eine Begründung fehlt.')&&document.activeElement===document.querySelector('dialog[open] button:not(:disabled)')`, 'Dialogtext zum Prüfmerkmal und Fokus auf der sicheren Aktion')
+    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('Ihre Angaben zu ${odorFreeQuality} sind noch nicht vollständig: eine Begründung fehlt.')&&document.activeElement===document.querySelector('dialog[open] button:not(:disabled)')`, 'Dialogtext zum Prüfmerkmal und Fokus auf der sicheren Aktion')
     const dialog = await evaluate(`(()=>{const dialog=document.querySelector('dialog[open]');return {open:dialog?.open===true,text:dialog?.textContent.trim(),safe:dialog?.querySelector('button')?.textContent.trim(),active:document.activeElement?.textContent?.trim()}})()`)
     await require(dialog.open, `Dialog muss mit dialog[open] sichtbar sein: ${JSON.stringify(dialog)}`)
-    await require(dialog.text.includes('geruchsfrei'), `Dialog muss das betroffene Prüfmerkmal nennen: ${JSON.stringify(dialog)}`)
+    await require(dialog.text.includes(odorFreeQuality), `Dialog muss das betroffene Prüfmerkmal nennen: ${JSON.stringify(dialog)}`)
     await require(dialog.safe === 'Auf der Seite bleiben' && dialog.active === 'Auf der Seite bleiben', `Sichere Aktion muss benannt und fokussiert sein: ${JSON.stringify(dialog)}`)
     await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Auf der Seite bleiben')`, 'Auf der Seite bleiben')
     await waitExpression(`!document.querySelector('dialog[open]')&&location.pathname===${JSON.stringify(capturePath('begruendungLeer'))}`, 'Dialog geschlossen und Erfassungsadresse unverändert')
@@ -175,11 +177,11 @@ export async function run(ctx) {
     await waitExpression(`${notEvaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!!document.querySelector(${JSON.stringify(reasonInputSelector)})`, 'Nicht bewertet und leeres Begründungsfeld vor dem Verwerfen')
     const writesBefore = checkEntryWriteRequests.length
     await click(`document.querySelector('.check-capture__overview-link')`, 'Übersicht erneut öffnen')
-    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('geruchsfrei')`, 'Verwerfungsdialog für geruchsfrei geöffnet')
+    await waitExpression(`document.querySelector('dialog[open]')?.textContent.includes('${odorFreeQuality}')`, 'Verwerfungsdialog für geruchsfrei geöffnet')
     await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Angaben verwerfen')`, 'Angaben verwerfen')
     const overviewPath = `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS.nichtBewertetFokus)}`
     await waitExpression(`location.pathname===${JSON.stringify(overviewPath)}&&!!document.querySelector('.check-overview__units')`, 'Prüfungsübersicht nach dem Verwerfen geladen')
-    const stored = await until(() => evaluate(`fetch(${JSON.stringify(captureApi('nichtBewertetFokus'))},{cache:'no-store'}).then(async response=>{if(!response.ok)return false;const detail=await response.json();const item=detail.units.find(unit=>unit.name==='WC 2')?.items.find(entry=>entry.checkElementType==='Erfassung');const rating=item?.ratings.find(entry=>entry.qualityElementType===${JSON.stringify(quality)});return Boolean(item)&&item.reason===null&&rating?.reason===null&&rating?.value===null})`), 'Serverzustand ohne Zeilenbegründung und Wert', 10000)
+    const stored = await until(() => evaluate(`fetch(${JSON.stringify(captureApi('nichtBewertetFokus'))},{cache:'no-store'}).then(async response=>{if(!response.ok)return false;const detail=await response.json();const item=detail.units.find(unit=>unit.name==='${wc2Unit}')?.items.find(entry=>entry.checkElementType==='${captureType}');const rating=item?.ratings.find(entry=>entry.qualityElementType===${JSON.stringify(quality)});return Boolean(item)&&item.reason===null&&rating?.reason===null&&rating?.value===null})`), 'Serverzustand ohne Zeilenbegründung und Wert', 10000)
     const writes = checkEntryWriteRequests.slice(writesBefore).filter((entry) => entry.path.includes(CAPTURE_IDS.nichtBewertetFokus))
     await require(stored === true, `Verworfene Begründung oder Wert wurde serverseitig gespeichert: ${JSON.stringify(await serverRating('nichtBewertetFokus'))}`)
     await require(writes.length === 0, `Beim Verwerfen darf kein Schreibrequest gesendet werden: ${JSON.stringify(writes)}`)

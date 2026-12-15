@@ -1,3 +1,5 @@
+import { completeQuality, doorType, odorFreeQuality, profile, sinkType, wc10Unit, wc2Unit } from '../dataset.mjs'
+
 export async function run(ctx) {
   const { step, navigateDirect, baseUrl, checkUrl, waitExpression, evaluate, require, clickFirstLine, pageState, send, restoreWindowViewport, checkCompletionRequests, clickText, completionPath, click, inspectLogin, doubleClick, until, pause, fill, ApiClient, accounts, CHECK_IDS, checkBase, checkReopenRequests, pressEscape, checkDeleteRequests, checkEntryWriteRequests, focusDescription, timeoutMs, recentResponses, logout, INSPECTION_IDS, S, K } = ctx
 
@@ -30,10 +32,10 @@ export async function run(ctx) {
     const text = await evaluate(`document.querySelector('.check-summary__content')?.innerText ?? ''`)
     await require(text.includes('3 Bewertungen fehlen.') && text.includes('2 Prüfmerkmale wurden begründet nicht bewertet.'), `Lückenzusammenfassung unvollständig: ${text}`)
     const links = await evaluate(`([...document.querySelectorAll('.check-summary__units a')]).map((link)=>({text:link.textContent.trim(),href:link.getAttribute('href')}))`)
-    await require(links.length===3&&links.some((link)=>link.text==='WC 2: Waschbecken, vollständig')&&links.some((link)=>link.text==='WC 10: Tür, geruchsfrei')&&links.every((link)=>link.href?.includes('/units/')), `Erwartet alle drei verständlichen fehlenden Bewertungen als Links: ${JSON.stringify(links)}`)
+    await require(links.length===3&&links.some((link)=>link.text===`${wc2Unit}: ${sinkType}, ${completeQuality}`)&&links.some((link)=>link.text===`${wc10Unit}: ${doorType}, ${odorFreeQuality}`)&&links.every((link)=>link.href?.includes('/units/')), `Erwartet alle drei verständlichen fehlenden Bewertungen als Links: ${JSON.stringify(links)}`)
     await require(await evaluate(`!![...document.querySelectorAll('a')].find((link)=>link.textContent.trim()==='Fehlende ausfüllen')&&!![...document.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Mit 3 fehlenden Bewertungen abschließen')`), 'Primär- oder Sekundäraktion fehlt')
     await clickFirstLine(`document.querySelector('.check-summary__units a')`, 'Linkzeile zur fehlenden Bewertung')
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('luecken','/units/WC%202/items/Waschbecken'))}&&!!document.querySelector('#capture-quantity')`, 'Konkretes Erfassungsfeld nach Linknavigation')
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('luecken',`/units/${encodeURIComponent(wc2Unit)}/items/${sinkType}`))}&&!!document.querySelector('#capture-quantity')`, 'Konkretes Erfassungsfeld nach Linknavigation')
     return `3 fehlende Bewertungen verlinkt; begründetes Nichtbewerten genannt; ${await pageState()}`
   })
 
@@ -44,7 +46,7 @@ export async function run(ctx) {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
       await waitExpression(`innerWidth===320&&document.querySelectorAll('.check-summary__units a').length===3&&document.querySelector('.check-summary__fill')&&document.querySelector('.check-summary__content button')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Liste und beide Aktionen bei 320 px ohne Seitenscroll')
-      await require(await evaluate(`document.querySelector('.check-summary__units')?.innerText.includes('WC 10: Tür, geruchsfrei')&&document.querySelector('.check-summary__content')?.innerText.includes('2 Prüfmerkmale wurden begründet nicht bewertet.')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Zusammenfassung unvollständig oder horizontaler Seitenscroll bei 320 px')
+      await require(await evaluate(`document.querySelector('.check-summary__units')?.innerText.includes('${wc10Unit}: ${doorType}, ${odorFreeQuality}')&&document.querySelector('.check-summary__content')?.innerText.includes('2 Prüfmerkmale wurden begründet nicht bewertet.')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Zusammenfassung unvollständig oder horizontaler Seitenscroll bei 320 px')
     } finally { await restoreWindowViewport() }
     return '3 Links, Hinweise und Aktionen bei 320 px vorhanden; kein horizontaler Seitenscroll'
   })
@@ -65,29 +67,29 @@ export async function run(ctx) {
 
   await step('US-4.17 Abgeschlossen: nur lesbar und Erfassung leitet um', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&[...document.querySelectorAll('.check-overview__item-name')].some(link=>link.tagName==='A'&&link.textContent.trim()==='Tür')`, 'Konkreter Link zum abgeschlossenen Prüfmerkmal Tür')
-    const doorLink = `[...document.querySelectorAll('.check-overview__item-name')].find((link)=>link.textContent.trim()==='Tür')`
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&[...document.querySelectorAll('.check-overview__item-name')].some(link=>link.tagName==='A'&&link.textContent.trim()==='${doorType}')`, 'Konkreter Link zum abgeschlossenen Prüfmerkmal Tür')
+    const doorLink = `[...document.querySelectorAll('.check-overview__item-name')].find((link)=>link.textContent.trim()==='${doorType}')`
     await click(doorLink, 'Link Tür zur Erfassung im Lesemodus')
-    const doorPath = K.checkUrl ('abgeschlossen','/units/WC%202/items/T%C3%BCr')
+    const doorPath = K.checkUrl ('abgeschlossen',`/units/${encodeURIComponent(wc2Unit)}/items/${encodeURIComponent(doorType)}`)
     await waitExpression(`location.pathname===${JSON.stringify(doorPath)}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsseite Tür im Lesemodus')
     await require(await evaluate(`document.body.innerText.includes('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.')`), 'Lesemodus-Hinweis für Tür fehlt')
     await require(await evaluate(`document.body.innerText.includes('Tür verschlossen, kein Zutritt')`), 'Prüfmerkmalbegründung Tür verschlossen fehlt im Lesemodus')
     await require(await evaluate(`document.querySelector('#capture-quantity')?.readOnly===true&&[...document.querySelectorAll('#capture-rating-0,#capture-rating-1,#capture-rating-2')].every(field=>field.readOnly)`), 'Menge und Bewertungsfelder der Tür müssen readonly sein')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&[...document.querySelectorAll('.check-overview__item-name')].some(link=>link.tagName==='A'&&link.textContent.trim()==='Waschbecken')`, 'Konkreter Link zum abgeschlossenen Prüfmerkmal Waschbecken')
-    const reasonedLink = `[...document.querySelectorAll('.check-overview__item-name')].filter((link)=>link.textContent.trim()==='Waschbecken').at(-1)`
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&[...document.querySelectorAll('.check-overview__item-name')].some(link=>link.tagName==='A'&&link.textContent.trim()==='${sinkType}')`, 'Konkreter Link zum abgeschlossenen Prüfmerkmal Waschbecken')
+    const reasonedLink = `[...document.querySelectorAll('.check-overview__item-name')].filter((link)=>link.textContent.trim()==='${sinkType}').at(-1)`
     await click(reasonedLink, 'Link begründet nicht bewertetes Waschbecken zur Erfassung')
-    const reasonedPath = K.checkUrl ('abgeschlossen','/units/WC%2010/items/Waschbecken')
+    const reasonedPath = K.checkUrl ('abgeschlossen',`/units/${encodeURIComponent(wc10Unit)}/items/${sinkType}`)
     await waitExpression(`location.pathname===${JSON.stringify(reasonedPath)}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsseite begründet nicht bewertetes Waschbecken')
     await require(await evaluate(`document.body.innerText.includes('Prüfmerkmal nicht bewertet: Prüfmerkmal nicht vorhanden')`), 'Begründetes Nichtbewerten fehlt im Lesemodus')
     await require(await evaluate(`document.querySelector('#capture-quantity')?.value===''&&document.querySelector('#capture-quantity')?.readOnly===true`), 'Begründetes Nichtbewerten muss ohne Menge lesbar sein')
-    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','/units/WC%2010/items/T%C3%BCr')}`)
-    const missingPath = K.checkUrl ('abgeschlossen','/units/WC%2010/items/T%C3%BCr')
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen',`/units/${encodeURIComponent(wc10Unit)}/items/${encodeURIComponent(doorType)}`)}`)
+    const missingPath = K.checkUrl ('abgeschlossen',`/units/${encodeURIComponent(wc10Unit)}/items/${encodeURIComponent(doorType)}`)
     await waitExpression(`location.pathname===${JSON.stringify(missingPath)}&&!!document.querySelector('#capture-rating-0')`, 'Erfassungsseite Tür mit fehlender Qualitätsbewertung')
     await require(await evaluate(`document.body.innerText.includes('Fehlt: nicht bewertet')`), 'Fehlende Zeile muss im Lesemodus textlich gekennzeichnet sein')
     await require(await evaluate(`[...document.querySelectorAll('.check-capture__rating-input input')].every(field=>field.readOnly)`), 'Fehlende Bewertung muss ebenfalls readonly sein')
-    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen','/units/WC%202/items/Waschbecken')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen','/units/WC%202/items/Waschbecken'))}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsdirektaufruf bleibt im Lesemodus auf dem konkreten Prüfmerkmal')
+    await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen',`/units/${encodeURIComponent(wc2Unit)}/items/${sinkType}`)}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',`/units/${encodeURIComponent(wc2Unit)}/items/${sinkType}`))}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsdirektaufruf bleibt im Lesemodus auf dem konkreten Prüfmerkmal')
     await require(await evaluate(`document.querySelector('#capture-quantity')?.readOnly===true`), 'Erfassungsfeld im Direktaufruf nicht readonly')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen',''))}&&!!document.querySelector('.check-overview__items')`, 'Zusammenfassungsaufruf leitet weiterhin zur Übersicht um')
@@ -131,17 +133,17 @@ export async function run(ctx) {
   await step('US-4.17 Prüfmerkmale als Tabelle mit vier Spalten und eigener Mengenspalte', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
     await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&document.querySelectorAll('.check-overview__items tbody th[scope="row"]').length>0`, 'Prüfmerkmaltabelle mit Zeilenköpfen')
-    const table = await evaluate(`(()=>{const table=document.querySelector('.check-overview__items');const headers=[...table.querySelectorAll('thead th')].map(cell=>cell.textContent.trim());const row=[...table.querySelectorAll('tbody tr.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Waschbecken');return {headers,columns:row?.cells.length,quantity:row?.querySelector('.check-overview__item-quantity')?.textContent.trim(),name:row?.querySelector('th[scope="row"]')?.textContent.trim(),status:row?.querySelector('.check-overview__item-status')?.textContent.trim(),link:row?.querySelector('th[scope="row"] a')?.getAttribute('href')}})()`)
+    const table = await evaluate(`(()=>{const table=document.querySelector('.check-overview__items');const headers=[...table.querySelectorAll('thead th')].map(cell=>cell.textContent.trim());const row=[...table.querySelectorAll('tbody tr.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='${sinkType}');return {headers,columns:row?.cells.length,quantity:row?.querySelector('.check-overview__item-quantity')?.textContent.trim(),name:row?.querySelector('th[scope="row"]')?.textContent.trim(),status:row?.querySelector('.check-overview__item-status')?.textContent.trim(),link:row?.querySelector('th[scope="row"] a')?.getAttribute('href')}})()`)
     await require(table.headers.join('|') === 'Prüfmerkmal|Menge|Hinweis|Zustand', `Spaltenköpfe fehlen oder sind nicht korrekt: ${JSON.stringify(table.headers)}`)
     await require(table.columns === 4, `Prüfmerkmalzeile muss vier Spalten verwenden: ${JSON.stringify(table)}`)
-    await require(table.name === 'Waschbecken' && table.quantity === '2 Stück' && table.status === 'Offen' && table.link, `Prüfmerkmalname, Link, separate Menge oder Zustand fehlt: ${JSON.stringify(table)}`)
+    await require(table.name === sinkType && table.quantity === '2 Stück' && table.status === 'Offen' && table.link, `Prüfmerkmalname, Link, separate Menge oder Zustand fehlt: ${JSON.stringify(table)}`)
     return 'Vier Spalten semantisch benannt; Menge getrennt vom Prüfmerkmal, Name als Link'
   })
 
   await step('US-4.17 Begründungshinweis ist in der betroffenen Prüfmerkmalzeile zugänglich', async () => {
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen', '')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&[...document.querySelectorAll('.check-overview__item')].some(row=>row.querySelector('th[scope="row"]')?.textContent.trim()==='Tür')`, 'Begründetes Prüfmerkmal Tür in der abgeschlossenen Übersicht')
-    const state = await evaluate(`(()=>{const row=[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Tür');const hint=row?.querySelector('.check-overview__reasoned-hint');const description=hint?.querySelector('.visually-hidden');const icon=hint?.querySelector('svg');const style=hint&&getComputedStyle(hint);const background=row&&getComputedStyle(row.closest('.check-overview__unit')).backgroundColor;const rgb=value=>value.match(/[\\d.]+/g)?.slice(0,3).map(Number)??[];const luminance=value=>{const [r,g,b]=rgb(value).map(component=>component/255).map(component=>component<=.04045?component/12.92:((component+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};const contrast=style&&background?(Math.max(luminance(style.color),luminance(background))+.05)/(Math.min(luminance(style.color),luminance(background))+.05):0;return {hint:hint?.getAttribute('aria-label'),description:description?.textContent.trim(),title:hint?.getAttribute('title'),tabIndex:hint?.tabIndex,iconHidden:icon?.getAttribute('aria-hidden'),iconPaths:icon?.querySelectorAll('path').length??0,color:style?.color,background,contrast,doorStatus:row?.querySelector('.check-overview__item-status')?.textContent.trim(),cleanRowHasHint:[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='Waschbecken')?.querySelector('.check-overview__reasoned-hint')!==null,reasonedSummary:document.querySelector('.check-overview__summary')?.innerText.includes('Prüfmerkmal begründet nicht bewertet')??false}})()`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('abgeschlossen', ''))}&&[...document.querySelectorAll('.check-overview__item')].some(row=>row.querySelector('th[scope="row"]')?.textContent.trim()==='${doorType}')`, 'Begründetes Prüfmerkmal Tür in der abgeschlossenen Übersicht')
+    const state = await evaluate(`(()=>{const row=[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='${doorType}');const hint=row?.querySelector('.check-overview__reasoned-hint');const description=hint?.querySelector('.visually-hidden');const icon=hint?.querySelector('svg');const style=hint&&getComputedStyle(hint);const background=row&&getComputedStyle(row.closest('.check-overview__unit')).backgroundColor;const rgb=value=>value.match(/[\\d.]+/g)?.slice(0,3).map(Number)??[];const luminance=value=>{const [r,g,b]=rgb(value).map(component=>component/255).map(component=>component<=.04045?component/12.92:((component+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};const contrast=style&&background?(Math.max(luminance(style.color),luminance(background))+.05)/(Math.min(luminance(style.color),luminance(background))+.05):0;return {hint:hint?.getAttribute('aria-label'),description:description?.textContent.trim(),title:hint?.getAttribute('title'),tabIndex:hint?.tabIndex,iconHidden:icon?.getAttribute('aria-hidden'),iconPaths:icon?.querySelectorAll('path').length??0,color:style?.color,background,contrast,doorStatus:row?.querySelector('.check-overview__item-status')?.textContent.trim(),cleanRowHasHint:[...document.querySelectorAll('.check-overview__item')].find(entry=>entry.querySelector('th[scope="row"]')?.textContent.trim()==='${sinkType}')?.querySelector('.check-overview__reasoned-hint')!==null,reasonedSummary:document.querySelector('.check-overview__summary')?.innerText.includes('Prüfmerkmal begründet nicht bewertet')??false}})()`)
     await require(state.hint === 'Prüfmerkmal begründet nicht bewertet', `Hinweisdreieck fehlt in der Begründungszeile oder nennt den falschen Hinweis: ${JSON.stringify(state)}`)
     await require(state.description === 'Prüfmerkmal begründet nicht bewertet' && state.title === state.description && state.tabIndex === 0, `Hinweistext muss für Screenreader und Tastatur erreichbar sein: ${JSON.stringify(state)}`)
     await require(state.iconHidden === 'true' && state.iconPaths > 0, `Warndreieck muss als Symbolform sichtbar und vor Assistenztechnik verborgen sein: ${JSON.stringify(state)}`)
@@ -207,8 +209,8 @@ export async function run(ctx) {
 
 
   await step('US-4.17 Parallel: Abschluss während Eingabe verwirft Speichern sichtbar', async () => {
-    await navigateDirect(`${baseUrl}${K.checkUrl ('parallel','/units/WC%202/items/Waschbecken')}`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('parallel','/units/WC%202/items/Waschbecken'))}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Menge und Bewertung im parallelen Erfassungsbildschirm')
+    await navigateDirect(`${baseUrl}${K.checkUrl ('parallel',`/units/${encodeURIComponent(wc2Unit)}/items/${sinkType}`)}`)
+    await waitExpression(`location.pathname===${JSON.stringify(K.checkUrl ('parallel',`/units/${encodeURIComponent(wc2Unit)}/items/${sinkType}`))}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Menge und Bewertung im parallelen Erfassungsbildschirm')
     const entered = '1'
     await fill('#capture-rating-0', entered)
     const api = new ApiClient(baseUrl, 'anna')
@@ -318,7 +320,7 @@ export async function run(ctx) {
     await waitExpression(`location.pathname===${JSON.stringify(K.checkBase )}&&!![...document.querySelectorAll('.checks-list a')].find((link)=>link.getAttribute('href')?.endsWith(${JSON.stringify(CHECK_IDS.wiederoeffnen)}))`, 'Prüfung in Prüferliste')
     const row = await evaluate(`(()=>{const link=[...document.querySelectorAll('.checks-list a')].find((entry)=>entry.getAttribute('href')?.endsWith(${JSON.stringify(CHECK_IDS.wiederoeffnen)}));return link?.innerText??''})()`)
     await require(row.includes('Offen'), `Prüfung in der Liste nicht offen: ${row}`)
-    const capture = `${K.checkUrl ('wiederoeffnen', '')}/units/WC%202/items/Waschbecken`
+    const capture = `${K.checkUrl ('wiederoeffnen', '')}/units/${encodeURIComponent(wc2Unit)}/items/${sinkType}`
     await navigateDirect(`${baseUrl}${capture}`)
     await waitExpression(`location.pathname===${JSON.stringify(capture)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Erfassungsfelder der wieder geöffneten Prüfung')
     await require(await evaluate(`!document.querySelector('#capture-quantity').readOnly&&!document.querySelector('#capture-rating-0').readOnly`), 'Erfassungsfelder sind nicht bearbeitbar')
@@ -384,7 +386,7 @@ export async function run(ctx) {
     await K.inspectLogin ('ben', 'US-4.19 Prüfer ben für Abbruch')
     await openDeleteDialog('loeschenPruefer', 'Prüfer')
     const dialog = `document.querySelector('dialog[open]')`
-    await require(await evaluate(`${dialog}.innerText.includes('Die Prüfung')&&${dialog}.innerText.includes('Standard')&&${dialog}.innerText.includes('12 erfassten Bewertungen')&&!${dialog}.innerText.includes(${JSON.stringify(CHECK_IDS.loeschenPruefer)})`), 'Dialog nennt Profil, Datum/Bewertungszahl nicht oder zeigt technische ID')
+    await require(await evaluate(`${dialog}.innerText.includes('Die Prüfung')&&${dialog}.innerText.includes('${profile}')&&${dialog}.innerText.includes('12 erfassten Bewertungen')&&!${dialog}.innerText.includes(${JSON.stringify(CHECK_IDS.loeschenPruefer)})`), 'Dialog nennt Profil, Datum/Bewertungszahl nicht oder zeigt technische ID')
     const cancel = `${dialog} && [...${dialog}.querySelectorAll('button')].find((button)=>button.textContent.trim()==='Abbrechen')`
     await waitExpression(`document.activeElement===(${cancel})`, 'Anfangsfokus auf Abbrechen')
     await pressEscape()
@@ -477,7 +479,7 @@ export async function run(ctx) {
   // abgelehnt (Mengenfehler bleibt lokal), ohneSpeicher (keine Persistenz), abschlussOffline (abgeschlossen).
   // Folgezustand: alle sechs Prüfungen verändert; vor jedem weiteren Lauf Datenbasis basis neu einspielen.
   // Ohne --only überspringt step() die Datenbasis-Schritte, da der Volllauf sie nicht enthält.
-  const captureUrl = (key, unit = 'WC 2', item = 'Waschbecken') => `${K.checkUrl (key, '')}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(item)}`
+  const captureUrl = (key, unit = wc2Unit, item = sinkType) => `${K.checkUrl (key, '')}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(item)}`
 
   const captureApi = (key) => `/api/clients/Abschluss/checks/${CHECK_IDS[key]}`
 
@@ -529,7 +531,7 @@ export async function run(ctx) {
         await waitExpression(`innerWidth===320&&document.querySelector('.check-capture__pending-count')?.textContent.includes('2 Änderungen noch nicht gesendet')&&!![...document.querySelectorAll('.check-capture__status button')].find((button)=>button.textContent.trim()==='Jetzt senden')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'Offline-Status, Zähler und Senden bei 320 px ohne Seitenscroll')
       } finally { await restoreWindowViewport() }
       await click(`document.querySelector('.check-capture__primary')`, 'Offline zum nächsten Erfassungsbildschirm wechseln')
-      const nextPath = captureUrl('netzAus', 'WC 10', 'Tür')
+      const nextPath = captureUrl('netzAus', wc10Unit, doorType)
       await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Anderen Erfassungsbildschirm mit geladener Struktur anzeigen')
       const offlineNextState = await evaluate(`({quantity:document.querySelector('#capture-quantity')?.value,count:document.querySelector('.check-capture__pending-count')?.textContent.trim(),alert:[...document.querySelectorAll('[role=alert]')].map((element)=>element.textContent.trim()).filter(Boolean)})`)
       await require(offlineNextState.quantity==='1'&&/\d+ Änderungen? noch nicht gesendet/.test(offlineNextState.count??'')&&!offlineNextState.alert.length, `Gecachte Struktur oder lokaler Zähler fehlt: ${JSON.stringify(offlineNextState)}`)
@@ -539,7 +541,7 @@ export async function run(ctx) {
 
 
   await step('US-4.20 Netz zurück: genau ein Sendedurchlauf und bestätigte Werte', async () => {
-    await waitExpression(`location.pathname.startsWith(${JSON.stringify(captureUrl('netzAus', 'WC 10', 'Tür').split('/items/')[0])})&&!!document.querySelector('#capture-quantity')`, 'Erfassung vor Jetzt senden')
+    await waitExpression(`location.pathname.startsWith(${JSON.stringify(captureUrl('netzAus', wc10Unit, doorType).split('/items/')[0])})&&!!document.querySelector('#capture-quantity')`, 'Erfassung vor Jetzt senden')
     const before = checkEntryWriteRequests.length
     if (await evaluate(`!!document.querySelector('.check-capture__status .button')`))
       await click(`document.querySelector('.check-capture__status .button')`, 'Ungesendete Eingaben jetzt senden')
@@ -555,7 +557,7 @@ export async function run(ctx) {
     await require(!remaining.some((entry) => entry.check===CHECK_IDS.netzAus), 'Bestätigte Einträge blieben in IndexedDB')
     const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('netzAus'))
-    const item = detail.units.find((unit)=>unit.name==='WC 2').items.find((entry)=>entry.checkElementType==='Waschbecken')
+    const item = detail.units.find((unit)=>unit.name===wc2Unit).items.find((entry)=>entry.checkElementType===sinkType)
     await require(item.quantity===2&&item.ratings[0].value===2, `Serverwerte stimmen nicht: ${JSON.stringify({quantity:item.quantity,ratings:item.ratings})}`)
     return `${writes.length} PUTs nach lokalem Screenwechsel, Menge zuerst und alle 200; Serverwerte bestätigt; IndexedDB leer; tatsächlicher Fokus ${focus}`
   })
@@ -589,7 +591,7 @@ export async function run(ctx) {
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Automatisches Senden nach Neuladen')
     const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('neuladen'))
-    const item = detail.units.find((unit)=>unit.name==='WC 2').items.find((entry)=>entry.checkElementType==='Waschbecken')
+    const item = detail.units.find((unit)=>unit.name===wc2Unit).items.find((entry)=>entry.checkElementType===sinkType)
     await require(item.quantity===2&&await evaluate(`document.querySelector('#capture-quantity')?.value==='2'`), `Neuer Wert nicht serverseitig und sichtbar: ${item.quantity}`)
     return 'Neuladen stellte lokalen Wert mit Wort-Hinweis wieder her, sandte automatisch und zeigte den neuen Serverwert'
   })
@@ -637,7 +639,7 @@ export async function run(ctx) {
     await require(!(await indexedDrafts()).some((entry)=>entry.check===CHECK_IDS.sitzung), 'Nach Anmeldung gesendeter Eintrag wurde nicht entfernt')
     const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('sitzung'))
-    await require(detail.units.find((unit)=>unit.name==='WC 2').items.find((entry)=>entry.checkElementType==='Waschbecken').quantity===2, 'Sitzungsänderung fehlt am Server')
+    await require(detail.units.find((unit)=>unit.name===wc2Unit).items.find((entry)=>entry.checkElementType===sinkType).quantity===2, 'Sitzungsänderung fehlt am Server')
     await logout('US-4.20 für Sichtbarkeit unter anna abmelden')
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'Anna anmelden nach Ben')
     await fill('#username', accounts.anna.username); await fill('#password', accounts.anna.password); await click(`document.querySelector('button[type=submit]')`, 'Anna anmelden')
@@ -743,8 +745,8 @@ export async function run(ctx) {
     }
     const startPage = `${baseUrl}/my-clients/Abschluss/checks/new`
     await navigateDirect(startPage)
-    await waitExpression(`location.pathname==='/my-clients/Abschluss/checks/new'&&!![...document.querySelectorAll('.check-profile-card button')].find((button)=>button.textContent.trim()==='Mit Standard beginnen')`, 'US-4.21 Profilstart auf der Seite Neue Prüfung')
-    await trackedClick(`[...document.querySelectorAll('.check-profile-card button')].find((button)=>button.textContent.trim()==='Mit Standard beginnen')`, 'US-4.21 Mit Standard beginnen')
+    await waitExpression(`location.pathname==='/my-clients/Abschluss/checks/new'&&!![...document.querySelectorAll('.check-profile-card button')].find((button)=>button.textContent.trim()==='Mit ${profile} beginnen')`, 'US-4.21 Profilstart auf der Seite Neue Prüfung')
+    await trackedClick(`[...document.querySelectorAll('.check-profile-card button')].find((button)=>button.textContent.trim()==='Mit ${profile} beginnen')`, 'US-4.21 Mit Standard beginnen')
     const overviewPrefix = `${K.checkBase }/`
     await waitExpression(`location.pathname.startsWith(${JSON.stringify(overviewPrefix)})&&!!document.querySelector('.check-overview__continue')&&!!document.querySelector('.check-overview__units')`, 'US-4.21 Übersicht mit Fortsetzen-Aktion')
     const overviewPath = await evaluate('location.pathname')
@@ -753,7 +755,7 @@ export async function run(ctx) {
     const checkPath = `/api/clients/Abschluss/checks/${encodeURIComponent(S.us421CheckId )}`
     const initial = await api.get(checkPath)
     const items = initial.units.flatMap((unit) => unit.items.map((item) => ({ unit: unit.name, ...item })))
-    await require(initial.state === 'OPEN' && initial.profile === 'Standard' && items.length === 4,
+    await require(initial.state === 'OPEN' && initial.profile === profile && items.length === 4,
       `Erwartet offene Prüfung Standard mit vier Prüfmerkmalen: ${JSON.stringify({ state: initial.state, profile: initial.profile, items: items.map(({ unit, checkElementType }) => `${unit}/${checkElementType}`) })}`)
     await trackedClick('document.querySelector(".check-overview__continue")', 'US-4.21 zum ersten Erfassungsbildschirm fortsetzen')
     const itemPath = (item) => `${overviewPrefix}${encodeURIComponent(S.us421CheckId )}/units/${encodeURIComponent(item.unit)}/items/${encodeURIComponent(item.checkElementType)}`

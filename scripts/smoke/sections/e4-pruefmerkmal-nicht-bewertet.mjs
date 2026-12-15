@@ -1,9 +1,11 @@
+import { captureType, odorFreeQuality, wc2Unit } from '../dataset.mjs'
+
 export async function run(ctx) {
   const { step, baseUrl, navigateDirect, waitExpression, evaluate, click, clickText, fill, require,
     send, pressKey, pressEnter, restoreWindowViewport, CAPTURE_IDS, checkEntryWriteRequests } = ctx
   const client = 'Erfassung'
-  const itemName = 'Erfassung'
-  const unitName = 'WC 2'
+  const itemName = captureType
+  const unitName = wc2Unit
   const reason = 'Baustelle'
   const capturePath = (key) => `/my-clients/${encodeURIComponent(client)}/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/${encodeURIComponent(unitName)}/items/${encodeURIComponent(itemName)}`
   const captureApi = (key) => `/api/clients/${encodeURIComponent(client)}/checks/${encodeURIComponent(CAPTURE_IDS[key])}`
@@ -29,7 +31,7 @@ export async function run(ctx) {
   const reasonVisible = "(()=>{const field=document.querySelector('#capture-reason-field');return Boolean(field)&&!field.hidden&&field.getBoundingClientRect().height>0})()"
   const clickToggle = async (label) => click(`document.querySelector(${JSON.stringify(reasonToggle)})`, label)
   const modeState = () => evaluate(`(()=>{const toggle=document.querySelector(${JSON.stringify(reasonToggle)});const quantity=document.querySelector('#capture-quantity');const ratings=[...document.querySelectorAll('.check-capture__rating-input input')];const bulk=[...document.querySelectorAll('.check-capture__actions button, .check-capture__primary')].filter(button=>button.textContent.includes('erfüllt'));return {pressed:toggle?.getAttribute('aria-pressed'),toggleText:toggle?.textContent.trim(),quantity:{disabled:quantity?.disabled,value:quantity?.value},ratings:ratings.map(input=>({disabled:input.disabled,value:input.value})),bulk:bulk.map(button=>({disabled:button.disabled,text:button.textContent.trim()})),next:!!document.querySelector('a.check-capture__next-link')&&![...document.querySelectorAll('button')].some(button=>button.textContent.trim()==='Weiter'),reason:document.querySelector(${JSON.stringify(reasonField)})?.value,reasonError:document.querySelector('#capture-reason-error')?.textContent.trim()}})()`)
-  const reasonWrites = (key, fromIndex) => checkEntryWriteRequests.slice(fromIndex).filter((entry) => entry.path.includes(CAPTURE_IDS[key]) && entry.path.endsWith('/items/Erfassung/reason'))
+  const reasonWrites = (key, fromIndex) => checkEntryWriteRequests.slice(fromIndex).filter((entry) => entry.path.includes(CAPTURE_IDS[key]) && entry.path.endsWith(`/items/${captureType}/reason`))
   const reasonedState = (item) => item?.reason === reason && item.quantity === null
     && item.ratings.every((rating) => rating.value === null && rating.reasonLevel === 'ITEM' && rating.state === 'REASONED')
   const emptyState = (item) => item?.reason == null && item.quantity === null
@@ -45,7 +47,7 @@ export async function run(ctx) {
   await step('US-4.30b Prüfmerkmal: Begründung verdrängt Menge und Zeilenwerte', async () => {
     await waitCapture('nichtBewertetPruefmerkmal', 'Konkrete Erfassungsfelder des vorbelegten Prüfmerkmals')
     const before = await getItem('nichtBewertetPruefmerkmal')
-    await require(before.status === 200 && before.item?.quantity === 3 && before.item.ratings.find(rating=>rating.qualityElementType==='geruchsfrei')?.value === 1,
+    await require(before.status === 200 && before.item?.quantity === 3 && before.item.ratings.find(rating=>rating.qualityElementType===odorFreeQuality)?.value === 1,
       `Seed-Vorbelegung Menge 3 und geruchsfrei 1 fehlt: ${JSON.stringify(before)}`)
     const writesBefore = checkEntryWriteRequests.length
     const tag = async (name, fn) => { try { return await fn() } catch (error) { throw new Error('[' + name + '] ' + error.message) } }

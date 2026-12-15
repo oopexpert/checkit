@@ -1,10 +1,12 @@
+import { captureType, odorFreeQuality, wc10Unit, wc2Unit } from '../dataset.mjs'
+
 export async function run(ctx) {
   const { step, baseUrl, navigateDirect, waitExpression, evaluate, click, fill, require, pressEscape,
     send, restoreWindowViewport, CAPTURE_IDS, checkEntryWriteRequests } = ctx
   const client = 'Erfassung'
-  const itemName = 'Erfassung'
-  const unitName = 'WC 2'
-  const nextUnitName = 'WC 10'
+  const itemName = captureType
+  const unitName = wc2Unit
+  const nextUnitName = wc10Unit
   const reason = 'Baustelle'
   const capturePath = (key, unit = unitName) => `/my-clients/${encodeURIComponent(client)}/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(itemName)}`
   const checkPath = (key) => `/my-clients/${encodeURIComponent(client)}/checks/${encodeURIComponent(CAPTURE_IDS[key])}`
@@ -78,9 +80,9 @@ export async function run(ctx) {
     const unit = detail?.units.find((entry) => entry.name === unitName)
     const nextUnit = detail?.units.find((entry) => entry.name === nextUnitName)
     return unit?.reason == null && unit?.items[0]?.quantity === 3
-      && unit.items[0]?.ratings.find((rating) => rating.qualityElementType === 'geruchsfrei')?.value === 1
+      && unit.items[0]?.ratings.find((rating) => rating.qualityElementType === odorFreeQuality)?.value === 1
       && nextUnit?.reason == null && nextUnit?.items[0]?.quantity === 1
-      && nextUnit?.items[0]?.ratings.find((rating) => rating.qualityElementType === 'geruchsfrei')?.value === 1
+      && nextUnit?.items[0]?.ratings.find((rating) => rating.qualityElementType === odorFreeQuality)?.value === 1
   }
 
   // Phase 3 direkt nach US-4.30b; jedes Setzen und Zurücknehmen hat eine eigene Prüfung.
@@ -94,7 +96,7 @@ export async function run(ctx) {
     await require(before.status === 200 && seededUnitIsUnchanged(before.detail), `Vorbelegte Mengen/Werte für WC 2 und WC 10 fehlen: ${JSON.stringify(before)}`)
     const writesBefore = checkEntryWriteRequests.length
     const trigger = `(${overviewTrigger})`
-    await require(await evaluate(`${trigger}?.textContent.trim()==='WC 2 komplett nicht bewerten'`), 'Prüfobjekt-Aktion hat nicht den erwarteten Wortlaut')
+    await require(await evaluate(`${trigger}?.textContent.trim()==='${wc2Unit} komplett nicht bewerten'`), 'Prüfobjekt-Aktion hat nicht den erwarteten Wortlaut')
     await click(trigger, 'WC 2 komplett nicht bewerten öffnen')
     await waitExpression(`document.querySelector(${JSON.stringify(dialog)})?.open===true&&document.activeElement===document.querySelector(${JSON.stringify(reasonField)})&&${visibleReasonField}&&document.querySelector(${JSON.stringify(dialog)})?.textContent.includes(${JSON.stringify(description)})`, 'Dialog sichtbar, Fokus im Begründungsfeld und Hinweis vollständig')
     await pressEscape()
@@ -160,7 +162,7 @@ export async function run(ctx) {
     const stored = await waitCheck('pruefobjektSpeichern', (detail) => excludedUnitIsCleared(detail?.units.find((unit) => unit.name === unitName)), 'API bestätigt UNIT-Begründung und entfernte untere Ebenen')
     const nextUnit = stored.detail.units.find((unit) => unit.name === nextUnitName)
     await require(write.status === 200 && stored.status === 200 && excludedUnitIsCleared(stored.detail.units.find((unit) => unit.name === unitName))
-      && nextUnit?.items[0]?.quantity === 1 && nextUnit.items[0].ratings.find((rating) => rating.qualityElementType === 'geruchsfrei')?.value === 1,
+      && nextUnit?.items[0]?.quantity === 1 && nextUnit.items[0].ratings.find((rating) => rating.qualityElementType === odorFreeQuality)?.value === 1,
     `Ausschluss hat nicht den erwarteten API-Zustand: ${JSON.stringify({ write: write.status, units: snapshot(stored.detail) })}`)
 
     await capturePage('pruefobjektSpeichern', unitName, 'Direktaufruf des ausgeschlossenen Prüfobjekts')
@@ -171,12 +173,12 @@ export async function run(ctx) {
   await step('US-4.30c Prüfobjekt in der Übersicht wieder in die Wertung nehmen', async () => {
     const path = checkPath('pruefobjektReaktivieren')
     await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!![...document.querySelectorAll('.check-overview__unit h2')].find(heading=>heading.textContent.trim().split(' (')[0]==='WC 2')&&!![...document.querySelectorAll('.check-overview__unit button')].find(button=>button.textContent.trim()==='Wieder in die Wertung nehmen')`, 'Konkrete Übersicht mit WC 2 und Wiederaktivieren-Aktion')
+    await waitExpression(`location.pathname===${JSON.stringify(path)}&&!![...document.querySelectorAll('.check-overview__unit h2')].find(heading=>heading.textContent.trim().split(' (')[0]==='${wc2Unit}')&&!![...document.querySelectorAll('.check-overview__unit button')].find(button=>button.textContent.trim()==='Wieder in die Wertung nehmen')`, 'Konkrete Übersicht mit WC 2 und Wiederaktivieren-Aktion')
     const before = await readCheck('pruefobjektReaktivieren')
     await require(before.status === 200 && excludedUnitSnapshot(before.detail)?.reason === reason,
       `Seed-Prüfung hat WC 2 nicht vorab ausgeschlossen: ${JSON.stringify(before)}`)
     const writesBefore = checkEntryWriteRequests.length
-    const heading = `[...document.querySelectorAll('.check-overview__unit h2')].find(element=>element.textContent.trim().split(' (')[0]==='WC 2')`
+    const heading = `[...document.querySelectorAll('.check-overview__unit h2')].find(element=>element.textContent.trim().split(' (')[0]==='${wc2Unit}')`
     const includeAction = `[...document.querySelectorAll('.check-overview__unit button')].find(button=>button.textContent.trim()==='Wieder in die Wertung nehmen')`
     await click(includeAction, 'WC 2 ohne Rückfrage wieder aktivieren')
     await waitExpression(`!document.querySelector('dialog[open]')&&!([...document.querySelectorAll('.check-overview__unit button')].some(button=>button.textContent.trim()==='Wieder in die Wertung nehmen'))`, 'Wiederaktivieren erfolgt ohne Rückfrage und Aktion entfällt')
