@@ -75,11 +75,12 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
   }, [deps.renamedType, deps.types]);
   useEffect(() => {
     if (!deps.renamedType) return;
-    if (deps.types === undefined) {
+    const typeIsLoaded = deps.types?.some(({ name }) => name === deps.renamedType);
+    const typeIsRendered = items?.some(({ name }) => name === deps.renamedType);
+    if (!typeIsLoaded || !typeIsRendered) {
       if (markerHandled.current && document.activeElement === document.body) pendingMarkerFocus.current = true;
       return;
     }
-    if (!deps.types.some(({ name }) => name === deps.renamedType)) return;
 
     if (!markerHandled.current) {
       markerHandled.current = true;
@@ -97,7 +98,7 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
       pendingMarkerFocus.current = false;
     });
     return () => cancelAnimationFrame(frame);
-  }, [deps.renamedType, deps.types, deps.clearRenameMarker]);
+  }, [deps.renamedType, deps.types, deps.clearRenameMarker, items]);
   useEffect(() => {
     if (!name) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };

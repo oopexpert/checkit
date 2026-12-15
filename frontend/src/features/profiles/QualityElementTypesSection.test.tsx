@@ -171,6 +171,60 @@ describe('QualityElementTypesSection', () => {
     await waitFor(() => expect(screen.getByText('Umbenannt').closest('.quality-element-types__name')).toHaveFocus());
   });
 
+  it('stellt den Fokus nach einem weiteren Ladezyklus wieder her, wenn eine Zwischenantwort den Typ ausblendet', async () => {
+    const renamedType = 'Ähre';
+    let updateTypes!: (types: QualityElementTypesSectionDeps['types']) => void;
+    function ReloadableSection() {
+      const [types, setTypes] = useState<QualityElementTypesSectionDeps['types']>([{ name: renamedType, version: 1 }]);
+      updateTypes = setTypes;
+      return <MemoryRouter><div className="profile-detail"><h1 tabIndex={-1}>Prüfprofil</h1>
+        <QualityElementTypesSection deps={makeDeps({ types, renamedType })} />
+      </div></MemoryRouter>;
+    }
+    renderWithI18n(<ReloadableSection />);
+    const marker = await screen.findByText('Umbenannt');
+    await waitFor(() => expect(marker.closest('.quality-element-types__name')).toHaveFocus());
+
+    act(() => updateTypes([]));
+    await waitFor(() => expect(screen.queryByText('Umbenannt')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(document.body);
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      updateTypes([{ name: renamedType, version: 2 }]);
+    });
+
+    await waitFor(() => expect(screen.getByText('Umbenannt').closest('.quality-element-types__name')).toHaveFocus());
+  });
+
+  it('überschreibt beim erneuten Laden keinen Dialogfokus', async () => {
+    const renamedType = 'Ähre';
+    let updateTypes!: (types: QualityElementTypesSectionDeps['types']) => void;
+    function ReloadableSection() {
+      const [types, setTypes] = useState<QualityElementTypesSectionDeps['types']>([{ name: renamedType, version: 1 }]);
+      updateTypes = setTypes;
+      return <MemoryRouter><div className="profile-detail"><h1 tabIndex={-1}>Prüfprofil</h1>
+        <QualityElementTypesSection deps={makeDeps({ types, renamedType })} />
+        <button type="button">Sicherer Dialogfokus</button>
+      </div></MemoryRouter>;
+    }
+    renderWithI18n(<ReloadableSection />);
+    const marker = await screen.findByText('Umbenannt');
+    await waitFor(() => expect(marker.closest('.quality-element-types__name')).toHaveFocus());
+
+    act(() => updateTypes([]));
+    await waitFor(() => expect(screen.queryByText('Umbenannt')).not.toBeInTheDocument());
+    const dialogAction = screen.getByRole('button', { name: 'Sicherer Dialogfokus' });
+    dialogAction.focus();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      updateTypes([{ name: renamedType, version: 2 }]);
+    });
+
+    await waitFor(() => expect(screen.getByText('Umbenannt')).toBeInTheDocument());
+    expect(dialogAction).toHaveFocus();
+  });
+
   it('löscht nach gezielter Bestätigung, aktualisiert den Zähler und fokussiert die h1', async () => {
     const user = userEvent.setup();
     const deps = makeDeps({ types: [{ name: 'krümelfrei', version: 0 }, { name: 'sauber', version: 0 }] });
