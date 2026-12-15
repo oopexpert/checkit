@@ -20,6 +20,7 @@ import { run as runE } from './sections/e2-pruefer-demo.mjs'
 import { run as runDemo } from './sections/e2-demo.mjs'
 import { run as runClientContent } from './sections/e2-mandant-mit-inhalt.mjs'
 import { run as runE1Users } from './sections/e1-benutzer.mjs'
+import { runAdmin as runClientDeleteAdmin, runAnna as runClientDeleteAnna, runLena as runClientDeleteLena, runZoe as runRecentlyUpdated } from './sections/e2-mandant-loeschen.mjs'
 import { run as runH } from './sections/e4-versionierung.mjs'
 import { run as runI } from './sections/e4-abschluss.mjs'
 import { run as runJ } from './sections/e4-pruefung.mjs'
@@ -72,7 +73,6 @@ try {
   await runE(ctx)
   await runDemo(ctx)
   await runClientContent(ctx)
-  await runE1Users(ctx)
   await runH(ctx)
   await runI(ctx)
   await runJ(ctx)
@@ -97,6 +97,11 @@ try {
   await runS(ctx)
   await runProfilAnlegen(ctx)
   await runProfilAendern(ctx)
+  await runClientDeleteAdmin(ctx)
+  await runE1Users(ctx)
+  await runClientDeleteAnna(ctx)
+  await runClientDeleteLena(ctx)
+  await runRecentlyUpdated(ctx)
   await runK(ctx)
   await runQ(ctx)
 }  catch (error) {

@@ -207,7 +207,7 @@ Der Abschnitt gehört zum einmaligen frischen Wellenlauf: vor jedem Lauf `docker
 
 ## US-2.29: Mandant löschen
 
-Der Zusatz legt zwei eigene Manager und zwei eigene Mandanten an. Ein Manager verwaltet ausschließlich den leeren Mandanten; der andere erstellt als Manager eine Kategorie im inhaltsreichen Mandanten. Geprüft werden Abbrechen/Escape mit Rückfokus, die Blockade mit `409`, „1 Kategorie“, ohne Kategorienamen und Dialogfokus, erfolgreiches Löschen mit genau einem `DELETE`/`204`, Listen- und h1-Fokus ohne Erfolgsmeldung, fortbestehende Benutzer ohne Zugriff auf den gelöschten Mandanten, alte Adresse, wiedervergebbarer Name ohne Manager sowie Dialog und Aktionen bei 320 px. Die Testdaten sind unabhängig von vorherigen Abschnitten; der inhaltsreiche Mandant bleibt absichtlich bestehen, damit die vorhandene Bereinigung nicht an geschützten Inhalten scheitert.
+Die US-2.29-Prüfungen laufen als drei Datenabschnitte auf den Seed-Mandanten aus `dataset/e2loeschen.mjs`: `E2 admin US-2.29 ` (Abbrechen/Escape auf `Loeschen`, Folge auf `Loeschen Inhalt`, Löschen von `Loeschen Leer` mit genau einem DELETE/204, Fokus und Wiedervergabe in Grossschreibung), danach `E2 anna US-2.29 ` (Inhaltsmandant bleibt sichtbar, leerer Mandant nicht) und `E2 lena US-2.29 ` (Mandantenliste leer, alte Adresse nicht erreichbar). Reihenfolge admin → anna → lena ist erforderlich, da die beiden Zugriffsprüfungen nach dem Löschen stattfinden. Aufruf je Abschnitt mit passendem Konto und Präfix, jeweils frische Basis vor Wiederholung, da `Loeschen Leer` verbraucht wird. Die frühere Testbenutzer-/Mandantenanlage und Erstanmeldungen entfallen: Seed-Objekte enthalten `Loeschen Leer` (Managerin lena) und `Loeschen Inhalt` (Managerin anna, eine Kategorie).
 
 Der Zusatz läuft im einmaligen frischen Wellenlauf. Vorher Frontend-Typecheck, danach eigener Stack mit `docker compose down -v` und `docker compose up -d --build`; Startpasswort nur aus `.env` beziehen und nie ausgeben. Bei Rot zuerst den Browserzustand diagnostizieren; Skriptfehler und Anwendungsmangel unterscheiden und Korrekturen am laufenden Stack prüfen. Am Ende `docker compose down` ohne `-v`. Screenreader, weitere Browser, Touch und Zoom/Textskalierung bleiben unverifiziert.
 
@@ -237,6 +237,10 @@ Gegenproben (Kopie nach den allgemeinen Regeln unter „Gegenprobe“, Compose-P
 Der unveränderte Stand ist grün (124/124 im Hauptstack, kein Fehlschlag, keine Bereinigungshinweise). Probe-Container, -Volume, -Images und die Temp-Kopie wurden danach entfernt. Ohne `SMOKE_ADMIN_START_PASSWORD` endet das Skript mit Exit-Code 2. Screenreader, andere Browser/Engines, Touch und Zoom/Textskalierung bleiben unverifiziert.
 
 ## Robustheit des Skripts (Welle 23, US-2.34)
+
+## US-2.32: Zuletzt bearbeitet
+
+`E2 zoe US-2.32 Startseite listet zuletzt bearbeitete Objekte` verwendet `Zuletzt Mandant` aus `dataset/e2zuletzt.mjs`. Geprüft werden genau drei Einträge (Typ, Kategorie, Prüfobjekt `Zuletzt Objekt`), Bearbeiter `zoe`, Sortierung mit dem Prüfobjekt zuerst, Datumsformat, 320-px-Layout und Navigation vom ersten Eintrag zum Prüfobjekt. Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 zoe US-2.32 " --login zoe`. Der Abschnitt ist lesend und wiederholbar; danach zoe auf dem Prüfobjekt von `Zuletzt Mandant`.
 
 Das Skript fängt bekannte Wettläufe zwischen Skript und Seite ab und meldet jeden als `HINWEIS` im Protokoll (Hinweise sind Messdaten: sie zeigen, wo das Skript auf Wettläufe stößt):
 
