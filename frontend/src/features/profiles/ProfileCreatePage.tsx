@@ -109,7 +109,7 @@ export function ProfileCreate({ deps }: { deps: ProfileCreateDeps }) {
 
   const listPath = `/my-clients/${encodeURIComponent(deps.canonicalClient)}/profiles`;
   return <section className="page">
-    <PageHeading focusOnMount>{t('profiles.createHeading')}</PageHeading>
+    <PageHeading>{t('profiles.createHeading')}</PageHeading>
     <form className="user-form" onSubmit={submitForm} noValidate>
       <FormField id="profile-name" label={t('profiles.name')} hint={`${t('profiles.nameHint')} ${t('profiles.schemaHint', { client: deps.canonicalClient })}`} hintId="profile-name-hint" error={error || undefined} errorId="profile-name-error">
         <input ref={nameRef} id="profile-name" name="name" autoComplete="off" value={name}
