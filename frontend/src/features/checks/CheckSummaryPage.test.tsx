@@ -68,7 +68,8 @@ describe('CheckSummary', () => {
     await userEvent.dblClick(action);
     expect(complete).toHaveBeenCalledTimes(1);
     await resolve({ ...sample, state: 'COMPLETED', completedAt: '2026-12-10T13:00:00Z' });
-    expect(await screen.findByRole('heading', { name: 'Ansicht' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: 'Ansicht' });
+    await waitFor(() => expect(heading).toHaveFocus());
   });
 
   it('503 hält die Seite und den Fokus auf dem Auslöser', async () => {
