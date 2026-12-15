@@ -63,6 +63,7 @@ DATA_SECTIONS.unshift(
   { prefix: 'E2 anna US-2.25 ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna US-2.26 ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna US-2.15 ', login: 'anna', group: 'e2-anna' },
+  { prefix: 'E2 anna US-2.16 ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna US-2.21 ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna US-2.22 ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna US-2.17 ', login: 'anna', group: 'e2-anna' },

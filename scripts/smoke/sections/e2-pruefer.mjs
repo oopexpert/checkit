@@ -95,7 +95,7 @@ export async function run(ctx) {
     const trigger = `button[aria-label=${JSON.stringify(`Prüfer entziehen: ${name}`)}]`
     await waitExpression(`location.pathname === ${JSON.stringify(revokePath)} && !!document.querySelector(${JSON.stringify(trigger)})`, 'Seed-Prüfer dora in der Liste')
     await require(await evaluate(`document.querySelector('.clients-count')?.textContent.trim() === '2 Personen mit Prüfrecht'`), 'Positivkontrolle: dora und anna sind nicht beide Prüfer')
-    await click('[role=combobox]', 'Prüferauswahl für Entzug fokussieren')
+    await click(`document.querySelector('[role=combobox]')`, 'Prüferauswahl für Entzug fokussieren')
     await waitExpression(`document.querySelector('[role=combobox]')?.disabled === false`, 'Prüferkandidaten geladen')
     await settle(400, 4000)
     await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Prüferentzug öffnen')
