@@ -69,6 +69,11 @@ export function createSnapshot() {
 export async function loginForPartialRun(account) {
   await navigateDirect(`${baseUrl}/login`)
   await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login fuer Teilausfuehrung')
+  if (account === 'none') {
+    S.loggedIn = false
+    console.log(`Teilausfuehrung: Start ohne Anmeldung, nur Schritte mit Praefix "${onlyPrefix}"`)
+    return
+  }
   await fill('#username', seed[account].username)
   await fill('#password', seed[account].password)
   await click(`document.querySelector('button[type=submit]')`, `${seed[account].username} fuer Teilausfuehrung anmelden`)

@@ -1,5 +1,5 @@
 export async function run(ctx) {
-  const { step, clickText, waitExpression, pageState, fill, newPassword, click, focusDescription, require, evaluate, userName, managerInitialPassword, userCreated, managerClientName, foreignClientName, pressKey, send, restoreWindowViewport, secondManagerName, managerNewPassword, secondManagerCreated, navigateDirect, baseUrl, doubleClick, verifyManagerLoginOverApi, logout, loggedIn, S, K } = ctx
+  const { step, clickText, waitExpression, pageState, fill, newPassword, managerInitialPassword, managerNewPassword, click, focusDescription, require, evaluate, userName, userCreated, managerClientName, foreignClientName, pressKey, send, restoreWindowViewport, secondManagerName, secondManagerCreated, navigateDirect, baseUrl, doubleClick, logout, loggedIn, S, K } = ctx
 
   await step('Navigation zu Benutzer', async () => {
     await clickText('nav a', 'Benutzer')
@@ -206,51 +206,6 @@ export async function run(ctx) {
     await require(await evaluate(`document.querySelector('.clients-count')?.textContent.trim() === '1 Manager'`), 'Entzugszaehler ist nicht 1 Manager')
     await require(await evaluate(`document.activeElement === document.querySelector('[role=combobox]')`), 'Fokus nach Entzug liegt nicht auf der Benutzerauswahl')
     return 'Zweiter Manager entfernt; erster bleibt; 1 Manager; Fokus auf Benutzerauswahl'
-  })
-
-  await step('US-2.12 Manageranmeldung -> Mandanten und Benutzer verborgen', async () => {
-    const apiLogin = await verifyManagerLoginOverApi(S.userName , managerInitialPassword)
-    await require(apiLogin.status === 200 && apiLogin.authenticatedUsername === S.userName  && apiLogin.passwordChangeRequired === true,
-      `Manager-API-Anmeldung fehlgeschlagen: ${JSON.stringify(apiLogin)}`)
-    console.log(`INFO Manager-API-Anmeldung: HTTP ${apiLogin.status}; passwordChangeRequired=${apiLogin.passwordChangeRequired}; Berechtigungen=${JSON.stringify(apiLogin.permissions)}`)
-    await logout('Zum Managerlogin abmelden')
-    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login fuer Manager', 30000)
-    S.loggedIn  = false
-    await fill('#username', S.userName )
-    await fill('#password', managerInitialPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'Als Manager anmelden')
-    await waitExpression(`location.pathname !== '/login' || !!document.querySelector('[role=alert]') || !!document.querySelector('.field-error')`, 'Antwort auf Manageranmeldung')
-    await require(await evaluate(`location.pathname === '/password' && !!document.querySelector('h1')`), `Manageranmeldung nicht zum Passwortwechsel gefuehrt: ${await evaluate(`({path:location.pathname, message:document.querySelector('[role=alert]')?.textContent.trim() || document.querySelector('.field-error')?.textContent.trim() || ''})`).then(JSON.stringify)}`)
-    await fill('#current-password', managerInitialPassword)
-    await fill('#new-password', managerNewPassword)
-    await fill('#repeat-password', managerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'Managerpasswort aendern')
-    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite nach Managerpasswortwechsel')
-    const navLabels = await evaluate(`[...document.querySelectorAll('nav a')].map((link) => link.textContent.trim())`)
-    await require(navLabels.includes('Meine Mandanten') && !navLabels.includes('Mandanten') && !navLabels.includes('Benutzer'), `Arbeitsbereiche fuer Manager falsch: ${navLabels.join(', ')}`)
-    return 'Erstpasswort geaendert; Manager sieht Meine Mandanten'
-  })
-
-  await step('US-2.14 Managerliste -> genau eigener Mandant und Rolle', async () => {
-    await clickText('nav a', 'Meine Mandanten')
-    await waitExpression(`location.pathname === '/my-clients' && document.querySelector('table')`, 'Liste Meine Mandanten')
-    await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Meine Mandanten' && document.activeElement === document.querySelector('h1')`, 'Liste und h1-Fokus')
-    const body = await evaluate(`document.body.innerText`)
-    await require(body.includes(K.managerClientName ) && body.includes('Manager') && !body.includes(K.foreignClientName ), 'Liste enthaelt nicht genau den zugeordneten Mandanten als Manager')
-    return 'Eigener Mandant sichtbar, Rolle Manager; fremder Mandant fehlt'
-  })
-
-  await step('US-2.14 Übersicht -> kanonischer Name, Rolle und 320 px', async () => {
-    await clickText('tbody a', K.managerClientName , 'Eigener Mandant öffnen')
-    await waitExpression(`location.pathname.startsWith('/my-clients/') && document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(K.managerClientName )}`, 'Mandantenübersicht')
-    await waitExpression(`document.activeElement === document.querySelector('h1')`, 'Fokus auf Mandantenübersicht')
-    await require(await evaluate(`document.body.innerText.includes('Manager') && [...document.querySelectorAll('a')].some((link) => link.textContent.trim() === 'Prüfer' && link.getAttribute('href') === ${JSON.stringify(`/my-clients/${encodeURIComponent(K.managerClientName )}/inspectors`)})`), 'Managerrolle oder Prüferbereich-Link fehlt')
-    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
-    try {
-      const widths = await evaluate(`({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})`)
-      await require(widths.scroll <= widths.client && widths.client <= 320, `Übersicht: horizontaler Seitenscroll (${JSON.stringify(widths)})`)
-    } finally { await restoreWindowViewport() }
-    return 'Übersicht mit Mandantenname und Manager-Rolle; 320 px ohne Seitenscroll'
   })
 
 }

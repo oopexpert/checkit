@@ -15,7 +15,6 @@ import { accounts, CAPTURE_IDS, CHECK_IDS, FREIGABE, INSPECTION_IDS } from './da
 import { run as runA } from './sections/einleitung-e2-mandanten.mjs'
 import { run as runB } from './sections/e2-benutzer-manager.mjs'
 import { run as runSchemaCategoriesTypes } from './sections/e2-kategorien-typen.mjs'
-import { run as runE } from './sections/e2-pruefer-demo.mjs'
 import { run as runPruefer } from './sections/e2-pruefer.mjs'
 import { run as runObjekte } from './sections/e2-objekte.mjs'
 import { run as runDetail } from './sections/e2-detail.mjs'
@@ -28,6 +27,7 @@ import { run as runH } from './sections/e4-versionierung.mjs'
 import { run as runI } from './sections/e4-abschluss.mjs'
 import { run as runJ } from './sections/e4-pruefung.mjs'
 import { run as runK } from './sections/aufraeumen-datenbasis.mjs'
+import { run as runNeu1 } from './sections/e2-neu1.mjs'
 import { run as runL } from './sections/e4-erfassung-layout.mjs'
 import { run as runM } from './sections/e4-auto-senden.mjs'
 import { run as runN } from './sections/e4-zeilenbewertung.mjs'
@@ -72,7 +72,6 @@ try {
   await runA(ctx)
   await runB(ctx)
   await runSchemaCategoriesTypes(ctx)
-  await runE(ctx)
   await runDemo(ctx)
   await runClientContent(ctx)
   await runH(ctx)
@@ -109,6 +108,7 @@ try {
   await runDetail(ctx)
   await runClientDeleteLena(ctx)
   await runRecentlyUpdated(ctx)
+  await runNeu1(ctx)
   await runK(ctx)
   await runQ(ctx)
 }  catch (error) {

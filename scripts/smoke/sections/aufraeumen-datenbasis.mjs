@@ -44,14 +44,15 @@ export async function run(ctx) {
     await restoreWindowViewport()
     await navigateDirect(`${baseUrl}/`)
     await waitExpression(`!!document.querySelector('.app-account')||(location.pathname==='/login'&&!!document.querySelector('#username'))`, `${section.prefix.trim()}: Startzustand Authentifizierung`)
-    const alreadyLoggedIn = await evaluate(`!!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(seed[section.login].username)})`)
-    if (reuseLogin && alreadyLoggedIn) {
+    const alreadyLoggedIn = section.login !== 'none' && await evaluate(`!!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(seed[section.login].username)})`)
+    if (section.login !== 'none' && reuseLogin && alreadyLoggedIn) {
       S.loggedIn = true
       return
     }
     if (await evaluate(`!!document.querySelector('.app-account')`)) await logout(`${section.prefix.trim()}: Startzustand abmelden`)
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, `${section.prefix.trim()}: Startzustand Login`)
     S.loggedIn = false
+    if (section.login === 'none') return
     await loginForPartialRun(section.login)
   }
 

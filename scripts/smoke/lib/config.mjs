@@ -73,6 +73,8 @@ DATA_SECTIONS.unshift(
   { prefix: 'E2 anna US-2.29 ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 lena US-2.29 ', login: 'lena', group: 'e2-lena' },
   { prefix: 'E2 zoe US-2.32 ', login: 'zoe', group: 'e2-zoe' },
+  // neu1 muss abgemeldet bleiben, damit der erste Browser-Login das Initialpasswort wechseln kann.
+  { prefix: 'E2 neu1 ', login: 'none', group: 'e2-neu1' },
   { prefix: 'US-3.1 ', login: 'anna', group: 'rollen-anna' },
   { prefix: 'US-3.2 ', login: 'anna', group: 'rollen-anna' },
 )
@@ -117,8 +119,8 @@ export const demoClientName = 'Klinik Nord'
 export const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 
 
-  if (partialLoginAccount && !seed?.[partialLoginAccount]) {
-  console.error('FAIL Konfiguration: --login erwartet admin, anna oder ben.')
+if (partialLoginAccount !== undefined && partialLoginAccount !== 'none' && !seed?.[partialLoginAccount]) {
+  console.error('FAIL Konfiguration: --login erwartet admin, anna, ben oder none.')
   process.exit(2)
 }
 

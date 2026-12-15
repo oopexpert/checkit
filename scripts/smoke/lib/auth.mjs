@@ -70,17 +70,14 @@ export async function deleteClientAsAdministrator(clientName, label) {
 
 export async function verifyManagerLoginOverApi(username, password) {
   if (username === '__probe_login__') throw new Error('Probe: erwarteter Anmeldename wurde erreicht')
-  const sessionResponse = await fetch(`${baseUrl}/api/auth/session`, { cache: 'no-store' })
-  const session = await sessionResponse.json()
-  if (!sessionResponse.ok || typeof session.csrfToken !== 'string') throw new Error(`API session setup fehlgeschlagen (${sessionResponse.status})`)
-  const cookieHeader = sessionResponse.headers.getSetCookie().map((cookie) => cookie.split(';', 1)[0]).join('; ')
-  const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
-    method: 'POST', headers: { Cookie: cookieHeader, 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken },
-    body: JSON.stringify({ username, password }), cache: 'no-store',
-  })
-  const body = await loginResponse.json()
-  return { status: loginResponse.status, authenticatedUsername: body.user?.username ?? '', passwordChangeRequired: body.user?.passwordChangeRequired ?? null,
-    permissions: body.user?.permissions ?? null, csrfPresent: typeof body.csrfToken === 'string' }
+  const client = new ApiClient(baseUrl, username)
+  try {
+    const user = await client.login(username, password)
+    return { status: 200, authenticatedUsername: user.username ?? '', passwordChangeRequired: user.passwordChangeRequired ?? null,
+      permissions: user.permissions ?? null }
+  } catch (error) {
+    return { status: error.status ?? 0, authenticatedUsername: '', passwordChangeRequired: null, error: safeDiagnosticText(error.message, 180) }
+  }
 }
 
 export function clientContentCountPhrase(count, singular, plural) {
