@@ -98,9 +98,19 @@ Nach jeder Variante frisch bauen und starten; fuer die Probe-Ports sind `CHECKIT
 
 ## US-2.12: Manager einem Mandanten zuordnen
 
-Der Zusatzabschnitt legt einen eigenen Mandanten an und verwendet den vorher angelegten Testbenutzer. Er prueft den per Mandantenname bezeichneten Link, h1-Fokus und Leerzustand, die Benutzerauswahl ohne `security_admin`, die tastaturbediente Auswahl (Eingabe, Pfeil nach unten, Enter), Zuordnung mit „Neu zugeordnet“, geleertem und fokussiertem Feld ohne zusaetzliche Erfolgsmeldung sowie den Zaehler „1 Manager“. Der Fehlerpfad prueft die leere Auswahl mit Feldfehler und Feldfokus. Ein zweiter Testbenutzer wird fuer den echten Doppelklick angelegt; danach werden genau zwei Manager und genau ein Eintrag fuer den zweiten Benutzer erwartet. Die Managerseite wird bei 320 px auf horizontalen Seitenscroll geprueft.
+Paket 10 des Datenbasis-Umbaus verschiebt die drei Benutzeranlage-Schritte in `sections/e2-manager.mjs` (`E2 admin E1 `); sie laufen vor den E1-Benutzerprüfungen, die Administratorabmeldung und Rückkehrpfad zuletzt ausführen. Das zufällig benannte `rauchtest-<Suffix>`-Konto bleibt bestehen (F8). Die Managerprüfungen laufen auf den Seed-Mandanten aus `dataset/e2manager.mjs`: `Manager Leer` ist lesend, `Manager Tastatur` ordnet dora zu und prüft Zähler/Markenabstand im selben Schritt, `Manager Doppelklick` ordnet dora genau einmal zu, und `Manager Entziehen` prüft Abbruch und bestätigten Entzug. Die Schritte beginnen jeweils mit `E2 admin US-2.12 `, `E2 admin US-2.13 ` oder `E2 admin US-2.35 `; DATA_SECTIONS verwendet jeweils `admin` und die gemeinsame Gruppe `e2-admin`.
 
-US-2.13 ergaenzt vor der Manageranmeldung einen Abbruchpfad, der die Liste unveraendert laesst, und den Entzug des zweiten Managers. Der Dialog muss zuerst „Abbrechen“ fokussieren, mit Escape schliessen und nach erneuter Bestaetigung den zweiten Manager entfernen. Geprueft werden „1 Manager“ und der Fokus auf der Benutzerauswahl; der erste Manager bleibt fuer die folgende Manageranmeldung zugeordnet.
+Aufruf auf jeweils frischer Datenbasis (Tastatur, Doppelklick und Entzug verbrauchen Seed-Zustand):
+
+```powershell
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 admin US-2.12 " --login admin
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 admin US-2.13 " --login admin
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 admin US-2.35 " --login admin
+```
+
+Die Datenbasisabschnitte nutzen `Manager Leer`, `Manager Tastatur`, `Manager Doppelklick` und `Manager Entziehen` aus `dataset/e2manager.mjs`. Tastatur-/Doppelklick-/Entzugspruefungen verbrauchen jeweils eine eigene Seed-Zuordnung.
+
+US-2.13 prueft auf `Manager Entziehen` den Abbruchpfad und den Entzug von dora. Der Dialog muss zuerst „Abbrechen“ fokussieren, mit Escape schliessen und nach erneuter Bestaetigung dora entfernen. Geprueft werden „1 Manager“ und der Fokus auf der Benutzerauswahl; anna bleibt zugeordnet.
 
 Stolperstein: Nach `clearDeviceMetricsOverride` ist das Layout nicht zwingend sofort auf Fensterbreite zurueck. Der Klick-Helfer wartet deshalb vor echten Mausereignissen auf zwei stabile Layout-Frames; nach jedem Entfernen der 320-px-Emulation wartet das Skript zusaetzlich auf eine Fensterbreite ueber 320 px.
 
@@ -232,7 +242,7 @@ node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US
 node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.22 " --login anna
 ```
 
-US-2.17 bis 2.22 sind Datenabschnitte in `sections/e2-kategorien-typen.mjs` und `sections/e2-objekte.mjs`. `sections/e2-pruefer-demo.mjs` ist entfernt; die neu1- und US-2.14-Prüfschritte sind im Datenabschnitt `sections/e2-neu1.mjs` zusammengeführt. `managerInitialPassword` und `managerNewPassword` bleiben nur für die Benutzeranlage innerhalb der noch laufenden ersten 15 Administrator-Schritte in `e2-benutzer-manager.mjs` erforderlich; neu1 verwendet ausschließlich die Seedwerte.
+US-2.17 bis 2.22 sind Datenabschnitte in `sections/e2-kategorien-typen.mjs` und `sections/e2-objekte.mjs`. `sections/e2-pruefer-demo.mjs` ist entfernt; die neu1- und US-2.14-Prüfschritte sind im Datenabschnitt `sections/e2-neu1.mjs` zusammengeführt. Zufällige Administrator-/Managerpasswörter werden nur noch in den tatsächlich erzeugenden Abschnitten angelegt.
 
 ## US-2.17 bis US-2.20: Kategorien und Prüfmerkmaltypen
 

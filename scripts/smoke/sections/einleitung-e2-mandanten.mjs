@@ -1,7 +1,5 @@
 export async function run(ctx) {
-  const { userName, randomBytes, secondManagerName, deletionManagerName, deletionOtherManagerName, startBrowser, onlyPrefix, partialLoginAccount, loginForPartialRun, inLoginPretest, dataOnly, step, navigateDirect, baseUrl, waitExpression, pageState, fill, send, click, evaluate, require, focusDescription, startPassword, loggedIn, pressEscape, newPassword, restoreWindowViewport, hover, pressEnter, pressKey, clickText, doubleClick, S, K } = ctx
-
-  S.userName  = `rauchtest-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+  const { randomBytes, deletionManagerName, deletionOtherManagerName, startBrowser, onlyPrefix, partialLoginAccount, loginForPartialRun, inLoginPretest, dataOnly, step, navigateDirect, baseUrl, waitExpression, pageState, fill, send, click, evaluate, require, focusDescription, startPassword, loggedIn, pressEscape, newPassword, restoreWindowViewport, hover, pressEnter, pressKey, clickText, doubleClick, S, K } = ctx
 
   const clientSuffix = K.clientSuffix = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
 
@@ -14,8 +12,6 @@ export async function run(ctx) {
   const managerClientName = K.managerClientName = `Manager ${K.clientSuffix }`
 
   const foreignClientName = K.foreignClientName = `Fremd ${K.clientSuffix }`
-
-  S.secondManagerName  = `rauchtest-z-${randomBytes(4).toString('hex')}`
 
   S.deletionManagerName  = 'anna'
 

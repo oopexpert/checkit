@@ -96,8 +96,6 @@ export async function attemptCleanup() {
       S.loggedIn = true
     }
   const cleanupUsers = [
-      ...(S.userCreated && S.userName ? [{ username: S.userName, markDeleted: () => { S.userCreated  = false } }] : []),
-      ...(S.secondManagerCreated && S.secondManagerName ? [{ username: S.secondManagerName, markDeleted: () => { S.secondManagerCreated  = false } }] : []),
       ...(S.deletionManagerCreated && S.deletionManagerName ? [{ username: S.deletionManagerName, markDeleted: () => { S.deletionManagerCreated  = false } }] : []),
       ...(S.deletionOtherManagerCreated && S.deletionOtherManagerName ? [{ username: S.deletionOtherManagerName, markDeleted: () => { S.deletionOtherManagerCreated  = false } }] : []),
     ]
