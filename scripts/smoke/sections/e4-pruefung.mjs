@@ -372,8 +372,8 @@ export async function run(ctx) {
     return 'Direkter PUT mit Session der Prüferin cora: 404 CHECK_NOT_FOUND'
   })
 
-  // US-4.34 folgt in runJ direkt auf US-4.16; runJ wird in Phase 3 vor runL bis runP aufgerufen.
-  // Beide Schritte verwenden den bereits angemeldeten Seed-Benutzer und ändern keine Daten.
+  // US-4.34 folgt in runJ direkt auf US-4.16; DATA_SECTIONS stellt ben bereit.
+  // Beide Schritte ändern keine Daten.
   // Folgezustand: derselbe Benutzer bleibt nach Wiederherstellung des Viewports auf '/' angemeldet;
   // spätere Abschnitte richten ihren eigenen Anmeldezustand wie zuvor ein.
   let logoAccountKey

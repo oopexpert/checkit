@@ -1,10 +1,9 @@
 export async function run(ctx) {
-  const { step, baseUrl, navigateDirect, waitExpression, evaluate, require, click, pressKey, loginAs, logout, ensureAdministrator, onlyPrefix, restoreWindowViewport, S } = ctx
+  const { step, baseUrl, navigateDirect, waitExpression, evaluate, require, click, pressKey, logout, restoreWindowViewport, S } = ctx
 
-  // Laeuft im Volllauf als letzter Abschnitt (nach dem Aufraeumen) und im Teillauf mit --only "C1-US-C1.1"; keine Daten
-  // werden angelegt oder veraendert. Der erste Schritt meldet ab (Vorbereitung steht bewusst IM Schritt, damit andere
-  // Teillaeufe mit --only <Praefix> nichts davon ausfuehren). Folgezustand: Volllauf Administrator, Teillauf ben, jeweils auf /account.
-  await step('C1-US-C1.1 anonym: Footer-Link, Inhalt und Fokus', async () => {
+  // Keine Daten werden angelegt oder veraendert. Die ersten vier Schritte laufen abgemeldet;
+  // der letzte startet als ben. Folgezustand: ben auf /account.
+  await step('C1-US-C1.1 anonym Footer-Link, Inhalt und Fokus', async () => {
     if (await evaluate(`!!document.querySelector('.app-header')`)) {
       await logout('C1-US-C1.1 anonym testen')
     }
@@ -19,14 +18,14 @@ export async function run(ctx) {
     return 'Anonymes Impressum mit Anbieterangaben, mailto und h1-Fokus'
   })
 
-  await step('C1-US-C1.1 Direktaufruf: Impressum ohne Anmeldung', async () => {
+  await step('C1-US-C1.1 anonym Direktaufruf: Impressum ohne Anmeldung', async () => {
     await navigateDirect(`${baseUrl}/impressum`)
     await waitExpression(`!!document.querySelector('a[href^="mailto:"]')&&document.querySelector('h1')?.textContent.trim()==='Impressum'`, 'Konkreter Inhalt nach direktem Aufruf')
     await require(await evaluate(`location.pathname==='/impressum'&&!!document.querySelector('footer a[href="/impressum"][aria-current="page"]')`), 'Direktaufruf zeigt keine aktuelle Impressumsroute mit Footer-Link')
     return 'Direktnavigation zeigt die oeffentliche Impressumsseite'
   })
 
-  await step('C1-US-C1.1 Tastatur: Footer-Link erreichbar', async () => {
+  await step('C1-US-C1.1 anonym Tastatur: Footer-Link erreichbar', async () => {
     await navigateDirect(`${baseUrl}/login`)
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('footer a[href="/impressum"]')`, 'Loginseite vor Tastaturpruefung')
     let reached = false
@@ -38,7 +37,7 @@ export async function run(ctx) {
     return 'Tab erreicht den Impressumslink nach den Loginfeldern'
   })
 
-  await step('C1-US-C1.1 320 px: Footer ohne Ueberlauf oder Ueberdeckung', async () => {
+  await step('C1-US-C1.1 anonym 320 px: Footer ohne Ueberlauf oder Ueberdeckung', async () => {
     await navigateDirect(`${baseUrl}/impressum`)
     await waitExpression(`!!document.querySelector('a[href^="mailto:"]')`, 'Impressumsinhalt vor 320-px-Pruefung')
     await ctx.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true })
@@ -50,14 +49,9 @@ export async function run(ctx) {
     return '320 px ohne horizontalen Ueberlauf; Footer liegt im Dokumentfluss unter dem Inhalt'
   })
 
-  await step('C1-US-C1.1 angemeldet: Rahmen bleibt und Zurueck fuehrt zur vorigen Seite', async () => {
-    if (onlyPrefix) {
-      await navigateDirect(`${baseUrl}/login`)
-      await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'Loginformular fuer Seed-Konto ben')
-      await loginAs('ben', 'C1-US-C1.1 Anmeldung ben')
-    } else {
-      await ensureAdministrator('C1-US-C1.1 Anmeldung Administrator')
-    }
+  await step('C1-US-C1.1 angemeldet Rahmen bleibt und Zurueck fuehrt zur vorigen Seite', async () => {
+    await waitExpression(`!!document.querySelector('.app-account')&&!!document.querySelector('footer a[href="/impressum"]')`, 'Angemeldeter Seed-Benutzer ben')
+    await require(await evaluate(`document.querySelector('.account-menu__trigger strong')?.textContent.trim()===${JSON.stringify(ctx.seed.ben.username)}`), 'Der angemeldete Seed-Benutzer ist nicht ben')
     await navigateDirect(`${baseUrl}/account`)
     await waitExpression(`!!document.querySelector('.app-header')&&!!document.querySelector('footer a[href="/impressum"]')`, 'Angemeldete Seite mit Kopfzeile und Footer')
     await click(`document.querySelector('footer a[href="/impressum"]')`, 'Angemeldeter Impressumslink')

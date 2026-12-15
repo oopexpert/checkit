@@ -78,6 +78,7 @@ try {
   await runClientContent(ctx)
   await runH(ctx)
   await runI(ctx)
+  await runQ(ctx)
   await runJ(ctx)
   await runL(ctx)
   await runM(ctx)
@@ -113,7 +114,6 @@ try {
   await runRecentlyUpdated(ctx)
   await runNeu1(ctx)
   await runK(ctx)
-  await runQ(ctx)
 }  catch (error) {
   if (error instanceof BrowserDeadError) {
     console.error(`ABBRUCH: ${error.message}; die restlichen Schritte wurden nicht ausgefuehrt (Lauf zaehlt als fehlgeschlagen).`)
