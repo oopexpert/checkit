@@ -411,16 +411,6 @@ export async function run(ctx) {
 
   const checkElementDetailPath = `${K.unitsUnderTestPath }/${encodeURIComponent(checkElementUnitName)}`
 
-  const removalCategoryName = K.removalCategoryName = `Löschkategorie ${K.clientSuffix }`
-
-  const removalTypeName = K.removalTypeName = `Löschtyp ${K.clientSuffix }`
-
-  const removalUnitName = K.removalUnitName = `Löschraum ${K.clientSuffix }`
-
-  const removalCategoryPath = K.removalCategoryPath = `${K.categoriesPath }/${encodeURIComponent(K.removalCategoryName )}`
-
-  const removalUnitPath = K.removalUnitPath = `${K.unitsUnderTestPath }/${encodeURIComponent(K.removalUnitName )}`
-
   await step('US-2.24 Prüfobjekt über Namenslink öffnen -> Detail und Kategoriezuordnung bereitstellen', async () => {
     await navigateDirect(`${baseUrl}${K.unitsUnderTestPath }`)
     const nameLink = `a[href=${JSON.stringify(checkElementDetailPath)}]`
