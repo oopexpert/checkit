@@ -7,10 +7,15 @@ import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.bootstrap.SecurityAssembly;
 import de.oopexpert.security.bootstrap.SecurityConfig;
 import de.oopexpert.security.ports.inbound.SecurityUseCase;
+import de.oopexpert.security.ports.outbound.PasswordHasherPort;
 import de.oopexpert.security.ports.outbound.SessionTokenPort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Injectable(profiles = "prod")
 public class LibrarySecurity {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(LibrarySecurity.class);
 
     private final DataSourcePort dataSource;
     private final ClientExistencePort clientExistence;
@@ -27,9 +32,26 @@ public class LibrarySecurity {
     }
 
     public void initialize() {
-        initialize(SecurityConfig.defaults().withInitialAdminPassword(settings.securityAdminPassword())
-                .withDataSource(dataSource.dataSource(), new JdbcBusinessObjectResolver(clientExistence))
-                .withPasswordHasher(testHasher()));
+        PasswordHasherPort hasher = selectPasswordHasher(settings, testHasher());
+        if (hasher instanceof ReducedStrengthPbkdf2PasswordHasher reduced) {
+            LOGGER.warn("Passwort-Hash-Staerke ABGESCHWAECHT auf {} Iterationen ({}); nur fuer Rauchtest-Stacks, nie im Betrieb.",
+                    reduced.iterations(), Settings.PASSWORD_HASH_ITERATIONS);
+        }
+        SecurityConfig config = SecurityConfig.defaults().withInitialAdminPassword(settings.securityAdminPassword())
+                .withDataSource(dataSource.dataSource(), new JdbcBusinessObjectResolver(clientExistence));
+        if (hasher != null) {
+            config = config.withPasswordHasher(hasher);
+        }
+        initialize(config);
+    }
+
+    static PasswordHasherPort selectPasswordHasher(Settings settings, PasswordHasherPort testHasher) {
+        if (testHasher != null) {
+            return testHasher;
+        }
+        return settings.passwordHashIterationsOverride()
+                .<PasswordHasherPort>map(ReducedStrengthPbkdf2PasswordHasher::new)
+                .orElse(null);
     }
 
     private de.oopexpert.security.ports.outbound.PasswordHasherPort testHasher() {

@@ -22,6 +22,7 @@ public class Settings {
     public static final String ALLOWED_ORIGINS = "CHECKIT_ALLOWED_ORIGINS";
     public static final String COOKIE_SECURE = "CHECKIT_COOKIE_SECURE";
     public static final String CSRF_SECRET = "CHECKIT_CSRF_SECRET";
+    public static final String PASSWORD_HASH_ITERATIONS = "CHECKIT_PASSWORD_HASH_ITERATIONS";
     public static final String DEFAULT_ALLOWED_ORIGINS = "http://localhost:18081,http://127.0.0.1:18081,http://localhost:5173,http://127.0.0.1:5173";
 
     public static final int DEFAULT_DB_STARTUP_TIMEOUT_SECONDS = 60;
@@ -31,6 +32,8 @@ public class Settings {
     private static final String JDBC_POSTGRESQL_PREFIX = "jdbc:postgresql:";
     private static final int MAX_DB_STARTUP_TIMEOUT_SECONDS = 600;
     private static final int MAX_PORT = 65535;
+    private static final int MIN_PASSWORD_HASH_ITERATIONS = 1000;
+    private static final int MAX_PASSWORD_HASH_ITERATIONS = 599999;
 
     public Settings() {
         // Konfiguration wird bei jedem Zugriff frisch gelesen (Tests setzen Systemeigenschaften pro Testklasse)
@@ -53,15 +56,7 @@ public class Settings {
         if (raw.isEmpty()) {
             return defaultValue;
         }
-        try {
-            int value = Integer.parseInt(raw.get().trim());
-            if (value < min || value > max) {
-                throw new ConfigurationException("Einstellung ausserhalb des erlaubten Bereichs: " + key);
-            }
-            return value;
-        } catch (NumberFormatException e) {
-            throw new ConfigurationException("Einstellung ist keine ganze Zahl: " + key);
-        }
+        return parseInt(raw.get(), key, min, max);
     }
 
     public int dbStartupTimeoutSeconds() {
@@ -95,7 +90,10 @@ public class Settings {
         }
         dbStartupTimeoutSeconds();
         httpPort();
-        cookieSecure();
+        if (passwordHashIterationsOverride().isPresent() && cookieSecure()) {
+            throw new ConfigurationException("Einstellungen duerfen nicht gemeinsam gesetzt sein: "
+                    + PASSWORD_HASH_ITERATIONS + ", " + COOKIE_SECURE);
+        }
         allowedOrigins();
     }
 
@@ -121,6 +119,24 @@ public class Settings {
 
     public String csrfSecretOrNull() {
         return get(CSRF_SECRET).orElse(null);
+    }
+
+    public Optional<Integer> passwordHashIterationsOverride() {
+        return get(PASSWORD_HASH_ITERATIONS).map(raw -> parseInt(raw, PASSWORD_HASH_ITERATIONS,
+                MIN_PASSWORD_HASH_ITERATIONS, MAX_PASSWORD_HASH_ITERATIONS));
+    }
+
+    private static int parseInt(String raw, String key, int min, int max) {
+        int value;
+        try {
+            value = Integer.parseInt(raw.trim());
+        } catch (NumberFormatException invalidNumber) {
+            throw new ConfigurationException("Einstellung ist keine ganze Zahl: " + key);
+        }
+        if (value < min || value > max) {
+            throw new ConfigurationException("Einstellung ausserhalb des erlaubten Bereichs: " + key);
+        }
+        return value;
     }
 
     private static boolean isBlank(String value) {
