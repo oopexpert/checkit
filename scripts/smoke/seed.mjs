@@ -119,14 +119,14 @@ async function seedStructure(client, manager, api) {
     const profilePath = `${api}/profiles/${enc(profile.name)}`
     await manager.post(`${api}/profiles`, { name: profile.name })
     for (const name of profile.qualityElementTypes) await manager.post(`${profilePath}/quality-element-types`, { name })
-    if (profile.qualityElements) {
-      for (const type of s.checkElementTypes ?? []) {
-        for (const quality of profile.qualityElementTypes) {
-          await manager.post(`${profilePath}/quality-elements`, { category: s.category, checkElementType: type.name, qualityElementType: quality })
-        }
-      }
+    // Zellen: explizite Liste `cells` (einzelne Zellen) oder bei qualityElements alle Pruefmerkmaltypen x Qualitaetsmerkmaltypen.
+    const cells = profile.cells ?? (profile.qualityElements
+      ? (s.checkElementTypes ?? []).flatMap((type) => profile.qualityElementTypes.map((quality) => ({ checkElementType: type.name, qualityElementType: quality })))
+      : [])
+    for (const cell of cells) {
+      await manager.post(`${profilePath}/quality-elements`, { category: s.category, checkElementType: cell.checkElementType, qualityElementType: cell.qualityElementType })
     }
-    line(`Mandant ${client.name}: Profil ${profile.name} mit ${profile.qualityElementTypes.length} Qualitaetsmerkmaltypen und ${profile.qualityElements ? s.checkElementTypes.length * profile.qualityElementTypes.length : 0} Qualitaetsmerkmalen`)
+    line(`Mandant ${client.name}: Profil ${profile.name} mit ${profile.qualityElementTypes.length} Qualitaetsmerkmaltypen und ${cells.length} Qualitaetsmerkmalen`)
     const releaseCount = profile.release ? (profile.releaseCount ?? 1) : 0
     for (let releaseNumber = 1; releaseNumber <= releaseCount; releaseNumber++) {
       if (releaseNumber > 1) {

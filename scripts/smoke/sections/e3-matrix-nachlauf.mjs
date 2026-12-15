@@ -1,5 +1,5 @@
 export async function run(ctx) {
-  const { step, navigateDirect, baseUrl, demoProfilePath, demoCategoryName, demoFensterTypeName, demoSmellQualityName, waitExpression, evaluate, pressKey, send, restoreWindowViewport, onlyPrefix, logout, loggedIn, fill, click, seed, demoManagerName, newPassword, deletionManagerNewPassword, require, demoClientName, snapshotDir, createSnapshot, clientSuffix, profileHelperClientName, checkElementCreateRequests, clickText, profileHelperClientCreated, readDemoClientContentCountsAsAdministrator, demoClientPath, demoClientDeleteTrigger, assertClientDeleteCounts, pressEscape, CHECK_IDS, accounts, FREIGABE, S, K } = ctx
+  const { step, navigateDirect, baseUrl, demoProfilePath, demoCategoryName, demoFensterTypeName, demoSmellQualityName, waitExpression, evaluate, pressKey, send, restoreWindowViewport, onlyPrefix, logout, loggedIn, fill, click, seed, demoManagerName, newPassword, deletionManagerNewPassword, require, demoClientName, snapshotDir, createSnapshot, clientSuffix, profileHelperClientName, profileHelperClientCreated, readDemoClientContentCountsAsAdministrator, demoClientPath, demoClientDeleteTrigger, assertClientDeleteCounts, pressEscape, CHECK_IDS, accounts, FREIGABE, S, K } = ctx
 
   await step('US-3.10 Haken per Tastatur', async () => {
     await navigateDirect(`${baseUrl}${K.demoProfilePath }?tab=quality-elements`)
@@ -31,75 +31,16 @@ export async function run(ctx) {
     return 'Detailseite, Matrixgruppen und Vorschau bei 320 px ohne horizontalen Seitenscroll'
   })
 
-  // Abzug vor US-3.11-Testdaten: Er bleibt ein reproduzierbarer Stand für die E3-Storyschritte.
+  // Abzug vor dem Aufräumen: Er bleibt ein reproduzierbarer Stand für die E3-Storyschritte.
   if (snapshotDir) {
     await step('Abzug erzeugen: vor Aufräumen und Mandant löschen', async () => createSnapshot())
   }
 
-  // Das US-3.11-Teilszenario endet als anna auf dem eigenen Prüfobjekt im Hilfsmandanten.
-  const decimalCategoryName = `Dezimalkategorie ${K.clientSuffix }`
-
-  const decimalTypeName = `Dezimaltyp ${K.clientSuffix }`
-
-  const decimalSecondTypeName = `Dezimaltyp B ${K.clientSuffix }`
-
-  const decimalUnitName = `Dezimalraum ${K.clientSuffix }`
-
-  await step('US-3.11 Dezimal-Standardmenge', async () => {
-    const helpers = await evaluate(`fetch('/api/my/clients',{cache:'no-store'}).then(response=>response.json())`)
-    const helper = helpers.clients?.find(client=>client.name.startsWith('Prüfprofile '))
-    await require(Boolean(helper), 'Der Abzug enthält keinen dem Manager zugeordneten Prüfprofil-Hilfsmandanten')
-    S.profileHelperClientName  = helper.name
-    const targetUnitPath = `/my-clients/${encodeURIComponent(S.profileHelperClientName )}/units-under-test/${encodeURIComponent(decimalUnitName)}`
-    const setup = await evaluate(`(async()=>{
-      const session=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':session.csrfToken};const base='/api/clients/'+encodeURIComponent(${JSON.stringify(S.profileHelperClientName )})
-      const post=async(path,body)=>{const response=await fetch(base+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});return {status:response.status,body:await response.json().catch(()=>({}))}}
-      const category=await post('/categories',{name:${JSON.stringify(decimalCategoryName)}});if(category.status!==201)return {where:'category',...category}
-      const first=await post('/check-element-types',{name:${JSON.stringify(decimalTypeName)},unit:'m²'});if(first.status!==201)return {where:'first type',...first}
-      const second=await post('/check-element-types',{name:${JSON.stringify(decimalSecondTypeName)},unit:'Stück'});if(second.status!==201)return {where:'second type',...second}
-      for(const type of [${JSON.stringify(decimalTypeName)},${JSON.stringify(decimalSecondTypeName)}]){const assigned=await post('/categories/'+encodeURIComponent(${JSON.stringify(decimalCategoryName)})+'/check-element-types',{checkElementType:type,importance:5});if(assigned.status!==201)return {where:'assignment',...assigned}}
-      const unit=await post('/units-under-test',{name:${JSON.stringify(decimalUnitName)},category:${JSON.stringify(decimalCategoryName)}});if(unit.status!==201)return {where:'unit',...unit}
-      return {ok:true}
-    })()`)
-    await require(setup.ok, `Eigene Dezimal-Testdaten konnten nicht angelegt werden: ${JSON.stringify(setup)}`)
-    await navigateDirect(`${baseUrl}${targetUnitPath}`)
-    await waitExpression(`location.pathname===${JSON.stringify(targetUnitPath)}&&!!document.querySelector('.check-elements h2')&&!!document.querySelector('[role=combobox]')`, 'Konkretes Prüfmerkmalformular für Dezimalwert')
-    const selectType = async (name, description) => {
-      await fill('[role=combobox]', name)
-      await waitExpression(`[...document.querySelectorAll('[role=option]')].some(option=>option.textContent.trim().startsWith(${JSON.stringify(`${name} (`)}))`, `${description}: Auswahloption`)
-      await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
-    }
-    await selectType(decimalTypeName, 'Dezimaltyp auswählen')
-    const beforeCreate = checkElementCreateRequests.length
-    await fill('#check-element-default-quantity', '12,5')
-    await click(`document.querySelector('button[type=submit]')`, 'Dezimalwert anlegen')
-    await waitExpression(`[...document.querySelectorAll('.check-elements__list li')].some(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Standardmenge 12,5'))`, 'Anzeige der angelegten Standardmenge')
-    await require(checkElementCreateRequests.length===beforeCreate+1, `Anlegen muss genau eine Anfrage erzeugen, erhalten ${checkElementCreateRequests.length-beforeCreate}`)
-    const request = checkElementCreateRequests.at(-1)
-    await require(request?.postData && JSON.parse(request.postData).defaultQuantity===12.5, `Anfrage enthält nicht den JSON-Dezimalwert 12.5: ${request?.postData}`)
-
-    await navigateDirect(`${baseUrl}${targetUnitPath}`)
-    await waitExpression(`location.pathname===${JSON.stringify(targetUnitPath)}&&!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Standardmenge 12,5'))`, 'Neugeladene Standardmenge')
-    await selectType(decimalSecondTypeName, 'Zweiter Dezimaltyp auswählen')
-    const beforeInvalid = checkElementCreateRequests.length
-    await fill('#check-element-default-quantity', '12.5')
-    await click(`document.querySelector('button[type=submit]')`, 'Punkt als Dezimaltrennzeichen ablehnen')
-    await waitExpression(`document.querySelector('#check-element-default-quantity-error')?.textContent.trim()==='Geben Sie die Standardmenge als Zahl mit Komma an, zum Beispiel 12,5.'&&document.activeElement===document.querySelector('#check-element-default-quantity')`, 'Formatfehler und Fokus am Standardmengenfeld')
-    await require(await evaluate(`document.querySelector('#check-element-default-quantity').value==='12.5'`), 'Ungültige Eingabe blieb nicht erhalten')
-    await require(checkElementCreateRequests.length===beforeInvalid, 'Formatfehler hat eine Anfrage gesendet')
-
-    const trigger = `button[aria-label=${JSON.stringify(`Standardmenge von ‚${decimalTypeName}‘ ändern`)}]`
-    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Dezimalwert ändern')
-    await waitExpression(`!!document.querySelector('#check-element-edit-default-quantity')&&document.querySelector('#check-element-edit-default-quantity').value==='12,5'`, 'Vorbelegtes Komma im Ändern-Formular')
-    await fill('#check-element-edit-default-quantity', '7,125')
-    await clickText('.check-elements__edit button', 'Standardmenge speichern')
-    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find(item=>item.textContent.includes(${JSON.stringify(decimalTypeName)})&&item.textContent.includes('Standardmenge 7,125'))`, 'Geänderte Standardmenge 7,125')
-    await require(await evaluate(`document.querySelector('.check-elements h2')?.textContent.trim()==='Prüfmerkmale (1)'`), 'Anzahl der Prüfmerkmale nach Fehlerpfad stimmt nicht')
-    // Zustand am Abschnittsende: anna ist auf dem eigenen Prüfobjekt im Prüfprofil-Hilfsmandanten angemeldet.
-    return '12,5 als JSON-Zahl gespeichert und nach Neuladen angezeigt; Punkt ohne Request abgelehnt; Änderung auf 7,125 angezeigt'
-  })
-
-  // Der Abzug enthält den Hilfsmandanten vor der Bereinigung und ohne US-3.11-Testdaten.
+  // US-3.11 (Dezimal-Standardmenge) läuft seit der Umstellung als Datenabschnitt in Phase 3: sections/e3-dezimal.mjs
+  // (Präfix "US-3.11 ", Mandant "Profile Dezimal"). Der frühere Altlauf-Schritt legte im Hilfsmandanten Kategorie, Typen und
+  // Prüfobjekt mit Zufallssuffix an und hinterließ sie dort; die Bereinigung unten braucht sie nicht (sie löscht per Auflistung).
+  // S.profileHelperClientName setzen vorher die Altlauf-Schritte (einleitung-e2-mandanten.mjs, US-3.2 bis US-3.9).
+  // Nach "US-3.10 Prüfprofile bei 320 px" ist anna auf der Prüfprofil-Detailseite Sanitär in Klinik Nord angemeldet.
   if (!onlyPrefix) await step('US-3.10 Prüfprofilmandant bereinigt', async () => {
     await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(S.profileHelperClientName )}`)
     await waitExpression(`location.pathname===${JSON.stringify(`/my-clients/${encodeURIComponent(S.profileHelperClientName )}`)}&&!!document.querySelector('h1')`,'Prüfprofil-Hilfsmandant vor Bereinigung')

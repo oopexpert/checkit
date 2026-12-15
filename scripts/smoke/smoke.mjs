@@ -32,6 +32,10 @@ import { run as runQ } from './sections/c1-impressum.mjs'
 import { run as runR } from './sections/e3-mandantengrenze.mjs'
 import { run as runS } from './sections/e3-rollen.mjs'
 import { run as runT } from './sections/e3-profilsperre.mjs'
+import { run as runU } from './sections/e3-dezimal.mjs'
+import { run as runV } from './sections/e3-profil-loeschen.mjs'
+import { run as runW } from './sections/e3-qualitaetstyp-loeschen.mjs'
+import { run as runX } from './sections/e3-vorschau.mjs'
 
 import { S } from './lib/state.mjs'
 import { SMOKE_DIR } from './lib/config.mjs'
@@ -68,6 +72,10 @@ try {
   await runP(ctx)
   await runR(ctx)
   await runT(ctx)
+  await runU(ctx)
+  await runV(ctx)
+  await runW(ctx)
+  await runX(ctx)
   await runS(ctx)
   await runK(ctx)
   await runQ(ctx)

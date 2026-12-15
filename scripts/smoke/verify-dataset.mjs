@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, FREIGABE, PROFILE_SPERRE, userKeys } from './dataset.mjs'
+import { accounts, clients, FREIGABE, PROFILE_DEZIMAL, PROFILE_LOESCHEN, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_VORSCHAU, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -110,6 +110,73 @@ for (const key of ['freigabeErst', 'freigabeAendern', 'freigabeLoeschen', 'freig
     const row = matrix.categories?.find((entry) => entry.name === PROFILE_SPERRE.category)?.rows?.find((entry) => entry.checkElementType === PROFILE_SPERRE.checkType)
     check(Boolean(row) && row.selected.length === 1 && row.selected[0] === PROFILE_SPERRE.qualityType,
       `Mandant ${PROFILE_SPERRE.name}: Zelle ${PROFILE_SPERRE.category} / ${PROFILE_SPERRE.checkType} / ${PROFILE_SPERRE.qualityType} gesetzt (gefunden: ${JSON.stringify(row?.selected ?? null)})`)
+  }
+}
+// E3-Kette Welle 1 (profilkette.mjs): vier Mandanten, nur anna als Managerin, je die fuer die Schritte noetigen Zaehler.
+{
+  const anna = clientsByUser.anna
+  const enc = encodeURIComponent
+  const chainClient = (key, name) => {
+    const dataClient = clients.find((client) => client.key === key)
+    check(Boolean(dataClient) && dataClient.name === name, `Mandant ${name} vorhanden`)
+    if (dataClient) check(dataClient.managers.length === 1 && dataClient.managers[0] === 'anna' && dataClient.inspectors.length === 0, `Mandant ${name}: anna ist Managerin, kein Pruefer`)
+    return Boolean(dataClient) && Boolean(anna)
+  }
+  const cellCount = (matrix) => (matrix.categories ?? []).reduce((sum, category) => sum + (category.rows ?? []).reduce((rowSum, row) => rowSum + (row.selected ?? []).length, 0), 0)
+  const typeNames = async (base, profile) => ((await anna.get(`${base}/profiles/${enc(profile)}/quality-element-types`)).qualityElementTypes ?? []).map((type) => type.name).sort()
+  const profileNames = async (base) => ((await anna.get(`${base}/profiles`)).profiles ?? []).map((profile) => profile.name).sort()
+
+  // Profile Dezimal (US-3.11): Pruefobjekt A ohne Pruefmerkmale, B mit 'Dezimaltyp' und Standardmenge 12,5, kein Profil.
+  if (chainClient('profileDezimal', PROFILE_DEZIMAL.name)) {
+    const base = `/api/clients/${enc(PROFILE_DEZIMAL.name)}`
+    const unitNames = ((await anna.get(`${base}/units-under-test`)).unitsUnderTest ?? []).map((unit) => unit.name).sort()
+    check(unitNames.join(',') === [PROFILE_DEZIMAL.unitCreate, PROFILE_DEZIMAL.unitChange].sort().join(','), `Mandant ${PROFILE_DEZIMAL.name}: Pruefobjekte ${unitNames.join(', ')}`)
+    const first = (await anna.get(`${base}/units-under-test/${enc(PROFILE_DEZIMAL.unitCreate)}/check-elements`)).checkElements ?? []
+    check(first.length === 0, `Mandant ${PROFILE_DEZIMAL.name}: ${PROFILE_DEZIMAL.unitCreate} hat ${first.length} Pruefmerkmale (erwartet 0)`)
+    const second = (await anna.get(`${base}/units-under-test/${enc(PROFILE_DEZIMAL.unitChange)}/check-elements`)).checkElements ?? []
+    check(second.length === 1 && second[0].checkElementType === PROFILE_DEZIMAL.typeFirst && Number(second[0].defaultQuantity) === PROFILE_DEZIMAL.presetQuantity,
+      `Mandant ${PROFILE_DEZIMAL.name}: ${PROFILE_DEZIMAL.unitChange} Pruefmerkmale ${JSON.stringify(second.map((element) => [element.checkElementType, element.defaultQuantity]))} (erwartet ${PROFILE_DEZIMAL.typeFirst} ${PROFILE_DEZIMAL.presetQuantity})`)
+    const profiles = await profileNames(base)
+    check(profiles.length === 0, `Mandant ${PROFILE_DEZIMAL.name}: ${profiles.length} Profile (erwartet 0)`)
+  }
+
+  // Profile Loeschen (US-3.9): Kaskade mit 1 Typ und 1 Zelle, Nichtmehr ohne Typen.
+  if (chainClient('profileLoeschen', PROFILE_LOESCHEN.name)) {
+    const base = `/api/clients/${enc(PROFILE_LOESCHEN.name)}`
+    const profiles = await profileNames(base)
+    check(profiles.join(',') === [PROFILE_LOESCHEN.profile, PROFILE_LOESCHEN.staleProfile].sort().join(','), `Mandant ${PROFILE_LOESCHEN.name}: Profile ${profiles.join(', ')}`)
+    const types = await typeNames(base, PROFILE_LOESCHEN.profile)
+    check(types.join(',') === PROFILE_LOESCHEN.qualityType, `Mandant ${PROFILE_LOESCHEN.name}, ${PROFILE_LOESCHEN.profile}: Qualitaetsmerkmaltypen ${types.join(', ')} (erwartet ${PROFILE_LOESCHEN.qualityType})`)
+    const cells = cellCount(await anna.get(`${base}/profiles/${enc(PROFILE_LOESCHEN.profile)}/quality-elements`))
+    check(cells === 1, `Mandant ${PROFILE_LOESCHEN.name}, ${PROFILE_LOESCHEN.profile}: ${cells} Zellen (erwartet 1)`)
+    const staleTypes = await typeNames(base, PROFILE_LOESCHEN.staleProfile)
+    check(staleTypes.length === 0, `Mandant ${PROFILE_LOESCHEN.name}, ${PROFILE_LOESCHEN.staleProfile}: ${staleTypes.length} Qualitaetsmerkmaltypen (erwartet 0)`)
+  }
+
+  // Profile Typ Loeschen (US-3.8): ein Profil, zwei Typen, genau eine Zelle (nur Blockiert).
+  if (chainClient('profileTypLoeschen', PROFILE_TYP_LOESCHEN.name)) {
+    const base = `/api/clients/${enc(PROFILE_TYP_LOESCHEN.name)}`
+    const profiles = await profileNames(base)
+    check(profiles.join(',') === PROFILE_TYP_LOESCHEN.profile, `Mandant ${PROFILE_TYP_LOESCHEN.name}: Profile ${profiles.join(', ')} (erwartet ${PROFILE_TYP_LOESCHEN.profile})`)
+    const types = await typeNames(base, PROFILE_TYP_LOESCHEN.profile)
+    check(types.join(',') === [PROFILE_TYP_LOESCHEN.blockedType, PROFILE_TYP_LOESCHEN.removableType].sort().join(','), `Mandant ${PROFILE_TYP_LOESCHEN.name}: Qualitaetsmerkmaltypen ${types.join(', ')}`)
+    const matrix = await anna.get(`${base}/profiles/${enc(PROFILE_TYP_LOESCHEN.profile)}/quality-elements`)
+    const row = matrix.categories?.find((entry) => entry.name === PROFILE_TYP_LOESCHEN.category)?.rows?.find((entry) => entry.checkElementType === PROFILE_TYP_LOESCHEN.checkType)
+    check(cellCount(matrix) === 1 && row?.selected?.length === 1 && row.selected[0] === PROFILE_TYP_LOESCHEN.blockedType,
+      `Mandant ${PROFILE_TYP_LOESCHEN.name}: Zellen ${cellCount(matrix)} (erwartet 1, nur ${PROFILE_TYP_LOESCHEN.blockedType}; gefunden ${JSON.stringify(row?.selected ?? null)})`)
+  }
+
+  // Profile Vorschau (US-3.7): Leer und Klick ohne Zellen, Voll mit vier Bewertungen fuer zwei Pruefobjekte.
+  if (chainClient('profileVorschau', PROFILE_VORSCHAU.name)) {
+    const base = `/api/clients/${enc(PROFILE_VORSCHAU.name)}`
+    const profiles = await profileNames(base)
+    check(profiles.join(',') === [PROFILE_VORSCHAU.profileEmpty, PROFILE_VORSCHAU.profileClick, PROFILE_VORSCHAU.profileFull].sort().join(','), `Mandant ${PROFILE_VORSCHAU.name}: Profile ${profiles.join(', ')}`)
+    for (const [profile, expectedTotal, expectedUncovered] of [[PROFILE_VORSCHAU.profileEmpty, 0, 2], [PROFILE_VORSCHAU.profileClick, 0, 2], [PROFILE_VORSCHAU.profileFull, 4, 0]]) {
+      const ratings = await anna.get(`${base}/profiles/${enc(profile)}/required-ratings`)
+      const uncovered = (ratings.uncoveredUnitsUnderTest ?? []).length
+      check(ratings.total === expectedTotal && uncovered === expectedUncovered && (ratings.groups ?? []).length === (expectedTotal === 0 ? 0 : 2),
+        `Mandant ${PROFILE_VORSCHAU.name}, ${profile}: ${ratings.total} notwendige Bewertungen (erwartet ${expectedTotal}), ${uncovered} nicht abgedeckte Pruefobjekte (erwartet ${expectedUncovered})`)
+    }
   }
 }
 console.log(`Ergebnis: ${failures === 0 ? 'Datenbasis in Ordnung' : `${failures} Abweichung(en)`}, ${Date.now() - started} ms`)
