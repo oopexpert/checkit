@@ -1,5 +1,5 @@
 export async function run(ctx) {
-  const { step, ensureAdministrator, navigateDirect, baseUrl, demoClientPath, waitExpression, demoClientDeleteTrigger, clientDeleteRequests, click, evaluate, readDemoClientContentCountsAsAdministrator, demoClientName, require, assertClientDeleteCounts, demoClientCreated, logout, loggedIn, fill, demoManagerName, deletionManagerNewPassword, foreignClientName, demoManagerClientPath, newPassword, demoInspectorName, clickText, demoBenCreated, deletionManagerCreated, userName, leaveUnsavedCreateForm, focusDescription, send, userCreated, pageState, dataOnly, basisRestored, execFileSync, join, dirname, fileURLToPath, dataPhase, resolve, validateSnapshot, basisName, restoreBasisSnapshot, composeProject, adminChanged, prepareDataSection, restoreWindowViewport, seed, loginForPartialRun, deferredDataSteps, completed, S, K } = ctx
+  const { step, ensureAdministrator, navigateDirect, baseUrl, demoClientPath, waitExpression, demoClientDeleteTrigger, clientDeleteRequests, click, evaluate, readDemoClientContentCountsAsAdministrator, demoClientName, require, assertClientDeleteCounts, demoClientCreated, logout, loggedIn, fill, demoManagerName, deletionManagerNewPassword, foreignClientName, demoManagerClientPath, newPassword, clickText, deletionManagerCreated, userName, leaveUnsavedCreateForm, focusDescription, send, userCreated, pageState, dataOnly, basisRestored, execFileSync, join, dirname, fileURLToPath, dataPhase, resolve, validateSnapshot, basisName, restoreBasisSnapshot, composeProject, adminChanged, prepareDataSection, restoreWindowViewport, seed, loginForPartialRun, deferredDataSteps, completed, S, K } = ctx
 
   await step('Aufräumen und Mandant löschen', async () => {
     await ensureAdministrator('Demo-Mandant aufräumen')
@@ -51,7 +51,7 @@ export async function run(ctx) {
     await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator zur Demo-Benutzerbereinigung angemeldet')
     S.loggedIn =true
     await navigateDirect(`${baseUrl}/users`)
-    for (const username of [demoInspectorName,demoManagerName]) {
+    for (const username of [demoManagerName]) {
       await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')`,'Benutzerliste zur Demo-Benutzerbereinigung')
       if (!await evaluate(`[...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(username)}))`)) continue
       await clickText('table a',username,`${username} zum Löschen öffnen`)
@@ -60,10 +60,9 @@ export async function run(ctx) {
       await clickText('button','Benutzer löschen',`${username} löschen öffnen`)
       await clickText('dialog[open] button','Benutzer löschen',`${username} löschen bestätigen`)
       await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(username)}))`,`${username} entfernt`)
-      if (username===demoInspectorName) S.demoBenCreated =false
       if (username===demoManagerName) S.deletionManagerCreated =false
     }
-    return 'Gelöschter Mandant ist für anna nicht vorhanden; anna und ben entfernt'
+    return 'Gelöschter Mandant ist für anna nicht vorhanden; anna entfernt'
   })
 
   await step('Doppelter Name -> verstaendliche Meldung', async () => {

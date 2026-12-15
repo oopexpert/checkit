@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { composeProject, baseUrl, snapshotDir, snapshotName, seed, demoClientName, onlyPrefix, newPassword, demoInspectorName, SMOKE_DIR } from './config.mjs'
+import { composeProject, baseUrl, snapshotDir, snapshotName, seed, demoClientName, onlyPrefix, newPassword, SMOKE_DIR } from './config.mjs'
 import { join, resolve } from 'node:path'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { datasetHash } from './snapshot.mjs'
@@ -61,7 +61,7 @@ export function createSnapshot() {
     datasetHash: datasetHash(resolve(SMOKE_DIR, '..', '..')),
     accounts: { admin: seed.admin.username, manager: seed.anna.username, inspector: seed.ben.username },
     demoClient: demoClientName,
-    zustand: 'Abzug unmittelbar vor "Aufräumen und Mandant löschen": Klinik Nord mit anna, ben, Sanitär, Sauberkeit und WC; Passwörter siehe seed-accounts.json',
+    zustand: 'Abzug unmittelbar vor "Aufräumen und Mandant löschen": Klinik Nord mit anna, Sanitär, Sauberkeit und WC (ohne ben: Prüfer/Administrator-Grenzen laufen als Datenabschnitt auf der Datenbasis); Passwörter siehe seed-accounts.json',
   }, null, 2) + '\n', 'utf8')
   return `${snapshotName}.dump, Flyway-Stand ${flywayVersion}, Commit ${commit}`
 }
@@ -145,7 +145,6 @@ export async function attemptCleanup() {
       ...(S.secondManagerCreated && S.secondManagerName ? [{ username: S.secondManagerName, markDeleted: () => { S.secondManagerCreated  = false } }] : []),
       ...(S.deletionManagerCreated && S.deletionManagerName ? [{ username: S.deletionManagerName, markDeleted: () => { S.deletionManagerCreated  = false } }] : []),
       ...(S.deletionOtherManagerCreated && S.deletionOtherManagerName ? [{ username: S.deletionOtherManagerName, markDeleted: () => { S.deletionOtherManagerCreated  = false } }] : []),
-      ...(S.demoBenCreated ? [{ username: demoInspectorName, markDeleted: () => { S.demoBenCreated  = false } }] : []),
     ]
     for (const user of cleanupUsers) {
       if (await evaluate(`location.pathname !== '/users'`)) {

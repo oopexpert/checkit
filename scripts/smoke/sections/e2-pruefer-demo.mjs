@@ -186,8 +186,6 @@ export async function run(ctx) {
 
   const demoManagerAssignmentPath = K.demoManagerAssignmentPath = `/clients/${encodeURIComponent(demoClientName)}/managers`
 
-  const demoInspectorPath = K.demoInspectorPath = `${K.demoManagerClientPath }/inspectors`
-
   const demoClientDeleteTrigger = K.demoClientDeleteTrigger = `button[aria-label=${JSON.stringify(`Mandant ‚${demoClientName}‘ mit allen Daten löschen`)}]`
 
   await step('Mandant und Manager anlegen', async () => {

@@ -20,7 +20,6 @@ export const S = {
   deletionOtherManagerName: undefined,
   demoClientCreated: false,
   profileHelperClientCreated: false,
-  demoBenCreated: false,
   matrixCategoryName: undefined,
   matrixCheckTypeName: undefined,
   matrixQualityTypeName: undefined,

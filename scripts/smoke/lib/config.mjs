@@ -48,7 +48,7 @@ export const partialLoginAccount = argument('--login')
 
 export const seedMode = true
 
-export const DATA_SECTIONS = [{ prefix: 'US-4.6 ', login: 'admin' }, { prefix: 'US-4.5 ', login: 'anna' }, { prefix: 'US-4.1 ', login: 'anna' }, { prefix: 'US-4.3 ', login: 'anna' }, { prefix: 'US-4.2 ', login: 'anna' }, { prefix: 'US-4.4 ', login: 'anna' }, { prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.20 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.21 ', login: 'ben', group: 'checks-ben' }, { prefix: 'UX1 ', login: 'anna' }, { prefix: 'US-4.8 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.11 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.9 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.10 ', login: 'admin' }, { prefix: 'US-4.12 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.13 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.14 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.15 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.16 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.31 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.33 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.30a ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.30b ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.30c ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-3.10 Mandantengrenze', login: 'anna' }]
+export const DATA_SECTIONS = [{ prefix: 'US-4.6 ', login: 'admin' }, { prefix: 'US-4.5 ', login: 'anna' }, { prefix: 'US-4.1 ', login: 'anna' }, { prefix: 'US-4.3 ', login: 'anna' }, { prefix: 'US-4.2 ', login: 'anna' }, { prefix: 'US-4.4 ', login: 'anna' }, { prefix: 'US-4.17 ', login: 'ben' }, { prefix: 'US-4.18 ', login: 'anna' }, { prefix: 'US-4.19 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.20 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.21 ', login: 'ben', group: 'checks-ben' }, { prefix: 'UX1 ', login: 'anna' }, { prefix: 'US-4.8 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.11 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.9 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.10 ', login: 'admin' }, { prefix: 'US-4.12 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.13 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.14 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.15 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.16 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.31 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.33 ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.30a ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.30b ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-4.30c ', login: 'ben', group: 'checks-ben' }, { prefix: 'US-3.10 Mandantengrenze', login: 'anna', group: 'rollen-anna' }, { prefix: 'Rollen anna ', login: 'anna', group: 'rollen-anna' }, { prefix: 'Rollen ben ', login: 'ben' }, { prefix: 'Rollen admin ', login: 'admin' }]
 
 export const DATA_PREFIXES = DATA_SECTIONS.map((section) => section.prefix)
 
@@ -89,17 +89,11 @@ export const demoClientName = 'Klinik Nord'
 
 export const demoManagerName = 'anna'
 
-export const demoInspectorName = 'ben'
-
 export const demoCategoryName = 'Sanitär'
 
 export const demoTypeName = 'Sauberkeit'
 
 export const demoUnitName = 'WC'
-
-export const demoBenInitialPassword = `Bn-${randomBytes(24).toString('base64url')}!`
-
-export const demoBenNewPassword = seed?.ben.password ?? `Bn-${randomBytes(24).toString('base64url')}!`
 
 export const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 
