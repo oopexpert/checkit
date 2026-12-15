@@ -1,0 +1,75 @@
+# R6: Tempo-Massnahmen nach Vorgehensprüfung (2026-12-14/15)
+
+Anlass: Auftraggeber bat um kritische Prüfung des Vorgehens auf unnötige Schleifen sowie vereinfachbare Test- und Entwicklungsmethoden, ohne die Qualität zu mindern. Quellen der Befunde: `git log` seit 2026-12-13 (49 Commits), `docs/workflow/R5-retrospektive-e4/retrospektive.md`, `docs/workflow/UX1-feinschliff/offene-punkte.md`, eigene Messung der Frontend-Suite am 2026-12-14. Die Hochrechnungen sind Hypothesen, keine Messungen.
+
+## 1. Basislinie (vor den Maßnahmen)
+
+| Größe | Wert | Beleg / Unsicherheit |
+|---|---|---|
+| Frontend-Suite `npm test` | 94 s und 95 s (874 Tests), Summe aller Dateisekunden 219 s | eigene Läufe 2026-12-14; unter Last schwankend |
+| `registry.test.tsx` | 53,5 s (26 Tests), längste Einzeldatei | JSON-Reporter |
+| `AGENTS.md` | 47.173 Zeichen | Dateigröße |
+| Volllauf Rauchtest | 376 bis 378 s (Altlauf 187 Schritte, Datenabschnitte 106 bis 108) | UX1-Protokoll, 2026-12-14 |
+| Volllaufversuche UX1 (2 Tage) | ca. 11, davon ca. 5 rot, kein roter Lauf mit Produktfehler im Altlauf | aus der Doku gezählt, nicht aus Logdateien |
+| Gegenproben vom Entwickler geliefert | 0 von 3 Runden | UX1-Protokoll |
+| Sporadische Rotstellen ohne Ursache | 3 (US-3.4, US-3.5, US-4.21) | UX1-Protokoll |
+| Nicht gemessen | Backend-Suite, Zeit je Phase, Token-Kosten | |
+
+## 2. Maßnahmen, Stand und Abnahmekriterium
+
+| Nr. | Maßnahme | Stand | Abnahmekriterium |
+|---|---|---|---|
+| M1 | `registry.test.tsx` in fünf Dateien teilen, Abdeckungswächter | umgesetzt | 26 Tests und 30 `runAxe`-Aufrufe wie vorher; Gegenprobe rot an der erwarteten Assertion (Überschrift `Prüfprofil anlegen`, Datei `registry-profiles.test.tsx`); Suite-Dauer gegen 94 s |
+| M2 | `AGENTS.md` kürzen, Lehren nach `docs/lehren/` mit `INDEX.md` | umgesetzt, 29.691 Zeichen (Ziel ca. 14.000 nicht erreicht: Teststrategie, Git, Architektur und Shell belegen allein ca. 15.000) | keine Regel verloren (Prüfliste `docs/lehren/INDEX.md`); Widersprüche zu `npm run sandbox` und den zwei Rauchtest-Wegen klargestellt |
+| M3a | `smoke-scope.ps1` (Pfadregel Altlauf) mit Test | umgesetzt, `Ergebnis: 28/28 Faelle OK` | im Zweifel `full`; gemeinsame CSS-Datei = full |
+| M3b | `run-isolated.ps1 -Scope auto|full|data` | `auto` und `data` fallen auf `full` zurück bzw. werden abgelehnt, weil `--data-only` im frischen Stack nicht lauffähig ist (siehe Abschnitt 4) | Sperre entfällt erst nach Korrektur von `sections/aufraeumen-datenbasis.mjs` |
+| M3c | `verify-story.ps1`: ein Beleg je Story | umgesetzt; echter Lauf mit `-Backend`: `VERIFY: GRUEN`, 879 Frontend-Tests, 369 Backend-Tests | Rot-Pfad an Attrappe geprüft (`VERIFY: ROT (tests)`) |
+| M3d | `counterproof-old-state.ps1`: Gegenprobe gegen den alten Stand | umgesetzt, Dateihandhabung `Ergebnis: 20/20 Faelle OK`; echter Lauf gegen den Dev-Stack steht aus | erste echte Anwendung in der nächsten UI-Story |
+| M4 | Testdaten-Namen als Konstanten in `dataset/schema.mjs`, 116 Ersetzungen in den E4-Abschnitten | umgesetzt; Beleg: alle aufgelösten Zeichenketten identisch (8 Dateien), Gegenprobe `7 Datei(en) mit Abweichung` | Umbenennung künftig an einer Stelle; Altlauf-Abschnitte (E2/E3) bewusst nicht umgestellt |
+| M5 | Sporadische Rotstellen (US-3.4, US-3.5, US-4.21) sechsmal wiederholen und beheben | offen | Regel steht in `AGENTS.md` ("Sporadisches Rot") |
+| M6 | Sitzung wiederverwenden, Screenshot vor UI-Umsetzung, eine Entscheidungstabelle je Runde | Regeln in `AGENTS.md` aufgenommen, noch nicht erprobt | Auswertung nach der nächsten UI-Runde: Zahl der Umbauten nach Entscheidung |
+
+## 3. Nebenbefunde der Umsetzung
+
+- `CheckSummaryPage.test.tsx` "sendet bei Doppelklick nur einmal und fokussiert ...": einmal rot im Gesamtlauf, einzeln 3 von 3 grün. Ursache: Fokus-Assertion ohne Warten. Behoben mit `waitFor(() => expect(heading).toHaveFocus())`. Der Test lief danach einzeln grün (10/10); eine Wiederholung unter Last steht aus.
+- Der Entwickler des Skript-Auftrags berichtet zwei rote Frontend-Läufe unter Last (`CheckOverview.test.tsx` "200 Prüfobjekte", Zeitlimit 5000 ms). Nicht untersucht; Kandidat für M5.
+- `mvn` an der Repo-Wurzel löscht `frontend\node_modules` (frontend-maven-plugin). `verify-story.ps1` startet Maven daher in `backend`. Regel steht in `AGENTS.md`.
+- Die Namens-Konstanten ändern den `datasetHash` des Abzugs; der Abzug wurde mit `scripts\smoke\seed.ps1` neu erzeugt (Exit 0, 195 s) und `verify-dataset.mjs` ist grün (`Datenbasis in Ordnung`).
+- `smoke.mjs --data-only --basis-restored --admin-changed` gegen den Dev-Stack gab keine Ausgabe und keinen Schritt. Nicht untersucht.
+
+## 4. `--data-only` im frischen Stack: was fehlt
+
+Nach Bericht des Entwicklers in `scripts/smoke/sections/aufraeumen-datenbasis.mjs`: (1) im Seed-Weg ist der Datenbank-Container fest `checkitdev-db-1` statt `<Projekt>-db-1` (der Abzug käme aus der Dev-Datenbank und überschreibt `snapshots\basis.dump`), (2) `validateSnapshot` und `restoreBasisSnapshot` werden im Datenmodus nie benutzt (immer Seed, ca. 80 s statt Restore ca. 20 s), (3) mit `--basis-restored` ruft die Phase `verify-dataset.mjs` ohne `--api` auf. Der Entwickler hat es nicht halb gebaut. Die Beobachtung der leeren Ausgabe oben ist ein weiterer, unabhängiger Hinweis. Eigene Story, nicht Teil von R6.
+
+## 5. Messung nach den Maßnahmen
+
+**Volllauf im frischen Docker-Stack, zwei Läufe (nach M1 bis M4, mit neuem Abzug):**
+
+| Lauf | Ergebnis | Vortest | Altlauf | Datenbasis | Datenabschnitte |
+|---|---|---|---|---|---|
+| 1 (mit Image-Build, Dev-Stack lief parallel) | 309/309, 401,8 s | 5 s | 187/187, 229 s | 1/1, 7 s | 115/115, 161 s |
+| 2 (mit Aufzeichnung `--record-api`) | 309/309, 412,3 s | 5 s | 187/187, 236 s | 1/1, 7 s | 115/115, 164 s |
+
+Basislinie 376 bis 378 s: **keine Verbesserung der Volllaufzeit** (+6 bis +9 %). Das war zu erwarten: M1 bis M4 zielen auf die Runden zwischen den Volllaeufen, nicht auf den Volllauf. Die Abweichung liegt im Rahmen der Schwankung (zwei Laeufe, parallel laufender Dev-Stack in Lauf 1); eine Ursache wurde nicht untersucht.
+
+**Versuch "API-Aufrufe aufzeichnen" (Lauf 2; Idee anschliessend vom Auftraggeber verworfen, der Aufzeichnungscode ist wieder entfernt):** 2280 Aufrufe (2216 aus der Oberfläche, 64 aus dem Node-ApiClient), nur Methode, Pfad, Status, Schritt, Dauer. Zuordnung: Aufrufe ausserhalb eines Schritts zählen zum zuletzt begonnenen Schritt; "Aufbau" in der Tabelle unten ist nach dem Schrittnamen geschätzt (vorbereiten, anlegen, bereinigt), nicht gemessen.
+
+| Anteil an der Altlaufzeit (191 Schritte, 238,9 s) | Schritte | Zeit | Anteil |
+|---|---|---|---|
+| Schritte mit Anmeldung (`POST /api/auth/login`, Passwort-Hash) | 26 | 98,2 s | 41 % |
+| Schritte, deren Name auf Datenaufbau deutet | 27 | 65,4 s | 27 % (davon ohne Anmeldung 22 Schritte, 32,2 s) |
+| Schritte mit Schreibaufruf, Name ohne Aufbau-Hinweis (die geprüfte Aktion selbst) | 80 | 123,0 s | 52 % |
+| Schritte ganz ohne Schreibaufruf (reine Oberflächenprüfung) | 87 | 54,5 s | 23 % |
+
+(Die Gruppen überlappen sich; die Anmelde-Schritte sind teils auch Aufbauschritte.) Schreibaufrufe im Altlauf: 263, davon rund 190 Anlegen (Mandant 16, Kategorie 20, Prüfmerkmaltyp 38, Profil 18, Prüfobjekt 16, Qualitätsmerkmaltyp 16 usw.), 45 Anmeldungen.
+
+**Schlüsse (Hypothesen, nicht umgesetzt):**
+1. Ein Abspielen der Aufzeichnung statt des Browsers würde die 52 % und 23 % streichen, also genau die Oberflächenprüfung, die echte Mängel gefunden hat (R5, F6). Abgelehnt.
+2. Die Umstellung der Altlauf-Abschnitte auf die Datenbasis kann höchstens die Aufbauschritte sparen: obere Grenze ca. 65 s von 412 s (16 %), realistisch weniger, weil manche dieser Schritte die Anlege-Oberfläche selbst prüfen. Die Aufzeichnung liefert die Vorlage dafür (welcher Abschnitt legt welche Objekte an), nicht den Zeitgewinn.
+3. **Größerer Hebel: die Passwort-Hash-Berechnung.** 41 % der Altlaufzeit liegen in Schritten mit Anmeldung. `docs/workflow/E4-pruefung/analyse-smoke-laufzeit.md` schätzte schon "schwächere, konfigurierbare Hash-Stärke im Rauchtest-Stack, ca. 200 s". Offen und vor einer Umsetzung zu klären: ob die Sicherheitsbibliothek eine Stärke konfigurieren lässt (Quellen lesen, nicht raten), und ob ein Rauchtest-Stack mit schwächerem Hash noch den Produktionspfad prüft (Entscheidung des Auftraggebers: Sicherheitsbezug).
+4. Aufzeichnung der API-Aufrufe als Wiedergabe gegen das Backend (Rückkopplung des Backend-Entwicklers): **verworfen** (Auftraggeber, 2026-12-15). Begründung: In den Protokollen von E2 bis UX1 ist kein Backend-Fehler belegt, der erst im Volllauf über die Oberfläche auffiel (die späten Funde lagen im Frontend und im Skript; Backend-Fehler fanden Slice-Test und Review). Die Aussage beruht auf einer Textsuche, nicht auf einer Einzelprüfung jeder Story. Offen bleibt die Frage nach der Wartezeit des Backend-Entwicklers (Slice-Lauf ca. 30 bis 60 s, nicht gemessen; Integrationstests ca. 10 Minuten).
+5. Aufzeichnung als Vertragsprüfung für die Fakes bleibt als Idee für eine eigene kleine Story, mit Antworten aus den HTTP-Slice-Tests statt aus dem Volllauf; nicht begonnen.
+
+## 6. Auswertung
+
+Nach drei vergleichbaren Stories bzw. der nächsten UI-Runde: Dauer je Runde, Zahl der Volllaufversuche je Welle, Zahl der Gegenproben vom Orchestrator nachgeholt, Zahl später entdeckter Fehler (gemessen daran, dass kein Fehler erst im Volllauf statt im Teillauf sichtbar wird). Keine Zielwerte vorab. Nichts davon wird ohne Anweisung in das Setup-Repository übernommen; übergreifende Kandidaten (Pfadregel für den Volllauf, Gegenprobe gegen den alten Stand, ein Beleg je Story) bleiben bis zur Erprobung Hypothesen.

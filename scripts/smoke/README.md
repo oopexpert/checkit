@@ -423,3 +423,45 @@ Scheitert einer der Vortest-Schritte, bricht der Volllauf mit `ABBRUCH: Vortest 
 - `--only "<Präfix>" --login <Konto>`: wie bisher, gegen die eingespielte Datenbasis; im Teillauf läuft keine Phase 2 und kein Startzustand.
 
 Der Altlauf benötigt bis zu seiner vollständigen Umstellung weiterhin eine leere Datenbank. Sobald alle alten Abschnitte umgestellt sind, kann die Reihenfolge zu Vortest, Abzugseinspielen und datenbasierten Abschnitten geändert werden; dann entfällt der Altlauf vor Phase 2. Ein umgestellter Abschnitt zieht von Phase 1 nach Phase 3 (Eintrag in `DATA_SECTIONS`, Objekte in `dataset.mjs`).
+
+## Wann Altlauf? (smoke-scope.ps1)
+
+`scripts\smoke\smoke-scope.ps1 [-Base HEAD] [-Release]` liest `git diff --name-only <Base>` plus ungetrackte Dateien und gibt in der ersten Zeile `full` (Volllauf mit Altlauf Pflicht) oder `data` (nur Datenbasis und Datenabschnitte reichen) aus, danach die Begruendung; Exit-Code immer 0, bei Git-Fehler `full`. `-Release` erzwingt `full` (Etappen-/Release-Abnahme). Im Zweifel `full`. Die Regeltabelle steht oben in `smoke-scope.ps1` (hier gespiegelt, beide gemeinsam pflegen); die erste passende Zeile gewinnt:
+
+| Nr | Wirkung | Pfade | Grund |
+|---|---|---|---|
+| 1 | data | `*.test.ts/tsx/mjs/js`, `backend/src/test/`, `frontend/src/test/`, `frontend/src/sandbox/` | Tests, kein Laufzeitcode |
+| 2 | data | `docs/`, `*.md` | Doku |
+| 3 | data | `scripts/smoke/sections/e4-*`, `frontend/src/features/checks/` | E4-Bereich, nur Datenabschnitte |
+| 4 | full | `backend/` (ausser `backend/src/test/`, also auch Migrationen), `pom.xml` | Backend-Verhalten, Schema |
+| 5 | full | `frontend/src/api/`, `auth/`, `components/`, `styles/`, `i18n/`, `lib/`, `hooks/` | gemeinsamer Frontend-Code (z. B. gemeinsame CSS-Datei) |
+| 6 | full | `frontend/index.html`, `package*.json`, `vite.config.*`, `tsconfig*.json`, `nginx.conf` | Frontend-Bau |
+| 7 | full | `scripts/smoke/lib/`, `scripts/smoke/smoke.mjs` | Rauchtest-Grundlage |
+| 8 | full | `scripts/smoke/sections/` ausser `e4-*` (`einleitung-`, `e2-`, `e3-`, `aufraeumen-`, `c1-`) | Altlauf-Abschnitte |
+| 9 | full | `docker-compose*`, `Dockerfile*` | Container-Aufbau |
+| 10 | full | `frontend/src/` sonst (`main.tsx`, `router.tsx`, `features/<ausser checks>/`, `legal/`, `assets/`) | Altlauf (E2/E3) befaehrt diese Seiten |
+| 11 | data | alles andere (z. B. `scripts/smoke/dataset/`, `seed.mjs`, `*.ps1`) | kein Altlauf-Bezug; bei `dataset/` oder `seed.mjs` Abzug neu erzeugen |
+
+Abweichung von der Grundregel: Zeile 10 macht Feature-Ordner ausser `checks` zu `full`, weil der Altlauf deren Seiten befaehrt. Soll ein weiterer Bereich seitenlokal `data` sein, ihn in Zeile 3 (Skript und Tabelle) ergaenzen. Test: `powershell -NoProfile -File scripts\smoke\smoke-scope.tests.ps1` (letzte Zeile `Ergebnis: n/m Faelle OK`).
+
+`run-isolated.ps1 -Scope auto|full|data` (Standard `full`, Verhalten unveraendert) nutzt die Entscheidung: bei `auto`/`data` steht als erste Zeile der Ausgabedatei `SCOPE: <Entscheidung> (angefordert: ...) - <Begruendung>`; `data` startet `smoke.mjs --data-only`. Stand: `--data-only` ist im Docker-Stack NICHT lauffaehig (siehe unten); `-Scope auto` faellt deshalb auf `full` zurueck und nennt den Grund in der Kopfzeile, `-Scope data` wird mit Exit 2 abgelehnt, bevor Docker angefasst wird. `-DryRun` zeigt Entscheidung und Smoke-Befehlszeile ohne Docker.
+
+**Warum `--data-only` im Docker-Stack noch nicht geht** (`sections/aufraeumen-datenbasis.mjs`, Phase 2): (1) Im Seedweg ist der DB-Container fest `checkitdev-db-1` (Zeile `--container dataOnly ? 'checkitdev-db-1' : <Projekt>-db-1`): `seed.mjs` zieht den Abzug am Ende aus der Dev-Datenbank statt aus `checkitsmoke-db-1`, bei fehlendem Dev-Container bricht der Schritt rot ab, bei laufendem ueberschreibt er `snapshots\basis.dump` mit dem Zustand der Dev-Datenbank. (2) Im Datenmodus wird `validateSnapshot`/`restoreBasisSnapshot` nie benutzt (immer Seed, ca. 80 s statt Restore ca. 20 s). (3) Mit `--basis-restored` ruft die Phase `verify-dataset.mjs` ohne `--api` auf (Standard Port 38090 = Dev-Backend, im Docker-Stack 38080/38081). Behebung (eigene Story, Aenderung in `sections/`): Container `${composeProject}-db-1` auch im Datenmodus, Abzug bei `validateSnapshot().valid` per `restoreBasisSnapshot` einspielen, `verify-dataset.mjs --api <baseUrl>`; danach entfaellt die Sperre `Get-DataOnlyBlocker` in `run-isolated.ps1` von selbst (sie prueft das Muster im Code). Erwartete Dauer danach: Stack ca. 1 bis 2 Minuten, Restore ca. 20 s (Seed ca. 80 s), Datenabschnitte ca. 2 Minuten; Test: `run-isolated.ps1 -Scope data -Out <Datei>`, erste Zeile `SCOPE: data ...`, Ende `Ergebnis: n/m`, keine `PHASE Vortest/Altlauf`-Zeilen.
+
+## Schnelle Pruefung je Story: verify-story, smoke-scope, Gegenprobe gegen alten Stand
+
+Drei kleine Hilfen fuer die Entwicklungsrunde; keine schwaecht eine Qualitaetsstufe ab, sie sparen nur Handarbeit und Wartezeit. Der Volllauf je Welle (Orchestrator) und Handgegenproben fuer Backend-Schutzmechanismen bleiben unberuehrt.
+
+**`scripts\verify-story.ps1 [-Backend] [-SmokeOnly "<Praefix>" -Login <ben|anna|admin>] [-Out <Datei>]`**: ein Aufruf, eine UTF-8-Belegdatei (Standard `%TEMP%\opencode\verify-<Zeitstempel>.txt`, Datei nur einmal verwendbar, sonst Exit 2) mit den woertlichen Ergebniszeilen: Frontend `npm run typecheck` (Exitcode in der Zeile `ENDE typecheck`), `npm test` (`Test Files`, `Tests`, `Duration`), mit `-Backend` `mvn test "-DexcludedGroups=integration,server,startup"` (`Tests run:`-Summe, `BUILD`), mit `-SmokeOnly` der Rauchtest-Teillauf (`Ergebnis:`), aber nur, wenn `dev-status.ps1` Exit 0 meldet, sonst `UEBERSPRUNGEN: Dev-Stack laeuft nicht` (kein Rot, aber auch kein Beleg; die Belegdatei enthaelt dann eine `HINWEIS`-Zeile). Schluss: `VERIFY: GRUEN` (Exit 0) oder `VERIFY: ROT (<Schritt>[, ...])` (Exit 1); ein Schritt ohne erwartete Ergebniszeile (z. B. kein `Test Files`) ist rot, auch bei Exitcode 0. Bei Rot stehen die letzten 15 Zeilen des Schritts in der Datei, die Rohausgaben in `<Out>.<Schritt>.log`. Das Startpasswort wird nie gelesen. Typecheck und Tests laufen immer. Maven laeuft im Ordner `backend`, nie an der Wurzel: das Wurzel-pom enthaelt das Modul `frontend`, dessen `npm ci` bei laufendem Vite-Server `frontend\node_modules` halb loescht (EPERM; Reparatur: Vite stoppen, `npm ci`, `frontend-up.ps1`). Ein `-SmokeOnly`-Lauf veraendert Daten der Datenbasis (wie jeder Teillauf). Lange Laeufe (Backend, Rauchtest) nie per `Start-Process` aus der Werkzeug-Shell, sondern abgekoppelt (`run-detached.ps1` nimmt nur die Skriptdatei, daher ein Wrapper unter `%TEMP%\opencode\`):
+
+```powershell
+$out = "$env:TEMP\opencode\verify-us99.txt"
+$wrap = "$env:TEMP\opencode\verify-us99-wrap.ps1"
+[IO.File]::WriteAllText($wrap, "& 'C:\Daten\Ablage\checkitnew\scripts\verify-story.ps1' -Backend -Out '$out' | Out-Null`r`n")
+powershell -NoProfile -File scripts\dev\run-detached.ps1 -File $wrap
+Get-Content $out -Encoding UTF8 | Select-Object -Last 5   # fertig, wenn "VERIFY:" erscheint (Frontend ca. 3 Minuten, mit -Backend mehr)
+```
+
+**`scripts\smoke\smoke-scope.ps1`**: siehe Abschnitt "Wann Altlauf?".
+
+**`scripts\smoke\counterproof-old-state.ps1 -Only "<Praefix>" -Login <Konto> [-Files <relativ zu frontend/src>] [-Base HEAD] [-DryRun]`**: Gegenprobe gegen den alten Stand fuer Frontend-Aenderungen. Sichert die geaenderten Dateien (Standard: `git diff --name-only <Base> -- frontend/src` ohne Tests) mit SHA-256 nach `%TEMP%\opencode\cp-<Zeitstempel>\`, schreibt per `git show <Base>:<Datei>` den alten Stand zurueck, wartet auf Vite (Status 200), faehrt den Teillauf `--only/--login` gegen `http://127.0.0.1:5173` und stellt die Dateien IMMER in `finally` wieder her (Hash geprueft, `LastWriteTime = Get-Date`). Ausgabe: `GEGENPROBE: BESTANDEN (Teillauf war rot)` (Exit 0) bzw. `GEGENPROBE: NICHT ROT (Schutz ohne Test?)` (Exit 1) und `Wiederhergestellt: ja (Hash gleich)`; Exit 2 bei Eingabefehler oder ohne laufenden Dev-Stack (nichts wird veraendert), Exit 3 wenn die Wiederherstellung scheitert (Sicherungsordner wird genannt). Neue (ungetrackte) Dateien gibt es im alten Stand nicht und werden uebersprungen gemeldet; ein Diff, der nur neue Dateien enthaelt, ist so nicht pruefbar (Exit 2). **Grenzen:** ersetzt nicht die Handgegenprobe fuer Backend-Schutzmechanismen (Rechte, Sperren, fail-closed); "rot" zaehlt nur, wenn der Teillauf an der ERWARTETEN Assertion rot wird (Meldung lesen); der Teillauf veraendert Daten, vor dem naechsten Lauf frische Datenbasis. Dateihandhabung getestet im Trockenlauf gegen ein Wegwerf-Repository: `powershell -NoProfile -File scripts\smoke\counterproof-old-state.tests.ps1` (letzte Zeile `Ergebnis: n/m Faelle OK`). Echter Lauf (Dev-Stack aus `dev-up.ps1`, frische Datenbasis): `powershell -NoProfile -File scripts\smoke\counterproof-old-state.ps1 -Only "US-4.12 " -Login ben` (ca. 20 bis 40 s plus Teillauf).
