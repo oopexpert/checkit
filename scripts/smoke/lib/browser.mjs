@@ -60,6 +60,8 @@ export const checkElementCreateRequests = []
 
 export const clientDeleteRequests = []
 
+export const userDeleteRequests = []
+
 export const profileDeleteRequests = []
 
   export const profileCreateRequests = []
@@ -203,6 +205,10 @@ export async function connectToPage() {
         clientDeleteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
       }
       if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
+        && /^\/api\/users\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
+        userDeleteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
+      }
+      if (data.method === 'Network.requestWillBeSent' && data.params?.request?.method === 'DELETE'
         && /^\/api\/clients\/[^/]+\/profiles\/[^/]+$/.test(new URL(data.params.request.url).pathname)) {
         profileDeleteRequests.push({ path: new URL(data.params.request.url).pathname, requestId: data.params.requestId, status: undefined })
       }
@@ -263,6 +269,8 @@ export async function connectToPage() {
         const response = data.params?.response
         const clientDelete = clientDeleteRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (clientDelete && response) clientDelete.status = response.status
+        const userDelete = userDeleteRequests.findLast((request) => request.requestId === data.params?.requestId)
+        if (userDelete && response) userDelete.status = response.status
         const profileDelete = profileDeleteRequests.findLast((request) => request.requestId === data.params?.requestId)
         if (profileDelete && response) profileDelete.status = response.status
         const profileRelease = profileReleaseResponses.findLast((request) => request.requestId === data.params?.requestId)

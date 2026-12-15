@@ -53,6 +53,7 @@ export const DATA_SECTIONS = [{ prefix: 'US-4.6 ', login: 'admin' }, { prefix: '
 DATA_SECTIONS.unshift(
   { prefix: 'E2 admin E2-Demo ', login: 'admin', group: 'e2-admin' },
   { prefix: 'E2 admin Mandant mit Inhalt ', login: 'admin', group: 'e2-admin' },
+  { prefix: 'E2 admin E1 ', login: 'admin', group: 'e2-admin' },
   { prefix: 'E2 anna E2-Demo Reise ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna E2-Demo Fertig ', login: 'anna', group: 'e2-anna' },
   { prefix: 'US-3.1 ', login: 'anna', group: 'rollen-anna' },
