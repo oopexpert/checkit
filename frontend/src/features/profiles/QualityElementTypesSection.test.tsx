@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { useState } from 'react';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '../../api/client';
 import { renderWithI18n } from '../../test/render';
 import { runAxe } from '../../test/axe';
@@ -146,6 +147,28 @@ describe('QualityElementTypesSection', () => {
     expect(marker).toBeInTheDocument();
     await waitFor(() => expect(marker.closest('.quality-element-types__name')).toHaveFocus());
     expect(clearRenameMarker).toHaveBeenCalledOnce();
+  });
+
+  it('behält den Fokusmarker während eines erneuten Ladens der Typenliste', async () => {
+    const clearRenameMarker = vi.fn();
+    const renamedType = 'Ähre';
+    let updateTypes!: (types: QualityElementTypesSectionDeps['types']) => void;
+    function ReloadableSection() {
+      const [types, setTypes] = useState<QualityElementTypesSectionDeps['types']>([{ name: renamedType, version: 1 }]);
+      updateTypes = setTypes;
+      return <MemoryRouter><div className="profile-detail"><h1 tabIndex={-1}>Prüfprofil</h1>
+        <QualityElementTypesSection deps={makeDeps({ types, loading: types === undefined, renamedType, clearRenameMarker })} />
+      </div></MemoryRouter>;
+    }
+    renderWithI18n(<ReloadableSection />);
+    const marker = await screen.findByText('Umbenannt');
+    const markerElement = marker.closest('.quality-element-types__name');
+    await waitFor(() => expect(markerElement).toHaveFocus());
+
+    act(() => updateTypes(undefined));
+    act(() => updateTypes([{ name: renamedType, version: 2 }]));
+
+    await waitFor(() => expect(screen.getByText('Umbenannt').closest('.quality-element-types__name')).toHaveFocus());
   });
 
   it('löscht nach gezielter Bestätigung, aktualisiert den Zähler und fokussiert die h1', async () => {

@@ -61,16 +61,42 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
   const allow = useRef(false);
   const markerRef = useRef<HTMLSpanElement>(null);
   const markerHandled = useRef(false);
+  const pendingMarkerFocus = useRef(false);
   const { pending, submit } = useSubmit(submitRef);
   const focusFirstError = useFocusFirstError([nameRef], submitRef);
   const blocker = (deps.useLeaveGuard ?? routerGuard)(Boolean(name), pending, allow);
 
-  useEffect(() => setItems(deps.types), [deps.types]);
   useEffect(() => {
-    if (markerHandled.current || !deps.renamedType || !deps.types?.some(({ name }) => name === deps.renamedType)) return;
-    markerHandled.current = true;
-    requestAnimationFrame(() => markerRef.current?.focus());
-    deps.clearRenameMarker?.();
+    setItems((current) => {
+      const keepRenamedItemDuringReload = deps.types === undefined && markerHandled.current && deps.renamedType
+        && current?.some(({ name: typeName }) => typeName === deps.renamedType);
+      return keepRenamedItemDuringReload ? current : deps.types;
+    });
+  }, [deps.renamedType, deps.types]);
+  useEffect(() => {
+    if (!deps.renamedType) return;
+    if (deps.types === undefined) {
+      if (markerHandled.current && document.activeElement === document.body) pendingMarkerFocus.current = true;
+      return;
+    }
+    if (!deps.types.some(({ name }) => name === deps.renamedType)) return;
+
+    if (!markerHandled.current) {
+      markerHandled.current = true;
+      requestAnimationFrame(() => {
+        const activeElement = document.activeElement;
+        if (activeElement === document.body || activeElement?.matches('.page-heading')) markerRef.current?.focus();
+      });
+      deps.clearRenameMarker?.();
+      return;
+    }
+    if (!pendingMarkerFocus.current) return;
+
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body) markerRef.current?.focus();
+      pendingMarkerFocus.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [deps.renamedType, deps.types, deps.clearRenameMarker]);
   useEffect(() => {
     if (!name) return;
