@@ -83,5 +83,5 @@ if (-not (Wait-Healthy 'backend' 6 'Start abgebrochen')) {
 }
 if (-not (Wait-Healthy 'frontend' 3)) { 'FRONTEND NICHT BEREIT'; exit 1 }
 "Bereit: Frontend http://127.0.0.1:38091, Backend http://127.0.0.1:38090, Datenbank 127.0.0.1:58442 (Projekt $Project)"
-"Konten und Passwoerter: scripts/smoke/seed-accounts.json (admin, anna, ben)"
+"Konten und Passwoerter: scripts/smoke/seed-accounts.json (Admin, angemeldete Seed-Konten und neu1; passive Konten haben zufaellige Initialpasswoerter)"
 "Beenden: docker compose -p $Project down -v (mit gesetzten CHECKIT_*-Variablen)"

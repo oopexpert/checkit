@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, FREIGABE, PROFILE_ANLEGEN, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_REISE, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, userKeys } from './dataset.mjs'
+import { accounts, clients, E2_DEMO, E2_LOESCHEN, E2_MANAGER, E2_PRUEFER, E2_SCHEMA, E2_ZULETZT, FREIGABE, PROFILE_ANLEGEN, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_REISE, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, initialKeys, passiveKeys, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -16,6 +16,26 @@ for (const key of ['admin', ...userKeys]) {
   const client = new ApiClient(api, key)
   try { await client.login(accounts[key].username, accounts[key].password); clientsByUser[key] = client; check(true, `Anmeldung ${accounts[key].username}`) }
   catch (error) { check(false, `Anmeldung ${accounts[key].username}: ${error.message}`) }
+}
+for (const key of passiveKeys) {
+  try {
+    const listed = await clientsByUser.admin.get('/api/users')
+    check((listed.users ?? []).some((user) => user.username === accounts[key].username), `${key} ist als passives Konto vorhanden`)
+  } catch (error) { check(false, `${key} Kontopruefung: ${error.message}`) }
+}
+try {
+  const listed = await clientsByUser.admin.get('/api/users')
+  for (const key of initialKeys) {
+    check((listed.users ?? []).some((user) => user.username === accounts[key].username), `${key} ist als Konto vorhanden`)
+  }
+} catch (error) { check(false, `Kontenliste des Administrators: ${error.message}`) }
+for (const key of initialKeys) {
+  const account = accounts[key]
+  const client = new ApiClient(api, key)
+  try {
+    const user = await client.login(account.username, account.initialPassword)
+    check(user.passwordChangeRequired === true, `${key} verlangt nach offenem Initialpasswort einen Wechsel`)
+  } catch (error) { check(false, `${key} Initialanmeldung: ${error.message}`) }
 }
 for (const dataClient of clients) {
   if (dataClient.managers.length > 0) {
@@ -82,6 +102,105 @@ for (const dataClient of clients) {
     check(list.checks.length === expected,
       `Mandant ${dataClient.name}: ${list.checks.length} von ${expected} Pruefungen fuer ${key}`)
   }
+}
+
+const expectedSeedClients = [
+  { key: 'e2UmbenennenSchreibweise', name: 'Umbenennen Schreibweise', managers: 0, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2UmbenennenDoppelklick', name: 'Umbenennen Doppelklick', managers: 0, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2UmbenennenKonflikt', name: 'Umbenennen Konflikt', managers: 0, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  ...[
+    ['e2ManagerLeer', E2_MANAGER.empty, 0], ['e2ManagerTastatur', E2_MANAGER.keyboard, 0],
+    ['e2ManagerDoppelklick', E2_MANAGER.doubleClick, 1], ['e2ManagerEntziehen', E2_MANAGER.revoke, 2],
+    ['e2ManagerAnmeldung', E2_MANAGER.login, 1],
+  ].map(([key, name, managers]) => ({ key, name, managers, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 })),
+  { key: 'e2Zuletzt', name: E2_ZULETZT.name, managers: 1, inspectors: 0, categories: 1, types: 1, assignments: 1, units: 1, elements: 1 },
+  { key: 'e2SchemaLeer', name: E2_SCHEMA.empty, managers: 1, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2SchemaKategorien', name: 'Kategorien Anlegen', managers: 1, inspectors: 0, categories: 1, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2SchemaTypen', name: E2_SCHEMA.types, managers: 1, inspectors: 0, categories: 0, types: 1, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2SchemaObjekte', name: E2_SCHEMA.objects, managers: 1, inspectors: 0, categories: 1, types: 0, assignments: 0, units: 1, elements: 0 },
+  { key: 'e2SchemaAendern', name: E2_SCHEMA.change, managers: 1, inspectors: 0, categories: 4, types: 3, assignments: 0, units: 3, elements: 0 },
+  { key: 'e2SchemaDetail', name: E2_SCHEMA.detail, managers: 1, inspectors: 0, categories: 3, types: 3, assignments: 2, units: 4, elements: 2 },
+  { key: 'e2SchemaLoeschen', name: E2_LOESCHEN.schema, managers: 1, inspectors: 0, categories: 9, types: 9, assignments: 9, units: 5, elements: 3 },
+  { key: 'e2LoeschenLeer', name: E2_LOESCHEN.noContent, managers: 1, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2LoeschenInhalt', name: E2_LOESCHEN.content, managers: 1, inspectors: 0, categories: E2_LOESCHEN.contentOnlyCategoryCount, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2PrueferAnsicht', name: E2_PRUEFER.view, managers: 1, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2PrueferZuordnen', name: E2_PRUEFER.assign, managers: 1, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2PrueferEntziehen', name: E2_PRUEFER.revoke, managers: 1, inspectors: 1, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2DemoLeer', name: E2_DEMO.empty, managers: 0, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'e2DemoFertig', name: E2_DEMO.ready, managers: 1, inspectors: 0, categories: 1, types: 1, assignments: 1, units: 1, elements: 1 },
+]
+
+const countElements = (dataClient) => (dataClient.structure?.categories ?? []).reduce((sum, category) =>
+  sum + (category.unitsUnderTest ?? []).reduce((unitSum, unit) => unitSum + (unit.elements ?? []).length, 0), 0)
+for (const expected of expectedSeedClients) {
+  const dataClient = clients.find((client) => client.key === expected.key)
+  check(Boolean(dataClient) && dataClient.name === expected.name, `E2-Mandant ${expected.name} vorhanden`)
+  if (!dataClient) continue
+  const structure = dataClient.structure
+  const categories = structure?.categories ?? (structure?.category ? [{ name: structure.category, unitsUnderTest: structure.unitsUnderTest ?? [], types: [] }] : [])
+  const types = structure?.checkElementTypes ?? []
+  const assignments = categories.reduce((sum, category) => sum + (category.types ?? []).length, 0)
+  const units = categories.reduce((sum, category) => sum + (category.unitsUnderTest ?? []).length, 0)
+  const actual = { managers: dataClient.managers.length, inspectors: dataClient.inspectors.length, categories: categories.length, types: types.length, assignments, units, elements: countElements(dataClient) }
+  check(Object.entries(actual).every(([key, value]) => value === expected[key]),
+      `Mandant ${expected.name}: ${JSON.stringify(actual)} (erwartet ${JSON.stringify(Object.fromEntries(Object.keys(actual).map((key) => [key, expected[key]])))})`)
+  const manager = clientsByUser[dataClient.managers[0]]
+  const base = `/api/clients/${encodeURIComponent(dataClient.name)}`
+  try {
+    const admin = clientsByUser.admin
+    const managerList = (await admin.get(`${base}/managers`)).managers ?? []
+    const actualManagers = managerList.map((entry) => typeof entry === 'string' ? entry : entry.username).sort()
+    const expectedManagers = dataClient.managers.map((key) => accounts[key].username).sort()
+    check(actualManagers.join('|') === expectedManagers.join('|'), `Mandant ${expected.name}: Manager ${actualManagers.join(', ') || 'keine'} (erwartet ${expectedManagers.join(', ') || 'keine'})`)
+    if (!manager) continue
+    const inspectorList = (await manager.get(`${base}/inspectors`)).inspectors ?? []
+    const actualInspectors = inspectorList.filter((entry) => !entry.manager).map((entry) => entry.username).sort()
+    const expectedInspectors = dataClient.inspectors.map((key) => accounts[key].username).sort()
+    check(actualInspectors.join('|') === expectedInspectors.join('|'), `Mandant ${expected.name}: Pruefer ${actualInspectors.join(', ') || 'keine'} (erwartet ${expectedInspectors.join(', ') || 'keine'})`)
+    {
+      const actualCategories = (await manager.get(`${base}/categories`)).categories ?? []
+      const expectedCategoryNames = categories.map((category) => category.name).sort()
+      check(actualCategories.map((category) => category.name).sort().join('|') === expectedCategoryNames.join('|'),
+        `Mandant ${expected.name}: Kategorien ${actualCategories.map((category) => category.name).join(', ')} (erwartet ${expectedCategoryNames.join(', ')})`)
+      for (const category of categories) {
+        if (!category.types && !category.unitsUnderTest) continue
+        const assignmentsInCategory = (await manager.get(`${base}/categories/${encodeURIComponent(category.name)}/check-element-types`)).checkElementTypes ?? []
+        const expectedAssignments = (category.types ?? []).map((entry) => `${entry.name}:${entry.importance}`).sort()
+        const actualAssignments = assignmentsInCategory.map((entry) => `${entry.name}:${entry.importance}`).sort()
+        check(actualAssignments.join('|') === expectedAssignments.join('|'),
+          `Mandant ${expected.name}, Kategorie ${category.name}: Zuordnungen ${actualAssignments.join(', ') || 'keine'} (erwartet ${expectedAssignments.join(', ') || 'keine'})`)
+        for (const unit of category.unitsUnderTest ?? []) {
+          const elements = (await manager.get(`${base}/units-under-test/${encodeURIComponent(unit.name)}/check-elements`)).checkElements ?? []
+          const expectedElements = (unit.elements ?? []).map((element) => `${element.type}:${Number(element.defaultQuantity)}`).sort()
+          const actualElements = elements.map((element) => `${element.checkElementType}:${Number(element.defaultQuantity)}`).sort()
+          check(actualElements.join('|') === expectedElements.join('|'),
+            `Mandant ${expected.name}, Pruefobjekt ${unit.name}: Pruefmerkmale/Standardmengen ${actualElements.join(', ') || 'keine'} (erwartet ${expectedElements.join(', ') || 'keine'})`)
+        }
+      }
+      const actualTypesList = (await manager.get(`${base}/check-element-types`)).checkElementTypes ?? []
+      const expectedTypes = (dataClient.structure.checkElementTypes ?? []).map((entry) => `${entry.name}:${entry.unit ?? 'ohne Einheit'}`).sort()
+      const actualTypes = actualTypesList.map((entry) => `${entry.name}:${entry.unit ?? 'ohne Einheit'}`).sort()
+      check(actualTypes.join('|') === expectedTypes.join('|'), `Mandant ${expected.name}: Typen/Einheiten ${actualTypes.join(', ') || 'keine'} (erwartet ${expectedTypes.join(', ') || 'keine'})`)
+    }
+  } catch (error) { check(false, `Mandant ${expected.name} API-Pruefung: ${error.message}`) }
+}
+
+const zoe = clientsByUser.zoe
+if (zoe) {
+  try {
+    const recent = await zoe.get('/api/my/recent-changes')
+    const rows = recent.items ?? []
+    check(rows.length === 3 && rows[0]?.name === E2_ZULETZT.unit && rows.every((row) => row.updatedBy === accounts.zoe.username),
+      `Zuletzt Mandant: ${rows.length} Eintraege, zuerst ${rows[0]?.name ?? 'keiner'}, Bearbeiter ${rows.map((row) => row.updatedBy).join(', ')} (erwartet 3, ${E2_ZULETZT.unit}, nur zoe)`)
+  } catch (error) { check(false, `Zuletzt Mandant: ${error.message}`) }
+}
+const lena = clientsByUser.lena
+if (lena) {
+  try {
+    const list = await lena.get('/api/my/clients')
+    const names = (list.clients ?? list).map((entry) => entry.name ?? entry)
+    check(names.length === 1 && names[0] === E2_LOESCHEN.noContent, `lena sieht ${names.join(', ') || 'keinen Mandanten'} (erwartet nur ${E2_LOESCHEN.noContent})`)
+  } catch (error) { check(false, `lena Mandantenliste: ${error.message}`) }
 }
 for (const key of ['freigabeErst', 'freigabeAendern', 'freigabeLoeschen', 'freigabeProfile', 'freigabeFremd', 'allesLoeschen']) {
   const dataClient = clients.find((client) => client.key === key)

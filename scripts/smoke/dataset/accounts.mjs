@@ -8,9 +8,16 @@ export const accounts = {
   anna: accountFile.anna,
   ben: accountFile.ben,
   cora: accountFile.cora,
+  zoe: accountFile.zoe,
+  lena: accountFile.lena,
+  dora: accountFile.dora,
+  emil: accountFile.emil,
+  neu1: accountFile.neu1,
 }
 
 /** Benutzer, die ausser dem Administrator angelegt werden (Schluessel in accounts). */
-export const userKeys = ['anna', 'ben', 'cora']
+export const userKeys = ['anna', 'ben', 'cora', 'zoe', 'lena']
+export const passiveKeys = ['dora', 'emil']
+export const initialKeys = ['neu1']
 
 export const clients = []

@@ -3,5 +3,10 @@
   "admin": { "username": "security_admin", "password": "Dev-Seed-Admin-2026!" },
   "anna": { "username": "anna", "password": "Dev-Seed-Anna-2026!" },
   "ben": { "username": "ben", "password": "Dev-Seed-Ben-2026!" },
-  "cora": { "username": "cora", "password": "Dev-Seed-Cora-2026!" }
+  "cora": { "username": "cora", "password": "Dev-Seed-Cora-2026!" },
+  "zoe": { "username": "zoe", "password": "Dev-Seed-Zoe-2026!" },
+  "lena": { "username": "lena", "password": "Dev-Seed-Lena-2026!" },
+  "dora": { "username": "dora" },
+  "emil": { "username": "emil" },
+  "neu1": { "username": "neu1", "initialPassword": "Dev-Init-Neu1-2026!", "password": "Dev-Seed-Neu1-2026!" }
 }

@@ -1,5 +1,5 @@
 // Stable public facade for smoke-test dataset imports.
-export { accounts, userKeys } from './dataset/accounts.mjs'
+export { accounts, userKeys, passiveKeys, initialKeys } from './dataset/accounts.mjs'
 export {
   category,
   checkElementTypes,
@@ -28,6 +28,13 @@ export { PROFILE_DEZIMAL, PROFILE_LOESCHEN, PROFILE_TYP_LOESCHEN, PROFILE_VORSCH
 export { PROFILE_MATRIX, PROFILE_TYP_UMBENENNEN, PROFILE_DETAIL } from './dataset/profilmatrix.mjs'
 export { PROFILE_REISE } from './dataset/profilreise.mjs'
 export { PROFILE_ANLEGEN } from './dataset/profilanlegen.mjs'
+export { E2_MANDANTEN } from './dataset/e2mandanten.mjs'
+export { E2_MANAGER } from './dataset/e2manager.mjs'
+export { E2_ZULETZT } from './dataset/e2zuletzt.mjs'
+export { E2_SCHEMA } from './dataset/e2schema.mjs'
+export { E2_LOESCHEN } from './dataset/e2loeschen.mjs'
+export { E2_PRUEFER } from './dataset/e2pruefer.mjs'
+export { E2_DEMO } from './dataset/e2demo.mjs'
 
 import { clients as basisClients } from './dataset/basis.mjs'
 import { clients as abschlussClients } from './dataset/abschluss.mjs'
@@ -39,6 +46,13 @@ import { clients as profileChainClients } from './dataset/profilkette.mjs'
 import { clients as profileMatrixClients } from './dataset/profilmatrix.mjs'
 import { clients as profileReiseClients } from './dataset/profilreise.mjs'
 import { clients as profileAnlegenClients } from './dataset/profilanlegen.mjs'
+import { clients as e2MandantenClients } from './dataset/e2mandanten.mjs'
+import { clients as e2ManagerClients } from './dataset/e2manager.mjs'
+import { clients as e2ZuletztClients } from './dataset/e2zuletzt.mjs'
+import { clients as e2SchemaClients } from './dataset/e2schema.mjs'
+import { clients as e2LoeschenClients } from './dataset/e2loeschen.mjs'
+import { clients as e2PrueferClients } from './dataset/e2pruefer.mjs'
+import { clients as e2DemoClients } from './dataset/e2demo.mjs'
 
 export const clients = [
   ...basisClients,
@@ -51,6 +65,13 @@ export const clients = [
   ...profileMatrixClients,
   ...profileReiseClients,
   ...profileAnlegenClients,
+  ...e2MandantenClients,
+  ...e2ManagerClients,
+  ...e2ZuletztClients,
+  ...e2SchemaClients,
+  ...e2LoeschenClients,
+  ...e2PrueferClients,
+  ...e2DemoClients,
 ]
 
 /** Mandantennamen nach Schluessel (fuer den Rauchtest). */

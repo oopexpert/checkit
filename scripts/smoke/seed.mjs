@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ApiClient, ApiError } from './lib/api.mjs'
 import { createSnapshot } from './lib/snapshot.mjs'
-import { accounts, clients, demoClientName, userKeys } from './dataset.mjs'
+import { accounts, clients, demoClientName, initialKeys, passiveKeys, userKeys } from './dataset.mjs'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const repoRoot = resolve(here, '..', '..')
@@ -65,6 +65,16 @@ async function main() {
     sessions[key] = own
     line(`Benutzer ${account.username}: angelegt, Passwort auf Dummy-Wert gewechselt`)
   }
+  for (const key of passiveKeys) {
+    const account = accounts[key]
+    await admin.post('/api/users', { username: account.username, initialPassword: temporaryPassword() })
+    line(`Benutzer ${account.username}: passiv angelegt`)
+  }
+  for (const key of initialKeys) {
+    const account = accounts[key]
+    await admin.post('/api/users', { username: account.username, initialPassword: account.initialPassword })
+    line(`Benutzer ${account.username}: mit offenem Initialpasswort angelegt`)
+  }
 
   // 3. Mandanten.
   for (const client of clients) await seedClient(client, admin, sessions)
@@ -101,7 +111,7 @@ async function seedStructure(client, manager, api) {
     await manager.post(`${api}/categories`, { name: s.category })
     line(`Mandant ${client.name}: Kategorie ${s.category}`)
     for (const type of s.checkElementTypes ?? []) {
-      await manager.post(`${api}/check-element-types`, { name: type.name, unit: type.unit })
+      await manager.post(`${api}/check-element-types`, type.unit === undefined ? { name: type.name } : { name: type.name, unit: type.unit })
       await manager.post(`${api}/categories/${enc(s.category)}/check-element-types`, { checkElementType: type.name, importance: type.importance })
       line(`Mandant ${client.name}: Pruefmerkmaltyp ${type.name} (${type.unit}) der Kategorie zugeordnet`)
     }
@@ -146,7 +156,7 @@ async function seedStructure(client, manager, api) {
 
 async function seedCategoriesStructure(client, manager, api, structure) {
   for (const type of structure.checkElementTypes ?? []) {
-    await manager.post(`${api}/check-element-types`, { name: type.name, unit: type.unit })
+    await manager.post(`${api}/check-element-types`, type.unit === undefined ? { name: type.name } : { name: type.name, unit: type.unit })
     line(`Mandant ${client.name}: Pruefmerkmaltyp ${type.name} (${type.unit ?? 'ohne Einheit'})`)
   }
   for (const category of structure.categories) {
