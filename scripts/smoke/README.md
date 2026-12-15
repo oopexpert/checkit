@@ -201,6 +201,19 @@ Der Zusatz legt nach den US-2.26-Schritten eigene Kategorie-, Prüfmerkmaltyp-, 
 
 Der Abschnitt gehört zum einmaligen frischen Wellenlauf: vor jedem Lauf `docker compose down -v`, dann `docker compose up -d --build`; Typecheck vorher ausführen und Startpasswort nur aus der lokalen `.env` beziehen, nie ausgeben. Bei Rot zuerst Browserzustand diagnostizieren und Skriptfehler von Anwendungsmängeln trennen; Korrekturen am laufenden Stack an der Fehlerstelle fortsetzen. Am Ende `docker compose down` ohne `-v`. Keine Gegenprobe in diesem Auftrag. Screenreader, andere Browser und Zoom/Textskalierung bleiben unverifiziert.
 
+## US-2.23 und US-2.24: Kategoriezuordnung und Prüfmerkmale
+
+`sections/e2-detail.mjs` enthält `E2 anna US-2.23 ` und `E2 anna US-2.24 ` auf dem Seed-Mandanten `Schema Detail` (`dataset/e2schema.mjs`). Jeder Schritt navigiert selbst und verwendet die seed-eigenen Objekte: US-2.23 ordnet `Detail Typ A` `Detail Zuordnen` zu, ändert bei `Detail Gewichtung` Typ B von 5 auf 7 und prüft dort 11/leer mit Feldfehler, Eingabe und Fokus. US-2.24 legt bei `Detail Anlegen` das Merkmal für den einzigen Typ C an (inklusive „Alle Prüfmerkmaltypen dieser Kategorie werden bereits verwendet.“), ändert/leert bei `Detail Menge` die Standardmenge 12/24, entfernt bei `Detail Entfernen` das Merkmal mit Dialogfokus und Zähler „Prüfmerkmale (0)“, und prüft Standardmenge 0 samt Feldfehler auf dem von Anfang an leeren `Detail Fehler`-Formular. Beide Abschnitte prüfen 320 px und ihren Rückweg. Die Combobox wartet auf geladene Optionen und `settle(400, 4000)` vor Eingabe.
+
+Aufruf je auf frischer Datenbasis, da Zuordnung, Gewichtung, Anlage, Mengenänderung und Entfernung Seed-Daten verbrauchen:
+
+```powershell
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.23 " --login anna
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.24 " --login anna
+```
+
+Gegenproben mit frischer Basis: G1 verfälscht „Prüfmerkmaltypen (1)“ zu „(2)“ im Zuordnungsschritt; erwartet wird Rot an „Zähler Prüfmerkmaltypen (1) fehlt“. G2 verfälscht „Prüfmerkmale (0)“ zu „(1)“ im Entfernen-Schritt; erwartet wird Rot an „Prüfmerkmale (0) und Abschnittsfokus“. Danach Originalhash prüfen und denselben Abschnitt wieder grün ausführen. Die bestehenden US-2.17 bis 2.20 bleiben bis Paket 8 im Altlauf. Screenreader, andere Browser und Zoom/Textskalierung bleiben unverifiziert.
+
 ## US-2.28: Prüfmerkmaltyp löschen
 
 Der Zusatz legt eigene Kategorie-, Prüfmerkmaltyp- und Zuordnungsdaten an. Er prüft Abbrechen/Escape mit Dialogtext, sicherem Anfangsfokus und Rückfokus, danach die Blockade durch die eigene Kategorie samt Dialogfokus, unveränderter Ressource und geleerter Meldung beim erneuten Öffnen. Anschließend wird die Zuordnung in der Kategorieansicht entfernt; das Typ-Löschen gelingt mit genau einem DELETE ohne Version, ersetzendem Wechsel zur Liste, h1-Fokus und ohne Erfolgsmeldung. Der Typname wird danach in anderer Schreibweise erneut angelegt. Bei 320 px bleiben Dialog, Blockademeldung, Namensliste und beide Aktionen bedienbar, ohne horizontalen Seitenscroll.

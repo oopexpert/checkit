@@ -18,6 +18,7 @@ import { run as runC } from './sections/e2-schema.mjs'
 import { run as runE } from './sections/e2-pruefer-demo.mjs'
 import { run as runPruefer } from './sections/e2-pruefer.mjs'
 import { run as runObjekte } from './sections/e2-objekte.mjs'
+import { run as runDetail } from './sections/e2-detail.mjs'
 import { run as runDemo } from './sections/e2-demo.mjs'
 import { run as runClientContent } from './sections/e2-mandant-mit-inhalt.mjs'
 import { run25_26 as runSchemaDelete, run27_28 as runSchemaDeleteFollowup } from './sections/e2-schema-loeschen.mjs'
@@ -105,6 +106,7 @@ try {
   await runSchemaDeleteFollowup(ctx)
   await runPruefer(ctx)
   await runObjekte(ctx)
+  await runDetail(ctx)
   await runClientDeleteLena(ctx)
   await runRecentlyUpdated(ctx)
   await runK(ctx)
