@@ -70,6 +70,18 @@ Basislinie 376 bis 378 s: **keine Verbesserung der Volllaufzeit** (+6 bis +9 %).
 4. Aufzeichnung der API-Aufrufe als Wiedergabe gegen das Backend (Rückkopplung des Backend-Entwicklers): **verworfen** (Auftraggeber, 2026-12-15). Begründung: In den Protokollen von E2 bis UX1 ist kein Backend-Fehler belegt, der erst im Volllauf über die Oberfläche auffiel (die späten Funde lagen im Frontend und im Skript; Backend-Fehler fanden Slice-Test und Review). Die Aussage beruht auf einer Textsuche, nicht auf einer Einzelprüfung jeder Story. Offen bleibt die Frage nach der Wartezeit des Backend-Entwicklers (Slice-Lauf ca. 30 bis 60 s, nicht gemessen; Integrationstests ca. 10 Minuten).
 5. Aufzeichnung als Vertragsprüfung für die Fakes bleibt als Idee für eine eigene kleine Story, mit Antworten aus den HTTP-Slice-Tests statt aus dem Volllauf; nicht begonnen.
 
+## 5a. Umstellung der Selbstaufbau-Abschnitte (bisher "Altlauf") auf Phase 3
+
+Vorgehen (Auftraggeber, 2026-12-15): in Abschnitten denken, E3 zuerst, ein Abschnitt je Auftrag. Reihenfolge und Zuschnitt nach `docs/workflow/E4-pruefung/umbau/analyse-b1.md` (Zeilennummern dort veraltet; Abschnitte liegen jetzt in `scripts/smoke/sections/e3-*.mjs`).
+
+| Nr | Abschnitt | Ergebnis | Belege |
+|---|---|---|---|
+| 1 | `US-3.10 Mandantengrenze Prüfprofile` (jetzt `sections/e3-mandantengrenze.mjs`, Phase 3, Konto anna) | Fremdmandant `Freigabe Fremd` aus der Datenbasis statt Anlegen/Löschen per Administrator, vier Anmeldewechsel entfallen, nur lesend; neue Positivkontrolle `US-3.10 Mandantengrenze Eigener Mandant sichtbar` (Klinik Nord). Keine Änderung an `dataset/`, Abzug bleibt gültig. | Teilläufe 2/2 (zwei Läufe ohne frische Basis); Abschnittszeit ca. 2 s statt 5,5 s; Volllauf im frischen Docker-Stack 310/310, 388,6 s (Altlauf 186 Schritte, 220 s; Datenabschnitte 117, 157 s). Gegenproben: Sollwert verfälscht (beide Schritte rot an der erwarteten Assertion); Backend-Gegenprobe 2 der README (`ClientContextResolver.forMember`, `role == null` ersetzt durch `MANAGER`): Negativschritt rot (`Zeitlimit: Prüfprofiladresse des fremden Mandanten zeigt Nichtvorhanden`), Positivkontrolle grün, Original wiederhergestellt (Hash gleich), 2/2 grün. |
+
+Muster für die weiteren Abschnitte: eigene Datei mit `run(ctx)`, Aufruf in `smoke.mjs` vor `runK`, Eintrag in `DATA_SECTIONS`, Namen nur über Konstanten, Direktnavigation mit Warten auf das konkrete Element, Positivkontrolle neben dem Negativschritt, alter Block gelöscht, Gegenprobe am Schutz.
+
+Nächster Kandidat nach Analyse B1: `US-3.11 Dezimal-Standardmenge` (klein, Gewinn ca. 0,4 s, sucht aber den Hilfsmandanten per Präfix) oder die Rollenabschnitte (`Prüfer ohne Pflegefunktionen`, `Administrator ohne Fachdaten`, `Manager ernennt keinen Manager`; größter Gewinn laut Analyse, legen `ben` per Oberfläche an). Noch nicht entschieden.
+
 ## 6. Auswertung
 
 Nach drei vergleichbaren Stories bzw. der nächsten UI-Runde: Dauer je Runde, Zahl der Volllaufversuche je Welle, Zahl der Gegenproben vom Orchestrator nachgeholt, Zahl später entdeckter Fehler (gemessen daran, dass kein Fehler erst im Volllauf statt im Teillauf sichtbar wird). Keine Zielwerte vorab. Nichts davon wird ohne Anweisung in das Setup-Repository übernommen; übergreifende Kandidaten (Pfadregel für den Volllauf, Gegenprobe gegen den alten Stand, ein Beleg je Story) bleiben bis zur Erprobung Hypothesen.

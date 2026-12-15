@@ -29,6 +29,7 @@ import { run as runN } from './sections/e4-zeilenbewertung.mjs'
 import { run as runO } from './sections/e4-pruefmerkmal-nicht-bewertet.mjs'
 import { run as runP } from './sections/e4-pruefobjekt-nicht-bewertet.mjs'
 import { run as runQ } from './sections/c1-impressum.mjs'
+import { run as runR } from './sections/e3-mandantengrenze.mjs'
 import { S } from './lib/state.mjs'
 import { SMOKE_DIR } from './lib/config.mjs'
 import { navigateDirect, leaveUnsavedCreateForm, targetRect, click, hover, clickFirstLine, doubleClick, clickText, fill, focusDescription, pageState, failureDiagnostic, pressEscape, pressEnter, pressKey } from './lib/ui.mjs'
@@ -62,6 +63,7 @@ try {
   await runN(ctx)
   await runO(ctx)
   await runP(ctx)
+  await runR(ctx)
   await runK(ctx)
   await runQ(ctx)
 }  catch (error) {

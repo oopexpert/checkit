@@ -1,5 +1,5 @@
 export async function run(ctx) {
-  const { step, navigateDirect, baseUrl, demoProfilePath, demoCategoryName, demoFensterTypeName, demoSmellQualityName, waitExpression, evaluate, pressKey, send, restoreWindowViewport, onlyPrefix, logout, loggedIn, fill, demoInspectorName, demoBenNewPassword, click, demoProfileListPath, seed, demoManagerName, newPassword, demoBenInitialPassword, demoBenCreated, deletionManagerNewPassword, demoInspectorPath, require, demoManagerAssignmentPath, demoClientName, snapshotDir, createSnapshot, clientSuffix, profileHelperClientName, checkElementCreateRequests, clickText, profileHelperClientCreated, randomBytes, demoManagerClientPath, demoCategoriesPath, readDemoClientContentCountsAsAdministrator, demoClientPath, demoClientDeleteTrigger, assertClientDeleteCounts, pressEscape, CHECK_IDS, accounts, FREIGABE, S, K } = ctx
+  const { step, navigateDirect, baseUrl, demoProfilePath, demoCategoryName, demoFensterTypeName, demoSmellQualityName, waitExpression, evaluate, pressKey, send, restoreWindowViewport, onlyPrefix, logout, loggedIn, fill, demoInspectorName, demoBenNewPassword, click, demoProfileListPath, seed, demoManagerName, newPassword, demoBenInitialPassword, demoBenCreated, deletionManagerNewPassword, demoInspectorPath, require, demoManagerAssignmentPath, demoClientName, snapshotDir, createSnapshot, clientSuffix, profileHelperClientName, checkElementCreateRequests, clickText, profileHelperClientCreated, demoManagerClientPath, demoCategoriesPath, readDemoClientContentCountsAsAdministrator, demoClientPath, demoClientDeleteTrigger, assertClientDeleteCounts, pressEscape, CHECK_IDS, accounts, FREIGABE, S, K } = ctx
 
   await step('US-3.10 Haken per Tastatur', async () => {
     await navigateDirect(`${baseUrl}${K.demoProfilePath }?tab=quality-elements`)
@@ -256,50 +256,9 @@ export async function run(ctx) {
     return 'US-3.x-Hilfsmandant vollständig entfernt; anna bleibt für die Klinik-Nord-Reise angemeldet'
   })
 
-  await step('US-3.10 Mandantengrenze Prüfprofile', async () => {
-    await logout('Vor Mandantengrenze als Administrator anmelden')
-    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator für Mandantengrenze anmelden')
-    S.loggedIn =false
-    await fill('#username','security_admin');await fill('#password',onlyPrefix ? seed.admin.password : newPassword)
-    await click(`document.querySelector('button[type=submit]')`,'Als Administrator für Mandantengrenze anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator für Mandantengrenze angemeldet')
-    S.loggedIn =true
-    const boundaryClientName=`Prüfprofil fremd ${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
-    const created=await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());const headers={'Content-Type':'application/json','X-CSRF-Token':s.csrfToken};const r=await fetch('/api/clients',{method:'POST',headers,body:JSON.stringify({name:${JSON.stringify(boundaryClientName)}}),cache:'no-store'});return r.status})()`)
-    await require(created===201,`Zweiter Mandant konnte nicht erstellt werden: ${created}`)
-    await logout('Administrator vor Mandantengrenze abmelden')
-    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für Mandantengrenze anmelden')
-    S.loggedIn =false
-    await fill('#username',demoManagerName);await fill('#password',onlyPrefix ? seed.anna.password : deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`,'Als anna zur Mandantengrenze anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna zur Mandantengrenze angemeldet')
-    S.loggedIn =true
-    const path=`/my-clients/${encodeURIComponent(boundaryClientName)}/profiles`
-    await navigateDirect(`${baseUrl}${path}`)
-    await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('h1')?.textContent.trim()==='Dieser Mandant existiert nicht mehr.'`,'Prüfprofiladresse des fremden Mandanten zeigt Nichtvorhanden')
-    await logout('anna vor temporärer Mandantenbereinigung abmelden')
-    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator zur temporären Mandantenbereinigung anmelden')
-    S.loggedIn =false
-    await fill('#username','security_admin');await fill('#password',onlyPrefix ? seed.admin.password : newPassword)
-    await click(`document.querySelector('button[type=submit]')`,'Administrator zur temporären Mandantenbereinigung anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator zur temporären Mandantenbereinigung angemeldet')
-    S.loggedIn =true
-    const removed=await evaluate(`(async()=>{const s=await fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json());return fetch('/api/clients/'+encodeURIComponent(${JSON.stringify(boundaryClientName)}),{method:'DELETE',headers:{'X-CSRF-Token':s.csrfToken},cache:'no-store'}).then(r=>r.status)})()`)
-    await require(removed===204,`Temporärer Mandant konnte nicht entfernt werden: ${removed}`)
-    await logout('Administrator nach temporärer Mandantenbereinigung abmelden')
-    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für Klinik Nord anmelden')
-    S.loggedIn =false
-    await fill('#username',demoManagerName);await fill('#password',onlyPrefix ? seed.anna.password : deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`,'Als anna nach Mandantengrenze anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna nach Mandantengrenze angemeldet')
-    S.loggedIn =true
-    await navigateDirect(`${baseUrl}${K.demoManagerClientPath }`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.demoManagerClientPath )}&&document.querySelector('h1')?.textContent.trim()==='Klinik Nord'`,'Folgezustand: anna auf Klinik Nord')
-    return 'Administrator erstellt und löscht den Fremdmandanten; anna sieht dessen Profiladresse nicht und endet auf Klinik Nord'
-  })
-
+  // Die Mandantengrenze der Prüfprofiladresse steht seit der Umstellung als Datenabschnitt in sections/e3-mandantengrenze.mjs (Phase 3).
   // E2-Rollenprüfungen bleiben als eigene Schritte neben den neuen Prüfprofil-Prüfungen.
-  // Folgezustand: Anna ist auf dem Detail des Prüfprofils Standard angemeldet.
+  // Der Schritt meldet zuerst ab und setzt keinen bestimmten Anmeldezustand voraus.
   await step('Prüfer ohne Pflegefunktionen', async () => {
     await logout('anna vor E2-Prüferprüfung abmelden')
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'ben für E2-Prüferprüfung anmelden')
