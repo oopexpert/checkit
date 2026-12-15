@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, FREIGABE, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, userKeys } from './dataset.mjs'
+import { accounts, clients, FREIGABE, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_REISE, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -207,6 +207,100 @@ for (const key of ['freigabeErst', 'freigabeAendern', 'freigabeLoeschen', 'freig
     check(types.join(',') === [PROFILE_TYP_UMBENENNEN.renameType, PROFILE_TYP_UMBENENNEN.cancelType, PROFILE_TYP_UMBENENNEN.duplicateType].sort().join(','),
       `Mandant ${PROFILE_TYP_UMBENENNEN.name}: Qualitaetsmerkmaltypen ${types.join(', ')}`)
   }
+
+  // US-3.10 Reise: vier getrennte Mandanten belegen Mehrkategorien-Schema, unzugeordnete Typen und Vorschau.
+  const expectedTravelClients = [PROFILE_REISE.nameFirst, PROFILE_REISE.nameHooks, PROFILE_REISE.nameAcceptance, PROFILE_REISE.nameJourney]
+  const travelSpecs = [
+    { key: 'profileReiseErstanlage', name: PROFILE_REISE.nameFirst, categories: 1, assignments: 1, units: 0, types: 1, profile: false, cells: 0 },
+    { key: 'profileReiseHaken', name: PROFILE_REISE.nameHooks, categories: 2, assignments: 3, units: 3, types: 2, profile: true, cells: 0, required: 0, groups: 0, uncovered: 3 },
+    { key: 'profileReiseAbnahme', name: PROFILE_REISE.nameAcceptance, categories: 2, assignments: 3, units: 3, types: 3, profile: true, cells: 3, required: 5, groups: 3, uncovered: 0 },
+    { key: 'profileReise', name: PROFILE_REISE.nameJourney, categories: 3, assignments: 4, units: 4, types: 3, profile: true, cells: 4, required: 7, groups: 3, uncovered: 1 },
+  ]
+  for (const spec of travelSpecs) {
+    const dataClient = clients.find((client) => client.key === spec.key)
+    check(Boolean(dataClient) && dataClient.name === spec.name, `Mandant ${spec.name} vorhanden`)
+    if (!dataClient || !anna) continue
+    check(dataClient.managers.length === 1 && dataClient.managers[0] === 'anna' && dataClient.inspectors.length === 0,
+      `Mandant ${spec.name}: anna ist Managerin, kein Pruefer`)
+    const base = `/api/clients/${enc(spec.name)}`
+    const categories = (await anna.get(`${base}/categories`)).categories ?? []
+    check(categories.length === spec.categories, `Mandant ${spec.name}: ${categories.length} Kategorien (erwartet ${spec.categories})`)
+    const expectedCategoryNames = (dataClient.structure.categories ?? []).map((category) => category.name).sort()
+    check(categories.map((category) => category.name).sort().join(',') === expectedCategoryNames.join(','),
+      `Mandant ${spec.name}: Kategorien ${categories.map((category) => category.name).join(', ')} (erwartet ${expectedCategoryNames.join(', ')})`)
+    let assignments = 0
+    const assignedTypes = []
+    for (const category of categories) {
+      const assigned = (await anna.get(`${base}/categories/${enc(category.name)}/check-element-types`)).checkElementTypes ?? []
+      assignments += assigned.length
+      for (const type of assigned) assignedTypes.push({ category: category.name, name: type.name, importance: type.importance })
+    }
+    check(assignments === spec.assignments, `Mandant ${spec.name}: ${assignments} Kategoriezuordnungen mit Gewichtung (erwartet ${spec.assignments})`)
+    const expectedAssignments = (dataClient.structure.categories ?? []).flatMap((category) => (category.types ?? []).map((type) => ({
+      category: category.name, name: type.name, importance: type.importance,
+    }))).sort((a, b) => `${a.category}/${a.name}`.localeCompare(`${b.category}/${b.name}`))
+    const actualAssignments = assignedTypes.sort((a, b) => `${a.category}/${a.name}`.localeCompare(`${b.category}/${b.name}`))
+    check(JSON.stringify(actualAssignments) === JSON.stringify(expectedAssignments),
+      `Mandant ${spec.name}: Kategoriezuordnungen und Gewichtungen stimmen (${actualAssignments.map((type) => `${type.category}/${type.name}=${type.importance}`).join(', ')})`)
+    const checkTypes = (await anna.get(`${base}/check-element-types`)).checkElementTypes ?? []
+    check(checkTypes.length === spec.types, `Mandant ${spec.name}: ${checkTypes.length} Pruefmerkmaltypen angelegt (erwartet ${spec.types})`)
+    const expectedTypeNames = dataClient.structure.checkElementTypes.map((type) => type.name).sort()
+    check(checkTypes.map((type) => type.name).sort().join(',') === expectedTypeNames.join(','),
+      `Mandant ${spec.name}: Pruefmerkmaltypen ${checkTypes.map((type) => type.name).join(', ')} (erwartet ${expectedTypeNames.join(', ')})`)
+    const expectedTypes = dataClient.structure.checkElementTypes.map((type) => ({ name: type.name, unit: type.unit ?? null }))
+    const actualTypes = checkTypes.map((type) => ({ name: type.name, unit: type.unit ?? null }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+    expectedTypes.sort((a, b) => a.name.localeCompare(b.name))
+    check(JSON.stringify(actualTypes) === JSON.stringify(expectedTypes),
+      `Mandant ${spec.name}: Pruefmerkmaltypen und Einheiten stimmen (${actualTypes.map((type) => `${type.name}/${type.unit ?? 'ohne Einheit'}`).join(', ')})`)
+    const units = (await anna.get(`${base}/units-under-test`)).unitsUnderTest ?? []
+    check(units.length === spec.units, `Mandant ${spec.name}: ${units.length} Pruefobjekte (erwartet ${spec.units})`)
+    const expectedUnits = (dataClient.structure.categories ?? []).flatMap((category) => (category.unitsUnderTest ?? []).map((unit) => ({ ...unit, category: category.name })))
+    check(units.map((unit) => `${unit.name}/${unit.category}`).sort().join(',') === expectedUnits.map((unit) => `${unit.name}/${unit.category}`).sort().join(','),
+      `Mandant ${spec.name}: Pruefobjekte und Kategorien ${units.map((unit) => `${unit.name}/${unit.category}`).join(', ')}`)
+    for (const unit of units) {
+      const elements = (await anna.get(`${base}/units-under-test/${enc(unit.name)}/check-elements`)).checkElements ?? []
+      const isWc1 = unit.name === PROFILE_REISE.unitWc1
+      check(isWc1
+        ? elements.length === 1 && elements[0].checkElementType === PROFILE_REISE.typeClean && Number(elements[0].defaultQuantity) === PROFILE_REISE.quantityWc1
+        : elements.length === 0,
+      `Mandant ${spec.name}, ${unit.name}: ${elements.length} Pruefmerkmale${isWc1 ? `, Sauberkeit Standardmenge ${elements[0]?.defaultQuantity ?? 'fehlt'} (erwartet 5)` : ' (erwartet 0)'}`)
+    }
+    const profiles = await profileNames(base)
+    check(profiles.length === Number(spec.profile) && (!spec.profile || profiles[0] === PROFILE_REISE.profile),
+      `Mandant ${spec.name}: ${profiles.length} Profile (erwartet ${Number(spec.profile)})`)
+    if (!spec.profile) continue
+    const typeNamesInProfile = await typeNames(base, PROFILE_REISE.profile)
+    check(typeNamesInProfile.join(',') === [PROFILE_REISE.qualityVisible, PROFILE_REISE.qualityOdorFree].sort().join(','),
+      `Mandant ${spec.name}: Qualitaetsmerkmaltypen ${typeNamesInProfile.join(', ')} (erwartet 2)`)
+    const matrix = await anna.get(`${base}/profiles/${enc(PROFILE_REISE.profile)}/quality-elements`)
+    const cells = (matrix.categories ?? []).flatMap((category) => (category.rows ?? []).flatMap((row) =>
+      (row.selected ?? []).map((qualityElementType) => ({ category: category.name, checkElementType: row.checkElementType, qualityElementType }))))
+    check(cells.length === spec.cells, `Mandant ${spec.name}: ${cells.length} Profilzellen (erwartet ${spec.cells})`)
+    const expectedCells = dataClient.structure.profiles[0].cells.map((cell) => ({ ...cell })).sort((a, b) => `${a.category}/${a.checkElementType}/${a.qualityElementType}`.localeCompare(`${b.category}/${b.checkElementType}/${b.qualityElementType}`))
+    const actualCells = cells.sort((a, b) => `${a.category}/${a.checkElementType}/${a.qualityElementType}`.localeCompare(`${b.category}/${b.checkElementType}/${b.qualityElementType}`))
+    check(JSON.stringify(actualCells) === JSON.stringify(expectedCells), `Mandant ${spec.name}: Profilzellen entsprechen den vorgesehenen Kombinationen`)
+    if (spec.cells === 3) {
+      const windowCategory = categories.find((category) => category.name === PROFILE_REISE.categorySanitary)
+      const windowAssignment = (await anna.get(`${base}/categories/${enc(PROFILE_REISE.categorySanitary)}/check-element-types`)).checkElementTypes ?? []
+      check(checkTypes.some((type) => type.name === PROFILE_REISE.typeWindow) && !windowAssignment.some((type) => type.name === PROFILE_REISE.typeWindow),
+        `Mandant ${spec.name}: Fenster angelegt, aber keiner Kategorie zugeordnet${windowCategory ? '' : ' (Sanitaer-Kategorie fehlt)'}`)
+    }
+    if (spec.cells === 4) {
+      const sanitaryAssignments = (await anna.get(`${base}/categories/${enc(PROFILE_REISE.categorySanitary)}/check-element-types`)).checkElementTypes ?? []
+      check(sanitaryAssignments.some((type) => type.name === PROFILE_REISE.typeWindow && type.importance === PROFILE_REISE.importanceWindow),
+        `Mandant ${spec.name}: Fenster Sanitär mit Gewichtung 2 zugeordnet`)
+    }
+    if (spec.required !== undefined) {
+      const ratings = await anna.get(`${base}/profiles/${enc(PROFILE_REISE.profile)}/required-ratings`)
+      const uncovered = ratings.uncoveredUnitsUnderTest ?? []
+      check(ratings.total === spec.required && (ratings.groups ?? []).length === spec.groups && uncovered.length === spec.uncovered,
+        `Mandant ${spec.name}: Vorschau ${ratings.total} notwendige Bewertungen fuer ${(ratings.groups ?? []).length} Pruefobjekte, ${uncovered.length} nicht abgedeckt (erwartet ${spec.required}/${spec.groups}/${spec.uncovered})`)
+      if (spec.key === 'profileReise') check(uncovered.some((unit) => unit.name === PROFILE_REISE.unitOffice),
+        `Mandant ${spec.name}: ${PROFILE_REISE.unitOffice} bleibt nicht abgedeckt`)
+    }
+  }
+  check(expectedTravelClients.every((name) => clients.some((client) => client.name === name)), 'US-3.10 Reise: alle vier Mandanten sind im Dataset eingetragen')
 
   // Profile Detail (US-3.3): 'Oel & Wasser' mit genau einem Typ (Duplikatvergleich), 'Anlegeprofil' ohne Typen (Zaehler 0).
   if (chainClient('profileDetail', PROFILE_DETAIL.name)) {

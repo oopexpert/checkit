@@ -1,35 +1,10 @@
 export async function run(ctx) {
-  const { step, navigateDirect, baseUrl, demoProfilePath, demoCategoryName, demoFensterTypeName, demoSmellQualityName, waitExpression, evaluate, pressKey, send, restoreWindowViewport, onlyPrefix, logout, loggedIn, fill, click, seed, demoManagerName, newPassword, deletionManagerNewPassword, require, demoClientName, snapshotDir, createSnapshot, clientSuffix, profileHelperClientName, profileHelperClientCreated, readDemoClientContentCountsAsAdministrator, demoClientPath, demoClientDeleteTrigger, assertClientDeleteCounts, pressEscape, CHECK_IDS, accounts, FREIGABE, S, K } = ctx
-
-  await step('US-3.10 Haken per Tastatur', async () => {
-    await navigateDirect(`${baseUrl}${K.demoProfilePath }?tab=quality-elements`)
-    const label=`${demoCategoryName}, ${K.demoFensterTypeName }, ${K.demoSmellQualityName }`
-    const selector=`input[type=checkbox][aria-label=${JSON.stringify(label)}]`
-    await waitExpression(`!!document.querySelector(${JSON.stringify(selector)})&&document.querySelector(${JSON.stringify(selector)}).checked`,'Fensterhaken nach Neuladen erhalten')
-    await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`)
-    await waitExpression(`document.activeElement===document.querySelector(${JSON.stringify(selector)})`,'Tastaturfokus auf Fenster-Matrixzelle')
-    await pressKey(' ', 'Space', 32)
-    await waitExpression(`!document.querySelector(${JSON.stringify(selector)}).checked`,'Leertaste entfernt Matrixhaken')
-    await waitExpression(`document.activeElement===document.querySelector(${JSON.stringify(selector)})`,'Fokus nach Haken entfernen bleibt auf Kästchen')
-    await pressKey(' ', 'Space', 32)
-    await waitExpression(`document.querySelector(${JSON.stringify(selector)}).checked`,'Leertaste setzt Matrixhaken erneut')
-    await navigateDirect(`${baseUrl}${K.demoProfilePath }?tab=quality-elements`)
-    await waitExpression(`document.querySelector(${JSON.stringify(selector)})?.checked`,'Tastaturhaken bleibt nach Neuladen erhalten')
-    return 'Fokus, Leertaste aus/an und Persistenz nach Neuladen geprüft'
-  })
-
-  await step('US-3.10 Prüfprofile bei 320 px', async () => {
-    await navigateDirect(`${baseUrl}${K.demoProfilePath }`)
-    await waitExpression(`!!document.querySelector('#profile-tab-types')&&!!document.querySelector('.profile-detail h1')`,'Profil-Detailseite nach Direktnavigation')
-    await send('Emulation.setDeviceMetricsOverride',{width:320,height:800,deviceScaleFactor:1,mobile:true})
-    await waitExpression(`innerWidth===320&&document.documentElement.scrollWidth<=320&&!!document.querySelector('.profile-detail h1')`,'Profildetail bei 320 px ohne Seitenscroll')
-    await navigateDirect(`${baseUrl}${K.demoProfilePath }?tab=quality-elements`)
-    await waitExpression(`innerWidth===320&&document.documentElement.scrollWidth<=320&&document.querySelectorAll('.quality-matrix__category').length>=2&&[...document.querySelectorAll('.quality-matrix__table tbody td')].every(td=>getComputedStyle(td.querySelector('.quality-matrix__mobile-name')).display!=='none')`,'Matrixgruppen bei 320 px ohne Seitenscroll')
-    await navigateDirect(`${baseUrl}${K.demoProfilePath }?tab=required-ratings`)
-    await waitExpression(`innerWidth===320&&document.documentElement.scrollWidth<=320&&!!document.querySelector('.required-ratings__summary')&&document.querySelector('.required-ratings__uncovered')?.innerText.includes('Büro 1')`,'Vorschau und nicht abgedecktes Prüfobjekt bei 320 px ohne Seitenscroll')
-    await restoreWindowViewport()
-    return 'Detailseite, Matrixgruppen und Vorschau bei 320 px ohne horizontalen Seitenscroll'
-  })
+  const { step, onlyPrefix, logout, loggedIn, fill, click, seed, demoManagerName, newPassword,
+    deletionManagerNewPassword, require, demoClientName, snapshotDir, createSnapshot,
+    profileHelperClientName, profileHelperClientCreated, readDemoClientContentCountsAsAdministrator,
+    demoClientPath, demoClientDeleteTrigger, assertClientDeleteCounts, pressEscape,
+    CHECK_IDS, accounts, FREIGABE, S, K } = ctx
+  const { baseUrl, navigateDirect, waitExpression, evaluate } = ctx
 
   // Abzug vor dem Aufräumen: Er bleibt ein reproduzierbarer Stand für die E3-Storyschritte.
   if (snapshotDir) {
@@ -40,7 +15,7 @@ export async function run(ctx) {
   // (Präfix "US-3.11 ", Mandant "Profile Dezimal"). Der frühere Altlauf-Schritt legte im Hilfsmandanten Kategorie, Typen und
   // Prüfobjekt mit Zufallssuffix an und hinterließ sie dort; die Bereinigung unten braucht sie nicht (sie löscht per Auflistung).
   // S.profileHelperClientName setzen vorher die Altlauf-Schritte (einleitung-e2-mandanten.mjs, US-3.2 bis US-3.9).
-  // Nach "US-3.10 Prüfprofile bei 320 px" ist anna auf der Prüfprofil-Detailseite Sanitär in Klinik Nord angemeldet.
+  // Nach dem Aufräumen ist anna angemeldet; die Datenreise läuft in Profile Reise.
   if (!onlyPrefix) await step('US-3.10 Prüfprofilmandant bereinigt', async () => {
     await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(S.profileHelperClientName )}`)
     await waitExpression(`location.pathname===${JSON.stringify(`/my-clients/${encodeURIComponent(S.profileHelperClientName )}`)}&&!!document.querySelector('h1')`,'Prüfprofil-Hilfsmandant vor Bereinigung')

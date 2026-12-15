@@ -17,7 +17,6 @@ import { run as runC } from './sections/e2-schema.mjs'
 import { run as runD } from './sections/e2-loeschen.mjs'
 import { run as runE } from './sections/e2-pruefer-demo.mjs'
 import { run as runF } from './sections/e3-profile-1-5.mjs'
-import { run as runG } from './sections/e3-rest-nachlauf.mjs'
 import { run as runG2 } from './sections/e3-matrix-nachlauf.mjs'
 import { run as runH } from './sections/e4-versionierung.mjs'
 import { run as runI } from './sections/e4-abschluss.mjs'
@@ -39,6 +38,10 @@ import { run as runX } from './sections/e3-vorschau.mjs'
 import { run as runY } from './sections/e3-matrix.mjs'
 import { run as runZ1 } from './sections/e3-typ-umbenennen.mjs'
 import { run as runZ2 } from './sections/e3-typ-anlegen.mjs'
+import { run as runReiseErstanlage } from './sections/e3-reise-erstanlage.mjs'
+import { run as runReiseHaken } from './sections/e3-reise-haken.mjs'
+import { run as runReiseAbnahme } from './sections/e3-reise-abnahme.mjs'
+import { run as runReiseLesen } from './sections/e3-reise-lesen.mjs'
 
 import { S } from './lib/state.mjs'
 import { SMOKE_DIR } from './lib/config.mjs'
@@ -53,7 +56,7 @@ if (!chromePath) {
   console.error('FAIL Konfiguration: Chrome/Edge nicht gefunden; CHROME_PATH setzen.')
   process.exit(2)
 }
-const K = { clientSuffix: undefined, managerClientName: undefined, foreignClientName: undefined, profileSuffix: undefined, profileName: undefined, managerPagePath: undefined, categoriesPath: undefined, categoriesCreatePath: undefined, categoryName: undefined, checkElementTypesPath: undefined, checkElementTypeCreatePath: undefined, unitsUnderTestPath: undefined, unitUnderTestCreatePath: undefined, removalCategoryName: undefined, removalTypeName: undefined, removalUnitName: undefined, removalCategoryPath: undefined, removalUnitPath: undefined, demoClientPath: undefined, demoManagerClientPath: undefined, demoCategoriesPath: undefined, demoUnitsPath: undefined, demoCategoryPath: undefined, demoUnitPath: undefined, demoProfileName: undefined, demoProfileListPath: undefined, demoProfileApiPath: undefined, demoProfilePath: undefined, demoFlurCategoryName: undefined, demoGeruchTypeName: undefined, demoFensterTypeName: undefined, demoVisibleQualityName: undefined, demoSmellQualityName: undefined, demoManagerAssignmentPath: undefined, demoClientDeleteTrigger: undefined, checkBase: undefined, checkUrl: undefined, completionPath: undefined, releaseProfileListPath: undefined, releaseProfilePath: undefined, profileDeleteTrigger: undefined, inspectLogin: undefined, allDeleteName: undefined, allDeleteClientPath: undefined, allDeleteTrigger: undefined, inspectionClientPath: undefined, inspectionProfilePath: undefined, structureCheckPath: undefined, hasNavigationLink: undefined }
+  const K = { clientSuffix: undefined, managerClientName: undefined, foreignClientName: undefined, profileSuffix: undefined, profileName: undefined, managerPagePath: undefined, categoriesPath: undefined, categoriesCreatePath: undefined, categoryName: undefined, checkElementTypesPath: undefined, checkElementTypeCreatePath: undefined, unitsUnderTestPath: undefined, unitUnderTestCreatePath: undefined, removalCategoryName: undefined, removalTypeName: undefined, removalUnitName: undefined, removalCategoryPath: undefined, removalUnitPath: undefined, demoClientPath: undefined, demoManagerClientPath: undefined, demoCategoriesPath: undefined, demoUnitsPath: undefined, demoCategoryPath: undefined, demoUnitPath: undefined, demoManagerAssignmentPath: undefined, demoClientDeleteTrigger: undefined, checkBase: undefined, checkUrl: undefined, completionPath: undefined, releaseProfileListPath: undefined, releaseProfilePath: undefined, profileDeleteTrigger: undefined, inspectLogin: undefined, allDeleteName: undefined, allDeleteClientPath: undefined, allDeleteTrigger: undefined, inspectionClientPath: undefined, inspectionProfilePath: undefined, structureCheckPath: undefined, hasNavigationLink: undefined }
 try {
   const smokeDir = SMOKE_DIR
   const ctx = { smokeDir, spawn, mkdtemp, rm, randomBytes, tmpdir, dirname, join, resolve, fileURLToPath, existsSync, mkdirSync, readFileSync, writeFileSync, execFileSync, ApiClient, datasetHash, validateSnapshot, accounts, CAPTURE_IDS, CHECK_IDS, FREIGABE, INSPECTION_IDS, args, argument, snapshotDir, snapshotName, composeProject, basisName, basisRestored, legacyOnly, dataOnly, adminChanged, onlyPrefix, partialLoginAccount, seedMode, DATA_SECTIONS, DATA_PREFIXES, deferredDataSteps, PRETEST_STEPS, positional, baseUrl, seed, startPassword, newPassword, managerInitialPassword, managerNewPassword, deletionManagerInitialPassword, deletionManagerNewPassword, deletionOtherManagerInitialPassword, deletionOtherManagerNewPassword, demoClientName, demoManagerName, demoCategoryName, demoTypeName, demoUnitName, timeoutMs, findChrome, chromePath, port, pending, inflightRequests, completed, recentBrowserErrors, recentResponses, categoryTypeDeleteRequests, unitUnderTestDeleteRequests, categoryDeleteRequests, checkElementTypeDeleteRequests, checkElementCreateRequests, clientDeleteRequests, profileDeleteRequests, profileCreateRequests, profileRenameRequests, profileReleaseRequests, profileReleaseResponses, qualityElementTypeCreateRequests, qualityElementTypeRenameRequests, qualityElementCreateRequests, qualityElementDeleteRequests, checkCreateRequests, checkCompletionRequests, checkReopenRequests, checkDeleteRequests, checkEntryWriteRequests, pause, maxConsecutiveCdpTimeouts, BrowserDeadError, send, evaluate, until, waitExpression, settle, restoreWindowViewport, connectToPage, navigateDirect, leaveUnsavedCreateForm, targetRect, click, hover, clickFirstLine, doubleClick, clickText, logout, loginAs, apiSession, ensureAdministrator, deleteClientAsAdministrator, fill, focusDescription, pageState, safeDiagnosticText, failureDiagnostic, verifyManagerLoginOverApi, require, clientContentCountPhrase, assertClientDeleteCounts, readDemoClientContentCountsAsAdministrator, pressEscape, pressEnter, pressKey, step, LoginPretestError, startBrowser, docker, restoreBasisSnapshot, createSnapshot, loginForPartialRun, attemptCleanup, nextId: S.nextId, consecutiveCdpTimeouts: S.consecutiveCdpTimeouts, browserDead: S.browserDead, pageTargetId: S.pageTargetId, socket: S.socket, lastNetworkActivity: S.lastNetworkActivity, loggedIn: S.loggedIn, activeDataSection: S.activeDataSection, activeDataGroup: S.activeDataGroup, inLoginPretest: S.inLoginPretest, profile: S.profile, chrome: S.chrome, demoClientCreated: S.demoClientCreated, profileHelperClientCreated: S.profileHelperClientCreated, userCreated: S.userCreated, secondManagerCreated: S.secondManagerCreated, deletionManagerCreated: S.deletionManagerCreated, deletionOtherManagerCreated: S.deletionOtherManagerCreated, userName: S.userName, secondManagerName: S.secondManagerName, deletionManagerName: S.deletionManagerName, deletionOtherManagerName: S.deletionOtherManagerName, profileHelperClientName: S.profileHelperClientName, us421CheckId: S.us421CheckId, startedCheckId: S.startedCheckId, dataPhase: S.dataPhase, prepareDataSection: S.prepareDataSection, S, K }
@@ -63,7 +66,6 @@ try {
   await runD(ctx)
   await runE(ctx)
   await runF(ctx)
-  await runG(ctx)
   await runG2(ctx)
   await runH(ctx)
   await runI(ctx)
@@ -82,6 +84,10 @@ try {
   await runY(ctx)
   await runZ1(ctx)
   await runZ2(ctx)
+  await runReiseErstanlage(ctx)
+  await runReiseHaken(ctx)
+  await runReiseAbnahme(ctx)
+  await runReiseLesen(ctx)
   await runS(ctx)
   await runK(ctx)
   await runQ(ctx)

@@ -166,24 +166,6 @@ export async function run(ctx) {
 
   const demoUnitPath = K.demoUnitPath = `${K.demoUnitsPath }/${encodeURIComponent(demoUnitName)}`
 
-  const demoProfileName = K.demoProfileName = 'Standard'
-
-  const demoProfileListPath = K.demoProfileListPath = `${K.demoManagerClientPath }/profiles`
-
-  const demoProfileApiPath = K.demoProfileApiPath = `/api/clients/${encodeURIComponent(demoClientName)}/profiles/${encodeURIComponent(K.demoProfileName )}`
-
-  const demoProfilePath = K.demoProfilePath = `${K.demoProfileListPath }/${encodeURIComponent(K.demoProfileName )}`
-
-  const demoFlurCategoryName = K.demoFlurCategoryName = 'Flur'
-
-  const demoGeruchTypeName = K.demoGeruchTypeName = 'Geruch'
-
-  const demoFensterTypeName = K.demoFensterTypeName = 'Fenster'
-
-  const demoVisibleQualityName = K.demoVisibleQualityName = 'sichtbar sauber'
-
-  const demoSmellQualityName = K.demoSmellQualityName = 'geruchsfrei'
-
   const demoManagerAssignmentPath = K.demoManagerAssignmentPath = `/clients/${encodeURIComponent(demoClientName)}/managers`
 
   const demoClientDeleteTrigger = K.demoClientDeleteTrigger = `button[aria-label=${JSON.stringify(`Mandant ‚${demoClientName}‘ mit allen Daten löschen`)}]`
