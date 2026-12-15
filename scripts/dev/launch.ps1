@@ -43,6 +43,10 @@ if ($Kind -eq 'backend') {
     SECURITY_ADMIN_PASSWORD = $envMap['SECURITY_ADMIN_PASSWORD']
     CHECKIT_ALLOWED_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173'
     CHECKIT_COOKIE_SECURE   = 'false'
+    # Nur Dev-/Rauchtest-Backend: schwaecht die Passwort-Hash-Staerke ab (Hash ca. 3 ms statt 0,5 s). Nie im Betrieb; das Backend lehnt die
+    # Kombination mit CHECKIT_COOKIE_SECURE=true ab. Die Datenbasis (seed.ps1) entsteht ebenfalls so; der Standard-Hasher hebt solche Hashes
+    # beim naechsten Login automatisch an.
+    CHECKIT_PASSWORD_HASH_ITERATIONS = '1000'
   }
   if ($envMap['CHECKIT_CSRF_SECRET']) { $vars['CHECKIT_CSRF_SECRET'] = $envMap['CHECKIT_CSRF_SECRET'] }
   foreach ($k in $vars.Keys) { [Environment]::SetEnvironmentVariable($k, $vars[$k], 'Process') }

@@ -130,6 +130,8 @@ if ($DryRun) {
 Set-Location -LiteralPath $Dir
 $env:CHECKIT_DB_PORT = '58441'; $env:CHECKIT_BACKEND_PORT = '38080'; $env:CHECKIT_FRONTEND_PORT = '38081'
 $env:CHECKIT_ALLOWED_ORIGINS = 'http://localhost:38081,http://127.0.0.1:38081'
+# Nur dieser Rauchtest-Stack (Prozess-Umgebung, nicht dauerhaft): schwaechere Passwort-Hash-Staerke, siehe docker-compose.yml.
+$env:CHECKIT_PASSWORD_HASH_ITERATIONS = '1000'
 # Kopfzeile sofort schreiben (die Ausgabe des Rauchtests wird angehaengt, siehe unten)
 if ($header) { [IO.File]::WriteAllText($Out, $header + "`n", (New-Object Text.UTF8Encoding $false)); $header }
 docker compose -p $Project down -v 2>&1 | Out-Null
