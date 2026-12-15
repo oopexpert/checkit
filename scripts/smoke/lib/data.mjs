@@ -6,7 +6,7 @@ import { datasetHash } from './snapshot.mjs'
 import { navigateDirect, fill, click, leaveUnsavedCreateForm, clickText } from './ui.mjs'
 import { waitExpression, evaluate } from './browser.mjs'
 import { S } from './state.mjs'
-import { logout, deleteClientAsAdministrator } from './auth.mjs'
+import { logout } from './auth.mjs'
 
 export function docker(...dockerArgs) {
   return execFileSync('docker', dockerArgs, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 })
@@ -61,7 +61,7 @@ export function createSnapshot() {
     datasetHash: datasetHash(resolve(SMOKE_DIR, '..', '..')),
     accounts: { admin: seed.admin.username, manager: seed.anna.username, inspector: seed.ben.username },
     demoClient: demoClientName,
-    zustand: 'Abzug unmittelbar vor "Aufräumen und Mandant löschen": Klinik Nord mit anna, Sanitär, Sauberkeit und WC (ohne ben: Prüfer/Administrator-Grenzen laufen als Datenabschnitt auf der Datenbasis); Passwörter siehe seed-accounts.json',
+    zustand: 'Datenbasis mit Klinik Nord, anna, Sanitär, Sauberkeit und WC; Mandantengrenze und Rollen laufen als Datenabschnitte; Passwörter siehe seed-accounts.json',
   }, null, 2) + '\n', 'utf8')
   return `${snapshotName}.dump, Flyway-Stand ${flywayVersion}, Commit ${commit}`
 }
@@ -82,40 +82,6 @@ export async function attemptCleanup() {
   if (!S.socket || S.socket.readyState !== WebSocket.OPEN) return
   try {
     await leaveUnsavedCreateForm()
-    if (S.demoClientCreated) {
-      try {
-        if (!S.loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
-          if (S.loggedIn) {
-            await logout('Für Mandantenbereinigung abmelden')
-            await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
-            S.loggedIn = false
-          } else {
-            await navigateDirect(`${baseUrl}/login`)
-            await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
-          }
-          await fill('#username', 'security_admin'); await fill('#password', newPassword)
-          await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenbereinigung anmelden')
-          await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Mandantenbereinigung angemeldet')
-          S.loggedIn = true
-        }
-        if (!S.loggedIn || !await evaluate(`document.querySelector('.app-account')?.innerText.includes('security_admin')`)) {
-          if (S.loggedIn) {
-            await logout('Für Mandantenbereinigung abmelden')
-            await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
-            S.loggedIn = false
-          } else {
-            await navigateDirect(`${baseUrl}/login`)
-            await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Login für Mandantenbereinigung')
-          }
-          await fill('#username', 'security_admin'); await fill('#password', newPassword)
-          await click(`document.querySelector('button[type=submit]')`, 'Administrator für Mandantenbereinigung anmelden')
-          await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`, 'Administrator für Mandantenbereinigung angemeldet')
-          S.loggedIn = true
-        }
-        const status = await deleteClientAsAdministrator(demoClientName, 'Demo-Mandant bereinigen')
-        if (status === 204 || status === 404) S.demoClientCreated = false
-      } catch { /* Bereinigung darf einen bereits fehlgeschlagenen Lauf nicht zusaetzlich rot machen */ }
-    }
     if (!S.loggedIn) {
       await navigateDirect(`${baseUrl}/login`)
       await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratorlogin zur Benutzerbereinigung')

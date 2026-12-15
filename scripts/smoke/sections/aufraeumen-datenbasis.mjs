@@ -1,69 +1,7 @@
 export async function run(ctx) {
-  const { step, ensureAdministrator, navigateDirect, baseUrl, demoClientPath, waitExpression, demoClientDeleteTrigger, clientDeleteRequests, click, evaluate, readDemoClientContentCountsAsAdministrator, demoClientName, require, assertClientDeleteCounts, demoClientCreated, logout, loggedIn, fill, demoManagerName, deletionManagerNewPassword, foreignClientName, demoManagerClientPath, newPassword, clickText, deletionManagerCreated, userName, leaveUnsavedCreateForm, focusDescription, send, userCreated, pageState, dataOnly, basisRestored, argument, execFileSync, join, resolve, validateSnapshot, basisName, restoreBasisSnapshot, composeProject, adminChanged, prepareDataSection, restoreWindowViewport, seed, loginForPartialRun, deferredDataSteps, completed, S, K } = ctx
-
-  await step('Aufräumen und Mandant löschen', async () => {
-    await ensureAdministrator('Demo-Mandant aufräumen')
-    await navigateDirect(`${baseUrl}${K.demoClientPath }`)
-    await waitExpression(`location.pathname === ${JSON.stringify(K.demoClientPath )} && !!document.querySelector(${JSON.stringify(K.demoClientDeleteTrigger )})`, 'Loeschaktion fuer inhaltsreichen Mandanten sichtbar')
-    const before = clientDeleteRequests.length
-    await click(`document.querySelector(${JSON.stringify(K.demoClientDeleteTrigger )})`, 'Klinik Nord mit allen Daten löschen öffnen')
-    await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] p')?.textContent.includes('Endgültig entfernt werden:')`, 'Zählung vor dem Löschen')
-    const cleanupCounts=await evaluate(`document.querySelector('dialog[open] p')?.textContent??''`)
-    const expectedCleanupCounts=await readDemoClientContentCountsAsAdministrator(demoClientName)
-    await require(expectedCleanupCounts.status===200&&Object.values(expectedCleanupCounts.counts??{}).every(Number.isInteger),`Fachdaten für die Mandantenbereinigung konnten nicht gelesen werden: ${JSON.stringify(expectedCleanupCounts)}`)
-    assertClientDeleteCounts(cleanupCounts,expectedCleanupCounts.counts,'Mandantenbereinigung')
-    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Klinik Nord mit allen Daten endgültig löschen')
-    await waitExpression(`location.pathname === '/clients' && document.activeElement === document.querySelector('h1') && ![...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoClientName)}))`, 'Mandant gelöscht, Liste geladen und h1 fokussiert')
-    await require(clientDeleteRequests.length === before + 1 && clientDeleteRequests.at(-1)?.status === 204, `Erwartet genau ein Mandanten-DELETE mit 204, erhalten ${clientDeleteRequests.length - before}/${clientDeleteRequests.at(-1)?.status}`)
-    S.demoClientCreated  = false
-    return `Fachdaten und Bereinigungsdialog stimmen überein (${JSON.stringify(expectedCleanupCounts.counts)}); Mandant gelöscht`
-  })
-
-  await step('Mandantengrenze', async () => {
-    await logout('Vor E2-Mandantengrenze abmelden')
-    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna für E2-Mandantengrenze anmelden')
-    S.loggedIn =false
-    await fill('#username',demoManagerName);await fill('#password',deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`,'Als anna für E2-Mandantengrenze anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna für E2-Mandantengrenze angemeldet')
-    S.loggedIn =true
-    await navigateDirect(`${baseUrl}/my-clients/${encodeURIComponent(K.foreignClientName )}`)
-    await waitExpression(`document.querySelector('h1')?.textContent.trim()==='Dieser Mandant existiert nicht mehr.'`,'Fremder E2-Mandant wird nicht offengelegt')
-    return 'anna kann den fremden E2-Mandanten weder sehen noch öffnen'
-  })
-
-  // Zustand nach Aufräumen: Administrator auf der Mandantenliste, Klinik Nord gelöscht.
-  await step('Mandant nicht mehr vorhanden', async () => {
-    await logout('Administrator vor Prüfung des gelöschten Mandanten abmelden')
-    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'anna zur Prüfung des gelöschten Mandanten anmelden')
-    S.loggedIn =false
-    await fill('#username',demoManagerName);await fill('#password',deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`,'Als anna zur Prüfung des gelöschten Mandanten anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`,'anna zur Prüfung des gelöschten Mandanten angemeldet')
-    S.loggedIn =true
-    await navigateDirect(`${baseUrl}${K.demoManagerClientPath }`)
-    await waitExpression(`location.pathname===${JSON.stringify(K.demoManagerClientPath )}&&document.querySelector('h1')?.textContent.trim()==='Dieser Mandant existiert nicht mehr.'`,'Gelöschter Klinik-Nord-Mandant für anna')
-    await logout('anna vor Demo-Benutzerbereinigung abmelden')
-    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator zur Demo-Benutzerbereinigung anmelden')
-    S.loggedIn =false
-    await fill('#username','security_admin');await fill('#password',newPassword)
-    await click(`document.querySelector('button[type=submit]')`,'Administrator zur Demo-Benutzerbereinigung anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin')`,'Administrator zur Demo-Benutzerbereinigung angemeldet')
-    S.loggedIn =true
-    await navigateDirect(`${baseUrl}/users`)
-    for (const username of [demoManagerName]) {
-      await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')`,'Benutzerliste zur Demo-Benutzerbereinigung')
-      if (!await evaluate(`[...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(username)}))`)) continue
-      await clickText('table a',username,`${username} zum Löschen öffnen`)
-      await waitExpression(`location.pathname===${JSON.stringify(`/users/${username}`)}&&!!document.querySelector('h1')`,`${username}-Detail zum Aufräumen`)
-      await waitExpression(`[...document.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Benutzer löschen')`,`Löschaktion für ${username} sichtbar`)
-      await clickText('button','Benutzer löschen',`${username} löschen öffnen`)
-      await clickText('dialog[open] button','Benutzer löschen',`${username} löschen bestätigen`)
-      await waitExpression(`location.pathname==='/users'&&!!document.querySelector('table')&&! [...document.querySelectorAll('tbody tr')].some((row)=>row.textContent.includes(${JSON.stringify(username)}))`,`${username} entfernt`)
-      if (username===demoManagerName) S.deletionManagerCreated =false
-    }
-    return 'Gelöschter Mandant ist für anna nicht vorhanden; anna entfernt'
-  })
+  const { step, navigateDirect, baseUrl, waitExpression, fill, click, evaluate, require, focusDescription, send, pageState, newPassword, userName, leaveUnsavedCreateForm, clickText, S,
+    logout, dataOnly, basisRestored, argument, execFileSync, join, resolve, validateSnapshot, basisName, restoreBasisSnapshot,
+    composeProject, adminChanged, restoreWindowViewport, seed, loginForPartialRun, deferredDataSteps, completed } = ctx
 
   await step('Doppelter Name -> verstaendliche Meldung', async () => {
     await clickText('a,button', 'Benutzer anlegen')

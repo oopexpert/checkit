@@ -8,9 +8,7 @@ import { PROFILE_SPERRE } from '../dataset.mjs'
 // beliebig oft wiederholbar. Das Konto stellt prepareDataSection her (DATA_SECTIONS: anna, Gruppe rollen-anna); die Schritte
 // melden NICHT selbst um und legen nichts per fetch an.
 // Die frühere zweite Hälfte (Mandant mit einem Profil per Oberfläche löschen, "Endgültig entfernt werden: 1 Prüfprofil",
-// ein DELETE, Mandant entfernt) entfällt hier: Sie ist durch "Aufräumen und Mandant löschen" (aufraeumen-datenbasis.mjs,
-// assertClientDeleteCounts mit der echten Profilzahl 1) und "US-4.6 Mandant mit sämtlichen Daten in einem DELETE löschen"
-// (e4-versionierung.mjs) belegt.
+// ein DELETE, Mandant entfernt) entfällt hier: DELETE 204 und Mandantenentfernung belegt US-4.6.
 // Der Schrittname "US-3.6 Löschblockaden durch Prüfprofile" bleibt für die Gegenprobe 1 in README.md stabil.
 export async function run(ctx) {
   const { step, baseUrl, navigateDirect, waitExpression, evaluate, require, click, clickText, send, restoreWindowViewport, categoryTypeDeleteRequests, categoryDeleteRequests } = ctx

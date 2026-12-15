@@ -15,7 +15,7 @@ export function argument(name) {
 }
 
 // Abzug und Teilausfuehrung (scripts/smoke/README.md, Abschnitt "Entwicklung mit Abzug"):
-//   --snapshot-dir <Ordner>   erzeugt vor "Aufräumen und Mandant löschen" einen Datenbankabzug (pg_dump) dorthin
+//   --snapshot-dir <Ordner>   optionaler Zielordner für einen Datenbankabzug
 //   --snapshot-name <Name>    Dateiname ohne Endung (Standard: vor-aufraeumen)
 //   --compose-project <Name>  Compose-Projekt des Stacks (Standard: checkitsmoke); der DB-Container heisst <Name>-db-1
 //   --only <Praefix>          fuehrt nur Schritte aus, deren Name mit dem Praefix beginnt (kein Aufraeumen)
@@ -52,6 +52,7 @@ export const DATA_SECTIONS = [{ prefix: 'US-4.6 ', login: 'admin' }, { prefix: '
 
 DATA_SECTIONS.unshift(
   { prefix: 'E2 admin E2-Demo ', login: 'admin', group: 'e2-admin' },
+  { prefix: 'E2 admin Mandant mit Inhalt ', login: 'admin', group: 'e2-admin' },
   { prefix: 'E2 anna E2-Demo Reise ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna E2-Demo Fertig ', login: 'anna', group: 'e2-anna' },
   { prefix: 'US-3.1 ', login: 'anna', group: 'rollen-anna' },
@@ -94,14 +95,6 @@ export const deletionOtherManagerInitialPassword = `Mg-${randomBytes(24).toStrin
 export const deletionOtherManagerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
 
 export const demoClientName = 'Klinik Nord'
-
-export const demoManagerName = 'anna'
-
-export const demoCategoryName = 'Sanitär'
-
-export const demoTypeName = 'Sauberkeit'
-
-export const demoUnitName = 'WC'
 
 export const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 

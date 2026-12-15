@@ -18,7 +18,6 @@ export const S = {
   deletionManagerName: undefined,
   deletionOtherManagerCreated: false,
   deletionOtherManagerName: undefined,
-  demoClientCreated: false,
   secondManagerName: undefined,
   pageTargetId: undefined,
   consecutiveCdpTimeouts: 0,
