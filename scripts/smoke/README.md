@@ -205,6 +205,37 @@ Der Abschnitt gehört zum einmaligen frischen Wellenlauf: vor jedem Lauf `docker
 
 Der Zusatz legt eigene Kategorie-, Prüfmerkmaltyp- und Zuordnungsdaten an. Er prüft Abbrechen/Escape mit Dialogtext, sicherem Anfangsfokus und Rückfokus, danach die Blockade durch die eigene Kategorie samt Dialogfokus, unveränderter Ressource und geleerter Meldung beim erneuten Öffnen. Anschließend wird die Zuordnung in der Kategorieansicht entfernt; das Typ-Löschen gelingt mit genau einem DELETE ohne Version, ersetzendem Wechsel zur Liste, h1-Fokus und ohne Erfolgsmeldung. Der Typname wird danach in anderer Schreibweise erneut angelegt. Bei 320 px bleiben Dialog, Blockademeldung, Namensliste und beide Aktionen bedienbar, ohne horizontalen Seitenscroll.
 
+## US-2.15/2.16 und US-2.21/2.22: Prüferbereich und Prüfobjekte
+
+`sections/e2-pruefer.mjs` enthält den Abschnitt `E2 anna US-2.15 ` auf den Seed-Mandanten `Pruefer Ansicht`, `Pruefer Zuordnen` und `Pruefer Entziehen`. Er prüft Managerrolle, leere Auswahl, Selbstzuordnung mit anschließend gezieltem Entzug des ausdrücklichen Prüfrechts, 320 px und Rücklink. `Pruefer Zuordnen` verbraucht `dora` per Tastatur und erwartet „2 Personen mit Prüfrecht“; der US-2.16-Schritt erwartet Escape ohne Mutation, bestätigten Entzug, „1 Person mit Prüfrecht“ und dora wieder als Kandidatin. Alle Schritte beginnen mit dem Datenpräfix `E2 anna US-2.15 `, navigieren selbst und teilen `e2-anna`.
+
+`sections/e2-objekte.mjs` enthält `E2 anna US-2.21 ` auf `Schema Leer` und `Objekte Anlegen`, sowie `E2 anna US-2.22 ` auf `Schema Aendern`. US-2.21 legt `Raum` in `Räume & Öl` an, prüft den bestehenden `Vorhanden O`-Duplikatpfad, Pflichtfehler, Verwerfen, 320 px und Rücklink. US-2.22 benennt `objekt schreibweise` um und prüft den Duplikatfehler gegen `Objekt Quelle`/`Objekt Ziel` samt Abbrechen. Alle Texte und Seed-Namen stammen aus `dataset/e2schema.mjs`; jede Story navigiert unabhängig.
+
+Aufruf und frische Basis (die Zuweisung bzw. Anlage/Umbenennung verbraucht Seed-Daten):
+
+```powershell
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.15 " --login anna
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.21 " --login anna
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.22 " --login anna
+```
+
+Der verbleibende Altlauf behält US-2.17 bis 2.20 und 2.23/2.24. Das US-2.23-Setup erzeugt und benennt das Prüfobjekt für US-2.24 lokal neu; `unitUnderTestName` und `renamedUnitName` bleiben dort erhalten, `duplicateUnitName` entfällt, da nach dem Entfernen von US-2.22 und US-2.32 keine verbleibende Assertion es nutzt. Die Altlaufschritte US-2.17 der `e2-pruefer-demo.mjs` (320 px/Rücklink) sowie US-2.14 und US-2.12 (Schritte 10–12) bleiben erhalten. Screenreader, andere Browser und Zoom/Textskalierung bleiben unverifiziert.
+
+## US-2.27 und US-2.28: Kategorien und Prüfmerkmaltypen löschen
+
+`sections/e2-schema-loeschen.mjs` enthält die Seed-basierten Abschnitte `E2 anna US-2.27 ` und `E2 anna US-2.28 ` auf `Schema Loeschen`, in der Gruppe `e2-anna`. Die Anmeldung übernimmt `--login anna` beziehungsweise `prepareDataSection`; jeder Schritt navigiert selbst. US-2.27 liest `LK Abbrechen` für Escape/Abbrechen und den Dialog bei 320 px; `LK Blockiert` für die Prüfobjekt-Blockade, wiederholten Versuch und Fokus; `LK 404` wird im Schritt per Browser-`fetch` gelöscht, worauf der Dialog-404 geprüft wird; zuletzt wird `LK Loeschen Objekt` entfernt, `LK Loeschen` mit genau einem Kategorie-DELETE gelöscht, der fortbestehende Typ geprüft und der Kategoriename in Großschreibung neu vergeben. Die 320-px-Ansicht wird auf dem nicht verbrauchten `LK Abbrechen` geprüft, damit keine Neuanlage für den Responsive-Schritt nötig ist.
+
+US-2.28 prüft Escape/Abbrechen an `LT Abbrechen`. Die Blockade an `LT Blockiert` nennt `LT Blockiert Kategorie`, hält Fokus und Meldung im Dialog und wird bei 320 px geprüft; erst nach einer Wiederholung wird die Zuordnung entfernt. Anschließend wird `LT Loeschen` mit genau einem DELETE gelöscht, der Name in Großschreibung neu vergeben und bei 320 px die verbliebene Blockade sowie die Typenliste geprüft. Reihenfolge von Blockade/320 px vor Auflösung folgt Plan E2, Abschnitt 3.4. Die Schritte 9–19 aus `e2-loeschen.mjs` sind entfernt; die Datei wurde gelöscht.
+
+Teilläufe jeweils auf frischer Basis, da die Schritte Seed-Daten verändern:
+
+```powershell
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.27 " --login anna
+node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "E2 anna US-2.28 " --login anna
+```
+
+Gegenproben auf je frischer Basis: G1 verfälscht den Sollwert `categoryDeleteRequests.length === before + 1` im Schritt `E2 anna US-2.27 Prüfobjekt und Kategorie löschen`; erwartet wird Rot an „Erwartet genau ein Kategorie-DELETE“. G2 verfälscht den erwarteten Kategorienamen `LT Blockiert Kategorie` im Schritt `E2 anna US-2.28 Blockade und 320 px`; erwartet wird Rot an der Assertion, dass die Blockademeldung genau diese Kategorie nennt. Nach jeder Gegenprobe Originalhash wiederherstellen und denselben Abschnitt grün ausführen. Bildschirmleser, andere Browser, Touch und Zoom/Textskalierung bleiben unverifiziert.
+
 Der Abschnitt gehört zum einmaligen frischen Wellenlauf: vor jedem Lauf `docker compose down -v`, dann `docker compose up -d --build`; Typecheck vorher ausführen und Startpasswort nur aus der lokalen `.env` beziehen, nie ausgeben. Bei Rot zuerst Browserzustand diagnostizieren und Skriptfehler von Anwendungsmängeln trennen; Korrekturen am laufenden Stack an der Fehlerstelle fortsetzen. Am Ende `docker compose down` ohne `-v`. Keine Gegenprobe in diesem Auftrag. Screenreader, andere Browser und Zoom/Textskalierung bleiben unverifiziert.
 
 ## US-2.29: Mandant löschen

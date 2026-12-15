@@ -15,11 +15,12 @@ import { accounts, CAPTURE_IDS, CHECK_IDS, FREIGABE, INSPECTION_IDS } from './da
 import { run as runA } from './sections/einleitung-e2-mandanten.mjs'
 import { run as runB } from './sections/e2-benutzer-manager.mjs'
 import { run as runC } from './sections/e2-schema.mjs'
-import { run as runD } from './sections/e2-loeschen.mjs'
 import { run as runE } from './sections/e2-pruefer-demo.mjs'
+import { run as runPruefer } from './sections/e2-pruefer.mjs'
+import { run as runObjekte } from './sections/e2-objekte.mjs'
 import { run as runDemo } from './sections/e2-demo.mjs'
 import { run as runClientContent } from './sections/e2-mandant-mit-inhalt.mjs'
-import { run25_26 as runSchemaDelete } from './sections/e2-schema-loeschen.mjs'
+import { run25_26 as runSchemaDelete, run27_28 as runSchemaDeleteFollowup } from './sections/e2-schema-loeschen.mjs'
 import { run as runE1Users } from './sections/e1-benutzer.mjs'
 import { runAdmin as runClientDeleteAdmin, runAnna as runClientDeleteAnna, runLena as runClientDeleteLena, runZoe as runRecentlyUpdated } from './sections/e2-mandant-loeschen.mjs'
 import { run as runH } from './sections/e4-versionierung.mjs'
@@ -70,7 +71,6 @@ try {
   await runA(ctx)
   await runB(ctx)
   await runC(ctx)
-  await runD(ctx)
   await runE(ctx)
   await runDemo(ctx)
   await runClientContent(ctx)
@@ -102,6 +102,9 @@ try {
   await runE1Users(ctx)
   await runClientDeleteAnna(ctx)
   await runSchemaDelete(ctx)
+  await runSchemaDeleteFollowup(ctx)
+  await runPruefer(ctx)
+  await runObjekte(ctx)
   await runClientDeleteLena(ctx)
   await runRecentlyUpdated(ctx)
   await runK(ctx)
