@@ -42,8 +42,7 @@
   data: nur Datenbasis und Datenabschnitte (smoke.mjs --data-only; Vortest und Altlauf entfallen).
   auto: smoke-scope.ps1 entscheidet aus dem Git-Diff (siehe README, "Wann Altlauf?").
   Bei auto und data steht die Entscheidung samt Begruendung als ERSTE Zeile (SCOPE: ...) in der Ausgabedatei.
-  data wird zu full (auto) bzw. abgelehnt (explizit, Exit 2), solange --data-only im Docker-Stack nicht lauffaehig ist
-  (Pruefung Get-DataOnlyBlocker unten) oder -Snapshot gesetzt ist (der Abzug entsteht im Altlauf).
+  data wird zu full, wenn -Snapshot gesetzt ist (der benannte Abzug entsteht im Altlauf).
   Nach Aenderungen an Frontend-Quellen weiterhin -Build angeben.
 
 .PARAMETER ScopeBase
@@ -71,18 +70,6 @@ $ErrorActionPreference = 'Continue'
 if ($Project -eq 'checkit') { throw 'Das Projekt "checkit" ist die eigene Instanz und wird hier nie angefasst.' }
 if (-not $Basis -or $Basis -notmatch '^[a-zA-Z0-9_-]+$') { throw 'Ungueltiger Basisname.' }
 
-# --data-only im Docker-Stack: aufraeumen-datenbasis.mjs nutzt im Seedweg fest den Dev-Container checkitdev-db-1
-# (statt <Projekt>-db-1). Ohne Korrektur wuerde der Abzug aus der falschen Datenbank gezogen. Solange das Muster im Code steht,
-# ist data hier gesperrt. Liefert den Grund oder '' (= lauffaehig).
-function Get-DataOnlyBlocker {
-  $file = Join-Path $Dir 'scripts\smoke\sections\aufraeumen-datenbasis.mjs'
-  if (-not (Test-Path -LiteralPath $file)) { return 'sections/aufraeumen-datenbasis.mjs nicht gefunden' }
-  if ([IO.File]::ReadAllText($file) -match "dataOnly \? 'checkitdev-db-1'") {
-    return '--data-only nutzt im Seedweg den Container checkitdev-db-1 statt <Projekt>-db-1 (sections/aufraeumen-datenbasis.mjs), im Docker-Stack nicht lauffaehig'
-  }
-  return ''
-}
-
 # Scope entscheiden (vor Docker: eine Ablehnung kostet keine Minute)
 $resolved = 'full'
 $scopeNote = 'Standard'
@@ -100,30 +87,21 @@ if ($Scope -ne 'full') {
   if ($resolved -eq 'data' -and $Snapshot) {
     $resolved = 'full'; $scopeNote = "-Snapshot $Snapshot entsteht im Altlauf; $scopeNote"
   }
-  if ($resolved -eq 'data') {
-    $blocker = Get-DataOnlyBlocker
-    if ($blocker) {
-      if ($Scope -eq 'data') {
-        $msg = "SCOPE: data abgelehnt - $blocker"
-        [IO.File]::WriteAllText($Out, $msg + "`n", (New-Object Text.UTF8Encoding $false))
-        $msg; exit 2
-      }
-      $resolved = 'full'; $scopeNote = "data waere moeglich, aber gesperrt ($blocker); $scopeNote"
-    }
-  }
 }
 $header = if ($Scope -eq 'full') { '' } else {
   if ($scopeNote.Length -gt 400) { $scopeNote = $scopeNote.Substring(0, 400) + ' ...' }
   "SCOPE: $resolved (angefordert: $Scope) - $scopeNote"
 }
 
-$smokeArgs = @('scripts/smoke/smoke.mjs', '--base-url', 'http://127.0.0.1:38081', '--basis', $Basis)
+$smokeArgs = @('scripts/smoke/smoke.mjs', '--base-url', 'http://127.0.0.1:38081', '--basis', $Basis, '--compose-project', $Project)
 if ($Snapshot) { $smokeArgs += @('--snapshot-dir', (Join-Path $Dir 'scripts\smoke\snapshots'), '--snapshot-name', $Snapshot, '--compose-project', $Project) }
 if ($resolved -eq 'data') { $smokeArgs += '--data-only' }
 
 if ($DryRun) {
-  if ($header) { [IO.File]::WriteAllText($Out, $header + "`n", (New-Object Text.UTF8Encoding $false)); $header }
-  "DRYRUN: node $($smokeArgs -join ' ')"
+  $plannedCommand = "DRYRUN: node $($smokeArgs -join ' ')"
+  $dryRunOutput = if ($header) { "$header`n$plannedCommand" } else { $plannedCommand }
+  [IO.File]::WriteAllText($Out, $dryRunOutput + "`n", (New-Object Text.UTF8Encoding $false))
+  $dryRunOutput -split "`n"
   exit 0
 }
 

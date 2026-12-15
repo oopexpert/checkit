@@ -1,5 +1,5 @@
 export async function run(ctx) {
-  const { step, ensureAdministrator, navigateDirect, baseUrl, demoClientPath, waitExpression, demoClientDeleteTrigger, clientDeleteRequests, click, evaluate, readDemoClientContentCountsAsAdministrator, demoClientName, require, assertClientDeleteCounts, demoClientCreated, logout, loggedIn, fill, demoManagerName, deletionManagerNewPassword, foreignClientName, demoManagerClientPath, newPassword, clickText, deletionManagerCreated, userName, leaveUnsavedCreateForm, focusDescription, send, userCreated, pageState, dataOnly, basisRestored, execFileSync, join, dirname, fileURLToPath, dataPhase, resolve, validateSnapshot, basisName, restoreBasisSnapshot, composeProject, adminChanged, prepareDataSection, restoreWindowViewport, seed, loginForPartialRun, deferredDataSteps, completed, S, K } = ctx
+  const { step, ensureAdministrator, navigateDirect, baseUrl, demoClientPath, waitExpression, demoClientDeleteTrigger, clientDeleteRequests, click, evaluate, readDemoClientContentCountsAsAdministrator, demoClientName, require, assertClientDeleteCounts, demoClientCreated, logout, loggedIn, fill, demoManagerName, deletionManagerNewPassword, foreignClientName, demoManagerClientPath, newPassword, clickText, deletionManagerCreated, userName, leaveUnsavedCreateForm, focusDescription, send, userCreated, pageState, dataOnly, basisRestored, argument, execFileSync, join, resolve, validateSnapshot, basisName, restoreBasisSnapshot, composeProject, adminChanged, prepareDataSection, restoreWindowViewport, seed, loginForPartialRun, deferredDataSteps, completed, S, K } = ctx
 
   await step('Aufräumen und Mandant löschen', async () => {
     await ensureAdministrator('Demo-Mandant aufräumen')
@@ -147,7 +147,9 @@ export async function run(ctx) {
   if (dataOnly && basisRestored) {
     await step('Datenbasis: eingespielten Abzug verifizieren', async () => {
       try {
-        const output = execFileSync('node', [join(ctx.smokeDir, 'verify-dataset.mjs')], { encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'], env: process.env })
+        // Dev-Modus (ohne --compose-project): verify-dataset.mjs nutzt seinen Standard (Backend direkt, Port 38090); Docker-Stack: ueber baseUrl.
+        const verifyArgs = argument('--compose-project') == null ? [] : ['--api', baseUrl]
+        const output = execFileSync('node', [join(ctx.smokeDir, 'verify-dataset.mjs'), ...verifyArgs], { encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'], env: process.env })
         S.dataPhase  = true
         return output.trim().split(/\r?\n/).at(-1)
       } catch (error) {
@@ -159,13 +161,17 @@ export async function run(ctx) {
     await step('Datenbasis: Abzug einspielen oder per Backend-API anlegen (seed.mjs)', async () => {
       const dir = join(ctx.smokeDir, 'snapshots')
       const root = resolve(ctx.smokeDir, '..', '..')
-      const snapshot = dataOnly ? { valid: false, reason: 'Dev-Modus verwendet den Seedweg' } : validateSnapshot({ dir, name: basisName, repoRoot: root })
+      // Docker-Stack (run-isolated.ps1 uebergibt immer --compose-project): gueltiger Abzug wird eingespielt, sonst Seed im Projektcontainer.
+      // Dev-Modus (--data-only OHNE --compose-project, lokales Backend, Datenbank checkitdev-db-1): wie bisher immer der Seedweg;
+      // ein Einspielen in <Standardprojekt>-db-1 wuerde dort den falschen Container treffen.
+      const devData = dataOnly && argument('--compose-project') == null
+      const snapshot = devData ? { valid: false, reason: 'Dev-Modus verwendet den Seedweg' } : validateSnapshot({ dir, name: basisName, repoRoot: root })
       if (snapshot.valid) {
         const detail = restoreBasisSnapshot(basisName)
         S.dataPhase  = true
         return detail
       }
-      const seedArgs = [join(ctx.smokeDir, 'seed.mjs'), '--api', baseUrl, '--dump', basisName, '--container', dataOnly ? 'checkitdev-db-1' : `${composeProject}-db-1`]
+      const seedArgs = [join(ctx.smokeDir, 'seed.mjs'), '--api', baseUrl, '--dump', basisName, '--container', devData ? 'checkitdev-db-1' : `${composeProject}-db-1`]
       if (!dataOnly || adminChanged) seedArgs.push('--admin-changed')
       try {
         const output = execFileSync('node', seedArgs, { encoding: 'utf8', timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'], env: process.env })
