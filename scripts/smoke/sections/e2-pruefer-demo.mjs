@@ -1,5 +1,5 @@
 export async function run(ctx) {
-  const { step, send, navigateDirect, baseUrl, categoriesPath, waitExpression, evaluate, require, categoryName, restoreWindowViewport, clickText, managerClientName, userName, click, focusDescription, fill, pressKey, secondManagerName, foreignClientName, managerPagePath, pageState, logout, newPassword, loggedIn, demoClientName, demoCategoryName, demoUnitName, demoClientCreated, demoManagerName, deletionManagerNewPassword, demoTypeName, categoryTypeDeleteRequests, S, K } = ctx
+  const { step, send, navigateDirect, baseUrl, categoriesPath, waitExpression, evaluate, require, categoryName, restoreWindowViewport, clickText, managerClientName, userName, click, focusDescription, fill, pressKey, secondManagerName, foreignClientName, managerPagePath, pageState, logout, newPassword, loggedIn, S, K } = ctx
 
   await step('US-2.17 Kategorienseite bei 320 px ohne Seitenscroll', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
@@ -92,8 +92,8 @@ export async function run(ctx) {
     await waitExpression(`!document.querySelector(${JSON.stringify(revokeButton)})`, 'Prüfer aus Liste entfernt')
     await waitExpression(`document.activeElement === document.querySelector('[role=combobox]')`, 'Fokus nach Entzug auf Benutzerauswahl')
     await fill('[role=combobox]', S.secondManagerName )
-      await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().toLowerCase() === ${JSON.stringify(S.secondManagerName .toLowerCase())})`, 'Entzogener Benutzer wieder Kandidat')
-      await require(await evaluate(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().toLowerCase() === ${JSON.stringify(S.secondManagerName .toLowerCase())})`), 'Entzogener Prüfer steht nicht wieder in der Auswahl')
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().toLowerCase() === ${JSON.stringify(S.secondManagerName .toLowerCase())})`, 'Entzogener Benutzer wieder Kandidat')
+    await require(await evaluate(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().toLowerCase() === ${JSON.stringify(S.secondManagerName .toLowerCase())})`), 'Entzogener Prüfer steht nicht wieder in der Auswahl')
     return 'Abbruch/Escape unverändert; bestätigt, 1 Person, Fokus auf Auswahl und Benutzer wieder Kandidat'
   })
 
@@ -148,113 +148,7 @@ export async function run(ctx) {
     await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin') && [...document.querySelectorAll('nav a')].some((link) => link.textContent.trim() === 'Benutzer')`, 'Administrator nach Managerpruefung angemeldet')
     await clickText('nav a', 'Benutzer')
     await waitExpression(`location.pathname === '/users' && document.querySelector('h1')?.textContent.trim() === 'Benutzer' && !!document.querySelector('table')`, 'Benutzerliste nach Managerpruefung')
-    S.loggedIn  = true
+    S.loggedIn = true
     return 'Administrator angemeldet; Benutzerliste als Fortsetzung'
-  })
-
-  const demoClientPath = K.demoClientPath = `/clients/${encodeURIComponent(demoClientName)}/rename`
-
-  const demoManagerClientPath = K.demoManagerClientPath = `/my-clients/${encodeURIComponent(demoClientName)}`
-
-  const demoCategoriesPath = K.demoCategoriesPath = `${K.demoManagerClientPath }/categories`
-
-  const demoTypesPath = `${K.demoManagerClientPath }/check-element-types`
-
-  const demoUnitsPath = K.demoUnitsPath = `${K.demoManagerClientPath }/units-under-test`
-
-  const demoCategoryPath = K.demoCategoryPath = `${K.demoCategoriesPath }/${encodeURIComponent(demoCategoryName)}`
-
-  const demoUnitPath = K.demoUnitPath = `${K.demoUnitsPath }/${encodeURIComponent(demoUnitName)}`
-
-  const demoManagerAssignmentPath = K.demoManagerAssignmentPath = `/clients/${encodeURIComponent(demoClientName)}/managers`
-
-  const demoClientDeleteTrigger = K.demoClientDeleteTrigger = `button[aria-label=${JSON.stringify(`Mandant ‚${demoClientName}‘ mit allen Daten löschen`)}]`
-
-  await step('Mandant und Manager anlegen', async () => {
-    await logout('Bestehende Manager-Sitzung für E2-Demo beenden')
-    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Administratoranmeldung für E2-Demo')
-    S.loggedIn  = false
-    await fill('#username', 'security_admin'); await fill('#password', newPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'Als Administrator für E2-Demo anmelden')
-    await waitExpression(`document.querySelector('.app-account')?.innerText.includes('security_admin') && [...document.querySelectorAll('nav a')].some((link) => link.textContent.trim() === 'Mandanten')`, 'Administrator für E2-Demo angemeldet')
-    S.loggedIn  = true
-    await navigateDirect(`${baseUrl}/clients/new`)
-    await waitExpression(`location.pathname === '/clients/new' && !!document.querySelector('#client-name')`, 'Formular für Klinik Nord')
-    await fill('#client-name', demoClientName)
-    await click(`document.querySelector('button[type=submit]')`, 'Klinik Nord anlegen')
-    await waitExpression(`location.pathname === '/clients' && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoClientName)}))`, 'Klinik Nord in Mandantenliste')
-    S.demoClientCreated  = true
-    await navigateDirect(`${baseUrl}${K.demoManagerAssignmentPath }`)
-    await waitExpression(`location.pathname === ${JSON.stringify(K.demoManagerAssignmentPath )} && !!document.querySelector('[role=combobox]')`, 'Managerzuordnung für Klinik Nord')
-    await fill('[role=combobox]', demoManagerName)
-    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(demoManagerName)})`, 'anna als Managerkandidatin')
-    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
-    await click(`document.querySelector('button[type=submit]')`, 'anna als Manager zuordnen')
-    await waitExpression(`document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(demoManagerName)}) && document.querySelector('.clients-count')?.textContent.trim() === '1 Manager'`, 'anna als Manager angezeigt')
-    return 'Klinik Nord angelegt; anna als Manager zugeordnet'
-  })
-
-  await step('Schema anlegen', async () => {
-    await logout('Administrator für die Managertour abmelden')
-    await waitExpression(`location.pathname === '/login' && !!document.querySelector('#username')`, 'Anmeldung für anna')
-    S.loggedIn  = false
-    await fill('#username', demoManagerName); await fill('#password', deletionManagerNewPassword)
-    await click(`document.querySelector('button[type=submit]')`, 'Als anna anmelden')
-    await waitExpression(`location.pathname !== '/login' && !!document.querySelector('.app-account')?.innerText.includes(${JSON.stringify(demoManagerName)})`, 'anna ist angemeldet')
-    S.loggedIn  = true
-    await navigateDirect(`${baseUrl}/`)
-    await waitExpression(`location.pathname === '/' && !!document.querySelector('h1')`, 'Startseite für anna')
-    await navigateDirect(`${baseUrl}${K.demoCategoriesPath }/new`)
-    await waitExpression(`location.pathname === ${JSON.stringify(`${K.demoCategoriesPath }/new`)} && !!document.querySelector('#category-name')`, 'Kategorieformular')
-    await fill('#category-name', demoCategoryName)
-    await click(`document.querySelector('button[type=submit]')`, 'Kategorie Sanitär anlegen')
-    await waitExpression(`location.pathname === ${JSON.stringify(K.demoCategoriesPath )} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoCategoryName)}))`, 'Kategorie Sanitär gespeichert')
-    await navigateDirect(`${baseUrl}${demoTypesPath}/new`)
-    await waitExpression(`!!document.querySelector('#check-element-type-name') && !!document.querySelector('#check-element-type-unit')`, 'Prüfmerkmaltypformular')
-    await fill('#check-element-type-name', demoTypeName); await fill('#check-element-type-unit', 'Stück')
-    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmaltyp Sauberkeit anlegen')
-    await waitExpression(`location.pathname === ${JSON.stringify(demoTypesPath)} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoTypeName)}) && row.textContent.includes('Stück'))`, 'Sauberkeit mit Einheit Stück gespeichert')
-    await navigateDirect(`${baseUrl}${K.demoUnitsPath }/new`)
-    await waitExpression(`!!document.querySelector('#unit-under-test-name') && !!document.querySelector('[role=combobox]')`, 'Prüfobjektformular')
-    await fill('#unit-under-test-name', demoUnitName); await fill('[role=combobox]', demoCategoryName)
-    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(demoCategoryName)})`, 'Sanitär als Prüfobjektkategorie')
-    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
-    await click(`document.querySelector('button[type=submit]')`, 'Prüfobjekt WC anlegen')
-    await waitExpression(`location.pathname === ${JSON.stringify(K.demoUnitsPath )} && [...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(demoUnitName)}) && row.textContent.includes(${JSON.stringify(demoCategoryName)}))`, 'WC in Kategorie Sanitär gespeichert')
-    return 'Sanitär, Sauberkeit (Stück) und WC angelegt'
-  })
-
-  await step('Gewichtung und Prüfmerkmal', async () => {
-    await navigateDirect(`${baseUrl}${K.demoCategoryPath }`)
-    await waitExpression(`location.pathname === ${JSON.stringify(K.demoCategoryPath )} && !!document.querySelector('[role=combobox]') && !!document.querySelector('#category-type-importance')`, 'Zuordnungsformular für Sauberkeit')
-    await fill('[role=combobox]', demoTypeName)
-    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${demoTypeName} (`)}))`, 'Sauberkeit auswählbar')
-    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
-    await fill('#category-type-importance', '5')
-    await click(`document.querySelector('button[type=submit]')`, 'Sauberkeit mit Gewichtung 5 zuordnen')
-    await waitExpression(`!![...document.querySelectorAll('.category-types__list li')].find((item) => item.textContent.includes(${JSON.stringify(demoTypeName)}) && item.textContent.includes('Gewichtung 5'))`, 'Gewichtung 5 gespeichert')
-    await navigateDirect(`${baseUrl}${K.demoUnitPath }`)
-    await waitExpression(`!!document.querySelector('[role=combobox]') && !!document.querySelector('#check-element-default-quantity')`, 'Prüfmerkmalformular für WC')
-    await fill('[role=combobox]', demoTypeName)
-    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().startsWith(${JSON.stringify(`${demoTypeName} (`)}))`, 'Sauberkeit für WC auswählbar')
-    await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
-    await fill('#check-element-default-quantity', '3')
-    await click(`document.querySelector('button[type=submit]')`, 'Prüfmerkmal mit Standardmenge 3 anlegen')
-    await waitExpression(`!![...document.querySelectorAll('.check-elements__list li')].find((item) => item.textContent.includes(${JSON.stringify(demoTypeName)}) && item.textContent.includes('Standardmenge 3'))`, 'Prüfmerkmal Sauberkeit mit Standardmenge 3')
-    return 'Gewichtung 5; Prüfmerkmal Sauberkeit mit Standardmenge 3'
-  })
-
-  await step('Zuordnung entfernen: blockiert', async () => {
-    await navigateDirect(`${baseUrl}${K.demoCategoryPath }`)
-    const removeAssignment = `button[aria-label=${JSON.stringify(`Zuordnung von ‚${demoTypeName}‘ entfernen`)}]`
-    await waitExpression(`!!document.querySelector(${JSON.stringify(removeAssignment)})`, 'Zuordnung von Sauberkeit mit Prüfmerkmal')
-    const before = categoryTypeDeleteRequests.length
-    await click(`document.querySelector(${JSON.stringify(removeAssignment)})`, 'Zuordnung entfernen öffnen')
-    await click(`document.querySelector('dialog[open] button.button--danger')`, 'Zuordnung trotz Prüfmerkmal entfernen')
-    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('.reference-conflict ul')?.innerText.includes(${JSON.stringify(demoUnitName)})`, 'Dialog bleibt bei CATEGORY_TYPE_IN_USE offen und nennt WC')
-    await waitExpression(`document.activeElement === document.querySelector('dialog[open] button.button--danger')`, 'Fokus bleibt im Dialog bei der Hauptaktion')
-    await require(categoryTypeDeleteRequests.length === before + 1, `Blockierung muss genau ein DELETE ergeben, erhielt ${categoryTypeDeleteRequests.length - before}`)
-    await clickText('dialog[open] button', 'Abbrechen', 'Blockierte Zuordnungsentfernung schließen')
-    return 'CATEGORY_TYPE_IN_USE nennt WC; Dialog und Fokus bleiben erhalten'
   })
 }

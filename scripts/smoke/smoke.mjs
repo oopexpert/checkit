@@ -16,7 +16,7 @@ import { run as runB } from './sections/e2-benutzer-manager.mjs'
 import { run as runC } from './sections/e2-schema.mjs'
 import { run as runD } from './sections/e2-loeschen.mjs'
 import { run as runE } from './sections/e2-pruefer-demo.mjs'
-import { run as runF } from './sections/e3-profile-1-5.mjs'
+import { run as runDemo } from './sections/e2-demo.mjs'
 import { run as runG2 } from './sections/e3-matrix-nachlauf.mjs'
 import { run as runH } from './sections/e4-versionierung.mjs'
 import { run as runI } from './sections/e4-abschluss.mjs'
@@ -67,7 +67,7 @@ try {
   await runC(ctx)
   await runD(ctx)
   await runE(ctx)
-  await runF(ctx)
+  await runDemo(ctx)
   await runG2(ctx)
   await runH(ctx)
   await runI(ctx)

@@ -12,7 +12,7 @@ export async function run(ctx) {
   // Die US-3.x-Prüfprofilabschnitte lesen ihre Profile aus der Datenbasis.
 
   await step('Mandant mit Inhalt -> Löschfolgen sichtbar, Abbruch ohne Wirkung', async () => {
-    // Letzter Schritt davor ist im Volllauf „Löschen mit Abhängigkeit“ aus e3-profile-1-5.mjs (Konto anna);
+    // Paket 2a entfernt die alte Demo-Reise; Paket 2b stellt den vorausgesetzten Mandanten-/Aufräumzustand um.
     // der optionale Snapshot-Schritt direkt darüber verändert die Sitzung ebenfalls nicht.
     await logout('anna vor Mandantenlöschprüfung abmelden')
     await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`,'Administrator vor Mandantenlöschprüfung anmelden')
