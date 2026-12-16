@@ -11,9 +11,9 @@
   4. gibt die Prozess-ID aus und kehrt SOFORT zurueck (nicht blockierend).
 
   Fortschritt in kurzen Abfragen lesen, z. B.:  Get-Content <Out> -Encoding UTF8 | Select-Object -Last 3
-  Ein Lauf ist fertig, wenn die Zeile "Ergebnis:" erscheint. Der Volllauf hat vier Phasen (Vortest, Altlauf ca. 7 Minuten,
-  Datenbasis Restore ca. 20 s oder API-Seed ca. 80 s, datenbasierte Abschnitte ca. 2 Minuten; je Phase eine Zeile "PHASE ...");
-  nach 14 Minuten ohne "Ergebnis:" abbrechen (scripts/smoke/README.md, Abschnitt "Volllauf in vier Phasen"). Danach Projekt entfernen:
+  Ein Lauf ist fertig, wenn die Zeile "Ergebnis:" erscheint. Der Volllauf hat drei Phasen (Vortest, Datenbasis Restore ca. 20 s
+  oder API-Seed ca. 80 s, Datenabschnitte; je Phase eine Zeile "PHASE ..."; gesamt ca. 320 s, mit -Scope data ca. 190 s);
+  nach 14 Minuten ohne "Ergebnis:" abbrechen (scripts/smoke/README.md, Abschnitt "Volllauf in drei Phasen"). Danach Projekt entfernen:
   docker compose -p checkitsmoke down -v   (mit denselben CHECKIT_*-Variablen, siehe unten).
 
   Das Startpasswort wird aus .env gelesen und nie ausgegeben. Der Image-Name checkit-frontend:local ist
@@ -32,17 +32,14 @@
 .PARAMETER Project
   Compose-Projektname (Standard: checkitsmoke; nie "checkit" verwenden).
 
-.PARAMETER Snapshot
-  Name eines Datenbankabzugs. Der Lauf erzeugt ihn vor "Aufraeumen und Mandant loeschen" nach
-  scripts/smoke/snapshots/<Name>.dump (mit festen Dummy-Passwoertern aus seed-accounts.json, siehe README,
-  Abschnitt "Entwicklung mit Abzug"). Einspielen: scripts/smoke/restore-snapshot.ps1.
+.PARAMETER Basis
+  Name der Datenbasis (Standard: basis), Abzug scripts/smoke/snapshots/<Name>.dump.
 
 .PARAMETER Scope
-  full (Standard): kompletter Volllauf mit Altlauf, Verhalten unveraendert.
-  data: nur Datenbasis und Datenabschnitte (smoke.mjs --data-only; Vortest und Altlauf entfallen).
-  auto: smoke-scope.ps1 entscheidet aus dem Git-Diff (siehe README, "Wann Altlauf?").
+  full (Standard): Vortest (Erstanmeldung, leere Datenbank) + Datenbasis + Datenabschnitte.
+  data: ohne Vortest (smoke.mjs --data-only): nur Datenbasis und Datenabschnitte.
+  auto: smoke-scope.ps1 entscheidet aus dem Git-Diff (siehe README, "Wann Vortest?").
   Bei auto und data steht die Entscheidung samt Begruendung als ERSTE Zeile (SCOPE: ...) in der Ausgabedatei.
-  data wird zu full, wenn -Snapshot gesetzt ist (der benannte Abzug entsteht im Altlauf).
   Nach Aenderungen an Frontend-Quellen weiterhin -Build angeben.
 
 .PARAMETER ScopeBase
@@ -59,7 +56,6 @@ param(
   [switch]$Build,
   [string]$Dir = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
   [string]$Project = 'checkitsmoke',
-  [string]$Snapshot = '',
   [string]$Basis = 'basis',
   [ValidateSet('auto', 'full', 'data')][string]$Scope = 'full',
   [string]$ScopeBase = 'HEAD',
@@ -84,9 +80,6 @@ if ($Scope -ne 'full') {
   } else {
     $resolved = 'data'; $scopeNote = 'explizit angefordert'
   }
-  if ($resolved -eq 'data' -and $Snapshot) {
-    $resolved = 'full'; $scopeNote = "-Snapshot $Snapshot entsteht im Altlauf; $scopeNote"
-  }
 }
 $header = if ($Scope -eq 'full') { '' } else {
   if ($scopeNote.Length -gt 400) { $scopeNote = $scopeNote.Substring(0, 400) + ' ...' }
@@ -94,7 +87,6 @@ $header = if ($Scope -eq 'full') { '' } else {
 }
 
 $smokeArgs = @('scripts/smoke/smoke.mjs', '--base-url', 'http://127.0.0.1:38081', '--basis', $Basis, '--compose-project', $Project)
-if ($Snapshot) { $smokeArgs += @('--snapshot-dir', (Join-Path $Dir 'scripts\smoke\snapshots'), '--snapshot-name', $Snapshot, '--compose-project', $Project) }
 if ($resolved -eq 'data') { $smokeArgs += '--data-only' }
 
 if ($DryRun) {

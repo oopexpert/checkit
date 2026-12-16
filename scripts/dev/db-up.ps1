@@ -5,12 +5,12 @@
 .DESCRIPTION
   Ohne -Fresh: laeuft die Datenbank schon und ist gesund, passiert nichts; sonst wird sie gestartet (vorhandenes
   Volume bleibt erhalten). Mit -Fresh: Volume verwerfen (down -v), Datenbank starten und den Abzug
-  scripts/smoke/snapshots/<Name>.dump per docker cp und pg_restore einspielen (wie restore-snapshot.ps1, aber ohne
-  Backend und Frontend zu starten). Fehlt der Abzug, bricht -Fresh VOR dem Verwerfen ab (Meldung); mit -AllowEmpty
+  scripts/smoke/snapshots/<Name>.dump per docker cp und pg_restore einspielen (Backend danach mit backend-up.ps1
+  starten). Fehlt der Abzug, bricht -Fresh VOR dem Verwerfen ab (Meldung); mit -AllowEmpty
   wird stattdessen eine leere Datenbank bereitgestellt (das Backend legt das Schema per Flyway an).
   Das Passwort kommt aus POSTGRES_PASSWORD der lokalen .env und wird nie ausgegeben. Die Projekte "checkit"
   (Auftraggeber) und "checkitsmoke" (Volllauf) werden nie angefasst. Uebriggebliebene Anwendungs-Container des
-  Projekts "checkitdev" (Backend/Frontend aus restore-snapshot.ps1) werden entfernt, weil sie Port 38090 belegen.
+  Projekts "checkitdev" (Altbestand von frueheren Staenden) werden entfernt, weil sie Port 38090 belegen.
   Exit-Code 0 = Datenbank bereit, 1 = Fehler.
 
 .PARAMETER Name
@@ -40,7 +40,7 @@ $dump = Join-Path ([System.IO.Path]::GetFullPath($dump)) "$Name.dump"
 
 if ($Fresh -and -not (Test-Path -LiteralPath $dump) -and -not $AllowEmpty) {
   "FEHLER: Abzug nicht gefunden: $dump"
-  'Das Datenbasis-Skript (scripts/smoke/seed.mjs) kommt in einem Folgepaket; bis dahin: -AllowEmpty (leere Datenbank) oder Abzug per scripts\smoke\run-isolated.ps1 -Snapshot <Name> erzeugen.'
+  'Abhilfe: Datenbasis mit scripts\smoke\seed.ps1 erzeugen oder -AllowEmpty (leere Datenbank).'
   'Die Datenbank wurde nicht veraendert.'
   exit 1
 }
@@ -61,7 +61,7 @@ function Wait-DbHealthy([int]$seconds) {
   return $false
 }
 
-# Anwendungs-Container von restore-snapshot.ps1 belegen Port 38090 und halten Verbindungen zur Datenbank.
+# Alte Anwendungs-Container des Projekts checkitdev belegen Port 38090 und halten Verbindungen zur Datenbank.
 $appContainers = docker ps -a --filter "name=^checkitdev-(backend|frontend)-1$" --format "{{.Names}}" 2>$null
 $hasApp = [bool]$appContainers
 

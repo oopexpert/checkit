@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Entscheidet aus dem Git-Diff, ob ein Rauchtest-Volllauf MIT Altlauf (full) oder nur die Datenabschnitte (data) noetig sind.
+  Entscheidet aus dem Git-Diff, ob ein Rauchtest-Volllauf MIT Vortest (full) oder nur Datenbasis und Datenabschnitte (data) noetig sind.
 
 .DESCRIPTION
   Liest `git diff --name-only --no-renames <Base>` und die ungetrackten Dateien (`git ls-files --others --exclude-standard`)
@@ -8,7 +8,7 @@
   im Zweifel `full`. Ausgabe: erste Zeile `full` oder `data`, danach Begruendungszeilen. Exit-Code immer 0
   (auch bei Git-Fehler: dann `full`, fail-closed).
 
-  Dieselbe Tabelle steht in scripts/smoke/README.md, Abschnitt "Wann Altlauf?". Beide gemeinsam pflegen.
+  Dieselbe Tabelle steht in scripts/smoke/README.md, Abschnitt "Wann Vortest?". Beide gemeinsam pflegen.
   Test: scripts/smoke/smoke-scope.tests.ps1
 
   REGELTABELLE (Reihenfolge = Prioritaet, erste Zeile gewinnt)
@@ -22,14 +22,14 @@
   6   full     frontend/index.html, package*.json, vite.config.*, tsconfig*.json,       Frontend-Bau und -Auslieferung
                nginx.conf
   7   full     scripts/smoke/lib/, scripts/smoke/smoke.mjs                              Rauchtest-Grundlage
-  8   full     scripts/smoke/sections/ ausser e4-* (einleitung-, e2-, e3-, aufraeumen-, c1-)  Altlauf-Abschnitte
+  8   full     scripts/smoke/sections/ ausser e4-* (vortest, datenbasis, c1-, e1- bis e3-)  Abschnitte ausser E4
   9   full     docker-compose*, Dockerfile*                                             Container-Aufbau
-  10  full     frontend/src/ sonst (main.tsx, router.tsx, features/<ausser checks>/,    Seiten, die der Altlauf (E2/E3) befaehrt,
+  10  full     frontend/src/ sonst (main.tsx, router.tsx, features/<ausser checks>/,    Seiten, die E1 bis E3 befahren,
                legal/, assets/)                                                         und globale Dateien
-  11  data     alles andere (z. B. scripts/smoke/dataset/, seed.mjs, *.ps1)             kein Altlauf-Bezug; Abzug ggf. neu erzeugen
+  11  data     alles andere (z. B. scripts/smoke/dataset/, seed.mjs, *.ps1)             kein Laufzeitbezug; Abzug ggf. neu erzeugen
 
   Abweichung von der Grundregel (bewusst konservativ): Regel 10 stuft Feature-Ordner ausser `checks` als full ein, weil
-  der Altlauf deren Seiten befaehrt (E2/E3: clients, users, categories, ... profiles). Soll ein weiterer Bereich seitenlokal
+  E1 bis E3 deren Seiten befahren (clients, users, categories, ... profiles). Soll ein weiterer Bereich seitenlokal
   `data` sein, wird er hier in Regel 3 UND in der README-Tabelle ergaenzt.
 
 .PARAMETER Base
@@ -65,12 +65,12 @@ $Rules = @(
   @{ Scope = 'full'; Pattern = '^frontend/src/(api|auth|components|styles|i18n|lib|hooks)/'; Why = 'gemeinsamer Frontend-Code' },
   @{ Scope = 'full'; Pattern = '^frontend/(index\.html|package(-lock)?\.json|vite\.config\.[^/]*|tsconfig[^/]*\.json|nginx\.conf)$'; Why = 'Frontend-Bau/Auslieferung' },
   @{ Scope = 'full'; Pattern = '^scripts/smoke/(lib/|smoke\.mjs$)';               Why = 'Rauchtest-Grundlage' },
-  @{ Scope = 'full'; Pattern = '^scripts/smoke/sections/';                        Why = 'Altlauf-Abschnitt' },
+  @{ Scope = 'full'; Pattern = '^scripts/smoke/sections/';                        Why = 'Abschnitt ausser E4' },
   @{ Scope = 'full'; Pattern = '(^|/)(docker-compose[^/]*|Dockerfile[^/]*)$';     Why = 'Container-Aufbau' },
-  @{ Scope = 'full'; Pattern = '^frontend/src/';                                  Why = 'Frontend ausserhalb eines E4-Bereichs (Altlauf befaehrt die Seiten)' }
+  @{ Scope = 'full'; Pattern = '^frontend/src/';                                  Why = 'Frontend ausserhalb eines E4-Bereichs (E1 bis E3 befahren die Seiten)' }
 )
 $DefaultScope = 'data'
-$DefaultWhy = 'kein Altlauf-Bezug'
+$DefaultWhy = 'kein Laufzeitbezug'
 
 function Get-ScopeOfPath([string]$path) {
   $p = ($path -replace '\\', '/').Trim()
@@ -114,7 +114,7 @@ if ($Release) {
 } elseif ($results.Count -eq 0) {
   $lines += '  Grund: kein Diff gegen ' + $Base
 } else {
-  $lines += "  Grund: $($results.Count) Datei(en) ohne Altlauf-Bezug"
+  $lines += "  Grund: $($results.Count) Datei(en) ohne Laufzeitbezug"
   foreach ($hit in ($results | Select-Object -First 10)) { $lines += "  Datei: $($hit.Path) -> $($hit.Why)" }
 }
 $scope
