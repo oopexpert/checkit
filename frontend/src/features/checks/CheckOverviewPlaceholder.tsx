@@ -10,6 +10,7 @@ import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { ReasonDialog } from '../../components/ReasonDialog';
+import { RatingProgress, countReasonedRatings } from '../../components/RatingProgress';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
 import { formatDate, formatDateTime } from '../../lib/formatDate';
@@ -228,16 +229,10 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
               : <dd><Link className="button check-overview__complete" to={`${listPath}/${encodeURIComponent(check)}/summary`}>{t('checks.summary.complete')}</Link></dd>}
           </div>
         </dl>
-        {detail.state === 'OPEN' && <section className="check-overview__progress">
-          <progress max={detail.summary.total || 1} value={detail.summary.rated} aria-label={t('checks.overview.progressLabel')} />
-          <p className="check-overview__progress-text" role="status" aria-live="polite">{t('checks.overview.progressRatings', { rated: detail.summary.rated, total: detail.summary.total })}</p>
-        </section>}
-        {detail.state === 'COMPLETED' && (detail.summary.missing > 0 || (detail.summary.excludedUnits ?? 0) > 0) && <ul className="check-overview__summary">
-          {detail.summary.missing > 0 && <li>{t('checks.overview.missingSummary', { count: detail.summary.missing })}</li>}
-          {(detail.summary.excludedUnits ?? 0) > 0 && <li>{t((detail.summary.excludedUnits ?? 0) === 1 ? 'checks.summary.excludedUnits_one' : 'checks.summary.excludedUnits_other', {
-            count: detail.summary.excludedUnits, names: (detail.summary.excludedUnitNames ?? []).join(', '),
-          })}</li>}
-        </ul>}
+        <section className="check-overview__progress">
+          <RatingProgress rated={detail.summary.rated} total={detail.summary.total} reasoned={countReasonedRatings(detail.units)} label={t('checks.overview.progressLabel')} />
+          <p className="check-overview__progress-text" role="status" aria-live="polite">{t(countReasonedRatings(detail.units) > 0 ? 'checks.overview.progressWithReasoned' : 'checks.overview.progressRatings', { rated: detail.summary.rated, total: detail.summary.total, reasoned: countReasonedRatings(detail.units) })}</p>
+        </section>
         {detail.state === 'OPEN' && (firstMissing
           ? <Link className="button check-overview__continue" to={capturePath(firstMissing.unit.name, firstMissing.item.checkElementType)}>{t('checks.overview.continue', { unit: firstMissing.unit.name })}</Link>
           : <p className="check-overview__all-done" role="status">{t('checks.overview.allDone')}</p>)}
@@ -252,7 +247,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
               <button className="button button--secondary" type="button" onClick={() => setQuery('')}>{t('checks.overview.resetSearch')}</button>
             </div>
             : <ul className="check-overview__units" aria-label={t('checks.overview.unitsLabel')}>
-            {visibleUnits.map((unit) => <li className="check-overview__unit" key={unit.name}>
+            {visibleUnits.map((unit) => <li className={unit.reason ? 'check-overview__unit check-overview__unit--excluded' : 'check-overview__unit'} key={unit.name}>
               <div className="check-overview__unit-heading">
                 <h2 ref={(element) => { unitHeadingRefs.current[unit.name] = element; }} tabIndex={-1}>{unit.category ? t('checks.overview.unitHeading', { name: unit.name, category: unit.category }) : unit.name}</h2>
                 {unit.reason && <ReasonedHint label={t('checks.capture.unitReasonSaved', { reason: unit.reason })} id={`check-overview-unit-hint-${encodeURIComponent(unit.name)}`} />}
@@ -294,7 +289,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
                             ? t('checks.overview.itemQuantity', { value: formatQuantity(quantity), unit: item.unit })
                             : t('checks.overview.itemQuantityNoUnit', { value: formatQuantity(quantity) }))}</td>
                         <td className="check-overview__item-hint">{hint && !unit.reason && <ReasonedHint label={hint} id={hintId} />}</td>
-                        <td className="check-overview__item-status">{(() => {
+                        <td className="check-overview__item-status">{unit.reason ? null : (() => {
                           const done = !item.ratings.some((rating) => rating.state === 'MISSING');
                           return <ItemStatusSymbol done={done} label={t(done ? 'checks.overview.itemDone' : 'checks.overview.itemOpen')} />;
                         })()}</td>

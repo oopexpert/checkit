@@ -24,6 +24,12 @@ function renderPage() {
   return { router, ...renderWithI18n(<main><RouterProvider router={router} /></main>) };
 }
 
+/** Wählt in einer Auswahl (Combobox mit Liste) per Mausklick einen Eintrag. */
+async function choose(label: string, option: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: label }));
+  await userEvent.click(within(screen.getByRole('listbox', { name: label })).getByRole('option', { name: option }));
+}
+
 describe('ChecksPage', () => {
   afterEach(() => { vi.resetAllMocks(); resetApiClientForTests(); });
 
@@ -73,7 +79,7 @@ describe('ChecksPage', () => {
     const links = await screen.findAllByRole('link', { name: /öffnen/ });
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAccessibleName(/Standard/);
-    expect(within(links[0]!).getByText('Version 3')).toBeInTheDocument();
+    expect(within(links[0]!).getByText('(Version 3)')).toBeInTheDocument();
     expect(within(links[0]!).getByText('Offen')).toBeInTheDocument();
     expect(within(links[0]!).getByText(/10\.12\.2026/)).toBeInTheDocument();
     expect(screen.getByText('2 Prüfungen')).toBeInTheDocument();
@@ -93,11 +99,20 @@ describe('ChecksPage', () => {
     expect(await runAxe(manager.container)).toEqual([]);
   });
 
+  it('nennt beim Warten auf die Mandantenprüfung "Prüfungen werden geladen…", nicht den Mandanten', async () => {
+    vi.mocked(fetchMyClient).mockReturnValue(new Promise(() => undefined));
+    renderPage();
+    expect(await screen.findByText('Prüfungen werden geladen…')).toBeInTheDocument();
+    expect(screen.queryByText('Mandant wird geladen…')).not.toBeInTheDocument();
+    expect(fetchChecks).not.toHaveBeenCalled();
+  });
+
   it('zeigt Lade-, Fehler- und Leerzustände und kann die Liste erneut laden', async () => {
     let resolve!: (value: { checks: CheckRecord[] }) => void;
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'INSPECTOR' });
     vi.mocked(fetchChecks).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
     const { container, unmount } = renderPage();
+    await waitFor(() => expect(fetchChecks).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('Prüfungen werden geladen…')).toBeInTheDocument();
     await act(async () => resolve({ checks: [{ check: 'x', profile: 'Standard', releaseNumber: 1, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' }] }));
     expect(await screen.findByRole('link', { name: /Standard, angelegt am .*öffnen/ })).toHaveAttribute('href', '/my-clients/%C3%84hre%20%26%20Co/checks/x');
@@ -114,25 +129,95 @@ describe('ChecksPage', () => {
     failed.unmount();
   });
 
-  it('filtert Status und Prüfprofil als Auswahl der Liste und aktualisiert Zähler und Adresse', async () => {
+  it('zeigt standardmäßig nur offene Prüfungen; "Alle" und "Abgeschlossen" stehen in der Adresse', async () => {
     vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'INSPECTOR' });
     vi.mocked(fetchChecks).mockResolvedValue({ checks: [
       { check: 'open', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' },
       { check: 'done', profile: 'Küche', releaseNumber: 1, createdAt: '2026-12-09T12:00:00Z', state: 'COMPLETED' },
     ] });
     const { router } = renderPage();
-    await screen.findByText('2 Prüfungen');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'OPEN');
     expect(await screen.findByText('1 von 2 Prüfungen')).toBeInTheDocument();
-    expect(router.state.location.search).toBe('?state=OPEN');
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Offen');
+    expect(router.state.location.search).toBe('');
     expect(screen.getByRole('link', { name: /Standard/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Küche/ })).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Prüfprofil' }), 'Küche');
-    expect(await screen.findByText('Keine Prüfung entspricht dem Filter.')).toBeInTheDocument();
-    expect(router.state.location.search).toBe('?state=OPEN&profile=K%C3%BCche');
-    await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
-    expect(router.state.location.search).toBe('');
+    await choose('Status', 'Alle');
     expect(await screen.findByText('2 Prüfungen')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?state=ALL');
+    await choose('Status', 'Abgeschlossen');
+    expect(await screen.findByText('1 von 2 Prüfungen')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?state=COMPLETED');
+    expect(screen.getByRole('link', { name: /Küche/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Standard/ })).not.toBeInTheDocument();
+    await choose('Status', 'Offen');
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('filtert nach Prüfprofil und setzt die Filter auf "Alle" zurück', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'INSPECTOR' });
+    vi.mocked(fetchChecks).mockResolvedValue({ checks: [
+      { check: 'open', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' },
+      { check: 'done', profile: 'Küche', releaseNumber: 1, createdAt: '2026-12-09T12:00:00Z', state: 'COMPLETED' },
+    ] });
+    const { router } = renderPage();
+    await screen.findByText('1 von 2 Prüfungen');
+    await choose('Prüfprofil', 'Küche');
+    expect(await screen.findByText('Keine Prüfung entspricht dem Filter.')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?profile=K%C3%BCche');
+    await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+    expect(router.state.location.search).toBe('?state=ALL');
+    expect(await screen.findByText('2 Prüfungen')).toBeInTheDocument();
+  });
+
+  it('zeigt Offen als blauen Kreis mit Fragezeichen und Abgeschlossen grün hinterlegt mit grünem Haken, auch in der Auswahl', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'INSPECTOR' });
+    vi.mocked(fetchChecks).mockResolvedValue({ checks: [
+      { check: 'open', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' },
+      { check: 'done', profile: 'Küche', releaseNumber: 1, createdAt: '2026-12-09T12:00:00Z', state: 'COMPLETED' },
+    ] });
+    const { container } = renderPage();
+    await screen.findByText('1 von 2 Prüfungen');
+    const open = screen.getByRole('link', { name: /Standard/ });
+    expect(open.querySelector('.status-symbol--open')).not.toBeNull();
+    expect(within(open).getByText('Offen')).toHaveClass('visually-hidden');
+    expect(open.closest('li')).not.toHaveClass('checks-list__item--completed');
+    await choose('Status', 'Alle');
+    const done = await screen.findByRole('link', { name: /Küche/ });
+    expect(done.querySelector('.status-symbol--done')).not.toBeNull();
+    expect(within(done).getByText('Abgeschlossen')).toHaveClass('visually-hidden');
+    expect(done.closest('li')).toHaveClass('checks-list__item--completed');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
+    const options = within(screen.getByRole('listbox', { name: 'Status' })).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['Alle', 'Offen', 'Abgeschlossen']);
+    expect(options[0]!.querySelector('.status-symbol')).toBeNull();
+    expect(options[1]!.querySelector('.status-symbol--open')).not.toBeNull();
+    expect(options[2]!.querySelector('.status-symbol--done')).not.toBeNull();
+    expect(await runAxe(container)).toEqual([]);
+  });
+
+  it('bedient die Statusauswahl per Tastatur und schließt sie mit Escape ohne Änderung', async () => {
+    vi.mocked(fetchMyClient).mockResolvedValue({ name: 'Ähre & Co', role: 'INSPECTOR' });
+    vi.mocked(fetchChecks).mockResolvedValue({ checks: [
+      { check: 'open', profile: 'Standard', releaseNumber: 3, createdAt: '2026-12-10T12:00:00Z', state: 'OPEN' },
+      { check: 'done', profile: 'Küche', releaseNumber: 1, createdAt: '2026-12-09T12:00:00Z', state: 'COMPLETED' },
+    ] });
+    const { router } = renderPage();
+    await screen.findByText('1 von 2 Prüfungen');
+    const select = screen.getByRole('combobox', { name: 'Status' });
+    select.focus();
+    expect(select).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(select).toHaveAttribute('aria-expanded', 'true');
+    expect(select).toHaveAttribute('aria-activedescendant', expect.stringContaining('option-1'));
+    await userEvent.keyboard('{Escape}');
+    expect(select).toHaveAttribute('aria-expanded', 'false');
+    expect(router.state.location.search).toBe('');
+    await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
+    expect(router.state.location.search).toBe('?state=COMPLETED');
+    expect(select).toHaveTextContent('Abgeschlossen');
+    expect(select).toHaveFocus();
+    await userEvent.keyboard('{Enter}{Home}{Enter}');
+    expect(router.state.location.search).toBe('?state=ALL');
   });
 
   it('zeigt die Lösch-Hinweiszeile aus Router-State bei der Liste als Status', async () => {

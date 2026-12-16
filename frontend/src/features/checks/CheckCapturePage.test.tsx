@@ -45,7 +45,7 @@ describe('CheckCapture', () => {
     expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
     expect(view.container.querySelector('#capture-quantity')).not.toHaveAttribute('placeholder');
     expect(screen.getByText('1 von 3 Bewertungen')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '1');
+    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('aria-valuenow', '1');
     expect(screen.queryByRole('button', { name: 'Nächste offene Bewertung' })).not.toBeInTheDocument();
     expect(view.deps.saveQuantity).not.toHaveBeenCalled();
     expect(await runAxe(view.container)).toEqual([]);

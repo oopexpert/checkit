@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
+import { RatingProgress, countReasonedRatings } from '../../components/RatingProgress';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
 import { SaveToast } from './SaveToast';
@@ -712,8 +713,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       {detail && current && <>
         {readOnly && <p className="check-capture__readonly">{t('checks.capture.completed')}</p>}
         <section className="check-capture__progress">
-          <progress max={displayDetail!.summary.total || 1} value={displayDetail!.summary.rated} aria-label={t('checks.overview.progressLabel')} />
-          <p className="check-capture__progress-text">{t('checks.overview.progress', { rated: displayDetail!.summary.rated, total: displayDetail!.summary.total })}</p>
+          <RatingProgress rated={displayDetail!.summary.rated} total={displayDetail!.summary.total} reasoned={countReasonedRatings(displayDetail!.units)} label={t('checks.overview.progressLabel')} />
+          <p className="check-capture__progress-text">{t(countReasonedRatings(displayDetail!.units) > 0 ? 'checks.overview.progressWithReasoned' : 'checks.overview.progress', { rated: displayDetail!.summary.rated, total: displayDetail!.summary.total, reasoned: countReasonedRatings(displayDetail!.units) })}</p>
         </section>
         {!readOnly && !nextMissing && <p className="check-capture__all-done">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>}
         {unitExcluded && <p className="check-capture__reason" role="status">{t('checks.capture.unitReasonSaved', { reason: current.unit.reason })}</p>}

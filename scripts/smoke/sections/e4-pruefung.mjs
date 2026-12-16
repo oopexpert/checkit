@@ -140,6 +140,11 @@ export async function run(ctx) {
     try {
       await waitExpression(`innerWidth===320&&document.querySelector('.checks-list')?.innerText.includes(${JSON.stringify(accounts.ben.username)})&&document.documentElement.scrollWidth<=document.documentElement.clientWidth`, 'US-4.9 Liste mit Ersteller bei 320 px')
       await require(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`), 'Prüfungsliste erzeugt bei 320 px Seitenscroll')
+      await waitExpression(`!!document.querySelector('.checks-list__item .checks-list__continue')`, 'US-4.9 Fortsetzen-Knopf der offenen Prüfung')
+      const cardLayout = await evaluate(`(()=>{const item=document.querySelector('.checks-list__item');const rect=(e)=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}};return {item:rect(item),symbol:rect(item.querySelector('.status-symbol')),title:rect(item.querySelector('.checks-list__title')),titleText:item.querySelector('.checks-list__title').textContent.trim(),time:rect(item.querySelector('time')),button:rect(item.querySelector('.checks-list__continue'))}})()`)
+      await require(/\(Version 1\)$/.test(cardLayout.titleText), `Version steht nicht in Klammern hinter dem Prüfprofilnamen: ${JSON.stringify(cardLayout)}`)
+      await require(cardLayout.item.right - cardLayout.symbol.right < 24 && cardLayout.symbol.top - cardLayout.item.top < 24 && cardLayout.symbol.left > cardLayout.title.left, `Statussymbol steht nicht rechts oben in der Karte: ${JSON.stringify(cardLayout)}`)
+      await require(cardLayout.item.right - cardLayout.button.right < 24 && cardLayout.item.bottom - cardLayout.button.bottom < 24 && cardLayout.button.top >= cardLayout.time.bottom, `Fortsetzen-Knopf steht nicht rechts unten in der Karte: ${JSON.stringify(cardLayout)}`)
     } finally { await restoreWindowViewport() }
     return 'Prüfer sieht nur eigene; cora weder Liste noch Adresse; Managerin sieht Ersteller/Zustand/Version; 320 px ohne Seitenscroll'
   })

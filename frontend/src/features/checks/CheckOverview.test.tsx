@@ -46,14 +46,14 @@ describe('CheckOverview', () => {
     expect(screen.getByRole('rowheader', { name: 'Mülleimer' })).toBeInTheDocument();
     expect(screen.queryByText('0 von 2 Bewertungen')).not.toBeInTheDocument();
     expect(screen.getByText('0 von 3 Bewertungen')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('max', '3');
+    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('aria-valuemax', '3');
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' }).compareDocumentPosition(screen.getByText('0 von 3 Bewertungen')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Fortsetzen: Weiter mit WC 2' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-id/units/WC%202/items/M%C3%BClleimer');
     expect(screen.queryByText('3 Bewertungen fehlen')).not.toBeInTheDocument();
     expect(screen.getAllByText('Offen')).toHaveLength(2);
     expect(view.container.querySelectorAll('.check-overview__ratings')).toHaveLength(0);
     expect(view.container).not.toHaveTextContent('fehlend');
-    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '0');
+    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('aria-valuenow', '0');
     expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual(['WC 2 (Sanitär)', 'Flur EG (Flur)']);
     expect(view.container.textContent).not.toContain('private-id');
     expect(screen.getByRole('link', { name: 'Zu den Prüfungen' })).toHaveAttribute('href', '/my-clients/Acme/checks');
@@ -148,6 +148,9 @@ describe('CheckOverview', () => {
     expect(within(excludedTable).queryByRole('link', { name: 'Mülleimer' })).not.toBeInTheDocument();
     expect(within(excludedTable).queryByRole('button', { name: 'Mülleimer' })).not.toBeInTheDocument();
     expect(within(excludedTable).queryByRole('img', { name: 'Prüfmerkmal begründet nicht bewertet' })).not.toBeInTheDocument();
+    expect(within(excludedTable).queryByText('Bewertet')).not.toBeInTheDocument();
+    expect(within(excludedTable).queryByText('Offen')).not.toBeInTheDocument();
+    expect(excludedTable.querySelector('.check-overview__item-status svg')).toBeNull();
     await userEvent.click(action);
     expect(setUnitReason).toHaveBeenCalledOnce();
     expect(setUnitReason).toHaveBeenCalledWith('Acme', 'private-id', 'WC 2', null);
@@ -343,7 +346,7 @@ describe('CheckOverview', () => {
 
   it('abgeschlossen: Prüfmerkmal ist ein Link zum Lesemodus statt Aufklappen', async () => {
     const completedData: CheckStructure = { ...structure, state: 'COMPLETED', completedAt: '2026-12-10T13:32:00Z',
-      summary: { ...structure.summary, rated: 1, missing: 2, reasonedItems: 1, missingRatings: structure.summary.missingRatings.slice(0, 2) }, units: [
+      summary: { ...structure.summary, rated: 3, missing: 0, reasonedItems: 1, missingRatings: [] }, units: [
       { ...structure.units[0], items: [
         { ...structure.units[0].items[0], quantity: 3, reason: 'Tür verschlossen', ratings: [
           { qualityElementType: 'bestückt', value: 2, state: 'RATED' }, { qualityElementType: 'geleert', value: null, state: 'REASONED' },
@@ -356,7 +359,10 @@ describe('CheckOverview', () => {
     const view = renderOverview(async () => completedData);
     await screen.findByRole('heading', { name: 'Standard – Version 3' });
     expect((await screen.findByText('Abgeschlossen am')).parentElement).toHaveTextContent('10.12.2026, 14:32');
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('aria-valuenow', '3');
+    expect(screen.getByText('3 von 3 Bewertungen, davon 2 begründet nicht bewertet')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' }).querySelector('.rating-progress__segment--reasoned')).not.toBeNull();
+    expect(view.container.querySelector('.check-overview__summary')).toBeNull();
     expect(screen.queryByRole('link', { name: /Fortsetzen/u })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Mülleimer' })).toHaveAttribute('href', '/my-clients/Acme/checks/private-id/units/WC%202/items/M%C3%BClleimer');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -385,7 +391,9 @@ describe('CheckOverview', () => {
     expect(within(table).queryByRole('button', { name: 'Mülleimer' })).not.toBeInTheDocument();
     expect(within(table).queryByRole('img', { name: 'Prüfmerkmal begründet nicht bewertet' })).not.toBeInTheDocument();
     expect(view.container.querySelector('.check-overview__item-details')).toBeNull();
-    expect(view.container.querySelector('.check-overview__summary')).toHaveTextContent('1 Prüfobjekt komplett nicht bewertet: WC 2');
+    expect(view.container.querySelector('.check-overview__summary')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'WC 2 (Sanitär)' }).closest('.check-overview__unit')).toHaveClass('check-overview__unit--excluded');
+    expect(screen.getByRole('heading', { level: 2, name: /Flur EG/u }).closest('.check-overview__unit')).not.toHaveClass('check-overview__unit--excluded');
     expect(await runAxe(view.container)).toEqual([]);
   });
 
@@ -406,7 +414,8 @@ describe('CheckOverview', () => {
     expect(within(cells[1]).getByRole('img')).toHaveAttribute('tabindex', '0');
     expect(cells[1].querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(cells[2]).toHaveTextContent('Bewertet');
-    expect(view.container.querySelector('.check-overview__summary')).toHaveTextContent('3 Bewertungen fehlen');
+    expect(view.container.querySelector('.check-overview__summary')).toBeNull();
+    expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
   });
 

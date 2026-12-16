@@ -5,11 +5,13 @@ import { fetchCheckStructure, fetchChecks, type CheckRecord, type CheckStructure
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { FilterSelect } from '../../components/FilterSelect';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDateTime } from '../../lib/formatDate';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
+import { ItemStatusSymbol } from './ItemStatusSymbol';
 
 export interface ChecksDeps {
   client: string;
@@ -34,7 +36,9 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
   const role = deps.role;
   const clientName = canonicalClient || client;
   const params = new URLSearchParams(location.search);
-  const selectedState = params.get('state') ?? '';
+  // Standard ist "Offen"; "Alle" steht als state=ALL in der Adresse, damit es sich vom Standard unterscheidet.
+  const stateParam = params.get('state');
+  const selectedState = stateParam === null ? 'OPEN' : (stateParam === 'OPEN' || stateParam === 'COMPLETED' ? stateParam : '');
   const selectedProfile = params.get('profile') ?? '';
   const [checks, setChecks] = useState<CheckRecord[]>();
   const [resumeTargets, setResumeTargets] = useState<Record<string, { unit: string; item: string } | null>>({});
@@ -74,16 +78,27 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found') return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('checks.heading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
-  if (membership !== 'member') return <section className="page"><p className="status-loading" role="status">{t('categories.loadingMembership')}</p></section>;
+  if (membership !== 'member') return <section className="page"><p className="status-loading" role="status">{t('checks.loading')}</p></section>;
 
   const clientPath = `/my-clients/${encodeURIComponent(clientName)}`;
   const visibleChecks = checks?.filter((check) => (!selectedState || check.state === selectedState)
     && (!selectedProfile || check.profile === selectedProfile));
   const updateFilter = (key: 'state' | 'profile', value: string) => {
     const next = new URLSearchParams(location.search);
-    if (value) next.set(key, value); else next.delete(key);
+    if (key === 'state') {
+      if (value === 'OPEN') next.delete('state'); else next.set('state', value === '' ? 'ALL' : value);
+    } else if (value) next.set(key, value); else next.delete(key);
     void navigate({ search: next.toString() ? `?${next.toString()}` : '' }, { replace: true });
   };
+  const stateOptions = [
+    { value: '', label: t('checks.filter.all') },
+    { value: 'OPEN', label: t('checks.state.open'), icon: <ItemStatusSymbol done={false} /> },
+    { value: 'COMPLETED', label: t('checks.state.completed'), icon: <ItemStatusSymbol done /> },
+  ];
+  const profileOptions = [
+    { value: '', label: t('checks.filter.all') },
+    ...[...new Set((checks ?? []).map((check) => check.profile))].sort((a, b) => a.localeCompare(b, 'de')).map((profile) => ({ value: profile, label: profile })),
+  ];
   return <section className="page">
     <BackLink to={clientPath}>{t('checks.back')}</BackLink>
     <p className="category-context">{clientName}</p>
@@ -94,33 +109,25 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
       {checks === undefined && !failed && <p className="status-loading" role="status" aria-live="polite">{t('checks.loading')}</p>}
       {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('checks.retry')}</button></div>}
       {checks && checks.length > 0 && <div className="checks-filters">
-        <label>{t('checks.filter.state')}<select value={selectedState} onChange={(event) => updateFilter('state', event.target.value)}>
-          <option value="">{t('checks.filter.all')}</option>
-          <option value="OPEN">{t('checks.state.open')}</option>
-          <option value="COMPLETED">{t('checks.state.completed')}</option>
-        </select></label>
-        <label>{t('checks.filter.profile')}<select value={selectedProfile} onChange={(event) => updateFilter('profile', event.target.value)}>
-          <option value="">{t('checks.filter.all')}</option>
-          {[...new Set(checks.map((check) => check.profile))].sort((a, b) => a.localeCompare(b, 'de')).map((profile) => <option key={profile} value={profile}>{profile}</option>)}
-        </select></label>
+        <FilterSelect label={t('checks.filter.state')} value={selectedState} options={stateOptions} onChange={(value) => updateFilter('state', value)} />
+        <FilterSelect label={t('checks.filter.profile')} value={selectedProfile} options={profileOptions} onChange={(value) => updateFilter('profile', value)} />
       </div>}
       {checks?.length === 0 && <p role="status" aria-live="polite">{t('checks.empty')}</p>}
       {visibleChecks && checks && checks.length > 0 && visibleChecks.length === 0 && <div role="status" aria-live="polite">
         <p>{t('checks.filter.noResults')}</p>
-        <button className="button button--secondary" type="button" onClick={() => navigate({ search: '' }, { replace: true })}>{t('checks.filter.reset')}</button>
+        <button className="button button--secondary" type="button" onClick={() => navigate({ search: '?state=ALL' }, { replace: true })}>{t('checks.filter.reset')}</button>
       </div>}
       {visibleChecks && visibleChecks.length > 0 && checks && <>
-        <p className="list-count">{selectedState || selectedProfile
+        <p className="list-count">{visibleChecks.length < checks.length
           ? t('checks.filteredCount', { count: visibleChecks.length, total: checks.length })
           : t('checks.count', { count: checks.length })}</p>
         <ul className="checks-list">
-          {visibleChecks.map((check) => <li className="checks-list__item" key={check.check}>
+          {visibleChecks.map((check) => <li className={check.state === 'COMPLETED' ? 'checks-list__item checks-list__item--completed' : 'checks-list__item'} key={check.check}>
              <Link to={`${clientPath}/checks/${encodeURIComponent(check.check)}`} aria-label={t('checks.open', { profile: check.profile, date: formatDateTime(check.createdAt, i18n.resolvedLanguage) })}>
-              <span className="checks-list__profile">{check.profile}</span>
-              <span>{t('checks.version', { number: check.releaseNumber })}</span>
+              <span className="checks-list__title"><span className="checks-list__profile">{check.profile}</span>{' '}<span className="checks-list__version">({t('checks.version', { number: check.releaseNumber })})</span></span>
+              <ItemStatusSymbol done={check.state === 'COMPLETED'} label={check.state === 'OPEN' ? t('checks.state.open') : t('checks.state.completed')} />
               <time dateTime={check.createdAt}>{formatDateTime(check.createdAt, i18n.resolvedLanguage)}</time>
-              <span>{check.state === 'OPEN' ? t('checks.state.open') : t('checks.state.completed')}</span>
-              {role === 'MANAGER' && check.createdBy && <span>{t('checks.creator', { name: check.createdBy })}</span>}
+              {role === 'MANAGER' && check.createdBy && <span className="checks-list__creator">{t('checks.creator', { name: check.createdBy })}</span>}
              </Link>
              {check.state === 'OPEN' && resumeTargets[check.check] && <Link className="checks-list__continue button button--secondary" to={`${clientPath}/checks/${encodeURIComponent(check.check)}/units/${encodeURIComponent(resumeTargets[check.check]!.unit)}/items/${encodeURIComponent(resumeTargets[check.check]!.item)}`}>{t('checks.overview.continue', { unit: resumeTargets[check.check]!.unit })}</Link>}
            </li>)}

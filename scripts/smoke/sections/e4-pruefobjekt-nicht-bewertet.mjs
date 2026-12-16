@@ -147,7 +147,7 @@ export async function run(ctx) {
     await require(excludedCard.reasonParagraph === false, `Der frühere Absatz mit Ausschlussgrund steht noch in der Karte: ${JSON.stringify(excludedCard)}`)
     await require(excludedCard.rowHeader === itemName && excludedCard.rowControl === false,
       `Prüfmerkmal der ausgeschlossenen Karte ist keine reine Tabellenzeile ohne Link oder Knopf: ${JSON.stringify(excludedCard)}`)
-    await require(excludedCard.rowHint === false && excludedCard.quantity === '3 Stück' && excludedCard.status === 'Bewertet',
+    await require(excludedCard.rowHint === false && excludedCard.quantity === '3 Stück' && excludedCard.status === '',
       `Zeilenhinweis, Menge oder Zustandssymbol der ausgeschlossenen Karte weicht von der Vorgabe ab: ${JSON.stringify(excludedCard)}`)
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {

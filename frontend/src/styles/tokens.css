@@ -15,6 +15,9 @@
   --color-status-warning: #755000;
   --color-status-unknown: #566070;
   --color-error-surface: #fff1f0;
+  --color-warning-surface: #fff8e1;
+  --color-warning-border: #a67c00;
+  --color-success-surface: #eaf6ec;
   --color-on-status: #ffffff;
   --color-overlay: rgb(0 0 0 / 55%);
   --shadow-overlay: 0 0 var(--space-4) rgb(0 0 0 / 30%);

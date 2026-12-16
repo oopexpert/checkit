@@ -272,6 +272,7 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.capture.errors.QUANTITY_MUST_BE_POSITIVE).toContain('Menge 0 ist nicht möglich');
     expect(de.checks.capture.errors.QUANTITY_MUST_BE_POSITIVE).toContain('{{action}}');
     expect(de.checks.capture).not.toHaveProperty('zeroNext');
-    expect(de.checks.overview.missingSummary_other).toContain('Bewertungen fehlen');
+    expect(de.checks.overview).not.toHaveProperty('missingSummary_one');
+    expect(de.checks.overview).not.toHaveProperty('missingSummary_other');
   });
 });
