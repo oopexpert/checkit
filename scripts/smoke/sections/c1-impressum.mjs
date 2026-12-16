@@ -62,6 +62,45 @@ export async function run(ctx) {
     return 'Footer-Link oeffnet neuen Tab; /hilfe/index.html, Fachseite, CSS und Logo kommen als statische Dateien (nicht als App-Startseite)'
   })
 
+  // US-C1.2 Zurueck vom Impressum (abgemeldet, ohne Datenaenderung). Position: nach den C1.1-Schritten, davor der
+  // angemeldete Schritt. Ende: /login, abgemeldet (Folgezustand wie vorher).
+  await step('C1-US-C1.2 anonym Zurueck vom Impressum fuehrt zur Anmeldung', async () => {
+    await navigateDirect(`${baseUrl}/login`)
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')&&!!document.querySelector('footer a[href="/impressum"]')`, 'Loginformular und Impressumslink')
+    await click(`document.querySelector('footer a[href="/impressum"]')`, 'Impressumslink im Fussbereich')
+    await waitExpression(`location.pathname==='/impressum'&&document.querySelector('h1')?.textContent.trim()==='Impressum'`, 'Impressumsseite nach Klick aus der Anmeldung')
+    const back = await evaluate(`(()=>{const a=document.querySelector('main a.manager-back-link');return {text:a?.textContent.trim(),href:a?.getAttribute('href'),first:a===document.querySelector('main a'),focusOnH1:document.activeElement===document.querySelector('h1')}})()`)
+    await require(back.text==='Zurück'&&back.href==='/'&&back.first&&back.focusOnH1, `Zurueck-Link nach Navigation aus der Anwendung ungueltig: ${JSON.stringify(back)}`)
+    await click(`document.querySelector('main a.manager-back-link')`, 'Zurueck-Link auf der Impressumsseite')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'Zurueck auf der Anmeldeseite')
+    return 'Zurueck vom Impressum landet wieder auf der Anmeldeseite (Formular sichtbar)'
+  })
+
+  await step('C1-US-C1.2 anonym Direktaufruf bietet Zur Startseite an', async () => {
+    await navigateDirect(`${baseUrl}/impressum`)
+    await waitExpression(`location.pathname==='/impressum'&&!!document.querySelector('main a.manager-back-link')&&!!document.querySelector('a[href^="mailto:"]')`, 'Impressum nach Direktaufruf mit Rueck-Link')
+    const back = await evaluate(`(()=>{const a=document.querySelector('main a.manager-back-link');return {text:a.textContent.trim(),href:a.getAttribute('href')}})()`)
+    await require(back.text==='Zur Startseite'&&back.href==='/', `Direktaufruf zeigt nicht "Zur Startseite": ${JSON.stringify(back)}`)
+    await click(`document.querySelector('main a.manager-back-link')`, 'Link Zur Startseite')
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'Anmeldeseite nach Zur Startseite')
+    return 'Direktaufruf: Zur Startseite fuehrt abgemeldet zur Anmeldung'
+  })
+
+  await step('C1-US-C1.2 anonym 320 px: Rueck-Link sichtbar ohne Ueberlauf', async () => {
+    await navigateDirect(`${baseUrl}/impressum`)
+    await waitExpression(`!!document.querySelector('main a.manager-back-link')`, 'Impressum vor 320-px-Pruefung')
+    await ctx.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true })
+    try {
+      await waitExpression(`innerWidth===320&&!!document.querySelector('main a.manager-back-link')`, '320-px-Ansicht mit Rueck-Link')
+      const layout = await evaluate(`(()=>{const a=document.querySelector('main a.manager-back-link').getBoundingClientRect();const h=document.querySelector('h1').getBoundingClientRect();return {scrollWidth:document.documentElement.scrollWidth,left:a.left,right:a.right,height:a.height,aboveHeading:a.bottom<=h.top}})()`)
+      await require(layout.scrollWidth===320&&layout.left>=0&&layout.right<=320&&layout.height>=44&&layout.aboveHeading, `Rueck-Link bei 320 px ungueltig: ${JSON.stringify(layout)}`)
+    } finally { await restoreWindowViewport() }
+    // Folgezustand herstellen: der naechste Abschnitt (angemeldet) erwartet die Anmeldeseite.
+    await navigateDirect(`${baseUrl}/login`)
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('#username')`, 'Anmeldeseite als Folgezustand')
+    return 'Rueck-Link steht bei 320 px innerhalb des Fensters, mindestens 44 px hoch, ueber der Ueberschrift'
+  })
+
   await step('C1-US-C1.1 angemeldet Rahmen bleibt und Zurueck fuehrt zur vorigen Seite', async () => {
     await waitExpression(`!!document.querySelector('.app-account')&&!!document.querySelector('footer a[href="/impressum"]')`, 'Angemeldeter Seed-Benutzer ben')
     await require(await evaluate(`document.querySelector('.account-menu__trigger strong')?.textContent.trim()===${JSON.stringify(ctx.seed.ben.username)}`), 'Der angemeldete Seed-Benutzer ist nicht ben')

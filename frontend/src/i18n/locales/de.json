@@ -113,7 +113,9 @@
       "name": "Name",
       "address": "Anschrift",
       "contact": "Kontakt",
-      "email": "E-Mail"
+      "email": "E-Mail",
+      "back": "Zurück",
+      "toStart": "Zur Startseite"
     },
     "documentation": {
       "link": "Online-Doku",

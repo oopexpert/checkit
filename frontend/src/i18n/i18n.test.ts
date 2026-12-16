@@ -33,6 +33,8 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
       address: 'Anschrift',
       contact: 'Kontakt',
       email: 'E-Mail',
+      back: 'Zurück',
+      toStart: 'Zur Startseite',
     });
   });
   it('findet Quelldateien (Test ist nicht leer gelaufen)', () => {

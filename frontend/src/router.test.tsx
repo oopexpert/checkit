@@ -349,6 +349,39 @@ describe('Produktive Routentabelle', () => {
     expect(screen.getByRole('link', { name: 'Impressum' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('fuehrt anonym vom Impressum mit "Zurück" wieder zur Anmeldung', async () => {
+    const user = userEvent.setup();
+    const { router } = renderProductionRoutes(['/login']);
+    await screen.findByRole('heading', { name: 'Anmelden' });
+    await user.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Impressum' }));
+    await screen.findByRole('heading', { level: 1, name: 'Impressum' });
+    expect(screen.queryByRole('link', { name: 'Zur Startseite' })).toBeNull();
+    await user.click(screen.getByRole('link', { name: 'Zurück' }));
+    expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+  });
+
+  it('fuehrt angemeldet vom Impressum mit "Zurück" auf die vorige Seite', async () => {
+    const user = userEvent.setup();
+    const { router } = renderProductionRoutes(['/account'], true);
+    await screen.findByRole('heading', { name: 'Mein Konto' });
+    await user.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Impressum' }));
+    await screen.findByRole('heading', { level: 1, name: 'Impressum' });
+    await user.click(screen.getByRole('link', { name: 'Zurück' }));
+    expect(await screen.findByRole('heading', { name: 'Mein Konto' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/account');
+  });
+
+  it('bietet beim anonymen Direktaufruf "Zur Startseite" an und landet bei der Anmeldung', async () => {
+    const user = userEvent.setup();
+    const { router } = renderProductionRoutes(['/impressum']);
+    await screen.findByRole('heading', { level: 1, name: 'Impressum' });
+    expect(screen.queryByRole('link', { name: 'Zurück' })).toBeNull();
+    await user.click(screen.getByRole('link', { name: 'Zur Startseite' }));
+    expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+  });
+
   it('stellt ein angemeldetes Impressum direkt mit Kopfzeile und Footer bereit', async () => {
     renderProductionRoutes(['/impressum'], true);
     await screen.findByRole('heading', { level: 1, name: 'Impressum' });

@@ -44,6 +44,7 @@ export const DATA_SECTIONS = [{ prefix: 'US-4.6 ', login: 'admin' }, { prefix: '
 
 DATA_SECTIONS.unshift(
   { prefix: 'C1-US-C1.1 anonym ', login: 'none', group: 'c1-anonym' },
+  { prefix: 'C1-US-C1.2 anonym ', login: 'none', group: 'c1-anonym' },
   { prefix: 'C1-US-C1.1 angemeldet ', login: 'ben', group: 'checks-ben' },
   { prefix: 'US-4.34 ', login: 'ben', group: 'checks-ben' },
   { prefix: 'US-4.35 ', login: 'ben', group: 'checks-ben' },
