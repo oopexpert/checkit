@@ -439,6 +439,24 @@ describe('CheckCapture', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
   });
 
+  it('zeigt beim Sammelklick die Werte sofort in den Feldern, auch solange die Speicherung noch läuft', async () => {
+    let resolve!: () => void;
+    const saveRatings = vi.fn(() => new Promise<void>((done) => { resolve = done; }));
+    const view = renderCapture({ saveRatings });
+    const button = await screen.findByRole('button', { name: 'Alle 3 erfüllt, weiter' });
+    const fields = await screen.findAllByRole('textbox', { name: /erfüllt, von 3/u }) as HTMLInputElement[];
+    expect(fields).toHaveLength(2);
+    expect(fields.map((field) => field.value)).toEqual(['', '']);
+
+    await userEvent.click(button);
+    await waitFor(() => expect(saveRatings).toHaveBeenCalledTimes(1));
+    expect(fields.map((field) => field.value)).toEqual(['3', '3']);
+    expect(view.router.state.location.pathname).toContain('/units/WC%201/items/M%C3%BClleimer');
+
+    resolve();
+    await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
+  });
+
   it('wartet bei direktem Weiter-Klick auf die bereits laufende Feldspeicherung', async () => {
     let resolveRating!: () => void;
     const pendingRatings: Array<() => void> = [];

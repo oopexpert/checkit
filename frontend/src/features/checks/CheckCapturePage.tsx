@@ -612,6 +612,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       }
       if (emptyRatings.length) {
         const values = Object.fromEntries(emptyRatings.map((rating) => [rating.qualityElementType, quantity]));
+        // Die Zahlen sofort in den Feldern zeigen, nicht erst nach der Speicherung (sonst sind die Felder gruen umrahmt, aber leer).
+        setRatingTexts((previous) => ({ ...previous, ...Object.fromEntries(emptyRatings.map((rating) => [rating.qualityElementType, formatQuantity(quantity)])) }));
         const saved = await save(() => saveDrafts(Object.entries(values).map(([quality, value]) => ({ unit: current.unit.name, item: current.item.checkElementType, quality, kind: 'rating' as const, value }))));
         if (!saved) {
           if (!completedConflictRef.current) { actionRef.current?.focus(); setActionError(t('checks.capture.actionFailed')); }
