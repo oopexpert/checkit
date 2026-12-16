@@ -263,5 +263,8 @@ describe('LoginPage', () => {
     await act(async () => router.navigate('/login', { state: { from: '/?section=home', sessionExpired: true } }));
     expect(await screen.findByText('Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.')).toHaveAttribute('role', 'status');
     expect(screen.getByRole('heading', { name: 'Anmelden' })).toHaveFocus();
+    // Reload-Schutz: das Flag steht nicht mehr im Verlaufseintrag, die Rueckkehradresse bleibt, der Hinweis bleibt sichtbar.
+    await waitFor(() => expect(router.state.location.state).toEqual({ from: '/?section=home' }));
+    expect(screen.getByText('Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.')).toBeInTheDocument();
   });
 });

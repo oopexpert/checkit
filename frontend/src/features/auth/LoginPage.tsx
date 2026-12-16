@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -32,9 +32,21 @@ export function LoginPage() {
   const [usernameError, setUsernameError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [formError, setFormError] = useState('');
-  const sessionExpired = authState.status === 'anonymous' && authState.sessionExpired
-    || (typeof location.state === 'object' && location.state !== null && 'sessionExpired' in location.state
-      && location.state.sessionExpired === true);
+  const [expiredFromNavigation, setExpiredFromNavigation] = useState(false);
+  const stateExpired = typeof location.state === 'object' && location.state !== null && 'sessionExpired' in location.state
+    && location.state.sessionExpired === true;
+  const sessionExpired = authState.status === 'anonymous' && authState.sessionExpired || expiredFromNavigation;
+
+  // Der Hinweis gilt nur fuer diesen Aufruf: Das Flag wird aus dem Verlaufseintrag entfernt,
+  // damit ein Neuladen (F5/Strg+F5) es nicht erneut anzeigt (history.state ueberlebt Reloads).
+  useEffect(() => {
+    if (!stateExpired) return;
+    setExpiredFromNavigation(true);
+    const from = typeof location.state === 'object' && location.state !== null && 'from' in location.state
+      ? location.state.from
+      : undefined;
+    void navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: from === undefined ? null : { from } });
+  }, [stateExpired, location, navigate]);
 
   useDocumentTitle('auth.login.documentTitle');
 
