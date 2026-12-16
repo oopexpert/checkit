@@ -545,8 +545,8 @@ export async function run(ctx) {
     const before = checkEntryWriteRequests.length
     if (await evaluate(`!!document.querySelector('.check-capture__status .button')`))
       await click(`document.querySelector('.check-capture__status .button')`, 'Ungesendete Eingaben jetzt senden')
-    else await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Automatisches Senden nach Netzrückkehr')
-    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Bestätigter Status und entfernter Zähler')
+    else await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')?.textContent.trim()`, 'Automatisches Senden nach Netzrückkehr')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')?.textContent.trim()`, 'Bestätigter Status und entfernter Zähler')
     await waitExpression(`document.activeElement===document.querySelector('body')||document.activeElement===document.querySelector('h1')||document.activeElement?.closest('.check-capture__status')`, 'Tatsächlich fokussiertes Element nach erfolgreichem Senden')
     const focus = await focusDescription()
     if (focus === 'body') console.log('HINWEIS US-4.20 Fokus nach erfolgreichem Senden fiel auf body: Jetzt-senden-Schaltfläche verschwindet nach Bestätigung (Browserbeleg, Review F11).')
@@ -586,9 +586,9 @@ export async function run(ctx) {
     const slowSend = await send('Page.addScriptToEvaluateOnNewDocument', { source: `const nativeFetch=window.fetch.bind(window);window.fetch=(input,init)=>{const url=String(input&&input.url?input.url:input);const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();return method==='PUT'&&url.endsWith('/quantity')?new Promise((resolve)=>setTimeout(resolve,2000)).then(()=>nativeFetch(input,init)):nativeFetch(input,init)}` })
     try {
       await send('Page.reload', { ignoreCache: true })
-      await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-quantity')?.value==='2'&&document.querySelector('.check-capture__local-hint')?.textContent.trim()==='nur auf diesem Gerät gespeichert'`, 'Wiederhergestellter Wert 2 mit Gerätehinweis "nur auf diesem Gerät gespeichert"', timeoutMs * 2)
+      await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-quantity')?.value==='2'&&document.querySelector('.check-capture__quantity-local-hint')?.textContent.trim()==='nur auf diesem Gerät gespeichert'`, 'Wiederhergestellter Wert 2 mit Gerätehinweis "nur auf diesem Gerät gespeichert"', timeoutMs * 2)
     } finally { await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: slowSend.identifier }).catch(() => undefined) }
-    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')`, 'Automatisches Senden nach Neuladen')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')?.textContent.trim()`, 'Automatisches Senden nach Neuladen')
     const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('neuladen'))
     const item = detail.units.find((unit)=>unit.name===wc2Unit).items.find((entry)=>entry.checkElementType===sinkType)
@@ -635,7 +635,7 @@ export async function run(ctx) {
     await fill('#username', accounts.ben.username); await fill('#password', accounts.ben.password)
     await click(`document.querySelector('button[type=submit]')`, 'Ben erneut anmelden')
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&document.activeElement===document.querySelector('h1')`, 'Rückkehr zur selben Erfassung mit tatsächlichem h1-Fokus')
-    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')&&!(document.querySelector('[role=alert]')?.textContent.trim())`, 'Automatisches Senden nach Anmeldung ohne Erfolgsbanner und mit entferntem Zähler', timeoutMs * 2)
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__pending-count')?.textContent.trim()&&!(document.querySelector('[role=alert]')?.textContent.trim())`, 'Automatisches Senden nach Anmeldung ohne Erfolgsbanner und mit entferntem Zähler', timeoutMs * 2)
     await require(!(await indexedDrafts()).some((entry)=>entry.check===CHECK_IDS.sitzung), 'Nach Anmeldung gesendeter Eintrag wurde nicht entfernt')
     const api = new ApiClient(baseUrl, 'ben'); await api.login(accounts.ben.username, accounts.ben.password)
     const detail = await api.get(captureApi('sitzung'))
@@ -645,7 +645,7 @@ export async function run(ctx) {
     await fill('#username', accounts.anna.username); await fill('#password', accounts.anna.password); await click(`document.querySelector('button[type=submit]')`, 'Anna anmelden')
     await waitExpression(`document.querySelector('.app-account')?.innerText.includes('anna')`, 'Anna angemeldet')
     await navigateDirect(`${baseUrl}${path}`); await waitCapture('sitzung', 'Erfassungsfelder unter anna')
-    await require(await evaluate(`document.querySelector('#capture-quantity')?.value==='2'&&!document.querySelector('.check-capture__local-hint')&&!document.querySelector('.check-capture__pending-count')`), 'Anna sieht oder sendet Bens lokalen Eintrag statt des gespeicherten Serverwerts')
+    await require(await evaluate(`document.querySelector('#capture-quantity')?.value==='2'&&!document.querySelector('.check-capture__quantity-local-hint')?.textContent.trim()&&![...document.querySelectorAll('.check-capture__local-hint')].some(element=>element.textContent.trim())&&!document.querySelector('.check-capture__pending-count')?.textContent.trim()`), 'Anna sieht oder sendet Bens lokalen Eintrag statt des gespeicherten Serverwerts')
     return 'SESSION_EXPIRED: IDB-Eintrag blieb; Anmeldung kehrte zur gleichen Prüfung mit h1-Fokus zurück, sendete automatisch; anna sah keinen lokalen Eintrag'
   })
 

@@ -118,8 +118,9 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
   });
 
   it('rahmt erledigte Bewertungen kraeftig gruen (Eingabefeld bzw. ganze Zeile) mit ausreichendem Kontrast', () => {
-    expect(baseCss).toMatch(/\.check-capture__rating--rated \.check-capture__rating-input input\s*\{[^}]*border:\s*var\(--focus-ring-width\) solid var\(--color-status-ok\)/);
-    expect(baseCss).toMatch(/\.check-capture__rating--reasoned\s*\{[^}]*border:\s*var\(--focus-ring-width\) solid var\(--color-status-ok\)/);
+    // Der Rahmen darf die Zeilenhoehe nicht aendern (Layout bleibt beim Speichern stabil): Feld per inset-Schatten, Zeile per outline.
+    expect(baseCss).toMatch(/\.check-capture__rating--rated \.check-capture__rating-input input\s*\{[^}]*border-color:\s*var\(--color-status-ok\)[^}]*box-shadow:\s*inset 0 0 0 calc\(var\(--focus-ring-width\) - var\(--border-width\)\) var\(--color-status-ok\)/);
+    expect(baseCss).toMatch(/\.check-capture__rating--reasoned\s*\{[^}]*outline:\s*var\(--focus-ring-width\) solid var\(--color-status-ok\)/);
     expect(contrast(colorToken('color-status-ok'), colorToken('color-background'))).toBeGreaterThanOrEqual(3);
   });
 

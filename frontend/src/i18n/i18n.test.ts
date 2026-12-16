@@ -250,7 +250,8 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
 
   it('enthält die Texte zur Erfassung und die exakten Feldfehlercodes', () => {
     expect(de.checks.capture.overview).toBe('Übersicht');
-    expect(de.checks.capture.quantityPlaceholder).toBe('Zählen und eintragen');
+    expect(de.checks.capture).not.toHaveProperty('quantityPlaceholder');
+    expect(de.checks.capture).not.toHaveProperty('noDefault');
     expect(de.checks.capture.status.saved).toBe('Gespeichert');
     expect(de.checks.capture.status.saving).toBe('Wird gespeichert …');
     expect(de.checks.capture.unsent_one).toBe('{{count}} Änderung noch nicht gesendet');

@@ -219,7 +219,7 @@ export function registerRegistryTestCases(group: number): void {
           await userEvent.type(rating, '3');
           await userEvent.tab();
           await view.findByText('Höchstens 2 möglich, die Menge ist 2.', { selector: '#capture-rating-error-0' });
-          expect(rating.closest('.check-capture__rating')?.firstElementChild).toHaveTextContent('bestückt');
+          expect(rating.closest('.check-capture__rating')?.querySelector('.check-capture__rating-heading label')).toHaveTextContent('bestückt');
           expect(rating.closest('.check-capture__rating')?.querySelector('.check-capture__error')).toHaveTextContent('Höchstens 2 möglich, die Menge ist 2.');
          }
           if (id === 'rating-not-rated') {

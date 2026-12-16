@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +35,7 @@ function renderCapture(overrides: Partial<CheckCaptureDeps> = {}) {
 describe('CheckCapture', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it('zeigt Standardmenge nur als Vorbelegung, benannte Felder und persistente Statuszeile', async () => {
+  it('zeigt die Standardmenge als Vorbelegung, ein leeres Mengenfeld ohne Platzhalter und persistente Meldungsbereiche', async () => {
     const view = renderCapture();
     const heading = await screen.findByRole('heading', { level: 1, name: 'WC 1: Mülleimer' });
     await waitFor(() => expect(heading).toHaveFocus());
@@ -43,11 +43,72 @@ describe('CheckCapture', () => {
     expect(screen.queryByText(/Standardmenge/u)).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('');
     expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
+    expect(view.container.querySelector('#capture-quantity')).not.toHaveAttribute('placeholder');
     expect(screen.getByText('1 von 3 Bewertungen')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Fortschritt der Prüfung' })).toHaveAttribute('value', '1');
     expect(screen.queryByRole('button', { name: 'Nächste offene Bewertung' })).not.toBeInTheDocument();
     expect(view.deps.saveQuantity).not.toHaveBeenCalled();
     expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('behält Feldfehler und Speicherhinweise als reservierte, zugängliche DOM-Bereiche', async () => {
+    const view = renderCapture({ load: vi.fn(async () => {
+      const data = structuredClone(sheet);
+      data.units[0].items[0].defaultQuantity = null;
+      return data;
+    }) });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    const quantityError = view.container.querySelector('#capture-quantity-error');
+    const status = view.container.querySelector('.check-capture__status');
+    const saveError = view.container.querySelector('.check-capture__save-error');
+    const pending = view.container.querySelector('.check-capture__pending-count');
+    const storageWarning = view.container.querySelector('.check-capture__storage-warning');
+    const ratingError = view.container.querySelector('#capture-rating-error-0');
+    expect(quantityError).toHaveClass('check-capture__error');
+    expect(quantityError?.parentElement).toHaveClass('check-capture__quantity-field');
+    expect(quantityError).toBeEmptyDOMElement();
+    expect(quantity).not.toHaveAttribute('aria-describedby');
+    expect(view.container.querySelector('.check-capture__action-error')).toBeInTheDocument();
+    const before = Array.from(view.container.querySelectorAll('#capture-quantity,#capture-rating-0,#capture-rating-1,.check-capture__everything-ok,.check-capture__primary'))
+      .map((element) => element.getBoundingClientRect().top);
+    await userEvent.click(screen.getByRole('button', { name: 'Alle 2 erfüllt, weiter' }));
+    expect(await screen.findByText('Menge eintragen', { selector: '#capture-quantity-error' })).toBeInTheDocument();
+    const after = Array.from(view.container.querySelectorAll('#capture-quantity,#capture-rating-0,#capture-rating-1,.check-capture__everything-ok,.check-capture__primary'))
+      .map((element) => element.getBoundingClientRect().top);
+    expect(after).toEqual(before);
+    expect(quantity).toHaveAttribute('aria-describedby', 'capture-quantity-error');
+    expect(view.container.querySelector('#capture-quantity-error')).toBe(quantityError);
+    expect(view.container.querySelector('.check-capture__status')).toBe(status);
+    expect(view.container.querySelector('.check-capture__save-error')).toBe(saveError);
+    expect(view.container.querySelector('.check-capture__pending-count')).toBe(pending);
+    expect(view.container.querySelector('.check-capture__storage-warning')).toBe(storageWarning);
+    expect(view.container.querySelector('.check-capture__quantity-local-hint')).toBeInTheDocument();
+    const primary = view.container.querySelector('.check-capture__primary');
+    expect(primary).toBeInTheDocument();
+    expect(primary!.compareDocumentPosition(pending!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pending).toHaveAttribute('role', 'status');
+    expect(pending).toHaveAttribute('aria-live', 'polite');
+    expect(storageWarning).toHaveAttribute('role', 'status');
+    expect(storageWarning).toHaveAttribute('aria-live', 'polite');
+    expect(view.container.querySelector('#capture-rating-error-0')).toBe(ratingError);
+  });
+
+  it('stellt den Bewertungs-Hinweis beim lokalen Speichern in die Namenszeile', async () => {
+    const store = new MemoryDraftStore();
+    await store.put({ id: 'local-rating-layout', client: 'Demo', check: 'private-check', username: 'anna',
+      unit: 'WC 1', item: 'Mülleimer', quality: 'bestückt', kind: 'rating', value: 2, enteredAt: 1 });
+    const view = renderCapture({ username: 'anna', draftStore: store,
+      saveRating: vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE')) });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await waitFor(() => expect(within(view.container.querySelector('[data-quality="bestückt"]') as HTMLElement)
+      .getByText('nur auf diesem Gerät gespeichert')).toBeInTheDocument());
+    const row = rating.closest('.check-capture__rating') as HTMLElement;
+    const heading = row.querySelector('.check-capture__rating-heading');
+    const hint = within(row).getByText('nur auf diesem Gerät gespeichert');
+    expect(hint.parentElement).toBe(heading);
+    expect(heading).not.toBeNull();
+    expect(heading!.compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(view.container.querySelector('.check-capture__quantity-local-hint')).toBeEmptyDOMElement();
   });
 
   it('zeigt im abgeschlossenen Lesemodus Werte, Zeilen- und Prüfmerkmalbegründung und fehlende Zeilen', async () => {
@@ -264,10 +325,31 @@ describe('CheckCapture', () => {
     });
     expect(await screen.findAllByRole('button', { name: 'Alles ok' })).toHaveLength(2);
     await userEvent.click(missingQuantity.container.querySelector('[data-quality="bestückt"] .check-capture__everything-ok') as HTMLButtonElement);
-    expect(await screen.findByText('Menge eintragen')).toBeInTheDocument();
+    expect(await screen.findByText('Menge eintragen', { selector: '#capture-quantity-error' })).toBeInTheDocument();
     expect(screen.getByLabelText('Menge (Stück)')).toHaveFocus();
     expect(missingQuantity.deps.saveRating).not.toHaveBeenCalled();
     expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('ordnet Alles ok vor Eingabe und Modusgruppe in DOM und Tabfolge; Enter führt zur nächsten Bewertung', async () => {
+    const sheetWithQuantity = structuredClone(sheet);
+    sheetWithQuantity.units[0].items[0].quantity = 3;
+    renderCapture({ load: async () => sheetWithQuantity });
+    const firstRow = await screen.findByRole('group', { name: 'Bewertung für bestückt' });
+    const row = firstRow.closest('.check-capture__rating') as HTMLElement;
+    const everythingOk = within(row).getByRole('button', { name: 'Alles ok' });
+    const rating = within(row).getByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    const modeGroup = within(row).getByRole('group', { name: 'Bewertung für bestückt' });
+    const modeButton = within(modeGroup).getByRole('button', { name: 'bestückt: bewertet' });
+
+    expect(everythingOk.compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rating.compareDocumentPosition(modeGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    everythingOk.focus();
+    await userEvent.tab();
+    expect(rating).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('textbox', { name: 'geleert, erfüllt, von 3' })).toHaveFocus();
+    expect(modeButton).toBeInTheDocument();
   });
 
   it('speichert eine Zeilenbegründung als abgelehnten Entwurf, der mit Feldfehler erhalten bleibt', async () => {
@@ -322,7 +404,7 @@ describe('CheckCapture', () => {
     const button = await screen.findByRole('button', { name: 'Alle 2 erfüllt, weiter' });
     await userEvent.click(button);
     const quantity = screen.getByLabelText('Menge (Stück)');
-    expect(await screen.findByText('Menge eintragen')).toBeInTheDocument();
+    expect(await screen.findByText('Menge eintragen', { selector: '#capture-quantity-error' })).toBeInTheDocument();
     await waitFor(() => expect(quantity).toHaveFocus());
     expect(view.deps.saveQuantity).not.toHaveBeenCalled();
     expect(view.deps.saveRating).not.toHaveBeenCalled();
@@ -357,6 +439,41 @@ describe('CheckCapture', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer'));
   });
 
+  it('wartet bei direktem Weiter-Klick auf die bereits laufende Feldspeicherung', async () => {
+    let resolveRating!: () => void;
+    const pendingRatings: Array<() => void> = [];
+    const saveQuantity = vi.fn(async () => ({ item: { ...sheet.units[0].items[0], quantity: 3 } }));
+    const saveRating = vi.fn(() => new Promise<{ item: CheckStructure['units'][number]['items'][number] }>((resolve) => {
+      resolveRating = () => resolve({ item: { ...sheet.units[0].items[0], ratings: [
+        { ...sheet.units[0].items[0].ratings[0], value: 1, state: 'RATED' }, sheet.units[0].items[0].ratings[1],
+      ] } });
+      pendingRatings.push(resolveRating);
+    }));
+    const saveRatings = vi.fn(async () => ({ item: { ...sheet.units[0].items[0], ratings: [
+      { ...sheet.units[0].items[0].ratings[0], value: 1, state: 'RATED' as const },
+      { ...sheet.units[0].items[0].ratings[1], value: 3, state: 'RATED' as const },
+    ] } }));
+    const view = renderCapture({ saveQuantity, saveRating, saveRatings });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    const next = await screen.findByRole('button', { name: 'Alle 3 erfüllt, weiter' });
+    await userEvent.type(rating, '1');
+
+    // Der Pointer-Klick auf Weiter löst zuerst Blur/Speichern des Felds aus.
+    await userEvent.click(next);
+    await waitFor(() => expect(saveRating).toHaveBeenCalledTimes(1));
+    expect(view.container.querySelector('.check-capture__action-error')).toBeEmptyDOMElement();
+    expect(view.router.state.location.pathname).toContain('/units/WC%201/items/M%C3%BClleimer');
+    await act(async () => { pendingRatings.shift()!(); });
+    // Die Weiter-Aktion wartet die laufende Speicherung ab; ein evtl. folgender Wiederholungsaufruf wird ebenfalls beantwortet.
+    await waitFor(() => {
+      while (pendingRatings.length > 0) pendingRatings.shift()!();
+      expect(view.router.state.location.pathname).toContain('/units/WC%202/items/M%C3%BClleimer');
+    });
+    expect(saveQuantity).toHaveBeenCalledTimes(1);
+    expect(saveRatings).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelector('.check-capture__action-error')).not.toHaveTextContent('Die Bewertungen konnten nicht gespeichert werden');
+  }, 10000);
+
   it('lässt einen fehlgeschlagenen Sammel-PUT am Prüfmerkmal mit Fokus auf der Aktion', async () => {
     const view = renderCapture({ saveRatings: vi.fn(async () => { throw new ApiError(503, 'SERVICE_UNAVAILABLE'); }) });
     const button = await screen.findByRole('button', { name: 'Alle 3 erfüllt, weiter' });
@@ -383,7 +500,7 @@ describe('CheckCapture', () => {
     await userEvent.clear(quantity);
     await userEvent.type(quantity, '0');
     const error = 'Menge 0 ist nicht möglich. Ist nichts zu bewerten, wählen Sie „WC 1 Mülleimer nicht bewerten“ und geben Sie eine Begründung ein.';
-    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(await screen.findByText(error, { selector: '#capture-quantity-error' })).toBeInTheDocument();
     expect(quantity).toHaveValue('0');
     expect(quantity).toHaveAttribute('aria-invalid', 'true');
     expect(quantity).toHaveAttribute('aria-describedby', expect.stringContaining('capture-quantity-error'));
@@ -416,7 +533,7 @@ describe('CheckCapture', () => {
     await userEvent.type(quantity, '2');
     await userEvent.click(screen.getByRole('link', { name: 'Als Nächstes: WC 2, Mülleimer' }));
     const error = 'Menge 0 ist nicht möglich. Ist nichts zu bewerten, wählen Sie „WC 1 Mülleimer nicht bewerten“ und geben Sie eine Begründung ein.';
-    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(await screen.findByText(error, { selector: '#capture-quantity-error' })).toBeInTheDocument();
     expect(quantity).toHaveValue('2');
     expect(quantity).toHaveAttribute('aria-invalid', 'true');
     await waitFor(() => expect(quantity).toHaveFocus());
@@ -691,7 +808,7 @@ describe('CheckCapture', () => {
     await user.clear(quantity);
     await user.type(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' }), '1');
     await user.tab();
-    expect(await screen.findByText('Menge eintragen')).toBeInTheDocument();
+    expect(await screen.findByText('Menge eintragen', { selector: '#capture-quantity-error' })).toBeInTheDocument();
     await waitFor(() => expect(quantity).toHaveFocus());
     expect(view.deps.saveRating).not.toHaveBeenCalled();
     expect(view.deps.saveQuantity).not.toHaveBeenCalled();
@@ -815,9 +932,9 @@ describe('CheckCapture', () => {
     const top = await screen.findByRole('link', { name: 'Zur Zusammenfassung' });
     expect(top).toHaveAttribute('href', expect.stringContaining('/summary'));
     expect(top.parentElement).toBe(view.container.querySelector('.check-capture__topbar'));
-    expect(screen.getByRole('link', { name: 'Weiter zur Zusammenfassung' })).toBeInTheDocument();
+    expect(view.container.querySelector('.check-capture__primary')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'WC 2 Mülleimer nicht bewerten' }));
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Weiter zur Zusammenfassung' })).not.toBeInTheDocument());
+    await waitFor(() => expect(view.container.querySelector('.check-capture__primary')).not.toBeInTheDocument());
     expect(screen.getByRole('link', { name: 'Zur Zusammenfassung' })).toBeInTheDocument();
   });
   it('zeigt "Als Nächstes" als Link rechts neben "Übersicht", mit Adresse, und prüft wie bisher der Knopf (Pflichtbegründung hält auf der Seite)', async () => {
@@ -952,7 +1069,7 @@ describe('CheckCapture', () => {
     await waitFor(() => expect(rating).toHaveValue('2'));
     expect(await screen.findByText('nur auf diesem Gerät gespeichert')).toBeInTheDocument();
     expect(screen.getByText('1 Änderung noch nicht gesendet')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).toBeEmptyDOMElement();
+    expect(view.container.querySelector('.check-capture__save-error')).toBeEmptyDOMElement();
     expect(load).toHaveBeenCalledTimes(2);
     expect(await runAxe(view.container)).toEqual([]);
     view.unmount(); router.dispose();
@@ -968,7 +1085,7 @@ describe('CheckCapture', () => {
     expect(await screen.findByText('1 Änderung noch nicht gesendet')).toBeInTheDocument();
     expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.');
     expect(screen.getByRole('button', { name: 'Jetzt senden' })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toHaveTextContent('Nicht gespeichert');
+    expect(view.container.querySelector('.check-capture__save-error')).not.toHaveTextContent('Nicht gespeichert');
     expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
     expect(await runAxe(view.container)).toEqual([]);
   });
@@ -977,7 +1094,7 @@ describe('CheckCapture', () => {
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     const store = new MemoryDraftStore();
     const saveRating = vi.fn();
-    renderCapture({ username: 'anna', draftStore: store, saveRating });
+    const view = renderCapture({ username: 'anna', draftStore: store, saveRating });
     const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
 
     await userEvent.type(rating, '1');
@@ -985,7 +1102,7 @@ describe('CheckCapture', () => {
 
     expect(await screen.findByText('1 Änderung noch nicht gesendet')).toBeInTheDocument();
     expect(screen.getByText('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.')).toHaveAttribute('role', 'status');
-    expect(screen.queryByRole('alert')).not.toHaveTextContent('Nicht gespeichert');
+    expect(view.container.querySelector('.check-capture__save-error')).not.toHaveTextContent('Nicht gespeichert');
     expect(saveRating).not.toHaveBeenCalled();
     expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
   });
@@ -1025,7 +1142,7 @@ describe('CheckCapture', () => {
     renderCapture({ username: 'anna', draftStore: store, saveRating: vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE')) });
     const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
     await waitFor(() => expect(rating).toHaveValue('2'));
-    expect(screen.getByText('nur auf diesem Gerät gespeichert')).toBeInTheDocument();
+    expect(screen.getByText('nur auf diesem Gerät gespeichert', { selector: '.check-capture__local-hint' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Jetzt senden' })).toBeInTheDocument();
   });
 
@@ -1051,7 +1168,7 @@ describe('CheckCapture', () => {
     const view = renderCapture({ username: 'anna', draftStore: store, saveQuantity });
     const quantity = await screen.findByLabelText('Menge (Stück)');
     const error = 'Menge 0 ist nicht möglich. Ist nichts zu bewerten, wählen Sie „WC 1 Mülleimer nicht bewerten“ und geben Sie eine Begründung ein.';
-    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(await screen.findByText(error, { selector: '#capture-quantity-error' })).toBeInTheDocument();
     expect(quantity).toHaveValue('0');
     expect(quantity).toHaveAttribute('aria-invalid', 'true');
     await waitFor(() => expect(quantity).toHaveFocus());
@@ -1092,8 +1209,8 @@ describe('CheckCapture', () => {
     const error = await screen.findByText('Höchstens 3 möglich, die Menge ist 3.');
     const row = field.closest('.check-capture__rating')!;
     const label = row.querySelector('label')!;
-    expect(row.firstElementChild).toBe(label);
-    expect(label.parentElement).toBe(row);
+    expect(row.firstElementChild).toBe(row.querySelector('.check-capture__rating-heading'));
+    expect(label.parentElement).toBe(row.querySelector('.check-capture__rating-heading'));
     expect(row.contains(error)).toBe(true);
     expect(row.querySelector('.check-capture__rating-controls')).toBeInTheDocument();
     expect(field.closest('.check-capture__rating-input')!.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1115,11 +1232,11 @@ describe('CheckCapture', () => {
 
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     const store = new MemoryDraftStore();
-    renderCapture({ username: 'anna', draftStore: store, saveRating: vi.fn() });
+    renderCapture({ username: 'anna', draftStore: store, saveRating: vi.fn().mockRejectedValue(new ApiError(0, 'BACKEND_UNREACHABLE')) });
     const offlineRating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
     await userEvent.type(offlineRating, '1');
     await userEvent.tab();
-    await screen.findByText('nur auf diesem Gerät gespeichert');
+    await screen.findByText('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.', { selector: '.check-capture__status' });
     expect(screen.queryByText('Gespeichert')).not.toBeInTheDocument();
     expect(document.querySelector('.check-capture__toast')).not.toBeInTheDocument();
   });
@@ -1132,7 +1249,7 @@ describe('CheckCapture', () => {
       await userEvent.clear(quantity); await userEvent.type(quantity, '4'); fireEvent.blur(quantity);
       expect(await screen.findByText('Dieses Gerät kann Eingaben nicht lokal sichern. Bei Netzausfall gehen ungesendete Eingaben verloren.')).toBeInTheDocument();
       expect(view.container.querySelector('.check-capture__status')).toBeEmptyDOMElement();
-      expect(screen.getByRole('alert')).toHaveTextContent('Erneut versuchen');
+      expect(view.container.querySelector('.check-capture__save-error')).toHaveTextContent('Erneut versuchen');
       expect(view.container.querySelector('.check-capture__status')).not.toHaveTextContent('Gespeichert');
     } finally { vi.unstubAllGlobals(); }
   });

@@ -57,19 +57,15 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
     : '';
   const doneClass = rating.state === 'RATED' ? ' check-capture__rating--rated' : rating.state === 'REASONED' ? ' check-capture__rating--reasoned' : '';
   return <div className={`check-capture__rating${doneClass}`} data-quality={quality}>
-    <label htmlFor={id}>{quality}</label>
+    <div className="check-capture__rating-heading">
+      <label htmlFor={id}>{quality}</label>
+      <p className="check-capture__local-hint">{local ? text('checks.capture.localValue') : ''}</p>
+    </div>
     {readonlyStatus && <p className="check-capture__hint" role="status">{readonlyStatus}</p>}
     {doneClass && <span className="visually-hidden">{text('checks.overview.itemDone')}</span>}
-    {local && <p className="check-capture__local-hint">{text('checks.capture.localValue')}</p>}
     <div className="check-capture__rating-controls">
-      {(!readOnly || props.showReadOnlyControls) && <div role="group" aria-label={text('checks.capture.ratingGroup', { quality })} className="check-capture__rating-mode">
-        <button type="button" className="button button--secondary" aria-pressed={!reasoned} disabled={!readOnly && (unitExcluded || itemNotRated)} aria-disabled={readOnly || busy}
-          aria-label={text('checks.capture.evaluatedFor', { quality })}
-           onClick={() => { if (!readOnly && !busy && !itemNotRated && !unitExcluded) onModeChange(true); }}>{text('checks.capture.evaluated')}</button>
-        <button type="button" className="button button--secondary" aria-pressed={reasoned} disabled={!readOnly && (unitExcluded || itemNotRated)} aria-disabled={readOnly || busy}
-          aria-label={text('checks.capture.notEvaluatedFor', { quality })}
-           onClick={() => { if (!readOnly && !busy && !itemNotRated && !unitExcluded) onModeChange(false); }}>{text('checks.capture.notEvaluated')}</button>
-      </div>}
+      {(!readOnly || props.showReadOnlyControls) && <button type="button" className="button button--secondary check-capture__everything-ok" disabled={locked}
+        onClick={onEverythingOk}>{text('checks.capture.everythingOk')}</button>}
       <div className="check-capture__rating-input">
         <input ref={valueRef} id={id} type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off"
             value={readOnly && !props.showReadOnlyControls ? rating.value === null ? valueText : formatQuantity(rating.value) : locked && !readOnly ? '' : valueText} readOnly={readOnly} disabled={!readOnly && locked}
@@ -83,9 +79,14 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
         <span>{text('checks.capture.ofQuantity', { quantity: quantityText || '0' })}</span>
       </div>
       <p id={errorId} className="check-capture__error check-capture__rating-error" aria-live="polite">{reasoned ? '' : valueError}</p>
-      {(!readOnly || props.showReadOnlyControls) && <button type="button" className="button button--secondary check-capture__everything-ok" disabled={locked}
-        onClick={onEverythingOk}>{text('checks.capture.everythingOk')}</button>
-      }
+      {(!readOnly || props.showReadOnlyControls) && <div role="group" aria-label={text('checks.capture.ratingGroup', { quality })} className="check-capture__rating-mode">
+        <button type="button" className="button button--secondary" aria-pressed={!reasoned} disabled={!readOnly && (unitExcluded || itemNotRated)} aria-disabled={readOnly || busy}
+          aria-label={text('checks.capture.evaluatedFor', { quality })}
+           onClick={() => { if (!readOnly && !busy && !itemNotRated && !unitExcluded) onModeChange(true); }}>{text('checks.capture.evaluated')}</button>
+        <button type="button" className="button button--secondary" aria-pressed={reasoned} disabled={!readOnly && (unitExcluded || itemNotRated)} aria-disabled={readOnly || busy}
+           aria-label={text('checks.capture.notEvaluatedFor', { quality })}
+            onClick={() => { if (!readOnly && !busy && !itemNotRated && !unitExcluded) onModeChange(false); }}>{text('checks.capture.notEvaluated')}</button>
+      </div>}
     </div>
       {hintText && <p id={hintId} className="check-capture__hint">{hintText}</p>}
     {reasoned && !itemNotRated && !unitExcluded && <div className="check-capture__rating-reason">

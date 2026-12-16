@@ -56,7 +56,7 @@ export async function run(ctx) {
     await require(stored.status === 200 && stored.value === value, `${label}: Backend-API erwartete Wert ${value}, erhielt ${JSON.stringify(stored)}`)
   }
   const assertSavedState = async (label) => {
-    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__local-hint')`, `${label}: Status Gespeichert und lokaler Zeilenhinweis entfernt`)
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&!document.querySelector('.check-capture__local-hint')?.textContent.trim()`, `${label}: Status Gespeichert und lokaler Zeilenhinweis entfernt`)
   }
   // Phase 3 direkt nach US-4.31; beide Prüfungen sind eigenständig, weil beide Interaktionen Werte schreiben.
   // Folgezustand: autoSenden enthält geruchsfrei=2 auf dem Server; vor erneutem Lauf Basis frisch einspielen.
@@ -69,7 +69,7 @@ export async function run(ctx) {
     await setNetworkOffline(true)
     await fill('#capture-rating-0', '2')
     await click(`document.querySelector('#capture-quantity')`, 'Bewertungsfeld offline verlassen und lokal speichern')
-    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.includes('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.')&&!!document.querySelector('.check-capture__local-hint')&&document.querySelector('#capture-rating-0')?.value==='2'`, 'Offline-Status, lokaler Zeilenhinweis und eingegebener Wert')
+    await waitExpression(`document.querySelector('.check-capture__status')?.textContent.includes('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.')&&[...document.querySelectorAll('.check-capture__local-hint')].some(element=>element.textContent.trim())&&document.querySelector('#capture-rating-0')?.value==='2'`, 'Offline-Status, lokaler Zeilenhinweis und eingegebener Wert')
     const localState = await evaluate(`({status:document.querySelector('.check-capture__status')?.textContent.trim(),hint:document.querySelector('.check-capture__local-hint')?.textContent.trim(),value:document.querySelector('#capture-rating-0')?.value})`)
     await require(localState.status.includes('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.') && localState.hint === 'nur auf diesem Gerät gespeichert' && localState.value === '2', `Offlinewert oder Status stimmt nicht: ${JSON.stringify(localState)}`)
     return 'Netz emuliert offline; Wert 2 bleibt lokal gespeichert und ersetzt den Servervorwert 1'

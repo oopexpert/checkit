@@ -160,6 +160,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [actionError, setActionError] = useState('');
   const [sendPending, setSendPending] = useState(false);
   const busy = useRef(false);
+  const saveInFlight = useRef<Promise<boolean> | null>(null);
+  const primaryActionRef = useRef<(() => Promise<void>) | undefined>(undefined);
   const completedConflictRef = useRef(false);
   const checkNotFoundRef = useRef(false);
   const completedEntryCount = useRef(0);
@@ -300,6 +302,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const save = async (action: () => Promise<unknown>, errorField = 'quantity'): Promise<boolean> => {
     if (busy.current || completedConflictRef.current || checkNotFoundRef.current) return false;
     busy.current = true; setSaveState('saving'); setRetrySave(undefined);
+    const run = (async (): Promise<boolean> => {
     try {
       await action();
       setSaveState('saved'); setErrors({});
@@ -352,6 +355,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       }
       return false;
     } finally { busy.current = false; }
+    })();
+    saveInFlight.current = run;
+    return run;
   };
 
   const quantityValue = parseQuantity(quantityText);
@@ -531,8 +537,16 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     return saved;
   };
 
-  const primaryAction = async () => {
+  const primaryAction = async (): Promise<void> => {
     if (actionPending) return;
+    // Ein Klick auf "Weiter" direkt nach der Eingabe trifft die noch laufende Speicherung des Feldes (Blur):
+    // deren Ende abwarten und die Aktion mit dem danach aktuellen Zustand erneut starten, statt sie zu verwerfen.
+    if (busy.current && saveInFlight.current) {
+      await saveInFlight.current.catch(() => false);
+      await new Promise((resolve) => { window.setTimeout(resolve, 0); });
+      await primaryActionRef.current?.();
+      return;
+    }
     if (unitExcluded) { navigateTo(nextAfterUnit); return; }
     if (!current || readOnly || completedConflictRef.current || itemReasoned(current.item, reasonSelected)) { await goTo(next); return; }
     await submit(async () => {
@@ -606,6 +620,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       navigateWithUnfinishedInputBypass(next ? itemPath({ unit: next.unit.name, item: next.item.checkElementType }) : summaryPath);
     });
   };
+  primaryActionRef.current = primaryAction;
 
   const navigateTo = (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
     void navigate(target ? itemPath({ unit: target.unit.name, item: target.item.checkElementType }) : summaryPath);
@@ -677,8 +692,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
       {detail && current && <div className="check-capture__quantity-field">
         <label htmlFor="capture-quantity" className="visually-hidden">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
-              <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={!readOnly && current.item.defaultQuantity === null ? t('checks.capture.quantityPlaceholder') : undefined} value={readOnly ? completedConflict ? quantityText : current.item.quantity === null ? '' : formatQuantity(current.item.quantity) : unitExcluded || itemReasoned(current.item, reasonSelected) ? '' : quantityText} readOnly={readOnly} disabled={!readOnly && (unitExcluded || itemReasoned(current.item, reasonSelected))}
-                aria-invalid={Boolean(errors.quantity)} aria-describedby={`${current.item.defaultQuantity === null ? 'capture-quantity-hint ' : ''}${errors.quantity ? 'capture-quantity-error' : ''}`.trim() || undefined}
+        <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" value={readOnly ? completedConflict ? quantityText : current.item.quantity === null ? '' : formatQuantity(current.item.quantity) : unitExcluded || itemReasoned(current.item, reasonSelected) ? '' : quantityText} readOnly={readOnly} disabled={!readOnly && (unitExcluded || itemReasoned(current.item, reasonSelected))}
+                aria-invalid={Boolean(errors.quantity)} aria-describedby={errors.quantity ? 'capture-quantity-error' : undefined}
                 onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => {
                   const value = event.target.value;
                   setQuantityText(value); setQuantityDirty(true);
@@ -686,6 +701,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
                     ? validationMessage('QUANTITY_MUST_BE_POSITIVE', current.item, value, t, current.unit.name) : '' }));
                 }}
                 onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
+        <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
         {current.item.unit && <span className="check-capture__unit" aria-hidden="true">{current.item.unit}</span>}
       </div>}
     </div>
@@ -700,13 +716,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           <p className="check-capture__progress-text">{t('checks.overview.progress', { rated: displayDetail!.summary.rated, total: displayDetail!.summary.total })}</p>
         </section>
         {!readOnly && !nextMissing && <p className="check-capture__all-done">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>}
-        {autosave.pendingCount > 0 && <p className="check-capture__pending-count">{t('checks.capture.unsent', { count: autosave.pendingCount })}</p>}
-        {!autosave.persistentAvailable && <p className="check-capture__storage-warning">{t('checks.capture.localStorageUnavailable')}</p>}
         {unitExcluded && <p className="check-capture__reason" role="status">{t('checks.capture.unitReasonSaved', { reason: current.unit.reason })}</p>}
         <div className="check-capture__quantity">
-          {!unitExcluded && !itemReasoned(current.item, reasonSelected) && hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') && <p className="check-capture__local-hint">{t('checks.capture.localValue')}</p>}
-          <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
-          {current.item.defaultQuantity === null && <p id="capture-quantity-hint" className="check-capture__hint">{t('checks.capture.noDefault')}</p>}
+          <p className="check-capture__quantity-local-hint">{!unitExcluded && !itemReasoned(current.item, reasonSelected) && hasLocalDraft(autosave.localDrafts, current.unit.name, current.item.checkElementType, 'quantity') ? t('checks.capture.localValue') : ''}</p>
         </div>
           {!readOnly && !unitExcluded && <div className="check-capture__reason">
             <button id="capture-item-not-rated" type="button" className="button button--secondary check-capture__reason-toggle"
@@ -772,16 +784,22 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
               text={(key, params) => String(t(key, params as never))} />)}
         </div>
         {primaryButton}
-          {unitExcludedDiscardedCount > 0 && <p className="check-capture__error" role="status" aria-live="polite">
-            {t(unitExcludedDiscardedCount === 1 ? 'checks.capture.unitExcludedDiscarded_one' : 'checks.capture.unitExcludedDiscarded_other', { count: unitExcludedDiscardedCount, unit: routeUnit })}
-          </p>}
-          {itemNotRatedDiscardedCount > 0 && <p className="check-capture__error" role="status" aria-live="polite">
-           {t(itemNotRatedDiscardedCount === 1 ? 'checks.capture.itemNotRatedDiscarded_one' : 'checks.capture.itemNotRatedDiscarded_other', { count: itemNotRatedDiscardedCount })}
-         </p>}
+        <p className="check-capture__pending-count check-capture__after-form-message" role="status" aria-live="polite">
+          {autosave.pendingCount > 0 ? t('checks.capture.unsent', { count: autosave.pendingCount }) : ''}
+        </p>
+        <p className="check-capture__storage-warning check-capture__after-form-message" role="status" aria-live="polite">
+          {!autosave.persistentAvailable ? t('checks.capture.localStorageUnavailable') : ''}
+        </p>
+          <p className="check-capture__error check-capture__after-form-message" role="status" aria-live="polite">
+            {unitExcludedDiscardedCount > 0 ? t(unitExcludedDiscardedCount === 1 ? 'checks.capture.unitExcludedDiscarded_one' : 'checks.capture.unitExcludedDiscarded_other', { count: unitExcludedDiscardedCount, unit: routeUnit }) : ''}
+          </p>
+          <p className="check-capture__error check-capture__after-form-message" role="status" aria-live="polite">
+            {itemNotRatedDiscardedCount > 0 ? t(itemNotRatedDiscardedCount === 1 ? 'checks.capture.itemNotRatedDiscarded_one' : 'checks.capture.itemNotRatedDiscarded_other', { count: itemNotRatedDiscardedCount }) : ''}
+          </p>
           {readOnly && !unitExcluded && reasonText && <p className="check-capture__reason" role="status">{t('checks.capture.readOnlyItemReason', { reason: reasonText })}</p>}
-      <p className="check-capture__save-error" role="alert">{saveState === 'failed' ? <>{t('checks.capture.status.failed')} <button className="button button--secondary" type="button" onClick={() => { if (retrySave) void save(retrySave); }}>{t('checks.capture.retrySave')}</button></> : ''}</p>
-        {actionError && <p className="check-capture__error" role="alert">{actionError}</p>}
-       <p className="check-capture__status" role="status" aria-live="polite">{statusMessage({
+      <p className="check-capture__save-error check-capture__after-form-message" role="alert">{saveState === 'failed' ? <>{t('checks.capture.status.failed')} <button className="button button--secondary" type="button" onClick={() => { if (retrySave) void save(retrySave); }}>{t('checks.capture.retrySave')}</button></> : ''}</p>
+         <p className="check-capture__error check-capture__action-error check-capture__after-form-message" aria-live="assertive">{actionError}</p>
+        <p className="check-capture__status check-capture__after-form-message" role="status" aria-live="polite">{statusMessage({
            t, completedConflict, count: Math.max(autosave.unacceptedCount, completedEntryCount.current), autosaveStatus: autosave.status,
            pendingCount: autosave.pendingCount, canSendDrafts, sendPending, saveState, location: `${location.pathname}${location.search}${location.hash}`,
            onSend: () => void retryPending(),

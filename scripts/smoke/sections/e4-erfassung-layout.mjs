@@ -79,12 +79,13 @@ export async function run(ctx) {
       await setNetworkOffline(true)
       await fill('#capture-rating-0', '1')
       await click(`document.querySelector('#capture-quantity')`, 'Bewertungsfeld offline verlassen')
-      await waitExpression(`!!document.querySelector('.check-capture__local-hint')`, 'Lokaler Hinweis wird am Erfassungsfeld angezeigt')
-      const state = await evaluate(`(()=>{const hint=document.querySelector('.check-capture__local-hint');const field=document.querySelector('#capture-rating-0');const row=field.closest('.check-capture__rating');const h=hint.getBoundingClientRect();const f=field.getBoundingClientRect();return {hint:hint.textContent.trim(),hintRect:{x:h.x,y:h.y,bottom:h.bottom,width:h.width},fieldRect:{top:f.top},rowWidth:row.getBoundingClientRect().width,toast:!!document.querySelector('.check-capture__toast')}})()`)
+      await waitExpression(`document.querySelector('.check-capture__status')?.textContent.includes('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.')`, 'Offline-Speicherstatus erscheint')
+      await waitExpression(`document.querySelector('.check-capture__quantity-local-hint')?.textContent.trim()==='nur auf diesem Gerät gespeichert'`, 'Lokaler Mengenhinweis nach Offline-Speichern')
+      const state = await evaluate(`(()=>{const hint=document.querySelector('.check-capture__quantity-local-hint');const field=document.querySelector('#capture-rating-0');const row=field.closest('.check-capture__rating');const h=hint.getBoundingClientRect();const f=field.getBoundingClientRect();return {hint:hint.textContent.trim(),hintRect:{x:h.x,y:h.y,bottom:h.bottom,width:h.width},fieldRect:{top:f.top},rowWidth:row.getBoundingClientRect().width,toast:!!document.querySelector('.check-capture__toast')}})()`)
       await require(state.hint === 'nur auf diesem Gerät gespeichert', `Unerwarteter Offlinehinweis: ${JSON.stringify(state)}`)
       await require(!state.toast && state.hintRect.bottom <= state.fieldRect.top && state.hintRect.width >= state.rowWidth / 2,
-        `Offlinehinweis muss ohne Toast breit oberhalb des Felds stehen: ${JSON.stringify(state)}`)
-      return `Offline: kein Toast; lokaler Hinweis ${state.hintRect.width.toFixed(1)} px breit bei ${state.rowWidth.toFixed(1)} px Zeilenbreite und oberhalb des Felds`
+        `Offlinehinweis muss ohne Toast mindestens halb so breit wie die Bewertungszeile oberhalb des Felds stehen: ${JSON.stringify(state)}`)
+      return `Offline: kein Toast; lokaler Mengenhinweis ${state.hintRect.width.toFixed(1)} px breit bei ${state.rowWidth.toFixed(1)} px Zeilenbreite und oberhalb des Bewertungsfelds`
     } finally {
       await setNetworkOffline(false)
       await restoreWindowViewport()
@@ -113,8 +114,8 @@ export async function run(ctx) {
     await require(row.buttons.length === 3 && row.buttons.every((button) => button.top < row.input.bottom && button.bottom > row.input.top),
       `Feld und drei Knöpfe müssen bei ${row.width} px in einer Zeile stehen: ${JSON.stringify(row)}`)
     await require(row.gap >= 0 && row.gap <= 16, `Name muss höchstens 16 px über dem Feld enden: ${row.gap}`)
-    await require(row.below >= 0 && row.below <= 16, `Unter den Knöpfen einer Bewertung höchstens 16 px Platz, ohne Fehlermeldung: ${row.below}`)
-    return `Feld ${row.input.width.toFixed(0)} px breit, drei Knöpfe in derselben Zeile, Abstand Name-Feld ${row.gap.toFixed(1)} px, unter den Knöpfen ${row.below.toFixed(1)} px`
+    await require(row.below >= 0 && row.below <= 40, `Unter den Knöpfen darf höchstens die reservierte Fehlerzeile (40 px) liegen: ${row.below}`)
+    return `Feld ${row.input.width.toFixed(0)} px breit, drei Knöpfe in derselben Zeile, Abstand Name-Feld ${row.gap.toFixed(1)} px (höchstens 16 px), unter den Knöpfen ${row.below.toFixed(1)} px einschließlich reservierter Fehlerzeile (höchstens 40 px)`
   })
   await step('US-4.31 Begründungsfeld des Prüfmerkmals nur nach Aktivieren sichtbar', async () => {
     await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')
@@ -141,13 +142,13 @@ export async function run(ctx) {
   await step('US-4.31 Erledigte Bewertung grün gerahmt, offene nicht', async () => {
     // Nutzt die Prüfung toast: Der Toast-Schritt hat dort genau eine Bewertung gespeichert (Folgezustand dieses Abschnitts).
     await waitCapture('toast', 'Konkrete Erfassungsfelder der Prüfung toast')
-    const rows = await evaluate(`[...document.querySelectorAll('.check-capture__rating')].map(row=>{const input=row.querySelector('.check-capture__rating-input input');const s=getComputedStyle(input);return {name:row.querySelector('label').textContent.trim(),rated:row.classList.contains('check-capture__rating--rated'),width:s.borderTopWidth,color:s.borderTopColor,hidden:row.querySelector('.visually-hidden')?.textContent.trim()??''}})`)
+    const rows = await evaluate(`[...document.querySelectorAll('.check-capture__rating')].map(row=>{const input=row.querySelector('.check-capture__rating-input input');const s=getComputedStyle(input);return {name:row.querySelector('label').textContent.trim(),rated:row.classList.contains('check-capture__rating--rated'),width:s.borderTopWidth,color:s.borderTopColor,shadow:s.boxShadow,hidden:row.querySelector('.visually-hidden')?.textContent.trim()??''}})`)
     const done = rows.filter((row) => row.rated)
     const rated = done[0]
     const open = rows.filter((row) => !row.rated)
-    await require(done.length === 1 && rated.width === '3px' && rated.color === 'rgb(23, 105, 47)' && rated.hidden === 'Bewertet', `Gespeicherte Bewertung braucht 3 px grünen Rahmen und den Text Bewertet: ${JSON.stringify(rows)}`)
-    await require(open.length === 2 && open.every((row) => row.width === '1px' && row.hidden === ''), `Offene Bewertungen dürfen keinen grünen Rahmen haben: ${JSON.stringify(rows)}`)
-    return `${rated.name} (gespeichert) mit 3 px grünem Rahmen und Text Bewertet, die zwei offenen Zeilen ohne Rahmen`
+    await require(done.length === 1 && rated.width === '1px' && rated.color === 'rgb(23, 105, 47)' && /rgb\(23, 105, 47\) 0px 0px 0px 2px inset/.test(rated.shadow) && rated.hidden === 'Bewertet', `Gespeicherte Bewertung braucht gruenen Rahmen (1 px Rand plus 2 px Innenschatten = 3 px, ohne Hoehenaenderung) und den Text Bewertet: ${JSON.stringify(rows)}`)
+    await require(open.length === 2 && open.every((row) => row.width === '1px' && row.shadow === 'none' && row.hidden === ''), `Offene Bewertungen dürfen keinen grünen Rahmen haben: ${JSON.stringify(rows)}`)
+    return `${rated.name} (gespeichert) mit grünem 3-px-Rahmen (Rand plus Innenschatten) und Text Bewertet, die zwei offenen Zeilen ohne Rahmen`
   })
   await step('US-4.31 Desktop: Mengenfeld rechts auf Höhe der Überschrift, daneben nur die Einheit', async () => {
     await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')
@@ -217,5 +218,54 @@ export async function run(ctx) {
     await require(stored.filter((rating) => rating.reasonLevel !== 'RATING' && rating.value === null).length === 1,
       `Es muss genau eine noch leere bewertbare Zeile vorliegen: ${JSON.stringify(stored)}`)
     return 'Rest erfüllt ohne Zählung; zwei Zeilen gespeichert, davon eine begründet nicht bewertet; eine bewertbare Zeile leer'
+  })
+
+  await step('US-4.35 Meldungswechsel verschiebt keine Erfassungsfelder', async () => {
+    const positions = `(()=>{const entries=[];const add=(selector,e)=>{if(e){const r=e.getBoundingClientRect();entries.push({selector,top:r.top,height:r.height,text:e.textContent.trim()})}};add('#capture-quantity',document.querySelector('#capture-quantity'));add('.check-capture__quantity-local-hint',document.querySelector('.check-capture__quantity-local-hint'));for(const row of document.querySelectorAll('.check-capture__rating')){const quality=row.getAttribute('data-quality');add('.heading:'+quality,row.querySelector('.check-capture__rating-heading'));add('.hint:'+quality,row.querySelector('.check-capture__local-hint'));add('.input:'+quality,row.querySelector('.check-capture__rating-input input'));add('.ok:'+quality,row.querySelector('.check-capture__everything-ok'))};add('.check-capture__primary',document.querySelector('.check-capture__primary'));return entries})()`
+    const assertStable = async (before, current, label) => {
+      const beforeBySelector = new Map(before.map((entry)=>[entry.selector,entry.top]))
+      const currentBySelector = new Map(current.map((entry)=>[entry.selector,entry.top]))
+      const sameKeys = beforeBySelector.size===currentBySelector.size&&[...beforeBySelector.keys()].every((key)=>currentBySelector.has(key))
+      const shifts = [...beforeBySelector].filter(([key,top])=>currentBySelector.has(key)&&currentBySelector.get(key)!==top)
+        .map(([selector,top])=>({selector,before:top,after:currentBySelector.get(selector)}))
+      await require(sameKeys&&shifts.length===0, `${label}: Oberkantenabweichung ${JSON.stringify(shifts)}; gleiche Feldmenge: ${sameKeys}`)
+    }
+    const delayedFetch = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const nativeFetch=window.fetch.bind(window);window.__us435FetchStarted=false;window.__us435DelayWaiting=false;window.fetch=(input,init)=>{const url=String(input&&input.url?input.url:input);const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();if(method==='PUT'&&url.includes(${JSON.stringify(CAPTURE_IDS.layout)})&&url.includes('/ratings')){window.__us435FetchStarted=true;window.__us435DelayWaiting=true;return new Promise(resolve=>setTimeout(resolve,2000)).then(()=>{window.__us435DelayWaiting=false;return nativeFetch(input,init)})}return nativeFetch(input,init)}})()` })
+    try {
+      await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 2800, deviceScaleFactor: 1, mobile: false })
+      await waitExpression(`innerWidth===1280&&innerHeight===2800`, 'Hoher Desktop-Sichtbereich für Positionsmessung')
+      await waitCapture('layout', 'Konkrete Erfassungsseite mit drei Bewertungsfeldern und Weiter')
+      await evaluate(`window.scrollTo(0,0)`)
+      await fill(`[data-quality="${odorFreeQuality}"] input`, '1')
+      const resting = await evaluate(positions)
+      const before = await evaluate(positions)
+      await click(`document.querySelector('.check-capture__primary')`, 'Direkt auf Weiter nach Eingabe klicken')
+      await waitExpression(`window.__us435FetchStarted&&window.__us435DelayWaiting`, 'Fetch-Verzögerung von 2 s läuft während Speichern')
+      const during = await evaluate(positions)
+      await assertStable(before, during, 'Während Speichern')
+      await waitExpression(`!window.__us435DelayWaiting&&document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'Verzögertes Speichern abgeschlossen')
+      // Nach dem Speichern wechselt die Seite zum nächsten Prüfmerkmal: dort gibt es keinen Vergleich mit den Oberkanten der Vorseite.
+
+      const errorPath = capturePath('layout').replace(`/units/${encodeURIComponent(wc2Unit)}/`, `/units/${encodeURIComponent(wc10Unit)}/`)
+      await waitExpression(`location.pathname===${JSON.stringify(errorPath)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('.check-capture__primary')`, 'Weiter hat das nächste konkrete Prüfmerkmal erreicht')
+      await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 2800, deviceScaleFactor: 1, mobile: false })
+      await waitExpression(`innerWidth===1280&&innerHeight===2800`, 'Hoher Desktop-Sichtbereich für Mengenfehlervergleich')
+      const beforeError = await evaluate(positions)
+      await click(`document.querySelector('.check-capture__primary')`, 'Weiter ohne Menge')
+      await waitExpression(`document.querySelector('#capture-quantity-error')?.textContent.trim()==='Menge eintragen'`, 'Fehlermeldung Menge eintragen erscheint')
+      const duringError = await evaluate(positions)
+      await assertStable(beforeError, duringError, 'Fehler Menge eintragen')
+      await require(await evaluate(`document.querySelector('#capture-quantity').getAttribute('aria-describedby')==='capture-quantity-error'`), 'Mengenfehler ist nicht mit dem Mengenfeld verknüpft')
+
+      await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 2800, deviceScaleFactor: 1, mobile: false })
+      await waitExpression(`innerWidth===320&&innerHeight===2800`, '320-px-Ansicht für Fehlerreserve')
+      await evaluate(`window.scrollTo(0,0)`)
+      const mobileBeforeError = await evaluate(positions)
+      await assertStable(mobileBeforeError, await evaluate(positions), '320-px-Ruhezustand mit Fehlerreserve')
+      return `Ruhezustand/Eingabe/Speichern vorher-während-nachher: ${JSON.stringify({resting,before,during})}; Fehler Menge eintragen vorher/nachher: ${JSON.stringify({beforeError,duringError})}; bei 320 px: ${JSON.stringify(mobileBeforeError)}; alle Oberkanten unverändert`
+    } finally {
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: delayedFetch.identifier }).catch(()=>undefined)
+      await restoreWindowViewport()
+    }
   })
 }

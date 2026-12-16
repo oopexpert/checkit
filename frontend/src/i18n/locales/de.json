@@ -407,8 +407,6 @@
       "viewCheck": "Zur Ansicht der Prüfung",
       "toSummary": "Weiter zur Zusammenfassung",
       "quantityLabel": "Menge {{unit}}",
-      "noDefault": "Keine Standardmenge hinterlegt",
-      "quantityPlaceholder": "Zählen und eintragen",
       "quantityRequired": "Menge eintragen",
       "allNext": "Alle {{quantity}} erfüllt, weiter",
       "allNextSummary": "Alle {{quantity}} erfüllt, weiter zur Zusammenfassung",
