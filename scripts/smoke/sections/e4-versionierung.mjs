@@ -18,7 +18,7 @@ export async function run(ctx) {
     await waitExpression(`!document.querySelector('dialog[open]')&&document.activeElement===document.querySelector(${JSON.stringify(K.allDeleteTrigger )})`, 'US-4.6 Escape schliesst Dialog und stellt Fokus wieder her')
     await require(clientDeleteRequests.length === before, 'US-4.6 Abbrechen per Escape darf kein DELETE senden')
     return '2 Prüfprofile (1 freigegeben), 1 Kategorie, 1 Prüfmerkmaltyp und 1 Prüfobjekt; Escape ohne DELETE und Rückfokus'
-  }, true)
+  })
 
   await step('US-4.6 Dialog bei 320 px ohne horizontalen Seitenscroll', async () => {
     await navigateDirect(`${baseUrl}${K.allDeleteClientPath }`)
@@ -33,7 +33,7 @@ export async function run(ctx) {
     await clickText('dialog[open] button', 'Abbrechen', 'US-4.6 responsiven Dialog abbrechen')
     await waitExpression(`!document.querySelector('dialog[open]')`, 'US-4.6 responsiver Abbruch')
     return '320 px ohne horizontalen Seitenscroll; Dialog bleibt bedienbar'
-  }, true)
+  })
 
   await step('US-4.6 Mandant mit sämtlichen Daten in einem DELETE löschen', async () => {
     await navigateDirect(`${baseUrl}${K.allDeleteClientPath }`)
@@ -49,7 +49,7 @@ export async function run(ctx) {
     const names = (myClients.clients ?? myClients).map((client) => client.name ?? client)
     await require(!names.includes(K.allDeleteName ), 'US-4.6 geloeschter Mandant bleibt im Managerzugang sichtbar')
     return 'Genau ein DELETE 204; Mandant aus Liste und Managerzugang entfernt; Fokus auf h1'
-  }, true)
+    })
 
 
   const deleteProfileClient = FREIGABE.loeschen.name
@@ -70,7 +70,7 @@ export async function run(ctx) {
     const hint = await evaluate(`document.querySelector('.profile-detail__delete-hint')?.textContent.trim()??''`)
     await require(hint === 'Ein freigegebenes Prüfprofil kann nicht gelöscht werden. Es wird zusammen mit dem Mandanten vom Administrator entfernt.', `US-4.5 Hinweis weicht ab: ${hint}`)
     return 'Auf derselben Seite verschwindet die Löschaktion; Hinweis vollständig sichtbar'
-  }, true)
+  })
 
 
   const firstRelease = FREIGABE.erst

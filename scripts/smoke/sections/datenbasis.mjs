@@ -1,7 +1,7 @@
 export async function run(ctx) {
   const { step, baseUrl, waitExpression, evaluate, dataOnly, basisRestored, argument, execFileSync, join, resolve,
     validateSnapshot, basisName, restoreBasisSnapshot, composeProject, adminChanged, seed, loginForPartialRun,
-    deferredDataSteps, completed, S, send, restoreWindowViewport, navigateDirect, logout } = ctx
+    S, completed, onlyPrefix, send, restoreWindowViewport, navigateDirect, logout } = ctx
 
   if (dataOnly && basisRestored) {
     await step('Datenbasis: eingespielten Abzug verifizieren', async () => {
@@ -56,12 +56,9 @@ export async function run(ctx) {
     await loginForPartialRun(section.login)
   }
 
-  for (const runDataStep of deferredDataSteps.splice(0)) {
-    if (!S.dataPhase) {
-      completed.push({ name: 'Datenabschnitte uebersprungen: Datenbasis nicht bereit', ok: false, ms: 0 })
-      console.log('FAIL Datenabschnitte uebersprungen: Datenbasis nicht bereit')
-      break
-    }
-    await runDataStep()
+  if (!onlyPrefix && !S.dataPhase) {
+    completed.push({ name: 'Datenabschnitte uebersprungen: Datenbasis nicht bereit', ok: false, ms: 0 })
+    console.log('FAIL Datenabschnitte uebersprungen: Datenbasis nicht bereit')
   }
+
 }

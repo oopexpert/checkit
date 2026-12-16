@@ -1,4 +1,4 @@
-import { DATA_PREFIXES, onlyPrefix, legacyOnly, dataOnly, deferredDataSteps, DATA_SECTIONS, PRETEST_STEPS } from './config.mjs'
+import { DATA_PREFIXES, onlyPrefix, dataOnly, DATA_SECTIONS, PRETEST_STEPS } from './config.mjs'
 import { S } from './state.mjs'
 import { completed, safeDiagnosticText, evaluate, waitExpression, BrowserDeadError } from './browser.mjs'
 import { pressEscape, failureDiagnostic } from './ui.mjs'
@@ -7,21 +7,13 @@ export async function require(condition, reason) {
   if (!condition) throw new Error(reason)
 }
 
-export async function step(name, action, releaseDataStep = false) {
-  if (name === 'US-2.9 Leerzustand Mandantenliste' && (onlyPrefix || dataOnly || legacyOnly)) return
-  if (name.startsWith('US-4.5 ') || name.startsWith('US-4.6 ')) {
-    if (!releaseDataStep) return
-  }
+export async function step(name, action) {
+  if (name === 'US-2.9 Leerzustand Mandantenliste' && (onlyPrefix || dataOnly)) return
+  if (name.startsWith('US-4.5 ') && name !== 'US-4.5 freigegebenes Profil bleibt auf derselben Seite unlöschbar') return
   const dataStep = DATA_PREFIXES.some((prefix) => name.startsWith(prefix))
   if (onlyPrefix && !name.startsWith(onlyPrefix)) return
-  if (!onlyPrefix) {
-    if (legacyOnly && (dataStep || name.startsWith('Datenbasis'))) return
-    if (dataOnly && !dataStep && !name.startsWith('Datenbasis')) return
-    if (dataStep && !S.dataPhase) {
-      deferredDataSteps.push(() => step(name, action, releaseDataStep))
-      return
-    }
-  }
+  if (!onlyPrefix && dataOnly && !dataStep && !name.startsWith('Datenbasis')) return
+  if (dataStep && !onlyPrefix && !S.dataPhase) return
   const start = Date.now()
   try {
     if (dataStep && !onlyPrefix) {
@@ -65,8 +57,8 @@ export class LoginPretestError extends Error { constructor() { super('Vortest Er
 export function printResults() {
   const phaseOf = (name) => PRETEST_STEPS.includes(name) ? 'Vortest'
     : name.startsWith('Datenbasis') ? 'Datenbasis'
-      : DATA_PREFIXES.some((prefix) => name.startsWith(prefix)) ? 'Datenabschnitte' : 'Altlauf'
-  for (const label of ['Vortest', 'Altlauf', 'Datenbasis', 'Datenabschnitte']) {
+      : DATA_PREFIXES.some((prefix) => name.startsWith(prefix)) ? 'Datenabschnitte' : undefined
+  for (const label of ['Vortest', 'Datenbasis', 'Datenabschnitte']) {
     const phase = completed.filter((entry) => phaseOf(entry.name) === label)
     if (phase.length && !onlyPrefix) console.log(`PHASE ${label}: ${phase.filter((entry) => entry.ok).length}/${phase.length} OK, ${Math.round(phase.reduce((sum, entry) => sum + entry.ms, 0) / 1000)} s`)
   }

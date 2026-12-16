@@ -1,4 +1,4 @@
-// Datenbankabzug fuer die Datenbasis (gleiche Logik wie createSnapshot() in smoke.mjs):
+// Datenbankabzug fuer die Datenbasis, erzeugt von seed.mjs:
 // pg_dump im DB-Container, Datei per docker cp (keine Pipe wegen Binaerdaten), Metadaten ohne Passwoerter.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'

@@ -14,24 +14,16 @@ export function argument(name) {
   return index < 0 ? undefined : args[index + 1]
 }
 
-// Abzug und Teilausfuehrung (scripts/smoke/README.md, Abschnitt "Entwicklung mit Abzug"):
-//   --snapshot-dir <Ordner>   optionaler Zielordner für einen Datenbankabzug
-//   --snapshot-name <Name>    Dateiname ohne Endung (Standard: vor-aufraeumen)
+// Datenbasis und Teilausfuehrung:
 //   --compose-project <Name>  Compose-Projekt des Stacks (Standard: checkitsmoke); der DB-Container heisst <Name>-db-1
-//   --only <Praefix>          fuehrt nur Schritte aus, deren Name mit dem Praefix beginnt (kein Aufraeumen)
+//   --only <Praefix>          fuehrt nur Schritte aus, deren Name mit dem Praefix beginnt
 //   --login <Benutzer>        meldet sich vor den Schritten mit dem Seed-Passwort an (admin, anna oder ben)
 //   --seed                    feste Dummy-Passwoerter aus seed-accounts.json (gilt automatisch fuer die drei Optionen oben)
-export const snapshotDir = argument('--snapshot-dir')
-
-export const snapshotName = argument('--snapshot-name') ?? 'vor-aufraeumen'
-
 export const composeProject = argument('--compose-project') ?? 'checkitsmoke'
 
 export const basisName = argument('--basis') ?? 'basis'
 
 export const basisRestored = args.includes('--basis-restored')
-
-export const legacyOnly = args.includes('--legacy-only')
 
 export const dataOnly = args.includes('--data-only')
 
@@ -94,8 +86,6 @@ DATA_SECTIONS.unshift(
 
 export const DATA_PREFIXES = DATA_SECTIONS.map((section) => section.prefix)
 
-export const deferredDataSteps = []
-
 export const PRETEST_STEPS = [
   'Geschuetzte Seite ohne Anmeldung -> Login',
   'Anmeldefehler: Eingabefelder bleiben bedienbar und Fokus bleibt im Formular',
@@ -116,20 +106,6 @@ export const seed = seedMode ? JSON.parse(readFileSync(join(SMOKE_DIR, 'seed-acc
 export const startPassword = process.env.SMOKE_ADMIN_START_PASSWORD
 
 export const newPassword = seed?.admin.password ?? process.env.SMOKE_ADMIN_NEW_PASSWORD ?? `Sm-${randomBytes(24).toString('base64url')}!`
-
-export const managerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
-
-export const managerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
-
-export const deletionManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
-
-export const deletionManagerNewPassword = seed?.anna.password ?? `Mg-${randomBytes(24).toString('base64url')}!`
-
-export const deletionOtherManagerInitialPassword = `Mg-${randomBytes(24).toString('base64url')}!`
-
-export const deletionOtherManagerNewPassword = `Mg-${randomBytes(24).toString('base64url')}!`
-
-export const demoClientName = 'Klinik Nord'
 
 export const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 
