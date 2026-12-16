@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (2026-12-16)
+
+- US-C1.2: Vom Impressum zurueckkehren (Zurueck bzw. Zur Startseite)
+- fix: Erfassung zeigt beim Sammelklick die Zahlen sofort in den Feldern
+
 ## 0.5.0 (2026-12-16)
 
 - feat: Online-Doku zu den Fachobjekten, verlinkt im Fussbereich neben dem Impressum
