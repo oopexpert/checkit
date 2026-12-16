@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 (2026-12-16)
+
+- fix: Erfassungsseite stabiles Layout, Alles ok zuerst, Weiter wartet auf laufende Speicherung
+
 ## 0.3.1 (2026-12-16)
 
 - fix: Anmeldebereich senkrecht zentrieren
