@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 (2026-12-16)
+
+- fix: Ansicht abgeschlossener Pruefungen schlanker, Abstaende bei Fehlermeldungen
+
 ## 0.5.1 (2026-12-16)
 
 - US-C1.2: Vom Impressum zurueckkehren (Zurueck bzw. Zur Startseite)
