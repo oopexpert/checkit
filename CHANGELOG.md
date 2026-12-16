@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 (2026-12-16)
+
+- feat: Online-Doku zu den Fachobjekten, verlinkt im Fussbereich neben dem Impressum
+
 ## 0.4.0 (2026-12-16)
 
 - feat: Pruefungsuebersicht und -liste ueberarbeitet (Statussymbole, Standardfilter Offen, Auswahl mit Symbolen, Fortschrittsbalken mit begruendet nicht bewertet, gelbe Karte fuer nicht bewertete Pruefobjekte)
