@@ -140,17 +140,17 @@ Verbindlich für UI-Texte (Deutsch) und Code-Bezeichner (Englisch). Nicht abweic
 |---|---|---|
 | Mandant | `Client` | Organisationseinheit/Kunde, dem alle Prüffachdaten gehören; Zugriffs- und Datentrennungsgrenze |
 | Prüfschema | `CheckSchema` | Vorgaben, was in welcher Struktur geprüft wird; gehört einem Mandanten |
-| Kategorie | `Category` | Gliederungsebene eines Prüfschemas (z. B. Bereich/Raumgruppe) |
-| Prüfmerkmaltyp | `CheckElementType` | Art des Merkmals, das bewertet wird; mit Einheit |
-| Einheit | `unit` | Maßeinheit eines Prüfmerkmaltyps |
-| Prüfobjekt | `UnitUnderTest` | Konkret geprüftes Objekt; gehört zu einer Kategorie |
-| Kategorisierter Prüfmerkmaltyp | `CategorizedCheckElementType` | Zuordnung Kategorie ↔ Prüfmerkmaltyp mit Gewichtung |
+| Kategorie | `Category` | Gliederungsebene eines Prüfschemas: fasst gleichartige Prüfobjekte zusammen (z. B. „Sanitär“ für alle Badezimmer) |
+| Prüfmerkmaltyp | `CheckElementType` | Ding, das in den Prüfobjekten einer Kategorie geprüft wird (z. B. Waschbecken, Toilette, Seifenspender, Toilettenpapierhalterung, Fußboden); mit Einheit. Nicht der Qualitätsaspekt („sauber“ ist ein Qualitätsmerkmaltyp) |
+| Einheit | `unit` | Maßeinheit eines Prüfmerkmaltyps (z. B. Stück, m²) |
+| Prüfobjekt | `UnitUnderTest` | Konkreter Raum bzw. konkrete Anlage, in dem/der geprüft wird (z. B. „Badezimmer 1“); gehört zu einer Kategorie |
+| Kategorisierter Prüfmerkmaltyp | `CategorizedCheckElementType` | Zuordnung Kategorie ↔ Prüfmerkmaltyp mit Gewichtung: legt fest, dass das Ding in den Prüfobjekten der Kategorie geprüft wird |
 | Gewichtung | `importance` | Bedeutung eines kategorisierten Prüfmerkmaltyps in der Auswertung |
-| Prüfmerkmal | `CheckElement` | Prüfobjekt × kategorisierter Prüfmerkmaltyp, mit optionaler Standardmenge |
+| Prüfmerkmal | `CheckElement` | Prüfobjekt × kategorisierter Prüfmerkmaltyp: das konkret zu prüfende Ding in einem Prüfobjekt (z. B. das Waschbecken in „Badezimmer 1“), mit optionaler Standardmenge |
 | Standardmenge | `defaultQuantity` | Optionale Vorgabe der Menge am Prüfmerkmal; kann in jeder Prüfung überschrieben werden |
 | Prüfprofil | `CheckProfile` | Anforderungsprofil auf Basis eines Prüfschemas; legt fest, was bei Prüfungen verlangt wird |
-| Qualitätsmerkmaltyp | `QualityElementType` | Art eines Qualitätsmerkmals innerhalb eines Prüfprofils |
-| Qualitätsmerkmal | `QualityElement` | Qualitätsanforderung eines Prüfprofils, bezogen auf einen kategorisierten Prüfmerkmaltyp |
+| Qualitätsmerkmaltyp | `QualityElementType` | Aspekt, unter dem die geprüften Dinge innerhalb eines Prüfprofils bewertet werden (z. B. „sichtbar sauber“, „intakt“, „geruchsfrei“) |
+| Qualitätsmerkmal | `QualityElement` | Qualitätsanforderung eines Prüfprofils: welcher Qualitätsmerkmaltyp bei einem kategorisierten Prüfmerkmaltyp bewertet wird (z. B. Sanitär / Waschbecken / „sichtbar sauber“) |
 | Prüfung | `Check` | Durchführung einer Qualitätsprüfung (Datum, Prüfprofil, Bewertungen) |
 | Prüfdatum | `date` | Datum der Prüfung |
 | Bewertung | `Rating` | Erfasster Wert für Qualitätsmerkmal, Prüfmerkmaltyp und Prüfobjekt innerhalb einer Prüfung |

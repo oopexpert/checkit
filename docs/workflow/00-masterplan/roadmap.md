@@ -107,7 +107,7 @@ OUT
 - Oberfläche zur Einsicht des Vergabe-Protokolls; Benutzer anlegen durch Manager (O11: nur Administrator).
 - Ausnahmen je Prüfobjekt von Typen seiner Kategorie (eigene Kategorie anlegen).
 
-Demo-Skizze: Als Administrator Mandant „Klinik Nord“ anlegen, Benutzer „anna“ zum Manager machen → als anna anmelden, Kategorie „Sanitär“, Prüfmerkmaltyp „Sauberkeit“ (Einheit „Stück“), Prüfobjekt „WC“, Gewichtung und Standardmenge setzen → doppelter Name und Löschen mit Abhängigkeit zeigen verständliche Fehler → Prüfer „ben“ zuordnen → als Administrator die Fachdaten nicht sehen (keine Berechtigung) → Manager kann keinen weiteren Manager ernennen.
+Demo-Skizze: Als Administrator Mandant „Klinik Nord“ anlegen, Benutzer „anna“ zum Manager machen → als anna anmelden, Kategorie „Sanitär“, Prüfmerkmaltyp „Fußboden“ (Einheit „m²“), Prüfobjekt „WC“, Gewichtung und Standardmenge setzen → doppelter Name und Löschen mit Abhängigkeit zeigen verständliche Fehler → Prüfer „ben“ zuordnen → als Administrator die Fachdaten nicht sehen (keine Berechtigung) → Manager kann keinen weiteren Manager ernennen.
 
 Erfolgssignal: Tests belegen Mandantengrenze und Hierarchie (Manager vergibt nur Prüfer, nur auf seinem Mandanten, Administrator ohne Fachdatenrecht); Rauchtest deckt die Demo ab.
 
