@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (2026-12-16)
+
+- fix: Anmeldebereich senkrecht zentrieren
+- fix: Ablaufhinweis auf der Anmeldeseite nicht nach Neuladen erneut anzeigen
+- fix: Fokus auf dem umbenannten Qualitaetsmerkmaltyp bleibt auch nach einer Zwischenantwort ohne den Typ erhalten
+- fix: Pruefprofil-Anlegeformular fokussiert nach Direktaufruf das Namensfeld statt der Ueberschrift
+- fix: Fokus auf dem umbenannten Qualitaetsmerkmaltyp bleibt beim erneuten Laden der Profildetailseite erhalten
+
 ## 0.3.0 (2026-12-14)
 
 - style: Pruefungsuebersicht abgeschlossen, Pruefmerkmal als Link in den Lesemodus statt Aufklappen; Rauchtest umgestellt
