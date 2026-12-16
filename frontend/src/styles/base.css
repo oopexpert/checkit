@@ -199,6 +199,11 @@ body {
   color: var(--color-status-error);
 }
 
+/* "Erneut versuchen" direkt unter einer Ladefehler-Meldung (Huelle ohne eigene Klasse): Abstand zwischen Meldung und Knopf. */
+div:not([class]) > .form-error + .button {
+  margin-block-start: var(--space-3);
+}
+
 .form-error {
   padding: var(--space-3);
   border-inline-start: var(--focus-ring-width) solid var(--color-status-error);
@@ -298,6 +303,8 @@ body {
 .check-overview__loading { min-height: calc(var(--row-height) * 2); }
 .check-overview__error { display: grid; justify-items: start; gap: var(--space-3); }
 .check-overview__error .form-error { margin: 0; }
+/* Fehlermeldung der Aktionen (z. B. "Wieder öffnen") steht direkt über den Angaben der Prüfung und braucht Abstand nach unten. */
+.check-overview__content > .form-error { margin-block-end: var(--space-6); }
 .check-overview__metadata { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-3) var(--space-8); margin: 0 0 var(--space-4); }
 .check-overview__metadata div { min-width: 0; }
 .check-overview__metadata .check-overview__creator { flex: 1 1 0; }
@@ -377,16 +384,17 @@ body {
   .check-capture__overview-link { justify-self: center; }
   .check-capture__next-link { justify-self: end; text-align: end; }
 }
-.check-capture__readonly { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
+/* Nur-Lese-Ansicht: der einzige Link oben ("Zurück zur Prüfung") steht links, nicht in der Mitte. */
+.check-capture__topbar .check-capture__overview-link--back { grid-area: prev; justify-self: start; }
 .check-capture__quantity { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-block-end: 0; }
 .check-capture__quantity-field input, .check-capture__rating input { min-width: 5rem; min-height: var(--target-size); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-1); font: inherit; font-size: 1rem; }
 .check-capture__quantity-field input { inline-size: var(--capture-field-width); font-variant-numeric: tabular-nums; }
 .check-capture__heading-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-4); margin-block-end: var(--space-6); }
 .check-capture__heading-row .page-heading { flex: 1 1 12rem; margin: 0; }
-.check-capture__quantity-field { display: grid; grid-template-columns: minmax(0, var(--capture-field-width)) auto; align-items: start; gap: var(--space-1) var(--space-2); width: min(100%, 22rem); margin-inline-start: auto; }
-.check-capture__quantity-field input { grid-column: 1; }
-.check-capture__quantity-field .check-capture__error { grid-column: 1 / -1; }
-.check-capture__quantity-field .check-capture__unit { grid-column: 2; grid-row: 1; align-self: center; }
+.check-capture__quantity-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, var(--capture-field-width)) auto; align-items: start; gap: var(--space-1) var(--space-2); width: max-content; max-width: min(100%, 22rem); margin-inline-start: auto; }
+.check-capture__quantity-field input { grid-column: 2; }
+.check-capture__quantity-field .check-capture__error { grid-column: 1 / -1; text-align: end; }
+.check-capture__quantity-field .check-capture__unit { grid-column: 3; grid-row: 1; align-self: center; }
 .check-capture__unit { white-space: nowrap; }
 .check-capture__rating-input { grid-column: 1 / -1; }
 .check-capture__rating-input { display: grid; grid-template-columns: var(--capture-field-width) auto; align-items: center; gap: var(--space-3); }
@@ -410,6 +418,13 @@ body {
 .check-capture__error { min-height: 1.5em; margin: 0; color: var(--color-status-error); }
 .check-capture__ratings { display: grid; gap: var(--space-3); }
 .check-capture__ratings[hidden] { display: none; }
+/* Nur-Lese-Ansicht: kein Rasterabstand zwischen den Zeilen, dafuer gleich viel Innenabstand oben und unten, damit der Inhalt zwischen den Trennlinien mittig steht. */
+.check-capture__ratings--readonly { gap: 0; }
+.check-capture__ratings--readonly > .check-capture__rating--readonly { padding-block: var(--space-3); }
+/* Begruendet nicht bewertete Zeilen: kein Rahmen um die ganze Zeile (er ueberlappt Nachbarzeilen und Trennlinien), sondern gruener Rahmen am gesperrten Begruendungsfeld. */
+.check-capture__ratings--readonly > .check-capture__rating--reasoned { outline-style: none; border-radius: 0; }
+.check-capture__ratings--readonly > .check-capture__rating--readonly .check-capture__rating-reason { margin-block-start: var(--space-3); }
+.check-capture__ratings--readonly .check-capture__rating--reasoned .check-capture__rating-reason textarea { border-color: var(--color-status-ok); box-shadow: inset 0 0 0 calc(var(--focus-ring-width) - var(--border-width)) var(--color-status-ok); }
 .check-capture__column-heading { margin: 0; font-weight: var(--font-weight-action); }
 .check-capture__rating { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 0; min-width: 0; padding-block: var(--space-2); border-block-start: var(--border-width) solid var(--color-border); }
 .check-capture__rating-heading { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); min-width: 0; min-height: 1.5em; }
@@ -421,6 +436,17 @@ body {
 .check-capture__rating span { white-space: nowrap; }
 .check-capture__rating .check-capture__hint { color: var(--color-text); }
 .check-capture__rating .check-capture__error { grid-column: 1; }
+/* Nur-Lese-Ansicht: Name des Qualitaetsmerkmaltyps, Feld und "von N erfuellt" stehen in EINER Zeile; Hinweise und Begruendung darunter ueber die volle Breite. */
+.check-capture__rating--readonly { grid-template-columns: minmax(0, 1fr) max-content; column-gap: var(--space-4); align-items: center; }
+.check-capture__rating--readonly > .check-capture__rating-heading { grid-column: 1; grid-row: 1; }
+.check-capture__rating--readonly > .check-capture__rating-controls { grid-column: 2; grid-row: 1; justify-items: end; }
+.check-capture__rating--readonly > :not(.check-capture__rating-heading):not(.check-capture__rating-controls) { grid-column: 1 / -1; }
+.check-capture__rating--readonly .check-capture__rating-error { display: none; }
+@media (max-width: 25.99rem) {
+  .check-capture__rating--readonly { grid-template-columns: minmax(0, 1fr); }
+  .check-capture__rating--readonly > .check-capture__rating-heading,
+  .check-capture__rating--readonly > .check-capture__rating-controls { grid-column: 1; grid-row: auto; justify-items: start; }
+}
 .check-capture__toast { position: fixed; z-index: 4; inset-block-start: var(--space-4); inset-inline-end: var(--space-4); display: grid; place-items: center; width: var(--target-size); height: var(--target-size); border-radius: 50%; background: var(--color-status-ok); color: var(--color-on-status); pointer-events: none; }
 .check-capture__toast svg { width: var(--icon-size); height: var(--icon-size); fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .check-capture__status, .check-capture__save-error { margin: var(--space-2) 0; }
@@ -438,7 +464,7 @@ body {
 .check-capture__status .button { min-height: var(--target-size); }
 .check-capture__actions { display: grid; gap: var(--space-3); margin-block-start: var(--space-5); }
 .check-capture__actions > p { min-height: 1.5em; margin: 0; color: var(--color-text-muted); }
-.check-capture__actions .button { width: 100%; min-height: var(--target-size); }
+.check-capture__actions .button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: var(--target-size); text-align: center; text-decoration: none; }
 .check-capture__primary { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: var(--target-size); margin-block: var(--space-4); text-align: center; text-decoration: none; }
 .check-capture__reason { display: grid; gap: var(--space-2); margin-block: var(--space-4) var(--space-6); }
 .check-capture__reason-toggle { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--target-size); text-align: center; }

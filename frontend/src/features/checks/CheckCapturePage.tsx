@@ -682,7 +682,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       {current && !readOnly && !unitExcluded && previous && <Link className="check-capture__prev-link" to={itemPath({ unit: previous.unit.name, item: previous.item.checkElementType })}
         onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(previous); }}>
         {t('checks.capture.previousTarget', { unit: previous.unit.name, item: previous.item.checkElementType })}</Link>}
-      <Link ref={overviewLinkRef} className="check-capture__overview-link" to={overviewPath}>{t('checks.capture.overview')}</Link>
+      <Link ref={overviewLinkRef} className={`check-capture__overview-link${readOnly ? ' check-capture__overview-link--back' : ''}`} to={overviewPath}>{t(readOnly ? 'checks.capture.backToCheck' : 'checks.capture.overview')}</Link>
       {current && !readOnly && !unitExcluded && (next
         ? <Link className="check-capture__next-link" to={itemPath({ unit: next.unit.name, item: next.item.checkElementType })}
           onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(next); }}>
@@ -713,11 +713,10 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       {failedLoad && <div role="alert"><ErrorNotice code="GENERIC"/><button className="button button--secondary" type="button" onClick={() => setLoadKey((key) => key + 1)}>{t('checks.capture.retry')}</button></div>}
       {detail && !current && !notFound && <p role="alert">{t('checks.capture.itemNotFound')}</p>}
       {detail && current && <>
-        {readOnly && <p className="check-capture__readonly">{t('checks.capture.completed')}</p>}
-        <section className="check-capture__progress">
+        {!readOnly && <section className="check-capture__progress">
           <RatingProgress rated={displayDetail!.summary.rated} total={displayDetail!.summary.total} reasoned={countReasonedRatings(displayDetail!.units)} label={t('checks.overview.progressLabel')} />
           <p className="check-capture__progress-text">{t(countReasonedRatings(displayDetail!.units) > 0 ? 'checks.overview.progressWithReasoned' : 'checks.overview.progress', { rated: displayDetail!.summary.rated, total: displayDetail!.summary.total, reasoned: countReasonedRatings(displayDetail!.units) })}</p>
-        </section>
+        </section>}
         {!readOnly && !nextMissing && <p className="check-capture__all-done">{t('checks.overview.allDone')} <Link to={summaryPath}>{t('checks.capture.toSummary')}</Link></p>}
         {unitExcluded && <p className="check-capture__reason" role="status">{t('checks.capture.unitReasonSaved', { reason: current.unit.reason })}</p>}
         <div className="check-capture__quantity">
@@ -761,7 +760,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
                <p id="capture-reason-error" className="check-capture__error" aria-live="polite">{reasonError || errors.reason}</p>
            </div>
          </div>}
-         <div className="check-capture__ratings" hidden={!readOnly && itemReasoned(current.item, reasonSelected)}><p className="check-capture__column-heading">{t('checks.capture.ratingsHeading')}</p>
+         <div className={`check-capture__ratings${readOnly && !completedConflict ? ' check-capture__ratings--readonly' : ''}`} hidden={!readOnly && itemReasoned(current.item, reasonSelected)}><p className="check-capture__column-heading">{t('checks.capture.ratingsHeading')}</p>
             {current.item.ratings.map((rating, index) => <CaptureRatingRow key={rating.qualityElementType} rating={rating} index={index}
               quantityText={unitExcluded ? '' : quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
               reasonText={ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? ''}
@@ -804,17 +803,15 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
          <p className="check-capture__error check-capture__action-error check-capture__after-form-message" aria-live="assertive">{actionError}</p>
         <p className="check-capture__status check-capture__after-form-message" role="status" aria-live="polite">{statusMessage({
            t, completedConflict, count: Math.max(autosave.unacceptedCount, completedEntryCount.current), autosaveStatus: autosave.status,
-           pendingCount: autosave.pendingCount, canSendDrafts, sendPending, saveState, location: `${location.pathname}${location.search}${location.hash}`,
+            pendingCount: autosave.pendingCount, canSendDrafts, sendPending, saveState, location: `${location.pathname}${location.search}${location.hash}`, readOnly,
            onSend: () => void retryPending(),
          })}</p>
-       <div className="check-capture__actions">
-            {readOnly
-              ? <Link className="button" to={overviewPath}>{t('checks.capture.viewCheck')}</Link>
-              : unitExcluded
-                ? <button className="button" type="button" onClick={() => navigateTo(nextAfterUnit)}>{t('checks.capture.next')}</button>
-              : <>
-             </>}
-        </div>
+       {!readOnly && <div className="check-capture__actions">
+             {unitExcluded
+               ? <button className="button" type="button" onClick={() => navigateTo(nextAfterUnit)}>{t('checks.capture.next')}</button>
+               : <>
+              </>}
+         </div>}
        </>}
     </div>
      <ConfirmDialog open={blocker.state === 'blocked'} title={t('checks.capture.discardTitle')}
@@ -921,9 +918,9 @@ function findNextUnitItem(structure: CheckStructure, unitName: string): { unit: 
   return undefined;
 }
 
-function statusMessage({ t, completedConflict, count, autosaveStatus, pendingCount, canSendDrafts, sendPending, saveState, location, onSend }: {
+function statusMessage({ t, completedConflict, count, autosaveStatus, pendingCount, canSendDrafts, sendPending, saveState, location, readOnly, onSend }: {
   t: TFunction; completedConflict: boolean; count: number; autosaveStatus: string; pendingCount: number;
-  canSendDrafts: boolean; sendPending: boolean; saveState: SaveState; location: string; onSend: () => void;
+  canSendDrafts: boolean; sendPending: boolean; saveState: SaveState; location: string; readOnly: boolean; onSend: () => void;
 }) {
   if (saveState === 'failed') return null;
   if (completedConflict) return count > 1 ? t('checks.capture.completedDuringEntry_other', { count }) : t('checks.capture.completedDuringEntry');
@@ -931,6 +928,8 @@ function statusMessage({ t, completedConflict, count, autosaveStatus, pendingCou
   if (canSendDrafts && autosaveStatus === 'offline' && pendingCount > 0) {
     return <>{t('checks.capture.status.offline')} <button className="button button--secondary" type="button" aria-disabled={sendPending} onClick={onSend}>{sendPending ? t('checks.capture.status.sending') : t('checks.capture.sendNow')}</button></>;
   }
+  // In der Ansicht (abgeschlossene Prüfung) wird nichts gespeichert: keine Zeile "Gespeichert".
+  if (readOnly) return null;
   if (saveState === 'saving' || autosaveStatus === 'saving') return t('checks.capture.status.saving');
   return t('checks.capture.status.saved');
 }

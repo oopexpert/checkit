@@ -173,7 +173,7 @@ export function registerRegistryTestCases(group: number): void {
          await waitFor(() => expect(view.container.querySelector('h1')).toHaveFocus());
          expect(quantity).toHaveAttribute('readonly');
          expect(quantity).toHaveValue('4');
-         expect(view.getByRole('link', { name: 'Zur Ansicht der Prüfung' })).toBeInTheDocument();
+          expect(view.getByRole('link', { name: 'Zurück zur Prüfung' })).toBeInTheDocument();
           expect(checkBackend.quantityCalls).toHaveLength(1);
         }
         if (id === 'unsent-three') {
@@ -254,7 +254,8 @@ export function registerRegistryTestCases(group: number): void {
           expect(view.container.querySelector('.check-capture__status')).toHaveTextContent('Gespeichert');
         }
        if (['completed', 'direct-completed'].includes(id)) {
-         expect(view.container.querySelector('.check-capture__readonly')).toHaveTextContent('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.');
+          expect(view.container.querySelector('.check-capture__readonly')).toBeNull();
+          expect(view.container.querySelector('.check-capture__progress')).toBeNull();
          expect(view.container.querySelector('#capture-quantity')).toHaveAttribute('readonly');
        }
        if (id === 'reasoned') expect(view.container).toHaveTextContent('Begründet nicht bewertet: Tür verschlossen');

@@ -34,7 +34,7 @@ describe('LoginPage', () => {
     const { container } = renderLogin();
     const heading = await screen.findByRole('heading', { name: 'Anmelden', level: 1 });
     expect(heading).toHaveClass('visually-hidden');
-    expect(heading).toHaveFocus();
+    await waitFor(() => expect(heading).toHaveFocus());
     const logo = screen.getByRole('img', { name: 'CheckIt' });
     expect(logo).toHaveAttribute('width', '320');
     expect(logo).toHaveAttribute('height', '80');

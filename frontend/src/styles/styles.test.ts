@@ -133,6 +133,14 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(contrast(colorToken('color-status-ok'), colorToken('color-background'))).toBeGreaterThanOrEqual(3);
   });
 
+  it('laesst unter der Fehlermeldung der Pruefungsuebersicht Abstand zu den Angaben', () => {
+    expect(baseCss).toMatch(/\.check-overview__content\s*>\s*\.form-error\s*\{[^}]*margin-block-end:\s*var\(--space-6\)/);
+  });
+
+  it('laesst zwischen Ladefehler-Meldung und "Erneut versuchen" Abstand', () => {
+    expect(baseCss).toMatch(/div:not\(\[class\]\)\s*>\s*\.form-error\s*\+\s*\.button\s*\{[^}]*margin-block-start:\s*var\(--space-3\)/);
+  });
+
   it('blendet das Begruendungsfeld des Pruefmerkmals aus, solange es nicht aktiviert ist (hidden darf nicht von display: grid ueberschrieben werden)', () => {
     expect(baseCss).toMatch(/\.check-capture__reason-field\[hidden\]\s*\{[^}]*display:\s*none/);
     expect(baseCss).toMatch(/\.check-capture__ratings\[hidden\]\s*\{[^}]*display:\s*none/);

@@ -124,12 +124,25 @@ describe('CheckCapture', () => {
     const amount = await screen.findByLabelText('Menge (Stück)');
     expect(amount).toHaveValue('3');
     expect(amount).toHaveAttribute('readonly');
-    expect(await screen.findByText('2 von 3 erfüllt')).toBeInTheDocument();
-    expect(screen.getByText('Nicht bewertet: Nicht zugänglich')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('2');
+    expect(screen.getByText('von 3 erfüllt')).toBeInTheDocument();
+    expect(screen.queryByText('2 von 3 erfüllt')).not.toBeInTheDocument();
+    expect(screen.queryByText('Gespeichert')).not.toBeInTheDocument();
+    const ratedRow = screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' }).closest('.check-capture__rating')!;
+    expect(ratedRow).toHaveClass('check-capture__rating--readonly');
+    expect(ratedRow.querySelector('.check-capture__hint')).toBeNull();
+    expect(screen.queryByText('Nicht bewertet: Nicht zugänglich')).not.toBeInTheDocument();
+    expect(screen.getByText('geleert (nicht bewertet)', { selector: 'label' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'geleert, erfüllt, von 3' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/von 500 Zeichen/u)).not.toBeInTheDocument();
+    expect(view.container.querySelector('.check-capture__rating-reason .check-capture__error')).toBeNull();
+    expect(view.container.querySelector('.check-capture__rating-reason .check-capture__hint')).toBeNull();
     expect(screen.getByText('Fehlt: nicht bewertet')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Begründung für geleert' })).toHaveValue('Nicht zugänglich');
     expect(screen.getByRole('textbox', { name: 'Begründung für geleert' })).toHaveAttribute('readonly');
-    expect(view.container.querySelector('.check-capture__readonly')).toBeInTheDocument();
+    expect(view.container.querySelector('.check-capture__readonly')).not.toBeInTheDocument();
+    expect(view.container.querySelector('.check-capture__progress')).not.toBeInTheDocument();
+    expect(screen.queryByText('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.')).not.toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
     view.unmount();
 
@@ -139,7 +152,8 @@ describe('CheckCapture', () => {
     ] };
     const reasonView = renderCapture({ load: async () => itemReason });
     expect(await screen.findByText('Prüfmerkmal nicht bewertet: Tür verschlossen')).toBeInTheDocument();
-    expect(screen.getByText('Nicht bewertet')).toBeInTheDocument();
+    expect(screen.getByText('bestückt (nicht bewertet)', { selector: 'label' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).not.toBeInTheDocument();
     reasonView.unmount();
 
   });
@@ -153,7 +167,8 @@ describe('CheckCapture', () => {
     }));
     const view = renderCapture({ load: async () => excluded });
     expect(await screen.findAllByText('Nicht bewertet: Wiederverschmutzung')).toHaveLength(1);
-    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).toHaveAttribute('readonly');
+    expect(screen.queryByRole('textbox', { name: 'bestückt, erfüllt, von 0' })).not.toBeInTheDocument();
+    expect(screen.getByText('bestückt (nicht bewertet)', { selector: 'label' })).toBeInTheDocument();
     expect(await runAxe(view.container)).toEqual([]);
   });
 
@@ -1017,11 +1032,14 @@ describe('CheckCapture', () => {
     expect(reason).not.toBeDisabled();
     expect(reason).toHaveValue('Nicht zugänglich');
     expect(screen.getByRole('button', { name: 'bestückt: nicht bewertet' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('link', { name: 'Zur Ansicht der Prüfung' })).toHaveAttribute('href', '/my-clients/Demo/checks/private-check');
+    expect(screen.getByRole('link', { name: 'Zurück zur Prüfung' })).toHaveAttribute('href', '/my-clients/Demo/checks/private-check');
+    expect(screen.queryByRole('link', { name: 'Zur Ansicht der Prüfung' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Übersicht' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zurück zur Prüfung' })).toHaveClass('check-capture__overview-link--back');
     expect(screen.queryByRole('button', { name: 'Weiter' })).not.toBeInTheDocument();
 
     fireEvent.blur(quantity);
-    await userEvent.click(screen.getByRole('link', { name: 'Zur Ansicht der Prüfung' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Zurück zur Prüfung' }));
     expect(saveQuantity).toHaveBeenCalledTimes(1);
     expect(saveRating).not.toHaveBeenCalled();
     view.unmount();
@@ -1046,8 +1064,9 @@ describe('CheckCapture', () => {
     ], { initialEntries: ['/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer'] });
     const view = renderWithI18n(<RouterProvider router={router} />);
     await screen.findByRole('heading', { level: 1, name: 'WC 1: Mülleimer' });
-    expect(await screen.findByText('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Menge (Stück)')).toHaveAttribute('readonly');
+    expect(screen.queryByText('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.')).not.toBeInTheDocument();
+    expect(view.container.querySelector('.check-capture__progress')).not.toBeInTheDocument();
+    expect(await screen.findByLabelText('Menge (Stück)')).toHaveAttribute('readonly');
     expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer');
     expect(load).toHaveBeenCalledTimes(1);
     view.unmount(); router.dispose();
