@@ -215,6 +215,14 @@ body {
   max-width: var(--form-max-width);
 }
 
+/* Anmeldebereich senkrecht in der freien Flaeche zwischen Fensterrand und Fusszeile zentrieren;
+   bei wenig Hoehe waechst der Inhalt und die Seite scrollt, nichts wird abgeschnitten. */
+.site-content:has(> .login-page) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .login-logo {
   display: block;
   width: min(100%, 20rem);
