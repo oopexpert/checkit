@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 (2026-12-16)
+
+- feat: Pruefungsuebersicht und -liste ueberarbeitet (Statussymbole, Standardfilter Offen, Auswahl mit Symbolen, Fortschrittsbalken mit begruendet nicht bewertet, gelbe Karte fuer nicht bewertete Pruefobjekte)
+
 ## 0.3.2 (2026-12-16)
 
 - fix: Erfassungsseite stabiles Layout, Alles ok zuerst, Weiter wartet auf laufende Speicherung
