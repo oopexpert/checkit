@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prüfprofil – CheckIt Online-Doku</title>
+  <meta name="description" content="Das Prüfprofil legt fest, was bei Prüfungen verlangt wird.">
+  <link rel="stylesheet" href="assets/doku.css">
+</head>
+<body>
+  <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="assets/logo-160.webp" srcset="assets/logo-160.webp 1x, assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – Startseite der Online-Doku"></a>
+      <p class="doku-subtitle">Online-Doku</p>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menü</label>
+      <nav class="doku-nav" aria-label="Doku-Navigation">
+      <div class="nav-group"><p class="nav-heading">Überblick</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Grundlagen</p><ul class="nav-list"><li><a href="rollen.html">Rollen und Rechte</a></li><li><a href="benutzer.html">Benutzer</a></li><li><a href="mandant.html">Mandant</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfschema</p><ul class="nav-list"><li><a href="pruefschema.html">Prüfschema</a></li><li><a href="kategorie.html">Kategorie</a></li><li><a href="pruefmerkmaltyp.html">Prüfmerkmaltyp</a></li><li><a href="pruefobjekt.html">Prüfobjekt</a></li><li><a href="zuordnung-gewichtung.html">Zuordnung und Gewichtung</a></li><li><a href="pruefmerkmal.html">Prüfmerkmal</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfprofil</p><ul class="nav-list"><li><a href="pruefprofil.html" aria-current="page">Prüfprofil</a></li><li><a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltyp</a></li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a></li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a></li><li><a href="version-freigabe.html">Freigabe und Version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfung</p><ul class="nav-list"><li><a href="pruefung.html">Prüfung</a></li><li><a href="bewertung.html">Bewertung</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="inhalt" tabindex="-1">
+      <p class="breadcrumb">Prüfprofil › Prüfprofil</p>
+      <h1>Prüfprofil</h1>
+      <p class="lead">Ein Prüfprofil ist ein Anforderungsprofil auf Basis des Prüfschemas. Es legt fest, <em>welche Qualitätsaspekte</em> bei einer Prüfung bewertet werden.</p>
+<h2 id="was">Was ist das?</h2>
+<p>Das <a href="pruefschema.html">Prüfschema</a> sagt, welche Dinge es zu prüfen <em>gibt</em> (Waschbecken, Toilette, Fußboden …); das Prüfprofil legt fest, <em>unter welchen Aspekten</em> sie bewertet werden. Dazu hat ein Prüfprofil <a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltypen</a> (die Aspekte, zum Beispiel „sichtbar sauber“ oder „intakt“) und <a href="qualitaetsmerkmal.html">Qualitätsmerkmale</a> (die Auswahl, welcher Aspekt bei welchem Ding einer Kategorie gilt). Ein Mandant kann mehrere Prüfprofile haben, etwa ein „Standard“-Profil und ein „Reserve“-Profil.</p>
+<h2 id="zusammenhang">Zusammenhänge</h2>
+<ul><li><a href="pruefschema.html">Prüfschema</a>: Grundlage jedes Prüfprofils</li><li><a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltyp</a>: die bewerteten Aspekte</li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a>: die Auswahl in der Matrix</li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a>: Vorschau, was eine Prüfung verlangt</li><li><a href="version-freigabe.html">Freigabe und Version</a>: macht das Profil für Prüfungen nutzbar</li></ul>
+<h2 id="regeln">Regeln und Hinweise</h2>
+<ul><li>Das Prüfprofil gehört zum Prüfschema des Mandanten und lässt sich später <strong>nicht</strong> einem anderen Prüfschema zuordnen.</li><li>Der Name hat höchstens 100 Zeichen, ohne „/“ und „\“. Groß- und Kleinschreibung unterscheidet Prüfprofile nicht. Umbenennen ist möglich.</li><li>Die Detailseite hat die Bereiche (Tabs) „Qualitätsmerkmaltypen“, „Qualitätsmerkmale“ und „Notwendige Bewertungen“ sowie oben den Abschnitt „Freigabe“.</li><li><strong>Löschen</strong> ist nur für Prüfprofile möglich, die nie freigegeben wurden. Dabei werden die Qualitätsmerkmale und -typen des Prüfprofils entfernt, das Prüfschema bleibt. Ein freigegebenes Prüfprofil entfernt der Administrator zusammen mit dem Mandanten.</li><li>Prüfer sehen die Prüfprofile nicht; sie wählen beim Beginnen einer Prüfung nur aus den freigegebenen.</li></ul>
+<h2 id="wo">Wo finde ich das in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Mandantenübersicht, Bereich <span class="ui-term">Prüfprofile</span>: <span class="ui-term">Prüfprofil anlegen</span>. Die Spalte „Freigabestand“ zeigt „Nicht freigegeben“ oder „Version n“.</p></div>
+      <nav class="pager" aria-label="Weitere Seiten"><a class="pager-prev" href="pruefmerkmal.html" rel="prev">← Prüfmerkmal</a><a class="pager-next" href="qualitaetsmerkmaltyp.html" rel="next">Qualitätsmerkmaltyp →</a></nav>
+      <p class="doku-footer">CheckIt Online-Doku – Erklärungen zu den Fachobjekten der Anwendung.</p>
+    </main>
+  </div>
+</body>
+</html>

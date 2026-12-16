@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zuordnung und Gewichtung – CheckIt Online-Doku</title>
+  <meta name="description" content="Zuordnung von Prüfmerkmaltypen zu Kategorien mit Gewichtung.">
+  <link rel="stylesheet" href="assets/doku.css">
+</head>
+<body>
+  <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="assets/logo-160.webp" srcset="assets/logo-160.webp 1x, assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – Startseite der Online-Doku"></a>
+      <p class="doku-subtitle">Online-Doku</p>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menü</label>
+      <nav class="doku-nav" aria-label="Doku-Navigation">
+      <div class="nav-group"><p class="nav-heading">Überblick</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Grundlagen</p><ul class="nav-list"><li><a href="rollen.html">Rollen und Rechte</a></li><li><a href="benutzer.html">Benutzer</a></li><li><a href="mandant.html">Mandant</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfschema</p><ul class="nav-list"><li><a href="pruefschema.html">Prüfschema</a></li><li><a href="kategorie.html">Kategorie</a></li><li><a href="pruefmerkmaltyp.html">Prüfmerkmaltyp</a></li><li><a href="pruefobjekt.html">Prüfobjekt</a></li><li><a href="zuordnung-gewichtung.html" aria-current="page">Zuordnung und Gewichtung</a></li><li><a href="pruefmerkmal.html">Prüfmerkmal</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfprofil</p><ul class="nav-list"><li><a href="pruefprofil.html">Prüfprofil</a></li><li><a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltyp</a></li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a></li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a></li><li><a href="version-freigabe.html">Freigabe und Version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfung</p><ul class="nav-list"><li><a href="pruefung.html">Prüfung</a></li><li><a href="bewertung.html">Bewertung</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="inhalt" tabindex="-1">
+      <p class="breadcrumb">Prüfschema › Zuordnung und Gewichtung</p>
+      <h1>Zuordnung und Gewichtung</h1>
+      <p class="lead">Die Zuordnung legt fest, dass ein Ding (Prüfmerkmaltyp) in den Prüfobjekten einer Kategorie geprüft wird. Die Gewichtung sagt, wie wichtig es dort ist.</p>
+<h2 id="was">Was ist das?</h2>
+<p>Erst durch die Zuordnung wird ein <a href="pruefmerkmaltyp.html">Prüfmerkmaltyp</a> in einer <a href="kategorie.html">Kategorie</a> verwendbar: Nur zugeordnete Typen können als <a href="pruefmerkmal.html">Prüfmerkmal</a> an Prüfobjekten der Kategorie angelegt werden. Dieselbe Kategorie-Typ-Verbindung heißt fachlich „kategorisierter Prüfmerkmaltyp“.</p>
+<div class="example"><p><strong>Beispiel:</strong> <em>Sanitär</em> ↔ <em>Toilette</em> mit Gewichtung 5, <em>Sanitär</em> ↔ <em>Waschbecken</em> mit Gewichtung 4 und <em>Sanitär</em> ↔ <em>Seifenspender</em> mit Gewichtung 2. In Badezimmern zählt die Toilette damit stärker als der Seifenspender.</p></div>
+<h2 id="zusammenhang">Zusammenhänge</h2>
+<ul><li><a href="kategorie.html">Kategorie</a></li><li><a href="pruefmerkmaltyp.html">Prüfmerkmaltyp</a></li><li><a href="pruefmerkmal.html">Prüfmerkmal</a>: setzt eine Zuordnung voraus</li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a>: wird je Zuordnung in der Matrix gesetzt</li></ul>
+<h2 id="regeln">Regeln und Hinweise</h2>
+<ul><li>Die Gewichtung ist eine <strong>ganze Zahl von 1 bis 10</strong>. Je höher, desto stärker zählt der Typ in der Auswertung.</li><li>Ein Prüfmerkmaltyp kann einer Kategorie nur <strong>einmal</strong> zugeordnet werden. Ist er schon zugeordnet, weist CheckIt darauf hin: Ändern Sie dort die Gewichtung.</li><li>Die Gewichtung lässt sich jederzeit mit <span class="ui-term">Ändern</span> anpassen.</li><li><strong>Entfernen</strong> der Zuordnung: Der Prüfmerkmaltyp bleibt erhalten, die Gewichtung geht verloren. Das Entfernen ist gesperrt, solange Prüfmerkmale oder Qualitätsmerkmale die Zuordnung verwenden; der Dialog nennt die betroffenen Prüfobjekte bzw. Prüfprofile.</li></ul>
+<h2 id="wo">Wo finde ich das in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Kategorie öffnen, Abschnitt „Prüfmerkmaltypen (n)“: Typ wählen, Gewichtung eintragen und <span class="ui-term">Prüfmerkmaltyp zuordnen</span>. Zum Entfernen dient <span class="ui-term">Zuordnung entfernen</span>.</p></div>
+      <nav class="pager" aria-label="Weitere Seiten"><a class="pager-prev" href="pruefobjekt.html" rel="prev">← Prüfobjekt</a><a class="pager-next" href="pruefmerkmal.html" rel="next">Prüfmerkmal →</a></nav>
+      <p class="doku-footer">CheckIt Online-Doku – Erklärungen zu den Fachobjekten der Anwendung.</p>
+    </main>
+  </div>
+</body>
+</html>

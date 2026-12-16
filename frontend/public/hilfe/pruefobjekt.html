@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prüfobjekt – CheckIt Online-Doku</title>
+  <meta name="description" content="Prüfobjekte sind die konkreten Räume oder Anlagen, in denen geprüft wird.">
+  <link rel="stylesheet" href="assets/doku.css">
+</head>
+<body>
+  <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="assets/logo-160.webp" srcset="assets/logo-160.webp 1x, assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – Startseite der Online-Doku"></a>
+      <p class="doku-subtitle">Online-Doku</p>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menü</label>
+      <nav class="doku-nav" aria-label="Doku-Navigation">
+      <div class="nav-group"><p class="nav-heading">Überblick</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Grundlagen</p><ul class="nav-list"><li><a href="rollen.html">Rollen und Rechte</a></li><li><a href="benutzer.html">Benutzer</a></li><li><a href="mandant.html">Mandant</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfschema</p><ul class="nav-list"><li><a href="pruefschema.html">Prüfschema</a></li><li><a href="kategorie.html">Kategorie</a></li><li><a href="pruefmerkmaltyp.html">Prüfmerkmaltyp</a></li><li><a href="pruefobjekt.html" aria-current="page">Prüfobjekt</a></li><li><a href="zuordnung-gewichtung.html">Zuordnung und Gewichtung</a></li><li><a href="pruefmerkmal.html">Prüfmerkmal</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfprofil</p><ul class="nav-list"><li><a href="pruefprofil.html">Prüfprofil</a></li><li><a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltyp</a></li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a></li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a></li><li><a href="version-freigabe.html">Freigabe und Version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfung</p><ul class="nav-list"><li><a href="pruefung.html">Prüfung</a></li><li><a href="bewertung.html">Bewertung</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="inhalt" tabindex="-1">
+      <p class="breadcrumb">Prüfschema › Prüfobjekt</p>
+      <h1>Prüfobjekt</h1>
+      <p class="lead">Ein Prüfobjekt ist der konkrete Raum oder die konkrete Anlage, in dem bzw. an der geprüft wird, zum Beispiel <em>Badezimmer 1</em>, <em>Flur EG</em> oder <em>Büro 1</em>.</p>
+<h2 id="was">Was ist das?</h2>
+<p>Jedes Prüfobjekt gehört zu genau einer <a href="kategorie.html">Kategorie</a>. Welche Dinge in ihm geprüft werden (zum Beispiel Waschbecken, Toilette, Fußboden), legen die <a href="pruefmerkmal.html">Prüfmerkmale</a> fest. Prüfobjekte sind die Einheiten, die Prüfer bei einer <a href="pruefung.html">Prüfung</a> nacheinander durchgehen.</p>
+<div class="example"><p><strong>Beispiel:</strong> <em>Badezimmer 1</em> und <em>Badezimmer 2</em> gehören zur Kategorie <em>Sanitär</em>, <em>Flur EG</em> zur Kategorie <em>Flur</em>.</p></div>
+<h2 id="zusammenhang">Zusammenhänge</h2>
+<ul><li><a href="kategorie.html">Kategorie</a>: jedes Prüfobjekt gehört zu genau einer</li><li><a href="pruefmerkmal.html">Prüfmerkmal</a>: welche Dinge im Prüfobjekt geprüft werden</li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a>: Prüfobjekte ohne verlangte Bewertung gelten als „nicht abgedeckt“</li><li><a href="pruefung.html">Prüfung</a>: ein Prüfobjekt kann in einer Prüfung komplett nicht bewertet werden</li></ul>
+<h2 id="regeln">Regeln und Hinweise</h2>
+<ul><li>Beim Anlegen wird die Kategorie gewählt. Sie lässt sich <strong>nicht ändern</strong>; zum Wechseln das Prüfobjekt löschen und neu anlegen.</li><li>Der Name hat höchstens 100 Zeichen, ohne „/“ und „\“. Groß- und Kleinschreibung unterscheidet Prüfobjekte nicht. Umbenennen ist möglich.</li><li>Beim <strong>Löschen</strong> werden auch die Prüfmerkmale des Prüfobjekts endgültig entfernt; der Dialog nennt deren Zahl.</li></ul>
+<h2 id="wo">Wo finde ich das in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Mandantenübersicht, Bereich <span class="ui-term">Prüfobjekte</span>: <span class="ui-term">Prüfobjekt anlegen</span>. Die Detailseite eines Prüfobjekts zeigt Kategorie und Prüfmerkmale („Prüfmerkmale (n)“).</p></div>
+      <nav class="pager" aria-label="Weitere Seiten"><a class="pager-prev" href="pruefmerkmaltyp.html" rel="prev">← Prüfmerkmaltyp</a><a class="pager-next" href="zuordnung-gewichtung.html" rel="next">Zuordnung und Gewichtung →</a></nav>
+      <p class="doku-footer">CheckIt Online-Doku – Erklärungen zu den Fachobjekten der Anwendung.</p>
+    </main>
+  </div>
+</body>
+</html>

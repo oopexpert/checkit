@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prüfung – CheckIt Online-Doku</title>
+  <meta name="description" content="Eine Prüfung durchführen und verwalten.">
+  <link rel="stylesheet" href="assets/doku.css">
+</head>
+<body>
+  <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="assets/logo-160.webp" srcset="assets/logo-160.webp 1x, assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – Startseite der Online-Doku"></a>
+      <p class="doku-subtitle">Online-Doku</p>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menü</label>
+      <nav class="doku-nav" aria-label="Doku-Navigation">
+      <div class="nav-group"><p class="nav-heading">Überblick</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Grundlagen</p><ul class="nav-list"><li><a href="rollen.html">Rollen und Rechte</a></li><li><a href="benutzer.html">Benutzer</a></li><li><a href="mandant.html">Mandant</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfschema</p><ul class="nav-list"><li><a href="pruefschema.html">Prüfschema</a></li><li><a href="kategorie.html">Kategorie</a></li><li><a href="pruefmerkmaltyp.html">Prüfmerkmaltyp</a></li><li><a href="pruefobjekt.html">Prüfobjekt</a></li><li><a href="zuordnung-gewichtung.html">Zuordnung und Gewichtung</a></li><li><a href="pruefmerkmal.html">Prüfmerkmal</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfprofil</p><ul class="nav-list"><li><a href="pruefprofil.html">Prüfprofil</a></li><li><a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltyp</a></li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a></li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a></li><li><a href="version-freigabe.html">Freigabe und Version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfung</p><ul class="nav-list"><li><a href="pruefung.html" aria-current="page">Prüfung</a></li><li><a href="bewertung.html">Bewertung</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="inhalt" tabindex="-1">
+      <p class="breadcrumb">Prüfung › Prüfung</p>
+      <h1>Prüfung</h1>
+      <p class="lead">Eine Prüfung ist die Durchführung einer Qualitätsprüfung mit einem freigegebenen Prüfprofil. In ihr werden Mengen und Bewertungen erfasst.</p>
+<h2 id="was">Was ist das?</h2>
+<p>Beim Beginnen hält CheckIt die <strong>Version</strong> des Prüfprofils fest, außerdem Ersteller und Anlegezeitpunkt. Eine Prüfung ist entweder <strong>Offen</strong> oder <strong>Abgeschlossen</strong>. Offene Prüfungen lassen sich jederzeit weiter bearbeiten; abgeschlossene sind nur lesbar.</p>
+<h3>Ablauf</h3>
+<ol><li><span class="ui-term">Neue Prüfung</span> wählen und bei einem freigegebenen Prüfprofil <span class="ui-term">Mit … beginnen</span>. Ohne freigegebenes Prüfprofil ist keine Prüfung möglich; ein Manager muss es zuerst <a href="version-freigabe.html">freigeben</a>.</li><li>In der Prüfungsübersicht sehen Sie den Fortschritt („x von y Bewertungen“) und alle Prüfobjekte mit ihren Prüfmerkmalen. <span class="ui-term">Fortsetzen</span> führt zur nächsten offenen Stelle; die Suche „Prüfobjekt suchen“ findet ein bestimmtes Objekt.</li><li>Auf der Erfassungsseite tragen Sie Menge und <a href="bewertung.html">Bewertungen</a> je Prüfmerkmal ein.</li><li><span class="ui-term">Weiter zur Zusammenfassung</span>: Hier stehen fehlende, begründet nicht bewertete und komplett nicht bewertete Prüfobjekte. <span class="ui-term">Prüfung abschließen</span> beendet die Prüfung.</li></ol>
+<h2 id="zusammenhang">Zusammenhänge</h2>
+<ul><li><a href="version-freigabe.html">Freigabe und Version</a>: Grundlage jeder Prüfung</li><li><a href="bewertung.html">Bewertung</a>: was in der Prüfung erfasst wird</li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a>: was die Prüfung verlangt</li><li><a href="rollen.html">Rollen und Rechte</a>: wer welche Prüfung sehen darf</li></ul>
+<h2 id="regeln">Regeln und Hinweise</h2>
+<ul><li><strong>Sichtbarkeit:</strong> Prüfer sehen nur ihre eigenen Prüfungen, Manager alle Prüfungen des Mandanten (mit Ersteller). Die Liste lässt sich nach Status und Prüfprofil filtern.</li><li><strong>Abschließen:</strong> Das ist auch mit fehlenden Bewertungen möglich; CheckIt zeigt vorher, was fehlt, und die Schaltfläche nennt es („Mit 2 fehlenden Bewertungen abschließen“). Danach ist die Prüfung nur noch lesbar.</li><li><strong>Wieder öffnen:</strong> Nur ein Manager kann eine abgeschlossene Prüfung mit <span class="ui-term">Wieder öffnen</span> erneut öffnen.</li><li><strong>Löschen:</strong> Ein Prüfer löscht nur seine <em>eigenen offenen</em> Prüfungen, ein Manager jede. Der Dialog nennt Profil, Datum und die Zahl der gespeicherten Bewertungen. Das lässt sich nicht rückgängig machen.</li><li><strong>Zwischenspeicher:</strong> Eingaben werden zuerst auf dem Gerät gehalten und dann gesendet. Bei Netzausfall steht „Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.“; <span class="ui-term">Jetzt senden</span> stößt das Senden an.</li><li><strong>Sitzung abgelaufen:</strong> „Sitzung abgelaufen. Melden Sie sich an, die Eingaben bleiben erhalten.“ Nach erneuter Anmeldung geht es dort weiter.</li><li>Wird eine Prüfung abgeschlossen, während jemand noch eingibt, werden die letzten Eingaben nicht übernommen; CheckIt meldet das.</li></ul>
+<h2 id="wo">Wo finde ich das in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Menü <span class="ui-term">Meine Mandanten</span>, den Mandanten öffnen, Bereich <span class="ui-term">Prüfungen</span>. Die Liste zeigt je Prüfung Profil, Version, Datum und Zustand.</p></div>
+      <nav class="pager" aria-label="Weitere Seiten"><a class="pager-prev" href="version-freigabe.html" rel="prev">← Freigabe und Version</a><a class="pager-next" href="bewertung.html" rel="next">Bewertung →</a></nav>
+      <p class="doku-footer">CheckIt Online-Doku – Erklärungen zu den Fachobjekten der Anwendung.</p>
+    </main>
+  </div>
+</body>
+</html>

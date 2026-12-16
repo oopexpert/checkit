@@ -5,18 +5,29 @@ import { LegalFooter } from './LegalFooter';
 import { renderWithI18n } from '../test/render';
 
 describe('LegalFooter', () => {
-  it('bietet genau einen Impressumslink ohne Navigationsbereich (Pflichtwechsel des Passworts hat keine Navigation)', () => {
+  it('bietet Impressum und Online-Doku ohne Navigationsbereich (Pflichtwechsel des Passworts hat keine Navigation)', () => {
     renderWithI18n(<MemoryRouter initialEntries={['/login']}><LegalFooter /></MemoryRouter>);
 
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getAllByRole('link')).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'Impressum' })).toHaveAttribute('href', '/impressum');
     expect(screen.queryByRole('navigation')).toBeNull();
   });
 
-  it('markiert den Link auf der Impressumsseite als aktuell', () => {
+  it('verlinkt die Online-Doku als normalen Link in neuem Tab und sagt das im Namen an', () => {
+    renderWithI18n(<MemoryRouter initialEntries={['/login']}><LegalFooter /></MemoryRouter>);
+
+    const link = screen.getByRole('link', { name: 'Online-Doku (öffnet in neuem Tab)' });
+    expect(link).toHaveAttribute('href', '/hilfe/index.html');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener');
+    expect(link).not.toHaveAttribute('aria-current');
+  });
+
+  it('markiert den Link auf der Impressumsseite als aktuell, die Online-Doku nie', () => {
     renderWithI18n(<MemoryRouter initialEntries={['/impressum']}><LegalFooter /></MemoryRouter>);
 
     expect(screen.getByRole('link', { name: 'Impressum' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /Online-Doku/ })).not.toHaveAttribute('aria-current');
   });
 });

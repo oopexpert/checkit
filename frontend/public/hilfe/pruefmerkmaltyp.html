@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prüfmerkmaltyp – CheckIt Online-Doku</title>
+  <meta name="description" content="Prüfmerkmaltypen sind die Dinge, die in Prüfobjekten einer Kategorie geprüft werden.">
+  <link rel="stylesheet" href="assets/doku.css">
+</head>
+<body>
+  <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="assets/logo-160.webp" srcset="assets/logo-160.webp 1x, assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – Startseite der Online-Doku"></a>
+      <p class="doku-subtitle">Online-Doku</p>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menü</label>
+      <nav class="doku-nav" aria-label="Doku-Navigation">
+      <div class="nav-group"><p class="nav-heading">Überblick</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Grundlagen</p><ul class="nav-list"><li><a href="rollen.html">Rollen und Rechte</a></li><li><a href="benutzer.html">Benutzer</a></li><li><a href="mandant.html">Mandant</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfschema</p><ul class="nav-list"><li><a href="pruefschema.html">Prüfschema</a></li><li><a href="kategorie.html">Kategorie</a></li><li><a href="pruefmerkmaltyp.html" aria-current="page">Prüfmerkmaltyp</a></li><li><a href="pruefobjekt.html">Prüfobjekt</a></li><li><a href="zuordnung-gewichtung.html">Zuordnung und Gewichtung</a></li><li><a href="pruefmerkmal.html">Prüfmerkmal</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfprofil</p><ul class="nav-list"><li><a href="pruefprofil.html">Prüfprofil</a></li><li><a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltyp</a></li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a></li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a></li><li><a href="version-freigabe.html">Freigabe und Version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfung</p><ul class="nav-list"><li><a href="pruefung.html">Prüfung</a></li><li><a href="bewertung.html">Bewertung</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="inhalt" tabindex="-1">
+      <p class="breadcrumb">Prüfschema › Prüfmerkmaltyp</p>
+      <h1>Prüfmerkmaltyp</h1>
+      <p class="lead">Ein Prüfmerkmaltyp ist ein Ding, das innerhalb eines Prüfobjekts geprüft wird. In einem Badezimmer der Kategorie „Sanitär“ sind das zum Beispiel <em>Waschbecken</em>, <em>Toilette</em>, <em>Seifenspender</em>, <em>Toilettenpapierhalterung</em> oder <em>Fußboden</em>.</p>
+<h2 id="was">Was ist das?</h2>
+<p>Ein Prüfmerkmaltyp beschreibt <em>was</em> geprüft wird, nicht <em>wie gut</em> es sein soll: Ob das Waschbecken sauber oder intakt ist, legen die <a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltypen</a> des Prüfprofils fest.</p>
+<p>Ein Prüfmerkmaltyp kann eine <strong>Einheit</strong> tragen, in der Mengen angegeben werden, etwa <em>Stück</em> oder <em>m²</em>. Die Einheit ist optional. Prüfmerkmaltypen gelten für den ganzen <a href="mandant.html">Mandanten</a>; welche davon in den Prüfobjekten einer <a href="kategorie.html">Kategorie</a> geprüft werden, bestimmt die <a href="zuordnung-gewichtung.html">Zuordnung</a>.</p>
+<div class="example"><p><strong>Beispiel:</strong> <em>Waschbecken</em> (Einheit <em>Stück</em>) und <em>Fußboden</em> (Einheit <em>m²</em>). In einer Prüfung bedeutet „Menge 3 Stück“, dass drei Waschbecken zu bewerten sind; „Menge 12,5 m²“ ist die Fläche des Fußbodens.</p></div>
+<h2 id="zusammenhang">Zusammenhänge</h2>
+<ul><li><a href="kategorie.html">Kategorie</a>: ordnet den Prüfmerkmaltyp zu</li><li><a href="zuordnung-gewichtung.html">Zuordnung und Gewichtung</a></li><li><a href="pruefmerkmal.html">Prüfmerkmal</a>: der Prüfmerkmaltyp an einem konkreten Prüfobjekt</li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a>: Prüfmerkmaltyp × Qualitätsmerkmaltyp</li></ul>
+<h2 id="regeln">Regeln und Hinweise</h2>
+<ul><li>Der Name hat höchstens 100 Zeichen, ohne „/“ und „\“; die Einheit höchstens 20 Zeichen. Groß- und Kleinschreibung unterscheidet Prüfmerkmaltypen nicht.</li><li>Name und Einheit lassen sich nachträglich ändern.</li><li><strong>Löschen</strong> ist nur möglich, wenn keine Kategorie den Typ mehr verwendet. Der Dialog nennt die betroffenen Kategorien; entfernen Sie dort zuerst die Zuordnung.</li></ul>
+<h2 id="wo">Wo finde ich das in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Mandantenübersicht, Bereich <span class="ui-term">Prüfmerkmaltypen</span>: <span class="ui-term">Prüfmerkmaltyp anlegen</span>, <span class="ui-term">Ändern</span> oder <span class="ui-term">Prüfmerkmaltyp löschen</span>.</p></div>
+      <nav class="pager" aria-label="Weitere Seiten"><a class="pager-prev" href="kategorie.html" rel="prev">← Kategorie</a><a class="pager-next" href="pruefobjekt.html" rel="next">Prüfobjekt →</a></nav>
+      <p class="doku-footer">CheckIt Online-Doku – Erklärungen zu den Fachobjekten der Anwendung.</p>
+    </main>
+  </div>
+</body>
+</html>

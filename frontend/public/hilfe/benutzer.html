@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benutzer – CheckIt Online-Doku</title>
+  <meta name="description" content="Benutzer, Anmeldung und Passwort in CheckIt.">
+  <link rel="stylesheet" href="assets/doku.css">
+</head>
+<body>
+  <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="assets/logo-160.webp" srcset="assets/logo-160.webp 1x, assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – Startseite der Online-Doku"></a>
+      <p class="doku-subtitle">Online-Doku</p>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menü</label>
+      <nav class="doku-nav" aria-label="Doku-Navigation">
+      <div class="nav-group"><p class="nav-heading">Überblick</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Grundlagen</p><ul class="nav-list"><li><a href="rollen.html">Rollen und Rechte</a></li><li><a href="benutzer.html" aria-current="page">Benutzer</a></li><li><a href="mandant.html">Mandant</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfschema</p><ul class="nav-list"><li><a href="pruefschema.html">Prüfschema</a></li><li><a href="kategorie.html">Kategorie</a></li><li><a href="pruefmerkmaltyp.html">Prüfmerkmaltyp</a></li><li><a href="pruefobjekt.html">Prüfobjekt</a></li><li><a href="zuordnung-gewichtung.html">Zuordnung und Gewichtung</a></li><li><a href="pruefmerkmal.html">Prüfmerkmal</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfprofil</p><ul class="nav-list"><li><a href="pruefprofil.html">Prüfprofil</a></li><li><a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltyp</a></li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a></li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a></li><li><a href="version-freigabe.html">Freigabe und Version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfung</p><ul class="nav-list"><li><a href="pruefung.html">Prüfung</a></li><li><a href="bewertung.html">Bewertung</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="inhalt" tabindex="-1">
+      <p class="breadcrumb">Grundlagen › Benutzer</p>
+      <h1>Benutzer</h1>
+      <p class="lead">Ein Benutzer ist ein Anmeldekonto. Mit seinem Anmeldenamen und Passwort meldet sich eine Person bei CheckIt an.</p>
+<h2 id="was">Was ist das?</h2>
+<p>Welche Bereiche ein Benutzer sieht, hängt von seinen <a href="rollen.html">Rollen</a> ab. Ein neues Konto hat noch keine Fachrechte: Erst durch die Zuordnung zu einem <a href="mandant.html">Mandanten</a> kann der Benutzer dort als Manager oder Prüfer arbeiten.</p>
+<h2 id="zusammenhang">Zusammenhänge</h2>
+<ul><li><a href="rollen.html">Rollen und Rechte</a>: was ein Benutzer nach der Zuordnung darf</li><li><a href="mandant.html">Mandant</a>: Benutzer werden Mandanten als Manager oder Prüfer zugeordnet</li></ul>
+<h2 id="regeln">Regeln und Hinweise</h2>
+<ul><li>Benutzer legt nur der Administrator an. Er vergibt einen Anmeldenamen (Kleinbuchstaben, Zahlen, Punkt, Unterstrich und Bindestrich) und ein <strong>Initialpasswort</strong>. Erlaubte Längen zeigt das Formular an.</li><li>Bei der ersten Anmeldung muss das Initialpasswort geändert werden. Bis dahin sind alle anderen Seiten gesperrt; nur <span class="ui-term">Abmelden</span> ist möglich.</li><li>Passwort zurücksetzen (Administrator): Der Benutzer muss das Passwort bei der nächsten Anmeldung ändern, bestehende Sitzungen enden.</li><li>Benutzer löschen: endgültig und nicht rückgängig zu machen. Das eigene Konto, der letzte Administrator und geschützte Systembenutzer lassen sich nicht löschen.</li><li>Nach mehreren falschen Anmeldeversuchen wird ein Konto vorübergehend gesperrt.</li><li>Läuft Ihre Sitzung ab, meldet CheckIt „Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.“ Bei einer laufenden <a href="pruefung.html">Prüfung</a> bleiben Ihre Eingaben erhalten.</li></ul>
+<h2 id="wo">Wo finde ich das in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p><strong>Administrator:</strong> Menü <span class="ui-term">Benutzer</span> für Liste, <span class="ui-term">Benutzer anlegen</span> und Detailseite (Passwort zurücksetzen, Benutzer löschen).</p>
+<p><strong>Alle Benutzer:</strong> Kontomenü oben rechts, <span class="ui-term">Mein Konto</span> zum freiwilligen Ändern des eigenen Passworts, <span class="ui-term">Abmelden</span> zum Beenden der Sitzung.</p></div>
+      <nav class="pager" aria-label="Weitere Seiten"><a class="pager-prev" href="rollen.html" rel="prev">← Rollen und Rechte</a><a class="pager-next" href="mandant.html" rel="next">Mandant →</a></nav>
+      <p class="doku-footer">CheckIt Online-Doku – Erklärungen zu den Fachobjekten der Anwendung.</p>
+    </main>
+  </div>
+</body>
+</html>

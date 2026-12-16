@@ -1,0 +1,552 @@
+/* CheckIt Online-Doku. Farben, Typografie, Abstaende und Formen entsprechen den Design-Tokens der Anwendung
+   (frontend/src/styles/tokens.css). Die Datei ist eigenstaendig: keine externen Ressourcen, keine Inline-Stile noetig. */
+:root {
+  --color-background: #ffffff;
+  --color-surface: #f1f4f8;
+  --color-border: #6b7785;
+  --color-border-soft: #c9d1db;
+  --color-text: #1a2230;
+  --color-text-muted: #455062;
+  --color-action: #0b5cad;
+  --color-action-hover: #08467f;
+  --color-on-action: #ffffff;
+  --color-focus: #0a3d75;
+  --color-status-ok: #17692f;
+  --color-status-error: #b3261e;
+  --color-status-warning: #755000;
+  --color-error-surface: #fff1f0;
+  --color-warning-surface: #fff8e1;
+  --color-warning-border: #a67c00;
+  --color-success-surface: #eaf6ec;
+
+  --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-size-body: 1rem;
+  --font-size-heading-2: 1.375rem;
+  --font-size-heading-1: 1.75rem;
+  --line-height-body: 1.6;
+  --line-height-heading: 1.25;
+  --font-weight-heading: 700;
+  --font-weight-action: 600;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-1: 0.375rem;
+  --border-width: 1px;
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 2px;
+  --target-size: 2.75rem;
+  --sidebar-width: 18rem;
+  --content-max-width: 48rem;
+  --shadow-overlay: 0 0 var(--space-4) rgb(0 0 0 / 30%);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: var(--space-4);
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  overflow-wrap: break-word;
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 10;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  transform: translateY(-160%);
+  border-radius: var(--radius-1);
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* ---------- Seitenaufbau: Navigation links, Inhalt rechts ---------- */
+.doku {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.doku-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100vh;
+  padding: var(--space-4);
+  overflow-y: auto;
+  border-right: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.doku-brand {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--target-size);
+  border-radius: var(--radius-1);
+}
+
+.doku-brand img {
+  display: block;
+  width: 10rem;
+  max-width: 100%;
+  height: auto;
+}
+
+.doku-subtitle {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.nav-toggle-input,
+.nav-toggle {
+  display: none;
+}
+
+.doku-nav {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.nav-group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.nav-heading {
+  margin: 0;
+  padding-inline: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-heading);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.nav-list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doku-nav a {
+  display: flex;
+  min-height: var(--target-size);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-1);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.doku-nav a:hover {
+  background: var(--color-background);
+  color: var(--color-action);
+}
+
+.doku-nav a[aria-current='page'] {
+  background: var(--color-background);
+  color: var(--color-action-hover);
+  font-weight: var(--font-weight-action);
+  box-shadow: inset var(--focus-ring-width) 0 0 var(--color-action);
+}
+
+/* ---------- Inhalt ---------- */
+.doku-main {
+  width: 100%;
+  max-width: calc(var(--content-max-width) + 2 * var(--space-8));
+  padding: var(--space-8);
+}
+
+.doku-main h1 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-heading-1);
+  font-weight: var(--font-weight-heading);
+  line-height: var(--line-height-heading);
+  text-wrap: balance;
+}
+
+.doku-main h2 {
+  margin: var(--space-8) 0 var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border-soft);
+  font-size: var(--font-size-heading-2);
+  line-height: var(--line-height-heading);
+}
+
+.doku-main h3 {
+  margin: var(--space-6) 0 var(--space-2);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-action);
+}
+
+.doku-main p,
+.doku-main ul,
+.doku-main ol,
+.doku-main dl,
+.doku-main table {
+  margin: 0 0 var(--space-4);
+}
+
+.doku-main ul,
+.doku-main ol {
+  padding-inline-start: var(--space-6);
+}
+
+.doku-main li + li {
+  margin-top: var(--space-1);
+}
+
+.doku-main a {
+  color: var(--color-action);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.doku-main a:visited {
+  color: var(--color-action);
+}
+
+.doku-main a:hover {
+  color: var(--color-action-hover);
+  text-decoration-thickness: 2px;
+}
+
+.breadcrumb {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.lead {
+  max-width: 40rem;
+  margin-bottom: var(--space-6);
+  color: var(--color-text-muted);
+  font-size: 1.125rem;
+}
+
+.ui-term {
+  padding: 0.05em 0.35em;
+  border: var(--border-width) solid var(--color-border-soft);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+  font-weight: var(--font-weight-action);
+  white-space: nowrap;
+}
+
+/* Hinweisboxen: Text bleibt das Hauptmittel, Farbe und Rand ergaenzen nur */
+.callout {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--focus-ring-width) solid var(--color-action);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+}
+
+.callout > :last-child {
+  margin-bottom: 0;
+}
+
+.callout-title {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: var(--font-weight-heading);
+}
+
+.callout--warning {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-surface);
+}
+
+.callout--ok {
+  border-color: var(--color-status-ok);
+  background: var(--color-success-surface);
+}
+
+.callout--where {
+  border-color: var(--color-status-ok);
+}
+
+/* Beispiel */
+.example {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-1);
+}
+
+.example > :last-child {
+  margin-bottom: 0;
+}
+
+/* Tabellen */
+.table-scroll {
+  max-width: 100%;
+  margin: 0 0 var(--space-4);
+  overflow-x: auto;
+}
+
+.table-scroll table {
+  margin: 0;
+}
+
+.doku-main table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.doku-main th,
+.doku-main td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border-soft);
+  text-align: start;
+  vertical-align: top;
+}
+
+.doku-main th {
+  background: var(--color-surface);
+  font-weight: var(--font-weight-action);
+}
+
+/* Tabellen behalten ihre natuerliche Spaltenbreite und scrollen bei Bedarf waagerecht */
+.doku-main th[scope='row'] {
+  min-width: 8rem;
+}
+
+.doku-main td {
+  min-width: 10rem;
+}
+
+/* Aufbau-Skizze als verschachtelte Liste */
+.tree,
+.tree ul {
+  margin: 0;
+  padding-inline-start: var(--space-6);
+  list-style: none;
+}
+
+.tree {
+  margin-bottom: var(--space-4);
+  padding-inline-start: 0;
+}
+
+.tree ul {
+  margin-top: var(--space-1);
+  border-inline-start: 2px solid var(--color-border-soft);
+}
+
+.tree li {
+  padding-block: var(--space-1);
+}
+
+/* Kartenraster der Startseite */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.doku-main .card-grid li {
+  margin: 0;
+}
+
+.card {
+  display: block;
+  height: 100%;
+  min-height: var(--target-size);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.doku-main a.card,
+.doku-main a.card:visited {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.doku-main a.card:hover {
+  border-color: var(--color-action);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.card-title {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-action);
+  font-weight: var(--font-weight-heading);
+}
+
+.card-text {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+/* Vor/Zurueck am Seitenende */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.doku-main .pager a {
+  display: inline-flex;
+  min-height: var(--target-size);
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-action);
+  border-radius: var(--radius-1);
+  text-decoration: none;
+  font-weight: var(--font-weight-action);
+}
+
+.doku-main .pager a:hover {
+  background: var(--color-surface);
+  border-color: var(--color-action-hover);
+}
+
+.pager-next {
+  margin-inline-start: auto;
+}
+
+.doku-footer {
+  margin-top: var(--space-8);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+/* ---------- Schmale Bildschirme: Navigation klappt oben auf (ohne Skript) ---------- */
+@media (max-width: 56rem) {
+  .doku {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .doku-sidebar {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    overflow: visible;
+    border-right: 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .doku-subtitle {
+    display: none;
+  }
+
+  .nav-toggle-input {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .nav-toggle {
+    display: inline-flex;
+    min-height: var(--target-size);
+    align-items: center;
+    padding: var(--space-2) var(--space-4);
+    border: var(--border-width) solid var(--color-action);
+    border-radius: var(--radius-1);
+    background: var(--color-background);
+    color: var(--color-action);
+    font-weight: var(--font-weight-action);
+    cursor: pointer;
+  }
+
+  .nav-toggle-input:focus-visible + .nav-toggle {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .nav-toggle-input:checked + .nav-toggle {
+    background: var(--color-action);
+    color: var(--color-on-action);
+  }
+
+  .doku-nav {
+    display: none;
+    flex-basis: 100%;
+  }
+
+  .nav-toggle-input:checked ~ .doku-nav {
+    display: grid;
+  }
+
+  .doku-main {
+    padding: var(--space-4);
+  }
+}
+
+@media print {
+  .doku {
+    display: block;
+  }
+
+  .doku-sidebar,
+  .pager,
+  .skip-link {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

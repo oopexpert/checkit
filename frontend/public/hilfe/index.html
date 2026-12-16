@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CheckIt Online-Doku</title>
+  <meta name="description" content="Erklärungen zu den Fachbegriffen und Objekten von CheckIt, der Anwendung zur Qualitätsprüfung im Reinigungsgewerbe.">
+  <link rel="stylesheet" href="assets/doku.css">
+</head>
+<body>
+  <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="assets/logo-160.webp" srcset="assets/logo-160.webp 1x, assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – Startseite der Online-Doku"></a>
+      <p class="doku-subtitle">Online-Doku</p>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menü</label>
+      <nav class="doku-nav" aria-label="Doku-Navigation">
+      <div class="nav-group"><p class="nav-heading">Überblick</p><ul class="nav-list"><li><a href="index.html" aria-current="page">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Grundlagen</p><ul class="nav-list"><li><a href="rollen.html">Rollen und Rechte</a></li><li><a href="benutzer.html">Benutzer</a></li><li><a href="mandant.html">Mandant</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfschema</p><ul class="nav-list"><li><a href="pruefschema.html">Prüfschema</a></li><li><a href="kategorie.html">Kategorie</a></li><li><a href="pruefmerkmaltyp.html">Prüfmerkmaltyp</a></li><li><a href="pruefobjekt.html">Prüfobjekt</a></li><li><a href="zuordnung-gewichtung.html">Zuordnung und Gewichtung</a></li><li><a href="pruefmerkmal.html">Prüfmerkmal</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfprofil</p><ul class="nav-list"><li><a href="pruefprofil.html">Prüfprofil</a></li><li><a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltyp</a></li><li><a href="qualitaetsmerkmal.html">Qualitätsmerkmal</a></li><li><a href="notwendige-bewertungen.html">Notwendige Bewertungen</a></li><li><a href="version-freigabe.html">Freigabe und Version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Prüfung</p><ul class="nav-list"><li><a href="pruefung.html">Prüfung</a></li><li><a href="bewertung.html">Bewertung</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="inhalt" tabindex="-1">
+      
+      <h1>CheckIt Online-Doku</h1>
+      <p class="lead">CheckIt macht die Qualität Ihrer Reinigung prüfbar: Prüfschemata festlegen, Prüfungen durchführen, Ergebnisse auswerten. Diese Doku erklärt die Begriffe und Objekte, mit denen Sie dabei arbeiten.</p>
+<h2 id="weg">Der Weg von der Vorgabe zur Bewertung</h2>
+<ol><li>Der Administrator legt einen <a href="mandant.html">Mandanten</a> an und ordnet ihm Manager zu (<a href="rollen.html">Rollen und Rechte</a>).</li><li>Ein Manager beschreibt im <a href="pruefschema.html">Prüfschema</a>, <em>was</em> geprüft wird: <a href="kategorie.html">Kategorien</a>, <a href="pruefmerkmaltyp.html">Prüfmerkmaltypen</a>, <a href="pruefobjekt.html">Prüfobjekte</a> und <a href="pruefmerkmal.html">Prüfmerkmale</a>.</li><li>Im <a href="pruefprofil.html">Prüfprofil</a> legt er fest, <em>welche Qualitätsaspekte</em> bewertet werden (<a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltypen</a> und <a href="qualitaetsmerkmal.html">Qualitätsmerkmale</a>). Die Vorschau zeigt die <a href="notwendige-bewertungen.html">notwendigen Bewertungen</a>.</li><li>Er <a href="version-freigabe.html">gibt das Prüfprofil frei</a>. Dabei entsteht eine unveränderliche Version.</li><li>Prüfer führen auf dieser Version eine <a href="pruefung.html">Prüfung</a> durch und erfassen die <a href="bewertung.html">Bewertungen</a>.</li><li>Die Prüfung wird abgeschlossen und ist danach nur noch lesbar.</li></ol>
+<h2 id="aufbau">So hängen die Objekte zusammen</h2>
+<ul class="tree">
+  <li><a href="mandant.html">Mandant</a>
+    <ul>
+      <li><a href="pruefschema.html">Prüfschema</a>
+        <ul>
+          <li><a href="pruefmerkmaltyp.html">Prüfmerkmaltypen</a> (zum Beispiel <em>Waschbecken</em>, <em>Toilette</em>, <em>Fußboden</em>)</li>
+          <li><a href="kategorie.html">Kategorien</a> (zum Beispiel <em>Sanitär</em>)
+            <ul>
+              <li><a href="zuordnung-gewichtung.html">Zuordnung mit Gewichtung</a> zu Prüfmerkmaltypen</li>
+              <li><a href="pruefobjekt.html">Prüfobjekte</a> (zum Beispiel <em>Badezimmer 1</em>)
+                <ul><li><a href="pruefmerkmal.html">Prüfmerkmale</a> mit Standardmenge</li></ul>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </li>
+      <li><a href="pruefprofil.html">Prüfprofile</a>
+        <ul>
+          <li><a href="qualitaetsmerkmaltyp.html">Qualitätsmerkmaltypen</a></li>
+          <li><a href="qualitaetsmerkmal.html">Qualitätsmerkmale</a></li>
+          <li><a href="version-freigabe.html">Versionen</a> (Freigaben)</li>
+        </ul>
+      </li>
+      <li><a href="pruefung.html">Prüfungen</a>
+        <ul><li><a href="bewertung.html">Bewertungen</a></li></ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+<h2 id="einstieg">Einstieg nach Rolle</h2>
+<div class="table-scroll" role="region" tabindex="0" aria-label="Einstieg nach Rolle"><table><thead><tr><th scope="col">Ihre Rolle</th><th scope="col">Das ist für Sie besonders wichtig</th></tr></thead><tbody><tr><th scope="row">Administrator</th><td><a href="benutzer.html">Benutzer</a> anlegen, <a href="mandant.html">Mandanten</a> verwalten, Manager zuordnen.</td></tr><tr><th scope="row">Manager</th><td>Vorgaben pflegen: <a href="pruefschema.html">Prüfschema</a>, <a href="pruefprofil.html">Prüfprofil</a>, <a href="version-freigabe.html">Freigabe</a>; Prüfer zuordnen; Prüfungen einsehen.</td></tr><tr><th scope="row">Prüfer</th><td><a href="pruefung.html">Prüfung</a> beginnen, <a href="bewertung.html">Bewertungen</a> erfassen und die Prüfung abschließen.</td></tr></tbody></table></div>
+<h2 id="themen">Alle Themen</h2>
+<ul class="card-grid">
+<li><a class="card" href="rollen.html"><span class="card-title">Rollen und Rechte</span><span class="card-text">Wer darf was: Administrator, Manager und Prüfer.</span></a></li>
+<li><a class="card" href="benutzer.html"><span class="card-title">Benutzer</span><span class="card-text">Anmeldekonto, Passwort und Konto verwalten.</span></a></li>
+<li><a class="card" href="mandant.html"><span class="card-title">Mandant</span><span class="card-text">Der Kunde bzw. die Organisationseinheit, der alle Daten gehören.</span></a></li>
+<li><a class="card" href="pruefschema.html"><span class="card-title">Prüfschema</span><span class="card-text">Die Vorgaben: Was wird in welcher Struktur geprüft?</span></a></li>
+<li><a class="card" href="kategorie.html"><span class="card-title">Kategorie</span><span class="card-text">Gliederungsebene, zum Beispiel Sanitär oder Flur.</span></a></li>
+<li><a class="card" href="pruefmerkmaltyp.html"><span class="card-title">Prüfmerkmaltyp</span><span class="card-text">Ein Ding, das in Prüfobjekten geprüft wird, zum Beispiel Waschbecken.</span></a></li>
+<li><a class="card" href="pruefobjekt.html"><span class="card-title">Prüfobjekt</span><span class="card-text">Der konkrete Raum oder die Anlage, zum Beispiel Badezimmer 1.</span></a></li>
+<li><a class="card" href="zuordnung-gewichtung.html"><span class="card-title">Zuordnung und Gewichtung</span><span class="card-text">Prüfmerkmaltyp einer Kategorie zuordnen und gewichten.</span></a></li>
+<li><a class="card" href="pruefmerkmal.html"><span class="card-title">Prüfmerkmal</span><span class="card-text">Was an einem Prüfobjekt geprüft wird, mit Standardmenge.</span></a></li>
+<li><a class="card" href="pruefprofil.html"><span class="card-title">Prüfprofil</span><span class="card-text">Legt fest, welche Anforderungen bei Prüfungen gelten.</span></a></li>
+<li><a class="card" href="qualitaetsmerkmaltyp.html"><span class="card-title">Qualitätsmerkmaltyp</span><span class="card-text">Ein bewerteter Aspekt, zum Beispiel „krümelfrei“.</span></a></li>
+<li><a class="card" href="qualitaetsmerkmal.html"><span class="card-title">Qualitätsmerkmal</span><span class="card-text">Die Anforderung: welcher Aspekt gilt für welchen Typ.</span></a></li>
+<li><a class="card" href="notwendige-bewertungen.html"><span class="card-title">Notwendige Bewertungen</span><span class="card-text">Vorschau: welche Bewertungen ein Prüfprofil verlangt.</span></a></li>
+<li><a class="card" href="version-freigabe.html"><span class="card-title">Freigabe und Version</span><span class="card-text">Entwurf, Version und Freigabe eines Prüfprofils.</span></a></li>
+<li><a class="card" href="pruefung.html"><span class="card-title">Prüfung</span><span class="card-text">Durchführen, abschließen, wieder öffnen und löschen.</span></a></li>
+<li><a class="card" href="bewertung.html"><span class="card-title">Bewertung</span><span class="card-text">Menge, erfüllt, nicht bewertet und Begründung.</span></a></li>
+</ul>
+<div class="callout"><span class="callout-title">Hinweis zur Schreibweise</span><p>Die Begriffe entsprechen den Texten der Anwendung. Namen von Schaltflächen und Menüpunkten sind so hervorgehoben: <span class="ui-term">Neue Prüfung</span>. Beispiele verwenden den fiktiven Mandanten „Klinik Nord“.</p></div>
+      <nav class="pager" aria-label="Weitere Seiten"><a class="pager-next" href="rollen.html" rel="next">Rollen und Rechte →</a></nav>
+      <p class="doku-footer">CheckIt Online-Doku – Erklärungen zu den Fachobjekten der Anwendung.</p>
+    </main>
+  </div>
+</body>
+</html>

@@ -60,6 +60,8 @@ body {
 
 .legal-footer__links {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-6);
   width: 100%;
   max-width: var(--content-max-width);
   margin-inline: auto;

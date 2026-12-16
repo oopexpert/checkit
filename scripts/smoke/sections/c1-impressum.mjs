@@ -49,6 +49,19 @@ export async function run(ctx) {
     return '320 px ohne horizontalen Ueberlauf; Footer liegt im Dokumentfluss unter dem Inhalt'
   })
 
+  // Online-Doku (frontend/public/hilfe): abgemeldet, ohne Datenaenderung. Kein Mausklick, weil der Link einen neuen Tab oeffnet;
+  // geprueft werden Link-Attribute und dass die statischen Dateien wirklich ausgeliefert werden (nicht der SPA-Fallback).
+  // Ende: /login, abgemeldet (wie vorher; der folgende angemeldete Schritt meldet ben selbst an).
+  await step('C1-US-C1.1 anonym Online-Doku im Fussbereich erreichbar', async () => {
+    await navigateDirect(`${baseUrl}/login`)
+    await waitExpression(`location.pathname==='/login'&&!!document.querySelector('footer a[href="/hilfe/index.html"]')`, 'Loginseite mit Online-Doku-Link im Fussbereich')
+    const link = await evaluate(`(()=>{const a=document.querySelector('footer a[href="/hilfe/index.html"]');return {target:a.target,rel:a.rel,name:a.textContent.replace(/\\s+/g,' ').trim(),links:document.querySelectorAll('footer a').length}})()`)
+    await require(link.target==='_blank'&&link.rel==='noopener'&&link.name==='Online-Doku (öffnet in neuem Tab)'&&link.links===2, `Online-Doku-Link im Fussbereich ungueltig: ${JSON.stringify(link)}`)
+    const served = await evaluate(`(async()=>{const get=async(path)=>{const r=await fetch(path);const text=await r.text();return {status:r.status,type:r.headers.get('content-type')||'',isApp:text.includes('id="root"'),text}};const index=await get('/hilfe/index.html');const page=await get('/hilfe/pruefprofil.html');const css=await get('/hilfe/assets/doku.css');const logo=await fetch('/hilfe/assets/logo-160.webp');return {index:{status:index.status,type:index.type,isApp:index.isApp,title:index.text.includes('<title>CheckIt Online-Doku</title>')},page:{status:page.status,isApp:page.isApp,h1:page.text.includes('<h1>Prüfprofil</h1>')},css:{status:css.status,type:css.type},logo:{status:logo.status,type:logo.headers.get('content-type')||''}}})()`)
+    await require(served.index.status===200&&served.index.type.startsWith('text/html')&&!served.index.isApp&&served.index.title&&served.page.status===200&&!served.page.isApp&&served.page.h1&&served.css.status===200&&served.css.type.startsWith('text/css')&&served.logo.status===200&&served.logo.type.startsWith('image/'), `Online-Doku wird nicht als statische Dateien ausgeliefert: ${JSON.stringify(served)}`)
+    return 'Footer-Link oeffnet neuen Tab; /hilfe/index.html, Fachseite, CSS und Logo kommen als statische Dateien (nicht als App-Startseite)'
+  })
+
   await step('C1-US-C1.1 angemeldet Rahmen bleibt und Zurueck fuehrt zur vorigen Seite', async () => {
     await waitExpression(`!!document.querySelector('.app-account')&&!!document.querySelector('footer a[href="/impressum"]')`, 'Angemeldeter Seed-Benutzer ben')
     await require(await evaluate(`document.querySelector('.account-menu__trigger strong')?.textContent.trim()===${JSON.stringify(ctx.seed.ben.username)}`), 'Der angemeldete Seed-Benutzer ist nicht ben')

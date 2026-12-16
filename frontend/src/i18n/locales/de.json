@@ -114,6 +114,10 @@
       "address": "Anschrift",
       "contact": "Kontakt",
       "email": "E-Mail"
+    },
+    "documentation": {
+      "link": "Online-Doku",
+      "newTab": "(öffnet in neuem Tab)"
     }
   },
   "users": {
