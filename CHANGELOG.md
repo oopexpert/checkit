@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4 (2026-12-17)
+
+- fix: Erfassungsseite flackert beim Weiterschalten nicht mehr; Fokus nach Freigabe zuverlaessig; Rauchtest-Wartebedingungen
+
 ## 0.5.3 (2026-12-17)
 
 - fix: Pflegeseiten (Pruefobjekt, Kategorie, Pruefprofil, Pruefer) mit einheitlichem Zeilenmuster
