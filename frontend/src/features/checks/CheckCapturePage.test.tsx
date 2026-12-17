@@ -35,6 +35,33 @@ function renderCapture(overrides: Partial<CheckCaptureDeps> = {}) {
 describe('CheckCapture', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
+  it('bleibt beim Wechsel zum nächsten Prüfmerkmal sichtbar (kein Rückfall auf "wird geladen"), auch solange das Nachladen läuft', async () => {
+    let calls = 0;
+    let finishSecondLoad!: () => void;
+    const load = vi.fn(() => {
+      calls += 1;
+      if (calls === 1) return Promise.resolve(structuredClone(sheet));
+      return new Promise<CheckStructure>((resolve) => { finishSecondLoad = () => resolve(structuredClone(sheet)); });
+    });
+    const RouteBound = () => {
+      const { unit, item } = useParams();
+      return <CheckCapture deps={{ client: 'Demo', canonicalClient: 'Demo', check: 'private-check', unit: unit ?? '', item: item ?? '', membership: 'member', load, saveQuantity: vi.fn(async () => undefined), saveRating: vi.fn(async () => undefined) }} />;
+    };
+    const router = createMemoryRouter([{ path: '/my-clients/Demo/checks/private-check/units/:unit/items/:item', element: <RouteBound /> }], { initialEntries: ['/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer'] });
+    const view = renderWithI18n(<RouterProvider router={router} />);
+    await screen.findByRole('heading', { level: 1, name: 'WC 1: Mülleimer' });
+    await router.navigate('/my-clients/Demo/checks/private-check/units/WC%202/items/M%C3%BClleimer');
+    expect(await screen.findByRole('heading', { level: 1, name: 'WC 2: Mülleimer' })).toBeInTheDocument();
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByText('Prüfmerkmal wird geladen…')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'WC 2: Mülleimer' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Menge (Stück)')).toBeInTheDocument();
+    finishSecondLoad();
+    expect(await screen.findByRole('heading', { level: 1, name: 'WC 2: Mülleimer' })).toBeInTheDocument();
+    view.unmount();
+  });
+
   it('zeigt die Standardmenge als Vorbelegung, ein leeres Mengenfeld ohne Platzhalter und persistente Meldungsbereiche', async () => {
     const view = renderCapture();
     const heading = await screen.findByRole('heading', { level: 1, name: 'WC 1: Mülleimer' });
@@ -124,7 +151,7 @@ describe('CheckCapture', () => {
     const amount = await screen.findByLabelText('Menge (Stück)');
     expect(amount).toHaveValue('3');
     expect(amount).toHaveAttribute('readonly');
-    expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('2');
+    expect(await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('2');
     expect(screen.getByText('von 3 erfüllt')).toBeInTheDocument();
     expect(screen.queryByText('2 von 3 erfüllt')).not.toBeInTheDocument();
     expect(screen.queryByText('Gespeichert')).not.toBeInTheDocument();

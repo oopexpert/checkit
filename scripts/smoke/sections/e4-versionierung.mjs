@@ -286,7 +286,12 @@ export async function run(ctx) {
     await waitExpression(`!!document.querySelector('dialog[open]')&&document.querySelector('dialog[open] p')?.textContent.includes('Version 2')`, 'US-4.2 Dialog nennt Version 2')
     await click(` [...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()==='Prüfprofil freigeben')`, 'US-4.2 Version 2 bestätigen')
     await waitExpression(`!document.querySelector('dialog[open]')&&[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Aktuell freigegeben: Version 2'))&&[...document.querySelectorAll('.profile-release [role=status]')].some(status=>status.textContent.includes('Keine Änderungen seit Version 2'))`, 'US-4.2 Version 2 ohne offene Änderungen')
-    await waitExpression(`document.activeElement===${releaseChangeHeading}`, 'US-4.2 Fokus nach Version 2 auf Überschrift')
+    try {
+      await waitExpression(`document.activeElement===${releaseChangeHeading}`, 'US-4.2 Fokus nach Version 2 auf Überschrift')
+    } catch (error) {
+      const focused = await evaluate(`(()=>{const a=document.activeElement;return a?{tag:a.tagName,id:a.id,text:(a.textContent||'').trim().slice(0,60),inDialog:!!a.closest('dialog'),heading:!!document.querySelector('.profile-release h2')}:null})()`)
+      throw new Error(`${error.message}; Fokus liegt auf: ${JSON.stringify(focused)}`)
+    }
     await require(profileReleaseRequests.length===beforeVersionTwo+1, `US-4.2 Version 2 muss genau einen POST ergeben, erhielt ${profileReleaseRequests.length-beforeVersionTwo}`)
     await until(() => Promise.resolve(profileReleaseResponses.length > beforeVersionTwo && profileReleaseResponses[beforeVersionTwo]?.status !== undefined), 'US-4.2 Version-2-HTTP-Antwort empfangen')
     await require(profileReleaseResponses[beforeVersionTwo]?.status===201, `US-4.2 Version 2 POST muss 201 ergeben, erhielt ${profileReleaseResponses[beforeVersionTwo]?.status}`)

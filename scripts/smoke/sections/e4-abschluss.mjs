@@ -783,7 +783,7 @@ export async function run(ctx) {
 
     for (const [index, item] of items.entries()) {
       const currentPath = itemPath(item)
-      await waitExpression(`!!document.querySelector('#capture-quantity')&&document.querySelector('h1')?.textContent.trim().includes(${JSON.stringify(item.checkElementType)})`, `US-4.21 Erfassungsbildschirm ${index + 1} von ${items.length}`)
+      await waitExpression(`!!document.querySelector('#capture-quantity')&&document.querySelectorAll('.check-capture__rating input').length===3&&document.querySelector('h1')?.textContent.trim().includes(${JSON.stringify(item.checkElementType)})`, `US-4.21 Erfassungsbildschirm ${index + 1} von ${items.length}`)
       const controls = await evaluate(`({quantity:document.querySelector('#capture-quantity')?.value,ratings:[...document.querySelectorAll('.check-capture__rating input')].map((input)=>input.value)})`)
       await require(String(controls.quantity) === String(item.defaultQuantity) && controls.ratings.length === 3 && controls.ratings.every((value) => value === ''),
         `Standardwerte nicht unverändert oder Bewertung schon ausgefüllt bei ${item.unit}/${item.checkElementType}: ${JSON.stringify(controls)}`)
@@ -793,7 +793,7 @@ export async function run(ctx) {
         await waitExpression(`document.querySelector('h1')?.textContent.trim().includes(${JSON.stringify(items[index + 1].checkElementType)})&&!!document.querySelector('#capture-quantity')`, `US-4.21 nächstes Prüfmerkmal ${index + 2}`)
       } else {
         await trackedClick(`document.querySelector('a.check-capture__primary')`, 'US-4.21 letztes Prüfmerkmal zur Zusammenfassung')
-        await waitExpression(`location.pathname===${JSON.stringify(`${overviewPrefix}${encodeURIComponent(S.us421CheckId )}/summary`)}&&!!document.querySelector('.check-summary__content')`, 'US-4.21 Zusammenfassung')
+        await waitExpression(`location.pathname===${JSON.stringify(`${overviewPrefix}${encodeURIComponent(S.us421CheckId )}/summary`)}&&[...document.querySelectorAll('.check-summary__content button')].some((button)=>button.textContent.trim()==='Prüfung abschließen')`, 'US-4.21 Zusammenfassung mit Abschlussknopf')
       }
     }
 

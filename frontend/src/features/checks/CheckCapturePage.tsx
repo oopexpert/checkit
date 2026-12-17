@@ -144,6 +144,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [notFound, setNotFound] = useState(false);
   const [checkNotFound, setCheckNotFound] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
+  const loadedIdentity = useRef('');
   const [quantityText, setQuantityText] = useState('');
   const [ratingTexts, setRatingTexts] = useState<Record<string, string>>({});
   const [ratingModes, setRatingModes] = useState<Record<string, boolean>>({});
@@ -184,7 +185,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     itemNotRatedReconciled.current = false;
     unitExcludedReconciled.current = false;
     let active = true;
-    setDetail(undefined); setFailedLoad(false); setNotFound(false); setCheckNotFound(false);
+    // Beim Wechsel zu einem anderen Pruefmerkmal derselben Pruefung bleiben die vorhandenen Daten stehen und werden im Hintergrund
+    // nachgeladen; nur bei anderer Pruefung/anderem Mandanten oder ausdruecklichem Neuladen wird zurueckgesetzt (sonst flackert die Seite
+    // bei jedem "Weiter" kurz auf "Pruefmerkmal wird geladen").
+    const loadIdentity = `${clientName}/${check}/${loadKey}`;
+    if (loadedIdentity.current !== loadIdentity) { loadedIdentity.current = loadIdentity; setDetail(undefined); }
+    setFailedLoad(false); setNotFound(false); setCheckNotFound(false);
     void load.current(clientName, check).then((result) => {
       if (!active) return;
       const cacheKey = structureCacheKey(clientName, check);

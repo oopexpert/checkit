@@ -23,6 +23,7 @@ export function ProfileReleaseSection({ deps }: { deps: ProfileReleaseSectionDep
   const [status, setStatus] = useState<CurrentProfileRelease>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  const [focusHeading, setFocusHeading] = useState(false);
   const [failure, setFailure] = useState<ReleaseFailure>();
   const [reloadKey, setReloadKey] = useState(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -60,6 +61,13 @@ export function ProfileReleaseSection({ deps }: { deps: ProfileReleaseSectionDep
     if (!pending && failure) requestAnimationFrame(() => confirmRef.current?.focus());
   }, [failure, pending]);
 
+  useEffect(() => {
+    if (focusHeading && !open) {
+      headingRef.current?.focus();
+      setFocusHeading(false);
+    }
+  }, [focusHeading, open]);
+
   const closeDialog = () => {
     setOpen(false);
     setFailure(undefined);
@@ -80,7 +88,10 @@ export function ProfileReleaseSection({ deps }: { deps: ProfileReleaseSectionDep
           setStatus({ currentRelease: created, schemaChanged: false, profileChanged: false, changeToken: null });
           deps.onReleaseNumberChanged?.(created.releaseNumber);
           setOpen(false);
-          requestAnimationFrame(() => requestAnimationFrame(() => headingRef.current?.focus()));
+          // Der Fokus geht erst nach der Anzeige des neuen Zustands auf die Ueberschrift (siehe Effekt unten): Der Dialog gibt beim
+          // Schliessen den Fokus an den Ausloeser zurueck, und das passiert erst beim Rendern; ein zeitgesteuertes Fokussieren
+          // kann davor liegen und wird dann ueberschrieben.
+          setFocusHeading(true);
         } catch (error) {
           if (isClientGone(error)) {
             clientGoneRef.current?.();
