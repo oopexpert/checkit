@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 (2026-12-17)
+
+- fix: Pflegeseiten (Pruefobjekt, Kategorie, Pruefprofil, Pruefer) mit einheitlichem Zeilenmuster
+
 ## 0.5.2 (2026-12-16)
 
 - fix: Ansicht abgeschlossener Pruefungen schlanker, Abstaende bei Fehlermeldungen
