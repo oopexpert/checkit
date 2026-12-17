@@ -157,9 +157,10 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
     {sortedItems?.length === 0 && <div className="quality-element-types__empty" role="status" aria-live="polite">
       <p>{t('qualityElementTypes.empty')}</p><p>{t('qualityElementTypes.emptyHint')}</p>
     </div>}
-    {Boolean(sortedItems?.length) && <ul className="assignment-list quality-element-types__list">{sortedItems?.map(({ name: typeName }) => <li key={typeName} className={newName === typeName || deps.renamedType === typeName ? 'quality-element-types__new' : undefined}>
-      <span ref={deps.renamedType === typeName ? markerRef : undefined} tabIndex={deps.renamedType === typeName ? -1 : undefined} className="quality-element-types__name" aria-label={deps.renamedType === typeName ? `${typeName} ${t('qualityElementTypes.rename.renamed')}` : undefined}>{typeName}{deps.renamedType === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.rename.renamed')}</span>}{newName === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.newlyCreated')}</span>}</span>
-       <Link to={`${`/my-clients/${encodeURIComponent(deps.client)}/profiles/${encodeURIComponent(deps.profile)}`}/quality-element-types/${encodeURIComponent(typeName)}/rename`} aria-label={t('qualityElementTypes.rename.accessName', { name: typeName })}>{t('qualityElementTypes.rename.action')}</Link>
+    {Boolean(sortedItems?.length) && <ul className="assignment-list entity-list quality-element-types__list">{sortedItems?.map(({ name: typeName }) => <li key={typeName} className={newName === typeName || deps.renamedType === typeName ? 'quality-element-types__new' : undefined}>
+      <span ref={deps.renamedType === typeName ? markerRef : undefined} tabIndex={deps.renamedType === typeName ? -1 : undefined} className="quality-element-types__name entity-row__main entity-row__name" aria-label={deps.renamedType === typeName ? `${typeName} ${t('qualityElementTypes.rename.renamed')}` : undefined}>{typeName}{deps.renamedType === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.rename.renamed')}</span>}{newName === typeName && <span className="users-new" role="status"> {t('qualityElementTypes.newlyCreated')}</span>}</span>
+       <div className="entity-row__actions">
+        <Link className="button button--secondary" to={`${`/my-clients/${encodeURIComponent(deps.client)}/profiles/${encodeURIComponent(deps.profile)}`}/quality-element-types/${encodeURIComponent(typeName)}/rename`} aria-label={t('qualityElementTypes.rename.accessName', { name: typeName })}>{t('qualityElementTypes.rename.action')}</Link>
         <DeleteEntityAction compact name={typeName} labels={{ action: 'qualityElementTypes.delete.action', accessible: 'qualityElementTypes.delete.accessible',
          title: 'qualityElementTypes.delete.title', cancel: 'qualityElementTypes.delete.cancel', confirm: 'qualityElementTypes.delete.confirm',
          pending: 'qualityElementTypes.delete.pending', notFound: 'qualityElementTypes.delete.notFound' }}
@@ -170,6 +171,7 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
           }} onGone={deps.onGone} focusTargetAfterDelete={() => document.querySelector<HTMLElement>('.profile-detail h1')} blockedCode="QUALITY_ELEMENT_TYPE_IN_USE"
          inUse={{ intro: 'qualityElementTypes.delete.inUse.intro', hint: 'qualityElementTypes.delete.inUse.hint' }}
          inUseByKind={{ QUALITY_ELEMENT: { intro: 'references.QUALITY_ELEMENT.intro' } }} />
+        </div>
      </li>)}</ul>}
     <ConfirmDialog open={guard.state === 'blocked'} title={t('profiles.discardTitle')} description={t('qualityElementTypes.discardDescription')}
       cancelLabel={t('clients.continueEditing')} confirmLabel={t('clients.discard')} confirmButtonRef={confirmRef} returnFocusRef={returnFocusRef}

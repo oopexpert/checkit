@@ -92,11 +92,13 @@ export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
   return <section className="page">
     <BackLink to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('categories.detailBackToList')}</BackLink>
     {detail && <p className="category-context">{clientName}</p>}
-    <PageHeading focusOnMount focusKey={categoryName}>{heading}</PageHeading>
+    <div className="detail-head">
+      <PageHeading focusOnMount focusKey={categoryName}>{heading}</PageHeading>
+      {detail && <Link className="button button--secondary" to={`${listPath}/${encodeURIComponent(categoryName)}/rename`}>{t('categories.rename')}</Link>}
+    </div>
     {loading && <p className="status-loading" role="status" aria-live="polite">{t('categories.detail.loading')}</p>}
     {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={reload}>{t('categories.retry')}</button></div>}
     {detail && <>
-      <div className="clients-actions"><Link className="button button--secondary users-create-link" to={`${listPath}/${encodeURIComponent(categoryName)}/rename`}>{t('categories.rename')}</Link></div>
       <CategoryTypesSection deps={{ ...deps, clientName, categoryName, assignments: detail.checkElementTypes, types, onChanged: (assignments) => setDetail((current) => current ? { ...current, checkElementTypes: [...assignments].sort(compareType) } : current), onReload: reload, typePath }} />
       <DeleteEntityAction name={categoryName} labels={{ action: 'categories.delete.action', accessible: 'categories.delete.accessible',
         title: 'categories.delete.title', cancel: 'categories.cancel', confirm: 'categories.delete.confirm', pending: 'categories.delete.pending', notFound: 'categories.delete.notFound' }}

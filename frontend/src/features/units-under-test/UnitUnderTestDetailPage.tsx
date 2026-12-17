@@ -83,12 +83,14 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
   return <section className="page">
     <BackLink to={listPath} onClick={(event) => { event.preventDefault(); deps.onBack(); }}>{t('unitsUnderTest.detailBackToList')}</BackLink>
     {detail && <p className="category-context">{clientName}</p>}
-    <PageHeading focusOnMount focusKey={detail?.unitUnderTest.name ?? unit}>{heading}</PageHeading>
+    <div className="detail-head">
+      <PageHeading focusOnMount focusKey={detail?.unitUnderTest.name ?? unit}>{heading}</PageHeading>
+      {detail && <Link className="button button--secondary" to={`${listPath}/${encodeURIComponent(detail.unitUnderTest.name)}/rename`} onClick={(event) => { event.preventDefault(); deps.onRename(); }}>{t('unitsUnderTest.rename')}</Link>}
+    </div>
     {loading && <p className="status-loading" role="status" aria-live="polite">{t('unitsUnderTest.detail.loading')}</p>}
     {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setReloadKey((key) => key + 1)}>{t('unitsUnderTest.reload')}</button></div>}
     {detail && <>
       <p className="unit-under-test-category">{t('unitsUnderTest.detail.category')} <Link to={categoryPath}>{categoryName}</Link></p>
-      <div className="clients-actions"><Link className="button button--secondary users-create-link" to={`${listPath}/${encodeURIComponent(detail.unitUnderTest.name)}/rename`} onClick={(event) => { event.preventDefault(); deps.onRename(); }}>{t('unitsUnderTest.rename')}</Link></div>
       <CheckElementsSection deps={{ ...deps, detail, onChanged: (checkElements) => setDetail((current) => current ? { ...current, checkElements: [...checkElements].sort((a, b) => a.checkElementType.localeCompare(b.checkElementType, 'de', { sensitivity: 'base' })) } : current), onReload: () => setReloadKey((key) => key + 1), categoryPath }} />
       <DeleteEntityAction name={detail.unitUnderTest.name} labels={{ action: 'unitsUnderTest.delete.action', accessible: 'unitsUnderTest.delete.accessible',
         title: 'unitsUnderTest.delete.title', cancel: 'unitsUnderTest.cancel', confirm: 'unitsUnderTest.delete.confirm', pending: 'unitsUnderTest.delete.pending', notFound: 'unitsUnderTest.delete.notFound' }}

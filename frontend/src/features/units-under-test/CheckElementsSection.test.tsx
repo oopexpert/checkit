@@ -18,6 +18,7 @@ function makeDeps(overrides: Partial<CheckElementsSectionDeps> = {}): CheckEleme
      remove: vi.fn(async () => undefined), deleteUnit: vi.fn(async () => undefined), onChanged: vi.fn(), onReload: vi.fn(), onRename: vi.fn(), onBack: vi.fn(),
      onDeleted: vi.fn(), onGone: vi.fn(), categoryPath: '/my-clients/Acme/categories/Sanit%C3%A4r', ...overrides };
 }
+function rowOf(name: string): HTMLElement { return screen.getByText(name, { selector: '.entity-row__name' }).closest('li')!; }
 function renderSection(deps = makeDeps()) { return { deps, ...renderWithI18n(<MemoryRouter><CheckElementsSection deps={deps} /></MemoryRouter>) }; }
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -28,8 +29,8 @@ describe('CheckElementsSection', () => {
   it('Liste alphabetisch, Leerzustände, Hinweise mit und ohne Link', async () => {
     const empty = makeDeps({ detail: { client: { name: 'Acme' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [second, first] } });
     const view = renderSection(empty);
-    expect(await screen.findByText('Sicherheit (m²) – ohne Standardmenge')).toBeInTheDocument();
-    expect(screen.getByText('Sauberkeit (Stück) – Standardmenge 12')).toBeInTheDocument();
+    await waitFor(() => expect(rowOf('Sicherheit (m²)')).toHaveTextContent('ohne Standardmenge'));
+    expect(rowOf('Sauberkeit (Stück)')).toHaveTextContent('Standardmenge 12');
     expect(screen.getByRole('heading', { name: 'Prüfmerkmale (2)' })).toBeInTheDocument();
     await waitFor(() => expect(empty.loadTypes).toHaveBeenCalledWith('Ähre & Co', 'Sanitär'));
     view.unmount();
@@ -61,7 +62,7 @@ describe('CheckElementsSection', () => {
     await user.type(screen.getByLabelText('Standardmenge (optional)'), '12');
     const create = screen.getByRole('button', { name: 'Prüfmerkmal anlegen' });
     await user.dblClick(create);
-    expect(await screen.findByText('Sauberkeit (Stück) – Standardmenge 12')).toBeInTheDocument();
+    await waitFor(() => expect(rowOf('Sauberkeit (Stück)')).toHaveTextContent('Standardmenge 12'));
     await waitFor(() => expect(screen.getByText('Neu angelegt')).toBeInTheDocument());
     await waitFor(() => expect(combo).toHaveFocus());
     expect(screen.getByRole('heading', { name: 'Prüfmerkmale (1)' })).toBeInTheDocument();
@@ -120,7 +121,7 @@ describe('CheckElementsSection', () => {
     await user.type(type, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
     const input = screen.getByLabelText('Standardmenge (optional)');
     await user.type(input, '12,5'); await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
-    expect(await screen.findByText('Sauberkeit (Stück) – Standardmenge 12,5')).toBeInTheDocument();
+    await waitFor(() => expect(rowOf('Sauberkeit (Stück)')).toHaveTextContent('Standardmenge 12,5'));
     expect(deps.create).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 12.5);
     expect(deps.create).toHaveBeenCalledTimes(1);
     view.unmount();
@@ -158,8 +159,8 @@ describe('CheckElementsSection', () => {
     await user.type(type, 'Sauberkeit'); await user.keyboard('{ArrowDown}{Enter}');
     await user.type(screen.getByLabelText('Standardmenge (optional)'), '12');
     await user.click(screen.getByRole('button', { name: 'Prüfmerkmal anlegen' }));
-    expect(await screen.findByText('Sauberkeit (Stück) – Standardmenge 12')).toBeInTheDocument();
-    expect(screen.queryByText('Sauberkeit (Stück) – Standardmenge 12,0')).not.toBeInTheDocument();
+    await waitFor(() => expect(rowOf('Sauberkeit (Stück)')).toHaveTextContent('Standardmenge 12'));
+    expect(rowOf('Sauberkeit (Stück)')).not.toHaveTextContent('Standardmenge 12,0');
     expect(deps.create).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 12);
   });
 
@@ -170,7 +171,7 @@ describe('CheckElementsSection', () => {
     const input = document.getElementById('check-element-edit-default-quantity') as HTMLInputElement;
     expect(input).toHaveValue('12,5');
     await user.clear(input); await user.type(input, '7,125'); await user.click(screen.getByRole('button', { name: 'Standardmenge speichern' }));
-    await waitFor(() => expect(screen.getByText('Sauberkeit (Stück) – Standardmenge 7,125')).toBeInTheDocument());
+    await waitFor(() => expect(rowOf('Sauberkeit (Stück)')).toHaveTextContent('Standardmenge 7,125'));
     expect(deps.updateDefaultQuantity).toHaveBeenCalledWith('Ähre & Co', 'WC', 'Sauberkeit', 7.125, 0);
     await user.click(screen.getByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' }));
     const edit = document.getElementById('check-element-edit-default-quantity') as HTMLInputElement;
@@ -194,7 +195,7 @@ describe('CheckElementsSection', () => {
     const edit = screen.getByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' });
     await user.click(edit); await user.clear(document.getElementById('check-element-edit-default-quantity') as HTMLInputElement);
     await user.click(screen.getByRole('button', { name: 'Standardmenge speichern' }));
-    await waitFor(() => expect(screen.getByText('Sauberkeit (Stück) – ohne Standardmenge')).toBeInTheDocument());
+    await waitFor(() => expect(rowOf('Sauberkeit (Stück)')).toHaveTextContent('ohne Standardmenge'));
     expect(deps.updateDefaultQuantity).toHaveBeenLastCalledWith('Ähre & Co', 'WC', 'Sauberkeit', null, 1);
 
     await user.click(screen.getByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' }));

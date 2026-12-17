@@ -172,8 +172,10 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
 
   return <section className="page profile-detail">
     <BackLink to={listPath}>{t('profiles.detail.backToList')}</BackLink>
-    <PageHeading focusOnMount focusKey={profileName}>{t('profiles.detail.heading', { profile: profileName })}</PageHeading>
-    {detail && <div className="clients-actions"><Link className="button button--secondary users-create-link" to={`${listPath}/${encodeURIComponent(profileName)}/rename`}>{t('profiles.detail.rename')}</Link></div>}
+    <div className="detail-head">
+      <PageHeading focusOnMount focusKey={profileName}>{t('profiles.detail.heading', { profile: profileName })}</PageHeading>
+      {detail && <Link className="button button--secondary" to={`${listPath}/${encodeURIComponent(profileName)}/rename`}>{t('profiles.detail.rename')}</Link>}
+    </div>
     {detail && <>
       <ProfileReleaseSection deps={{ client: deps.canonicalClient || deps.client, profile: deps.profile,
         load: deps.loadRelease ?? fetchCurrentProfileRelease, release: deps.releaseProfile ?? releaseProfile,

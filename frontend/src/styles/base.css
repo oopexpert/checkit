@@ -998,6 +998,33 @@ circle.status-icon__mark {
   }
 }
 
+/* Gemeinsames Zeilenmuster der Pflegeseiten (Pruefobjekt, Kategorie, Pruefprofil): Name mit Zusatz links, Aktionen rechts,
+   Inhalt jeder Zeile mittig zwischen den Trennlinien. Steht hinter den aelteren Listenregeln, damit es sie ueberschreibt. */
+.entity-list { display: block; list-style: none; margin: 0; padding: 0; border-top: var(--border-width) solid var(--color-border); }
+.entity-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); margin: 0; padding: var(--space-3) 0; border-bottom: var(--border-width) solid var(--color-border); }
+.entity-list > li[class*='__new'] { padding-inline-start: var(--space-3); }
+.entity-list > li > .entity-edit { grid-column: 1 / -1; min-width: 0; }
+.entity-row__main { display: grid; gap: 0; min-width: 0; overflow-wrap: anywhere; }
+.entity-row__name { font-weight: var(--font-weight-action); }
+.entity-row__sub { color: var(--color-text-muted); }
+.entity-row__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.entity-row__actions .button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target-size); text-decoration: none; }
+.entity-list + .form-hint { margin-block-start: var(--space-3); }
+.entity-list > li > .button { margin: 0; }
+.entity-list .assignment-list__content, .entity-list .assignment-list__identity { display: grid; gap: 0; }
+.entity-list .assignment-list__details { display: grid; gap: 0; }
+/* Kein doppelter Strich: die Liste hat unten schon eine Trennlinie, der Loeschbereich darunter braucht keine zweite. */
+.check-elements ~ .danger-zone, .category-types ~ .danger-zone { margin-block-start: var(--space-6); padding-block-start: 0; border-top: 0; }
+@media (max-width: 30rem) {
+  .entity-list > li { grid-template-columns: minmax(0, 1fr); }
+  .entity-row__actions { justify-content: flex-start; }
+}
+
+/* Kopfzeile von Detailseiten: Ueberschrift links, "Umbenennen" am rechten Rand. */
+.detail-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-4); margin-block-end: var(--space-4); }
+.detail-head .page-heading { flex: 1 1 12rem; margin: 0; }
+.detail-head .button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

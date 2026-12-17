@@ -187,10 +187,10 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
     <p className="clients-count" aria-live="polite">{count}{countNounKey ? ` ${translate(countNounKey)}` : ''}</p>
     {sortedUsernames.length === 0
       ? <div role="status"><p>{translate(emptyKey)}</p><p className="form-hint">{translate(emptyHintKey)}</p></div>
-      : <ul className="assignment-list">{sortedUsernames.map((username) => <li className="assignment-list__row" key={username}>
-        <div className="assignment-list__content">
+      : <ul className="assignment-list entity-list">{sortedUsernames.map((username) => <li className="assignment-list__row" key={username}>
+        <div className="assignment-list__content entity-row__main">
           <div className="assignment-list__identity">
-            <span>{username}</span>
+            <span className="entity-row__name">{username}</span>
             {freshUsername === username && <span className="users-new">{t('assignment.newlyAssigned')}</span>}
           </div>
           {rolesByUsername?.[username] && <div className="assignment-list__details">

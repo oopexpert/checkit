@@ -233,7 +233,6 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
     {actionNotice === 'notFound' && <p role="status" aria-live="polite">{t('unitsUnderTest.checkElements.notFound')}</p>}
     {optionsState === 'error' && <div className="check-elements__error"><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => void reloadData()}>{t('unitsUnderTest.reload')}</button></div>}
     {noAssignedTypes && <p className="form-hint">{t('unitsUnderTest.checkElements.noAssignedTypes')} <Link to={deps.categoryPath}>{t('unitsUnderTest.checkElements.categoryLink')}</Link></p>}
-    {allTypesUsed && <p className="form-hint">{t('unitsUnderTest.checkElements.allTypesUsed')}</p>}
     {optionsState === 'loading' && <p className="status-loading" role="status" aria-live="polite">{t('unitsUnderTest.checkElements.loadingTypes')}</p>}
     {!noAssignedTypes && !allTypesUsed && optionsState !== 'error' && <form className="user-form check-elements__form" onSubmit={submitCreate} noValidate>
       <FilterCombobox label={t('unitsUnderTest.checkElements.type')} hint={t('unitsUnderTest.checkElements.typeHint')} error={errors.checkElementType}
@@ -251,15 +250,16 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
       <div className="user-form__actions"><button ref={submitButton} className="button" type="submit" disabled={pending}>{pending ? t('unitsUnderTest.checkElements.createPending') : t('unitsUnderTest.checkElements.create')}</button></div>
     </form>}
     {items.length === 0 && <p role="status" aria-live="polite">{t('unitsUnderTest.checkElements.empty')}</p>}
-      {items.length > 0 && <ul className="assignment-list check-elements__list">{items.map((item) => {
+      {items.length > 0 && <ul className="assignment-list entity-list check-elements__list">{items.map((item) => {
       const isNew = newlyCreated === item.checkElementType;
       return <li key={item.checkElementType} className={isNew ? 'check-elements__new' : undefined}>
          <span ref={(node) => { if (node) createdItemRefs.current.set(item.checkElementType, node); else createdItemRefs.current.delete(item.checkElementType); }}
-           className="check-elements__name" role={isNew ? 'group' : undefined} tabIndex={isNew ? -1 : undefined}
+           className="check-elements__name entity-row__main" role={isNew ? 'group' : undefined} tabIndex={isNew ? -1 : undefined}
            aria-label={isNew ? t('unitsUnderTest.checkElements.newItemAccessible', { name: item.checkElementType, unit: item.unit ?? t('unitsUnderTest.checkElements.withoutUnit') }) : undefined}>
-            {displayType(item.checkElementType, item.unit)} – {item.defaultQuantity === null ? t('unitsUnderTest.checkElements.withoutDefaultQuantity') : t('unitsUnderTest.checkElements.defaultQuantityValue', { value: formatQuantity(item.defaultQuantity) })}{isNew && <span className="users-new" role="status"> {t('unitsUnderTest.checkElements.newlyCreated')}</span>}
+            <span className="entity-row__name">{displayType(item.checkElementType, item.unit)}{isNew && <span className="users-new" role="status"> {t('unitsUnderTest.checkElements.newlyCreated')}</span>}</span>
+            <span className="entity-row__sub">{item.defaultQuantity === null ? t('unitsUnderTest.checkElements.withoutDefaultQuantity') : t('unitsUnderTest.checkElements.defaultQuantityValue', { value: formatQuantity(item.defaultQuantity) })}</span>
          </span>
-        {editingType === item.checkElementType ? <div className="check-elements__edit">
+        {editingType === item.checkElementType ? <div className="check-elements__edit entity-edit">
           {editUnavailable && <div className="clients-version-conflict"><p role="alert">{editError}</p><button className="button button--secondary" type="button" onClick={() => void reloadData()}>{t('unitsUnderTest.reload')}</button></div>}
           <FormField id="check-element-edit-default-quantity" label={t('unitsUnderTest.checkElements.defaultQuantity')} hint={t('unitsUnderTest.checkElements.defaultQuantityHint')} hintId="check-element-edit-default-quantity-hint" error={editError && !editUnavailable ? editError : undefined} errorId="check-element-edit-default-quantity-error">
             <input ref={editInput} id="check-element-edit-default-quantity" type="text" inputMode="decimal" value={editValue}
@@ -269,7 +269,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
           </FormField>
           <div className="user-form__actions"><button className="button" type="button" disabled={editPending} onClick={() => void saveEdit(item)}>{t('unitsUnderTest.checkElements.save')}</button>
             <button className="button button--secondary" type="button" disabled={editPending} onClick={cancelEdit}>{t('unitsUnderTest.cancel')}</button></div>
-        </div> : <div className="check-elements__actions">
+        </div> : <div className="check-elements__actions entity-row__actions">
           <button ref={(node) => { if (node) editTriggers.current.set(item.checkElementType, node); else editTriggers.current.delete(item.checkElementType); }}
             className="button button--secondary" type="button" aria-label={t('unitsUnderTest.checkElements.changeAccessible', { name: item.checkElementType })}
             onClick={(event) => { setNewlyCreated(undefined); beginEdit(item, event.currentTarget); }}>{t('unitsUnderTest.checkElements.change')}</button>
@@ -278,6 +278,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
         </div>}
       </li>;
     })}</ul>}
+    {allTypesUsed && <p className="form-hint">{t('unitsUnderTest.checkElements.allTypesUsed')}</p>}
     <ConfirmDialog open={Boolean(removeTarget)} title={removeTarget ? t('unitsUnderTest.checkElements.removeTitle', { type: removeTarget.checkElementType, unit: detail.unitUnderTest.name }) : ''}
       description={t('unitsUnderTest.checkElements.removeDescription')} cancelLabel={t('unitsUnderTest.cancel')} confirmLabel={t('unitsUnderTest.checkElements.remove')}
       pending={removePending} pendingLabel={t('unitsUnderTest.checkElements.removePending')} onCancel={() => { setRemoveTarget(undefined); setRemoveError(''); }}

@@ -265,9 +265,10 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
       <div className="user-form__actions"><button ref={submitButton} className="button" type="submit" disabled={pending}>{pending ? t('categories.types.assignPending') : t('categories.types.assign')}</button></div>
     </form>
     {assignments.length === 0 && <p role="status" aria-live="polite">{t('categories.types.empty')}{availableTypes.length === 0 && <> {t('categories.types.noTypes')} <Link to={deps.typePath ?? '#'}>{t('categories.types.typesLink')}</Link></>}</p>}
-    {assignments.length > 0 && <ul className="assignment-list category-types__list">{assignments.map((assignment) => <li key={assignment.name} className={newlyAssigned === assignment.name ? 'category-types__new' : undefined}>
-      <span>{displayType(assignment.name, assignment.unit)}{newlyAssigned === assignment.name && <span className="users-new" role="status"> {t('categories.types.newlyAssigned')}</span>}</span>
-      {editing === assignment.name ? <div className="category-types__edit">
+    {assignments.length > 0 && <ul className="assignment-list entity-list category-types__list">{assignments.map((assignment) => <li key={assignment.name} className={newlyAssigned === assignment.name ? 'category-types__new' : undefined}>
+      <span className="entity-row__main"><span className="entity-row__name">{displayType(assignment.name, assignment.unit)}{newlyAssigned === assignment.name && <span className="users-new" role="status"> {t('categories.types.newlyAssigned')}</span>}</span>
+        {editing !== assignment.name && <span className="entity-row__sub category-types__importance">{t('categories.types.importanceValue', { value: assignment.importance })}</span>}</span>
+      {editing === assignment.name ? <div className="category-types__edit entity-edit">
         {editUnavailable && <div className="category-types__conflict" role="alert"><p>{editError}</p><button className="button button--secondary" type="button" onClick={() => void reloadData()}>{t('categories.reload')}</button></div>}
         <FormField id={`importance-${safeId(assignment.name)}`} label={t('categories.types.importance')} hint={t('categories.types.importanceHint')} hintId={`importance-${safeId(assignment.name)}-hint`} error={editError && !editUnavailable ? editError : undefined} errorId={`importance-${safeId(assignment.name)}-error`}>
           <input ref={editInput} id={`importance-${safeId(assignment.name)}`} type="number" inputMode="numeric" min="1" max="10" step="1" value={editImportance}
@@ -277,15 +278,12 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
         </FormField>
         <div className="user-form__actions"><button className="button" type="button" disabled={editPending} onClick={() => void saveEdit(assignment)}>{editPending ? t('categories.types.savePending') : t('categories.types.save')}</button>
           <button className="button button--secondary" type="button" disabled={editPending} onClick={cancelEdit}>{t('categories.cancel')}</button></div>
-      </div> : <>
-        <span className="category-types__importance">{t('categories.types.importanceValue', { value: assignment.importance })}</span>
-       <div className="category-types__actions">
+      </div> : <div className="category-types__actions entity-row__actions">
          <button ref={editTrigger} data-type-name={assignment.name} className="button button--secondary" type="button" aria-label={t('categories.types.changeAccessible', { name: assignment.name })}
             onClick={(event) => { setNewlyAssigned(undefined); beginEdit(assignment, event.currentTarget); }}>{t('categories.types.change')}</button>
          <button className="button button--danger" type="button" aria-label={t('categories.types.remove.accessible', { name: assignment.name })}
            onClick={(event) => { setNewlyAssigned(undefined); setRemoveBlock(undefined); setRemoveError(''); returnFocus.current = event.currentTarget; setRemoveTarget(assignment); }}>{t('categories.types.remove.action')}</button>
-       </div>
-      </>}
+       </div>}
     </li>)}</ul>}
     <ConfirmDialog open={Boolean(removeTarget)} title={removeTarget ? t('categories.types.remove.title', { type: removeTarget.name, category: deps.categoryName ?? deps.category }) : ''}
       description={removeTarget ? t('categories.types.remove.description', { importance: removeTarget.importance }) : ''}
