@@ -167,7 +167,7 @@ describe('ProfileDetailPage', () => {
     expect(await screen.findByRole('tabpanel', { name: 'Notwendige Bewertungen' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Qualitätsmerkmaltypen (1)' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Qualitätsmerkmale (1)' })).toBeInTheDocument();
-    expect(screen.getByText('1 notwendige Bewertung für 1 Prüfobjekt')).toBeInTheDocument();
+    expect(await screen.findByText('1 notwendige Bewertung für 1 Prüfobjekt')).toBeInTheDocument();
     ratingTab.focus();
     await user.keyboard('{ArrowLeft}');
     await waitFor(() => expect(router.state.location.search).toBe('?tab=quality-elements'));

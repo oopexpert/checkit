@@ -92,7 +92,7 @@ describe('ManagersPage', () => {
     vi.mocked(fetchManagers).mockResolvedValue({ client: { name: 'Kanonischer Name' }, managers: [] });
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Manager von Kanonischer Name' })).toBeInTheDocument();
-    expect(document.title).toBe('Manager von Kanonischer Name – CheckIt');
+    await waitFor(() => expect(document.title).toBe('Manager von Kanonischer Name – CheckIt'));
   });
 
   it('ordnet zu, kennzeichnet die neue Zeile, leert das Feld und behält dort den Fokus', async () => {
