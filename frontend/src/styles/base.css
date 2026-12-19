@@ -410,6 +410,10 @@ div:not([class]) > .form-error + .button {
 @media (min-width: 44rem) {
   .check-capture__rating-controls { grid-template-areas: 'ok input mode' 'error error error'; grid-template-columns: max-content max-content max-content; align-items: center; column-gap: var(--space-3); }
   .check-capture__rating-controls .check-capture__rating-mode, .check-capture__rating-controls .check-capture__everything-ok { margin-block-start: 0; }
+  /* Die Fehlermeldung steht unter allen drei Spalten und darf ihre Breite nicht bestimmen (sonst schiebt ein langer Text die Knoepfe aus der Zeile):
+     Breite 0 fuer die Spaltenberechnung, danach fuellt sie die ganze Zeilenbreite und bricht bei Bedarf um. Die hoehere Spezifitaet ist noetig,
+     weil `.check-capture__rating .check-capture__error { grid-column: 1 }` sonst den Spaltenteil von grid-area ueberschreibt. */
+  .check-capture__rating .check-capture__rating-controls .check-capture__rating-error { grid-column: 1 / -1; width: 0; min-width: 100%; }
 }
 .check-capture__rating-reason { display: grid; gap: var(--space-2); min-width: 0; }
 .check-capture__rating-reason label { font-weight: var(--font-weight-action); }

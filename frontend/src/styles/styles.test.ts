@@ -137,6 +137,10 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(baseCss).toMatch(/\.check-overview__content\s*>\s*\.form-error\s*\{[^}]*margin-block-end:\s*var\(--space-6\)/);
   });
 
+  it('laesst die Fehlermeldung einer Bewertungszeile die Spaltenbreite nicht bestimmen (sonst verbreitert sie die Zeile)', () => {
+    expect(baseCss).toMatch(/\.check-capture__rating \.check-capture__rating-controls \.check-capture__rating-error\s*\{[^}]*grid-column:\s*1 \/ -1;[^}]*width:\s*0;[^}]*min-width:\s*100%/);
+  });
+
   it('laesst zwischen Ladefehler-Meldung und "Erneut versuchen" Abstand', () => {
     expect(baseCss).toMatch(/div:not\(\[class\]\)\s*>\s*\.form-error\s*\+\s*\.button\s*\{[^}]*margin-block-start:\s*var\(--space-3\)/);
   });
