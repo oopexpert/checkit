@@ -13,6 +13,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (state.status === 'loading') return <p className="page-loading" role="status">{t('auth.loadingSession')}</p>;
   if (state.status === 'anonymous') {
+    // Nach bewusstem Abmelden (clearSession) gibt es kein Rueckkehrziel: sonst landet ein anderes Konto auf der Seite des vorigen.
+    if (state.loggedOut) return <Navigate to="/login" replace state={{ from: '/', logout: true }} />;
     const from = `${location.pathname}${location.search}${location.hash}`;
     return <Navigate to="/login" replace state={state.sessionExpired ? { from, sessionExpired: true } : { from }} />;
   }

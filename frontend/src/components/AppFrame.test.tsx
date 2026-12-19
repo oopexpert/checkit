@@ -1,10 +1,11 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
-import { RouterProvider, createMemoryRouter } from 'react-router';
+import { RouterProvider, createMemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetApiClientForTests } from '../api/client';
 import { AuthProvider } from '../auth/AuthProvider';
+import { RequireAuth } from '../auth/guards';
 import { createI18n } from '../i18n';
 import { PageHeading } from './PageHeading';
 import { AppFrame } from './AppFrame';
@@ -125,4 +126,19 @@ describe('AppFrame', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'POST', headers: { 'X-CSRF-Token': 'csrf' } });
   });
-});
+
+  it('gibt der Anmeldeseite nach dem Abmelden von einer Unterseite kein Rueckkehrziel mit (sonst landet ein anderes Konto dort)', async () => {
+    function LoginState() { const location = useLocation(); return <p data-testid="login-state">{JSON.stringify(location.state)}</p>; }
+    const fetchMock = vi.fn().mockResolvedValueOnce(session(false, false, true)).mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const router = createMemoryRouter([
+      { path: '/my-clients/Demo/checks', element: <RequireAuth><AppFrame><PageHeading focusOnMount>Pruefungen</PageHeading></AppFrame></RequireAuth> },
+      { path: '/login', element: <LoginState /> },
+    ], { initialEntries: ['/my-clients/Demo/checks'] });
+    render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><AuthProvider><RouterProvider router={router} /></AuthProvider></I18nextProvider>);
+    await userEvent.click(await screen.findByRole('button', { name: /admin/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Abmelden' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(JSON.parse((await screen.findByTestId('login-state')).textContent ?? 'null')).toEqual({ from: '/', logout: true });
+  });});

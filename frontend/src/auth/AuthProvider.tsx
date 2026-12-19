@@ -3,7 +3,7 @@ import { fetchAuthSession, type AuthUser } from '../api/auth';
 
 export type AuthState =
   | { status: 'loading' }
-  | { status: 'anonymous'; sessionExpired: boolean }
+  | { status: 'anonymous'; sessionExpired: boolean; loggedOut?: boolean }
   | { status: 'authenticated'; user: AuthUser };
 
 interface AuthContextValue {
@@ -39,7 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState((current) => ({ status: 'anonymous', sessionExpired: current.status === 'authenticated' }));
   }, []);
 
-  const clearSession = useCallback(() => setState({ status: 'anonymous', sessionExpired: false }), []);
+  // Bewusstes Abmelden: Die zuletzt besuchte Seite darf der naechsten Anmeldung (evtl. anderes Konto) nicht als Ziel mitgegeben werden.
+  const clearSession = useCallback(() => setState({ status: 'anonymous', sessionExpired: false, loggedOut: true }), []);
 
   useEffect(() => {
     const handleExpired = () => expireSession();
