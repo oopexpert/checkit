@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (2026-12-19)
+
+- feat: intelligente Speicher-Warteschlange der Erfassung; Widerspruch zwischen Menge und Bewertung rot markiert
+- fix: Fehlermeldung einer Bewertungszeile verbreitert die Zeile nicht mehr
+- fix: Abmelden gibt der Anmeldeseite kein Rueckkehrziel mit (anderes Konto landet nicht auf der Seite des vorigen)
+
 ## 0.5.4 (2026-12-17)
 
 - fix: Erfassungsseite flackert beim Weiterschalten nicht mehr; Fokus nach Freigabe zuverlaessig; Rauchtest-Wartebedingungen

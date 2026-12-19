@@ -12,7 +12,7 @@
     <properties>
         <!-- EINZIGE Versionsquelle des Projekts. Alle Module erben sie ueber ${revision}; der Release-Workflow
              (.github/workflows/release-version.yml) ersetzt nur diese Zeile. Startwert ohne SNAPSHOT. -->
-        <revision>0.5.4</revision>
+        <revision>0.6.0</revision>
 
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
