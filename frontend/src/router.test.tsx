@@ -22,6 +22,8 @@ function renderProductionRoutes(initialEntries: string[], authenticated = false,
     if (url === '/api/auth/session') return Promise.resolve(sessionResponse(authenticated, passwordChangeRequired, manageUsers, manageClients, myClients));
     if (url === '/api/clients/Acme') return Promise.resolve(new Response(JSON.stringify({ name: 'Acme', version: 1 }), { status: 200 }));
     if (url === '/api/clients/Acme/managers') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, managers: [] }), { status: 200 }));
+    if (url === '/api/clients/Acme/associates') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, associates: [] }), { status: 200 }));
+    if (url === '/api/clients/Acme/associate-candidates') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
     if (url === '/api/my/clients') return Promise.resolve(new Response(JSON.stringify({ clients: [] }), { status: 200 }));
     if (url === '/api/my/clients/Acme') return Promise.resolve(new Response(JSON.stringify({ name: 'Acme', role: memberRole }), { status: 200 }));
     if (url === '/api/clients/Acme/manager-candidates') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
@@ -64,7 +66,7 @@ describe('Produktive Routentabelle', () => {
     const usersLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'users'));
     const clientsLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'clients'));
     expect(usersLayout?.children?.map((route) => route.path)).toEqual(['users', 'users/new', 'users/:username']);
-    expect(clientsLayout?.children?.map((route) => route.path)).toEqual(['clients', 'clients/new', 'clients/:client/rename', 'clients/:client/managers']);
+    expect(clientsLayout?.children?.map((route) => route.path)).toEqual(['clients', 'clients/new', 'clients/:client/rename', 'clients/:client/managers', 'clients/:client/associates']);
     const memberLayout = protectedLayouts.find((route) => route.children?.some((child) => child.path === 'my-clients'));
     expect(memberLayout?.children?.map((route) => route.path)).toEqual(['my-clients', 'my-clients/:client', 'my-clients/:client/inspectors', 'my-clients/:client/categories', 'my-clients/:client/categories/new', 'my-clients/:client/categories/:category', 'my-clients/:client/check-element-types', 'my-clients/:client/check-element-types/new', 'my-clients/:client/check-element-types/:type/edit', 'my-clients/:client/units-under-test', 'my-clients/:client/units-under-test/new', 'my-clients/:client/units-under-test/:unit', 'my-clients/:client/units-under-test/:unit/rename', 'my-clients/:client/categories/:category/rename', 'my-clients/:client/profiles', 'my-clients/:client/profiles/new', 'my-clients/:client/profiles/:profile/rename', 'my-clients/:client/profiles/:profile/quality-element-types/:qualityElementType/rename', 'my-clients/:client/profiles/:profile', 'my-clients/:client/checks', 'my-clients/:client/checks/new', 'my-clients/:client/checks/:check/summary', 'my-clients/:client/checks/:check', 'my-clients/:client/checks/:check/units/:unit/items/:item']);
     expect(pageRoutes.filter((route) => ['/password', '/login', '/status', '/impressum', '/forbidden', '*'].includes(route.path ?? '')).map((route) => route.path))
@@ -94,7 +96,7 @@ describe('Produktive Routentabelle', () => {
     await waitFor(() => expect(heading).toHaveFocus());
   });
 
-  it.each(['/clients', '/clients/new', '/clients/Acme/rename', '/clients/Acme/managers'])('zeigt fuer %s ohne manageClients die Forbidden-Seite an derselben Adresse', async (path) => {
+  it.each(['/clients', '/clients/new', '/clients/Acme/rename', '/clients/Acme/managers', '/clients/Acme/associates'])('zeigt fuer %s ohne manageClients die Forbidden-Seite an derselben Adresse', async (path) => {
     const { router } = renderProductionRoutes([path], true, false, true, undefined, false);
     const heading = await screen.findByRole('heading', { name: 'Keine Berechtigung' });
     expect(router.state.location.pathname).toBe(path);
@@ -169,6 +171,7 @@ describe('Produktive Routentabelle', () => {
       ['/clients/new', 'Mandant anlegen', 'Mandant anlegen – CheckIt'],
       ['/clients/Acme/rename', 'Mandant bearbeiten', 'Mandant bearbeiten – CheckIt'],
       ['/clients/Acme/managers', 'Manager von Acme', 'Manager von Acme – CheckIt'],
+      ['/clients/Acme/associates', 'Zugehörige von Acme', 'Zugehörige von Acme – CheckIt'],
     ]) {
       const { router } = renderProductionRoutes([path], true, false, true);
       await screen.findByRole('heading', { name: headingName });

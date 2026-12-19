@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { assignInspector, assignManager, fetchInspectorCandidates, fetchInspectors, fetchManagerCandidates, fetchManagers, revokeInspector, revokeManager } from './assignments';
+import { assignAssociate, assignInspector, assignManager, fetchAssociateCandidates, fetchAssociates, fetchInspectorCandidates, fetchInspectors, fetchManagerCandidates, fetchManagers, revokeInspector, revokeManager } from './assignments';
 
 describe('Manager-Zuordnungs-API', () => {
   afterEach(() => { vi.unstubAllGlobals(); resetApiClientForTests(); });
@@ -108,6 +108,57 @@ describe('Prüfer-Zuordnungs-API', () => {
     expect(fetchMock.mock.calls[1]).toMatchObject([
       '/api/clients/%C3%84hre%20%26%20Co/inspectors/anna%2Btag',
       expect.objectContaining({ method: 'DELETE' }),
+    ]);
+  });
+});
+
+describe('Zugehörigen-API', () => {
+  afterEach(() => { vi.unstubAllGlobals(); resetApiClientForTests(); });
+
+  it('liest die vertraglich belegte Listen- und Kandidatenform über kodierte Pfade', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ client: { name: 'Ähre & Co' }, associates: [{ username: 'anna' }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ users: [{ username: 'bernd' }] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchAssociates('Ähre & Co')).resolves.toEqual({ client: { name: 'Ähre & Co' }, associates: [{ username: 'anna' }] });
+    await expect(fetchAssociateCandidates('Ähre & Co')).resolves.toEqual({ users: [{ username: 'bernd' }] });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/clients/%C3%84hre%20%26%20Co/associates', '/api/clients/%C3%84hre%20%26%20Co/associate-candidates',
+    ]);
+  });
+
+  it('meldet leere Resultate der Kandidatenabfrage unverändert', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ users: [] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchAssociateCandidates('Kunde')).resolves.toEqual({ users: [] });
+    expect(fetchMock).toHaveBeenCalledWith('/api/clients/Kunde/associate-candidates', expect.objectContaining({ method: 'GET' }));
+  });
+
+  it('sendet den gewählten Anmeldenamen und erhält die echte Konfliktform', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf-token' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 409, code: 'ASSOCIATE_VIA_MANAGER', requestId: 'request-associate',
+        fieldErrors: [{ field: 'username', code: 'ASSOCIATE_VIA_MANAGER', params: {} }] }), { status: 409 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(assignAssociate('Ähre & Co', 'managerin')).rejects.toMatchObject({
+      status: 409, code: 'ASSOCIATE_VIA_MANAGER', requestId: 'request-associate',
+      fieldErrors: [{ field: 'username', code: 'ASSOCIATE_VIA_MANAGER' }],
+    } satisfies Partial<ApiError>);
+    expect(fetchMock.mock.calls[1]).toMatchObject([
+      '/api/clients/%C3%84hre%20%26%20Co/associates',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ username: 'managerin' }) }),
+    ]);
+  });
+
+  it('gibt den belegten Erfolgsbody der Einzelzuordnung unverändert zurück', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf-token' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ username: 'anna' }), { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(assignAssociate('Kunde', 'anna')).resolves.toEqual({ username: 'anna' });
+    expect(fetchMock.mock.calls[1]).toMatchObject([
+      '/api/clients/Kunde/associates',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ username: 'anna' }) }),
     ]);
   });
 });

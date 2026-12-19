@@ -17,6 +17,8 @@ import { UnitUnderTestRename, type UnitUnderTestRenameDeps } from '../features/u
 import { UnitUnderTestDetail, type UnitUnderTestDetailDeps } from '../features/units-under-test/UnitUnderTestDetailPage';
 import { DeleteEntityAction } from '../components/DeleteEntityAction';
 import { ClientRename, type ClientRenameDeps } from '../features/clients/ClientRenamePage';
+import { AssociatesPage } from '../features/assignments/AssociatesPage';
+import { FakeAssociateBackend } from './fakeAssociateBackend';
 import { MyClientsPage } from '../features/clients/MyClientsPage';
 import { associateClient, FakeMyClientsBackend } from './fakeMyClientsBackend';
 import type { ClientDetail } from '../api/clients';
@@ -383,6 +385,10 @@ export const qualityElementTypeRenameScenarios = [
   scenario('not-found', 'Mandant nicht gefunden'), scenario('forbidden', 'Prüfer'),
   scenario('server-error', '503', ({ profileBackend }) => { profileBackend?.replace(['Standard']); profileBackend?.replaceQualityTypes(['krümelfrei']); profileBackend?.setQualityFailures({ rename: 503 }); }),
 ];
+export const associateScenarios = [
+  scenario('associates-empty', 'Keine Zugehörigen'),
+  scenario('associates-list', 'Zugehörige vorhanden'),
+];
 const sampleAssignments: CategoryTypeAssignment[] = [
   { name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 },
   { name: 'Sicherheit', unit: 'm²', importance: 8, version: 1 },
@@ -542,6 +548,12 @@ function membership(s: Scenario): CategoryCreateDeps['membership'] {
 }
 
 export const registry: SandboxEntry[] = [
+  { id: 'associates', title: 'Zugehörige', scenarios: associateScenarios, render: (s, control) => {
+    const backend = new FakeAssociateBackend();
+    backend.setCandidates(['anna', 'bernd']);
+    if (s.id === 'associates-list') backend.setAssociates(['anna']);
+    return <AssociatesPage deps={{ backend, clientName: control.client }} />;
+  } },
   { id: 'my-clients-associate', title: 'Meine Mandanten als Zugehöriger', scenarios: [scenario('associate', 'Zugehöriger')], render: (_s, control) => {
     const backend = new FakeMyClientsBackend();
     backend.setClients([associateClient(control.client)]);

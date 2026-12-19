@@ -4,10 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.support.SharedPostgres;
+import de.oopexpert.checkit.support.Http;
 import de.oopexpert.checkit.support.TestApplication;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test;
 @Tag("integration")
 class SecurityContextIsolationIT {
     private static final String PASSWORD = "Dummy-Initial-Admin-Password-1";
-    private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @Test void fourHundredConcurrentAuthenticatedAndAnonymousRequestsNeverShareIdentity() throws Exception {
         TestDatabase database = SharedPostgres.newDatabase();
@@ -69,7 +68,7 @@ class SecurityContextIsolationIT {
         if (body == null) request.GET();
         else request.header("Origin", "http://localhost:18081").header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
-        return CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        return Http.send(request.build());
     }
 
     private static String jsonValue(String json, String key) {

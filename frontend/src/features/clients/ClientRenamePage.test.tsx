@@ -182,7 +182,7 @@ describe('ClientRenamePage', () => {
     await userEvent.type(screen.getByLabelText('Name'), 'Geänderter Name');
     await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
     const dialog = screen.getByRole('dialog', { name: 'Mandant ‚Acme‘ mit allen Daten löschen?' });
-    expect(within(dialog).getByText('Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff. Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mandant löschen' }));
     const heading = await screen.findByRole('heading', { name: 'Mandanten' });
@@ -200,7 +200,7 @@ describe('ClientRenamePage', () => {
     await screen.findByLabelText('Name');
     await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
     const dialog = screen.getByRole('dialog', { name: 'Mandant ‚Acme‘ mit allen Daten löschen?' });
-    expect(within(dialog).getByText('Endgültig entfernt werden: 2 Prüfprofile, davon 1 freigegebenes Prüfprofil, 5 Kategorien, 8 Prüfmerkmaltypen, 40 Prüfobjekte, 3 Prüfungen. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff. Endgültig entfernt werden: 2 Prüfprofile, davon 1 freigegebenes Prüfprofil, 5 Kategorien, 8 Prüfmerkmaltypen, 40 Prüfobjekte, 3 Prüfungen. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
     expect(await runAxe(dialog)).toEqual([]);
   });
@@ -224,7 +224,7 @@ describe('ClientRenamePage', () => {
     await screen.findByLabelText('Name');
     await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Endgültig entfernt werden: 1 Prüfprofil, 1 Prüfmerkmaltyp. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff. Endgültig entfernt werden: 1 Prüfprofil, 1 Prüfmerkmaltyp. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent('Kategorie');
     expect(dialog).not.toHaveTextContent('Prüfung');
   });
@@ -236,7 +236,7 @@ describe('ClientRenamePage', () => {
     await screen.findByLabelText('Name');
     await userEvent.click(screen.getByRole('button', { name: 'Mandant ‚Acme‘ mit allen Daten löschen' }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Endgültig entfernt werden: 1 Prüfung. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff. Endgültig entfernt werden: 1 Prüfung. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent('Prüfungen');
   });
 

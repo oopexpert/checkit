@@ -13,9 +13,14 @@ public class ClientAssignmentPort {
     public boolean userExists(String username) { throw new UnsupportedOperationException(); }
     public Set<String> administrators() { throw new UnsupportedOperationException(); }
     public List<String> managers(long clientId) { throw new UnsupportedOperationException(); }
+    public List<String> viewRightHolders(long clientId) { throw new UnsupportedOperationException(); }
+    public List<String> associates(long clientId) { throw new UnsupportedOperationException(); }
     public List<String> inspectRightHolders(long clientId) { throw new UnsupportedOperationException(); }
     public List<String> inspectors(long clientId) { throw new UnsupportedOperationException(); }
     public de.oopexpert.checkit.domain.assignment.AssignmentChange assignManager(long clientId, String username) {
+        throw new UnsupportedOperationException();
+    }
+    public de.oopexpert.checkit.domain.assignment.AssignmentChange assignAssociate(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
     public de.oopexpert.checkit.domain.assignment.AssignmentChange assignInspector(long clientId, String username) {

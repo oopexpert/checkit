@@ -22,6 +22,14 @@ export interface InspectorList {
 export type InspectorCandidates = ManagerCandidates;
 export type InspectorAssignment = ManagerAssignment;
 
+export interface AssociateList {
+  client: { name: string };
+  associates: Array<{ username: string }>;
+}
+
+export type AssociateCandidates = ManagerCandidates;
+export type AssociateAssignment = ManagerAssignment;
+
 export function fetchManagers(clientName: string): Promise<ManagerList> {
   return getJson(clientPath(clientName, 'managers'));
 }
@@ -52,4 +60,16 @@ export function assignInspector(clientName: string, username: string): Promise<I
 
 export function revokeInspector(clientName: string, username: string): Promise<void> {
   return deleteJson(`${clientPath(clientName, 'inspectors')}/${encodeURIComponent(username)}`);
+}
+
+export function fetchAssociates(clientName: string): Promise<AssociateList> {
+  return getJson(clientPath(clientName, 'associates'));
+}
+
+export function fetchAssociateCandidates(clientName: string): Promise<AssociateCandidates> {
+  return getJson(clientPath(clientName, 'associate-candidates'));
+}
+
+export function assignAssociate(clientName: string, username: string): Promise<AssociateAssignment> {
+  return postJson(clientPath(clientName, 'associates'), { username });
 }

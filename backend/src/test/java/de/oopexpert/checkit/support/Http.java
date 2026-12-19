@@ -10,9 +10,18 @@ import java.time.Duration;
 /** Schlanker HTTP-Client fuer Tests gegen {@code 127.0.0.1:<port>}; sendet nie Anmeldenachweise. */
 public final class Http {
 
-    private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-
     private Http() {
+    }
+
+    public static HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
+        return send(request, Duration.ofSeconds(5));
+    }
+
+    public static HttpResponse<String> send(HttpRequest request, Duration connectTimeout)
+            throws IOException, InterruptedException {
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(connectTimeout).build()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
     }
 
     public static HttpResponse<String> get(int port, String path) {
@@ -21,7 +30,7 @@ public final class Http {
                 .GET()
                 .build();
         try {
-            return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            return send(request);
         } catch (IOException e) {
             throw new IllegalStateException("HTTP-Aufruf fehlgeschlagen: " + e.getClass().getSimpleName(), e);
         } catch (InterruptedException e) {

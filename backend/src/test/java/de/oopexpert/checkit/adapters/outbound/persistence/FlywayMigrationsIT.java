@@ -3,6 +3,7 @@ package de.oopexpert.checkit.adapters.outbound.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestApplication;
@@ -47,6 +48,7 @@ class FlywayMigrationsIT {
     private static final String V21 = "21:check item reason exclusive:true";
     private static final String V22 = "22:check unit exclusion:true";
     private static final String V23 = "23:positive check item quantity:true";
+    private static final String V24 = "24:assignment log role associate:true";
 
     @Test
     void firstStartAppliesV1AndSecondStartAppliesNothing() throws SQLException {
@@ -54,13 +56,13 @@ class FlywayMigrationsIT {
         assertEquals(List.of(), publicTables(database));
 
         try (TestApplication first = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23), history(database));
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24), history(database));
             assertRenamedDefaultQuantityColumnsAndValues(database);
             assertEquals(List.of("schema.origin=checkit"), metadata(database));
         }
 
         try (TestApplication second = TestApplication.started(settings(database))) {
-            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23), history(database), "Migrationen werden nicht erneut angewandt");
+            assertEquals(List.of(V1, V2, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24), history(database), "Migrationen werden nicht erneut angewandt");
             assertEquals(List.of("schema.origin=checkit"), metadata(database), "keine doppelte Zeile");
         }
         assertEquals(true, publicTables(database).containsAll(List.of("app_metadata", "authority_ref", "client", "check_schema",
@@ -68,6 +70,34 @@ class FlywayMigrationsIT {
                  "schema_release", "release_category", "release_check_element_type", "release_categorized_check_element_type", "release_unit_under_test", "release_check_element",
                    "profile_release", "release_quality_element_type", "release_quality_element", "check_record", "check_item", "check_rating", "check_unit_exclusion",
                 "flyway_schema_history", "sec_users", "sec_schema_version")));
+    }
+
+    /** Das CHECK-Constraint muss die neue Rolle auf realer PostgreSQL akzeptieren und unbekannte Werte weiterhin ablehnen. */
+    @Test
+    void assignmentLogAcceptsAssociateRoleAndRejectsUnknownRole() throws SQLException {
+        TestDatabase database = SharedPostgres.newDatabase();
+        com.zaxxer.hikari.HikariConfig config = new com.zaxxer.hikari.HikariConfig();
+        config.setJdbcUrl(database.jdbcUrl());
+        config.setUsername(database.user());
+        config.setPassword(database.password());
+        config.setMaximumPoolSize(2);
+        try (com.zaxxer.hikari.HikariDataSource dataSource = new com.zaxxer.hikari.HikariDataSource(config)) {
+            org.flywaydb.core.Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
+            assertEquals(1, executeUpdate(database, "INSERT INTO assignment_log "
+                    + "(actor_username, client_name, target_username, role, action, outcome) "
+                    + "VALUES ('admin', 'Acme', 'member', 'ASSOCIATE', 'ASSIGN', 'SUCCESS')"));
+            SQLException failure = assertThrows(SQLException.class, () -> executeUpdate(database, "INSERT INTO assignment_log "
+                    + "(actor_username, client_name, target_username, role, action, outcome) "
+                    + "VALUES ('admin', 'Acme', 'member', 'UNKNOWN', 'ASSIGN', 'SUCCESS')"));
+            assertTrue(failure.getMessage().contains("ck_assignment_log_role"), failure.getMessage());
+        }
+    }
+
+    private static int executeUpdate(TestDatabase database, String sql) throws SQLException {
+        try (Connection connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                Statement statement = connection.createStatement()) {
+            return statement.executeUpdate(sql);
+        }
     }
 
     private static void assertRenamedDefaultQuantityColumnsAndValues(TestDatabase database) throws SQLException {

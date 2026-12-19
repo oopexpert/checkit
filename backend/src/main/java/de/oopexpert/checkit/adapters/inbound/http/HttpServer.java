@@ -47,6 +47,7 @@ public class HttpServer {
     private final CheckElementController checkElementController;
     private final ManagerAssignmentController managerAssignmentController;
     private final InspectorAssignmentController inspectorAssignmentController;
+    private final AssociateAssignmentController associateAssignmentController;
     private final MyClientsController myClientsController;
     private final RecentChangesController recentChangesController;
     private Javalin app;
@@ -61,6 +62,7 @@ public class HttpServer {
             QualityElementController qualityElementController,
             CheckElementTypeController checkElementTypeController,
             ManagerAssignmentController managerAssignmentController, InspectorAssignmentController inspectorAssignmentController,
+            AssociateAssignmentController associateAssignmentController,
             MyClientsController myClientsController, RecentChangesController recentChangesController,
             UnitUnderTestController unitUnderTestController,
             CategoryTypeController categoryTypeController, CheckElementController checkElementController,
@@ -85,6 +87,7 @@ public class HttpServer {
         this.checkElementTypeController = checkElementTypeController;
         this.managerAssignmentController = managerAssignmentController;
         this.inspectorAssignmentController = inspectorAssignmentController;
+        this.associateAssignmentController = associateAssignmentController;
         this.myClientsController = myClientsController;
         this.recentChangesController = recentChangesController;
         this.unitUnderTestController = unitUnderTestController;
@@ -175,6 +178,12 @@ public class HttpServer {
                 RouteRole.SESSION_REQUIRED);
         apiAccess.delete(config.routes, InspectorAssignmentController.PATH + "/{username}",
                 inspectorAssignmentController::revoke, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, AssociateAssignmentController.PATH, associateAssignmentController::list,
+                RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, ClientController.PATH + "/{client}/associate-candidates",
+                associateAssignmentController::candidates, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, AssociateAssignmentController.PATH, associateAssignmentController::assign,
+                RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH, clientController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH + "/{name}", clientController::find, RouteRole.SESSION_REQUIRED);
@@ -307,7 +316,8 @@ public class HttpServer {
         if (segments.length == 4) return true;
         return segments.length == 5 && (segments[4].equals("managers")
                 || segments[4].equals("manager-candidates") || segments[4].equals("inspectors")
-                || segments[4].equals("inspector-candidates"));
+                || segments[4].equals("inspector-candidates") || segments[4].equals("associates")
+                || segments[4].equals("associate-candidates"));
     }
 
     private static boolean isCategoryPath(String path) {

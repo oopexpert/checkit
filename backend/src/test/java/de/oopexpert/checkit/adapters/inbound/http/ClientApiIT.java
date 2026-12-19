@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestApplication;
 import de.oopexpert.checkit.support.TestDatabase;
+import de.oopexpert.checkit.support.Http;
 import de.oopexpert.checkit.domain.identity.SessionToken;
 import de.oopexpert.checkit.adapters.outbound.persistence.JdbcClientExistence;
 import de.oopexpert.checkit.adapters.outbound.security.ClientSecuredObject;
@@ -23,7 +24,6 @@ import de.oopexpert.security.ports.inbound.command.GrantPermissionCommand;
 import de.oopexpert.security.ports.inbound.command.LoginCommand;
 import de.oopexpert.security.ports.inbound.command.SetAllowedAuthoritiesCommand;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.sql.DriverManager;
@@ -37,7 +37,6 @@ class ClientApiIT {
     private static final String INITIAL_ADMIN_PASSWORD = "Dummy-Initial-Admin-Password-1";
     private static final String ADMIN_PASSWORD = "Changed-Admin-Password-2";
     private static final String USER_PASSWORD = "Initial-User-Password-3";
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @Test
     void createsClientAndRegistersSecuredObjectWithProductionLibraryAndDatabase() throws Exception {
@@ -185,7 +184,7 @@ class ClientApiIT {
             request.header("Origin", "http://localhost:18081").header("Content-Type", "application/json")
                     .method(method, HttpRequest.BodyPublishers.ofString(body));
         } else request.GET();
-        return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        return Http.send(request.build());
     }
 
     private static long countClients(TestDatabase database) throws Exception {

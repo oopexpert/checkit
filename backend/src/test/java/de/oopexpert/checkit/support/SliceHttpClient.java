@@ -3,7 +3,6 @@ package de.oopexpert.checkit.support;
 import de.oopexpert.checkit.adapters.inbound.http.AuthController;
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -12,7 +11,6 @@ import java.util.List;
 
 /** Wiederverwendbarer Cookie-/CSRF-Client fuer echte HTTP-Aufrufe gegen Test-Slices. */
 public final class SliceHttpClient {
-    private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final int port;
     private final List<String> cookies = new ArrayList<>();
     private String csrfToken;
@@ -55,7 +53,7 @@ public final class SliceHttpClient {
                             : HttpRequest.BodyPublishers.ofString(body));
         } else request.GET();
         try {
-            HttpResponse<String> response = CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = Http.send(request.build(), Duration.ofSeconds(3));
             response.headers().allValues("set-cookie").stream().map(SliceHttpClient::cookiePair).forEach(this::replaceCookie);
             return response;
         } catch (IOException error) {

@@ -17,6 +17,7 @@ public class FakeClientRepository extends ClientRepositoryPort {
     private final Map<Long, de.oopexpert.checkit.domain.client.ClientContentCounts> content = new LinkedHashMap<>();
     private final List<String> calls = new ArrayList<>();
     private final Map<String, RuntimeException> failures = new LinkedHashMap<>();
+    private boolean recordLookups;
     private final FakeProfileReleaseRepository releases;
     private java.util.function.ToIntFunction<Long> checkCounter;
     private java.util.function.LongConsumer checkDeleter;
@@ -35,9 +36,13 @@ public class FakeClientRepository extends ClientRepositoryPort {
         content.clear();
         calls.clear();
         failures.clear();
+        recordLookups = false;
     }
 
     public List<String> calls() { return List.copyOf(calls); }
+    public void clearCalls() { calls.clear(); }
+    public void startRecordingLookups() { calls.clear(); recordLookups = true; }
+    public void stopRecordingLookups() { recordLookups = false; calls.clear(); }
     public void failNext(String call, RuntimeException failure) { failures.put(call, failure); }
     public void setContent(long clientId, de.oopexpert.checkit.domain.client.ClientContentCounts counts) {
         content.put(clientId, counts);
@@ -56,6 +61,7 @@ public class FakeClientRepository extends ClientRepositoryPort {
     }
 
     @Override public Optional<Client> findByNameKey(String key) {
+        if (recordLookups) calls.add("findByNameKey:" + key);
         return clients.stream().filter(client -> client.name().key().equals(key)).findFirst();
     }
     @Override public Optional<Client> findById(long id) { return clients.stream().filter(client -> client.id() == id).findFirst(); }

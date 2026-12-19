@@ -83,6 +83,8 @@ const fieldMessageKeys: Record<string, string> = {
   USERNAME_UNKNOWN: 'assignment.errors.usernameUnknown',
   ASSIGNMENT_ALREADY_EXISTS: 'assignment.errors.alreadyExists',
   ADMINISTRATOR_CANNOT_MANAGE: 'assignment.errors.administratorCannotManage',
+  ADMINISTRATOR_CANNOT_ASSOCIATE: 'associates.errors.administratorCannotAssociate',
+  ASSOCIATE_VIA_MANAGER: 'associates.errors.associateViaManager',
   NAME_REQUIRED: 'clients.errors.nameRequired',
   NAME_TOO_LONG: 'clients.errors.nameTooLong',
   NAME_INVALID: 'clients.errors.nameInvalid',

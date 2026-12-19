@@ -206,6 +206,8 @@
     "save": "Speichern",
     "managers": "Manager",
     "managersAccessible": "Manager von ‚{{name}}‘",
+    "associates": "Zugehörige",
+    "associatesAccessible": "Zugehörige von ‚{{name}}‘",
     "renameAccessible": "Mandant ‚{{name}}‘ bearbeiten",
     "renamePending": "Mandant wird gespeichert…",
     "loadingDetail": "Mandant wird geladen…",
@@ -221,8 +223,8 @@
       "action": "Mandant löschen",
       "accessible": "Mandant ‚{{name}}‘ mit allen Daten löschen",
       "title": "Mandant ‚{{name}}‘ mit allen Daten löschen?",
-      "descriptionWithCounts": "Endgültig entfernt werden: {{list}}. Das lässt sich nicht rückgängig machen.",
-      "descriptionEmpty": "Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.",
+      "descriptionWithCounts": "Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff. Endgültig entfernt werden: {{list}}. Das lässt sich nicht rückgängig machen.",
+      "descriptionEmpty": "Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff. Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.",
       "cancel": "Abbrechen",
       "confirm": "Mandant löschen",
       "pending": "Mandant wird gelöscht…",
@@ -1033,6 +1035,25 @@
     "revokeConfirmDescription": "{{username}} verliert den Zugriff auf die Fachdaten von {{client}}. Zugeordnete Prüfer bleiben bestehen.",
     "cancel": "Abbrechen",
     "close": "Schließen"
+  },
+  "associates": {
+    "documentTitle": "Zugehörige von {{client}} – CheckIt",
+    "user": "Benutzer",
+    "heading": "Zugehörige von {{client}}",
+    "loading": "Zugehörige werden geladen…",
+    "retry": "Erneut versuchen",
+    "empty": "Diesem Mandanten sind noch keine Zugehörigen zugeordnet.",
+    "emptyHint": "Wählen Sie oben einen Benutzer aus, um ihn als Zugehörigen zuzuordnen.",
+    "count_one": "{{count}} Zugehöriger",
+    "count_other": "{{count}} Zugehörige",
+    "role": "Zugehöriger",
+    "assign": "Zugehörigen zuordnen",
+    "assignPending": "Zugehöriger wird zugeordnet…",
+    "managerHelp": "Manager gehören automatisch zum Mandanten.",
+    "errors": {
+      "administratorCannotAssociate": "{{username}} ist Administrator und kann nicht Zugehöriger eines Mandanten sein.",
+      "associateViaManager": "{{username}} ist Manager dieses Mandanten und gehört deshalb bereits dazu."
+    }
   },
   "assignment": {
     "loading": "Benutzer werden geladen…",

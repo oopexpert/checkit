@@ -141,8 +141,8 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.clients.delete.action).toBe('Mandant löschen');
     expect(de.clients.delete.accessible).toBe('Mandant ‚{{name}}‘ mit allen Daten löschen');
     expect(de.clients.delete.title).toBe('Mandant ‚{{name}}‘ mit allen Daten löschen?');
-    expect(de.clients.delete.descriptionWithCounts).toBe('Endgültig entfernt werden: {{list}}. Das lässt sich nicht rückgängig machen.');
-    expect(de.clients.delete.descriptionEmpty).toBe('Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.');
+    expect(de.clients.delete.descriptionWithCounts).toBe('Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff. Endgültig entfernt werden: {{list}}. Das lässt sich nicht rückgängig machen.');
+    expect(de.clients.delete.descriptionEmpty).toBe('Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff. Der Mandant wird endgültig entfernt. Das lässt sich nicht rückgängig machen.');
     expect(de.clients.delete.counts.categories_one).toBe('{{count}} Kategorie');
     expect(de.clients.delete.counts.checkElementTypes_other).toBe('{{count}} Prüfmerkmaltypen');
     expect(de.clients.delete.counts.unitsUnderTest_other).toBe('{{count}} Prüfobjekte');

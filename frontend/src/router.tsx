@@ -16,6 +16,7 @@ import { ClientsPage } from './features/clients/ClientsPage';
 import { ClientCreatePage } from './features/clients/ClientCreatePage';
 import { ClientRenamePage } from './features/clients/ClientRenamePage';
 import { ManagersPage } from './features/assignments/ManagersPage';
+import { AssociatesPage } from './features/assignments/AssociatesPage';
 import { MyClientsPage } from './features/clients/MyClientsPage';
 import { ClientOverviewPage } from './features/clients/ClientOverviewPage';
 import { InspectorsPage } from './features/assignments/InspectorsPage';
@@ -96,6 +97,7 @@ function createRoutes(extraUserManagementRoute?: RouteObject): RouteObject[] {
         { path: 'clients/new', element: <ClientCreatePage /> },
         { path: 'clients/:client/rename', element: <ClientRenamePage /> },
         { path: 'clients/:client/managers', element: <ManagersPage /> },
+        { path: 'clients/:client/associates', element: <AssociatesPage /> },
       ],
     },
     {

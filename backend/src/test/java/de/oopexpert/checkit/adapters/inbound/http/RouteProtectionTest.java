@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.support.Http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,10 +18,12 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import io.javalin.router.HandlerWrapper;
 import io.javalin.security.Roles;
 
+@Tag("server")
 class RouteProtectionTest {
     @AfterEach void clearSettings() {
         System.clearProperty(Settings.CSRF_SECRET);
@@ -53,7 +56,7 @@ class RouteProtectionTest {
                     .timeout(Duration.ofSeconds(5)).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("{}"))
                     .build();
-            HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = Http.send(request);
             assertEquals(403, response.statusCode());
             assertTrue(response.body().contains("\"type\":\"about:blank\""));
             assertTrue(response.body().contains("\"status\":403"));
@@ -61,16 +64,16 @@ class RouteProtectionTest {
             assertTrue(response.body().matches("(?s).*\"requestId\":\"[0-9a-f]{8}\".*"));
             assertFalse(response.body().contains("\"fieldErrors\""));
 
-            HttpResponse<String> csrfSeed = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+            HttpResponse<String> csrfSeed = Http.send(HttpRequest.newBuilder(
                             URI.create("http://127.0.0.1:" + app.port() + "/csrf-seed")).GET().build(),
-                    HttpResponse.BodyHandlers.ofString());
+                    Duration.ofSeconds(5));
             String csrfCookie = csrfSeed.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
             HttpRequest foreignOrigin = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port() + "/new-mutation"))
                     .timeout(Duration.ofSeconds(5)).header("Origin", "https://attacker.example")
                     .header("Cookie", csrfCookie).header("X-CSRF-Token", csrfSeed.body())
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}"))
                     .build();
-            HttpResponse<String> originResponse = HttpClient.newHttpClient().send(foreignOrigin, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> originResponse = Http.send(foreignOrigin);
             assertEquals(403, originResponse.statusCode());
             assertTrue(originResponse.body().contains("\"type\":\"about:blank\""));
             assertTrue(originResponse.body().contains("\"status\":403"));
@@ -86,13 +89,13 @@ class RouteProtectionTest {
                 HttpRequest mutation = method.equals("PUT")
                         ? requestWithProof.PUT(HttpRequest.BodyPublishers.ofString("{}")).build()
                         : requestWithProof.method("PATCH", HttpRequest.BodyPublishers.ofString("{}")).build();
-                assertEquals(204, HttpClient.newHttpClient().send(mutation, HttpResponse.BodyHandlers.ofString()).statusCode(), method);
+                assertEquals(204, Http.send(mutation).statusCode(), method);
             }
 
             HttpRequest unknownMutation = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port() + "/unknown-mutation"))
                     .timeout(Duration.ofSeconds(5)).header("Content-Type", "application/json")
                     .PUT(HttpRequest.BodyPublishers.ofString("{}")).build();
-            HttpResponse<String> unknownResponse = HttpClient.newHttpClient().send(unknownMutation, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> unknownResponse = Http.send(unknownMutation);
             assertEquals(403, unknownResponse.statusCode());
             assertTrue(unknownResponse.body().contains("\"code\":\"CSRF_INVALID\""));
         } finally {
@@ -116,7 +119,7 @@ class RouteProtectionTest {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port() + "/new-private"))
                     .timeout(Duration.ofSeconds(5)).GET().build();
-            HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = Http.send(request);
             assertEquals(401, response.statusCode());
             assertTrue(response.body().contains("\"type\":\"about:blank\""));
             assertTrue(response.body().contains("\"status\":401"));
@@ -140,7 +143,7 @@ class RouteProtectionTest {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port() + "/metadata-public"))
                     .timeout(Duration.ofSeconds(5)).GET().build();
-            HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            Http.send(request);
             assertTrue(rolesMetadataPresent.get(), "Endpoint.metadata(Roles.class) should be populated on a routed request");
         } finally {
             app.stop();

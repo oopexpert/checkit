@@ -27,6 +27,7 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     private static final String MANAGE_REFERENCE = "RIGHT_MANAGE";
     private static final String INSPECT_REFERENCE = "RIGHT_INSPECT";
     private static final String MANAGER_REFERENCE = "ROLE_MANAGER";
+    private static final String ASSOCIATE_REFERENCE = "ROLE_ASSOCIATE";
     private static final String READER_REFERENCE = "ROLE_USER_DIRECTORY_READER";
     private static final String MANAGE_RIGHT_REFERENCE = "RIGHT_MANAGE";
     private static final String CLIENT_TYPE = ClientSecuredObject.class.getName();
@@ -78,6 +79,20 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     }
 
     @Override
+    public List<String> viewRightHolders(long clientId) {
+        return usersWithRight(clientId, "RIGHT_VIEW");
+    }
+
+    @Override
+    public List<String> associates(long clientId) {
+        Set<String> managerNames = Set.copyOf(managers(clientId));
+        return viewRightHolders(clientId).stream()
+                .filter(username -> !managerNames.contains(username))
+                .filter(username -> !username.equals(ADMIN_USERNAME))
+                .distinct().toList();
+    }
+
+    @Override
     public List<String> inspectRightHolders(long clientId) {
         return usersWithRight(clientId, INSPECT_REFERENCE);
     }
@@ -112,6 +127,35 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
             }
             boolean repaired = reconcileAfterMainStep(user, "assign_reader");
             return created || repaired ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+        }
+    }
+
+    @Override
+    public AssignmentChange assignAssociate(long clientId, String username) {
+        synchronized (ASSIGNMENT_LOCK) {
+            String normalizedUsername = normalize(username);
+            UserView user = listVisibleUsers().stream()
+                    .filter(candidate -> normalize(candidate.name()).equals(normalizedUsername))
+                    .findFirst()
+                    .orElseThrow(() -> new de.oopexpert.checkit.domain.shared.NotFoundException("USER_NOT_FOUND"));
+            try {
+                if (managers(clientId).contains(normalizedUsername)) {
+                    throw new de.oopexpert.checkit.domain.shared.FieldConflictException("ASSOCIATE_VIA_MANAGER",
+                            List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_VIA_MANAGER")));
+                }
+                SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+                AuthorityId associate = referenceAuthority(ASSOCIATE_REFERENCE);
+                Optional<PermissionView> existing = security.useCase().getPermission(user.subjectId(), associate, target);
+                if (existing.isPresent()) return AssignmentChange.UNCHANGED;
+                security.useCase().grantPermission(new GrantPermissionCommand(user.subjectId(), associate, target));
+                return AssignmentChange.CHANGED;
+            } catch (de.oopexpert.checkit.domain.shared.FieldConflictException conflict) {
+                throw conflict;
+            } catch (UserSelectionUnavailableException unavailable) {
+                throw unavailable;
+            } catch (RuntimeException failure) {
+                throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+            }
         }
     }
 

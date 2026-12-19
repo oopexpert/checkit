@@ -71,6 +71,8 @@ export function ClientsPage() {
                   <td className="clients-actions-cell">
                     <Link className="clients-rename-link" to={`/clients/${encodeURIComponent(client.name)}/managers`}
                       aria-label={t('clients.managersAccessible', { name: client.name })} onClick={clearNewMarker}>{t('clients.managers')}</Link>
+                    <Link className="clients-rename-link" to={`/clients/${encodeURIComponent(client.name)}/associates`}
+                      aria-label={t('clients.associatesAccessible', { name: client.name })} onClick={clearNewMarker}>{t('clients.associates')}</Link>
                     <Link className="clients-rename-link" to={`/clients/${encodeURIComponent(client.name)}/rename`}
                       aria-label={t('clients.renameAccessible', { name: client.name })} onClick={clearNewMarker}>{t('clients.rename')}</Link>
                   </td>

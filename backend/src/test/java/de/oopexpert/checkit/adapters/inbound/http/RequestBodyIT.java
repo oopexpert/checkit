@@ -8,9 +8,9 @@ import de.oopexpert.checkit.support.LogCapture;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestApplication;
 import de.oopexpert.checkit.support.TestDatabase;
+import de.oopexpert.checkit.support.Http;
 import java.net.URI;
 import java.io.ByteArrayInputStream;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Test;
 class RequestBodyIT {
     private static final String INITIAL_ADMIN_PASSWORD = "Dummy-Initial-Admin-Password-1";
     private static final String ADMIN_PASSWORD = "Changed-Admin-Password-2";
-    private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @Test
     void mapsWrongContentTypeMalformedJsonAndOversizedJsonToStableProblemResponses() throws Exception {
@@ -247,7 +246,7 @@ class RequestBodyIT {
         } else {
             request.GET();
         }
-        return CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        return Http.send(request.build());
     }
 
     private static HttpResponse<String> sendBytes(int port, String path, byte[] body,
@@ -255,7 +254,7 @@ class RequestBodyIT {
         HttpRequest request = request(port, path, cookie, token)
                 .header("Content-Type", contentType)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
-        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        return Http.send(request);
     }
 
     private static HttpResponse<String> sendChunked(int port, String path, String body,
@@ -264,7 +263,7 @@ class RequestBodyIT {
         HttpRequest request = request(port, path, cookie, token)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(bytes))).build();
-        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        return Http.send(request);
     }
 
     private static HttpRequest.Builder request(int port, String path, String cookie, String token) {

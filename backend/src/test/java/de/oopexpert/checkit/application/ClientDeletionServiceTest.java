@@ -38,6 +38,19 @@ class ClientDeletionServiceTest {
     }
 
     @Test
+    void deletesClientWithAssociatesWithoutBlocking() {
+        Harness harness = new Harness();
+        harness.assignments.associates = List.of("anna", "ben");
+
+        harness.service.delete("Acme");
+
+        assertFalse(harness.repository.clientPresent);
+        assertTrue(harness.calls.contains("deleteWithSchema:7"));
+        assertFalse(harness.assignments.calls.stream().anyMatch(call -> call.startsWith("associates:")),
+                "Mandantenloeschung ermittelt Zugehoerige nicht als Inhaltszaehler");
+    }
+
+    @Test
     void adminOnlyBeforeLookup() {
         Harness harness = new Harness(false);
 
@@ -151,6 +164,7 @@ class ClientDeletionServiceTest {
             private final List<String> calls = new ArrayList<>();
             private final java.util.Set<String> readerUsers = new java.util.LinkedHashSet<>();
             private List<String> managers = List.of();
+            private List<String> associates = List.of();
 
             private void called(String call) {
                 Harness.this.calls.add(call);
@@ -162,6 +176,11 @@ class ClientDeletionServiceTest {
             @Override public List<String> managers(long clientId) {
                 called("managers:" + clientId);
                 return managers;
+            }
+
+            @Override public List<String> associates(long clientId) {
+                called("associates:" + clientId);
+                return associates;
             }
 
             @Override public void releaseReaders(long clientId, Collection<String> usernames) {

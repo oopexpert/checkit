@@ -14,7 +14,7 @@ public record AssignmentLogEntry(
         Outcome outcome,
         String reason) {
 
-    public enum Role { MANAGER, INSPECTOR }
+    public enum Role { MANAGER, INSPECTOR, ASSOCIATE }
     public enum Action { ASSIGN, REVOKE }
     public enum Outcome { SUCCESS, DENIED, FAILED }
 }

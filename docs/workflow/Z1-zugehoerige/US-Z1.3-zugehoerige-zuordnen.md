@@ -1,6 +1,6 @@
 # US-Z1.3: Administrator ordnet Zugehörige einem Mandanten zu, Liste der Zugehörigen
 
-- **Status:** Draft
+- **Status:** Done (Rauchtest T4 in Z1.7)
 - **Etappe:** Z1 Zugehörige je Mandant
 - **Priorität:** Must – erst zugeordnete Zugehörige machen die Rolle nutzbar; der Manager kann Prüfer nur aus Zugehörigen wählen (Z1.5). **Erste Story des Musters „Zugehörige pflegen“, ausführlich.**
 - **Abhängigkeiten:** US-Z1.1 (Rolle und Recht), US-2.10 (Vergabe-Protokoll), US-2.12 (Muster Zuordnung, Seite „Manager“), US-2.29 (Mandant löschen)
@@ -72,19 +72,26 @@ Als Administrator möchte ich einem Mandanten Benutzer als Zugehörige zuordnen 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-19 | Product Owner, Muster „Zugehörige pflegen“, ausführlich |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | siehe git log | |
+| In Progress (**Beginn**) | 2026-12-19 19:48 | Backend A |
+| Done (**Commit**) | siehe git log | Review mit 3 mittleren Befunden (behoben), Rest Backlog; Rauchtest-Abschnitt und Daten gebündelt in Z1.7 (Abweichung, siehe unten) |
+
+## Umsetzungsabweichungen und reale Tests (beim Abschluss)
+
+- **Rauchtest (T4) verschoben nach Z1.7 (Entscheidung des Orchestrators):** Wegen der Reihenfolge der Backend-Stories (Z1.4, Z1.5) und der Seed-Anpassung (Prüfer brauchen ab Z1.5 vorher die Zugehörigkeit) werden die Rauchtest-Abschnitte und die Daten für Z1.3 bis Z1.5 gebündelt in Z1.7 geschrieben und gegen den frischen Stack gefahren. Damit sind AC12 und die T4-Zeilen dieser Story bis Z1.7 offen; die Story gilt für Backend und Frontend (T1 bis T3) als Done.
+- **Reale Tests:** `AssociateAssignmentServiceTest` (`emptyUnknownAndAlreadyAssignedAreNotRecorded`, `administratorAndManagerAreDeniedAndRecorded`, `successNormalizesUsernameAndRecordsAssociateRole`, `candidatesExcludeManagersAssociatesTechnicalAndAdministratorsAndSort`, `listUsesGermanOrderAndManagerCheckPrecedesGrant`, `technicalAccountIsUnknownAndRightsSetupFailureIsRecordedBeforeAssignment`, `userDeletedBetweenLookupAndGrantBecomesUnknownWithoutProtocol`, `adapterManagerConflictIsRecordedAsDeniedAndRethrown`); `AssociateHttpSliceTest` (Liste/Kandidaten ohne IDs, Fehlerformen, Recht vor Suche und Body, CSRF, 503); `LibraryClientAssignmentContractTest.associatesAreVisibleToAdministratorsButExcludeManagersAndSecurityAdmin` (beide Stores, mit Fehlerfall Manager-Ziel und unbekannter Benutzer an der echten Adapterform); `ClientDeletionServiceTest.deletesClientWithAssociatesWithoutBlocking`; `FlywayMigrationsIT.assignmentLogAcceptsAssociateRoleAndRejectsUnknownRole` (V24, direkt per Flyway). Der in der Tabelle genannte `ClientHttpSliceTest.administratorDeletesClientWithAssociates` und `AssignmentLogRepositoryIT` entfallen (kein neuer Schutz bzw. durch die Flyway-Methode ersetzt).
+- **Gegenproben (Orchestrator, Wrapper, rot an erwarteter Assertion):** G1 Managerprüfung im Dienst entfernt, G2 Kandidaten ohne Managerabzug, G3 POST nur für Manager statt Administrator, P1 Feldfehler `ASSOCIATE_VIA_MANAGER` entfernt, P2 unbekannter Benutzer als `CLIENT_NOT_FOUND`. **G4** (`associate-candidates` in `HttpServer.isClientDetailPath` entfernt) blieb grün: der Eintrag wirkt nur bei Aufrufen ohne passende Route (falsche Methode, leerer Mandantenname) und ist wie bei `managers`/`inspectors` ungetestet; Backlog.
+- **Frontend-Nachbesserung (Review):** reale Fehlerform von `USERNAME_UNKNOWN` (Top-Level-Code ohne `fieldErrors`), Szenario `associates-assign-error` wird ausgelöst, tote Konstrukte entfernt.
+- **Backlog:** `isClientDetailPath` Segmente prüfen oder streichen; Last je Zuordnung (mehrfache Benutzerabfragen, R10).
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit | siehe `orchestration-summary.md` (Beginn 19:48) |
+| Zeilen der Story-Datei | ca. 105 |
 | Eigene AC | 12 |
 | Standardkriterien | 9 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| In Sandbox/Komponententests gefundene Mängel (auch 0) | |
-| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt) | |
-| Laufzahlen (Rauchtest-Teilläufe; Volllauf je Welle in Z1.7) | |
+| Agentenübergaben | 9 (Backend A, B, Frontend, Review, Nachbesserung Backend und Frontend, Orchestrator-Läufe) |
+| Im Browser gefundene Mängel | n. p. (Rauchtest in Z1.7) |
+| In Komponententests gefundene Mängel | 0; Review-Befunde: Feldfehler ohne `fieldErrors`, Benutzer-gelöscht-Fall mit gefälschter Fehlerform |
+| Laufzahlen | Unit-Suite 539/0 (`z1-3-unit.log`), Startup 4/0, ITs 13/0, Frontend 967/967 (`VERIFY: GRUEN`) |

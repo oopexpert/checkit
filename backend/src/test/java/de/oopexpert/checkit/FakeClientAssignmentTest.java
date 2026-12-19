@@ -42,6 +42,27 @@ class FakeClientAssignmentTest {
     }
 
     @Test
+    void associateStateIsNormalizedListedSeparatelyFromManagersAndReset() {
+        FakeClientAssignment fake = new FakeClientAssignment();
+        fake.setAssociates(12, List.of(" Anna ", "BOB"));
+        fake.setManagers(12, List.of("manager", "anna"));
+        fake.setAssociates(13, List.of("security_admin", "service_account", "member"));
+        fake.setAdministrators(Set.of("security_admin"));
+        fake.setTechnicalUsernames(List.of("service_account"));
+
+        assertEquals(List.of("bob"), fake.associates(12));
+        assertEquals(List.of("anna", "bob", "manager"), fake.viewRightHolders(12));
+        assertEquals(List.of("member"), fake.associates(13));
+        assertEquals(AssignmentChange.CHANGED, fake.assignAssociate(12, " Carol "));
+        assertEquals(AssignmentChange.UNCHANGED, fake.assignAssociate(12, "CAROL"));
+        assertEquals(List.of("bob", "carol"), fake.associates(12));
+
+        fake.reset();
+        assertTrue(fake.associates(12).isEmpty());
+        assertTrue(fake.viewRightHolders(12).isEmpty());
+    }
+
+    @Test
     void inspectorAssignmentIsIdempotentAndCanFail() {
         FakeClientAssignment fake = new FakeClientAssignment();
         fake.setManagers(12, List.of("manager", "other_manager"));

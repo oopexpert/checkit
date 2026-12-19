@@ -73,6 +73,7 @@ describe('ClientsPage', () => {
     expect(await screen.findByRole('link', { name: 'Mandant ‚Ähre & Co‘ bearbeiten' })).toHaveAttribute('href', '/clients/%C3%84hre%20%26%20Co/rename');
     expect(screen.getByRole('link', { name: 'Mandant ‚Ähre & Co‘ bearbeiten' })).toHaveTextContent('Bearbeiten');
     expect(screen.getByRole('link', { name: 'Manager von ‚Ähre & Co‘' })).toHaveAttribute('href', '/clients/%C3%84hre%20%26%20Co/managers');
+    expect(screen.getByRole('link', { name: 'Zugehörige von ‚Ähre & Co‘' })).toHaveAttribute('href', '/clients/%C3%84hre%20%26%20Co/associates');
   });
 
   it('markiert umbenannten Eintrag mit Text und zugänglichem Namen und fokussiert ihn', async () => {

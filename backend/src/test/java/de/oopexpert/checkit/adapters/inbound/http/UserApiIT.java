@@ -3,11 +3,13 @@ package de.oopexpert.checkit.adapters.inbound.http;
 import static org.junit.jupiter.api.Assertions.*;
 
 import de.oopexpert.checkit.support.LogCapture;
+import de.oopexpert.checkit.support.Http;
 import de.oopexpert.checkit.support.SharedPostgres;
 import de.oopexpert.checkit.support.TestApplication;
 import de.oopexpert.checkit.support.TestDatabase;
 import java.net.URI;
-import java.net.http.*;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -18,7 +20,6 @@ class UserApiIT {
     private static final String ADMIN_PASSWORD = "Changed-Admin-Password-2";
     private static final String INITIAL = "Initial-User-Password-3";
     private static final String CHANGED = "Changed-User-Password-4";
-    private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @Test void administersUsersAndEnforcesManagerPermissionAndInitialChangeOverHttp() throws Exception {
         TestDatabase database = SharedPostgres.newDatabase();
@@ -188,7 +189,7 @@ class UserApiIT {
                 .POST(HttpRequest.BodyPublishers.ofString(body));
         else if (method.equals("DELETE")) request.header("Origin", "http://localhost:18081").DELETE();
         else request.GET();
-        return CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        return Http.send(request.build());
     }
 
     private static String cookie(HttpResponse<String> response, String name) {

@@ -17,6 +17,8 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     private final java.util.Map<Long, List<String>> inspectorsByClient = new java.util.LinkedHashMap<>();
     private final java.util.Map<Long, java.util.LinkedHashSet<String>> assignedManagersByClient = new java.util.LinkedHashMap<>();
     private final java.util.Map<Long, java.util.LinkedHashSet<String>> assignedInspectorsByClient = new java.util.LinkedHashMap<>();
+    private final java.util.Map<Long, List<String>> associatesByClient = new java.util.LinkedHashMap<>();
+    private final java.util.Map<Long, java.util.LinkedHashSet<String>> assignedAssociatesByClient = new java.util.LinkedHashMap<>();
     private final java.util.Map<Long, List<String>> explicitInspectorsByClient = new java.util.LinkedHashMap<>();
     private boolean userSelectionAvailable = true;
     private boolean assignmentFailure;
@@ -38,6 +40,7 @@ public class FakeClientAssignment extends ClientAssignmentPort {
         usernames = normalized(java.util.stream.Stream.concat(usernames.stream(), java.util.stream.Stream.of(username)).toList());
     }
     public void setManagers(long clientId, List<String> values) { managersByClient.put(clientId, normalized(values)); }
+    public void setAssociates(long clientId, List<String> values) { associatesByClient.put(clientId, normalized(values)); }
     public void setInspectRightHolders(long clientId, List<String> values) {
         inspectorsByClient.put(clientId, normalized(values));
     }
@@ -53,6 +56,7 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     public void setAssignmentFailure(boolean failure) { assignmentFailure = failure; }
     public void setRevokeFailure(boolean failure) { revokeFailure = failure; }
     public List<String> calls() { return List.copyOf(callLog); }
+    public void clearCalls() { callLog.clear(); }
     public void failNext(String call, RuntimeException failure) { callFailures.put(call, failure); }
     public void setReader(String username, boolean enabled) {
         if (enabled) readerUsers.add(normalize(username)); else readerUsers.remove(normalize(username));
@@ -66,27 +70,45 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     public void reset() {
         usernames = List.of(); technicalUsernames = List.of(); administratorNames = Set.of();
         managersByClient.clear(); inspectorsByClient.clear(); explicitInspectorsByClient.clear(); assignedManagersByClient.clear(); assignedInspectorsByClient.clear();
+        associatesByClient.clear(); assignedAssociatesByClient.clear();
         userSelectionAvailable = true; assignmentFailure = false; revokeFailure = false; partialRevokes.clear();
         callLog.clear(); callFailures.clear(); readerUsers.clear();
     }
 
     @Override public List<String> listUsernames() {
+        called("listUsernames");
         if (!userSelectionAvailable) throw new UserSelectionUnavailableException();
         return usernames.stream().filter(name -> !administratorNames.contains(name))
                 .filter(name -> !technicalUsernames.contains(name)).toList();
     }
     @Override public boolean userExists(String username) {
+        called("userExists:" + normalize(username));
         if (!userSelectionAvailable) throw new UserSelectionUnavailableException();
         return usernames.stream().anyMatch(normalize(username)::equals)
                 || technicalUsernames.contains(normalize(username))
                 || administratorNames.contains(normalize(username));
     }
-    @Override public Set<String> administrators() { return administratorNames; }
+    @Override public Set<String> administrators() { called("administrators"); return administratorNames; }
     @Override public List<String> managers(long clientId) {
         called("managers:" + clientId);
         java.util.LinkedHashSet<String> result = new java.util.LinkedHashSet<>(managersByClient.getOrDefault(clientId, List.of()));
         result.addAll(assignedManagersByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()));
         return List.copyOf(result);
+    }
+    @Override public List<String> viewRightHolders(long clientId) {
+        called("viewRightHolders:" + clientId);
+        LinkedHashSet<String> result = new LinkedHashSet<>(associatesByClient.getOrDefault(clientId, List.of()));
+        result.addAll(assignedAssociatesByClient.getOrDefault(clientId, new LinkedHashSet<>()));
+        result.addAll(managers(clientId));
+        return List.copyOf(result);
+    }
+    @Override public List<String> associates(long clientId) {
+        called("associates:" + clientId);
+        Set<String> managers = Set.copyOf(managers(clientId));
+        return viewRightHolders(clientId).stream()
+                .filter(name -> !managers.contains(name))
+                .filter(name -> !administratorNames.contains(name))
+                .filter(name -> !technicalUsernames.contains(name)).toList();
     }
     @Override public List<String> inspectRightHolders(long clientId) {
         java.util.LinkedHashSet<String> result = new java.util.LinkedHashSet<>(inspectorsByClient.getOrDefault(clientId, List.of()));
@@ -130,6 +152,15 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     @Override public AssignmentChange assignManager(long clientId, String username) {
         if (assignmentFailure) throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
         return assignedManagersByClient.computeIfAbsent(clientId, ignored -> new java.util.LinkedHashSet<>())
+                .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+    }
+    @Override public AssignmentChange assignAssociate(long clientId, String username) {
+        called("assignAssociate:" + clientId + ":" + normalize(username));
+        if (assignmentFailure) throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
+        if (associatesByClient.getOrDefault(clientId, List.of()).contains(normalize(username))) {
+            return AssignmentChange.UNCHANGED;
+        }
+        return assignedAssociatesByClient.computeIfAbsent(clientId, ignored -> new LinkedHashSet<>())
                 .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
     @Override public AssignmentChange revokeManager(long clientId, String username) {

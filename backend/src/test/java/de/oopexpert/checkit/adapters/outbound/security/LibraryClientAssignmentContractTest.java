@@ -66,6 +66,48 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
     }
 
     @Test
+    void associatesAreVisibleToAdministratorsButExcludeManagersAndSecurityAdmin() {
+        admin(() -> {
+            createTestUser("associate_contract");
+            var securityAdministrator = currentSecurity().getUsers().stream()
+                    .filter(user -> user.name().equals(ADMIN)).findFirst().orElseThrow().id();
+            currentSecurity().grantPermission(new de.oopexpert.security.ports.inbound.command.GrantPermissionCommand(
+                    SubjectId.of(securityAdministrator), roleAuthority("ROLE_ASSOCIATE"),
+                    new SecuredObjectId(1, CLIENT_TYPE)));
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
+                    assignments.assignAssociate(1, "ASSOCIATE_CONTRACT"));
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.UNCHANGED,
+                    assignments.assignAssociate(1, "associate_contract"));
+            assertEquals(List.of("associate_contract"), assignments.associates(1));
+            assertTrue(assignments.viewRightHolders(1).containsAll(List.of("manager_a", "associate_contract", ADMIN)));
+            assertFalse(assignments.associates(1).contains("manager_a"));
+            assertFalse(assignments.associates(1).contains(ADMIN));
+            var unknown = org.junit.jupiter.api.Assertions.assertThrows(
+                    de.oopexpert.checkit.domain.shared.NotFoundException.class,
+                    () -> assignments.assignAssociate(1, "unknown_user"));
+            assertEquals("USER_NOT_FOUND", unknown.code());
+            assertEquals(1, currentSecurity().getUsersWithAuthority(securityRight("CHECKIT_CLIENT_VIEW"),
+                    new SecuredObjectId(1, CLIENT_TYPE)).stream().filter(user -> user.name().equals(ADMIN)).count());
+
+            var managerConflict = org.junit.jupiter.api.Assertions.assertThrows(
+                    de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                    () -> assignments.assignAssociate(1, "manager_a"));
+            assertEquals("ASSOCIATE_VIA_MANAGER", managerConflict.code());
+            assertEquals(List.of(new de.oopexpert.checkit.domain.shared.FieldError(
+                    "username", "ASSOCIATE_VIA_MANAGER")), managerConflict.fieldErrors());
+            assertFalse(currentSecurity().getPermission(SubjectId.of(currentSecurity().getUsers().stream()
+                    .filter(user -> user.name().equals("manager_a")).findFirst().orElseThrow().id()),
+                    roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE)).isPresent());
+        });
+        as("manager_a", () -> {
+            assertEquals(List.of("associate_contract"), assignments.associates(1));
+            assertEquals(List.of("associate_contract", "manager_a", ADMIN),
+                    assignments.viewRightHolders(1).stream().sorted().toList());
+            return null;
+        });
+    }
+
+    @Test
     void readerRoleCountAcrossClientsIsReconciled() {
         admin(() -> {
             createTestUser("target_count");
@@ -187,6 +229,10 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
             assignments.assignManager(1, "anna");
             assignments.assignManager(1, "bob");
             assignments.assignManager(2, "bob");
+            createTestUser("associate_removal");
+            assignments.assignAssociate(1, "associate_removal");
+            assertTrue(currentSecurity().getPermission(subject("associate_removal"), roleAuthority("ROLE_ASSOCIATE"),
+                    new SecuredObjectId(1, CLIENT_TYPE)).isPresent(), "Vorbedingung: explizite Zugehoerigkeit liegt vor");
             assignments.assignInspector(1, "carol");
             assignments.releaseReaders(1, List.of("anna", "bob"));
             assertFalse(readerPermissionExists("anna"), "anna verliert die Leserolle bereits vor dem Unregister");
@@ -220,6 +266,11 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
                             .anyMatch(user -> user.name().equals(username)));
                 }
             }
+            assertTrue(currentSecurity().getUsersWithAuthority(securityRight("CHECKIT_CLIENT_VIEW"), removedClient).stream()
+                    .noneMatch(user -> user.name().equals("associate_removal")),
+                    "Mandantenabmeldung entfernt auch die Zugehoerigen-Berechtigung");
+            assertTrue(currentSecurity().getPermission(subject("associate_removal"), roleAuthority("ROLE_ASSOCIATE"),
+                    removedClient).isEmpty(), "Zugehoerigkeit ist nach Unregister nicht mehr wirksam");
             assertTrue(currentSecurity().getPermittedSecuredObjects(subject("bob"), securityRight(MANAGE_RIGHT),
                     ClientSecuredObject.class).stream().anyMatch(client -> client.id().id() == 2));
             assertFalse(readerPermissionExists("anna"));

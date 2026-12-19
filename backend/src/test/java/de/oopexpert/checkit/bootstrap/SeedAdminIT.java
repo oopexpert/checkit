@@ -12,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import de.oopexpert.checkit.support.Http;
 
 @Tag("integration")
 class SeedAdminIT {
@@ -49,10 +50,8 @@ class SeedAdminIT {
     }
 
     private static boolean canLogin(int port, String password) throws Exception {
-        var client = java.net.http.HttpClient.newHttpClient();
         var base = "http://127.0.0.1:" + port;
-        var session = client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/auth/session")).GET().build(),
-                java.net.http.HttpResponse.BodyHandlers.ofString());
+        var session = Http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/auth/session")).GET().build());
         String csrfCookie = session.headers().allValues("set-cookie").stream().filter(value -> value.startsWith("checkit_csrf="))
                 .map(value -> value.substring(0, value.indexOf(';'))).findFirst().orElseThrow();
         String token = session.body().split("\\\"csrfToken\\\":\\\"", 2)[1].split("\\\"", 2)[0];
@@ -61,6 +60,6 @@ class SeedAdminIT {
                 .header("Cookie", csrfCookie).header("X-CSRF-Token", token)
                 .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"username\":\"security_admin\",\"password\":\"" + password + "\"}"))
                 .build();
-        return client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode() == 200;
+        return Http.send(request).statusCode() == 200;
     }
 }
