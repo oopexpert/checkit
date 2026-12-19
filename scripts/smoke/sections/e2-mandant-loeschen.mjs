@@ -111,7 +111,7 @@ export async function runLena(ctx) {
   await step('E2 lena US-2.29 Zugriff nach Loeschung verloren und alte Adresse gesperrt', async () => {
     // Anmeldung als lena stellt der Abschnittsstart her (Teillauf: --login lena; Volllauf: prepareDataSection).
     await navigateDirect(`${baseUrl}/my-clients`)
-    await waitExpression(`location.pathname === '/my-clients' && (!!document.querySelector('table') || document.body.innerText.includes('Ihnen ist noch kein Mandant zugeordnet.'))`, 'Meine Mandanten nach Löschung von Loeschen Leer')
+    await waitExpression(`location.pathname === '/my-clients' && (!!document.querySelector('table') || document.body.innerText.includes('Ihnen ist noch kein Mandant zugeordnet. Der Administrator ordnet Sie zu.'))`, 'Meine Mandanten nach Löschung von Loeschen Leer')
     await require(!await evaluate(`[...document.querySelectorAll('tbody tr')].some((row) => row.textContent.includes(${JSON.stringify(E2_LOESCHEN.noContent)}))`), 'Positivkontrolle fehlgeschlagen: geloeschter Mandant ist nicht aus lenas Liste entfernt')
     await navigateDirect(`${baseUrl}${noContentPath}`)
     await waitExpression(`document.querySelector('h1')?.textContent.trim() === 'Dieser Mandant existiert nicht mehr.'`, 'Lena kann die alte Mandantenadresse nicht mehr oeffnen')

@@ -111,7 +111,7 @@ class CheckProfileServiceTest {
                         2L, new ProfileRelease(1, released, "manager")) : Map.of(9L, new ProfileRelease(1, released, "manager"));
             }
         };
-        for (ClientRole role : ClientRole.values()) {
+        for (ClientRole role : List.of(ClientRole.MANAGER, ClientRole.INSPECTOR)) {
             var service = service(repository(), releases, contexts(new AuthenticatedUser("anna", false, false, false),
                     Map.of(1L, role), new ArrayList<>()));
             var result = service.listCheckable("Klinik Nord");
@@ -121,6 +121,26 @@ class CheckProfileServiceTest {
         assertEquals(List.of("name", "releaseNumber", "releasedAt"), java.util.Arrays.stream(
                 CheckProfileService.CheckableProfileView.class.getRecordComponents())
                 .map(java.lang.reflect.RecordComponent::getName).toList());
+    }
+
+    @Test void associateCannotReadCheckableProfilesBeforeRepositoryAccess() {
+        List<String> recorder = new ArrayList<>();
+        CheckProfileRepositoryPort recordingProfiles = new CheckProfileRepositoryPort() {
+            @Override public List<CheckProfile> findAllByClient(long clientId) {
+                recorder.add("findAllByClient"); return List.of();
+            }
+        };
+        ProfileReleaseRepositoryPort recordingReleases = new ProfileReleaseRepositoryPort() {
+            @Override public Map<Long, ProfileRelease> findCurrentReleases(long clientId) {
+                recorder.add("findCurrentReleases"); return Map.of();
+            }
+        };
+        var service = service(recordingProfiles, recordingReleases,
+                contexts(new AuthenticatedUser("cora", false, false, false),
+                        Map.of(1L, ClientRole.ASSOCIATE), recorder));
+        assertEquals("FORBIDDEN", assertThrows(AccessDeniedException.class,
+                () -> service.listCheckable("Klinik Nord")).code());
+        assertEquals(List.of("rights", "client"), recorder);
     }
 
     @Test void getsByTolerantLookupAndReportsMissingProfile() {

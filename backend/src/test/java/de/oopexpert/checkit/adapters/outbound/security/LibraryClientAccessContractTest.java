@@ -53,8 +53,10 @@ abstract class LibraryClientAccessContractTest {
     static final String CLIENT_TYPE = ClientSecuredObject.class.getName();
     static final String INSPECT_RIGHT = "CHECKIT_CLIENT_INSPECT";
     static final String MANAGE_RIGHT = "CHECKIT_CLIENT_MANAGE";
+    static final String VIEW_RIGHT = "CHECKIT_CLIENT_VIEW";
     static final String INSPECTOR_ROLE = "CheckIt Inspector";
     static final String MANAGER_ROLE = "CheckIt Manager";
+    static final String ASSOCIATE_ROLE = "CheckIt Client Associate";
     static final String READER_ROLE = "CheckIt User Directory Reader";
     static final String READER_REFERENCE = "ROLE_USER_DIRECTORY_READER";
 
@@ -69,8 +71,10 @@ abstract class LibraryClientAccessContractTest {
     private final Map<String, UserId> users = new LinkedHashMap<>();
     private AuthorityId inspectRight;
     private AuthorityId manageRight;
+    private AuthorityId viewRight;
     private AuthorityId inspector;
     private AuthorityId manager;
+    private AuthorityId associate;
     private AuthorityId reader;
     private RoleId managerRoleId;
     private RightId inspectRightId;
@@ -184,28 +188,38 @@ abstract class LibraryClientAccessContractTest {
         afterTestFixturesClosed();
     }
 
+    /** Rolle-in-Rolle und Allowlist-Ergaenzung muessen gegen den echten Store geprueft werden. */
     @Test
-    void createsRightsRolesAllowanceAndCeiling() {
+    void managerHasViewThroughCompositionAndBootstrapCreatesRightsRolesAllowanceAndCeiling() {
         admin(() -> {
             assertTrue(security.getRights().stream().anyMatch(right -> right.name().equals(INSPECT_RIGHT)));
             assertTrue(security.getRights().stream().anyMatch(right -> right.name().equals(MANAGE_RIGHT)));
+            assertTrue(security.getRights().stream().anyMatch(right -> right.name().equals(VIEW_RIGHT)));
             RoleView inspectorRole = role(INSPECTOR_ROLE);
             RoleView managerRole = role(MANAGER_ROLE);
+            RoleView associateRole = role(ASSOCIATE_ROLE);
             RoleView readerRole = role(READER_ROLE);
             assertEquals(Set.of(inspectRight), inspectorRole.containedRights());
-            assertEquals(Set.of(manageRight, inspector, action(SecurityAction.PERMISSION_GRANT),
+            assertEquals(Set.of(viewRight), associateRole.containedRights());
+            assertFalse(permissionExists(users.get("manager_a"), associate, client(1)),
+                    "Manager VIEW composition is not an explicit Associate assignment");
+            assertTrue(security.hasPermission(SubjectId.of(users.get("manager_a")), viewRight, client(1)),
+                    "Manager hat VIEW ueber Komposition");
+            assertEquals(Set.of(manageRight, inspector, associate, action(SecurityAction.PERMISSION_GRANT),
                     action(SecurityAction.PERMISSION_REVOKE), action(SecurityAction.PERMISSION_READ)),
                     managerRole.containedRights());
+            assertFalse(security.hasPermission(SubjectId.of(users.get("inspector")), viewRight, client(1)),
+                    "Inspector hat kein VIEW");
             assertEquals(Set.of(action(SecurityAction.USER_READ)), readerRole.containedRights());
-            assertEquals(Set.of(manager, inspector), authorityIds(CLIENT_TYPE));
+            assertEquals(Set.of(manager, inspector, associate), authorityIds(CLIENT_TYPE));
             assertTrue(authorityIds(SecuritySystem.class.getName()).contains(reader));
             var ceiling = security.getGrantableAuthorities(CLIENT_TYPE).stream()
                     .filter(view -> view.holderRoleId().equals(managerRole.id())).findFirst().orElseThrow();
             assertEquals(Set.of(inspector), ceiling.authorities().stream().map(view -> view.authorityId()).collect(java.util.stream.Collectors.toSet()));
         var storedRefs = storedAuthorityReferences();
-        assertEquals(6, storedRefs.size());
+        assertEquals(8, storedRefs.size());
         assertEquals(Set.of("RIGHT_INSPECT", "RIGHT_MANAGE", "ROLE_INSPECTOR", "ROLE_MANAGER", READER_REFERENCE,
-                "RIGHT_USER_READ"), storedRefs.keySet());
+                "RIGHT_USER_READ", "RIGHT_VIEW", "ROLE_ASSOCIATE"), storedRefs.keySet());
         });
     }
 
@@ -238,6 +252,21 @@ abstract class LibraryClientAccessContractTest {
                 () -> as("manager_a", () -> { security.revokePermission(managerPermission.id()); return null; }));
         admin(() -> assertTrue(permissionExists(users.get("manager_b"), manager, client(2))));
 
+    }
+
+    /** Manager-Vergabegrenze muss Associate gegen die echte Bibliotheksautorisierung ausschliessen. */
+    @Test
+    void managerCannotGrantAssociate() {
+        var target = users.get("target");
+        assertThrows(PrivilegeEscalationException.class,
+                () -> as("manager_a", () -> { security.grantPermission(new GrantPermissionCommand(
+                        SubjectId.of(target), associate, client(1))); return null; }),
+                "Manager darf Associate nicht vergeben");
+        admin(() -> {
+            assertFalse(permissionExists(target, associate, client(1)), "Manager must not grant Associate");
+            grant("target", associate, client(1));
+            assertTrue(permissionExists(target, associate, client(1)), "Administrator kann Associate vergeben");
+        });
     }
 
     @Test
@@ -307,7 +336,7 @@ abstract class LibraryClientAccessContractTest {
         assertTrue(as("ordinary", () -> security.getRoles()).isEmpty());
         assertTrue(as("ordinary", () -> security.getRights()).isEmpty());
         var storedRefs = storedAuthorityReferences();
-        assertEquals(6, storedRefs.size());
+        assertEquals(8, storedRefs.size());
         assertEquals("ROLE", storedRefs.get(READER_REFERENCE).type());
         assertEquals(reader.value(), storedRefs.get(READER_REFERENCE).id());
     }
@@ -431,22 +460,35 @@ abstract class LibraryClientAccessContractTest {
                     .authorities().stream().map(view -> view.authorityId()).collect(java.util.stream.Collectors.toSet());
             AuthorityId extraRight = security.createRight(new CreateRightCommand("CHECKIT_CLIENT_AUXILIARY")).authorityId();
             security.addRightToRole(new AddRightToRoleCommand(role(MANAGER_ROLE).id(), extraRight));
+            security.setGrantableAuthorities(new SetGrantableAuthoritiesCommand(role(MANAGER_ROLE).id(), CLIENT_TYPE,
+                    Set.of(inspector, associate)));
+            AuthorityId extraAssociateRight = security.createRight(
+                    new CreateRightCommand("CHECKIT_CLIENT_ASSOCIATE_AUXILIARY")).authorityId();
+            security.addRightToRole(new AddRightToRoleCommand(role(ASSOCIATE_ROLE).id(), extraAssociateRight));
+            AuthorityId extraAllowedRole = security.createRole(new CreateRoleCommand("Existing Client Role")).authorityId();
+            var extendedAllowance = new java.util.LinkedHashSet<>(authorityIds(CLIENT_TYPE));
+            extendedAllowance.add(extraAllowedRole);
+            security.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(CLIENT_TYPE, extendedAllowance));
             clientAccess.ensureAuthorities();
             assertEquals(userCount, security.getUsers().size());
-            assertEquals(roleCount, security.getRoles().size());
-            assertEquals(rightCount + 1, security.getRights().size());
+            assertEquals(roleCount + 1, security.getRoles().size());
+            assertEquals(rightCount + 2, security.getRights().size());
             assertTrue(role(MANAGER_ROLE).containedRights().contains(extraRight), "Rolleninhalt wird ergaenzt statt ersetzt");
+            assertEquals(Set.of(viewRight), role(ASSOCIATE_ROLE).containedRights(),
+                    "Associate role is repaired to its one-right contract");
+            assertTrue(authorityIds(CLIENT_TYPE).containsAll(Set.of(extraAllowedRole, manager, inspector, associate)),
+                    "bestehende Allowlist wird ergaenzt statt ersetzt");
             assertEquals(beforeCeiling, security.getGrantableAuthorities(CLIENT_TYPE).stream()
                     .filter(view -> view.holderRoleName().equals(MANAGER_ROLE)).findFirst().orElseThrow()
                     .authorities().stream().map(view -> view.authorityId()).collect(java.util.stream.Collectors.toSet()));
-            assertEquals(6, storedAuthorityReferences().size());
+            assertEquals(8, storedAuthorityReferences().size());
         });
     }
 
     @Test
     void abortAtEachBootstrapCheckpointFailsClosedAndRetryCompletes() {
-        List<String> checkpoints = List.of("rights", "manager_ceiling_ready", "reader_role", "role_contents", "roles_and_rights",
-                "client_allowance", "root_allowance", "manager_system_rights", "before_references");
+        List<String> checkpoints = List.of("rights", "roles", "manager_ceiling_ready", "role_contents",
+                "client_allowance", "before_references");
         for (String checkpoint : checkpoints) {
             clearAuthorityReferencesForTest();
             failNextBootstrapStep(checkpoint);
@@ -461,6 +503,10 @@ abstract class LibraryClientAccessContractTest {
                 elevated = false;
             }
             assertTrue(storedAuthorityReferences().isEmpty(), "keine Fertigmeldung: " + checkpoint);
+            if (checkpoint.equals("manager_ceiling_ready")) {
+                admin(() -> assertEquals(Set.of(inspector), managerCeiling(),
+                        "Obergrenze bleibt auch nach Abbruch am Ceiling-Checkpoint gesetzt"));
+            }
             as("manager_a", () -> {
                 assertFalse(service.canManage(1), "canManage fail-closed: " + checkpoint);
                 assertFalse(service.canInspect(1), "canInspect fail-closed: " + checkpoint);
@@ -473,7 +519,7 @@ abstract class LibraryClientAccessContractTest {
             } finally {
                 elevated = false;
             }
-            assertEquals(6, storedAuthorityReferences().size(), "Wiederanlauf: " + checkpoint);
+            assertEquals(8, storedAuthorityReferences().size(), "Wiederanlauf: " + checkpoint);
             admin(this::readAuthorityReferences);
             as("manager_a", () -> {
                 assertTrue(service.canManage(1));
@@ -523,7 +569,7 @@ abstract class LibraryClientAccessContractTest {
         assertTrue(storedAuthorityReferences().isEmpty());
         clientAccess.ensureAuthorities();
         readAuthorityReferences();
-        assertEquals(6, storedAuthorityReferences().size());
+        assertEquals(8, storedAuthorityReferences().size());
     }
 
     protected void clearAuthorityReferences() {
@@ -549,14 +595,22 @@ abstract class LibraryClientAccessContractTest {
         return security.getAllowedAuthorities(type).stream().map(view -> view.authorityId()).collect(java.util.stream.Collectors.toSet());
     }
 
+    private Set<AuthorityId> managerCeiling() {
+        return security.getGrantableAuthorities(CLIENT_TYPE).stream()
+                .filter(view -> view.holderRoleName().equals(MANAGER_ROLE)).findFirst().orElseThrow()
+                .authorities().stream().map(view -> view.authorityId()).collect(java.util.stream.Collectors.toSet());
+    }
+
     private SecuredObjectId client(long id) { return SecuredObjectId.of(clients.get(id)); }
 
     private void readAuthorityReferences() {
         Map<String, AuthorityReference> refs = storedAuthorityReferences();
         inspectRight = authority(refs, "RIGHT_INSPECT");
         manageRight = authority(refs, "RIGHT_MANAGE");
+        viewRight = authority(refs, "RIGHT_VIEW");
         inspector = authority(refs, "ROLE_INSPECTOR");
         manager = authority(refs, "ROLE_MANAGER");
+        associate = authority(refs, "ROLE_ASSOCIATE");
         reader = authority(refs, READER_REFERENCE);
         managerRoleId = role(MANAGER_ROLE).id();
         inspectRightId = security.getRights().stream().filter(right -> right.name().equals(INSPECT_RIGHT))
@@ -627,9 +681,34 @@ abstract class LibraryClientAccessContractTest {
             assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR), clientAccess.myClientRoles());
             return null;
         });
+        admin(() -> grant("target", associate, client(1)));
+        as("target", () -> {
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.ASSOCIATE), clientAccess.myClientRoles());
+            return null;
+        });
+        admin(() -> grant("inspector", associate, client(1)));
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR),
+                    clientAccess.myClientRoles(), "INSPECT hat Vorrang vor VIEW/ASSOCIATE");
+            return null;
+        });
         admin(() -> grant("inspector", manager, client(1)));
         as("inspector", () -> {
             assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.MANAGER), clientAccess.myClientRoles());
+            return null;
+        });
+        Map<String, AuthorityReference> current = storedAuthorityReferences();
+        Map<String, AuthorityReference> legacy = new LinkedHashMap<>(current);
+        legacy.remove("RIGHT_VIEW");
+        legacy.remove("ROLE_ASSOCIATE");
+        replaceAuthorityReferencesForTest(legacy);
+        as("manager_a", () -> {
+            assertTrue(clientAccess.myClientRoles().isEmpty(), "alter Sechs-Referenz-Zustand bleibt fail-closed");
+            return null;
+        });
+        replaceAuthorityReferencesForTest(Map.of("RIGHT_VIEW", current.get("RIGHT_VIEW")));
+        as("manager_a", () -> {
+            assertTrue(clientAccess.myClientRoles().isEmpty(), "teilweise Referenzen bleiben fail-closed");
             return null;
         });
         clearAuthorityReferencesForTest();
@@ -639,9 +718,12 @@ abstract class LibraryClientAccessContractTest {
         });
     }
 
-
     protected void grant(String username, AuthorityId authority, SecuredObjectId target) {
         security.grantPermission(new GrantPermissionCommand(SubjectId.of(users.get(username)), authority, target));
+    }
+
+    protected void replaceAuthorityReferencesForTest(Map<String, AuthorityReference> values) {
+        authorityRefPort.complete(values);
     }
 
     private PermissionView permission(UserId user, AuthorityId authority, SecuredObjectId target) {

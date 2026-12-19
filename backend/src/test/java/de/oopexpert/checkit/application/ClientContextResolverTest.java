@@ -126,6 +126,29 @@ class ClientContextResolverTest {
         assertEquals(List.of("authentication"), operations);
     }
 
+    @Test
+    void inspectorContextAllowsManagerAndInspectorButRejectsAssociateBeforeProtectedWork() {
+        List<String> operations = new ArrayList<>();
+        var manager = new ClientContextResolver(authentication(
+                new AuthenticatedUser("manager", false, false, false), operations), repository(operations, true),
+                access(operations, Map.of(7L, de.oopexpert.checkit.domain.client.ClientRole.MANAGER)));
+        assertEquals(de.oopexpert.checkit.domain.client.ClientRole.MANAGER, manager.forInspector("Acme").role());
+
+        operations.clear();
+        var inspector = new ClientContextResolver(authentication(
+                new AuthenticatedUser("inspector", false, false, false), operations), repository(operations, true),
+                access(operations, Map.of(7L, de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR)));
+        assertEquals(de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR, inspector.forInspector("Acme").role());
+
+        operations.clear();
+        var associate = new ClientContextResolver(authentication(
+                new AuthenticatedUser("associate", false, false, false), operations), repository(operations, true),
+                access(operations, Map.of(7L, de.oopexpert.checkit.domain.client.ClientRole.ASSOCIATE)));
+        assertEquals("FORBIDDEN", assertThrows(AccessDeniedException.class,
+                () -> associate.forInspector("Acme")).code());
+        assertEquals(List.of("authentication", "roles", "lookup:acme"), operations);
+    }
+
     private static AuthenticationPort authentication(AuthenticatedUser user, List<String> operations) {
         return new AuthenticationPort() {
             @Override public AuthenticatedUser currentUser() { operations.add("authentication"); return user; }

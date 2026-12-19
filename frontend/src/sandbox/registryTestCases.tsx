@@ -44,6 +44,7 @@ export function registerRegistryTestCases(group: number): void {
     'covers delete action dialog, not-found, conflict, server error and pending scenarios with axe': 4,
     'covers mandant deletion count, empty, singular, error and pending scenarios with axe': 4,
     'covers check-element-type deletion sandbox scenarios and category reference notices with axe': 3,
+    'shows the proven associate list response with a role label and axe-clean empty-free view': 4,
   };
   const it = (name: string, fn: () => unknown | Promise<unknown>, timeout?: number): void => {
     if (groupedTests[name] === group) vitestIt(name, fn, timeout);
@@ -52,6 +53,9 @@ export function registerRegistryTestCases(group: number): void {
   it('renders every registered component scenario without runtime or axe violations', async () => {
     await renderRegistryScenarios(registryTestGroups[group]);
   }, 30000);
+  it('shows the proven associate list response with a role label and axe-clean empty-free view', async () => {
+    await renderRegistryScenarios(['my-clients-associate']);
+  });
   it('covers reopen visibility and completed manager action with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-overview')!;
     for (const id of ['completed-manager', 'done']) {

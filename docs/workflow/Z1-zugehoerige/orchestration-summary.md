@@ -1,0 +1,67 @@
+# Z1: Zugehoerige je Mandant (Rolle "Zugehoeriger") - Orchestrierungszusammenfassung
+
+Stand: 2026-12-19 14:21. Status: **Planung** (Spike und Stories offen).
+
+## Auftrag
+
+Auftraggeber, 2026-12-19: Benutzer sollen je Mandant verwaltet werden. Ein Manager soll nur noch Benutzer sehen, die zu seinen Mandanten gehoeren (statt aller Benutzer des Systems). Dafuer kommt eine neue Mandantenrolle "Zugehoeriger" (intern `ClientAssociate`). "Bitte alles planen, umsetzen und am Ende auch deployen." (ausdrueckliche Anweisung zu Push, Release und Deployment fuer dieses Vorhaben)
+
+## Entscheidungen des Auftraggebers (2026-12-19)
+
+| Nr. | Thema | Entscheidung |
+|---|---|---|
+| Z1 | Wer ordnet Benutzer einem Mandanten zu? | **Nur der Administrator** (Variante A). Der Manager ordnet keine Benutzer zu. |
+| Z2 | Name der Rolle | **Zugehoeriger / `ClientAssociate`** (nicht "Member": im Code schon "Manager oder Pruefer"; nicht "User": Bibliotheksbenutzer). Vorschlag des Orchestrators, vom Auftraggeber mit "Bitte A" und Folgefragen akzeptiert. |
+| Z3 | Rolle hat ein Recht | Die Rolle ist **nicht rechtelos**: Sie enthaelt das Recht `CHECKIT_CLIENT_VIEW` (Mandant sehen: "Meine Mandanten", Kontext oeffnen, sonst nichts). Benutzer kann sich anmelden und sieht "Meine Mandanten". |
+| Z4 | Pruefer | Nur der **Manager** weist die Pruefer-Rolle zu, nur an Zugehoerige seines Mandanten. **Keine Rollenkomposition** Pruefer enthaelt Zugehoeriger: Zugehoerigkeit ist eine explizite Zuweisung. Wird sie entzogen, ist der Benutzer auch kein Pruefer mehr (Logik in der Anwendung, Kaskade). |
+| Z5 | Bestehende Pruefer | Erhalten die Rolle "Zugehoeriger" **explizit** (idempotente Bestandsmigration beim Start). |
+| Z6 | Manager | Manager eines Mandanten ist **immer** zugehoerig: Rolle Manager enthaelt Rolle Zugehoeriger (Komposition, zusaetzlich zu Manager enthaelt Pruefer). Keine Migration der Manager. |
+| Z7 | User Directory Reader | Entfaellt: die Wurzelrolle wird nicht mehr vergeben, bestehende Vergaben werden zurueckgebaut. Die Rolle ist nur aus dem Grund entstanden, dass der Manager auf der Wurzel nicht lesen darf; Zugehoerige wirken nur auf Mandanten. Ueberholt Klaerung K13 (2026-12-06, US-2.8). |
+| Z8 | Auslieferung | Am Ende Push, Release und Deployment (ausdrueckliche Anweisung). |
+
+### Annahmen des Orchestrators (korrigierbar)
+
+- A1: Ein Manager kann nicht zusaetzlich explizit Zugehoeriger werden (Fachfehler, weil doppelt).
+- A2: Entzug der Managerrolle entzieht dem Benutzer den Mandanten vollstaendig (keine verbleibende Zugehoerigkeit); wer weiter dazugehoeren soll, wird danach vom Administrator als Zugehoeriger eingetragen.
+- A3: Der Manager ist kein Kandidat fuer die Pruefer-Vergabe.
+- A4: Die Zugehoerigenliste zeigt nur explizite Zugehoerige; Manager erscheinen in der Managerliste.
+- A5: Lesepfad fail-closed: Pruefer-Zugriff verlangt INSPECT **und** VIEW.
+
+### Entscheidungen des Orchestrators nach Spike, Stories und Design (2026-12-19 14:58)
+
+| Nr. | Thema | Entscheidung |
+|---|---|---|
+| O1 | Bootstrap-Zeitpunkt | Rechte, Rollen und Berechtigungen anlegen braucht eine Administratorsitzung (kein Systemkontext beim Start, `spike-rollenvergabe.md` 4.1). Migration und Reader-Rueckbau laufen deshalb im Bootstrap der Administratorsitzung; Ausloeser zusaetzlich Login und Passwortwechsel des Administrators. Bis dahin gilt ein **Uebergangsmodus** (Verhalten der Vorversion, niemand ausgesperrt). Folge fuer den Betrieb: nach dem Deployment einmal als Administrator anmelden. |
+| O2 | D1 bis D5 des Designs | bestaetigt: Einzelinstanz; nur `security_admin` technisches Konto; `ClientExistencePort.allIds()` erlaubt; Datenbankabzug vor Deployment. |
+| O3 | Befoerderung zum Manager (Widerspruch Design D3 / Story Z1.6 AC1, P4) | **Story-Fassung gilt (P4):** die ausdrueckliche Zugehoerigkeit bleibt unsichtbar bestehen, wird mit dem vollstaendigen Manager-Entzug entfernt. Der Design-Schritt "nach assignManager Zugehoerigkeit entziehen" entfaellt (kein Teilausfall). |
+| O4 | Zuschnitt | 7 Stories Z1.1 bis Z1.7 (`story-schnitt.md`); Backend nacheinander; Release erst gemeinsam nach Z1.7; Staffelung: Reader/`reconcile*` bleiben bis Z1.6 unveraendert, `CURRENT_REFERENCES` waehrend der Zwischenstaende 8 Eintraege. |
+| O5 | Kritischer Fund des Architekten | `ClientContextResolver.forMember` behandelt jede Rolle ausser Manager als Pruefer; ein Zugehoeriger haette Pruefungen anlegen koennen. Loesung `forInspector` in Z1.1 (bestaetigt am Code). |
+
+## Phasen und Stand
+
+| Phase | Stand |
+|---|---|
+| Strategie | uebersprungen (Erweiterung des Rollenmodells; Entscheidungen oben) |
+| Spike gegen `security:1.1.0` | erledigt 14:21 bis 14:43 (`spike.md`), nur InMemory belegt, PostgreSQL ueber T3 |
+| Stories (Product Owner) | erledigt 14:44 bis 14:57 (`story-schnitt.md`, `US-Z1.1` bis `US-Z1.7`) |
+| Design (Architekt) | erledigt 14:44 bis 14:55 (`design.md`) |
+| Umsetzung | Z1.1 bis Z1.7: offen |
+| Verifikation (Volllauf, Review) | offen |
+| Release und Deployment | offen |
+
+## Artefakte
+
+| Datei | Inhalt |
+|---|---|
+| `spike.md` | Bibliotheksgrenzen S1 bis S6 |
+| `story-schnitt.md`, `US-Z1.1` bis `US-Z1.7` | Stories, Annahmen P1 bis P14, Fehlercodes |
+| `design.md` | Bibliotheksmodell, Bootstrap, Ports, Dienste, HTTP, Frontend, Rauchtest, Arbeitspakete, Risiken, Rollback |
+
+## Uebergaben und Messung
+
+Beginn des Vorhabens: 2026-12-19 14:21 (Auftrag zur Umsetzung). Je Story Zeit bis Commit siehe Tabelle.
+
+| Phase/Story | Beginn | Ende | Anmerkung |
+|---|---|---|---|
+| Spike | 14:21 | 14:43 | 1 Auftrag |
+| Stories + Design (parallel) | 14:44 | 14:57 | 2 Auftraege |

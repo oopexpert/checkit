@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { fetchMyClient, type MyClient } from '../../api/myClients';
+import { fetchMyClient, type ClientRole, type MyClient } from '../../api/myClients';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -10,7 +10,23 @@ import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { areasForRole, clientAreas } from './clientAreas';
 
-export function ClientOverviewPage() {
+export interface ClientOverviewPageDeps {
+  load?: typeof fetchMyClient;
+}
+
+const roleTranslationKeys = {
+  MANAGER: 'myClients.manager',
+  INSPECTOR: 'myClients.inspector',
+  ASSOCIATE: 'myClients.associate',
+} as const satisfies Record<ClientRole, string>;
+
+const noAreaTranslationKeys = {
+  MANAGER: 'clientOverview.noAreas',
+  INSPECTOR: 'clientOverview.noInspectorAreas',
+  ASSOCIATE: 'clientOverview.noAssociateAreas',
+} as const satisfies Record<ClientRole, string>;
+
+export function ClientOverviewPage({ deps = {} }: { deps?: ClientOverviewPageDeps }) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string) => string;
   const { client: routeClient = '' } = useParams();
@@ -25,13 +41,13 @@ export function ClientOverviewPage() {
     setClient(undefined);
     setFailed(false);
     setNotFound(false);
-    void fetchMyClient(routeClient).then((result) => { if (active) setClient(result); }).catch((error: unknown) => {
+    void (deps.load ?? fetchMyClient)(routeClient).then((result) => { if (active) setClient(result); }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setNotFound(true);
       else setFailed(true);
     });
     return () => { active = false; };
-  }, [routeClient, reloadKey]);
+  }, [deps.load, routeClient, reloadKey]);
 
   if (notFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (failed) return <section className="page"><PageHeading focusOnMount>{routeClient}</PageHeading>
@@ -43,9 +59,9 @@ export function ClientOverviewPage() {
   return <section className="page">
     <BackLink to="/my-clients">{t('myClients.heading')}</BackLink>
     <PageHeading focusOnMount focusKey={client.name}>{client.name}</PageHeading>
-    <p className="client-overview-role">{t(client.role === 'MANAGER' ? 'myClients.manager' : 'myClients.inspector')}</p>
+    {client.role !== 'ASSOCIATE' && <p className="client-overview-role">{translate(roleTranslationKeys[client.role])}</p>}
     {areas.length === 0
-      ? <p role="status">{t(client.role === 'INSPECTOR' ? 'clientOverview.noInspectorAreas' : 'clientOverview.noAreas')}</p>
+      ? <p role="status">{translate(noAreaTranslationKeys[client.role])}</p>
       : <nav className="client-areas" aria-label={t('clientOverview.areas')}>
         {areas.map((area) => <Link key={area.key} to={`/my-clients/${encodeURIComponent(client.name)}/${area.path}`}>{translate(area.titleKey)}</Link>)}
       </nav>}

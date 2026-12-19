@@ -35,12 +35,12 @@ public class CheckService {
     }
 
     public CreateResult create(String clientName, String rawCheckId, String profileName) {
-        ClientRef client = contexts.forMember(clientName);
+        ClientRef client = contexts.forInspector(clientName);
         return create(client, rawCheckId, profileName);
     }
 
-    public ClientRef authorizeMember(String clientName) {
-        return contexts.forMember(clientName);
+    public ClientRef authorizeInspector(String clientName) {
+        return contexts.forInspector(clientName);
     }
 
     public UUID parseCheckId(String rawCheckId) {
@@ -71,7 +71,7 @@ public class CheckService {
     }
 
     public List<Check> list(String clientName) {
-        ClientRef client = contexts.forMember(clientName);
+        ClientRef client = contexts.forInspector(clientName);
         return list(client);
     }
 

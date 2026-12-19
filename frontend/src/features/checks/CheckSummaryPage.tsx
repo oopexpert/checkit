@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { completeCheck, fetchCheckStructure, type CheckStructure, type MissingRating } from '../../api/checks';
+import type { ClientRole } from '../../api/myClients';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -17,7 +18,7 @@ export interface CheckSummaryDeps {
   canonicalClient: string;
   check: string;
   membership: MemberClientState;
-  role?: 'MANAGER' | 'INSPECTOR';
+  role?: ClientRole;
   load?(client: string, check: string): Promise<CheckStructure>;
   complete?(client: string, check: string): Promise<CheckStructure>;
 }

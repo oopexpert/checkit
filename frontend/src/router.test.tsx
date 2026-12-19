@@ -17,13 +17,13 @@ const sessionResponse = (authenticated: boolean, passwordChangeRequired = false,
   ...(authenticated ? { user: { username: 'admin', passwordChangeRequired, permissions: { manageUsers, manageClients, myClients } } } : {}),
 }), { status: 200 });
 
-function renderProductionRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true, extraRoute?: RouteObject, manageClients = true, myClients = false) {
+function renderProductionRoutes(initialEntries: string[], authenticated = false, passwordChangeRequired = false, manageUsers = true, extraRoute?: RouteObject, manageClients = true, myClients = false, memberRole: 'MANAGER' | 'INSPECTOR' | 'ASSOCIATE' = 'MANAGER') {
   vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
     if (url === '/api/auth/session') return Promise.resolve(sessionResponse(authenticated, passwordChangeRequired, manageUsers, manageClients, myClients));
     if (url === '/api/clients/Acme') return Promise.resolve(new Response(JSON.stringify({ name: 'Acme', version: 1 }), { status: 200 }));
     if (url === '/api/clients/Acme/managers') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, managers: [] }), { status: 200 }));
     if (url === '/api/my/clients') return Promise.resolve(new Response(JSON.stringify({ clients: [] }), { status: 200 }));
-    if (url === '/api/my/clients/Acme') return Promise.resolve(new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 }));
+    if (url === '/api/my/clients/Acme') return Promise.resolve(new Response(JSON.stringify({ name: 'Acme', role: memberRole }), { status: 200 }));
     if (url === '/api/clients/Acme/manager-candidates') return Promise.resolve(new Response(JSON.stringify({ users: [] }), { status: 200 }));
     if (url === '/api/clients/Acme/inspectors') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, inspectors: [] }), { status: 200 }));
      if (url === '/api/clients/Acme/categories') return Promise.resolve(new Response(JSON.stringify({ client: { name: 'Acme' }, categories: [] }), { status: 200 }));
@@ -191,6 +191,32 @@ describe('Produktive Routentabelle', () => {
     expect(await screen.findByText('0 Personen mit Prüfrecht')).toBeInTheDocument();
     manager.unmount();
 
+  });
+
+  it('Zugehöriger sieht Meine Mandanten ohne Bereichsnavigation und wird bei Bereichsadressen abgewiesen', async () => {
+    const list = renderProductionRoutes(['/my-clients'], true, false, false, undefined, false, true, 'ASSOCIATE');
+    expect(await list.findByRole('heading', { name: 'Meine Mandanten' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Meine Mandanten' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Mandanten' })).not.toBeInTheDocument();
+    list.unmount();
+
+    const overview = renderProductionRoutes(['/my-clients/Acme'], true, false, false, undefined, false, true, 'ASSOCIATE');
+    expect(await screen.findByRole('heading', { name: 'Acme' })).toBeInTheDocument();
+    expect(screen.queryByText('Zugehöriger')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Für Zugehörige gibt es hier keine Bereiche.');
+    expect(screen.queryByRole('navigation', { name: 'Mandantenbereiche' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Meine Mandanten' }).some((link) => link.getAttribute('href') === '/my-clients')).toBe(true);
+    overview.unmount();
+
+    for (const path of ['/my-clients/Acme/checks', '/my-clients/Acme/profiles/Standard']) {
+      const { router } = renderProductionRoutes([path], true, false, false, undefined, false, true, 'ASSOCIATE');
+      expect(await screen.findByRole('heading', { name: 'Keine Berechtigung' })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(path);
+      expect(screen.queryByRole('link', { name: 'Prüfungen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Prüfprofil anlegen' })).not.toBeInTheDocument();
+      router.dispose();
+      cleanup();
+    }
   });
 
   it('lässt Manager Kategorienliste und Formular unter dem Mandantenlayout erreichen', async () => {

@@ -36,7 +36,7 @@ class CheckLifecycleServiceTest {
     void checksPermissionBeforeLookupAndParsesIdAfterPermission() {
         List<String> calls = new ArrayList<>();
         ClientContextResolver denied = new ClientContextResolver(null, null, null) {
-            @Override public ClientRef forMember(String name) { calls.add("permission"); throw new NotFoundException("CLIENT_NOT_FOUND"); }
+            @Override public ClientRef forInspector(String name) { calls.add("permission"); throw new NotFoundException("CLIENT_NOT_FOUND"); }
         };
         CheckRepositoryPort repository = new CheckRepositoryPort() {
             @Override public Check complete(CheckScope scope, UUID id) { calls.add("complete"); return null; }
@@ -117,7 +117,7 @@ class CheckLifecycleServiceTest {
     void administratorIsForbiddenBeforeCheckLookup() {
         var calls = new ArrayList<String>();
         ClientContextResolver admin = new ClientContextResolver(null, null, null) {
-            @Override public ClientRef forMember(String name) { calls.add("permission"); throw new AccessDeniedException(); }
+            @Override public ClientRef forInspector(String name) { calls.add("permission"); throw new AccessDeniedException(); }
         };
         CheckRepositoryPort repository = new CheckRepositoryPort() {
             @Override public Check complete(CheckScope scope, UUID id) { calls.add("complete"); return null; }
@@ -142,7 +142,15 @@ class CheckLifecycleServiceTest {
             }
             @Override public Optional<Check> find(CheckScope scope, UUID id) { return Optional.of(state[0]); }
         };
-        var service = service(member(ClientRole.MANAGER, calls), authentication("manager", false), repository, calls);
+        ClientContextResolver manager = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forManager(String name) {
+                calls.add("permission"); return new ClientRef(1, name, ClientRole.MANAGER);
+            }
+            @Override public ClientRef forInspector(String name) {
+                calls.add("permission"); return new ClientRef(1, name, ClientRole.MANAGER);
+            }
+        };
+        var service = service(manager, authentication("manager", false), repository, calls);
         service.reopen("Klinik", ID.toString());
         assertEquals(CheckState.OPEN, state[0].state());
         assertEquals(null, state[0].completedAt());
@@ -156,7 +164,12 @@ class CheckLifecycleServiceTest {
         CheckRepositoryPort repository = new CheckRepositoryPort() {
             @Override public Check reopen(CheckScope scope, UUID id) { throw new CheckNotCompletedException(); }
         };
-        var service = service(member(ClientRole.MANAGER, new ArrayList<>()), authentication("manager", false), repository, new ArrayList<>());
+        ClientContextResolver manager = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forManager(String name) {
+                return new ClientRef(1, name, ClientRole.MANAGER);
+            }
+        };
+        var service = service(manager, authentication("manager", false), repository, new ArrayList<>());
         assertThrows(CheckNotCompletedException.class, () -> service.reopen("Klinik", ID.toString()));
     }
 
@@ -173,7 +186,10 @@ class CheckLifecycleServiceTest {
                 .reopen("Klinik", "bad"));
         assertEquals(List.of("permission"), calls);
 
-        var inspector = service(member(ClientRole.INSPECTOR, calls), authentication("anna", false), repository, calls);
+        ClientContextResolver inspectorContext = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forManager(String name) { calls.add("permission"); throw new AccessDeniedException(); }
+        };
+        var inspector = service(inspectorContext, authentication("anna", false), repository, calls);
         assertThrows(AccessDeniedException.class, () -> inspector.reopen("Klinik", ID.toString()));
         var administrator = new ClientContextResolver(null, null, null) {
             @Override public ClientRef forManager(String name) { calls.add("admin-permission"); throw new AccessDeniedException(); }
@@ -182,7 +198,12 @@ class CheckLifecycleServiceTest {
                 .reopen("Klinik", ID.toString()));
         assertEquals(List.of("permission", "permission", "admin-permission"), calls);
 
-        var allowed = service(member(ClientRole.MANAGER, calls), authentication("manager", false), repository, calls);
+        ClientContextResolver allowedManager = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forManager(String name) {
+                calls.add("manager-permission"); return new ClientRef(1, name, ClientRole.MANAGER);
+            }
+        };
+        var allowed = service(allowedManager, authentication("manager", false), repository, calls);
         assertEquals("CHECK_NOT_FOUND", assertThrows(NotFoundException.class, () -> allowed.reopen("Klinik", "bad")).code());
     }
 
@@ -190,7 +211,7 @@ class CheckLifecycleServiceTest {
     void deleteChecksPermissionAndOwnershipBeforeLookup() {
         List<String> calls = new ArrayList<>();
         ClientContextResolver denied = new ClientContextResolver(null, null, null) {
-            @Override public ClientRef forMember(String name) { calls.add("permission"); throw new NotFoundException("CLIENT_NOT_FOUND"); }
+            @Override public ClientRef forInspector(String name) { calls.add("permission"); throw new NotFoundException("CLIENT_NOT_FOUND"); }
         };
         CheckRepositoryPort repository = new CheckRepositoryPort() {
             @Override public void delete(CheckScope scope, UUID id, boolean mayDeleteCompleted) { calls.add("delete"); }
@@ -200,7 +221,7 @@ class CheckLifecycleServiceTest {
         assertEquals(List.of("permission"), calls);
 
         ClientContextResolver admin = new ClientContextResolver(null, null, null) {
-            @Override public ClientRef forMember(String name) { calls.add("admin"); throw new AccessDeniedException(); }
+            @Override public ClientRef forInspector(String name) { calls.add("admin"); throw new AccessDeniedException(); }
         };
         assertEquals("FORBIDDEN", assertThrows(AccessDeniedException.class,
                 () -> service(admin, authentication("security_admin", true), repository, calls).delete("Klinik", ID.toString())).code());
@@ -232,6 +253,24 @@ class CheckLifecycleServiceTest {
         assertEquals("FORBIDDEN", assertThrows(AccessDeniedException.class,
                 () -> service(member(ClientRole.INSPECTOR, calls), authentication("anna", false), repository, calls)
                         .delete("Klinik", ID.toString())).code());
+    }
+
+    @Test
+    void associateIsRejectedBeforeCheckRepositoryAccess() {
+        var calls = new ArrayList<String>();
+        CheckRepositoryPort repository = new CheckRepositoryPort() {
+            @Override public void delete(CheckScope scope, UUID id, boolean mayDeleteCompleted) { calls.add("delete"); }
+        };
+        ClientContextResolver associate = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forInspector(String name) {
+                calls.add("permission");
+                throw new AccessDeniedException();
+            }
+        };
+        assertEquals("FORBIDDEN", assertThrows(AccessDeniedException.class,
+                () -> service(associate, authentication("cora", false), repository, calls)
+                        .delete("Klinik", ID.toString())).code());
+        assertEquals(List.of("permission"), calls);
     }
 
     @Test
@@ -288,7 +327,7 @@ class CheckLifecycleServiceTest {
 
     private static ClientContextResolver member(ClientRole role, List<String> calls) {
         return new ClientContextResolver(null, null, null) {
-            @Override public ClientRef forMember(String name) {
+            @Override public ClientRef forInspector(String name) {
                 calls.add("permission");
                 return new ClientRef(1, name, role);
             }

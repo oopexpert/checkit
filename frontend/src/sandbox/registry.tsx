@@ -17,6 +17,8 @@ import { UnitUnderTestRename, type UnitUnderTestRenameDeps } from '../features/u
 import { UnitUnderTestDetail, type UnitUnderTestDetailDeps } from '../features/units-under-test/UnitUnderTestDetailPage';
 import { DeleteEntityAction } from '../components/DeleteEntityAction';
 import { ClientRename, type ClientRenameDeps } from '../features/clients/ClientRenamePage';
+import { MyClientsPage } from '../features/clients/MyClientsPage';
+import { associateClient, FakeMyClientsBackend } from './fakeMyClientsBackend';
 import type { ClientDetail } from '../api/clients';
 import { AccountMenu } from '../components/AccountMenu';
 import { Profiles, type ProfilesDeps } from '../features/profiles/ProfilesPage';
@@ -540,6 +542,11 @@ function membership(s: Scenario): CategoryCreateDeps['membership'] {
 }
 
 export const registry: SandboxEntry[] = [
+  { id: 'my-clients-associate', title: 'Meine Mandanten als Zugehöriger', scenarios: [scenario('associate', 'Zugehöriger')], render: (_s, control) => {
+    const backend = new FakeMyClientsBackend();
+    backend.setClients([associateClient(control.client)]);
+    return <MyClientsPage deps={{ load: () => backend.list() }} />;
+  } },
   { id: 'profiles', title: 'Prüfprofile', scenarios: profileScenarios, render: (_s, control) => {
     const backend = control.profileBackend ?? fallbackProfileBackend;
     const deps: ProfilesDeps = { client: control.client, canonicalClient: control.client, membership: membership(_s),

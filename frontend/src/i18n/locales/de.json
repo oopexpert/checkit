@@ -260,19 +260,21 @@
     "heading": "Meine Mandanten",
     "loading": "Mandanten werden geladen…",
     "retry": "Erneut versuchen",
-    "empty": "Ihnen ist noch kein Mandant zugeordnet. Der Administrator oder ein Manager ordnet Sie zu.",
+    "empty": "Ihnen ist noch kein Mandant zugeordnet. Der Administrator ordnet Sie zu.",
     "count_one": "{{count}} Mandant",
     "count_other": "{{count}} Mandanten",
     "tableRegion": "Name und Rolle",
     "role": "Rolle",
     "manager": "Manager",
-    "inspector": "Prüfer"
+    "inspector": "Prüfer",
+    "associate": "Zugehöriger"
   },
   "clientOverview": {
     "documentTitle": "{{client}} – CheckIt",
     "loading": "Mandant wird geladen…",
     "noAreas": "Hier gibt es noch keine Bereiche.",
     "noInspectorAreas": "Für Prüfer gibt es hier noch keine Bereiche.",
+    "noAssociateAreas": "Für Zugehörige gibt es hier keine Bereiche.",
     "areas": "Mandantenbereiche"
   },
   "checks": {

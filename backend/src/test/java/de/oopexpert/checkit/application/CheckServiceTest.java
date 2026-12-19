@@ -143,6 +143,16 @@ class CheckServiceTest {
         assertTrue(calls.contains("list:1:null"));
     }
 
+    @Test
+    void associateIsRejectedBeforeProfileOrCheckRepositoryAccess() {
+        List<String> calls = new ArrayList<>();
+        var associate = service(calls, new AuthenticatedUser("cora", false, false, false),
+                Map.of(1L, ClientRole.ASSOCIATE), emptyProfile(), emptyRelease(), recordingChecks(calls));
+        assertEquals("FORBIDDEN", assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
+                () -> associate.create("Klinik", ID.toString(), "Standard")).code());
+        assertEquals(List.of("rights", "client"), calls);
+    }
+
     private static CheckService service(List<String> calls, AuthenticatedUser user, Map<Long, ClientRole> roles,
             CheckProfileRepositoryPort profiles, ProfileReleaseRepositoryPort releases, CheckRepositoryPort checks) {
         AuthenticationPort authentication = new AuthenticationPort() {

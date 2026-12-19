@@ -161,7 +161,7 @@ public class CheckController {
     }
 
     public void create(Context context) {
-        ClientRef client = checks.authorizeMember(context.pathParam("client"));
+        ClientRef client = checks.authorizeInspector(context.pathParam("client"));
         String checkId = context.pathParam("check");
         checks.parseCheckId(checkId);
         CreateRequest request = json.read(context, CreateRequest.class);
@@ -172,7 +172,7 @@ public class CheckController {
     }
 
     public void list(Context context) {
-        ClientRef client = checks.authorizeMember(context.pathParam("client"));
+        ClientRef client = checks.authorizeInspector(context.pathParam("client"));
         List<Map<String, Object>> result = checks.list(client).stream()
                 .map(check -> response(check, client.role() == de.oopexpert.checkit.domain.client.ClientRole.MANAGER))
                 .toList();

@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { fetchMyClients, type MyClient } from '../../api/myClients';
+import { fetchMyClients, type ClientRole, type MyClient } from '../../api/myClients';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
-export function MyClientsPage() {
+export interface MyClientsPageDeps {
+  load?: typeof fetchMyClients;
+}
+
+const roleTranslationKeys = {
+  MANAGER: 'myClients.manager',
+  INSPECTOR: 'myClients.inspector',
+  ASSOCIATE: 'myClients.associate',
+} as const satisfies Record<ClientRole, string>;
+
+export function MyClientsPage({ deps = {} }: { deps?: MyClientsPageDeps }) {
   const { t } = useTranslation();
   const [clients, setClients] = useState<MyClient[]>();
   const [failed, setFailed] = useState(false);
@@ -15,8 +25,8 @@ export function MyClientsPage() {
   const load = useCallback(() => {
     setFailed(false);
     setClients(undefined);
-    void fetchMyClients().then((result) => setClients(result.clients)).catch(() => setFailed(true));
-  }, []);
+    void (deps.load ?? fetchMyClients)().then((result) => setClients(result.clients)).catch(() => setFailed(true));
+  }, [deps.load]);
   useEffect(() => { load(); }, [load]);
 
   return <section className="page">
@@ -33,7 +43,7 @@ export function MyClientsPage() {
             <thead><tr><th scope="col">{t('clients.name')}</th><th scope="col">{t('myClients.role')}</th></tr></thead>
             <tbody>{clients.map((client) => <tr key={client.name}>
               <td className="clients-name"><Link to={`/my-clients/${encodeURIComponent(client.name)}`}>{client.name}</Link></td>
-              <td>{t(client.role === 'MANAGER' ? 'myClients.manager' : 'myClients.inspector')}</td>
+              <td>{t(roleTranslationKeys[client.role])}</td>
             </tr>)}</tbody>
           </table>
         </div>

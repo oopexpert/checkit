@@ -32,7 +32,7 @@ public class CheckProfileService {
 
     /** Released profiles (name, current release number and date) for members of the client: manager and inspector. */
     public List<CheckableProfileView> listCheckable(String clientName) {
-        ClientRef client = contexts.forMember(clientName);
+        ClientRef client = contexts.forInspector(clientName);
         List<CheckProfile> found = profiles.findAllByClient(client.id());
         Map<Long, ProfileRelease> current = releases.findCurrentReleases(client.id());
         return found.stream()

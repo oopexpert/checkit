@@ -15,7 +15,7 @@ export const registryTestGroups = [
   ['checks', 'check-overview', 'check-summary', 'new-check'],
   ['check-capture'],
   ['categories', 'category-create', 'category-rename', 'category-detail', 'check-element-types', 'check-element-type-create', 'check-element-type-edit'],
-  ['account-menu', 'delete-entity-action', 'client-rename-delete', 'units-under-test', 'unit-under-test-create', 'unit-under-test-rename', 'unit-under-test-detail'],
+  ['account-menu', 'delete-entity-action', 'client-rename-delete', 'units-under-test', 'unit-under-test-create', 'unit-under-test-rename', 'unit-under-test-detail', 'my-clients-associate'],
 ] as const;
 
 afterEach(cleanup);
@@ -30,6 +30,7 @@ Object.defineProperty(HTMLDialogElement.prototype, 'close', {
 
 function expectedHeading(entryId: string, scenarioId: string): string {
   if (entryId === 'account-menu') return 'Kontomenü';
+  if (entryId === 'my-clients-associate') return 'Meine Mandanten';
   if (entryId === 'delete-entity-action') return 'Komponenten';
   if (entryId === 'client-rename-delete') return 'Mandant bearbeiten';
   if (entryId !== 'quality-element-type-rename' && scenarioId === 'forbidden') return 'Keine Berechtigung';
@@ -93,6 +94,7 @@ export async function renderRegistryScenarios(entryIds: readonly string[]): Prom
       });
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
       await waitFor(() => expect(view.container.querySelector('h1')?.textContent).toBe(expectedHeading(entryId, scenario.id)));
+      if (entryId === 'my-clients-associate') expect(view.container).toHaveTextContent('Zugehöriger');
       if (entryId === 'check-overview' && scenario.id === 'check-not-found') {
         await view.findByRole('alert');
         await waitFor(() => expect(view.container.querySelector('h1')?.textContent).toBe('Prüfung'));

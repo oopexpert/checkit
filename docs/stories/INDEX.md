@@ -97,6 +97,13 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-4.34 | Logo ersetzt Markentext und Navigationspunkt „Start“, schlanke Anmeldeseite | E4 Nachlauf Bedienung | Done | [US-4.34](../workflow/E4-pruefung/US-4.34-logo-statt-start-und-schlanke-anmeldung.md) |
 | US-C1.1 | Impressum und Fußbereich auf jeder Seite | C1 Compliance | Done | [US-C1.1](../workflow/C1-compliance/US-C1.1-impressum.md) |
 | US-C1.2 | Vom Impressum zurückkehren („Zurück“ bzw. „Zur Startseite“) | C1 Compliance | Done | [US-C1.2](../workflow/C1-compliance/US-C1.2-impressum-zurueck.md) |
+| US-Z1.1 | Rolle „Zugehöriger“ mit Recht „Mandant sehen“, Manager enthält Zugehöriger, „Meine Mandanten“ zeigt Zugehörige | Z1 Zugehörige je Mandant | Done | [US-Z1.1](../workflow/Z1-zugehoerige/US-Z1.1-rolle-zugehoeriger-meine-mandanten.md) |
+| US-Z1.2 | Bestandsmigration der Prüfer im Bootstrap (Übergangsmodus); Lesepfad „Prüfrecht UND Sicht-Recht“ | Z1 Zugehörige je Mandant | Draft | [US-Z1.2](../workflow/Z1-zugehoerige/US-Z1.2-bestandsmigration-pruefer-lesepfad.md) |
+| US-Z1.3 | Administrator ordnet Zugehörige einem Mandanten zu, Liste der Zugehörigen | Z1 Zugehörige je Mandant | Draft | [US-Z1.3](../workflow/Z1-zugehoerige/US-Z1.3-zugehoerige-zuordnen.md) |
+| US-Z1.4 | Administrator entzieht Zugehörige (Kaskade auf die Prüferrolle, Benutzer löschen) | Z1 Zugehörige je Mandant | Draft | [US-Z1.4](../workflow/Z1-zugehoerige/US-Z1.4-zugehoerige-entziehen.md) |
+| US-Z1.5 | Manager vergibt die Prüferrolle nur an Zugehörige seines Mandanten | Z1 Zugehörige je Mandant | Draft | [US-Z1.5](../workflow/Z1-zugehoerige/US-Z1.5-pruefer-nur-aus-zugehoerigen.md) |
+| US-Z1.6 | Manager und Zugehörigkeit; Rückbau der Wurzelrolle „User Directory Reader“ | Z1 Zugehörige je Mandant | Draft | [US-Z1.6](../workflow/Z1-zugehoerige/US-Z1.6-manager-zugehoerigkeit-rueckbau-leserolle.md) |
+| US-Z1.7 | Rauchtest, Datenbasis und Demo-Anleitung für Z1 (Abnahme) | Z1 Zugehörige je Mandant | Draft | [US-Z1.7](../workflow/Z1-zugehoerige/US-Z1.7-rauchtest-daten-demo-z1.md) |
 
 E2 ist in 30 Stories geschnitten (Übersicht, Wellen: [story-schnitt.md](../workflow/E2-mandanten-schema/story-schnitt.md)). E3 ist in 10 Stories geschnitten, dazu der Nachtrag US-3.11 (Schnitt, Wellen: [story-schnitt.md](../workflow/E3-pruefprofile/story-schnitt.md)). E4 Teil 1 (Versionierung durch Freigabe des Prüfprofils) ist in vier Stories geschnitten: US-4.1 Erstfreigabe, US-4.2 Änderungen erkennen und erneut freigeben, US-4.3 Mandant und Prüfprofil löschen mit Versionen, US-4.4 Rauchtest und Demo; maßgeblich ist der Abschnitt „Entscheidungen des Auftraggebers“ in [versionierung-entwurf.md](../workflow/E4-pruefung/versionierung-entwurf.md) (dessen Abschnitt 7 ist teilweise überholt: Versionsübersicht und „Version ansehen“ entfallen). E4 Teil 2 (Prüfungen und Bewertungen erfassen) ist in 14 Stories geschnitten, US-4.8 bis US-4.21 (Übersicht, Wellen, Annahmen: [story-schnitt-teil2.md](../workflow/E4-pruefung/story-schnitt-teil2.md)); E5–E7 werden erst kurz vor ihrem Beginn zerlegt (siehe `docs/workflow/00-masterplan/roadmap.md`).
 
@@ -107,3 +114,7 @@ Die technischen Vorarbeiten aus der Fallstudie (T-B1 bis T-B4, T-F1 bis T-F3) si
 Weitere Projekt-Ergebnisse der Retrospektive R1 (Standardkriterien-Katalog, Story-Vorlage, Rauchtest-Skript, Auftragszuschnitt) und die projektübergreifenden Ergebnisse für das Agenten-Setup: [retrospektive.md](../workflow/R1-retrospektive-e0-e1/retrospektive.md). Katalog und Vorlage liegen als `docs/stories/standard-kriterien.md` und `docs/stories/_vorlage.md` vor.
 
 Vorlage und Katalog für neue Stories: [_vorlage.md](_vorlage.md), [standard-kriterien.md](standard-kriterien.md). Browser-Rauchtest: scripts/smoke/.
+
+## Z1 Zugehörige je Mandant (Entwurf)
+
+Z1 (Rolle „Zugehöriger“ je Mandant, der Manager sieht nur noch Benutzer seiner Mandanten, Rückbau der Wurzelrolle „User Directory Reader“) ist in sieben Stories geschnitten, US-Z1.1 bis US-Z1.7 (Übersicht, Wellen, Annahmen P1 bis P14, vom Vorhaben überholte E2-Kriterien: [story-schnitt.md](../workflow/Z1-zugehoerige/story-schnitt.md); Entscheidungen: [orchestration-summary.md](../workflow/Z1-zugehoerige/orchestration-summary.md)).

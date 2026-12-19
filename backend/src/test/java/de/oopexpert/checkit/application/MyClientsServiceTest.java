@@ -31,10 +31,11 @@ class MyClientsServiceTest {
 
     @Test
     void listsOnlyAssignedClientsWithManagerPrecedenceAndGermanOrdering() {
-        Map<Long, ClientRole> roles = Map.of(1L, ClientRole.INSPECTOR, 2L, ClientRole.MANAGER, 3L, ClientRole.MANAGER);
+        Map<Long, ClientRole> roles = Map.of(1L, ClientRole.INSPECTOR, 2L, ClientRole.MANAGER,
+                3L, ClientRole.ASSOCIATE);
         var service = service(new AuthenticatedUser("member", false, false, false), roles, new ArrayList<>());
 
-        assertEquals(List.of(new MyClientsService.MyClientView("Ähre", ClientRole.MANAGER),
+        assertEquals(List.of(new MyClientsService.MyClientView("Ähre", ClientRole.ASSOCIATE),
                 new MyClientsService.MyClientView("Beta", ClientRole.MANAGER),
                 new MyClientsService.MyClientView("Gamma", ClientRole.INSPECTOR)), service.list());
     }

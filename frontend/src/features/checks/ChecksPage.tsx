@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { fetchCheckStructure, fetchChecks, type CheckRecord, type CheckStructure } from '../../api/checks';
+import type { ClientRole } from '../../api/myClients';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -17,7 +18,7 @@ export interface ChecksDeps {
   client: string;
   canonicalClient: string;
   membership: MemberClientState;
-  role?: 'MANAGER' | 'INSPECTOR';
+  role?: ClientRole;
   load?(client: string): Promise<{ checks: CheckRecord[] }>;
   loadStructure?(client: string, check: string): Promise<CheckStructure>;
 }

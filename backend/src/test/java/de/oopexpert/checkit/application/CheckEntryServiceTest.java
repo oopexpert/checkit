@@ -33,7 +33,7 @@ class CheckEntryServiceTest {
     void checksPermissionBeforeSearchingCheck() {
         var calls = new java.util.ArrayList<String>();
         ClientContextResolver contexts = new ClientContextResolver(null, null, null) {
-            @Override public ClientRef forMember(String name) { calls.add("permission"); throw new NotFoundException("CLIENT_NOT_FOUND"); }
+            @Override public ClientRef forInspector(String name) { calls.add("permission"); throw new NotFoundException("CLIENT_NOT_FOUND"); }
         };
         CheckRepositoryPort checks = new CheckRepositoryPort() {
             @Override public Optional<Check> find(CheckScope scope, UUID id) { calls.add("check"); return Optional.empty(); }
@@ -49,10 +49,27 @@ class CheckEntryServiceTest {
     }
 
     @Test
+    void associateIsRejectedBeforeCheckRepositoryAccess() {
+        var calls = new java.util.ArrayList<String>();
+        ClientContextResolver associate = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forInspector(String name) {
+                calls.add("permission"); throw new de.oopexpert.checkit.domain.identity.AccessDeniedException();
+            }
+        };
+        CheckRepositoryPort checks = new CheckRepositoryPort() {
+            @Override public Optional<Check> find(CheckScope scope, UUID id) { calls.add("check"); return Optional.empty(); }
+        };
+        var failure = assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
+                () -> service(associate, checks, calls).get("Klinik", ID.toString()));
+        assertEquals("FORBIDDEN", failure.code());
+        assertEquals(List.of("permission"), calls);
+    }
+
+    @Test
     void ratingReasonChecksPermissionBeforeLoadingOrResolvingStructure() {
         var calls = new java.util.ArrayList<String>();
         ClientContextResolver contexts = new ClientContextResolver(null, null, null) {
-            @Override public ClientRef forMember(String name) {
+            @Override public ClientRef forInspector(String name) {
                 calls.add("permission");
                 throw new NotFoundException("CLIENT_NOT_FOUND");
             }
@@ -156,7 +173,7 @@ class CheckEntryServiceTest {
     void setUnitReasonChecksPermissionBeforeLookingUpCheck() {
         var calls = new java.util.ArrayList<String>();
         ClientContextResolver contexts = new ClientContextResolver(null, null, null) {
-            @Override public ClientRef forMember(String name) {
+            @Override public ClientRef forInspector(String name) {
                 calls.add("permission");
                 throw new NotFoundException("CLIENT_NOT_FOUND");
             }
@@ -497,7 +514,7 @@ class CheckEntryServiceTest {
 
     private static ClientContextResolver member(List<String> calls) {
         return new ClientContextResolver(null, null, null) {
-            @Override public ClientRef forMember(String name) { calls.add("permission"); return new ClientRef(1, name, ClientRole.INSPECTOR); }
+            @Override public ClientRef forInspector(String name) { calls.add("permission"); return new ClientRef(1, name, ClientRole.INSPECTOR); }
         };
     }
 

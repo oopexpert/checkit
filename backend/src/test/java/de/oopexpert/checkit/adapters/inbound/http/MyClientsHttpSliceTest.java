@@ -88,6 +88,23 @@ class MyClientsHttpSliceTest {
         assertTrue(foreign.body().contains("CLIENT_NOT_FOUND"));
     }
 
+    @Test void associateCanSeeClientButIsForbiddenFromCheckArea() {
+        application.fakeClientAccess().setClientRoles(Map.of(acmeId, ClientRole.ASSOCIATE));
+        SliceHttpClient associate = login("member");
+        HttpResponse<String> list = associate.get(MyClientsController.PATH);
+        assertEquals(200, list.statusCode(), list.body());
+        assertTrue(list.body().contains("\"role\":\"ASSOCIATE\""), list.body());
+        HttpResponse<String> detail = associate.get(MyClientsController.PATH + "/Acme");
+        assertEquals(200, detail.statusCode(), detail.body());
+        assertTrue(detail.body().contains("\"role\":\"ASSOCIATE\""), detail.body());
+
+        HttpResponse<String> checkArea = associate.get("/api/clients/Acme/checks");
+        assertEquals(403, checkArea.statusCode(), checkArea.body());
+        assertTrue(checkArea.body().contains("FORBIDDEN"), checkArea.body());
+        HttpResponse<String> foreign = associate.get(MyClientsController.PATH + "/Beta");
+        assertEquals(404, foreign.statusCode(), foreign.body());
+    }
+
     @Test void missingPermissionReferencesFailClosedToEmptyListAnd404() {
         application.fakeClientAccess().setClientRoles(Map.of(acmeId, ClientRole.MANAGER));
         application.fakeClientAccess().setAuthoritiesAvailable(false);

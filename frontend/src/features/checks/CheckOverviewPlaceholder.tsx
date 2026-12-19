@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { deleteCheck, fetchCheckStructure, reopenCheck, updateCheckUnitReason, type CheckStructure, type CheckStructureUnit } from '../../api/checks';
+import type { ClientRole } from '../../api/myClients';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { BackLink } from '../../components/BackLink';
 import { DeleteEntityAction } from '../../components/DeleteEntityAction';
@@ -25,7 +26,7 @@ export interface CheckOverviewDeps {
   canonicalClient: string;
   check: string;
   membership: MemberClientState;
-  role?: 'MANAGER' | 'INSPECTOR';
+  role?: ClientRole;
   load?(client: string, check: string): Promise<CheckStructure>;
   reopen?(client: string, check: string): Promise<CheckStructure>;
   setUnitReason?(client: string, check: string, unit: string, reason: string | null): Promise<{ unit: CheckStructureUnit }>;

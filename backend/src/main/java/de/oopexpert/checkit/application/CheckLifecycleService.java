@@ -26,7 +26,7 @@ public class CheckLifecycleService {
     }
 
     public CheckEntryService.View complete(String clientName, String rawCheckId) {
-        ClientRef client = contexts.forMember(clientName);
+        ClientRef client = contexts.forInspector(clientName);
         UUID checkId = parseCheckId(rawCheckId);
         String actor = authentication.currentUser().username();
         CheckScope scope = new CheckScope(client.id(), client.role() == ClientRole.MANAGER ? null : actor);
@@ -43,7 +43,7 @@ public class CheckLifecycleService {
     }
 
     public void delete(String clientName, String rawCheckId) {
-        ClientRef client = contexts.forMember(clientName);
+        ClientRef client = contexts.forInspector(clientName);
         UUID checkId = parseCheckId(rawCheckId);
         String actor = authentication.currentUser().username();
         boolean manager = client.role() == ClientRole.MANAGER;

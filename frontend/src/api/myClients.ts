@@ -1,6 +1,6 @@
 import { getJson } from './client';
 
-export type ClientRole = 'MANAGER' | 'INSPECTOR';
+export type ClientRole = 'MANAGER' | 'INSPECTOR' | 'ASSOCIATE';
 
 export interface MyClient {
   name: string;

@@ -231,7 +231,7 @@ public class CheckEntryService {
     }
 
     private Access access(String clientName, String rawCheckId, boolean writing) {
-        ClientRef client = contexts.forMember(clientName);
+        ClientRef client = contexts.forInspector(clientName);
         UUID id = parseId(rawCheckId);
         String actor = authentication.currentUser().username();
         CheckScope scope = new CheckScope(client.id(), client.role() == ClientRole.MANAGER ? null : actor);

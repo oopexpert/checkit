@@ -22,7 +22,7 @@ export function useMemberClient() {
       setCanonicalClient(result.name);
       setRole(result.role);
       setCheckedRouteClient(routeClient);
-      setMembership('member');
+      setMembership(result.role === 'ASSOCIATE' ? 'forbidden' : 'member');
     }).catch((error: unknown) => {
       if (!active) return;
       setCheckedRouteClient(routeClient);
