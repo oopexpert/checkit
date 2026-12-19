@@ -449,7 +449,6 @@
       "status": { "saved": "Gespeichert", "saving": "Wird gespeichert …", "offline": "Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.", "sending": "Wird gesendet …", "failed": "Nicht gespeichert." },
       "errors": {
         "VALUE_ABOVE_QUANTITY": "Höchstens {{quantity}} möglich, die Menge ist {{quantity}}.",
-        "QUANTITY_BELOW_VALUES": "Die Menge kann nicht unter {{value}} liegen: bei „{{quality}}“ sind {{value}} erfüllt eingetragen. Zuerst die erfüllte Anzahl korrigieren.",
         "QUANTITY_MUST_BE_POSITIVE": "Menge 0 ist nicht möglich. Ist nichts zu bewerten, wählen Sie „{{action}}“ und geben Sie eine Begründung ein.",
         "NEGATIVE": "Der Wert darf nicht negativ sein.",
         "VALUE_NOT_A_NUMBER": "Zahl eingeben, z. B. 2 oder 1,5.",

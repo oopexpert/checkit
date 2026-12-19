@@ -140,16 +140,26 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   });
   const saveDraft = (draft: Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>) => autosave.persistAndSend(draft);
   const saveDrafts = (drafts: Array<Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>>) => autosave.persistManyAndSend(drafts, true);
+  // Warteschlangenmodus: Eingaben werden nur lokal eingetragen; die Warteschlange sendet im Hintergrund (in Reihenfolge, korrigiert
+  // bei Mengenaenderung, ohne Dubletten). Die Seite wartet nicht auf den Server. Schlaegt schon das Eintragen fehl, gilt der bisherige Weg.
+  const enqueueDrafts = async (drafts: Array<Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>>, errorField: string): Promise<boolean> => {
+    if (completedConflictRef.current || checkNotFoundRef.current) return false;
+    try { await autosave.persistManyAndSend(drafts, false, { background: true }); return true; }
+    catch (error) { return save(() => Promise.reject(error), errorField); }
+  };
   const [failedLoad, setFailedLoad] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [checkNotFound, setCheckNotFound] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
   const loadedIdentity = useRef('');
+  const focusedRejections = useRef(new Set<string>());
+  const rejectionMessages = useRef(new Map<string, string>());
   const [quantityText, setQuantityText] = useState('');
   const [ratingTexts, setRatingTexts] = useState<Record<string, string>>({});
   const [ratingModes, setRatingModes] = useState<Record<string, boolean>>({});
   const [ratingReasonTexts, setRatingReasonTexts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [belowRejected, setBelowRejected] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [completedConflict, setCompletedConflict] = useState(false);
   const [retrySave, setRetrySave] = useState<(() => Promise<unknown>) | undefined>();
@@ -226,10 +236,19 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const summaryPath = `${overviewPath}/summary`;
   const nextMissing = displayDetail && current ? findNextMissingItem(displayDetail, current.unit.name, current.item.checkElementType) : undefined;
   const unitExcluded = Boolean(current?.unit.reason);
+  // Widerspruch zwischen Menge und Bewertungen: wird nur aus den angezeigten Werten abgeleitet (Menge sinkt oder Bewertung steigt).
+  // Die zu hohen Bewertungen zeigen den Text, die Menge nur den roten Rand; ihre eigenen Fehler (leer, 0, Format) bleiben unberuehrt.
+  const conflictQualities = current && !readOnly && !unitExcluded && !itemReasoned(current.item, reasonSelected)
+    ? findQuantityConflict(quantityText, ratingTexts, current.item.ratings, ratingModes) : [];
+  const quantityRejectedBelow = current !== undefined && typeof autosave.fields[`${current.unit.name}/${current.item.checkElementType}/quantity/`] === 'object'
+    && (autosave.fields[`${current.unit.name}/${current.item.checkElementType}/quantity/`] as { rejected?: string }).rejected === 'QUANTITY_BELOW_VALUES';
+  const quantityConflict = conflictQualities.length > 0 || quantityRejectedBelow || belowRejected;
+  const shownErrors: FieldErrors = { ...errors };
+  for (const quality of conflictQualities) shownErrors[quality] = validationMessage('VALUE_ABOVE_QUANTITY', current?.item, quantityText, t);
   const nextAfterUnit = displayDetail && current ? findNextUnitItem(displayDetail, current.unit.name) : undefined;
 
   const unfinishedInput = current && !readOnly ? findUnfinishedCaptureInput({
-    current, quantityText, quantityDirty, errors, reasonError, reasonText, reasonSelected,
+    current, quantityText, quantityDirty, errors: shownErrors, reasonError, reasonText, reasonSelected,
     ratingModes, ratingReasonTexts, localDrafts: autosave.localDrafts, saveFailed: saveState === 'failed',
   }) : undefined;
   const blocker = useBlocker(({ currentLocation, nextLocation }) => Boolean(unfinishedInput)
@@ -278,26 +297,47 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   useEffect(() => {
     if (!current) return;
     const restoredErrors: FieldErrors = {};
+    const rejectedRatings: string[] = [];
+    // Der Text einer Ablehnung wird beim ersten Auftreten festgehalten (nicht mit der inzwischen geaenderten Menge neu gebaut) und
+    // entfaellt, sobald die Ablehnung nicht mehr besteht, z. B. weil die Warteschlange den Eintrag nach einer Mengenaenderung neu sendet.
+    const rejectedKeys = new Set<string>();
+    const frozen = (key: string, build: () => string): string => {
+      rejectedKeys.add(key);
+      if (!rejectionMessages.current.has(key)) rejectionMessages.current.set(key, build());
+      return rejectionMessages.current.get(key) ?? '';
+    };
     const quantityState = autosave.fields[`${current.unit.name}/${current.item.checkElementType}/quantity/`];
-    if (typeof quantityState === 'object' && 'rejected' in quantityState) {
-      restoredErrors.quantity = validationMessage(quantityState.rejected, current.item, quantityText, t, current.unit.name);
+    if (typeof quantityState === 'object' && 'rejected' in quantityState && quantityState.rejected !== 'QUANTITY_BELOW_VALUES') {
+      restoredErrors.quantity = frozen('quantity', () => validationMessage(quantityState.rejected, current.item, quantityText, t, current.unit.name));
     }
     for (const rating of current.item.ratings) {
       const field = `${current.unit.name}/${current.item.checkElementType}/rating/${rating.qualityElementType}`;
       const state = autosave.fields[field];
       if (typeof state === 'object' && 'rejected' in state) {
-        restoredErrors[rating.qualityElementType] = validationMessage(state.rejected, current.item, quantityText, t, current.unit.name);
+        restoredErrors[rating.qualityElementType] = frozen(rating.qualityElementType, () => validationMessage(state.rejected, current.item, quantityText, t, current.unit.name));
+        rejectedRatings.push(rating.qualityElementType);
       }
       const reasonField = `${current.unit.name}/${current.item.checkElementType}/ratingReason/${rating.qualityElementType}`;
       const reasonState = autosave.fields[reasonField];
       if (typeof reasonState === 'object' && 'rejected' in reasonState) {
-        restoredErrors[ratingReasonErrorKey(rating.qualityElementType)] = reasonState.rejected === 'REASON_TOO_LONG'
-          ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired');
+        restoredErrors[ratingReasonErrorKey(rating.qualityElementType)] = frozen(ratingReasonErrorKey(rating.qualityElementType), () => reasonState.rejected === 'REASON_TOO_LONG'
+          ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired'));
       }
+    }
+    const staleKeys = [...rejectionMessages.current.keys()].filter((key) => !rejectedKeys.has(key));
+    staleKeys.forEach((key) => rejectionMessages.current.delete(key));
+    if (staleKeys.length) setErrors((previous) => { const next = { ...previous }; staleKeys.forEach((key) => { delete next[key]; }); return next; });
+    // Eine spaeter eingetroffene Ablehnung (Warteschlange) setzt den Fokus einmalig auf das fehlerhafte Bewertungsfeld, wie es der direkte
+    // Speicherweg tat; wer gerade in einem Begruendungsfeld schreibt, wird nicht unterbrochen.
+    for (const known of [...focusedRejections.current]) if (!rejectedRatings.includes(known)) focusedRejections.current.delete(known);
+    const newlyRejected = rejectedRatings.find((quality) => !focusedRejections.current.has(quality));
+    if (newlyRejected !== undefined) {
+      focusedRejections.current.add(newlyRejected);
+      if (!(document.activeElement instanceof HTMLTextAreaElement)) window.requestAnimationFrame(() => ratingRefs.current[newlyRejected]?.focus());
     }
     if (Object.keys(restoredErrors).length) {
       setErrors((previous) => ({ ...previous, ...restoredErrors }));
-      if (quantityState && typeof quantityState === 'object' && 'rejected' in quantityState) {
+      if (quantityState && typeof quantityState === 'object' && 'rejected' in quantityState && quantityState.rejected !== 'QUANTITY_BELOW_VALUES') {
         window.requestAnimationFrame(() => quantityRef.current?.focus());
       }
     }
@@ -334,13 +374,16 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       } else if (error instanceof ApiError && error.status === 422) {
         setSaveState('saved');
         const code = error.fieldErrors[0]?.code ?? error.code;
-        const field = errorField === 'reason' ? 'reason' : code === 'QUANTITY_BELOW_VALUES' || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
+        // Eine zu kleine Menge zeigt keinen Text (der Widerspruch wird an den zu hohen Bewertungen erklaert), nur den roten Rand.
+        const quantityBelow = code === 'QUANTITY_BELOW_VALUES';
+        const field = errorField === 'reason' ? 'reason' : quantityBelow || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
         const isRatingReason = field.startsWith('ratingReason:');
         const message = field === 'reason' || isRatingReason
           ? code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired')
           : validationMessage(code, current?.item, quantityText, t, current?.unit.name);
-        setErrors((previousErrors) => ({ ...previousErrors, [field]: message }));
-        window.requestAnimationFrame(() => (field === 'quantity' ? quantityRef.current : field === 'reason' ? reasonRef.current
+        if (!quantityBelow) setErrors((previousErrors) => ({ ...previousErrors, [field]: message }));
+        else setBelowRejected(true);
+        window.requestAnimationFrame(() => (quantityBelow ? null : field === 'quantity' ? quantityRef.current : field === 'reason' ? reasonRef.current
           : errorField.startsWith('ratingReason:') ? ratingReasonRefs.current[errorField.slice('ratingReason:'.length)]
             : ratingRefs.current[errorField])?.focus());
       } else {
@@ -376,12 +419,19 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     }
     if (!quantityDirty) return true;
     if (quantityValue === current.item.quantity) { setQuantityDirty(false); return true; }
-    const saved = await save(() => saveDraft({ unit: current.unit.name, item: current.item.checkElementType, kind: 'quantity', value: quantityValue }));
+    const quantityDraft = { unit: current.unit.name, item: current.item.checkElementType, kind: 'quantity' as const, value: quantityValue };
+    const saved = autosave.canQueue ? await enqueueDrafts([quantityDraft], 'quantity') : await save(() => saveDraft(quantityDraft));
     if (saved) { setQuantityDirty(false); quantitySaved.current = quantityValue !== null; }
+    if (saved && autosave.canQueue && typeof quantityValue === 'number') {
+      // Wartende "Alles ok"-Werte folgen der neuen Menge (die Warteschlange korrigiert sie); die Felder zeigen denselben Wert.
+      const followers = autosave.localDrafts.filter((draft) => draft.kind === 'rating' && draft.fill
+        && draft.unit === current.unit.name && draft.item === current.item.checkElementType).map((draft) => draft.quality ?? '');
+      if (followers.length) setRatingTexts((previous) => ({ ...previous, ...Object.fromEntries(followers.map((quality) => [quality, formatQuantity(quantityValue)])) }));
+    }
     return saved;
   };
 
-  const commitRating = async (quality: string, valueText?: string) => {
+  const commitRating = async (quality: string, valueText?: string, fill = false) => {
     if (!current || readOnly || completedConflictRef.current || itemReasoned(current.item, reasonSelected)) return true;
     if (isInputIssue(quantityValue)) {
       setErrors((previousErrors) => ({ ...previousErrors, quantity: validationMessage(quantityValue, current.item, quantityText, t, current.unit.name) }));
@@ -402,6 +452,18 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     if (quantityValue === null && parsed !== null && current.item.quantity === null && current.item.defaultQuantity === null) {
       setErrors((previousErrors) => ({ ...previousErrors, quantity: t('checks.capture.quantityRequired') }));
       quantityRef.current?.focus(); return false;
+    }
+    if (autosave.canQueue) {
+      const drafts: Array<Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>> = [];
+      if (!quantitySaved.current) {
+        const quantityToSave = quantityValue ?? current.item.defaultQuantity;
+        if (quantityToSave === null) return save(() => Promise.reject(new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_REQUIRED' }])), quality);
+        drafts.push({ unit: current.unit.name, item: current.item.checkElementType, kind: 'quantity', value: quantityToSave });
+      }
+      drafts.push({ unit: current.unit.name, item: current.item.checkElementType, quality, kind: 'rating', value: parsed, ...(fill ? { fill: true } : {}) });
+      const queued = await enqueueDrafts(drafts, quality);
+      if (queued && drafts.length > 1) { setQuantityDirty(false); quantitySaved.current = true; }
+      return queued;
     }
     const action = async () => {
       if (!quantitySaved.current) {
@@ -486,7 +548,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     const quantity = quantityValue ?? current.item.quantity ?? current.item.defaultQuantity;
     if (quantity === null) return;
     setRatingTexts((previous) => ({ ...previous, [quality]: formatQuantity(quantity) }));
-    await commitRating(quality, formatQuantity(quantity));
+    await commitRating(quality, formatQuantity(quantity), true);
   };
 
   const goTo = async (target?: { unit: CheckStructure['units'][number]; item: CheckStructureItem }) => {
@@ -497,8 +559,8 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         if (reasonText.trim().length > 500) { setReasonError(t('checks.capture.reasonTooLong')); reasonRef.current?.focus(); return; }
         if (!await saveReason(reasonText)) return;
       }
-      if (target) navigateWithUnfinishedInputBypass(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
-      else navigateWithUnfinishedInputBypass(summaryPath);
+      if (target) await navigateWithUnfinishedInputBypass(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
+      else await navigateWithUnfinishedInputBypass(summaryPath);
       return;
     }
     if (!readOnly) {
@@ -515,11 +577,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       if (!await commitQuantity()) return;
       for (const rating of current?.item.ratings ?? []) if (!await commitRating(rating.qualityElementType)) return;
     }
-    if (target) navigateWithUnfinishedInputBypass(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
-    else navigateWithUnfinishedInputBypass(summaryPath);
+    if (target) await navigateWithUnfinishedInputBypass(itemPath({ unit: target.unit.name, item: target.item.checkElementType }));
+    else await navigateWithUnfinishedInputBypass(summaryPath);
   };
 
-  const navigateWithUnfinishedInputBypass = (path: string) => {
+  const navigateWithUnfinishedInputBypass = async (path: string) => {
+    await autosave.flush();
     stayOnCaptureNavigation.current = true;
     void navigate(path);
   };
@@ -570,7 +633,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
             ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? '', false)) return;
       }
       if (current.item.ratings.every((rating) => ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes))) {
-        navigateWithUnfinishedInputBypass(next ? itemPath({ unit: next.unit.name, item: next.item.checkElementType }) : summaryPath);
+        await navigateWithUnfinishedInputBypass(next ? itemPath({ unit: next.unit.name, item: next.item.checkElementType }) : summaryPath);
         return;
       }
       const needsQuantity = current.item.ratings.some((rating) => !ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes));
@@ -626,7 +689,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
           return;
         }
       }
-      navigateWithUnfinishedInputBypass(next ? itemPath({ unit: next.unit.name, item: next.item.checkElementType }) : summaryPath);
+      await navigateWithUnfinishedInputBypass(next ? itemPath({ unit: next.unit.name, item: next.item.checkElementType }) : summaryPath);
     });
   };
   primaryActionRef.current = primaryAction;
@@ -688,7 +751,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       {current && !readOnly && !unitExcluded && previous && <Link className="check-capture__prev-link" to={itemPath({ unit: previous.unit.name, item: previous.item.checkElementType })}
         onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(previous); }}>
         {t('checks.capture.previousTarget', { unit: previous.unit.name, item: previous.item.checkElementType })}</Link>}
-      <Link ref={overviewLinkRef} className={`check-capture__overview-link${readOnly ? ' check-capture__overview-link--back' : ''}`} to={overviewPath}>{t(readOnly ? 'checks.capture.backToCheck' : 'checks.capture.overview')}</Link>
+      <Link ref={overviewLinkRef} className={`check-capture__overview-link${readOnly ? ' check-capture__overview-link--back' : ''}`} to={overviewPath}
+        onClick={(event) => {
+          // Noch wartende Eingaben zuerst senden lassen, damit die Uebersicht nicht den alten Stand zeigt.
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !autosave.canQueue || autosave.pendingCount === 0) return;
+          event.preventDefault();
+          void autosave.flush().then(() => navigate(overviewPath));
+        }}>{t(readOnly ? 'checks.capture.backToCheck' : 'checks.capture.overview')}</Link>
       {current && !readOnly && !unitExcluded && (next
         ? <Link className="check-capture__next-link" to={itemPath({ unit: next.unit.name, item: next.item.checkElementType })}
           onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void goTo(next); }}>
@@ -702,14 +771,15 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       {detail && current && <div className="check-capture__quantity-field">
         <label htmlFor="capture-quantity" className="visually-hidden">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
         <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" value={readOnly ? completedConflict ? quantityText : current.item.quantity === null ? '' : formatQuantity(current.item.quantity) : unitExcluded || itemReasoned(current.item, reasonSelected) ? '' : quantityText} readOnly={readOnly} disabled={!readOnly && (unitExcluded || itemReasoned(current.item, reasonSelected))}
-                aria-invalid={Boolean(errors.quantity)} aria-describedby={errors.quantity ? 'capture-quantity-error' : undefined}
+                aria-invalid={Boolean(errors.quantity) || quantityConflict}
+                aria-describedby={errors.quantity ? 'capture-quantity-error' : conflictQualities.length ? `capture-rating-error-${current.item.ratings.findIndex((rating) => rating.qualityElementType === conflictQualities[0])}` : undefined}
                 onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => {
                   const value = event.target.value;
-                  setQuantityText(value); setQuantityDirty(true);
+                  setQuantityText(value); setQuantityDirty(true); setBelowRejected(false);
                   setErrors((previous) => ({ ...previous, quantity: parseQuantity(value) === 'zero'
                     ? validationMessage('QUANTITY_MUST_BE_POSITIVE', current.item, value, t, current.unit.name) : '' }));
                 }}
-                onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); } }} />
+                onBlur={() => { void commitQuantity(); }} onKeyDown={(event) => { void onEnter(event, current.item.ratings[0] ? ratingRefs.current[current.item.ratings[0].qualityElementType] : null); if (event.key === 'Escape') { setQuantityText(current.item.quantity === null ? (current.item.defaultQuantity === null ? '' : formatQuantity(current.item.defaultQuantity)) : formatQuantity(current.item.quantity)); setQuantityDirty(false); setErrors({}); setBelowRejected(false); } }} />
         <p id="capture-quantity-error" className="check-capture__error" aria-live="polite">{errors.quantity}</p>
         {current.item.unit && <span className="check-capture__unit" aria-hidden="true">{current.item.unit}</span>}
       </div>}
@@ -771,7 +841,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
               quantityText={unitExcluded ? '' : quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
               reasonText={ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? ''}
               reasonError={errors[ratingReasonErrorKey(rating.qualityElementType)] ?? errors.reason ?? ''}
-              valueError={errors[rating.qualityElementType] ?? ''}
+              valueError={shownErrors[rating.qualityElementType] ?? ''}
               error={saveState === 'failed' ? t('checks.capture.status.failed') : ''}
                local={!itemReasoned(current.item, reasonSelected) && (hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType)
                  || hasLocalRatingReason(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType))}
@@ -1009,6 +1079,17 @@ function itemReasoned(item: CheckStructureItem, selected: boolean | undefined): 
   return selected ?? item.reason != null;
 }
 
+/** Bewertungen (Qualitaetsmerkmaltypen), deren angezeigter Wert die angezeigte Menge uebersteigt. */
+function findQuantityConflict(quantityText: string, ratingTexts: Record<string, string>, ratings: CheckStructureRating[], modes: Record<string, boolean>): string[] {
+  const quantity = parseQuantity(quantityText);
+  if (typeof quantity !== 'number') return [];
+  return ratings.filter((rating) => {
+    if (ratingIsReasoned(rating.qualityElementType, ratings, modes)) return false;
+    const value = parseValue(ratingTexts[rating.qualityElementType] ?? '');
+    return typeof value === 'number' && value > quantity;
+  }).map((rating) => rating.qualityElementType);
+}
+
 function draftOrder(a: LocalDraft, b: LocalDraft, drafts: LocalDraft[]): number {
   const effectiveTime = (draft: LocalDraft) => {
     if (draft.kind !== 'quantity') return draft.enteredAt;
@@ -1023,22 +1104,11 @@ function draftOrder(a: LocalDraft, b: LocalDraft, drafts: LocalDraft[]): number 
     || a.enteredAt - b.enteredAt;
 }
 
-function ratingWithGreatestValue(item: CheckStructureItem | undefined): { value: number; quality: string } {
-  const ratings = item?.ratings.filter((rating) => rating.value !== null) ?? [];
-  return ratings.reduce((greatest, rating) => rating.value! > greatest.value
-    ? { value: rating.value!, quality: rating.qualityElementType }
-    : greatest, { value: 0, quality: '' });
-}
-
 function validationMessage(code: string, item: CheckStructureItem | undefined, quantityText: string, t: TFunction, unitName = ''): string {
   if (code === 'QUANTITY_MUST_BE_POSITIVE' || code === 'zero') return t('checks.capture.errors.QUANTITY_MUST_BE_POSITIVE', {
     action: t('checks.capture.itemNotRatedAction', { unit: unitName, item: item?.checkElementType ?? '' }),
   });
   if (code === 'VALUE_ABOVE_QUANTITY') return t('checks.capture.errors.VALUE_ABOVE_QUANTITY', { quantity: quantityText || item?.quantity || item?.defaultQuantity || 0 });
-  if (code === 'QUANTITY_BELOW_VALUES') {
-    const greatest = ratingWithGreatestValue(item);
-    return t('checks.capture.errors.QUANTITY_BELOW_VALUES', { value: formatQuantity(greatest.value), quality: greatest.quality });
-  }
   if (code === 'QUANTITY_NEGATIVE' || code === 'VALUE_NEGATIVE') return t('checks.capture.errors.NEGATIVE');
   if (code === 'TOO_MANY_DECIMALS') return t('checks.capture.errors.TOO_MANY_DECIMALS');
   if (code === 'QUANTITY_TOO_LARGE') return t('checks.capture.errors.QUANTITY_TOO_LARGE');

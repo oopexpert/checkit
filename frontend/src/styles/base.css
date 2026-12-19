@@ -435,6 +435,9 @@ div:not([class]) > .form-error + .button {
 .check-capture__rating-heading label { flex: 0 1 auto; }
 .check-capture__rating-heading .check-capture__local-hint { flex: 1 1 auto; min-width: 0; min-height: 1.5em; margin: 0; }
 .check-capture__rating--rated .check-capture__rating-input input { border-color: var(--color-status-ok); box-shadow: inset 0 0 0 calc(var(--focus-ring-width) - var(--border-width)) var(--color-status-ok); }
+/* Fehlerzustand (auch Widerspruch zwischen Menge und Bewertung): roter Rand, gewinnt gegen den gruenen Rand erledigter Bewertungen. */
+.check-capture__quantity-field input[aria-invalid='true'],
+.check-capture__rating .check-capture__rating-input input[aria-invalid='true'] { border-color: var(--color-status-error); box-shadow: inset 0 0 0 calc(var(--focus-ring-width) - var(--border-width)) var(--color-status-error); }
 .check-capture__rating--reasoned { outline: var(--focus-ring-width) solid var(--color-status-ok); outline-offset: var(--space-1); border-radius: var(--radius-1); }
 .check-capture__rating label { width: fit-content; max-width: 100%; overflow-wrap: break-word; word-break: normal; }
 .check-capture__rating span { white-space: nowrap; }

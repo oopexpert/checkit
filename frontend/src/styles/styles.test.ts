@@ -150,6 +150,10 @@ describe('Stylesheet-Regeln (UI-Standards)', () => {
     expect(baseCss).toMatch(/\.check-capture__ratings\[hidden\]\s*\{[^}]*display:\s*none/);
   });
 
+  it('markiert fehlerhafte Mengen- und Bewertungsfelder mit rotem Rand, der den gruenen Rand erledigter Bewertungen uebertrifft', () => {
+    expect(baseCss).toMatch(/\.check-capture__quantity-field input\[aria-invalid='true'\],\s*\.check-capture__rating \.check-capture__rating-input input\[aria-invalid='true'\]\s*\{[^}]*border-color:\s*var\(--color-status-error\)/);
+  });
+
   it('zeigt den Umschalter "Pruefmerkmal nicht bewerten" zentriert und im aktiven Zustand hervorgehoben (wie die Bewertungsknoepfe)', () => {
     expect(baseCss).toMatch(/\.check-capture__reason-toggle\s*\{[^}]*justify-content:\s*center/);
     expect(baseCss).toMatch(/\.check-capture__reason-toggle\[aria-pressed="true"\]\s*\{[^}]*border-color:\s*var\(--color-action\)/);

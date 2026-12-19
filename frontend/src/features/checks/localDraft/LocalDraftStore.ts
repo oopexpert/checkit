@@ -10,6 +10,8 @@ export interface LocalDraft {
   quality?: string;
   kind: DraftKind;
   value: number | null | string | Record<string, number | null>;
+  /** "Alles ok": Der Wert folgt der Menge. Eine wartende Eintragung wird bei Mengenaenderung angepasst. */
+  fill?: boolean;
   enteredAt: number;
 }
 

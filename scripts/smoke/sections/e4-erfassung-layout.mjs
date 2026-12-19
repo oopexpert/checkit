@@ -101,7 +101,7 @@ export async function run(ctx) {
       await waitExpression(`innerWidth===320&&innerHeight===300`, '320 px breiter und 300 px hoher Sichtbereich')
       await fill('#capture-rating-0', '4')
       await click(`document.querySelector('#capture-quantity')`, 'Wert über der Menge verlassen')
-      await waitExpression(`!!document.querySelector('#capture-rating-error-0')?.textContent.trim()&&document.querySelector('#capture-rating-0')?.getAttribute('aria-invalid')==='true'`, 'Mengenfehler am Bewertungsfeld')
+      await waitExpression(`!!document.querySelector('#capture-rating-error-0')?.textContent.trim()&&document.querySelector('#capture-rating-0')?.getAttribute('aria-invalid')==='true'&&document.activeElement===document.querySelector('#capture-rating-0')`, 'Mengenfehler am Bewertungsfeld, Fokus nach der Serverablehnung auf dem Feld')
       const state = await evaluate(`(()=>{const field=document.querySelector('#capture-rating-0');const error=document.querySelector('#capture-rating-error-0');const f=field.getBoundingClientRect();const e=error.getBoundingClientRect();return {message:error.textContent.trim(),field:{top:f.top,bottom:f.bottom},error:{top:e.top,bottom:e.bottom},viewport:{width:innerWidth,height:innerHeight},focus:document.activeElement===field}})()`)
       await require(state.message.length > 0 && state.field.top >= 0 && state.field.bottom <= state.viewport.height && state.error.top >= 0 && state.error.bottom <= state.viewport.height && state.focus,
         `Feld und Fehlermeldung muessen bei 300 px gleichzeitig vollstaendig sichtbar sein: ${JSON.stringify(state)}`)
@@ -267,5 +267,54 @@ export async function run(ctx) {
       await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: delayedFetch.identifier }).catch(()=>undefined)
       await restoreWindowViewport()
     }
+  })
+
+  // Warteschlange der Erfassung: Alles ok wartet nicht auf die Speicherantwort. Position: letzter Schritt des Abschnitts; nutzt das
+  // zweite Pruefmerkmal (WC 10) der Pruefung toast, das vorher unberuehrt ist. Folgezustand: dort sind beide ersten Bewertungen gespeichert.
+  await step('US-4.31 Alles ok bei zwei Bewertungen hintereinander wird nicht ignoriert', async () => {
+    const path = capturePath('toast').replace(`/units/${encodeURIComponent(wc2Unit)}/`, `/units/${encodeURIComponent(wc10Unit)}/`)
+    const ratingPuts = () => checkEntryWriteRequests.filter((entry) => entry.path.includes(CAPTURE_IDS.toast) && entry.path.includes(`/units/${encodeURIComponent(wc10Unit)}/`) && entry.path.includes('/ratings/'))
+    const delayed = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const nativeFetch=window.fetch.bind(window);window.fetch=(input,init)=>{const url=String(input&&input.url?input.url:input);const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();if(method==='PUT'&&url.includes(${JSON.stringify(CAPTURE_IDS.toast)})&&url.includes('/ratings/')){return new Promise(resolve=>setTimeout(resolve,1500)).then(()=>nativeFetch(input,init))}return nativeFetch(input,init)}})()` })
+    try {
+      await navigateDirect(`${baseUrl}${path}`)
+      await waitExpression(`location.pathname===${JSON.stringify(path)}&&!!document.querySelector('#capture-quantity')&&document.querySelectorAll('.check-capture__rating-input input').length===3&&document.querySelectorAll('.check-capture__everything-ok').length===3`, 'Zweites Prüfmerkmal der Prüfung toast mit drei Bewertungszeilen')
+      const quantity = '3'
+      await fill('#capture-quantity', quantity)
+      const before = ratingPuts().length
+      await click(`document.querySelectorAll('.check-capture__everything-ok')[0]`, 'Alles ok der ersten Bewertung (Menge ist noch nicht gespeichert)')
+      await click(`document.querySelectorAll('.check-capture__everything-ok')[1]`, 'Alles ok der zweiten Bewertung sofort danach')
+      await click(`document.querySelectorAll('.check-capture__everything-ok')[1]`, 'Alles ok der zweiten Bewertung noch einmal')
+      const shown = await evaluate(`[...document.querySelectorAll('.check-capture__rating-input input')].map((input)=>input.value)`)
+      await require(shown[0] === quantity && shown[1] === quantity && shown[2] === '', `Beide Felder müssen sofort die Menge zeigen, das dritte leer bleiben: ${JSON.stringify({ shown, quantity })}`)
+      await until(() => evaluate(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.toast}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='${wc10Unit}').items.find(i=>i.checkElementType==='${captureType}').ratings.filter(r=>r.value!==null).length===2)`), 'Beide Bewertungen sind auf dem Server gespeichert', 9000)
+      const puts = ratingPuts().slice(before)
+      const perQuality = Object.fromEntries(puts.map((entry) => [entry.path.split('/ratings/')[1], 0]))
+      for (const entry of puts) perQuality[entry.path.split('/ratings/')[1]] += 1
+      await require(Object.keys(perQuality).length === 2 && Object.values(perQuality).every((count) => count === 1), `Jede Bewertung darf genau einmal gesendet werden (zweiter Klick ergibt keinen weiteren Eintrag): ${JSON.stringify(perQuality)}`)
+      return `Beide Felder zeigen sofort ${quantity}; Server hat beide gespeichert; je Bewertung genau eine Sendung: ${JSON.stringify(perQuality)}`
+    } finally {
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: delayed.identifier }).catch(()=>undefined)
+    }
+  })
+
+  // Abgelehnter Wert wird nach einer Mengenerhoehung erneut gesendet. Position: direkt nach dem Schritt davor, am selben Pruefmerkmal
+  // (WC 10, Menge 3, Bewertungen 1 und 2 gespeichert). Folgezustand: Menge 5, dritte Bewertung 5 gespeichert.
+  await step('US-4.31 Abgelehnter Wert wird nach Mengenerhöhung erneut gesendet, die Meldung verschwindet', async () => {
+    const serverRatings = () => evaluate(`fetch(${JSON.stringify(`/api/clients/Erfassung/checks/${CAPTURE_IDS.toast}`)},{cache:'no-store'}).then(r=>r.json()).then(b=>{const item=b.units.find(u=>u.name==='${wc10Unit}').items.find(i=>i.checkElementType==='${captureType}');return JSON.stringify({quantity:item.quantity,values:item.ratings.map(r=>r.value)})})`)
+    await waitExpression(`!!document.querySelector('#capture-rating-2')&&document.querySelector('#capture-quantity').value==='3'`, 'Erfassungsseite mit Menge 3 und drei Bewertungszeilen')
+    await fill('#capture-rating-2', '5')
+    await click(`document.querySelector('#capture-quantity')`, 'Wert 5 bei Menge 3 absenden (Fokus verlassen)')
+    await waitExpression(`document.querySelector('#capture-rating-error-2')?.textContent.trim()==='Höchstens 3 möglich, die Menge ist 3.'`, 'Meldung zum zu großen Wert erscheint')
+    await require(await evaluate(`document.querySelector('#capture-rating-2').getAttribute('aria-invalid')==='true'&&document.querySelector('#capture-quantity').getAttribute('aria-invalid')==='true'&&document.querySelector('#capture-quantity-error').textContent.trim()===''`), 'Widerspruch: Bewertung rot mit Text, Menge rot ohne Text')
+    const redBorder = await evaluate(`[document.querySelector('#capture-rating-2'),document.querySelector('#capture-quantity')].map((el)=>getComputedStyle(el).borderTopColor)`)
+    await require(redBorder.every((color) => color === 'rgb(179, 38, 30)'), `Beide Felder müssen den roten Rand tragen: ${JSON.stringify(redBorder)}`)
+    await fill('#capture-quantity', '5')
+    await click(`document.querySelector('#capture-rating-0')`, 'Menge 5 absenden (Fokus verlassen)')
+    await waitExpression(`(document.querySelector('#capture-rating-error-2')?.textContent.trim()??'')===''`, 'Veraltete Meldung zum Wert verschwindet')
+    await until(async () => JSON.parse(await serverRatings()).quantity === 5 && JSON.parse(await serverRatings()).values[2] === 5, 'Server hat Menge 5 und Wert 5', 9000)
+    const aria = await evaluate(`document.querySelector('#capture-rating-2').getAttribute('aria-invalid')`)
+    await require(aria !== 'true', `Das Feld darf nicht mehr als fehlerhaft markiert sein: ${aria}`)
+    await require(await evaluate(`document.querySelector('#capture-quantity').getAttribute('aria-invalid')!=='true'`), 'Auch die Menge darf nicht mehr rot sein')
+    return `Server nach Mengenerhöhung: ${await serverRatings()}; Meldung entfernt, aria-invalid=${aria}`
   })
 }

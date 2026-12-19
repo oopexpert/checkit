@@ -769,7 +769,7 @@ describe('CheckCapture', () => {
     view.unmount();
   });
 
-  it('nennt bei zu kleiner Menge die Zeile mit dem größten Wert und formatiert Dezimalwerte', async () => {
+  it('markiert bei zu kleiner Menge nur die zu hohen Bewertungen mit Text, die Menge nur mit rotem Rand', async () => {
     const load = vi.fn(async () => {
       const data = structuredClone(sheet);
       data.units[0].items[0].ratings = [
@@ -788,12 +788,44 @@ describe('CheckCapture', () => {
     await userEvent.type(quantity, '2,5');
     fireEvent.blur(quantity);
 
-    expect(await screen.findByText('Die Menge kann nicht unter 3 liegen: bei „Geruch“ sind 3 erfüllt eingetragen. Zuerst die erfüllte Anzahl korrigieren.')).toBeInTheDocument();
+    expect(await screen.findByText('Höchstens 2,5 möglich, die Menge ist 2,5.')).toBeInTheDocument();
+    expect(screen.getAllByText('Höchstens 2,5 möglich, die Menge ist 2,5.')).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: /^Geruch, erfüllt/ })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: /^Sichtbar, erfüllt/ })).not.toHaveAttribute('aria-invalid', 'true');
+    expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    expect(document.getElementById('capture-quantity-error')).toBeEmptyDOMElement();
     expect(saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 2.5);
     view.unmount();
   });
 
-  it('nennt bei gleichem Höchstwert die erste Zeile in Prüfobjekt-Reihenfolge', async () => {
+  it('zeigt die serverseitig abgelehnte zu kleine Menge (Warteschlange) nur mit rotem Rand und ohne Text', async () => {
+    const store = new MemoryDraftStore();
+    const load = vi.fn(async () => {
+      const data = structuredClone(sheet);
+      data.units[0].items[0].ratings = [
+        { qualityElementType: 'Geruch', value: 3, state: 'RATED' },
+        { qualityElementType: 'Sichtbar', value: 1, state: 'RATED' },
+      ];
+      return data;
+    });
+    const saveQuantity = vi.fn(async () => {
+      throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_BELOW_VALUES' }]);
+    });
+    const view = renderCapture({ load, username: 'anna', draftStore: store, saveQuantity });
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '2');
+    fireEvent.blur(quantity);
+
+    await waitFor(() => expect(saveQuantity).toHaveBeenCalled());
+    await waitFor(() => expect(view.container.querySelector('.check-capture__status')).not.toHaveTextContent('Speichert'));
+    expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    expect(document.getElementById('capture-quantity-error')).toBeEmptyDOMElement();
+    expect(screen.getByRole('textbox', { name: /^Geruch, erfüllt/ })).toHaveAttribute('aria-invalid', 'true');
+    view.unmount();
+  });
+
+  it('markiert bei gleichem Höchstwert alle gleich hohen Bewertungen', async () => {
     const load = vi.fn(async () => {
       const data = structuredClone(sheet);
       data.units[0].items[0].ratings = [
@@ -810,15 +842,17 @@ describe('CheckCapture', () => {
     await userEvent.type(quantity, '2');
     fireEvent.blur(quantity);
 
-    expect(await screen.findByText('Die Menge kann nicht unter 3 liegen: bei „Geruch“ sind 3 erfüllt eingetragen. Zuerst die erfüllte Anzahl korrigieren.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /^Geruch, erfüllt/ })).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByRole('textbox', { name: /^Sichtbar, erfüllt/ })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('Höchstens 2 möglich, die Menge ist 2.')).toHaveLength(2);
     view.unmount();
   });
 
-  it('formatiert das Maximum mit Dezimalkomma', async () => {
+  it('nimmt die Markierung zurück, sobald Menge und Bewertungen wieder zusammenpassen', async () => {
     const load = vi.fn(async () => {
       const data = structuredClone(sheet);
       data.units[0].items[0].ratings = [
-        { qualityElementType: 'Geruch', value: 1.5, state: 'RATED' },
+        { qualityElementType: 'Geruch', value: 3, state: 'RATED' },
         { qualityElementType: 'Sichtbar', value: 1, state: 'RATED' },
       ];
       return data;
@@ -828,14 +862,36 @@ describe('CheckCapture', () => {
     }) });
     const quantity = await screen.findByLabelText('Menge (Stück)');
     await userEvent.clear(quantity);
-    await userEvent.type(quantity, '1');
-    fireEvent.blur(quantity);
-
-    expect(await screen.findByText('Die Menge kann nicht unter 1,5 liegen: bei „Geruch“ sind 1,5 erfüllt eingetragen. Zuerst die erfüllte Anzahl korrigieren.')).toBeInTheDocument();
+    await userEvent.type(quantity, '2');
+    expect(await screen.findByText('Höchstens 2 möglich, die Menge ist 2.')).toBeInTheDocument();
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '3');
+    await waitFor(() => expect(screen.queryByText(/Höchstens \d+ möglich/)).not.toBeInTheDocument());
+    expect(quantity).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: /^Geruch, erfüllt/ })).not.toHaveAttribute('aria-invalid', 'true');
     view.unmount();
   });
 
-  it('bezieht einen lokal gespeicherten Ratingwert in den angezeigten Höchstwert ein', async () => {
+  it('markiert beim Erhöhen einer Bewertung über die Menge Bewertung und Menge, nennt den Text aber nur an der Bewertung', async () => {
+    const view = renderCapture({ saveRating: vi.fn(async () => {
+      throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'value', code: 'VALUE_ABOVE_QUANTITY' }]);
+    }) });
+    const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+    await userEvent.clear(rating);
+    await userEvent.type(rating, '4');
+
+    expect(await screen.findByText('Höchstens 3 möglich, die Menge ist 3.')).toBeInTheDocument();
+    expect(rating).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveAttribute('aria-invalid', 'true');
+    expect(document.getElementById('capture-quantity-error')).toBeEmptyDOMElement();
+    await userEvent.clear(rating);
+    await userEvent.type(rating, '3');
+    await waitFor(() => expect(rating).not.toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByLabelText('Menge (Stück)')).not.toHaveAttribute('aria-invalid', 'true');
+    view.unmount();
+  });
+
+  it('bezieht einen lokal gespeicherten Ratingwert in die Markierung ein', async () => {
     const store = new MemoryDraftStore();
     await store.put({ id: 'local-maximum', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer',
       quality: 'Vollständig', kind: 'rating', value: 4, enteredAt: 1 });
@@ -852,11 +908,14 @@ describe('CheckCapture', () => {
     });
     const saveRating = vi.fn().mockRejectedValue(new ApiError(422, 'VALIDATION_FAILED', [{ field: 'quantity', code: 'QUANTITY_BELOW_VALUES' }]));
     const view = renderCapture({ load, username: 'anna', draftStore: store, saveRating });
-    expect(await screen.findByRole('textbox', { name: 'Vollständig, erfüllt, von 3' })).toHaveValue('4');
+    const local = await screen.findByRole('textbox', { name: 'Vollständig, erfüllt, von 3' });
+    expect(local).toHaveValue('4');
     online = true;
     fireEvent(window, new Event('online'));
 
-    expect(await screen.findByText('Die Menge kann nicht unter 4 liegen: bei „Vollständig“ sind 4 erfüllt eingetragen. Zuerst die erfüllte Anzahl korrigieren.')).toBeInTheDocument();
+    await waitFor(() => expect(local).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByLabelText('Menge (Stück)')).toHaveAttribute('aria-invalid', 'true');
+    expect(document.getElementById('capture-quantity-error')).toBeEmptyDOMElement();
     expect(saveRating).toHaveBeenCalled();
     view.unmount();
   });
@@ -1154,6 +1213,113 @@ describe('CheckCapture', () => {
     expect(await runAxe(view.container)).toEqual([]);
   });
 
+  describe('Warteschlange: Eingaben warten nicht auf den Server', () => {
+    function gatedServer() {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const saveQuantity = vi.fn(async () => undefined);
+      const saveRating = vi.fn(async () => { await gate; });
+      return { saveQuantity, saveRating, release };
+    }
+
+    it('nimmt "Alles ok" bei der nächsten Bewertung sofort an, solange die erste noch gesendet wird', async () => {
+      const store = new MemoryDraftStore();
+      const server = gatedServer();
+      renderCapture({ username: 'anna', draftStore: store, saveQuantity: server.saveQuantity, saveRating: server.saveRating });
+      const [first, second] = await screen.findAllByRole('button', { name: 'Alles ok' });
+      await userEvent.click(first);
+      await userEvent.click(second);
+
+      expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('3');
+      expect(screen.getByRole('textbox', { name: 'geleert, erfüllt, von 3' })).toHaveValue('3');
+      server.release();
+      await waitFor(() => expect(server.saveRating).toHaveBeenCalledTimes(2));
+      await waitFor(async () => expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(0));
+    });
+
+    it('zweimal "Alles ok" auf dieselbe Bewertung ergibt nur eine Sendung', async () => {
+      const store = new MemoryDraftStore();
+      const server = gatedServer();
+      renderCapture({ username: 'anna', draftStore: store, saveQuantity: server.saveQuantity, saveRating: server.saveRating });
+      const [first] = await screen.findAllByRole('button', { name: 'Alles ok' });
+      await userEvent.click(first);
+      await userEvent.click(first);
+      server.release();
+      await waitFor(async () => expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(0));
+      expect(server.saveRating).toHaveBeenCalledTimes(1);
+      expect(server.saveQuantity).toHaveBeenCalledTimes(1);
+    });
+
+    it('korrigiert wartende "Alles ok"-Werte, wenn die Menge geändert wird, und sendet den neuen Stand', async () => {
+      const store = new MemoryDraftStore();
+      const server = gatedServer();
+      renderCapture({ username: 'anna', draftStore: store, saveQuantity: server.saveQuantity, saveRating: server.saveRating });
+      const [first, second] = await screen.findAllByRole('button', { name: 'Alles ok' });
+      await userEvent.click(first);
+      await userEvent.click(second);
+      const quantity = screen.getByLabelText('Menge (Stück)');
+      await userEvent.clear(quantity);
+      await userEvent.type(quantity, '2');
+      await userEvent.tab();
+
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 2' })).toHaveValue('2'));
+      expect(screen.getByRole('textbox', { name: 'geleert, erfüllt, von 2' })).toHaveValue('2');
+      server.release();
+      await waitFor(async () => expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(0));
+      const lastRatingValues = new Map<string, unknown>();
+      for (const call of server.saveRating.mock.calls as unknown as unknown[][]) lastRatingValues.set(String(call[4]), call[5]);
+      expect([...lastRatingValues.entries()]).toEqual([['bestückt', 2], ['geleert', 2]]);
+      expect((server.saveQuantity.mock.calls as unknown as unknown[][]).at(-1)?.[3 + 1]).toBe(2);
+    });
+
+    it('sendet einen abgelehnten Wert erneut, wenn die Menge erhöht wird, und entfernt die veraltete Meldung', async () => {
+      const store = new MemoryDraftStore();
+      let serverQuantity = 3;
+      const saveQuantity = vi.fn(async (...args: unknown[]) => { serverQuantity = Number(args[4]); });
+      const saveRating = vi.fn(async (...args: unknown[]) => {
+        if (Number(args[5]) > serverQuantity) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'value', code: 'VALUE_ABOVE_QUANTITY' }]);
+      });
+      renderCapture({ username: 'anna', draftStore: store, saveQuantity, saveRating });
+      const rating = await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
+      await userEvent.type(rating, '4'); await userEvent.tab();
+      expect(await screen.findByText('Höchstens 3 möglich, die Menge ist 3.')).toBeInTheDocument();
+
+      const quantity = screen.getByLabelText('Menge (Stück)');
+      await userEvent.clear(quantity); await userEvent.type(quantity, '4'); await userEvent.tab();
+
+      await waitFor(() => expect(screen.queryByText(/Höchstens \d+ möglich/)).not.toBeInTheDocument());
+      expect(saveRating).toHaveBeenLastCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', 4);
+      expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 4' })).not.toHaveAttribute('aria-invalid', 'true');
+      await waitFor(async () => expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(0));
+    });
+
+    it('wartet bei "Weiter" mit der Navigation, bis alle wartenden Eingaben gesendet sind', async () => {
+      const store = new MemoryDraftStore();
+      const server = gatedServer();
+      const view = renderCapture({ username: 'anna', draftStore: store, saveQuantity: server.saveQuantity, saveRating: server.saveRating });
+      const [first, second] = await screen.findAllByRole('button', { name: 'Alles ok' });
+      await userEvent.click(first);
+      await userEvent.click(second);
+      await userEvent.click(await screen.findByRole('button', { name: 'Weiter' }));
+      expect(view.router.state.location.pathname).toContain('/units/WC%201/items/');
+      server.release();
+      await waitFor(() => expect(view.router.state.location.pathname).toContain('/units/WC%202/items/'));
+      expect(server.saveRating).toHaveBeenCalledTimes(2);
+    });
+    it('wartet vor dem Verlassen der Seite, bis alle Eingaben gesendet sind', async () => {
+      const store = new MemoryDraftStore();
+      const server = gatedServer();
+      const view = renderCapture({ username: 'anna', draftStore: store, saveQuantity: server.saveQuantity, saveRating: server.saveRating });
+      const [first, second] = await screen.findAllByRole('button', { name: 'Alles ok' });
+      await userEvent.click(first);
+      await userEvent.click(second);
+      await userEvent.click(screen.getByRole('link', { name: 'Übersicht' }));
+      expect(view.router.state.location.pathname).toContain('/units/WC%201/items/');
+      server.release();
+      await waitFor(() => expect(view.router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check'));
+      expect(server.saveRating).toHaveBeenCalledTimes(2);
+    });
+  });
   it('echter Offline-Zustand bleibt als lokaler Entwurf statt als fehlgeschlagen markiert', async () => {
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     const store = new MemoryDraftStore();
@@ -1164,11 +1330,11 @@ describe('CheckCapture', () => {
     await userEvent.type(rating, '1');
     await userEvent.tab();
 
-    expect(await screen.findByText('1 Änderung noch nicht gesendet')).toBeInTheDocument();
+    expect(await screen.findByText('2 Änderungen noch nicht gesendet')).toBeInTheDocument();
     expect(screen.getByText('Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.')).toHaveAttribute('role', 'status');
     expect(view.container.querySelector('.check-capture__save-error')).not.toHaveTextContent('Nicht gespeichert');
     expect(saveRating).not.toHaveBeenCalled();
-    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(1);
+    expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(2);
   });
 
   it('Jetzt senden stellt zu und entfernt nach Bestätigung den lokalen Eintrag', async () => {

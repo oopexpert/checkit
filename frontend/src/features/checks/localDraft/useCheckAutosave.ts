@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import { createDraftStore, draftId, type LocalDraft, type LocalDraftStore, MemoryDraftStore } from './LocalDraftStore';
+import { reconcileDrafts } from './draftReconcile';
 
 export type DraftFieldState = 'idle' | 'local' | 'sending' | 'saved' | { rejected: string };
 export type AutosaveStatus = 'saving' | 'saved' | 'offline' | 'sessionExpired' | 'completed' | 'gone';
@@ -21,6 +22,8 @@ export interface AutosaveDependencies {
   onUnitExcluded?: (count: number) => void;
 }
 
+export interface PersistOptions { background?: boolean }
+
 export interface CheckAutosaveState {
   fields: Record<string, DraftFieldState>;
   pendingCount: number;
@@ -29,7 +32,12 @@ export interface CheckAutosaveState {
   persistentAvailable: boolean;
   unacceptedCount: number;
   persistAndSend: (draft: Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>) => Promise<unknown>;
-  persistManyAndSend: (drafts: Array<Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>>, batchRatings?: boolean) => Promise<unknown>;
+  /** options.background: Nur lokal eintragen und die Warteschlange im Hintergrund abarbeiten, ohne auf den Server zu warten. */
+  persistManyAndSend: (drafts: Array<Omit<LocalDraft, 'id' | 'client' | 'check' | 'username' | 'enteredAt'>>, batchRatings?: boolean, options?: PersistOptions) => Promise<unknown>;
+  /** true, wenn Eingaben im lokalen Zwischenspeicher eingereiht werden koennen (sonst wird direkt gesendet). */
+  canQueue: boolean;
+  /** Wartet, bis die Warteschlange abgearbeitet ist (oder nicht weiterkommt, z. B. ohne Netz). */
+  flush: () => Promise<void>;
   sendNow: () => Promise<void>;
 }
 
@@ -48,6 +56,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
   const retryDelayIndex = useRef(0);
   const rejected = useRef(new Set<string>());
   const groupedRatings = useRef(new Set<string>());
+  const deferredQuantity = useRef(false);
   const current = useRef(deps);
   current.current = deps;
   const statusRef = useRef(status);
@@ -80,6 +89,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
       setLocalDrafts(drafts);
       drafts.sort((a, b) => draftOrder(a, b, drafts));
       const processed = new Set<string>();
+      const deferred = new Map<string, { draft: LocalDraft; error: ApiError }>();
       let madeProgress = false;
       for (const draft of drafts) {
       if (processed.has(draft.id) || rejected.current.has(draft.id)) continue;
@@ -159,6 +169,13 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
         if ((error instanceof ApiError && (error.status === 0 || error.status === 503 || error.code === 'BACKEND_UNREACHABLE')) || error instanceof TypeError) { networkFailure = true; networkError = error; break; }
         if (error instanceof ApiError && error.status === 422 && error.code === 'VALIDATION_FAILED') {
           const code = error.fieldErrors[0]?.code ?? error.code;
+          // Sinkende Menge: Liegen noch wartende Bewertungen desselben Pruefmerkmals vor (z. B. korrigierte 'Alles ok'-Werte oder ein gesenkter
+          // Wert), kommen diese zuerst; die Menge wird im naechsten Durchgang erneut versucht, statt sofort abgelehnt zu werden.
+          if (draft.kind === 'quantity' && code === 'QUANTITY_BELOW_VALUES' && drafts.some((entry) => entry.kind === 'rating'
+            && entry.unit === draft.unit && entry.item === draft.item && !processed.has(entry.id) && !rejected.current.has(entry.id))) {
+            deferred.set(draft.id, { draft, error }); deferredQuantity.current = true;
+            continue;
+          }
           rejected.current.add(draft.id);
           batch.forEach((entry) => rejected.current.add(entry.id));
           setFields((previous) => batch.reduce((next, entry) => ({ ...next, [keyOf(entry)]: { rejected: code } as const }), previous));
@@ -168,7 +185,31 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
         throw markPersisted(error, true);
       }
       }
-      if (networkFailure || validationFailure || !madeProgress) break;
+      // Kam trotz zurueckgestellter Menge keine Bewertung durch, gilt die Ablehnung der Menge endgueltig.
+      if (deferred.size && !madeProgress) {
+        for (const [deferredId, entry] of deferred) {
+          rejected.current.add(deferredId);
+          setFields((previous) => ({ ...previous, [keyOf(entry.draft)]: { rejected: 'QUANTITY_BELOW_VALUES' } as const }));
+          validationFailure ??= entry.error;
+        }
+        deferredQuantity.current = false;
+      }
+      if (validationFailure && !deferredQuantity.current && !networkFailure) {
+        // Die Ablehnung kann eingetroffen sein, nachdem der Nutzer die Gegenseite (Menge bzw. Wert) schon geaendert hat: dann gilt sie als
+        // ueberholt und der abgelehnte Eintrag wird mit dem neuen Stand erneut gesendet.
+        const latest = await store.listByCheck(client, check, username);
+        const isPair = (entry: LocalDraft) => entry.kind === 'quantity' || entry.kind === 'rating';
+        const overtaken = latest.filter((entry) => rejected.current.has(entry.id) && isPair(entry) && latest.some((other) => !rejected.current.has(other.id)
+          && isPair(other) && other.kind !== entry.kind && other.unit === entry.unit && other.item === entry.item && other.enteredAt >= entry.enteredAt));
+        if (overtaken.length) {
+          overtaken.forEach((entry) => rejected.current.delete(entry.id));
+          setFields((previous) => overtaken.reduce((next, entry) => ({ ...next, [keyOf(entry)]: 'local' as const }), previous));
+          validationFailure = undefined;
+          continue;
+        }
+      }
+      if (networkFailure || (validationFailure && !deferredQuantity.current) || !madeProgress) break;
+      deferredQuantity.current = false;
     }
     const remaining = await store.listByCheck(client, check, username);
     setLocalDrafts(remaining);
@@ -199,7 +240,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
     return settled;
   }, [sendPending]);
 
-  const persistManyAndSend = useCallback(async (inputs: Parameters<CheckAutosaveState['persistManyAndSend']>[0], batchRatings = false) => {
+  const persistManyAndSend = useCallback(async (inputs: Parameters<CheckAutosaveState['persistManyAndSend']>[0], batchRatings = false, options: PersistOptions = {}) => {
     const { client, check, username } = current.current;
     if (!username || current.current.persist === false) {
       const drafts = inputs.map((input) => ({ ...input, client, check, username: '', enteredAt: Date.now(), id: '' }));
@@ -219,12 +260,31 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
         && (entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratings' || entry.kind === 'reason' || entry.kind === 'ratingReason'));
       for (const entry of superseded) await store.removeIfUnchanged(entry);
     }
-    const drafts = inputs.map((input) => {
+    const incoming = inputs.map((input) => {
       const draft = { ...input, client, check, username, enteredAt: Date.now(), id: '' } as LocalDraft;
       const id = draftId(draft);
       const previous = storedEntries.find((entry) => entry.id === id);
       return { ...draft, id, enteredAt: Math.max(Date.now(), (previous?.enteredAt ?? 0) + 1) };
     });
+    // Abstimmung mit der Warteschlange: Dubletten entfallen, wartende 'Alles ok'-Werte folgen einer geaenderten Menge.
+    const { drafts, retry } = reconcileDrafts(incoming, storedEntries, rejected.current);
+    // Abgelehnte Eintraege, die durch die neue Eingabe wieder zutreffen koennen, werden erneut gesendet (Meldung verschwindet oder entsteht neu).
+    retry.forEach((entry) => rejected.current.delete(entry.id));
+    if (retry.length) setFields((previous) => retry.reduce((next, entry) => ({ ...next, [keyOf(entry)]: 'local' as const }), previous));
+    const drainQueue = async () => {
+      for (let round = 0; round < 3; round += 1) {
+        // Nach Netz-, Sitzungs- oder Abschlussfehlern nicht erneut versuchen (das uebernehmen Wiederholung und Jetzt senden);
+        // nur nach Ablehnung einzelner Felder (422) mit dem Rest der Warteschlange weitermachen.
+        try { await enqueueSend(); } catch (error) { if (!(error instanceof ApiError && error.status === 422)) return; }
+        const remaining = await store.listByCheck(client, check, username);
+        const stopped = statusRef.current === 'offline' || statusRef.current === 'sessionExpired' || statusRef.current === 'completed' || statusRef.current === 'gone';
+        if (stopped || !remaining.some((entry) => !rejected.current.has(entry.id))) return;
+      }
+    };
+    if (drafts.length === 0) {
+      if (options.background) { void drainQueue(); return undefined; }
+      try { return await enqueueSend(); } catch (error) { throw markPersisted(error, true); }
+    }
     if (batchRatings && inputs.length > 0 && inputs.every((input) => input.kind === 'rating') && current.current.sendRatingsBatch) drafts.forEach((draft) => groupedRatings.current.add(draft.id));
     // Persist every field independently before any request is queued.
     try {
@@ -239,6 +299,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
     setLocalDrafts((previous) => [...previous.filter((entry) => !drafts.some((draft) => draft.id === entry.id)), ...drafts]);
     setFields((previous) => drafts.reduce((next, draft) => ({ ...next, [keyOf(draft)]: 'local' as const }), previous));
     setStatus('saving');
+    if (options.background) { void drainQueue(); return undefined; }
     try {
       const response = await enqueueSend();
       const remaining = await store.listByCheck(client, check, username);
@@ -277,6 +338,10 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
   };
 
   const persistAndSend = useCallback(async (input: Parameters<CheckAutosaveState['persistAndSend']>[0]) => persistManyAndSend([input]), [persistManyAndSend]);
+
+  const flush = useCallback(async () => {
+    for (let round = 0; round < 20 && activeSend.current; round += 1) await activeSend.current.catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -341,7 +406,8 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
     };
   }, [localDrafts.length, status, enqueueSend]);
 
-  return { fields, pendingCount: localDrafts.length, status, localDrafts, persistentAvailable, unacceptedCount, persistAndSend, persistManyAndSend, sendNow: async () => { rejected.current.clear(); await enqueueSend(); } };
+  const canQueue = Boolean(deps.username) && deps.persist !== false && (Boolean(deps.store) || persistentAvailable);
+  return { fields, pendingCount: localDrafts.length, status, localDrafts, persistentAvailable, unacceptedCount, persistAndSend, persistManyAndSend, canQueue, flush, sendNow: async () => { rejected.current.clear(); await enqueueSend(); } };
 }
 
 function markPersisted(error: unknown, persisted: boolean): unknown {

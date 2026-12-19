@@ -683,13 +683,16 @@ export async function run(ctx) {
       await fill('#capture-rating-1', '0'); await click(`document.querySelector('#capture-quantity')`, 'Anderes Bewertungsfeld offline ändern')
       await offlineEntryCount('abgelehnt', 2)
     } finally { await setNetworkOffline(false) }
-    await waitExpression(`document.querySelector('#capture-quantity-error')?.textContent.includes('Menge')&&document.querySelector('#capture-quantity')?.getAttribute('aria-invalid')==='true'`, 'QUANTITY_BELOW_VALUES als verständlicher Feldfehler')
-    const writes = checkEntryWriteRequests.slice(before).filter((entry)=>entry.path.includes(CHECK_IDS.abgelehnt))
-    await until(()=>writes.length>=2&&writes.every((entry)=>entry.status!==undefined),'422 und erfolgreiche Bewertungsantwort')
-    await require(writes.length===2&&writes[0].path.endsWith('/quantity')&&writes[0].status===422&&writes[1].path.includes('/ratings/')&&writes[1].status===200,`Erwartet Mengen-422 gefolgt von Wert-200: ${JSON.stringify(writes)}`)
+    await waitExpression(`document.querySelector('#capture-quantity')?.getAttribute('aria-invalid')==='true'&&document.querySelector('#capture-rating-0')?.getAttribute('aria-invalid')==='true'&&document.querySelector('#capture-rating-error-0')?.textContent.trim()==='Höchstens 1 möglich, die Menge ist 1.'`, 'Widerspruch Menge/Bewertung: Menge rot ohne Text, zu hohe Bewertung rot mit Text')
+    await require(await evaluate(`document.querySelector('#capture-quantity-error')?.textContent.trim()===''`), 'Die Menge darf keinen Fehlertext eines anderen Felds zeigen')
+    // Reihenfolge: Menge (422, Wert 2 liegt schon auf dem Server), Bewertung 2 (200), Menge noch einmal (422, endgueltig abgelehnt).
+    const writesNow = () => checkEntryWriteRequests.slice(before).filter((entry)=>entry.path.includes(CHECK_IDS.abgelehnt))
+    await until(()=>writesNow().length>=3&&writesNow().every((entry)=>entry.status!==undefined),'422, erfolgreiche Bewertungsantwort und zweiter Mengenversuch')
+    const writes = writesNow()
+    await require(writes.length===3&&writes[0].path.endsWith('/quantity')&&writes[0].status===422&&writes[1].path.includes('/ratings/')&&writes[1].status===200&&writes[2].path.endsWith('/quantity')&&writes[2].status===422,`Erwartet Mengen-422, Wert-200, Mengen-422: ${JSON.stringify(writes)}`)
     const drafts = await indexedDrafts()
     await require(drafts.some((entry)=>entry.check===CHECK_IDS.abgelehnt&&entry.kind==='quantity'&&entry.value===1)&&!drafts.some((entry)=>entry.check===CHECK_IDS.abgelehnt&&entry.kind==='rating'),`Abgelehnter Eintrag/erfolgreicher Rest unerwartet: ${JSON.stringify(drafts)}`)
-    return 'Menge 422 QUANTITY_BELOW_VALUES bleibt als lokaler Eintrag mit Feldfehler; Bewertungs-PUT 200 entfernt den übrigen Eintrag'
+    return 'Menge 422 QUANTITY_BELOW_VALUES bleibt als lokaler Eintrag, Menge und zu hohe Bewertung rot (Text nur an der Bewertung); Bewertungs-PUT 200 entfernt den übrigen Eintrag'
   })
 
 

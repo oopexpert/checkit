@@ -1,7 +1,7 @@
 import { captureType, completeQuality, draftProfile, odorFreeQuality, profile, visuallyCleanQuality, wc10Unit, wc2Unit } from '../dataset.mjs'
 
 export async function run(ctx) {
-  const { step, navigateDirect, baseUrl, inspectionClientPath, waitExpression, hasNavigationLink, inspectionProfilePath, require, evaluate, send, restoreWindowViewport, loginAs, logout, structureCheckPath, checkCreateRequests, doubleClick, accounts, click, clientDeleteRequests, clickText, pressEscape, CAPTURE_IDS, fill, checkEntryWriteRequests, settle, pressKey, S, K } = ctx
+  const { until, step, navigateDirect, baseUrl, inspectionClientPath, waitExpression, hasNavigationLink, inspectionProfilePath, require, evaluate, send, restoreWindowViewport, loginAs, logout, structureCheckPath, checkCreateRequests, doubleClick, accounts, click, clientDeleteRequests, clickText, pressEscape, CAPTURE_IDS, fill, checkEntryWriteRequests, settle, pressKey, S, K } = ctx
 
   const assertBackLinkLayout = async (path, label, headingName, pageName) => {
     await navigateDirect(`${baseUrl}${path}`)
@@ -217,6 +217,8 @@ export async function run(ctx) {
     await fill('#capture-rating-0', '1,5')
     await click(`document.querySelector('#capture-quantity')`, 'US-4.13 Feld verlassen und speichern')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'&&document.querySelector('#capture-rating-0')?.value==='1,5'`, 'US-4.13 Bewertung gespeichert')
+    // Die Warteschlange sendet im Hintergrund: vor dem Neuladen den Serverstand abwarten (der Status "Gespeichert" steht schon vorher).
+    await until(() => evaluate(`fetch(${JSON.stringify(captureCheckApi('dezimal'))},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='${wc2Unit}').items.find(i=>i.checkElementType==='${captureType}').ratings[0]?.value===1.5)`), 'US-4.13 Bewertung 1,5 ist auf dem Server gespeichert')
     await navigateDirect(`${baseUrl}${path}`)
     await waitExpression(`location.pathname===${JSON.stringify(path)}&&document.querySelector('#capture-rating-0')?.value==='1,5'`, 'US-4.13 gespeicherter Wert nach Neuladen')
     const value = await evaluate(`({quantity:document.querySelector('#capture-quantity')?.value,rating:document.querySelector('#capture-rating-0')?.value,status:document.querySelector('.check-capture__status')?.textContent.trim()})`)
@@ -232,12 +234,13 @@ export async function run(ctx) {
     await click(`document.querySelector('#capture-quantity')`, 'US-4.13 Wertfehler auslösen')
     await waitExpression(`document.querySelector('#capture-rating-error-0')?.textContent.trim()==='Höchstens 3 möglich, die Menge ist 3.'&&document.activeElement===document.querySelector('#capture-rating-0')`, 'US-4.13 exakter Mengenfehler und Fokus auf Bewertungsfeld')
     await require(await evaluate(`document.querySelector('#capture-rating-0').getAttribute('aria-invalid')==='true'&&document.querySelector('#capture-rating-0').getAttribute('aria-describedby').includes('capture-rating-error-0')`), 'Fehler ist nicht mit dem Bewertungsfeld verbunden')
+    // Die Fehlermeldung darf die Zeile der Bewertung nicht verbreitern: Knöpfe bleiben innerhalb des Inhaltsbereichs, Meldung steht in einer Zeile unter dem Feld.
+    const errorLayout = await evaluate(`(()=>{const body=document.querySelector('.check-capture__body').getBoundingClientRect();const controls=document.querySelector('#capture-rating-0').closest('.check-capture__rating-controls');const mode=controls.querySelector('.check-capture__rating-mode').getBoundingClientRect();const error=document.querySelector('#capture-rating-error-0').getBoundingClientRect();const input=document.querySelector('#capture-rating-0').getBoundingClientRect();return {modeRight:Math.round(mode.right),bodyRight:Math.round(body.right),errorBelow:error.top>=input.bottom-1,errorHeight:Math.round(error.height),scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth}})()`)
+    await require(errorLayout.modeRight <= errorLayout.bodyRight && errorLayout.errorBelow && errorLayout.scrollWidth <= errorLayout.clientWidth, `Fehlermeldung verbreitert die Bewertungszeile (Knöpfe ragen über den Inhaltsbereich): ${JSON.stringify(errorLayout)}`)
     await fill('#capture-rating-0', '')
     await click(`document.querySelector('#capture-quantity')`, 'US-4.13 leeren und Rücknahme speichern')
-    // Die Fehlermeldung darf die Zeile der Bewertung nicht verbreitern: Kn├Âpfe bleiben innerhalb des Inhaltsbereichs, Meldung steht in einer Zeile unter dem Feld.
-    const errorLayout = await evaluate(`(()=>{const body=document.querySelector('.check-capture__body').getBoundingClientRect();const controls=document.querySelector('#capture-rating-0').closest('.check-capture__rating-controls');const mode=controls.querySelector('.check-capture__rating-mode').getBoundingClientRect();const error=document.querySelector('#capture-rating-error-0').getBoundingClientRect();const input=document.querySelector('#capture-rating-0').getBoundingClientRect();return {modeRight:Math.round(mode.right),bodyRight:Math.round(body.right),errorBelow:error.top>=input.bottom-1,errorHeight:Math.round(error.height),scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth}})()`)
-    await require(errorLayout.modeRight <= errorLayout.bodyRight && errorLayout.errorBelow && errorLayout.scrollWidth <= errorLayout.clientWidth, `Fehlermeldung verbreitert die Bewertungszeile (Kn├Âpfe ragen ├╝ber den Inhaltsbereich): ${JSON.stringify(errorLayout)}`)
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'US-4.13 Leeren gespeichert')
+    await until(() => evaluate(`fetch(${JSON.stringify(captureCheckApi('dezimal'))},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='${wc2Unit}').items.find(i=>i.checkElementType==='${captureType}').ratings[0]?.value===null)`), 'US-4.13 Rücknahme ist auf dem Server gespeichert')
     await navigateDirect(`${baseUrl}${path}`)
     const stored = await evaluate(`fetch(${JSON.stringify(captureCheckApi('dezimal'))},{cache:'no-store'}).then(r=>r.json()).then(b=>b.units.find(u=>u.name==='${wc2Unit}').items.find(i=>i.checkElementType==='${captureType}'))`)
     await require(stored?.quantity === 3 && stored.ratings[0]?.value === null, 'Leeren hat die Bewertung nicht zurückgenommen oder die Menge verändert')
