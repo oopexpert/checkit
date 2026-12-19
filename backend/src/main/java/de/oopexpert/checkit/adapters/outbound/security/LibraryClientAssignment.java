@@ -195,6 +195,69 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     }
 
     @Override
+    public de.oopexpert.checkit.domain.assignment.AssociateRevocation revokeAssociate(long clientId, String username) {
+        synchronized (ASSIGNMENT_LOCK) {
+            try {
+                String normalizedUsername = normalize(username);
+                SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+                UserView user = security.useCase().getUsersWithAuthority(referenceRight("RIGHT_VIEW"), target).stream()
+                        .filter(candidate -> normalize(candidate.name()).equals(normalizedUsername))
+                        .findFirst().orElse(null);
+                if (user == null) return new de.oopexpert.checkit.domain.assignment.AssociateRevocation(false, false);
+                if (managers(clientId).contains(normalizedUsername)) {
+                    throw associateViaManagerConflict();
+                }
+
+                var inspector = referenceAuthority("ROLE_INSPECTOR");
+                Optional<PermissionView> inspectorPermission = security.useCase()
+                        .getPermission(user.subjectId(), inspector, target);
+                boolean inspectorRevoked = false;
+                if (inspectorPermission.isPresent()) {
+                    try {
+                        assignmentStepCompleted("revoke_associate_before_inspector_revoke");
+                        security.useCase().revokePermission(inspectorPermission.orElseThrow().id());
+                    } catch (RuntimeException failure) {
+                        throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+                    }
+                    inspectorRevoked = true;
+                }
+
+                Optional<PermissionView> associatePermission;
+                try {
+                    associatePermission = security.useCase()
+                            .getPermission(user.subjectId(), referenceAuthority(ASSOCIATE_REFERENCE), target);
+                } catch (RuntimeException failure) {
+                    if (inspectorRevoked) throw new AssignmentIncompleteException();
+                    throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+                }
+                boolean associateRevoked = false;
+                if (associatePermission.isPresent()) {
+                    try {
+                        assignmentStepCompleted("revoke_associate_before_associate_revoke");
+                        security.useCase().revokePermission(associatePermission.orElseThrow().id());
+                    } catch (RuntimeException failure) {
+                        if (inspectorRevoked) throw new AssignmentIncompleteException();
+                        throw failure;
+                    }
+                    associateRevoked = true;
+                }
+                return new de.oopexpert.checkit.domain.assignment.AssociateRevocation(associateRevoked, inspectorRevoked);
+            } catch (de.oopexpert.checkit.domain.shared.FieldConflictException conflict) {
+                throw conflict;
+            } catch (AssignmentIncompleteException incomplete) {
+                throw incomplete;
+            } catch (RuntimeException failure) {
+                throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+            }
+        }
+    }
+
+    private static de.oopexpert.checkit.domain.shared.FieldConflictException associateViaManagerConflict() {
+        return new de.oopexpert.checkit.domain.shared.FieldConflictException("ASSOCIATE_VIA_MANAGER",
+                List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_VIA_MANAGER")));
+    }
+
+    @Override
     public AssignmentChange revokeManager(long clientId, String username) {
         synchronized (ASSIGNMENT_LOCK) {
             Optional<UserView> user = resolveUser(username);

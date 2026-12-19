@@ -44,6 +44,12 @@ public class AssociateAssignmentController {
                 .result(json.write(Map.of("username", Username.normalize(request.username()))));
     }
 
+    public void revoke(Context context) {
+        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
+        associates.revokeAssociate(client, context.pathParam("username"));
+        context.status(204);
+    }
+
     public record AssignAssociateRequest(String username) { }
 
     private static Map<String, String> usernameView(String username) { return Map.of("username", username); }

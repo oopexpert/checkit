@@ -29,6 +29,9 @@ public class ClientAssignmentPort {
     public de.oopexpert.checkit.domain.assignment.AssignmentChange revokeManager(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
+    public de.oopexpert.checkit.domain.assignment.AssociateRevocation revokeAssociate(long clientId, String username) {
+        throw new UnsupportedOperationException();
+    }
     public de.oopexpert.checkit.domain.assignment.AssignmentChange revokeInspector(long clientId, String username) {
         throw new UnsupportedOperationException();
     }

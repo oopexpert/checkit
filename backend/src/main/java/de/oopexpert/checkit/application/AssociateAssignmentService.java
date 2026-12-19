@@ -96,9 +96,52 @@ public class AssociateAssignmentService {
         record(ref, username, AssignmentLogEntry.Outcome.SUCCESS, null);
     }
 
+    public void revokeAssociate(ClientRef ref, String rawUsername) {
+        String username = Username.normalize(rawUsername);
+        de.oopexpert.checkit.domain.assignment.AssociateRevocation revocation;
+        try {
+            access.ensureAuthorities();
+            revocation = assignments.revokeAssociate(ref.id(), username);
+        } catch (FieldConflictException conflict) {
+            if (conflict.code().equals("ASSOCIATE_VIA_MANAGER")) {
+                record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.DENIED,
+                        conflict.code(), AssignmentLogEntry.Role.ASSOCIATE);
+            } else {
+                record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.FAILED,
+                        AssignmentFailureReason.of(conflict), AssignmentLogEntry.Role.ASSOCIATE);
+            }
+            throw conflict;
+        } catch (RuntimeException failure) {
+            if (failure instanceof AccessDeniedException) {
+                record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.DENIED,
+                        "FORBIDDEN", AssignmentLogEntry.Role.ASSOCIATE);
+            } else {
+                record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.FAILED,
+                        AssignmentFailureReason.of(failure), AssignmentLogEntry.Role.ASSOCIATE);
+            }
+            throw failure;
+        }
+
+        if (!revocation.associateRevoked() && !revocation.inspectorRevoked()) {
+            throw new de.oopexpert.checkit.domain.shared.NotFoundException("ASSIGNMENT_NOT_FOUND");
+        }
+        if (revocation.inspectorRevoked()) {
+            record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.SUCCESS, null,
+                    AssignmentLogEntry.Role.INSPECTOR);
+        }
+        if (revocation.associateRevoked()) {
+            record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.SUCCESS, null,
+                    AssignmentLogEntry.Role.ASSOCIATE);
+        }
+    }
+
     private void record(ClientRef ref, String username, AssignmentLogEntry.Outcome outcome, String reason) {
-        logs.record(authentication.currentUser().username(), ref.id(), ref.name(), username,
-                AssignmentLogEntry.Role.ASSOCIATE, AssignmentLogEntry.Action.ASSIGN, outcome, reason);
+        record(ref, username, AssignmentLogEntry.Action.ASSIGN, outcome, reason, AssignmentLogEntry.Role.ASSOCIATE);
+    }
+
+    private void record(ClientRef ref, String username, AssignmentLogEntry.Action action,
+            AssignmentLogEntry.Outcome outcome, String reason, AssignmentLogEntry.Role role) {
+        logs.record(authentication.currentUser().username(), ref.id(), ref.name(), username, role, action, outcome, reason);
     }
 
     private static ValidationException validation(String code) {

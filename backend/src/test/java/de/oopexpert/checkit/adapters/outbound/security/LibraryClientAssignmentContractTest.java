@@ -16,6 +16,29 @@ import org.junit.jupiter.api.Test;
 
 abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignmentFixture {
 
+    /** User deletion must clear persisted client-role grants; fake users cannot prove the library's cascade behavior. */
+    @Test
+    void deletingUserRemovesClientRoleAssignments() {
+        admin(() -> {
+            createTestUser("delete_associate");
+            currentSecurity().grantPermission(new de.oopexpert.security.ports.inbound.command.GrantPermissionCommand(
+                    SubjectId.of(userId("delete_associate")), roleAuthority("ROLE_ASSOCIATE"),
+                    new SecuredObjectId(1, CLIENT_TYPE)));
+            currentSecurity().grantPermission(new de.oopexpert.security.ports.inbound.command.GrantPermissionCommand(
+                    SubjectId.of(userId("delete_associate")), roleAuthority("ROLE_INSPECTOR"),
+                    new SecuredObjectId(1, CLIENT_TYPE)));
+            assertTrue(assignments.associates(1).contains("delete_associate"));
+            assertTrue(assignments.inspectors(1).contains("delete_associate"));
+            currentSecurity().deleteUser(userId("delete_associate"));
+            assertFalse(assignments.associates(1).contains("delete_associate"));
+            assertFalse(assignments.inspectors(1).contains("delete_associate"));
+
+            createTestUser("delete_associate");
+            assertFalse(assignments.associates(1).contains("delete_associate"));
+            assertFalse(assignments.inspectors(1).contains("delete_associate"));
+        });
+    }
+
     @Test
     void administratorQueriesHideTechnicalAccountAndDetectAdministrators() {
         admin(() -> {

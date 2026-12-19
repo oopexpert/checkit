@@ -12,9 +12,53 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import de.oopexpert.security.domain.model.ids.SubjectId;
 import org.junit.jupiter.api.Test;
 
 class LibraryClientAssignmentInMemoryContractTest extends LibraryClientAssignmentContractTest {
+    @Test
+    void revokeCascadesInspectorBeforeAssociationAndRetryHealsPartialFailure() {
+        admin(() -> {
+            createTestUser("cascade_member");
+            assignments.assignAssociate(1, "cascade_member");
+            assignments.assignInspector(1, "cascade_member");
+            AtomicBoolean observedSafeBoundary = new AtomicBoolean();
+            onAssignmentStep(step -> {
+                if (step.equals("revoke_associate_before_associate_revoke")) {
+                    assertTrue(currentSecurity().getPermission(SubjectId.of(userId("cascade_member")), roleAuthority("ROLE_ASSOCIATE"),
+                            new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isPresent(),
+                            "Pruefer-Berechtigung bleibt vorhanden, solange Zugehoerigkeit noch besteht");
+                    assertFalse(currentSecurity().getPermission(SubjectId.of(userId("cascade_member")), roleAuthority("ROLE_INSPECTOR"),
+                            new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isPresent(),
+                            "Pruefer wird vor Zugehoerigkeit entzogen");
+                    observedSafeBoundary.set(true);
+                }
+            });
+            try {
+                failNextAssignmentStep("revoke_associate_before_associate_revoke");
+                assertThrows(de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException.class,
+                        () -> assignments.revokeAssociate(1, "cascade_member"));
+            } finally {
+                onAssignmentStep(step -> { });
+            }
+            assertTrue(observedSafeBoundary.get());
+            assertTrue(assignments.associates(1).contains("cascade_member"));
+            assertFalse(assignments.inspectors(1).contains("cascade_member"));
+            var healed = assignments.revokeAssociate(1, "cascade_member");
+            assertTrue(healed.associateRevoked());
+            assertFalse(healed.inspectorRevoked());
+            assertFalse(assignments.associates(1).contains("cascade_member"));
+            assertFalse(assignments.inspectors(1).contains("cascade_member"));
+
+            createTestUser("associate_only");
+            assignments.assignAssociate(1, "associate_only");
+            assertTrue(assignments.revokeAssociate(1, "associate_only").associateRevoked());
+
+            assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                    () -> assignments.revokeAssociate(1, "manager_a"));
+        });
+    }
+
     @Test
     void managerRevokesExplicitInspectorRoleWithoutReaderAndCannotRevokeManagerRole() {
         as("manager_a", () -> {

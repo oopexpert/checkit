@@ -23,6 +23,7 @@ export interface AssignmentPanelProps {
   managerRoleHintKey?: string;
   managerRevokeDescriptionKey?: string;
   fieldErrorOverrides?: Record<string, string>;
+  revokeDescriptionKey?: string;
   usernames: readonly string[];
   candidates: readonly string[];
   loading: boolean;
@@ -32,7 +33,7 @@ export interface AssignmentPanelProps {
   canRevoke?: boolean;
   onRevoke?: (username: string) => Promise<AssignmentResult>;
   clientName?: string;
-  revokeRole?: 'manager' | 'inspector';
+  revokeRole?: 'manager' | 'inspector' | 'associate';
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 
@@ -46,7 +47,12 @@ type RevokeTranslationKey =
   | 'managers.revokeAccessible'
   | 'managers.revokePending'
   | 'managers.revokeConfirmTitle'
-  | 'managers.revokeConfirmDescription';
+  | 'managers.revokeConfirmDescription'
+  | 'associates.revoke'
+  | 'associates.revokeAccessible'
+  | 'associates.revokePending'
+  | 'associates.revokeConfirmTitle'
+  | 'associates.revokeConfirmDescription';
 
 interface RevokeTranslationKeys {
   label: RevokeTranslationKey;
@@ -56,7 +62,7 @@ interface RevokeTranslationKeys {
   description: RevokeTranslationKey;
 }
 
-export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, userLabelKey = 'managers.user', emptyKey = 'managers.empty', emptyHintKey = 'managers.emptyHint', countNounKey, unavailableMessageKey, rolesByUsername, managerRoleHintKey, managerRevokeDescriptionKey, fieldErrorOverrides, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', revokeRole = 'manager', inputRef: externalInputRef }: AssignmentPanelProps) {
+export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, userLabelKey = 'managers.user', emptyKey = 'managers.empty', emptyHintKey = 'managers.emptyHint', countNounKey, unavailableMessageKey, rolesByUsername, managerRoleHintKey, managerRevokeDescriptionKey, fieldErrorOverrides, revokeDescriptionKey, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', revokeRole = 'manager', inputRef: externalInputRef }: AssignmentPanelProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const ownInputRef = useRef<HTMLInputElement>(null);
@@ -81,7 +87,10 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
     return new Intl.Collator('de', { sensitivity: 'base' }).compare(left, right);
   }), [freshUsername, usernames]);
   const count = translate(usernames.length === 1 ? singularCountKey : pluralCountKey, { count: usernames.length });
-  const revokeKeys: RevokeTranslationKeys = revokeRole === 'inspector' ? {
+  const revokeKeys: RevokeTranslationKeys = revokeRole === 'associate' ? {
+    label: 'associates.revoke', accessible: 'associates.revokeAccessible', pending: 'associates.revokePending',
+    title: 'associates.revokeConfirmTitle', description: 'associates.revokeConfirmDescription',
+  } : revokeRole === 'inspector' ? {
     label: 'inspectors.revoke', accessible: 'inspectors.revokeAccessible', pending: 'inspectors.revokePending',
     title: 'inspectors.revokeConfirmTitle', description: 'inspectors.revokeConfirmDescription',
   } : {
@@ -165,7 +174,7 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
         return;
       }
       if (result.kind === 'action-error') {
-        if (result.code === 'ASSIGNMENT_NOT_FOUND') setRevokeReturnToInput(true);
+        if (result.code === 'ASSIGNMENT_NOT_FOUND' || result.code === 'ASSOCIATE_NOT_FOUND') setRevokeReturnToInput(true);
         setRevokeError(result.code);
         confirmRef.current?.focus();
       }
@@ -207,16 +216,22 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
       </li>)}</ul>}
     <span className="visually-hidden" role="status" aria-live="polite">{freshUsername ? t('assignment.newlyAssignedAnnouncement', { username: freshUsername }) : ''}</span>
       <ConfirmDialog open={Boolean(revokeUsername)} title={translate(revokeKeys.title, { username: revokeUsername })}
-       description={translate(rolesByUsername?.[revokeUsername] === 'inspectors.inspectorManagerRole' && managerRevokeDescriptionKey
-          ? managerRevokeDescriptionKey : revokeKeys.description, { username: revokeUsername, client: clientName })}
-      cancelLabel={t(revokeError === 'ASSIGNMENT_NOT_FOUND' ? 'managers.close' : 'managers.cancel')}
-       confirmLabel={t(revokeKeys.label)} confirmAvailable={revokeError !== 'ASSIGNMENT_NOT_FOUND'} pending={revokeSubmit.pending}
+       description={translate(revokeDescriptionKey ?? (rolesByUsername?.[revokeUsername] === 'inspectors.inspectorManagerRole' && managerRevokeDescriptionKey
+           ? managerRevokeDescriptionKey : revokeKeys.description), { username: revokeUsername, client: clientName })}
+       cancelDisabled={revokeSubmit.pending}
+       cancelLabel={t(revokeRole === 'associate'
+         ? revokeError === 'ASSOCIATE_NOT_FOUND' ? 'managers.close' : 'managers.cancel'
+         : revokeError === 'ASSIGNMENT_NOT_FOUND' ? 'managers.close' : 'managers.cancel')}
+        confirmLabel={t(revokeKeys.label)} confirmAvailable={revokeError !== 'ASSIGNMENT_NOT_FOUND' && revokeError !== 'ASSOCIATE_NOT_FOUND'} pending={revokeSubmit.pending}
        pendingLabel={t(revokeKeys.pending)} onCancel={() => { setRevokeUsername(''); setRevokeError(''); }}
-      onConfirm={() => void revoke()} returnFocusRef={revokeReturnToInput || revokeError === 'ASSIGNMENT_NOT_FOUND' ? inputRef : revokeTriggerRef} confirmButtonRef={confirmRef}
-      error={revokeError && <div role="alert" className="confirm-dialog__error">
-         {revokeError === 'ASSIGNMENT_NOT_FOUND' ? t('assignment.errors.notFound')
-           : revokeError === 'INSPECTOR_VIA_MANAGER' ? translate('inspectors.errors.inspectorViaManager', { username: revokeUsername })
-             : t('assignment.errors.revokeIncomplete')}
+       onConfirm={() => void revoke()} returnFocusRef={revokeReturnToInput || revokeError === 'ASSIGNMENT_NOT_FOUND' || revokeError === 'ASSOCIATE_NOT_FOUND' ? inputRef : revokeTriggerRef} confirmButtonRef={confirmRef}
+       error={revokeError && <div role="alert" className="confirm-dialog__error">
+          {revokeError === 'ASSIGNMENT_NOT_FOUND' ? t('assignment.errors.notFound')
+            : revokeError === 'ASSOCIATE_NOT_FOUND' ? translate('associates.revokeNotFound', { username: revokeUsername })
+            : revokeError === 'INSPECTOR_VIA_MANAGER' ? translate('inspectors.errors.inspectorViaManager', { username: revokeUsername })
+              : revokeError === 'ASSOCIATE_VIA_MANAGER' ? translate('associates.errors.associateViaManager', { username: revokeUsername })
+                : revokeError === 'RIGHTS_SETUP_UNAVAILABLE' ? t('errors.action.GENERIC')
+                  : t('assignment.errors.revokeIncomplete')}
       </div>} />
   </section>;
 }

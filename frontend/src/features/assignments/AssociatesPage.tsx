@@ -35,6 +35,7 @@ export function AssociatesPage({ deps = {} }: { deps?: { backend?: AssociateAssi
       emptyKey="associates.empty" emptyHintKey="associates.emptyHint"
       usernames={data.list.associates.map(({ username }) => username)}
       candidates={data.candidates.filter((username) => !data.list?.associates.some((associate) => associate.username === username))}
-      loading={data.loading} failed={data.candidatesFailed} onRetry={data.reload} onAssign={data.assign} />}
+      loading={data.loading} failed={data.candidatesFailed} onRetry={data.reload} onAssign={data.assign}
+      canRevoke revokeRole="associate" onRevoke={data.revoke} clientName={clientName} />}
   </section>;
 }

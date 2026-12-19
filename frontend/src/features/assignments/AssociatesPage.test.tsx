@@ -1,7 +1,7 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from '../../api/client';
 import type { AssociateAssignmentBackend } from './useAssociateAssignmentData';
 import type { AssociateList } from '../../api/assignments';
@@ -25,6 +25,7 @@ function backend(overrides: Partial<AssociateAssignmentBackend> = {}): Associate
     list: vi.fn().mockResolvedValue(emptyList()),
     candidates: vi.fn().mockResolvedValue(candidateUsers),
     assign: vi.fn().mockResolvedValue({ username: 'anna' }),
+    revoke: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -38,6 +39,10 @@ async function selectUser(username = 'anna') {
 }
 
 describe('AssociatesPage', () => {
+  beforeEach(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+  });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); resetApiClientForTests(); });
 
   it('zeigt Fokus, Titel, Leerzustand, Hilfetext und Auswahl ohne Kennungen', async () => {
@@ -90,6 +95,86 @@ describe('AssociatesPage', () => {
     await userEvent.type(input, 'b');
     await userEvent.keyboard('{ArrowDown}{Enter}');
     expect(screen.queryByText('Neu zugeordnet')).not.toBeInTheDocument();
+  });
+
+  it('bestätigt den Entzug mit Name und Folge, startet sicher, erlaubt Escape und gibt Fokus zurück', async () => {
+    const data = backend({ list: vi.fn().mockResolvedValue({ client: { name: 'Ähre & Co' }, associates: [{ username: 'emil' }] }) });
+    const view = renderPage(data);
+    const trigger = await view.findByRole('button', { name: 'Zugehörigen entziehen: emil' });
+    await userEvent.click(trigger);
+    const dialog = view.getByRole('dialog', { name: 'Zugehörigen „emil“ entziehen?' });
+    expect(dialog).toHaveTextContent('emil verliert den Zugriff auf Ähre & Co. Eine vorhandene Prüferrolle für diesen Mandanten entfällt ebenfalls.');
+    expect(view.getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(dialog).not.toBeVisible());
+    expect(trigger).toHaveFocus();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('entzieht den letzten Zugehörigen, aktualisiert Zahl und Auswahl und setzt den Fokus zurück', async () => {
+    const names = ['emil'];
+    const list = vi.fn().mockImplementation(async () => ({ client: { name: 'Ähre & Co' }, associates: names.map((username) => ({ username })) }));
+    const candidates = vi.fn().mockImplementation(async () => ({ users: [{ username: 'emil' }, { username: 'anna' }] }));
+    const revoke = vi.fn().mockImplementation(async (_client, username: string) => { names.splice(names.indexOf(username), 1); });
+    renderPage(backend({ list, candidates, revoke }));
+    expect(await screen.findByText('1 Zugehöriger')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Zugehörigen entziehen: emil' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Zugehörigen entziehen' }));
+    const input = screen.getByRole('combobox', { name: 'Benutzer' });
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(revoke).toHaveBeenCalledWith('Ähre & Co', 'emil');
+    expect(await screen.findByText('0 Zugehörige')).toBeInTheDocument();
+    expect(screen.getByText('Diesem Mandanten sind noch keine Zugehörigen zugeordnet.')).toBeInTheDocument();
+    await userEvent.type(input, 'emil');
+    expect(await screen.findByRole('option', { name: 'emil' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('hält bei ASSIGNMENT_INCOMPLETE den Dialog offen und erlaubt eine erfolgreiche Wiederholung ohne Doppelklick', async () => {
+    const names = ['emil'];
+    const list = vi.fn().mockImplementation(async () => ({ client: { name: 'Ähre & Co' }, associates: names.map((username) => ({ username })) }));
+    const revoke = vi.fn().mockRejectedValueOnce(new ApiError(503, 'ASSIGNMENT_INCOMPLETE')).mockImplementationOnce(async (_client, username: string) => {
+      names.splice(names.indexOf(username), 1);
+    });
+    renderPage(backend({ list, revoke }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Zugehörigen entziehen: emil' }));
+    const dialog = screen.getByRole('dialog');
+    const confirm = screen.getByRole('button', { name: 'Zugehörigen entziehen' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Der Entzug konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.');
+    expect(dialog).toBeVisible();
+    await userEvent.click(confirm);
+    await waitFor(() => expect(revoke).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('aktualisiert bei ASSIGNMENT_NOT_FOUND und zeigt die Meldung im offenen Dialog', async () => {
+    const list = vi.fn().mockResolvedValue({ client: { name: 'Ähre & Co' }, associates: [{ username: 'emil' }] });
+    const revoke = vi.fn().mockRejectedValue(new ApiError(404, 'ASSIGNMENT_NOT_FOUND'));
+    renderPage(backend({ list, revoke }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Zugehörigen entziehen: emil' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(screen.getByRole('button', { name: 'Zugehörigen entziehen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('emil ist diesem Mandanten nicht mehr zugeordnet.');
+    expect(dialog).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: 'Zugehörigen entziehen' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Schließen' })).toHaveFocus();
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  });
+
+  it('verhindert einen doppelten Entzug und besteht axe im offenen Dialog', async () => {
+    let resolveRevoke!: () => void;
+    const revoke = vi.fn().mockReturnValue(new Promise<void>((resolve) => { resolveRevoke = resolve; }));
+    const view = renderPage(backend({ list: vi.fn().mockResolvedValue({ client: { name: 'Ähre & Co' }, associates: [{ username: 'emil' }] }), revoke }));
+    await userEvent.click(await view.findByRole('button', { name: 'Zugehörigen entziehen: emil' }));
+    const confirm = view.getByRole('button', { name: 'Zugehörigen entziehen' });
+    expect(await runAxe(view.container)).toEqual([]);
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(revoke).toHaveBeenCalledTimes(1);
+    await act(async () => { resolveRevoke(); });
   });
 
   it('zeigt Pflichtfehler am Auswahlfeld, setzt Fokus dorthin und sendet nichts', async () => {

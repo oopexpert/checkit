@@ -62,6 +62,10 @@ export function revokeInspector(clientName: string, username: string): Promise<v
   return deleteJson(`${clientPath(clientName, 'inspectors')}/${encodeURIComponent(username)}`);
 }
 
+export function revokeAssociate(clientName: string, username: string): Promise<void> {
+  return deleteJson(`${clientPath(clientName, 'associates')}/${encodeURIComponent(username)}`);
+}
+
 export function fetchAssociates(clientName: string): Promise<AssociateList> {
   return getJson(clientPath(clientName, 'associates'));
 }

@@ -157,6 +157,7 @@ abstract class LibraryClientAssignmentFixture {
     protected final SecurityUseCase currentSecurity() { return security; }
     protected final SecurityUseCase currentAdminSecurity() { return security; }
     protected final LibrarySecurity currentLibrarySecurity() { return library; }
+    protected final UserId userId(String username) { return users.get(username); }
     protected final void admin(Runnable action) { as(ADMIN, () -> { action.run(); return null; }); }
 
     protected final <T> T as(String username, Supplier<T> action) {

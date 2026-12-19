@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { assignAssociate, assignInspector, assignManager, fetchAssociateCandidates, fetchAssociates, fetchInspectorCandidates, fetchInspectors, fetchManagerCandidates, fetchManagers, revokeInspector, revokeManager } from './assignments';
+import { assignAssociate, assignInspector, assignManager, fetchAssociateCandidates, fetchAssociates, fetchInspectorCandidates, fetchInspectors, fetchManagerCandidates, fetchManagers, revokeAssociate, revokeInspector, revokeManager } from './assignments';
 
 describe('Manager-Zuordnungs-API', () => {
   afterEach(() => { vi.unstubAllGlobals(); resetApiClientForTests(); });
@@ -160,5 +160,20 @@ describe('Zugehörigen-API', () => {
       '/api/clients/Kunde/associates',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ username: 'anna' }) }),
     ]);
+  });
+
+  it('entzieht Zugehörigkeit mit kodiertem Benutzerpfad und bildet die echte Fehlerform ab', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf-token' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 404, code: 'ASSIGNMENT_NOT_FOUND', requestId: 'request-revoke' }), { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 503, code: 'ASSIGNMENT_INCOMPLETE', requestId: 'request-partial' }), { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(revokeAssociate('Ähre & Co', 'anna+tag')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1]).toMatchObject([
+      '/api/clients/%C3%84hre%20%26%20Co/associates/anna%2Btag', expect.objectContaining({ method: 'DELETE' }),
+    ]);
+    await expect(revokeAssociate('Kunde', 'anna')).rejects.toMatchObject({ status: 404, code: 'ASSIGNMENT_NOT_FOUND', requestId: 'request-revoke' });
+    await expect(revokeAssociate('Kunde', 'anna')).rejects.toMatchObject({ status: 503, code: 'ASSIGNMENT_INCOMPLETE', requestId: 'request-partial' });
   });
 });

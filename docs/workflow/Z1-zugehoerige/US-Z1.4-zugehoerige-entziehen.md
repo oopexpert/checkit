@@ -1,6 +1,6 @@
 # US-Z1.4: Administrator entzieht Zugehörige
 
-- **Status:** Draft
+- **Status:** Done (Rauchtest T4 in Z1.7)
 - **Etappe:** Z1 Zugehörige je Mandant
 - **Priorität:** Must – ein ausgeschiedener Benutzer muss den Mandanten verlieren, und kein Prüfer darf ohne Zugehörigkeit zurückbleiben. Schlank, Muster US-2.13.
 - **Abhängigkeiten:** US-Z1.3 (Seite, Liste), US-Z1.2 (Lesepfad „Prüfer braucht Zugehörigkeit“), US-1.6 (Benutzer löschen)
@@ -61,18 +61,25 @@ Als Administrator möchte ich einem Benutzer die Zugehörigkeit zu einem Mandant
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-19 | Product Owner, schlank, Muster US-2.13 |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | siehe git log | |
+| In Progress (**Beginn**) | 2026-12-19 21:23 | Backend |
+| Done (**Commit**) | siehe git log | Kein Review (Größe klein, Plan); Rauchtest in Z1.7 |
+
+## Umsetzungsabweichungen und reale Tests (beim Abschluss)
+
+- **Rauchtest (T4) in Z1.7** (wie Z1.3, Begründung dort); AC1/AC2 im Browser und 320 px bis dahin offen.
+- **Reale Tests:** `AssociateAssignmentServiceTest.revokeCascadesInspectorBeforeAssociationAndRecordsBothRoles` (+ Teilausfall, Manager `DENIED`, 404 ohne Protokoll); `LibraryClientAssignmentContractTest.revokeCascadesInspectorBeforeAssociationAndRetryHealsPartialFailure` (beide Stores; beobachtet am Checkpoint, dass das Prüferrecht schon weg ist, solange die Zugehörigkeit noch besteht: nie Prüfer ohne Zugehörigkeit) und `deletingUserRemovesClientRoleAssignments` (T3, AC7: Löschverhalten der Bibliothek); `AssociateHttpSliceTest.deleteRequiresSessionAndAdministratorBeforeLookup`, `deleteRequiresCsrfAndMissingCsrfIsForbidden`; Frontend `AssociatesPage.test` (Dialog mit Name und Folge, Entzug mit Fokus, `ASSIGNMENT_INCOMPLETE` hält den Dialog offen, `ASSIGNMENT_NOT_FOUND`, Doppelklick, axe).
+- **Gegenproben (Orchestrator, rot an erwarteter Assertion, Hash gleich):** G1 Associate-Entzug vor Prüfer-Entzug, G2 Prüfer-Entzug ausgelassen, G3 DELETE nur für Manager statt Administrator.
+- **Frontend-Fund:** Bei offenem Dialog nach `ASSIGNMENT_NOT_FOUND` lag der Fokus auf dem Dokument; jetzt auf „Schließen“.
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit | siehe `orchestration-summary.md` (Beginn 21:23) |
+| Zeilen der Story-Datei | ca. 90 |
 | Eigene AC | 8 |
 | Standardkriterien | 10 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| In Sandbox/Komponententests gefundene Mängel (auch 0) | |
-| Laufzahlen | |
+| Agentenübergaben | 3 (Backend, Frontend, Orchestrator-Läufe) |
+| Im Browser gefundene Mängel | n. p. (Rauchtest in Z1.7) |
+| In Sandbox/Komponententests gefundene Mängel (auch 0) | 1 (Fokus nach `ASSIGNMENT_NOT_FOUND`) |
+| Laufzahlen | Unit-Suite 547/0 (`z1-4-unit.log`), Startup 4/0, IT 11/0, Frontend 973/973 (`VERIFY: GRUEN`) |

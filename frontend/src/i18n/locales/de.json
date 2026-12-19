@@ -1050,6 +1050,12 @@
     "assign": "Zugehörigen zuordnen",
     "assignPending": "Zugehöriger wird zugeordnet…",
     "managerHelp": "Manager gehören automatisch zum Mandanten.",
+    "revoke": "Zugehörigen entziehen",
+    "revokeAccessible": "Zugehörigen entziehen: {{username}}",
+    "revokePending": "Zugehörigkeit wird entzogen…",
+    "revokeConfirmTitle": "Zugehörigen „{{username}}“ entziehen?",
+    "revokeConfirmDescription": "{{username}} verliert den Zugriff auf {{client}}. Eine vorhandene Prüferrolle für diesen Mandanten entfällt ebenfalls.",
+    "revokeNotFound": "{{username}} ist diesem Mandanten nicht mehr zugeordnet.",
     "errors": {
       "administratorCannotAssociate": "{{username}} ist Administrator und kann nicht Zugehöriger eines Mandanten sein.",
       "associateViaManager": "{{username}} ist Manager dieses Mandanten und gehört deshalb bereits dazu."

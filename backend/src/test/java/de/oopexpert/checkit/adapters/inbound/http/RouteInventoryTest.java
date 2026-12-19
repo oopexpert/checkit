@@ -81,6 +81,7 @@ class RouteInventoryTest {
             assertTrue(routes.contains("GET /api/clients/{client}/associates"), routes.toString());
             assertTrue(routes.contains("GET /api/clients/{client}/associate-candidates"), routes.toString());
             assertTrue(routes.contains("POST /api/clients/{client}/associates"), routes.toString());
+            assertTrue(routes.contains("DELETE /api/clients/{client}/associates/{username}"), routes.toString());
             assertTrue(routes.contains("GET /api/my/clients"), routes.toString());
             assertTrue(routes.contains("GET /api/my/clients/{client}"), routes.toString());
             assertTrue(routes.contains("GET /api/my/recent-changes"), routes.toString());

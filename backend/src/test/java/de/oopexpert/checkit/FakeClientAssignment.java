@@ -185,6 +185,49 @@ public class FakeClientAssignment extends ClientAssignmentPort {
         return managers != null && managers.remove(normalize(username))
                 ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
+    @Override public de.oopexpert.checkit.domain.assignment.AssociateRevocation revokeAssociate(long clientId, String username) {
+        String normalized = normalize(username);
+        if (!viewRightHolders(clientId).contains(normalized)) {
+            return new de.oopexpert.checkit.domain.assignment.AssociateRevocation(false, false);
+        }
+        if (managers(clientId).contains(normalized)) {
+            throw new de.oopexpert.checkit.domain.shared.FieldConflictException("ASSOCIATE_VIA_MANAGER",
+                    List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_VIA_MANAGER")));
+        }
+
+        boolean inspectorRevoked = false;
+        if (inspectors(clientId).contains(normalized)) {
+            called("revoke_associate_before_inspector_revoke");
+            removeInspector(clientId, normalized);
+            inspectorRevoked = true;
+        }
+
+        boolean associatePresent = associatesByClient.getOrDefault(clientId, List.of()).contains(normalized)
+                || assignedAssociatesByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).contains(normalized);
+        if (!associatePresent) {
+            return new de.oopexpert.checkit.domain.assignment.AssociateRevocation(false, inspectorRevoked);
+        }
+        try {
+            called("revoke_associate_before_associate_revoke");
+            associatesByClient.put(clientId, associatesByClient.getOrDefault(clientId, List.of()).stream()
+                    .filter(name -> !name.equals(normalized)).toList());
+            assignedAssociatesByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(normalized);
+            return new de.oopexpert.checkit.domain.assignment.AssociateRevocation(true, inspectorRevoked);
+        } catch (RuntimeException failure) {
+            if (inspectorRevoked) {
+                throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
+            }
+            throw failure;
+        }
+    }
+
+    private void removeInspector(long clientId, String username) {
+        assignedInspectorsByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(username);
+        explicitInspectorsByClient.put(clientId, explicitInspectorsByClient.getOrDefault(clientId, List.of()).stream()
+                .filter(name -> !name.equals(username)).toList());
+        List<String> configured = inspectorsByClient.getOrDefault(clientId, List.of());
+        inspectorsByClient.put(clientId, configured.stream().filter(name -> !name.equals(username)).toList());
+    }
     @Override public void reconcileReaders(java.util.Collection<String> usernames) {
         called("reconcileReaders");
         for (String username : usernames) {

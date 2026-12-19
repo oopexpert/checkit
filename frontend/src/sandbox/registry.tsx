@@ -388,6 +388,8 @@ export const qualityElementTypeRenameScenarios = [
 export const associateScenarios = [
   scenario('associates-empty', 'Keine Zugehörigen'),
   scenario('associates-list', 'Zugehörige vorhanden'),
+  scenario('associates-revoke-incomplete', 'Entzug: Teilausfall'),
+  scenario('associates-revoke-manager-conflict', 'Entzug: Managerkonflikt'),
 ];
 const sampleAssignments: CategoryTypeAssignment[] = [
   { name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 },
@@ -552,6 +554,9 @@ export const registry: SandboxEntry[] = [
     const backend = new FakeAssociateBackend();
     backend.setCandidates(['anna', 'bernd']);
     if (s.id === 'associates-list') backend.setAssociates(['anna']);
+    if (s.id.startsWith('associates-revoke-')) backend.setAssociates(['anna']);
+    if (s.id === 'associates-revoke-incomplete') backend.failNextRevocation(503, 'ASSIGNMENT_INCOMPLETE');
+    if (s.id === 'associates-revoke-manager-conflict') backend.failNextRevocation(409, 'ASSOCIATE_VIA_MANAGER');
     return <AssociatesPage deps={{ backend, clientName: control.client }} />;
   } },
   { id: 'my-clients-associate', title: 'Meine Mandanten als Zugehöriger', scenarios: [scenario('associate', 'Zugehöriger')], render: (_s, control) => {

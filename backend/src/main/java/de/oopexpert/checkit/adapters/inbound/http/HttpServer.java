@@ -184,6 +184,8 @@ public class HttpServer {
                 associateAssignmentController::candidates, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, AssociateAssignmentController.PATH, associateAssignmentController::assign,
                 RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, AssociateAssignmentController.PATH + "/{username}",
+                associateAssignmentController::revoke, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH, clientController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH + "/{name}", clientController::find, RouteRole.SESSION_REQUIRED);

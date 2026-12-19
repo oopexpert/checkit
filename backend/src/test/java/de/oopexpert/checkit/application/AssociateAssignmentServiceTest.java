@@ -38,6 +38,9 @@ class AssociateAssignmentServiceTest {
         assignments.admins = Set.of("security_admin");
         assignments.technical = Set.of("service_account");
         assignments.change = AssignmentChange.CHANGED;
+        assignments.associates = new LinkedHashSet<>(Set.of("existing"));
+        assignments.inspectors.clear();
+        assignments.failNextRevokeStep = null;
         failAuthorities = false;
     }
 
@@ -138,6 +141,59 @@ class AssociateAssignmentServiceTest {
         assertEquals("ASSOCIATE_VIA_MANAGER", entries.getFirst().reason());
     }
 
+    @Test
+    void revokeCascadesInspectorBeforeAssociationAndRecordsBothRoles() {
+        assignments.associates.add("anna");
+        assignments.inspectors.add("anna");
+        service().revokeAssociate(ref(), "ANNA");
+        assertEquals(List.of("ensureAuthorities", "revokeAssociate:anna"), operations);
+        assertEquals(List.of(AssignmentLogEntry.Role.INSPECTOR, AssignmentLogEntry.Role.ASSOCIATE),
+                entries.stream().map(AssignmentLogEntry::role).toList());
+        assertTrue(entries.stream().allMatch(entry -> entry.action() == AssignmentLogEntry.Action.REVOKE
+                && entry.outcome() == AssignmentLogEntry.Outcome.SUCCESS));
+    }
+
+    @Test
+    void partialFailureNeverLeavesInspectorWithoutAssociationAndRetryCompletes() {
+        assignments.associates.add("anna");
+        assignments.inspectors.add("anna");
+        assignments.failNextRevokeStep("revoke_associate_before_associate_revoke");
+        assertThrows(de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException.class,
+                () -> service().revokeAssociate(ref(), "anna"));
+        assertTrue(assignments.inspectors.isEmpty());
+        assertTrue(assignments.associates.contains("anna"));
+        assertEquals(1, entries.size());
+        assertEquals(AssignmentLogEntry.Role.ASSOCIATE, entries.getFirst().role());
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+
+        entries.clear();
+        service().revokeAssociate(ref(), "anna");
+        assertTrue(!assignments.associates.contains("anna"));
+        assertEquals(List.of(AssignmentLogEntry.Role.ASSOCIATE), entries.stream().map(AssignmentLogEntry::role).toList());
+    }
+
+    @Test
+    void firstStepFailureLeavesBothAssignmentsAndManagerDenialIsRecorded() {
+        assignments.associates.add("anna");
+        assignments.inspectors.add("anna");
+        assignments.failNextRevokeStep("revoke_associate_before_inspector_revoke");
+        assertThrows(IllegalStateException.class, () -> service().revokeAssociate(ref(), "anna"));
+        assertTrue(assignments.inspectors.contains("anna"));
+        assertTrue(assignments.associates.contains("anna"));
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+
+        entries.clear();
+        assignments.managers.add("manager");
+        assertEquals("ASSOCIATE_VIA_MANAGER", assertThrows(FieldConflictException.class,
+                () -> service().revokeAssociate(ref(), "manager")).code());
+        assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
+
+        entries.clear();
+        assertEquals("ASSIGNMENT_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.shared.NotFoundException.class,
+                () -> service().revokeAssociate(ref(), "missing")).code());
+        assertTrue(entries.isEmpty());
+    }
+
     private AssociateAssignmentService service() {
         ClientAccessPort access = new ClientAccessPort() {
             @Override public void ensureAuthorities() {
@@ -169,6 +225,8 @@ class AssociateAssignmentServiceTest {
         private Set<String> technical;
         private AssignmentChange change;
         private RuntimeException assignmentFailure;
+        private final Set<String> inspectors = new LinkedHashSet<>();
+        private String failNextRevokeStep;
 
         @Override public boolean userExists(String username) {
             operations.add("exists:" + username);
@@ -191,6 +249,37 @@ class AssociateAssignmentServiceTest {
             operations.add("assignAssociate:" + username);
             if (assignmentFailure != null) throw assignmentFailure;
             return change;
+        }
+        @Override public de.oopexpert.checkit.domain.assignment.AssociateRevocation revokeAssociate(long id, String username) {
+            operations.add("revokeAssociate:" + username);
+            if (managers.contains(username)) {
+                throw new FieldConflictException("ASSOCIATE_VIA_MANAGER",
+                        List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_VIA_MANAGER")));
+            }
+            boolean inspectorRevoked = false;
+            if (inspectors.contains(username)) {
+                revokeStep("revoke_associate_before_inspector_revoke");
+                inspectors.remove(username);
+                inspectorRevoked = true;
+            }
+            boolean associateRevoked = false;
+            if (associates.contains(username)) {
+                try {
+                    revokeStep("revoke_associate_before_associate_revoke");
+                    associates.remove(username);
+                    associateRevoked = true;
+                } catch (RuntimeException failure) {
+                    if (inspectorRevoked) throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
+                    throw failure;
+                }
+            }
+            return new de.oopexpert.checkit.domain.assignment.AssociateRevocation(associateRevoked, inspectorRevoked);
+        }
+        private void failNextRevokeStep(String step) { failNextRevokeStep = step; }
+        private void revokeStep(String step) {
+            if (!step.equals(failNextRevokeStep)) return;
+            failNextRevokeStep = null;
+            throw new IllegalStateException("injected " + step);
         }
     }
 }

@@ -46,9 +46,6 @@ class AssociateHttpSliceTest {
         assignments.setManagers(1, List.of("manager"));
         assignments.setAssociates(1, List.of("existing"));
         assignments.setAdministrators(Set.of("security_admin", "password-change-required-admin"));
-        assignments.setManagers(2, List.of("foreign-manager"));
-        assignments.setAssociates(3, List.of("associate-user"));
-        assignments.setAssociates(4, List.of("associate-user"));
     }
 
     @Test
@@ -80,6 +77,7 @@ class AssociateHttpSliceTest {
     @Test
     void assignmentReturnsNormalizedUsernameAndStableFieldErrors() {
         SliceHttpClient administrator = login("security_admin");
+        assignments.setUsernames(List.of("zebra", "anna", "existing", "manager", "security_admin", "tech", "associate-user"));
         HttpResponse<String> created = administrator.post("/api/clients/Acme/associates", "{\"username\":\" ANNA \"}");
         assertEquals(201, created.statusCode(), created.body());
         assertEquals("{\"username\":\"anna\"}", created.body());
@@ -102,13 +100,24 @@ class AssociateHttpSliceTest {
         assertTrue(managerConflict.body().contains("\"field\":\"username\""), managerConflict.body());
         assertProblem(administrator.post("/api/clients/Acme/associates", "{\"username\":\"existing\"}"),
                 409, "ASSIGNMENT_ALREADY_EXISTS");
+
+        assignments.setAssociates(1, List.of("anna", "existing", "zebra"));
+        assignments.setExplicitInspectors(1, List.of("anna"));
+        HttpResponse<String> cascaded = administrator.delete("/api/clients/Acme/associates/anna");
+        assertEquals(204, cascaded.statusCode(), cascaded.body());
+        assertFalse(administrator.get("/api/clients/Acme/associates").body().contains("anna"));
+        assignments.setAssociates(1, List.of("existing", "zebra"));
+        assertEquals(204, administrator.delete("/api/clients/Acme/associates/zebra").statusCode());
+        assertProblem(administrator.delete("/api/clients/Acme/associates/absent"), 404, "ASSIGNMENT_NOT_FOUND");
+        assertProblem(administrator.delete("/api/clients/Missing/associates/absent"), 404, "CLIENT_NOT_FOUND");
+        assertProblem(administrator.delete("/api/clients/Acme/associates/manager"), 409, "ASSOCIATE_VIA_MANAGER");
     }
 
     @Test
     void routesRequireSessionAndAdministratorBeforeLookupAndBodyParsing() {
         clients.startRecordingLookups();
-        access.clearCalls();
         assignments.clearCalls();
+        access.clearCalls();
         SliceHttpClient anonymous = new SliceHttpClient(application.httpPort());
         anonymous.session();
         assertEquals(401, anonymous.get("/api/clients/missing/associates").statusCode());
@@ -116,7 +125,10 @@ class AssociateHttpSliceTest {
         assertEquals(401, anonymous.post("/api/clients/missing/associates", "not-json").statusCode());
 
         for (String username : List.of("ordinary-user", "inspector", "foreign-manager", "associate-user")) {
-            if (username.equals("associate-user")) assignments.addUsername(username);
+            if (username.equals("associate-user")) {
+                assignments.addUsername(username);
+                assignments.setAssociates(2, List.of("associate-user"));
+            }
             if (username.equals("inspector")) access.setClientRoles(java.util.Map.of(2L,
                     de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR));
             if (username.equals("foreign-manager")) access.setClientRoles(java.util.Map.of(2L,
@@ -127,12 +139,40 @@ class AssociateHttpSliceTest {
             assertForbidden(nonAdministrator.get("/api/clients/missing/associates"));
             assertForbidden(nonAdministrator.get("/api/clients/missing/associate-candidates"));
             assertForbidden(nonAdministrator.post("/api/clients/missing/associates", "not-json"));
+            assertForbidden(nonAdministrator.delete("/api/clients/missing/associates/associate-user"));
         }
+        assignments.clearCalls();
+        access.clearCalls();
+        clients.clearCalls();
         SliceHttpClient forced = login("password-change-required-admin");
         assertProblem(forced.get("/api/clients/Acme/associates"), 403, "PASSWORD_CHANGE_REQUIRED");
         assertTrue(clients.calls().isEmpty(), clients.calls().toString());
         assertTrue(access.calls().isEmpty(), access.calls().toString());
         assertTrue(assignments.calls().isEmpty(), assignments.calls().toString());
+        clients.stopRecordingLookups();
+    }
+
+    @Test
+    void deleteRequiresSessionAndAdministratorBeforeLookup() {
+        clients.startRecordingLookups();
+        assignments.clearCalls();
+        access.clearCalls();
+        SliceHttpClient anonymous = new SliceHttpClient(application.httpPort());
+        anonymous.session();
+        assertEquals(401, anonymous.delete("/api/clients/missing/associates/anna").statusCode());
+        for (String username : List.of("ordinary-user", "inspector", "foreign-manager", "associate-user")) {
+            if (username.equals("associate-user")) assignments.addUsername(username);
+            if (username.equals("inspector")) access.setClientRoles(java.util.Map.of(2L,
+                    de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR));
+            if (username.equals("foreign-manager")) access.setClientRoles(java.util.Map.of(2L,
+                    de.oopexpert.checkit.domain.client.ClientRole.MANAGER));
+            if (username.equals("associate-user")) access.setClientRoles(java.util.Map.of(3L,
+                    de.oopexpert.checkit.domain.client.ClientRole.ASSOCIATE));
+            assertForbidden(login(username).delete("/api/clients/missing/associates/anna"));
+        }
+        assertTrue(clients.calls().isEmpty());
+        assertTrue(assignments.calls().isEmpty());
+        assertTrue(access.calls().isEmpty());
         clients.stopRecordingLookups();
     }
 
@@ -144,10 +184,28 @@ class AssociateHttpSliceTest {
         assertProblem(administrator.postWithCsrf("/api/clients/Acme/associates", "{\"username\":\"anna\"}", "wrong"),
                 403, "CSRF_INVALID");
 
+        assignments.setAssociates(1, List.of("anna", "zebra"));
+        assignments.setExplicitInspectors(1, List.of("anna"));
+
         access.setAuthoritiesAvailable(false);
         assertProblem(administrator.post("/api/clients/Acme/associates", "{\"username\":\"anna\"}"),
                 503, "RIGHTS_SETUP_UNAVAILABLE");
         access.setAuthoritiesAvailable(true);
+        assignments.setAssociates(1, List.of("anna", "zebra"));
+        assignments.setExplicitInspectors(1, List.of("anna"));
+        assignments.failNext("revoke_associate_before_associate_revoke", new IllegalStateException("injected"));
+        assertProblem(administrator.delete("/api/clients/Acme/associates/anna"), 503, "ASSIGNMENT_INCOMPLETE");
+        assertTrue(assignments.associates(1).contains("anna"));
+        assertFalse(assignments.inspectors(1).contains("anna"));
+        assertEquals(204, administrator.delete("/api/clients/Acme/associates/anna").statusCode());
+    }
+
+    @Test
+    void deleteRequiresCsrfAndMissingCsrfIsForbidden() {
+        SliceHttpClient administrator = login("security_admin");
+        assertProblem(administrator.deleteWithoutCsrf("/api/clients/Acme/associates/anna"), 403, "CSRF_INVALID");
+        assertProblem(administrator.deleteWithCsrf("/api/clients/Acme/associates/anna", "wrong"),
+                403, "CSRF_INVALID");
     }
 
     private static SliceHttpClient login(String username) {

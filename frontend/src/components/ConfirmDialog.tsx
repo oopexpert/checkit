@@ -32,6 +32,8 @@ export function ConfirmDialog({ open, title, description, cancelLabel, confirmLa
       dialog.showModal();
       wasOpen.current = true;
       cancelRef.current?.focus();
+    } else if (open && dialog.open && !confirmAvailable) {
+      cancelRef.current?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -39,7 +41,7 @@ export function ConfirmDialog({ open, title, description, cancelLabel, confirmLa
       wasOpen.current = false;
       returnFocusRef.current?.focus();
     }
-  }, [open, returnFocusRef]);
+  }, [open, confirmAvailable, returnFocusRef]);
 
   return <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
      onCancel={(event) => { if (cancelDisabled) event.preventDefault(); else onCancel(); }} onKeyDown={(event) => {
