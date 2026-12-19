@@ -16,6 +16,7 @@ public class FakeClientAccess extends ClientAccessPort {
     public void allowManager(long clientId) { manageableClients.add(clientId); }
     public void reset() { manageableClients.clear(); registeredClients.clear(); clientRoles = java.util.Map.of(); authoritiesAvailable = true; calls.clear(); failures.clear(); }
     public java.util.List<String> calls() { return java.util.List.copyOf(calls); }
+    public void clearCalls() { calls.clear(); }
     public void failNext(String call, RuntimeException failure) { failures.put(call, failure); }
     private void called(String call) {
         calls.add(call);

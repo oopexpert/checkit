@@ -75,6 +75,7 @@ abstract class LibraryClientAssignmentFixture {
             @Override public javax.sql.DataSource dataSource() { return null; }
         }, new de.oopexpert.checkit.ClientExistencePort() {
             @Override public boolean exists(long clientId) { return clients.containsKey(clientId); }
+            @Override public List<Long> allIds() { return List.copyOf(clients.keySet()); }
         }, new Settings());
         library.initialize(securityConfig());
         security = library.useCase();
@@ -89,6 +90,7 @@ abstract class LibraryClientAssignmentFixture {
         clientAccess = new LibraryClientAccess(library, new SecurityExceptionTranslator(), refs,
                 new de.oopexpert.checkit.ClientExistencePort() {
                     @Override public boolean exists(long clientId) { return clients.containsKey(clientId); }
+                    @Override public List<Long> allIds() { return List.copyOf(clients.keySet()); }
                 });
         clientAccess.ensureAuthorities();
         manager = authority("ROLE_MANAGER");

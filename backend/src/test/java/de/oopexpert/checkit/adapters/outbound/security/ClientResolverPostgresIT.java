@@ -2,6 +2,7 @@ package de.oopexpert.checkit.adapters.outbound.security;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -25,6 +26,7 @@ import de.oopexpert.checkit.support.TestDatabase;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import java.util.List;
 
 @Tag("integration")
 class ClientResolverPostgresIT {
@@ -63,6 +65,7 @@ class ClientResolverPostgresIT {
             security.grantPermission(new GrantPermissionCommand(SubjectId.of(userId), right.authorityId(), targetId));
             assertTrue(security.hasPermission(SubjectId.of(userId), right.authorityId(), targetId));
             assertTrue(exists.exists(CLIENT_ID));
+            assertEquals(List.of(CLIENT_ID), exists.allIds());
 
             security.unregisterSecuredObject(new UnregisterSecuredObjectCommand(
                     new SecuredObjectId(CLIENT_ID, ClientSecuredObject.class.getName())));

@@ -70,7 +70,7 @@ class OriginGuardTest {
         });
         Settings settings = new Settings();
         SessionCookies sessionCookies = new SessionCookies(settings);
-        SessionContext session = new SessionContext(new AuthService(new AuthenticationPort() { }));
+        SessionContext session = new SessionContext(new AuthService(new AuthenticationPort() { }, new de.oopexpert.checkit.ClientAccessPort() { }));
         return new TestContext(context, headers, new CsrfProtection(sessionCookies, session, settings));
     }
 

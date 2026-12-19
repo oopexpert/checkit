@@ -1,6 +1,6 @@
 # US-Z1.2: Bestandsmigration der Prüfer und Prüfer-Lesepfad „Prüfrecht UND Sicht-Recht“
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** Z1 Zugehörige je Mandant
 - **Priorität:** Must – ohne Migration wären alle bestehenden Prüfer nach der Verschärfung ausgesperrt; ohne die Verschärfung könnte ein Prüfer ohne Zugehörigkeit weiterarbeiten.
 - **Abhängigkeiten:** US-Z1.1 (Rolle und Recht); Reihenfolge in sich: erst Migration, dann Scharfschalten der strengen Lesepfad-Regel (letzter Schritt des Bootstraps)
@@ -61,17 +61,26 @@ Als Administrator möchte ich, dass jeder bereits eingetragene Prüfer beim Upda
 |---|---|---|
 | Draft | 2026-12-19 | Product Owner |
 | Draft (geändert) | 2026-12-19 | Abgleich mit `design.md`: Bootstrap in der Administratorsitzung mit Übergangsmodus statt „vor Freigabe des Servers“ (AC1, AC3, AC4, AC7, AC8, Prüfung) |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | siehe git log | |
+| In Progress (**Beginn**) | 2026-12-19 16:03 | Backend Teil A |
+| Done (**Commit**) | siehe git log | Review mit 1 hohen und 2 mittleren Befunden, behoben bzw. belegt; Rest ins Backlog |
+
+## Umsetzungsabweichungen und reale Tests (beim Abschluss)
+
+- **Reale Tests statt der Vorschlagsnamen (T1/T3):** Die Prüftabelle nennt `AssociateMigrationTest`, `LibraryClientAccessTest`, `InspectorAccessHttpSliceTest`. Umgesetzt sind: `LibraryClientAccessContractTest.associateMigrationFromLegacyStateIsIdempotentAndKeepsLegacyAccess` (beide Stores; echter Altzustand: 6 Referenzen, Manager ohne Zugehörigen-Komposition, Mandanten-Allowlist ohne Zugehörigen; Prüfer ohne Zugehörigkeit sehen ihre Mandanten im Übergangsmodus, nach dem Bootstrap explizite Zugehörigkeit, Manager und Administratoren ohne, zweiter Lauf ändert nichts, Fehlerinjektion bei der zweiten Vergabe lässt die Referenzen im Altzustand und die Wiederholung ergänzt nur den Rest); `…inspectorNeedsInspectAndViewWhileManagerAndAssociateRolesRemainDistinct` (strenger Modus, Schnittmenge, `canInspect`, Rangfolge); `…bootstrapRemovesViewFromDirtyInspectorRole`; `AuthServiceTest.administratorLoginAndPasswordChangeTriggerBootstrapButFailuresDoNotChangeAuthenticationResult`; `ClientResolverPostgresIT` (`allIds` des JDBC-Adapters).
+- **AC6, HTTP:** Der 404 für Prüfer ohne Zugehörigkeit folgt aus der Rollenkarte des Adapters; ein Slice-Test mit `FakeClientAccess` wäre eine Trivialität und entfällt (Vertragstest ist die richtige Ebene).
+- **AC4, Protokoll:** „Kein Eintrag im Vergabe-Protokoll“ ist strukturell gesichert (der Adapter kennt `assignment_log` nicht); die nie fehlschlagende Test-Assertion wurde entfernt.
+- **Gegenproben (Orchestrator, Wrapper mit Hash-Wiederherstellung, je rot an der erwarteten Assertion):** G1 Migration entfernt („Prüfer hat explizite Zugehörigkeit“), G2 Legacy-Zweig entfernt („Prüfer sieht Mandant … im unveränderten Legacy-Modus“), G3 Migration vor die Manager-Komposition („Manager erhält keine ausdrückliche Zugehörigkeit“), G4 Migration vor die Allowlist („Bestandsmigration muss nach der Client-Allowlist laufen…“), G5 Schnittmenge entfernt, G6 `canInspect` ohne Sicht-Recht.
+- **Sporadischer Server-Slice-Fehler (vorbestehend):** In der vollen Suite scheitert gelegentlich genau ein `*HttpSliceTest` mit `IOException: HTTP/1.1 header parser received no bytes` (Windows: Verbindung softwaregesteuert abgebrochen). Basisvergleich auf einer Kopie von HEAD 8a4e0db: dasselbe in 2 von 3 Läufen (`CheckElementHttpSliceTest`, `CheckEntryHttpSliceTest`); die betroffene Klasse einzeln 3 von 3 grün. Nicht durch Z1.2 verursacht; Backlog.
+- **Backlog aus dem Review:** M3 Laufzeit der Migration bei vielen Mandanten (2N+1 Graphladungen, Messung gegen PostgreSQL), N1 zwei Vertragsmethoden laufen auch als T3, N3 Logzeilen ohne Test, N5 Zeitfenster Prüfer-Vergabe während der Migration, N6 `LibraryClientAccess` 426 Zeilen (Auslagerung `AssociateMigration`).
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit | siehe `orchestration-summary.md` (Beginn 16:03; ca. 2,5 h verloren durch Handarbeit des Entwicklers an Gegenproben) |
+| Zeilen der Story-Datei | ca. 100 |
 | Eigene AC | 8 |
 | Standardkriterien | 2 |
-| Agentenübergaben | |
+| Agentenübergaben | 8 (Backend A (abgebrochen), Orchestrator-Gegenproben, Backend B, Suite-Reparatur, Review, Nachbesserung, Orchestrator-Läufe) |
 | Im Browser gefundene Mängel | n. p. (kein Frontend) |
-| Laufzahlen | |
+| Laufzahlen | siehe Etappenprotokoll |

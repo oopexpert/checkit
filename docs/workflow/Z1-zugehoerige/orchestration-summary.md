@@ -65,3 +65,6 @@ Beginn des Vorhabens: 2026-12-19 14:21 (Auftrag zur Umsetzung). Je Story Zeit bi
 |---|---|---|---|
 | Spike | 14:21 | 14:43 | 1 Auftrag |
 | Stories + Design (parallel) | 14:44 | 14:57 | 2 Auftraege |
+| Z1.1 | 14:59 | 16:02 (Commit 8a4e0db) | 7 Uebergaben, Review mit 1 hohem Befund (Obergrenze fail-open-Fenster), alle Befunde behoben; 63 Minuten |
+| Z1.2 Backend A (Migration) | 16:03 | ca. 19:00 | **Ueberschreitung:** Entwickler verlor rund 2,5 Stunden in Handarbeit an Gegenproben (Mutationsskripte, Wiederherstellung, Logs ohne Ergebnis). Code und Tests waren um 16:48 fertig; die Gegenproben fuehrte der Orchestrator selbst per deterministischem Wrapper in 3 Minuten aus (beide rot an erwarteter Assertion, Hash gleich). **Lehre:** Gegenproben nie dem Entwickler per Hand ueberlassen; Entwickler liefert exakte Spezifikation (Datei, Suchtext mit genau 1 Treffer, Ersatz, Test, erwartete Meldung), Orchestrator fuehrt sie mit Wrapper (Sicherung, Mutation, Lauf, Wiederherstellung per Hash in `finally`) aus. Zusaetzlich: komplette Unit-Suite vom Orchestrator fand 13 rote Tests (Fixtures ohne `allIds()`), die der Entwickler mit gezielten Laeufen nicht sah. |
+| Z1.2 Backend B (strenger Lesepfad) | 19:04 | 19:06 | 1 Auftrag (1,5 min), Folgeauftrag Suite-Reparatur 2 min |

@@ -1,10 +1,12 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.domain.client.AuthorityReference;
+import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.AuthorityRefPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.adapters.shared.Settings;
@@ -100,6 +102,7 @@ abstract class LibraryClientAccessContractTest {
         return new LibraryClientAccess(library, new SecurityExceptionTranslator(), refs,
                 new de.oopexpert.checkit.ClientExistencePort() {
                     @Override public boolean exists(long clientId) { return clients.containsKey(clientId); }
+                    @Override public List<Long> allIds() { return List.copyOf(clients.keySet()); }
                 }) {
             @Override
             protected void bootstrapStepCompleted(String step) {
@@ -107,6 +110,12 @@ abstract class LibraryClientAccessContractTest {
                         ? new IllegalStateException("injected bootstrap step failure") : failAtStep(step);
                 if (failStep != null && failStep.equals(step)) failStep = null;
                 if (injected != null) throw injected;
+                if (step.equals("associate_migration")) associateMigrationRuns++;
+                if (step.equals("associate_migration_granted")) migrationGrantCount++;
+                if (step.equals("associate_migration_granted") && migrationGrantCount == failMigrationGrantNumber) {
+                    failMigrationGrantNumber = 0;
+                    throw new IllegalStateException("injected migration grant failure");
+                }
             }
         };
     }
@@ -131,8 +140,15 @@ abstract class LibraryClientAccessContractTest {
     private String failStep;
 
     private boolean elevated;
+    private int migrationGrantCount;
+    private int failMigrationGrantNumber;
+    private int associateMigrationRuns;
 
     protected void failNextBootstrapStep(String step) { failStep = step; }
+    protected void failOnMigrationGrant(int number) {
+        failMigrationGrantNumber = number;
+        migrationGrantCount = 0;
+    }
 
     protected void initializePersistence() { }
 
@@ -168,16 +184,33 @@ abstract class LibraryClientAccessContractTest {
         }, clientAccess);
         security.login(new LoginCommand(ADMIN, INITIAL_PASSWORD));
         security.changeOwnPassword(new ChangeOwnPasswordCommand(INITIAL_PASSWORD, PASSWORD));
-        for (String username : List.of("manager_a", "manager_b", "inspector", "reader", "ordinary", "target")) {
+        for (String username : List.of("manager_a", "manager_b", "inspector", "inspector_second", "reader", "ordinary", "target")) {
             users.put(username, security.createUser(new CreateUserCommand(username, USER_PASSWORD)).id());
         }
+        users.put("administrator_inspector", security.createUser(
+                new CreateUserCommand("administrator_inspector", USER_PASSWORD)).id());
         registerClients();
+        AuthorityId securityAdministratorRole = security.getRoles().stream()
+                .filter(item -> item.name().equals("Security Administrator")).findFirst().orElseThrow().authorityId();
+        Set<AuthorityId> initialRootAllowance = new java.util.LinkedHashSet<>(
+                List.of(action(SecurityAction.USER_READ), action(SecurityAction.PERMISSION_GRANT), securityAdministratorRole));
+        security.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(SecuritySystem.class.getName(), initialRootAllowance));
         clientAccess.ensureAuthorities();
         readAuthorityReferences();
-        grant("manager_a", manager, client(1));
-        grant("manager_b", manager, client(2));
-        grant("inspector", inspector, client(1));
-        grant("reader", reader, root);
+        admin(() -> {
+            users.put(ADMIN, security.getUsers().stream().filter(user -> user.name().equals(ADMIN))
+                    .findFirst().orElseThrow().id());
+            grant("administrator_inspector", action(SecurityAction.PERMISSION_GRANT), root);
+            grant("manager_a", manager, client(1));
+            grant("manager_b", manager, client(2));
+            grant("inspector", inspector, client(1));
+            grant("inspector_second", inspector, client(1));
+            grant("manager_a", inspector, client(1));
+            grant("inspector", inspector, client(2));
+            grant("administrator_inspector", inspector, client(2));
+            grant(ADMIN, inspector, client(2));
+            grant("reader", reader, root);
+        });
         security.logout();
     }
 
@@ -227,10 +260,9 @@ abstract class LibraryClientAccessContractTest {
     void createsUserDirectoryReaderRoleWithRootAllowance() {
         admin(() -> {
             assertEquals(Set.of(action(SecurityAction.USER_READ)), role(READER_ROLE).containedRights());
-            assertTrue(authorityIds(SecuritySystem.class.getName()).contains(reader));
-            assertTrue(authorityIds(SecuritySystem.class.getName()).contains(
-                    security.getRoles().stream().filter(item -> item.name().equals("Security Administrator"))
-                            .findFirst().orElseThrow().authorityId()));
+            assertTrue(authorityIds(SecuritySystem.class.getName()).contains(reader), "Reader role remains allowed at root");
+            assertTrue(authorityIds(SecuritySystem.class.getName()).containsAll(
+                    Set.of(action(SecurityAction.USER_READ), action(SecurityAction.PERMISSION_GRANT))));
         });
     }
 
@@ -486,6 +518,48 @@ abstract class LibraryClientAccessContractTest {
     }
 
     @Test
+    void inspectorNeedsInspectAndViewWhileManagerAndAssociateRolesRemainDistinct() {
+        as("inspector", () -> {
+            assertTrue(clientAccess.myClientRoles().isEmpty(),
+                    "Pruefer ohne ausdrueckliches Sicht-Recht erscheint an keinem Mandanten");
+            assertFalse(clientAccess.canInspect(1), "Pruefer ohne Sicht-Recht kann nicht pruefen");
+            return null;
+        });
+
+        admin(() -> {
+            grant("inspector", associate, client(1));
+            grant("inspector", associate, client(2));
+        });
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, ClientRole.INSPECTOR, 2L, ClientRole.INSPECTOR), clientAccess.myClientRoles());
+            assertTrue(clientAccess.canInspect(1), "Pruefer mit INSPECT und VIEW kann pruefen");
+            return null;
+        });
+        as("manager_a", () -> {
+            assertEquals(Map.of(1L, ClientRole.MANAGER), clientAccess.myClientRoles());
+            assertTrue(clientAccess.canInspect(1), "Manager hat INSPECT und VIEW ueber Rollenkomposition");
+            return null;
+        });
+        admin(() -> grant("target", associate, client(1)));
+        as("target", () -> {
+            assertEquals(Map.of(1L, ClientRole.ASSOCIATE), clientAccess.myClientRoles());
+            assertFalse(clientAccess.canInspect(1), "reiner Zugehoeriger hat kein Pruefrecht");
+            return null;
+        });
+    }
+
+    @Test
+    void bootstrapRemovesViewFromDirtyInspectorRole() {
+        admin(() -> {
+            security.addRightToRole(new AddRightToRoleCommand(role(INSPECTOR_ROLE).id(), viewRight));
+            assertTrue(role(INSPECTOR_ROLE).containedRights().contains(viewRight), "Fixture ist absichtlich verschmutzt");
+            clientAccess.ensureAuthorities();
+            assertEquals(Set.of(inspectRight), role(INSPECTOR_ROLE).containedRights(),
+                    "Bootstrap stellt Inspector ohne VIEW wieder her");
+        });
+    }
+
+    @Test
     void abortAtEachBootstrapCheckpointFailsClosedAndRetryCompletes() {
         List<String> checkpoints = List.of("rights", "roles", "manager_ceiling_ready", "role_contents",
                 "client_allowance", "before_references");
@@ -548,6 +622,9 @@ abstract class LibraryClientAccessContractTest {
     }
 
     protected void clearAuthorityReferencesForTest() { testReferences = Map.of(); }
+    protected void replaceAuthorityReferencesForTest(Map<String, AuthorityReference> values) {
+        authorityRefPort.complete(values);
+    }
     protected void afterTestFixturesClosed() { }
 
     @Test
@@ -570,6 +647,143 @@ abstract class LibraryClientAccessContractTest {
         clientAccess.ensureAuthorities();
         readAuthorityReferences();
         assertEquals(8, storedAuthorityReferences().size());
+    }
+
+    @Test
+    void associateMigrationFromLegacyStateIsIdempotentAndKeepsLegacyAccess() {
+        Map<String, AuthorityReference> current = storedAuthorityReferences();
+        Map<String, AuthorityReference> legacy = new LinkedHashMap<>(current);
+        legacy.remove("RIGHT_VIEW");
+        legacy.remove("ROLE_ASSOCIATE");
+        legacy.put("RIGHT_USER_READ", current.get("RIGHT_USER_READ"));
+        legacy.put(READER_REFERENCE, current.get(READER_REFERENCE));
+        assertEquals(6, legacy.size(), "Legacyzustand besteht exakt aus den sechs Vorversionsreferenzen");
+        admin(() -> {
+            security.removeRightFromRole(new de.oopexpert.security.ports.inbound.command.RemoveRightFromRoleCommand(
+                    role(MANAGER_ROLE).id(), associate));
+            security.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(CLIENT_TYPE, Set.of(inspector, manager)));
+        });
+        replaceAuthorityReferencesForTest(legacy);
+
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, ClientRole.INSPECTOR, 2L, ClientRole.INSPECTOR), clientAccess.myClientRoles(),
+                    "Prüfer sieht Mandant A und B schon im unveränderten Legacy-Modus");
+            assertTrue(clientAccess.canInspect(1));
+            assertTrue(clientAccess.canInspect(2));
+            assertFalse(clientAccess.canManage(1));
+            return null;
+        });
+
+        int migrationsBefore = associateMigrationRuns;
+        elevated = true;
+        try {
+            assertDoesNotThrow(() -> as(ADMIN, () -> { clientAccess.ensureAuthorities(); return null; }),
+                    "Bestandsmigration muss nach der Client-Allowlist laufen und pruefer migrieren koennen");
+        } finally {
+            elevated = false;
+        }
+        assertEquals(migrationsBefore + 1, associateMigrationRuns,
+                "Migration läuft genau einmal, solange nur Legacy-Referenzen vollständig sind");
+
+        admin(() -> {
+            assertTrue(permissionExists(users.get("inspector"), associate, client(1)),
+                    "Prüfer hat explizite Zugehörigkeit zu Mandant A");
+            assertTrue(permissionExists(users.get("inspector"), associate, client(2)),
+                    "Prüfer hat explizite Zugehörigkeit zu Mandant B");
+            assertTrue(permissionExists(users.get("inspector_second"), associate, client(1)),
+                    "zweiter Prüfer hat explizite Zugehörigkeit");
+            assertFalse(permissionExists(users.get("manager_a"), associate, client(1)),
+                    "Manager erhält keine ausdrückliche Zugehörigkeit");
+            assertFalse(permissionExists(users.get("administrator_inspector"), associate, client(2)),
+                    "Administrator erhält keine Zugehörigkeit");
+            UserId securityAdministrator = security.getUsers().stream().filter(user -> user.name().equals(ADMIN))
+                    .findFirst().orElseThrow().id();
+            assertFalse(permissionExists(securityAdministrator, associate, client(2)),
+                    "security_admin erhält trotz Prüferrecht keine Zugehörigkeit");
+        });
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, ClientRole.INSPECTOR, 2L, ClientRole.INSPECTOR),
+                    clientAccess.myClientRoles(), "Prüfer sieht beide migrierten Mandanten auch nach dem Bootstrap");
+            return null;
+        });
+        as("manager_a", () -> {
+            assertEquals(Map.of(1L, ClientRole.MANAGER), clientAccess.myClientRoles(),
+                    "Manager behält seine Mandantenrolle nach dem Bootstrap");
+            return null;
+        });
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, ClientRole.INSPECTOR, 2L, ClientRole.INSPECTOR),
+                    clientAccess.myClientRoles(), "Prüferzugriff bleibt während Übergang erhalten");
+            return null;
+        });
+
+        elevated = true;
+        try {
+            as(ADMIN, () -> { clientAccess.ensureAuthorities(); return null; });
+        } finally {
+            elevated = false;
+        }
+        assertEquals(migrationsBefore + 1, associateMigrationRuns,
+                "vollständige aktuelle Referenzen überspringen die Bestandsmigration");
+        admin(() -> {
+            assertTrue(permissionExists(users.get("inspector"), associate, client(1)));
+            assertTrue(permissionExists(users.get("inspector"), associate, client(2)));
+        });
+        assertEquals(8, storedAuthorityReferences().size());
+
+        Map<String, AuthorityReference> referencesAfterMigration = storedAuthorityReferences();
+        Map<String, AuthorityReference> legacyReferences = new LinkedHashMap<>(referencesAfterMigration);
+        legacyReferences.remove("RIGHT_VIEW");
+        legacyReferences.remove("ROLE_ASSOCIATE");
+        admin(() -> {
+            for (String username : List.of("inspector", "inspector_second")) {
+                for (long clientId : List.of(1L, 2L)) {
+                    security.getPermission(SubjectId.of(users.get(username)), associate, client(clientId))
+                            .ifPresent(permission -> security.revokePermission(permission.id()));
+                }
+            }
+        });
+        replaceAuthorityReferencesForTest(legacyReferences);
+        failOnMigrationGrant(2);
+        elevated = true;
+        try {
+            as(ADMIN, () -> assertThrows(de.oopexpert.checkit.domain.assignment.RightsSetupUnavailableException.class,
+                    clientAccess::ensureAuthorities));
+        } finally {
+            elevated = false;
+        }
+        assertEquals(6, storedAuthorityReferences().size());
+        assertEquals(legacyReferences, storedAuthorityReferences(),
+                "Fehler vor dem Referenzschritt lässt den vollständigen Legacy-Zustand bestehen");
+        admin(() -> assertEquals(2, countAssociatePermissions(),
+                "bereits vergebene Zugehörigkeit bleibt bestehen; weitere Vergaben fehlen noch"));
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, ClientRole.INSPECTOR, 2L, ClientRole.INSPECTOR),
+                    clientAccess.myClientRoles(), "Prüfer sieht beide Mandanten im Übergangsmodus nach Teilausfall");
+            assertTrue(clientAccess.canInspect(1));
+            assertTrue(clientAccess.canInspect(2));
+            return null;
+        });
+        elevated = true;
+        try {
+            as(ADMIN, () -> { clientAccess.ensureAuthorities(); return null; });
+        } finally {
+            elevated = false;
+        }
+        admin(() -> {
+            assertEquals(3, countAssociatePermissions(), "Wiederholung ergänzt nur die fehlenden Zugehörigkeiten");
+            assertFalse(permissionExists(users.get("manager_a"), associate, client(1)));
+            assertFalse(permissionExists(users.get("administrator_inspector"), associate, client(2)));
+        });
+        assertEquals(8, storedAuthorityReferences().size());
+    }
+
+    private int countAssociatePermissions() {
+        return List.of("inspector", "inspector_second").stream()
+                .mapToInt(username -> List.of(1L, 2L).stream()
+                        .mapToInt(clientId -> permissionExists(users.get(username), associate, client(clientId)) ? 1 : 0)
+                        .sum())
+                .sum();
     }
 
     protected void clearAuthorityReferences() {
@@ -627,6 +841,7 @@ abstract class LibraryClientAccessContractTest {
             @Override public javax.sql.DataSource dataSource() { return null; }
         }, new de.oopexpert.checkit.ClientExistencePort() {
             @Override public boolean exists(long clientId) { return clients.containsKey(clientId); }
+            @Override public List<Long> allIds() { return List.copyOf(clients.keySet()); }
         }, new Settings());
         library.initialize(config);
         return library;
@@ -678,7 +893,19 @@ abstract class LibraryClientAccessContractTest {
             return null;
         });
         as("inspector", () -> {
-            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR), clientAccess.myClientRoles());
+            assertTrue(clientAccess.myClientRoles().isEmpty(), "Pruefer ohne VIEW ist im strengen Modus unsichtbar");
+            assertFalse(clientAccess.canInspect(1), "canInspect verlangt VIEW im strengen Modus");
+            return null;
+        });
+        admin(() -> {
+            grant("inspector", associate, client(1));
+            grant("inspector", associate, client(2));
+        });
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR, 2L,
+                    de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR), clientAccess.myClientRoles());
+            assertTrue(clientAccess.canInspect(1));
+            assertTrue(clientAccess.canInspect(2));
             return null;
         });
         admin(() -> grant("target", associate, client(1)));
@@ -688,22 +915,36 @@ abstract class LibraryClientAccessContractTest {
         });
         admin(() -> grant("inspector", associate, client(1)));
         as("inspector", () -> {
-            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR),
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR, 2L,
+                            de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR),
                     clientAccess.myClientRoles(), "INSPECT hat Vorrang vor VIEW/ASSOCIATE");
             return null;
         });
         admin(() -> grant("inspector", manager, client(1)));
         as("inspector", () -> {
-            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.MANAGER), clientAccess.myClientRoles());
+            assertEquals(Map.of(1L, de.oopexpert.checkit.domain.client.ClientRole.MANAGER, 2L,
+                    de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR), clientAccess.myClientRoles());
             return null;
         });
         Map<String, AuthorityReference> current = storedAuthorityReferences();
         Map<String, AuthorityReference> legacy = new LinkedHashMap<>(current);
         legacy.remove("RIGHT_VIEW");
         legacy.remove("ROLE_ASSOCIATE");
+        legacy.put("RIGHT_USER_READ", current.get("RIGHT_USER_READ"));
+        legacy.put(READER_REFERENCE, current.get(READER_REFERENCE));
         replaceAuthorityReferencesForTest(legacy);
         as("manager_a", () -> {
-            assertTrue(clientAccess.myClientRoles().isEmpty(), "alter Sechs-Referenz-Zustand bleibt fail-closed");
+            assertEquals(Map.of(1L, ClientRole.MANAGER), clientAccess.myClientRoles(),
+                    "exakter Legacy-Zustand nutzt Vorversionsverhalten");
+            assertTrue(clientAccess.canManage(1));
+            assertTrue(clientAccess.canInspect(1), "Manager hat im Legacy-Modus ebenfalls Prüfrecht");
+            return null;
+        });
+        as("inspector", () -> {
+            assertEquals(Map.of(1L, ClientRole.MANAGER, 2L, ClientRole.INSPECTOR),
+                    clientAccess.myClientRoles(), "Vorversionsrollen Vorrang: Manager vor Prüfer");
+            assertTrue(clientAccess.canInspect(1));
+            assertTrue(clientAccess.canInspect(2));
             return null;
         });
         replaceAuthorityReferencesForTest(Map.of("RIGHT_VIEW", current.get("RIGHT_VIEW")));
@@ -720,10 +961,6 @@ abstract class LibraryClientAccessContractTest {
 
     protected void grant(String username, AuthorityId authority, SecuredObjectId target) {
         security.grantPermission(new GrantPermissionCommand(SubjectId.of(users.get(username)), authority, target));
-    }
-
-    protected void replaceAuthorityReferencesForTest(Map<String, AuthorityReference> values) {
-        authorityRefPort.complete(values);
     }
 
     private PermissionView permission(UserId user, AuthorityId authority, SecuredObjectId target) {

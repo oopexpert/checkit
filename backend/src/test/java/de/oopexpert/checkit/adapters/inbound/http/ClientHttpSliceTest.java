@@ -289,6 +289,7 @@ class ClientHttpSliceTest {
     @Test
     void deleteRequiresAdministratorBeforeAnyEffects() {
         SliceHttpClient administrator = administrator();
+        access.clearCalls();
         var saved = repository.create("Deletable", ClientName.lookupKey("Deletable"), "security_admin");
         application.checkProfileRepository().create(saved.id(), "Blocked Profile", "manager");
         repository.setContent(saved.id(), new ClientContentCounts(0, 0, 0, 1));
@@ -319,6 +320,7 @@ class ClientHttpSliceTest {
     @Test
     void deleteCsrfDoesNotChangeClientOrAssignments() throws Exception {
         SliceHttpClient client = administrator();
+        access.clearCalls();
         var saved = repository.create("Protected", ClientName.lookupKey("Protected"), "security_admin");
         assignments.setManagers(saved.id(), java.util.List.of("anna"));
         repository.setContent(saved.id(), new ClientContentCounts(2, 1, 5, 1));

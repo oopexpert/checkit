@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.List;
+import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,6 +44,9 @@ public class LibraryClientAccess extends ClientAccessPort {
             "RIGHT_INSPECT", "RIGHT", "RIGHT_MANAGE", "RIGHT", "ROLE_INSPECTOR", "ROLE",
             "ROLE_MANAGER", "ROLE", "ROLE_USER_DIRECTORY_READER", "ROLE", "RIGHT_USER_READ", "RIGHT",
             "RIGHT_VIEW", "RIGHT", "ROLE_ASSOCIATE", "ROLE");
+    private static final Map<String, String> LEGACY_REFERENCES = Map.of(
+            "RIGHT_INSPECT", "RIGHT", "RIGHT_MANAGE", "RIGHT", "ROLE_INSPECTOR", "ROLE",
+            "ROLE_MANAGER", "ROLE", "ROLE_USER_DIRECTORY_READER", "ROLE", "RIGHT_USER_READ", "RIGHT");
 
     private final LibrarySecurity security;
     private final SecurityExceptionTranslator translator;
@@ -63,8 +67,8 @@ public class LibraryClientAccess extends ClientAccessPort {
         synchronized (BOOTSTRAP_LOCK) {
             try {
                 currentStep = "authority_lookup";
-                references.findAll();
-                ensureAuthoritiesInLibrary();
+                Map<String, AuthorityReference> before = references.findAll();
+                ensureAuthoritiesInLibrary(isComplete(before));
             } catch (RuntimeException failure) {
                 LOG.error("Rechte-Bootstrap fehlgeschlagen: step={} cause={}", currentStep, failure.getClass().getName());
                 throw new RightsSetupUnavailableException(failure);
@@ -114,7 +118,7 @@ public class LibraryClientAccess extends ClientAccessPort {
         }
     }
 
-    private void ensureAuthoritiesInLibrary() {
+    private void ensureAuthoritiesInLibrary(boolean alreadyComplete) {
         var useCase = security.useCase();
         currentStep = "rights";
         var inspect = ensureRight(INSPECT_RIGHT);
@@ -136,6 +140,7 @@ public class LibraryClientAccess extends ClientAccessPort {
         currentStep = "role_contents";
         ensureOnlyRight(associate, view.authorityId());
         addIfMissing(inspector, inspect.authorityId());
+        removeIfPresent(inspector, view.authorityId());
         addIfMissing(manager, manage.authorityId());
         addIfMissing(manager, inspector.authorityId());
         addIfMissing(manager, associate.authorityId());
@@ -154,12 +159,14 @@ public class LibraryClientAccess extends ClientAccessPort {
         clientAllowed.add(manager.authorityId());
         clientAllowed.add(inspector.authorityId());
         clientAllowed.add(associate.authorityId());
+        currentStep = "client_allowance_write";
         useCase.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(CLIENT_TYPE, clientAllowed));
         bootstrapStepCompleted("client_allowance");
         currentStep = "root_allowance";
         Set<AuthorityId> rootAllowed = new java.util.LinkedHashSet<>(useCase.getAllowedAuthorities(SecuritySystem.class.getName())
                 .stream().map(allowedAuthority -> allowedAuthority.authorityId()).toList());
         rootAllowed.add(readerRole.authorityId());
+        currentStep = "root_allowance_write";
         useCase.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(SecuritySystem.class.getName(), rootAllowed));
 
         Map<String, AuthorityReference> complete = new LinkedHashMap<>();
@@ -171,13 +178,18 @@ public class LibraryClientAccess extends ClientAccessPort {
         complete.put("ROLE_ASSOCIATE", reference(associate.authorityId()));
         complete.put("ROLE_USER_DIRECTORY_READER", reference(readerRole.authorityId()));
         complete.put("RIGHT_USER_READ", reference(reader));
+        if (!alreadyComplete) {
+            currentStep = "associate_migration";
+            migrateAssociates(inspect.authorityId(), view.authorityId(), associate.authorityId());
+            bootstrapStepCompleted("associate_migration");
+        }
         currentStep = "before_references";
         bootstrapStepCompleted("before_references");
+        currentStep = "references_complete";
         references.complete(complete);
     }
 
     protected void bootstrapStepCompleted(String step) { }
-
     private void setGrantableAuthorities(de.oopexpert.security.ports.inbound.view.RoleView manager,
             AuthorityId inspector) {
         security.useCase().setGrantableAuthorities(new SetGrantableAuthoritiesCommand(manager.id(), CLIENT_TYPE,
@@ -230,11 +242,97 @@ public class LibraryClientAccess extends ClientAccessPort {
         addIfMissing(updated, authority);
     }
 
+    private void removeIfPresent(de.oopexpert.security.ports.inbound.view.RoleView role, AuthorityId authority) {
+        var current = security.useCase().getRoles().stream().filter(item -> item.id().equals(role.id())).findFirst()
+                .orElseThrow();
+        if (current.containedRights().contains(authority)) {
+            security.useCase().removeRightFromRole(new RemoveRightFromRoleCommand(role.id(), authority));
+        }
+    }
+
+    private boolean migrateAssociates(AuthorityId inspectRight, AuthorityId viewRight, AuthorityId associateRole) {
+        long started = System.nanoTime();
+        List<Long> clientIds = clients.allIds();
+        Set<String> administrators = security.useCase().getUsersWithAuthority(
+                permissionRight(), security.rootTarget()).stream()
+                .map(de.oopexpert.security.ports.inbound.view.UserView::name)
+                .map(LibraryClientAccess::normalizeUsername).collect(java.util.stream.Collectors.toSet());
+        int migrated = 0;
+        int skippedAdministrators = 0;
+        for (long clientId : clientIds) {
+            SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+            Map<Long, de.oopexpert.security.ports.inbound.view.UserView> inspectorUsers = usersWith(inspectRight, target);
+            Set<Long> viewUsers = usersWith(viewRight, target).keySet();
+            for (var user : inspectorUsers.values()) {
+                if (viewUsers.contains(user.subjectId().value())) continue;
+                if (administrators.contains(normalizeUsername(user.name()))) {
+                    skippedAdministrators++;
+                    continue;
+                }
+                if (grantAssociateIfMissing(user.subjectId(), associateRole, target)) {
+                    migrated++;
+                    bootstrapStepCompleted("associate_migration_granted");
+                }
+            }
+        }
+        long elapsed = Duration.ofNanos(System.nanoTime() - started).toMillis();
+        LOG.info("Zugehoerigkeit migriert: Mandanten={}, Pruefer={}, Dauer={}ms", clientIds.size(), migrated, elapsed);
+        if (skippedAdministrators > 0) {
+            LOG.info("Zugehoerigkeit uebersprungen: Administratoren={}", skippedAdministrators);
+        }
+        return migrated > 0;
+    }
+
+    private Map<Long, de.oopexpert.security.ports.inbound.view.UserView> usersWith(AuthorityId authority,
+            SecuredObjectId target) {
+        Map<Long, de.oopexpert.security.ports.inbound.view.UserView> result = new LinkedHashMap<>();
+        security.useCase().getUsersWithAuthority(authority, target)
+                .forEach(user -> result.put(user.subjectId().value(), user));
+        return result;
+    }
+
+    private boolean grantAssociateIfMissing(SubjectId subject, AuthorityId associate, SecuredObjectId target) {
+        var existing = security.useCase().getPermission(subject, associate, target);
+        if (existing.isPresent()) return false;
+        try {
+            security.useCase().grantPermission(new de.oopexpert.security.ports.inbound.command.GrantPermissionCommand(
+                    subject, associate, target));
+            return true;
+        } catch (RuntimeException possibleDuplicate) {
+            if (security.useCase().getPermission(subject, associate, target).isPresent()) return false;
+            throw possibleDuplicate;
+        }
+    }
+
+    private AuthorityId permissionRight() {
+        var right = findRight(SecurityAction.PERMISSION_GRANT.rightName());
+        return right.authorityId();
+    }
+
+    private static String normalizeUsername(String username) {
+        return username.toLowerCase(java.util.Locale.ROOT);
+    }
+
+
     private boolean isComplete(Map<String, AuthorityReference> current) {
-        return CURRENT_REFERENCES.entrySet().stream().allMatch(entry -> {
+        return hasExactReferences(current, CURRENT_REFERENCES);
+    }
+
+    private boolean isLegacyComplete(Map<String, AuthorityReference> current) {
+        return hasExactReferences(current, LEGACY_REFERENCES);
+    }
+
+    private boolean hasExactReferences(Map<String, AuthorityReference> current,
+            Map<String, String> requiredReferences) {
+        return requiredReferences.entrySet().stream().allMatch(entry -> {
             AuthorityReference reference = current.get(entry.getKey());
             return reference != null && entry.getValue().equals(reference.type());
-        }) && current.size() == CURRENT_REFERENCES.size();
+        }) && current.size() == requiredReferences.size();
+    }
+
+    private boolean hasClientReference(Map<String, AuthorityReference> current, String key) {
+        AuthorityReference reference = current.get(key);
+        return reference != null && "RIGHT".equals(reference.type());
     }
 
     private AuthorityReference reference(AuthorityId id) { return new AuthorityReference(id.type().name(), id.value()); }
@@ -243,13 +341,34 @@ public class LibraryClientAccess extends ClientAccessPort {
     public boolean canManage(long clientId) { return hasClientRight(clientId, "RIGHT_MANAGE"); }
 
     @Override
-    public boolean canInspect(long clientId) { return hasClientRight(clientId, "RIGHT_INSPECT"); }
+    public boolean canInspect(long clientId) {
+        try {
+            if (!clients.exists(clientId)) return false;
+            Map<String, AuthorityReference> stored = references.findAll();
+            boolean current = isComplete(stored);
+            if (!current && !isLegacyComplete(stored)) return false;
+            if (!hasClientReference(stored, "RIGHT_INSPECT")) return false;
+            var login = security.useCase().currentLogin();
+            if (login.isEmpty()) return false;
+            SubjectId subject = SubjectId.of(login.orElseThrow().userId());
+            SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+            if (!security.useCase().hasPermission(subject, rightAuthority(stored.get("RIGHT_INSPECT")), target)) {
+                return false;
+            }
+            if (!current) return true;
+            if (!hasClientReference(stored, "RIGHT_VIEW")) return false;
+            return security.useCase().hasPermission(subject, rightAuthority(stored.get("RIGHT_VIEW")), target);
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
 
     @Override
     public Map<Long, ClientRole> myClientRoles() {
         try {
             Map<String, AuthorityReference> stored = references.findAll();
-            if (!isComplete(stored)) return Map.of();
+            boolean current = isComplete(stored);
+            if (!current && !isLegacyComplete(stored)) return Map.of();
             var login = security.useCase().currentLogin();
             if (login.isEmpty()) return Map.of();
             SubjectId subject = SubjectId.of(login.orElseThrow().userId());
@@ -259,13 +378,23 @@ public class LibraryClientAccess extends ClientAccessPort {
             var permittedInspectors = security.useCase().getPermittedSecuredObjects(subject,
                     new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT,
                             stored.get("RIGHT_INSPECT").id()), ClientSecuredObject.class);
-            var permittedAssociates = security.useCase().getPermittedSecuredObjects(subject,
-                    new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT,
-                            stored.get("RIGHT_VIEW").id()), ClientSecuredObject.class);
             Map<Long, ClientRole> roles = new LinkedHashMap<>();
             permittedManagers.forEach(view -> roles.put(view.id().id(), ClientRole.MANAGER));
-            permittedInspectors.forEach(view -> roles.putIfAbsent(view.id().id(), ClientRole.INSPECTOR));
-            permittedAssociates.forEach(view -> roles.putIfAbsent(view.id().id(), ClientRole.ASSOCIATE));
+            if (current) {
+                var permittedAssociates = security.useCase().getPermittedSecuredObjects(subject,
+                        new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT,
+                                stored.get("RIGHT_VIEW").id()), ClientSecuredObject.class);
+                Set<Long> viewedClientIds = permittedAssociates.stream().map(view -> view.id().id())
+                        .collect(java.util.stream.Collectors.toSet());
+                Set<Long> inspectedClientIds = permittedInspectors.stream().map(view -> view.id().id())
+                        .collect(java.util.stream.Collectors.toSet());
+                permittedInspectors.stream().filter(view -> viewedClientIds.contains(view.id().id()))
+                        .forEach(view -> roles.putIfAbsent(view.id().id(), ClientRole.INSPECTOR));
+                permittedAssociates.stream().filter(view -> !inspectedClientIds.contains(view.id().id()))
+                        .forEach(view -> roles.putIfAbsent(view.id().id(), ClientRole.ASSOCIATE));
+            } else {
+                permittedInspectors.forEach(view -> roles.putIfAbsent(view.id().id(), ClientRole.INSPECTOR));
+            }
             return Map.copyOf(roles);
         } catch (RuntimeException ignored) {
             LOG.warn("Mandantenrollen konnten nicht geladen werden: {}", ignored.getClass().getName());
@@ -277,17 +406,21 @@ public class LibraryClientAccess extends ClientAccessPort {
         try {
             if (!clients.exists(clientId)) return false;
             Map<String, AuthorityReference> stored = references.findAll();
-            if (!isComplete(stored)) return false;
+            boolean current = isComplete(stored);
+            if (!current && !isLegacyComplete(stored)) return false;
+            if (!hasClientReference(stored, symbolicName)) return false;
             AuthorityReference reference = stored.get(symbolicName);
-            if (reference == null || !"RIGHT".equals(reference.type())) return false;
             var login = security.useCase().currentLogin();
             if (login.isEmpty()) return false;
-            return security.useCase().hasPermission(SubjectId.of(login.orElseThrow().userId()),
-                    new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT, reference.id()),
+            return security.useCase().hasPermission(SubjectId.of(login.orElseThrow().userId()), rightAuthority(reference),
                     new SecuredObjectId(clientId, CLIENT_TYPE));
         } catch (RuntimeException ignored) {
             return false;
         }
+    }
+
+    private AuthorityId rightAuthority(AuthorityReference reference) {
+        return new AuthorityId(de.oopexpert.security.domain.model.ids.AuthorityType.RIGHT, reference.id());
     }
 
 }

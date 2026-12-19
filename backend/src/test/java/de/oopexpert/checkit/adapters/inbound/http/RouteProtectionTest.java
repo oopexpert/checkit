@@ -34,7 +34,7 @@ class RouteProtectionTest {
         SessionContext session = new SessionContext(new AuthService(new AuthenticationPort() {
             @Override public void unbind() { }
             @Override public boolean bind(SessionToken token) { return false; }
-        }));
+        }, new de.oopexpert.checkit.ClientAccessPort() { }));
         CsrfProtection csrf = new CsrfProtection(new SessionCookies(settings), session, settings);
         JsonSupport json = new JsonSupport();
         ExceptionMapper exceptions = new ExceptionMapper(json);
@@ -105,7 +105,7 @@ class RouteProtectionTest {
         SessionContext session = new SessionContext(new AuthService(new AuthenticationPort() {
             @Override public void unbind() { }
             @Override public boolean bind(SessionToken token) { return false; }
-        }));
+        }, new de.oopexpert.checkit.ClientAccessPort() { }));
         ApiAccess access = new ApiAccess();
         JsonSupport json = new JsonSupport();
         Javalin app = Javalin.create(config -> {

@@ -13,7 +13,7 @@ import de.oopexpert.security.bootstrap.SecurityConfig;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 
-/** Rolle-in-Rolle und Allowlist-Ergaenzung gegen den echten Store; wuerde ein Fake dasselbe belegen? Nein, Store-Verhalten. */
+/** Altzustandmigration und Wiederanlauf gegen persistierte Berechtigungen; ein Fake kann Transitivitaet und Store-Verhalten nicht belegen. */
 @Tag("integration")
 class LibraryClientAccessPostgresContractIT extends LibraryClientAccessContractTest {
     private HikariDataSource dataSource;

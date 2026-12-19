@@ -28,7 +28,7 @@ class CsrfProtectionTest {
             if (method.getName().equals("header")) return headers.get(args[0]);
             return proxy;
         });
-        SessionContext session = new SessionContext(new AuthService(new AuthenticationPort() { }));
+        SessionContext session = new SessionContext(new AuthService(new AuthenticationPort() { }, new de.oopexpert.checkit.ClientAccessPort() { }));
         CsrfProtection csrf = new CsrfProtection(new SessionCookies(new Settings()), session, new Settings());
         String token = csrf.token(context);
         headers.put("X-CSRF-Token", token);

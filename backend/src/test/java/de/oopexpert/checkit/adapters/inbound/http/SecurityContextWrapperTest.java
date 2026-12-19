@@ -69,7 +69,7 @@ class SecurityContextWrapperTest {
     private SecurityContextWrapper wrapper(RecordingAuthentication authentication) {
         var settings = new de.oopexpert.checkit.adapters.shared.Settings();
         var cookies = new SessionCookies(settings);
-        var session = new SessionContext(new AuthService(authentication));
+        var session = new SessionContext(new AuthService(authentication, new de.oopexpert.checkit.ClientAccessPort() { }));
         return new SecurityContextWrapper(session, cookies);
     }
     @Test void usesDeclaredRoleOfEndpoint() throws Exception {
