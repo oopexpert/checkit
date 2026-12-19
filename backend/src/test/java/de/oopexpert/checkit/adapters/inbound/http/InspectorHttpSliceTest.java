@@ -35,8 +35,9 @@ class InspectorHttpSliceTest {
         assignments.setUsernames(List.of("manager", "anna", "bob", "inspector", "security_admin", "tech"));
         assignments.setTechnicalUsernames(List.of("tech"));
         assignments.setAdministrators(Set.of("security_admin"));
-        assignments.setManagers(1, List.of("manager"));
+        assignments.setManagers(1, List.of("manager", "manager_b"));
         assignments.setInspectRightHolders(1, List.of("manager", "anna", "inspector"));
+        assignments.setAssociates(1, List.of("anna", "inspector", "bob", "manager", "manager_b"));
         assignments.setExplicitInspectors(1, List.of("anna", "inspector"));
         application.fakeClientAccess().reset();
         application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
@@ -56,6 +57,7 @@ class InspectorHttpSliceTest {
         }
 
         var administrator = login("security_admin");
+        application.fakeClientAccess().setClientRoles(Map.of());
         for (InspectorRoute route : routes) {
             assertProblem(request(administrator, route), 403, "FORBIDDEN");
         }
@@ -81,7 +83,7 @@ class InspectorHttpSliceTest {
         }
     }
 
-    @Test void listsRolesAndCandidatesAndAssignsWithFieldConflictsAndUnavailableSelection() {
+    @Test void listsRolesAndAssociateCandidatesAndAssignsWithStableConflicts() {
         var manager = login("manager");
         var list = manager.get(base + "/inspectors");
         assertEquals(200, list.statusCode(), list.body());
@@ -91,39 +93,39 @@ class InspectorHttpSliceTest {
                 && list.body().contains("\"role\":\"INSPECTOR\""), list.body());
         assertFalse(list.body().contains("\"id\"") || list.body().contains("passwordChangeRequired"));
         var candidates = manager.get(base + "/inspector-candidates").body();
-        assertTrue(candidates.contains("bob") && candidates.contains("manager") && !candidates.contains("security_admin"), candidates);
+        assertTrue(candidates.contains("bob") && !candidates.contains("manager") && !candidates.contains("security_admin"), candidates);
 
         assertProblem(manager.post(base + "/inspectors", "{}"), 422, "VALIDATION_FAILED");
         assertTrue(manager.post(base + "/inspectors", "{}").body().contains("USERNAME_REQUIRED"));
-        assertProblem(manager.post(base + "/inspectors", "{\"username\":\"missing\"}"), 422, "USERNAME_UNKNOWN");
-        assertEquals(201, manager.post(base + "/inspectors", "{\"username\":\"manager\"}").statusCode());
-        var managerEntry = manager.get(base + "/inspectors").body();
-        assertTrue(managerEntry.contains("\"username\":\"manager\"") && managerEntry.contains("\"manager\":true")
-                && managerEntry.contains("\"role\":\"INSPECTOR\""), managerEntry);
-        assertProblem(manager.post(base + "/inspectors", "{\"username\":\"manager\"}"), 409,
-                "ASSIGNMENT_ALREADY_EXISTS");
+        var unknown = manager.post(base + "/inspectors", "{\"username\":\"missing\"}");
+        var foreign = manager.post(base + "/inspectors", "{\"username\":\"foreign\"}");
+        assertProblem(unknown, 409, "ASSOCIATE_REQUIRED");
+        assertProblem(foreign, 409, "ASSOCIATE_REQUIRED");
+        assertEquals(normalizeRequestId(unknown.body()), normalizeRequestId(foreign.body()));
+        assertTrue(unknown.body().contains("\"field\":\"username\",\"code\":\"ASSOCIATE_REQUIRED\""), unknown.body());
+        assertProblem(manager.post(base + "/inspectors", "{\"username\":\"manager\"}"), 409, "INSPECTOR_VIA_MANAGER");
+        assertProblem(manager.post(base + "/inspectors", "{\"username\":\"manager_b\"}"), 409, "INSPECTOR_VIA_MANAGER");
+        assertProblem(manager.post(base + "/inspectors", "{\"username\":\"security_admin\"}"), 409,
+                "ASSOCIATE_REQUIRED");
         assertProblem(manager.post(base + "/inspectors", "{\"username\":\"anna\"}"), 409,
+                "ASSIGNMENT_ALREADY_EXISTS");
+        assertProblem(manager.post(base + "/inspectors", "{\"username\":\"inspector\"}"), 409,
                 "ASSIGNMENT_ALREADY_EXISTS");
         assertEquals(201, manager.post(base + "/inspectors", "{\"username\":\"bob\"}").statusCode());
         assertTrue(manager.get(base + "/inspectors").body().contains("bob"));
 
-        assertEquals(204, manager.delete(base + "/inspectors/manager").statusCode());
-        var managerAfterRevoke = manager.get(base + "/inspectors").body();
-        assertTrue(managerAfterRevoke.contains("\"username\":\"manager\"")
-                && managerAfterRevoke.contains("\"manager\":true") && managerAfterRevoke.contains("\"role\":\"MANAGER\""));
         assertProblem(manager.delete(base + "/inspectors/manager"), 409, "INSPECTOR_VIA_MANAGER");
         assertEquals(204, manager.delete(base + "/inspectors/anna").statusCode());
         assertFalse(manager.get(base + "/inspectors").body().contains("\"username\":\"anna\""));
         assertTrue(manager.get(base + "/inspector-candidates").body().contains("anna"));
         application.clientAssignment().addUsername("anna+tag");
+        application.clientAssignment().setAssociates(1, List.of("anna+tag"));
         application.clientAssignment().addInspector(1, "anna+tag");
         assertEquals(204, manager.delete(base + "/inspectors/anna%2Btag").statusCode());
         assertProblem(manager.delete(base + "/inspectors/anna"), 404, "ASSIGNMENT_NOT_FOUND");
 
         application.clientAssignment().setUserSelectionAvailable(false);
-        assertProblem(manager.get(base + "/inspector-candidates"), 503, "USER_SELECTION_UNAVAILABLE");
-        assertProblem(manager.post(base + "/inspectors", "{\"username\":\"bob\"}"), 503,
-                "USER_SELECTION_UNAVAILABLE");
+        assertEquals(200, manager.get(base + "/inspector-candidates").statusCode());
         assertEquals(204, manager.delete(base + "/inspectors/bob").statusCode());
         var afterUnavailableSelectionRevoke = manager.get(base + "/inspectors");
         assertEquals(200, afterUnavailableSelectionRevoke.statusCode());
@@ -134,11 +136,16 @@ class InspectorHttpSliceTest {
         var inspector = login("inspector");
         application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
         assertProblem(inspector.post(base + "/inspectors", "not-json"), 403, "FORBIDDEN");
+        var associate = login("bob");
+        application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.ASSOCIATE));
+        assertProblem(associate.post(base + "/inspectors", "not-json"), 403, "FORBIDDEN");
         var manager = login("manager");
         assertProblem(manager.postWithoutCsrf(base + "/inspectors", "{\"username\":\"bob\"}"), 403,
                 "CSRF_INVALID");
         assertProblem(manager.postWithCsrf(base + "/inspectors", "{\"username\":\"bob\"}", "wrong"), 403,
                 "CSRF_INVALID");
+        assertProblem(manager.deleteWithoutCsrf(base + "/associates/anna"), 403, "CSRF_INVALID");
+        assertProblem(manager.deleteWithCsrf(base + "/associates/anna", "wrong"), 403, "CSRF_INVALID");
         assertProblem(manager.deleteWithoutCsrf(base + "/inspectors/anna"), 403, "CSRF_INVALID");
         assertProblem(manager.deleteWithCsrf(base + "/inspectors/anna", "wrong"), 403, "CSRF_INVALID");
         application.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));

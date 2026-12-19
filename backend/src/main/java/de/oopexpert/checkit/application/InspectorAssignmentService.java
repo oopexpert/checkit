@@ -42,7 +42,9 @@ public class InspectorAssignmentService {
 
     public List<String> candidates(ClientRef ref) {
         Set<String> assigned = Set.copyOf(assignments.inspectors(ref.id()));
-        return GermanOrder.sort(assignments.listUsernames().stream()
+        Set<String> managers = Set.copyOf(assignments.managers(ref.id()));
+        return GermanOrder.sort(assignments.associates(ref.id()).stream()
+                .filter(username -> !managers.contains(username))
                 .filter(username -> !assigned.contains(username)).toList());
     }
 
@@ -52,8 +54,14 @@ public class InspectorAssignmentService {
 
         AssignmentChange change;
         try {
-            if (!assignments.userExists(username)) throw validation("USERNAME_UNKNOWN");
             change = assignments.assignInspector(ref.id(), username);
+        } catch (FieldConflictException conflict) {
+            if (conflict.code().equals("ASSOCIATE_REQUIRED") || conflict.code().equals("INSPECTOR_VIA_MANAGER")) {
+                record(ref, username, AssignmentLogEntry.Outcome.DENIED, conflict.code());
+            } else {
+                record(ref, username, AssignmentLogEntry.Outcome.FAILED, AssignmentFailureReason.of(conflict));
+            }
+            throw conflict;
         } catch (ValidationException expected) {
             throw expected;
         } catch (RuntimeException failure) {

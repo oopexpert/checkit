@@ -1,6 +1,6 @@
 # US-Z1.5: Manager vergibt die Prüferrolle nur an Zugehörige seines Mandanten
 
-- **Status:** Draft
+- **Status:** Done (Rauchtest und Seed in Z1.7)
 - **Etappe:** Z1 Zugehörige je Mandant
 - **Priorität:** Must – das ist der Zweck des Vorhabens: Der Manager sieht und wählt nur noch Benutzer seines Mandanten.
 - **Abhängigkeiten:** US-Z1.3 (Zugehörige existieren), US-Z1.2 (Prüfer ohne Zugehörigkeit hat keinen Zugriff), US-2.15, US-2.16 (Seite „Prüfer“)
@@ -71,19 +71,27 @@ Als Manager möchte ich nur Zugehörige meines Mandanten als Prüfer eintragen k
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-19 | Product Owner |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | siehe git log | |
+| In Progress (**Beginn**) | 2026-12-19 22:00 | Backend (erster Auftrag gab mit nicht kompilierendem Stand auf; zweiter Entwickler schloss ab) |
+| Done (**Commit**) | siehe git log | Review mit 1 hohem (Fake-Fehler, rote Suite) und 2 mittleren Befunden, behoben; Rauchtest und Seed (AC11) in Z1.7 |
+
+## Umsetzungsabweichungen und reale Tests (beim Abschluss)
+
+- **Rauchtest und Seed (AC11, T4) in Z1.7:** Bis dahin bricht der Seed (Prüfer ohne Zugehörigkeit lassen sich nicht mehr zuordnen) und der Rauchtest-Abschnitt `e2-pruefer.mjs` (Zeilen 47, 77, 80: Rolle nach Entzug, Auswahlbezeichnung, dora als Kandidatin) erwartet das alte Verhalten. Beides wird in Z1.7 angepasst; vor Z1.7 kein Release.
+- **Reale Tests:** `LibraryClientAssignmentContractTest` (beide Stores) mit `inspectorGrantRejectsNonAssociatesAndChecksManagerBeforeMembership` (unbekannt, fremd und Administrator ergeben dasselbe Fehlerbild; Manager-Vorprüfung), `inspectorGrantSerializesWithAssociateRevocationAndNeverLeavesInspectorAlone` (AC8, hängt an der gemeinsamen Sperre), Legacy-Test (in der InMemory-Klasse); `LibraryClientAccessContractTest.managerListsClientAssociatesWithoutRootRight` (T3: Manager ohne Leserolle und Wurzelrecht); `InspectorAssignmentServiceTest`, `InspectorHttpSliceTest`, `FakeClientAssignmentTest`.
+- **Gegenproben (Orchestrator, rot an erwarteter Assertion, Hash gleich):** G2 gemeinsame Sperre entfernt („associate revoke must wait for the inspector grant at the shared lock“), G3 Manager-Vorprüfung entfernt („expected INSPECTOR_VIA_MANAGER but was ASSOCIATE_REQUIRED“), G1b Manager-Vorprüfung nach der Vereinfachung („Expected FieldConflictException … nothing was thrown“). **Nicht rot (kein Schutzwirkung, belegt):** G1 (Zugehörigkeitszeile, redundant zur VIEW-Abfrage) und G4 (Administrator-Filter): `security_admin` hält kein Sicht-Recht am Mandanten und erscheint nie in der VIEW-Halterliste; der Filter ist eine Vorsichtsmaßnahme ohne beobachtbare Wirkung; der Test belegt, dass der Administrator das Fehlerbild „kein Zugehöriger“ bekommt.
+- **Fund im Test (PostgreSQL-IT):** Die vom ersten Entwickler angepasste IT bestätigte eine invertierte Assertion (Prüfer-Berechtigung nach Entzug); korrigiert, nicht abgeschwächt (`LibraryClientAssignmentPostgresContractIT`, Lauf grün).
+- **Fund Fake:** `FakeClientAssignment.partialAssociateRevokes` ließ die Wiederholung eines DELETE nach Teilausfall 404 liefern; entfernt (Unit-Suite war rot, vom Orchestrator gefunden).
+- **Backlog:** AC2-Slice „Prüfungsroute 200, Manager-Route 403“ nur mittelbar (Z1.1/Z1.2), AC7 im Adapter nur durch Konstruktion (kein Adapter-Test `associates` nach `revokeInspector`), `ClientContextResolverTest` für `forManager` mit Zugehörigem/Prüfer, Zugehöriger auf GET `inspector-candidates` nicht eigens getestet, mehrfache Graphladungen je Vergabe (R10).
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit | siehe `orchestration-summary.md` (Beginn 22:00) |
+| Zeilen der Story-Datei | ca. 100 |
 | Eigene AC | 11 |
 | Standardkriterien | 11 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| In Sandbox/Komponententests gefundene Mängel (auch 0) | |
-| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt) | |
-| Laufzahlen | |
+| Agentenübergaben | 8 (Backend 1 (abgebrochen), Backend 2, Frontend, Review, Backend-Nachbesserung, Orchestrator-Läufe) |
+| Im Browser gefundene Mängel | n. p. (Rauchtest in Z1.7) |
+| In Sandbox/Komponententests gefundene Mängel (auch 0) | 2 (Fake-Wiederholung nach Teilausfall, invertierte IT-Assertion) |
+| Laufzahlen | Unit-Suite 552/0 (`z1-5b-unit.log`), ITs 32/0 (`z1-5b-it.log`), Frontend 979/979 (`VERIFY: GRUEN`) |

@@ -22,6 +22,10 @@ export interface AssignmentPanelProps {
   rolesByUsername?: Readonly<Record<string, 'inspectors.role' | 'inspectors.managerRole' | 'inspectors.inspectorManagerRole'>>;
   managerRoleHintKey?: string;
   managerRevokeDescriptionKey?: string;
+  associateEmptyHintKey?: string;
+  allAssignedHintKey?: string;
+  noCandidatesHintKey?: string;
+  candidateEmptyState?: 'no-associates' | 'all-assigned';
   fieldErrorOverrides?: Record<string, string>;
   revokeDescriptionKey?: string;
   usernames: readonly string[];
@@ -62,7 +66,7 @@ interface RevokeTranslationKeys {
   description: RevokeTranslationKey;
 }
 
-export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, userLabelKey = 'managers.user', emptyKey = 'managers.empty', emptyHintKey = 'managers.emptyHint', countNounKey, unavailableMessageKey, rolesByUsername, managerRoleHintKey, managerRevokeDescriptionKey, fieldErrorOverrides, revokeDescriptionKey, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', revokeRole = 'manager', inputRef: externalInputRef }: AssignmentPanelProps) {
+export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, userLabelKey = 'managers.user', emptyKey = 'managers.empty', emptyHintKey = 'managers.emptyHint', countNounKey, unavailableMessageKey, rolesByUsername, managerRoleHintKey, managerRevokeDescriptionKey, associateEmptyHintKey, allAssignedHintKey, noCandidatesHintKey, candidateEmptyState, fieldErrorOverrides, revokeDescriptionKey, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', revokeRole = 'manager', inputRef: externalInputRef }: AssignmentPanelProps) {
   const { t } = useTranslation();
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const ownInputRef = useRef<HTMLInputElement>(null);
@@ -81,6 +85,8 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
   const confirmRef = useRef<HTMLButtonElement>(null);
   const revokeSubmit = useSubmit(confirmRef);
   const comboboxState: UserComboboxState = loading ? 'loading' : failed ? 'error' : 'ready';
+  const candidateEmptyHintKey = candidateEmptyState === 'no-associates'
+    ? associateEmptyHintKey : candidateEmptyState === 'all-assigned' ? allAssignedHintKey : undefined;
   const sortedUsernames = useMemo(() => [...usernames].sort((left, right) => {
     if (left === freshUsername) return -1;
     if (right === freshUsername) return 1;
@@ -113,10 +119,9 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
     setFieldError('');
     setActionError('');
     if (!value) {
-      setFieldError(failed && unavailableMessageKey
-        ? translate(unavailableMessageKey)
-        : t('assignment.errors.usernameRequired'));
       inputRef.current?.focus();
+      if (failed && unavailableMessageKey) return;
+      setFieldError(t('assignment.errors.usernameRequired'));
       return;
     }
     await submit(async () => {
@@ -137,11 +142,6 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
           },
         }, t);
         setFieldError(mapped.errors.username ?? translate('errors.action.GENERIC'));
-        inputRef.current?.focus();
-        return;
-      }
-      if (result.code === 'USER_SELECTION_UNAVAILABLE' && unavailableMessageKey) {
-        setFieldError(translate(unavailableMessageKey));
         inputRef.current?.focus();
         return;
       }
@@ -182,8 +182,12 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
   };
 
   return <section className="assignment-panel">
+    {!loading && !failed && candidates.length === 0 && candidateEmptyHintKey &&
+      <p className="form-hint">{translate(candidateEmptyHintKey)}</p>}
     <form className="user-form" onSubmit={submitAssignment} noValidate>
       <UserCombobox inputRef={inputRef} label={translate(userLabelKey)} hint={t('assignment.selectionHint')} options={candidates} state={comboboxState} value={value}
+        emptyText={!loading && !failed && candidates.length === 0 && candidateEmptyHintKey ? null
+          : noCandidatesHintKey ? translate(noCandidatesHintKey) : undefined}
         unavailableMessage={unavailableMessageKey ? translate(unavailableMessageKey) : undefined}
         onChange={updateValue} retry={onRetry} error={fieldError} resetKey={resetKey} />
       {actionError && <ErrorNotice code={actionError} />}
@@ -230,7 +234,7 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
             : revokeError === 'ASSOCIATE_NOT_FOUND' ? translate('associates.revokeNotFound', { username: revokeUsername })
             : revokeError === 'INSPECTOR_VIA_MANAGER' ? translate('inspectors.errors.inspectorViaManager', { username: revokeUsername })
               : revokeError === 'ASSOCIATE_VIA_MANAGER' ? translate('associates.errors.associateViaManager', { username: revokeUsername })
-                : revokeError === 'RIGHTS_SETUP_UNAVAILABLE' ? t('errors.action.GENERIC')
+                : revokeError === 'RIGHTS_SETUP_UNAVAILABLE' || revokeError === 'USER_SELECTION_UNAVAILABLE' ? t('errors.action.GENERIC')
                   : t('assignment.errors.revokeIncomplete')}
       </div>} />
   </section>;

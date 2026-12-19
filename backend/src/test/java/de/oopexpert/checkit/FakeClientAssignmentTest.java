@@ -66,24 +66,31 @@ class FakeClientAssignmentTest {
     void inspectorAssignmentIsIdempotentAndCanFail() {
         FakeClientAssignment fake = new FakeClientAssignment();
         fake.setManagers(12, List.of("manager", "other_manager"));
-        fake.setInspectRightHolders(12, List.of("existing", "manager", "other_manager"));
+        fake.setInspectRightHolders(12, List.of("existing"));
+        fake.setAssociates(12, List.of("anna", "existing"));
         fake.setExplicitInspectors(12, List.of("existing"));
 
         assertEquals(AssignmentChange.CHANGED, fake.assignInspector(12, " Anna "));
         assertEquals(AssignmentChange.UNCHANGED, fake.assignInspector(12, "ANNA"));
         assertEquals(AssignmentChange.UNCHANGED, fake.assignInspector(12, "existing"));
-        assertEquals(AssignmentChange.CHANGED, fake.assignInspector(12, "manager"));
-        assertEquals(AssignmentChange.CHANGED, fake.revokeInspector(12, "manager"));
+        assertEquals("INSPECTOR_VIA_MANAGER", assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                () -> fake.assignInspector(12, "manager")).code());
+        assertEquals("ASSOCIATE_REQUIRED", assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                () -> fake.assignInspector(12, "outsider")).code());
+        assertEquals("INSPECTOR_VIA_MANAGER", assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                () -> fake.assignInspector(12, "other_manager")).code());
+        assertEquals(AssignmentChange.UNCHANGED, fake.assignInspector(12, "anna"));
+        assertEquals(AssignmentChange.CHANGED, fake.revokeInspector(12, "anna"));
         assertTrue(fake.inspectRightHolders(12).contains("manager"));
-        assertFalse(fake.inspectors(12).contains("manager"));
+        assertFalse(fake.inspectors(12).contains("anna"));
         assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
-                () -> fake.revokeInspector(12, "manager"));
+                () -> fake.revokeInspector(12, "other_manager"));
         assertTrue(fake.listUsernames().isEmpty());
-        assertTrue(fake.inspectRightHolders(12).contains("anna"));
+        assertTrue(fake.associates(12).contains("anna"), "Pruefer-Entzug laesst Zugehoerigkeit bestehen");
 
         fake.setAssignmentFailure(true);
         assertThrows(de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException.class,
-                () -> fake.assignInspector(12, "bob"));
+                () -> fake.assignInspector(12, "anna"));
     }
 
     @Test

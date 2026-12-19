@@ -74,32 +74,6 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentC
 
 
     @Test
-    void managerReadsOwnClientRightsAndReaderPlausibility() {
-        admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
-        as("manager_a", () -> {
-            assertTrue(assignments.listUsernames().containsAll(List.of("manager_b", "inspector")));
-            assertTrue(assignments.listUsernames().contains("manager_a"));
-            assertTrue(assignments.userExists("manager_b"));
-            assertFalse(assignments.userExists(ADMIN));
-            assertEquals(List.of("manager_a"), assignments.managers(1));
-            assertEquals(Set.of("manager_a", "inspector"), Set.copyOf(assignments.inspectRightHolders(1)));
-            return null;
-        });
-        as("manager_b", () -> {
-            org.junit.jupiter.api.Assertions.assertThrows(
-                    de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class, assignments::listUsernames);
-            org.junit.jupiter.api.Assertions.assertThrows(
-                    de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class,
-                    () -> assignments.userExists("manager_a"));
-            org.junit.jupiter.api.Assertions.assertThrows(
-                    de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class,
-                    () -> assignments.assignInspector(2, "inspector"));
-            assertEquals(List.of("manager_b"), assignments.managers(2));
-            return null;
-        });
-    }
-
-    @Test
     void readerRoleCountAcrossClientsIsReconciled() {
         admin(() -> {
             createTestUser("target_count");
@@ -138,6 +112,10 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentC
     void managerAssignsInspectorWithinCeilingAndCannotAssignManagerOrActOnForeignClient() {
         admin(() -> createTestUser("target_inspector_postgres"));
         admin(() -> createTestUser("target_ceiling_postgres"));
+        admin(() -> grant("target_inspector_postgres", roleAuthority("ROLE_ASSOCIATE"),
+                new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)));
+        admin(() -> grant("target_ceiling_postgres", roleAuthority("ROLE_ASSOCIATE"),
+                new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)));
         admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
         admin(() -> grant("manager_b", roleAuthority("ROLE_MANAGER"),
                 new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)));
@@ -153,37 +131,36 @@ class LibraryClientAssignmentPostgresContractIT extends LibraryClientAssignmentC
                 .findFirst().orElseThrow().subjectId());
 
         as("manager_a", () -> {
-            assertTrue(assignments.listUsernames().contains("target_inspector_postgres"));
-            assertTrue(assignments.listUsernames().contains("manager_a"));
-            assertTrue(assignments.listUsernames().contains("manager_b"));
-            assertFalse(assignments.listUsernames().contains(ADMIN));
+            assertTrue(assignments.associates(1).contains("target_inspector_postgres"));
+            assertFalse(assignments.associates(1).contains("manager_a"));
+            assertFalse(assignments.associates(1).contains(ADMIN));
+            assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
+                    () -> assignments.assignInspector(2, "target_inspector_postgres"));
             assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.assignInspector(1, "target_inspector_postgres"));
             assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.UNCHANGED,
                     assignments.assignInspector(1, "TARGET_INSPECTOR_POSTGRES"));
-            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
-                    assignments.assignInspector(1, "manager_a"));
-            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
-                    assignments.assignInspector(1, "manager_b"));
-            assertEquals(Set.of("inspector", "manager_a", "manager_b", "target_inspector_postgres"),
+            assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                    () -> assignments.assignInspector(1, "manager_a"));
+            assertEquals(Set.of("inspector", "target_inspector_postgres"),
                     Set.copyOf(assignments.inspectors(1)));
-            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.UNCHANGED,
-                    assignments.assignInspector(1, "manager_a"));
             assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
-                    assignments.revokeInspector(1, "manager_a"));
+                    assignments.revokeInspector(1, "target_inspector_postgres"));
             assertTrue(assignments.managers(1).contains("manager_a"));
             assertTrue(assignments.inspectRightHolders(1).contains("manager_a"));
             assertFalse(assignments.inspectors(1).contains("manager_a"));
 
-            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
+            assertFalse(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
                     new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isPresent());
             assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_MANAGER"),
                     new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
 
             AuthorityRefPort managerAsInspector = new AuthorityRefPort() {
                 @Override public Map<String, AuthorityReference> findAll() {
-                    return Map.of("ROLE_INSPECTOR", new AuthorityReference("ROLE",
+                    var alteredReferences = new java.util.LinkedHashMap<>(storedAuthorityReferences());
+                    alteredReferences.put("ROLE_INSPECTOR", new AuthorityReference("ROLE",
                             roleAuthority("ROLE_MANAGER").value()));
+                    return Map.copyOf(alteredReferences);
                 }
                 @Override public void complete(Map<String, AuthorityReference> values) { }
             };

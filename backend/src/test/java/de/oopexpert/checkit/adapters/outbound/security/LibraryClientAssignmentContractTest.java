@@ -50,30 +50,6 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
     }
 
     @Test
-    void managerReadsOwnClientRightsAndReaderPlausibility() {
-        admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
-        as("manager_a", () -> {
-            assertTrue(assignments.listUsernames().containsAll(List.of("manager_b", "inspector")));
-            assertTrue(assignments.listUsernames().contains("manager_a"));
-            assertTrue(assignments.userExists("manager_b"));
-            assertFalse(assignments.userExists(ADMIN));
-            assertEquals(List.of("manager_a"), assignments.managers(1));
-            assertEquals(Set.of("manager_a", "inspector"), Set.copyOf(assignments.inspectRightHolders(1)));
-            return null;
-        });
-        as("manager_b", () -> {
-            assertThrows(de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class,
-                    assignments::listUsernames);
-            assertThrows(de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class,
-                    () -> assignments.userExists("manager_a"));
-            assertThrows(de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class,
-                    () -> assignments.assignInspector(2, "inspector"));
-            assertEquals(List.of("manager_b"), assignments.managers(2));
-            return null;
-        });
-    }
-
-    @Test
     void unknownUsernameDoesNotExist() {
         admin(() -> assertFalse(assignments.userExists("unknown_user")));
     }
@@ -101,7 +77,7 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
                     assignments.assignAssociate(1, "ASSOCIATE_CONTRACT"));
             assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.UNCHANGED,
                     assignments.assignAssociate(1, "associate_contract"));
-            assertEquals(List.of("associate_contract"), assignments.associates(1));
+            assertEquals(List.of("associate_contract", "inspector"), assignments.associates(1).stream().sorted().toList());
             assertTrue(assignments.viewRightHolders(1).containsAll(List.of("manager_a", "associate_contract", ADMIN)));
             assertFalse(assignments.associates(1).contains("manager_a"));
             assertFalse(assignments.associates(1).contains(ADMIN));
@@ -123,8 +99,8 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
                     roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE)).isPresent());
         });
         as("manager_a", () -> {
-            assertEquals(List.of("associate_contract"), assignments.associates(1));
-            assertEquals(List.of("associate_contract", "manager_a", ADMIN),
+            assertEquals(List.of("associate_contract", "inspector"), assignments.associates(1).stream().sorted().toList());
+            assertEquals(List.of("associate_contract", "inspector", "manager_a", ADMIN),
                     assignments.viewRightHolders(1).stream().sorted().toList());
             return null;
         });
@@ -170,6 +146,11 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
     void managerAssignsInspectorWithinCeilingAndCannotAssignManagerOrActOnForeignClient() {
         admin(() -> createTestUser("target_inspector"));
         admin(() -> createTestUser("target_ceiling"));
+        admin(() -> grant("target_inspector", roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE)));
+        admin(() -> grant("target_ceiling", roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE)));
+        admin(() -> grant("inspector", roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE)));
+        admin(() -> grant("inspector", roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(2, CLIENT_TYPE)));
+        admin(() -> grant("manager_a", roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE)));
         admin(() -> grant("manager_a", roleAuthority(READER_REFERENCE), currentLibrarySecurity().rootTarget()));
         admin(() -> grant("manager_b", roleAuthority("ROLE_MANAGER"), new SecuredObjectId(1, CLIENT_TYPE)));
         de.oopexpert.security.domain.model.ids.SubjectId[] targetSubject = new de.oopexpert.security.domain.model.ids.SubjectId[1];
@@ -180,40 +161,35 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
                 .filter(candidate -> candidate.name().equals("target_ceiling")).findFirst().orElseThrow().subjectId());
 
         as("manager_a", () -> {
-            assertTrue(assignments.listUsernames().contains("target_inspector"));
-            assertTrue(assignments.listUsernames().contains("manager_a"));
-            assertFalse(assignments.listUsernames().contains(ADMIN));
+            assertTrue(assignments.associates(1).contains("target_inspector"));
+            assertFalse(assignments.associates(1).contains("manager_b"));
+            assertFalse(assignments.associates(1).contains("manager_a"));
+            assertFalse(assignments.associates(1).contains(ADMIN));
             assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
                     () -> assignments.assignInspector(2, "target_inspector"));
+            assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                    () -> assignments.assignInspector(1, "manager_a"));
             assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
                     assignments.assignInspector(1, "target_inspector"));
-            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.UNCHANGED,
-                    assignments.assignInspector(1, "TARGET_INSPECTOR"));
-            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
-                    assignments.assignInspector(1, "manager_a"));
-            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
-                    assignments.assignInspector(1, "manager_b"));
-            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.UNCHANGED,
-                    assignments.assignInspector(1, "MANAGER_A"));
-            assertEquals(Set.of("inspector", "manager_a", "manager_b", "target_inspector"),
+            assertEquals(Set.of("inspector", "target_inspector"),
                     Set.copyOf(assignments.inspectors(1)));
             assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
-                    assignments.revokeInspector(1, "manager_a"));
+                    assignments.revokeInspector(1, "target_inspector"));
             assertTrue(assignments.managers(1).contains("manager_a"));
             assertTrue(assignments.inspectRightHolders(1).contains("manager_a"));
             assertFalse(assignments.inspectors(1).contains("manager_a"));
             assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
                     () -> assignments.revokeInspector(1, "manager_a"));
 
-            assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_INSPECTOR"),
-                    new SecuredObjectId(1, CLIENT_TYPE)).isPresent());
             assertTrue(currentSecurity().getPermission(targetSubject[0], roleAuthority("ROLE_MANAGER"),
                     new SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
 
             AuthorityRefPort managerRoleAsInspector = new AuthorityRefPort() {
                 @Override public java.util.Map<String, de.oopexpert.checkit.domain.client.AuthorityReference> findAll() {
-                    return java.util.Map.of("ROLE_INSPECTOR", new de.oopexpert.checkit.domain.client.AuthorityReference(
+                    var alteredReferences = new java.util.LinkedHashMap<>(storedAuthorityReferences());
+                    alteredReferences.put("ROLE_INSPECTOR", new de.oopexpert.checkit.domain.client.AuthorityReference(
                             "ROLE", roleAuthority("ROLE_MANAGER").value()));
+                    return java.util.Map.copyOf(alteredReferences);
                 }
                 @Override public void complete(java.util.Map<String, de.oopexpert.checkit.domain.client.AuthorityReference> values) { }
             };
@@ -239,7 +215,7 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
             assertTrue(currentSecurity().getPermission(managerA.subjectId(), roleAuthority("ROLE_INSPECTOR"),
                     new SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
             assertTrue(currentSecurity().getPermission(managerB.subjectId(), roleAuthority("ROLE_INSPECTOR"),
-                    new SecuredObjectId(1, CLIENT_TYPE)).isPresent());
+                    new SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
         });
     }
 
@@ -252,10 +228,13 @@ abstract class LibraryClientAssignmentContractTest extends LibraryClientAssignme
             assignments.assignManager(1, "anna");
             assignments.assignManager(1, "bob");
             assignments.assignManager(2, "bob");
+            grant("anna", roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE));
+            grant("bob", roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE));
             createTestUser("associate_removal");
-            assignments.assignAssociate(1, "associate_removal");
+            grant("associate_removal", roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE));
             assertTrue(currentSecurity().getPermission(subject("associate_removal"), roleAuthority("ROLE_ASSOCIATE"),
                     new SecuredObjectId(1, CLIENT_TYPE)).isPresent(), "Vorbedingung: explizite Zugehoerigkeit liegt vor");
+            grant("carol", roleAuthority("ROLE_ASSOCIATE"), new SecuredObjectId(1, CLIENT_TYPE));
             assignments.assignInspector(1, "carol");
             assignments.releaseReaders(1, List.of("anna", "bob"));
             assertFalse(readerPermissionExists("anna"), "anna verliert die Leserolle bereits vor dem Unregister");

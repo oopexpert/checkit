@@ -202,6 +202,16 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.new.errors.NO_REQUIRED_RATINGS).toBe('Dieses Prüfprofil verlangt keine Bewertungen. Eine Prüfung ist nicht möglich.');
   });
 
+  it('enthält die Texte für Prüfer-Zugehörigkeiten und Lade-/Konfliktzustände', () => {
+    expect(de.inspectors.noAssociates).toBe('Diesem Mandanten sind noch keine Zugehörigen zugeordnet. Der Administrator ordnet Benutzer zu; danach können Sie sie hier als Prüfer eintragen.');
+    expect(de.inspectors.allAssigned).toBe('Alle Zugehörigen sind bereits Prüfer.');
+    expect(de.inspectors.noCandidates).toBe('Kein passender Benutzer gefunden');
+    expect(de.inspectors.errors.associateRequired).toBe('{{username}} gehört nicht zu diesem Mandanten. Der Administrator ordnet Benutzer dem Mandanten zu.');
+    expect(de.inspectors.errors.inspectorViaManager).toBe('{{username}} ist Manager und hat das Prüfrecht über diese Rolle.');
+    expect(de.inspectors.errors.userSelectionUnavailable).toBe('Die Benutzerauswahl konnte nicht geladen werden.');
+    expect(de.inspectors.revokeConfirmDescription).toBe('{{username}} kann {{client}} nicht mehr prüfen. Der Zugriff als Zugehöriger bleibt bestehen.');
+  });
+
   it('enthält die Texte der Prüfungsübersicht mit Bezugswörtern und Fortschritt', () => {
     expect(de.checks.overview.notFound).toBe('Diese Prüfung existiert nicht oder ist nicht zugänglich.');
     expect(de.checks.overview.completedLabel).toBe('Abgeschlossen am');

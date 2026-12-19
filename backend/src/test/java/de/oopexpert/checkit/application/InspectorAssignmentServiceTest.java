@@ -14,7 +14,6 @@ import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
 import de.oopexpert.checkit.domain.client.ClientRef;
 import de.oopexpert.checkit.domain.shared.FieldConflictException;
 import de.oopexpert.checkit.domain.shared.ValidationException;
-import de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,8 +27,10 @@ class InspectorAssignmentServiceTest {
 
     @BeforeEach void setUp() {
         operations.clear(); entries.clear(); assignments.managers = List.of("manager", "manager_b");
-        assignments.holders = List.of("anna", "manager", "manager_b"); assignments.explicit = List.of("anna", "manager_b"); assignments.users = List.of("anna", "bob", "manager", "manager_b");
-        assignments.selectionUnavailable = false; assignments.failure = null; assignments.unchanged = false;
+        assignments.holders = List.of("anna", "manager", "manager_b"); assignments.explicit = List.of("anna", "manager_b");
+        assignments.failure = null; assignments.unchanged = false;
+        assignments.associates = List.of("anna", "bob", "manager_b");
+        assignments.assigned = List.of("anna", "manager_b");
         service = new InspectorAssignmentService(assignments,
                 new AuthenticationPort() {
                     @Override public AuthenticatedUser currentUser() {
@@ -40,26 +41,29 @@ class InspectorAssignmentServiceTest {
                 }));
     }
 
-    @Test void managerCanAssignSelfAndOtherManagerAndDuplicateIsNotLogged() {
+    @Test void nonAssociateIsRejectedWithIdenticalOutcomeForUnknownAndForeignUsers() {
         var empty = assertThrows(ValidationException.class, () -> service.assign(ref(), " "));
         assertEquals("USERNAME_REQUIRED", empty.fieldErrors().getFirst().code());
         assertTrue(operations.isEmpty());
-        service.assign(ref(), "MANAGER");
-        service.assign(ref(), "manager_b");
-        assertEquals(2, entries.size());
-        assertTrue(entries.stream().allMatch(entry -> entry.outcome() == AssignmentLogEntry.Outcome.SUCCESS));
-        assignments.unchanged = true;
-        assertEquals("ASSIGNMENT_ALREADY_EXISTS", assertThrows(FieldConflictException.class,
-                () -> service.assign(ref(), "manager")).code());
+        for (String name : List.of("missing", "foreign")) {
+            FieldConflictException failure = assertThrows(FieldConflictException.class, () -> service.assign(ref(), name));
+            assertEquals("ASSOCIATE_REQUIRED", failure.code());
+            assertEquals(List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_REQUIRED")),
+                    failure.fieldErrors());
+            assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getLast().outcome());
+            assertEquals("ASSOCIATE_REQUIRED", entries.getLast().reason());
+        }
         assertEquals(2, entries.size());
     }
 
-    @Test void assignsSortsListsAndReturnsCandidatesWithoutExistingInspectors() {
+    @Test void assignsSortsListsAndReturnsAssociateCandidatesWithoutManager() {
         assertEquals(List.of(new InspectorAssignmentService.InspectorView("anna", de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR, false),
                 new InspectorAssignmentService.InspectorView("manager", de.oopexpert.checkit.domain.client.ClientRole.MANAGER, true),
                 new InspectorAssignmentService.InspectorView("manager_b", de.oopexpert.checkit.domain.client.ClientRole.INSPECTOR, true)),
                 service.list(ref()));
-        assertEquals(List.of("bob", "manager"), service.candidates(ref()));
+        assertEquals(List.of("bob"), service.candidates(ref()));
+        assertTrue(operations.contains("associates"));
+        assertTrue(!operations.contains("listUsernames"));
         service.assign(ref(), " BOB ");
         assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
         assertEquals(AssignmentLogEntry.Role.INSPECTOR, entries.getFirst().role());
@@ -69,28 +73,43 @@ class InspectorAssignmentServiceTest {
         assertEquals(42, entries.getFirst().clientId());
     }
 
-    @Test void unknownDuplicateAndSelectionFailureHaveStableOutcomes() {
-        assignments.users = List.of("anna", "manager");
-        var unknown = assertThrows(ValidationException.class, () -> service.assign(ref(), "nobody"));
-        assertEquals("USERNAME_UNKNOWN", unknown.fieldErrors().getFirst().code());
+    @Test void nonAssociateDuplicateAndAssignmentFailureHaveStableOutcomes() {
+        for (String user : List.of("missing", "foreign")) {
+            var unknown = assertThrows(FieldConflictException.class, () -> service.assign(ref(), user));
+            assertEquals("ASSOCIATE_REQUIRED", unknown.code());
+        }
         assignments.unchanged = true;
         assertEquals("ASSIGNMENT_ALREADY_EXISTS", assertThrows(FieldConflictException.class,
                 () -> service.assign(ref(), "anna")).code());
-        assertTrue(entries.isEmpty());
+        assertEquals(2, entries.size(), "Nicht-Zugehoerige werden protokolliert, Duplikat nicht");
 
-        assignments.selectionUnavailable = true;
-        assertThrows(UserSelectionUnavailableException.class, () -> service.candidates(ref()));
-        assignments.users = List.of("anna", "bob", "manager");
-        assignments.existsUnavailable = true;
-        assertThrows(UserSelectionUnavailableException.class, () -> service.assign(ref(), "bob"));
-        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
-        assertEquals("USER_SELECTION_UNAVAILABLE", entries.getFirst().reason());
-
-        assignments.existsUnavailable = false;
+        assignments.unchanged = false;
         assignments.failure = new AccessDeniedException();
-        assertThrows(AccessDeniedException.class, () -> service.assign(ref(), "bob"));
+        assertThrows(AccessDeniedException.class, () -> service.assign(ref(), "anna"));
         assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getLast().outcome());
         assertEquals("FORBIDDEN", entries.getLast().reason());
+    }
+
+    @Test void managerIsDeniedAndRecorded() {
+        FieldConflictException failure = assertThrows(FieldConflictException.class,
+                () -> service.assign(ref(), "manager"));
+        assertEquals("INSPECTOR_VIA_MANAGER", failure.code());
+        assertEquals(List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "INSPECTOR_VIA_MANAGER")),
+                failure.fieldErrors());
+        assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
+        assertEquals("INSPECTOR_VIA_MANAGER", entries.getFirst().reason());
+    }
+
+    @Test void recordsSuccessAndFailedAssignmentWithoutProtocolForRequiredField() {
+        service.assign(ref(), "bob");
+        assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
+        entries.clear();
+        assignments.failure = new IllegalStateException("injected failure");
+        assertThrows(IllegalStateException.class, () -> service.assign(ref(), "anna"));
+        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
+        entries.clear();
+        assertThrows(ValidationException.class, () -> service.assign(ref(), " "));
+        assertTrue(entries.isEmpty());
     }
 
     @Test void revokesOnlyAfterManagerCheckAndRecordsOutcomeExceptNotFound() {
@@ -104,7 +123,7 @@ class InspectorAssignmentServiceTest {
 
         entries.clear(); operations.clear();
         assignments.revokeResult = AssignmentChange.CHANGED;
-        service.revokeInspector(ref(), "MANAGER");
+        service.revokeInspector(ref(), "MANAGER_B");
         assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getLast().outcome());
         entries.clear();
         assignments.revokeConflict = true;
@@ -130,28 +149,26 @@ class InspectorAssignmentServiceTest {
         private List<String> managers = List.of();
         private List<String> holders = List.of();
         private List<String> explicit = List.of();
-        private List<String> users = List.of();
-        private boolean selectionUnavailable;
-        private boolean existsUnavailable;
+        private List<String> associates = List.of();
+        private List<String> assigned = List.of();
         private boolean unchanged;
         private boolean revokeConflict;
         private AssignmentChange revokeResult = AssignmentChange.UNCHANGED;
         private RuntimeException failure;
         @Override public List<String> managers(long id) { operations.add("managers"); return managers; }
+        @Override public List<String> associates(long id) { operations.add("associates"); return associates; }
         @Override public List<String> inspectRightHolders(long id) { operations.add("holders"); return holders; }
-        @Override public List<String> inspectors(long id) { operations.add("inspectors"); return explicit; }
-        @Override public List<String> listUsernames() {
-            if (selectionUnavailable) throw new UserSelectionUnavailableException();
-            return users;
-        }
-        @Override public boolean userExists(String username) {
-            operations.add("exists");
-            if (existsUnavailable) throw new UserSelectionUnavailableException();
-            return users.stream().anyMatch(username::equalsIgnoreCase);
-        }
+        @Override public List<String> inspectors(long id) { operations.add("inspectors"); return assigned; }
         @Override public AssignmentChange assignInspector(long id, String username) {
             if (failure != null) throw failure;
-            return unchanged ? AssignmentChange.UNCHANGED : AssignmentChange.CHANGED;
+            operations.add("assignInspector");
+            if (managers.contains(username)) throw new FieldConflictException("INSPECTOR_VIA_MANAGER",
+                    List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "INSPECTOR_VIA_MANAGER")));
+            if (!associates.contains(username)) throw new FieldConflictException("ASSOCIATE_REQUIRED",
+                    List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_REQUIRED")));
+            if (unchanged || assigned.contains(username)) return AssignmentChange.UNCHANGED;
+            assigned = java.util.stream.Stream.concat(assigned.stream(), java.util.stream.Stream.of(username)).toList();
+            return AssignmentChange.CHANGED;
         }
         @Override public AssignmentChange revokeInspector(long id, String username) {
             operations.add("revokeInspector");

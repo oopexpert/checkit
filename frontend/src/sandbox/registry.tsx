@@ -18,6 +18,9 @@ import { UnitUnderTestDetail, type UnitUnderTestDetailDeps } from '../features/u
 import { DeleteEntityAction } from '../components/DeleteEntityAction';
 import { ClientRename, type ClientRenameDeps } from '../features/clients/ClientRenamePage';
 import { AssociatesPage } from '../features/assignments/AssociatesPage';
+import { InspectorsPage } from '../features/assignments/InspectorsPage';
+import type { InspectorAssignmentBackend } from '../features/assignments/useInspectorAssignmentData';
+import type { InspectorList } from '../api/assignments';
 import { FakeAssociateBackend } from './fakeAssociateBackend';
 import { MyClientsPage } from '../features/clients/MyClientsPage';
 import { associateClient, FakeMyClientsBackend } from './fakeMyClientsBackend';
@@ -391,6 +394,11 @@ export const associateScenarios = [
   scenario('associates-revoke-incomplete', 'Entzug: Teilausfall'),
   scenario('associates-revoke-manager-conflict', 'Entzug: Managerkonflikt'),
 ];
+export const inspectorScenarios = [
+  scenario('inspectors-no-associates', 'Keine Zugehörigen'),
+  scenario('inspectors-all-assigned', 'Alle Zugehörigen sind Prüfer'),
+  scenario('inspectors-associate-required', 'Zugehörigkeit erforderlich'),
+];
 const sampleAssignments: CategoryTypeAssignment[] = [
   { name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 },
   { name: 'Sicherheit', unit: 'm²', importance: 8, version: 1 },
@@ -550,6 +558,22 @@ function membership(s: Scenario): CategoryCreateDeps['membership'] {
 }
 
 export const registry: SandboxEntry[] = [
+  { id: 'inspectors', title: 'Prüfer', scenarios: inspectorScenarios, render: (s, control) => {
+    let inspectors: InspectorList['inspectors'] = s.id === 'inspectors-all-assigned'
+      ? [{ username: 'berta', role: 'INSPECTOR', manager: false }]
+      : [{ username: 'anna', role: 'MANAGER', manager: true }];
+    const backend: InspectorAssignmentBackend = {
+      list: async (client) => ({ client: { name: client }, inspectors }),
+      candidates: async () => ({ users: s.id === 'inspectors-no-associates' || s.id === 'inspectors-all-assigned' ? [] : [{ username: 'berta' }] }),
+      assign: async (_client, username) => {
+        if (s.id === 'inspectors-associate-required') throw new ApiError(409, 'ASSOCIATE_REQUIRED', [{ field: 'username', code: 'ASSOCIATE_REQUIRED' }]);
+        inspectors = [...inspectors, { username, role: 'INSPECTOR', manager: false }];
+        return { username };
+      },
+      revoke: async () => undefined,
+    };
+    return <InspectorsPage deps={{ backend, clientName: control.client, membership: 'manager' }} />;
+  } },
   { id: 'associates', title: 'Zugehörige', scenarios: associateScenarios, render: (s, control) => {
     const backend = new FakeAssociateBackend();
     backend.setCandidates(['anna', 'bernd']);

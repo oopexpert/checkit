@@ -8,6 +8,7 @@ export interface UserComboboxProps {
   hint?: string;
   error?: string;
   unavailableMessage?: string;
+  emptyText?: string | null;
   options: readonly string[];
   state: UserComboboxState;
   value: string;
@@ -19,7 +20,7 @@ export interface UserComboboxProps {
 
 export interface FilterComboboxProps extends UserComboboxProps {
   loadingText?: string;
-  emptyText?: string;
+  emptyText?: string | null;
   listLabel?: string;
   retryLabel?: string;
   disabled?: boolean;
@@ -37,6 +38,7 @@ export function FilterCombobox({ label, hint, error, unavailableMessage, options
   const listId = `${id}-listbox`;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+  const unavailableId = `${id}-unavailable`;
   const internalInputRef = useRef<HTMLInputElement>(null);
   const inputRef = externalInputRef ?? internalInputRef;
   const [query, setQuery] = useState('');
@@ -104,6 +106,9 @@ export function FilterCombobox({ label, hint, error, unavailableMessage, options
 
   const displayedValue = open ? query : value;
   const activeOptionId = activeIndex >= 0 && open ? `${id}-option-${activeIndex}` : undefined;
+  const noMatchesText = query.trim()
+    ? emptyText ?? t('assignment.noMatchingUsers')
+    : emptyText;
 
   return <div className="form-field user-combobox">
     <label htmlFor={inputId}>{accessibleLabel}</label>
@@ -116,8 +121,8 @@ export function FilterCombobox({ label, hint, error, unavailableMessage, options
       aria-expanded={open}
       aria-controls={listId}
       aria-activedescendant={activeOptionId}
-      aria-invalid={Boolean(error)}
-      aria-describedby={[hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined}
+      aria-invalid={Boolean(error) || state === 'error'}
+      aria-describedby={[hint && hintId, error && errorId, state === 'error' && unavailableMessage && unavailableId].filter(Boolean).join(' ') || undefined}
       value={displayedValue}
       onChange={handleChange}
       onFocus={handleFocus}
@@ -140,11 +145,12 @@ export function FilterCombobox({ label, hint, error, unavailableMessage, options
           onClick={() => choose(option)}
         >{option}</li>)}
       </ul>
-      {state === 'ready' && filteredOptions.length === 0 && <p role="status">{emptyText ?? t('assignment.noMatchingUsers')}</p>}
+      {state === 'ready' && filteredOptions.length === 0 && noMatchesText !== null &&
+        <p role="status">{noMatchesText ?? t('assignment.noMatchingUsers')}</p>}
     </div>
     {emptyContent}
     {state === 'error' && <>
-      <p role="alert">{unavailableMessage ?? t('errors.action.GENERIC')}</p>
+      <p id={unavailableId} role="alert">{unavailableMessage ?? t('errors.action.GENERIC')}</p>
       <button className="button button--secondary" type="button" onClick={retry}>
         {retryLabel ?? t('assignment.retry')}
       </button>

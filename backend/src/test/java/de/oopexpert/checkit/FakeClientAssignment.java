@@ -123,10 +123,19 @@ public class FakeClientAssignment extends ClientAssignmentPort {
         return List.copyOf(result);
     }
     @Override public AssignmentChange assignInspector(long clientId, String username) {
+        String normalized = normalize(username);
+        if (managers(clientId).contains(normalized)) {
+            throw new de.oopexpert.checkit.domain.shared.FieldConflictException("INSPECTOR_VIA_MANAGER",
+                    List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "INSPECTOR_VIA_MANAGER")));
+        }
+        if (!associates(clientId).contains(normalized)) {
+            throw new de.oopexpert.checkit.domain.shared.FieldConflictException("ASSOCIATE_REQUIRED",
+                    List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_REQUIRED")));
+        }
         if (assignmentFailure) throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
-        if (inspectors(clientId).contains(normalize(username))) return AssignmentChange.UNCHANGED;
+        if (inspectors(clientId).contains(normalized)) return AssignmentChange.UNCHANGED;
         return assignedInspectorsByClient.computeIfAbsent(clientId, ignored -> new java.util.LinkedHashSet<>())
-                .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+                .add(normalized) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
     @Override public AssignmentChange revokeInspector(long clientId, String username) {
         String normalized = normalize(username);

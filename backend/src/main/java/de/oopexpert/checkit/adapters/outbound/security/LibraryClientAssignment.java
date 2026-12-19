@@ -47,6 +47,7 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     @Override
     public List<String> listUsernames() {
         return withTranslation(() -> {
+            requireAdministratorUserContext();
             List<String> visibleNames = listVisibleUsers().stream().map(UserView::name)
                     .map(LibraryClientAssignment::normalize).distinct().toList();
             return visibleNames;
@@ -57,12 +58,10 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     public boolean userExists(String username) {
         String normalized = normalize(username);
         return withTranslation(() -> {
-            if (isAdministratorContext()) {
-                return security.useCase().getUsers().stream()
-                        .map(UserView::name).map(LibraryClientAssignment::normalize)
-                        .anyMatch(normalized::equals);
-            }
-            return containsUsername(listUsernames(), normalized);
+            requireAdministratorUserContext();
+            return security.useCase().getUsers().stream()
+                    .map(UserView::name).map(LibraryClientAssignment::normalize)
+                    .anyMatch(normalized::equals);
         });
     }
 
@@ -80,12 +79,14 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
 
     @Override
     public List<String> viewRightHolders(long clientId) {
+        if (!hasViewReference()) return List.of();
         return usersWithRight(clientId, "RIGHT_VIEW");
     }
 
     @Override
     public List<String> associates(long clientId) {
-        Set<String> managerNames = Set.copyOf(managers(clientId));
+        if (!hasViewReference()) return List.of();
+        List<String> managerNames = managers(clientId);
         return viewRightHolders(clientId).stream()
                 .filter(username -> !managerNames.contains(username))
                 .filter(username -> !username.equals(ADMIN_USERNAME))
@@ -94,7 +95,10 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
 
     @Override
     public List<String> inspectRightHolders(long clientId) {
-        return usersWithRight(clientId, INSPECT_REFERENCE);
+        List<String> holders = usersWithRight(clientId, INSPECT_REFERENCE);
+        if (!hasViewReference()) return holders;
+        Set<String> viewers = Set.copyOf(viewRightHolders(clientId));
+        return holders.stream().filter(viewers::contains).toList();
     }
 
     @Override
@@ -102,7 +106,9 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
         return withTranslation(() -> {
             SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
             AuthorityId inspector = referenceAuthority("ROLE_INSPECTOR");
+            Set<String> viewHolders = hasViewReference() ? Set.copyOf(viewRightHolders(clientId)) : Set.of();
             return security.useCase().getUsersWithAuthority(referenceRight(INSPECT_REFERENCE), target).stream()
+                    .filter(user -> !hasViewReference() || viewHolders.contains(normalize(user.name())))
                     .filter(user -> security.useCase().getPermission(user.subjectId(), inspector, target).isPresent())
                     .map(UserView::name).map(LibraryClientAssignment::normalize).distinct().toList();
         }, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
@@ -161,19 +167,30 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
 
     @Override
     public AssignmentChange assignInspector(long clientId, String username) {
-        return withTranslation(() -> {
-            UserView user = listVisibleUsers().stream()
-                    .filter(candidate -> normalize(candidate.name()).equals(normalize(username)))
-                    .findFirst()
-                    .orElseThrow(() -> new de.oopexpert.security.domain.model.exception.NotFoundException("User", username));
-            SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
-            AuthorityId inspector = referenceAuthority("ROLE_INSPECTOR");
-            Optional<PermissionView> existing = security.useCase()
-                    .getPermission(user.subjectId(), inspector, target);
-            if (existing.isPresent()) return AssignmentChange.UNCHANGED;
-            security.useCase().grantPermission(new GrantPermissionCommand(user.subjectId(), inspector, target));
-            return AssignmentChange.CHANGED;
-        }, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+        synchronized (ASSIGNMENT_LOCK) {
+            return withTranslation(() -> {
+                String normalizedUsername = normalize(username);
+                SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+                if (!hasViewReference()) throw associateRequiredConflict();
+                List<String> managerNames = managers(clientId);
+                if (managerNames.contains(normalizedUsername)) {
+                    throw inspectorViaManagerConflict();
+                }
+
+                List<UserView> viewedUsers = security.useCase().getUsersWithAuthority(referenceRight("RIGHT_VIEW"), target);
+                UserView associate = viewedUsers.stream()
+                        .filter(candidate -> !normalize(candidate.name()).equals(ADMIN_USERNAME))
+                        .filter(candidate -> normalize(candidate.name()).equals(normalizedUsername))
+                        .findFirst().orElseThrow(LibraryClientAssignment::associateRequiredConflict);
+                AuthorityId inspector = referenceAuthority("ROLE_INSPECTOR");
+                Optional<PermissionView> existing = security.useCase()
+                        .getPermission(associate.subjectId(), inspector, target);
+                if (existing.isPresent()) return AssignmentChange.UNCHANGED;
+                assignmentStepCompleted("assign_inspector_after_associate_check");
+                security.useCase().grantPermission(new GrantPermissionCommand(associate.subjectId(), inspector, target));
+                return AssignmentChange.CHANGED;
+            }, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+        }
     }
 
     @Override
@@ -255,6 +272,21 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     private static de.oopexpert.checkit.domain.shared.FieldConflictException associateViaManagerConflict() {
         return new de.oopexpert.checkit.domain.shared.FieldConflictException("ASSOCIATE_VIA_MANAGER",
                 List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_VIA_MANAGER")));
+    }
+
+    private static de.oopexpert.checkit.domain.shared.FieldConflictException associateRequiredConflict() {
+        return new de.oopexpert.checkit.domain.shared.FieldConflictException("ASSOCIATE_REQUIRED",
+                List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_REQUIRED")));
+    }
+
+    private static de.oopexpert.checkit.domain.shared.FieldConflictException inspectorViaManagerConflict() {
+        return new de.oopexpert.checkit.domain.shared.FieldConflictException("INSPECTOR_VIA_MANAGER",
+                List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "INSPECTOR_VIA_MANAGER")));
+    }
+
+    private boolean hasViewReference() {
+        AuthorityReference view = references.findAll().get("RIGHT_VIEW");
+        return view != null && "RIGHT".equals(view.type());
     }
 
     @Override
@@ -360,6 +392,10 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
                 .toList();
     }
 
+    private void requireAdministratorUserContext() {
+        if (!isAdministratorContext()) throw new UserSelectionUnavailableException();
+    }
+
     private boolean isAdministratorContext() {
         return security.useCase().currentLogin()
                 .map(login -> normalize(login.username()).equals(ADMIN_USERNAME))
@@ -406,13 +442,11 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
             throw unavailable;
         } catch (de.oopexpert.checkit.domain.shared.FieldConflictException conflict) {
             throw conflict;
+        } catch (de.oopexpert.checkit.domain.identity.AccessDeniedException denied) {
+            throw denied;
         } catch (RuntimeException failure) {
             throw translator.translate(failure, context);
         }
-    }
-
-    private static boolean containsUsername(List<String> names, String username) {
-        return names.stream().anyMatch(username::equals);
     }
 
     private static String normalize(String username) {

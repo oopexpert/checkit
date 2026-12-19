@@ -101,7 +101,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-Z1.2 | Bestandsmigration der Prüfer im Bootstrap (Übergangsmodus); Lesepfad „Prüfrecht UND Sicht-Recht“ | Z1 Zugehörige je Mandant | Done | [US-Z1.2](../workflow/Z1-zugehoerige/US-Z1.2-bestandsmigration-pruefer-lesepfad.md) |
 | US-Z1.3 | Administrator ordnet Zugehörige einem Mandanten zu, Liste der Zugehörigen | Z1 Zugehörige je Mandant | Done | [US-Z1.3](../workflow/Z1-zugehoerige/US-Z1.3-zugehoerige-zuordnen.md) |
 | US-Z1.4 | Administrator entzieht Zugehörige (Kaskade auf die Prüferrolle, Benutzer löschen) | Z1 Zugehörige je Mandant | Done | [US-Z1.4](../workflow/Z1-zugehoerige/US-Z1.4-zugehoerige-entziehen.md) |
-| US-Z1.5 | Manager vergibt die Prüferrolle nur an Zugehörige seines Mandanten | Z1 Zugehörige je Mandant | Draft | [US-Z1.5](../workflow/Z1-zugehoerige/US-Z1.5-pruefer-nur-aus-zugehoerigen.md) |
+| US-Z1.5 | Manager vergibt die Prüferrolle nur an Zugehörige seines Mandanten | Z1 Zugehörige je Mandant | Done | [US-Z1.5](../workflow/Z1-zugehoerige/US-Z1.5-pruefer-nur-aus-zugehoerigen.md) |
 | US-Z1.6 | Manager und Zugehörigkeit; Rückbau der Wurzelrolle „User Directory Reader“ | Z1 Zugehörige je Mandant | Draft | [US-Z1.6](../workflow/Z1-zugehoerige/US-Z1.6-manager-zugehoerigkeit-rueckbau-leserolle.md) |
 | US-Z1.7 | Rauchtest, Datenbasis und Demo-Anleitung für Z1 (Abnahme) | Z1 Zugehörige je Mandant | Draft | [US-Z1.7](../workflow/Z1-zugehoerige/US-Z1.7-rauchtest-daten-demo-z1.md) |
 

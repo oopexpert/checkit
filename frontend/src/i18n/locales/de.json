@@ -1003,16 +1003,19 @@
     "revokeAccessible": "Prüfer entziehen: {{username}}",
     "revokePending": "Prüfer wird entzogen…",
     "revokeConfirmTitle": "Prüfer „{{username}}“ entziehen?",
-    "revokeConfirmDescription": "{{username}} kann {{client}} nicht mehr prüfen.",
-    "revokeManagerConfirmDescription": "{{username}} kann {{client}} nicht mehr prüfen. Als Manager bleibt das Prüfrecht über diese Rolle bestehen.",
+    "revokeConfirmDescription": "{{username}} kann {{client}} nicht mehr prüfen. Der Zugriff als Zugehöriger bleibt bestehen.",
+    "noAssociates": "Diesem Mandanten sind noch keine Zugehörigen zugeordnet. Der Administrator ordnet Benutzer zu; danach können Sie sie hier als Prüfer eintragen.",
+    "allAssigned": "Alle Zugehörigen sind bereits Prüfer.",
+    "noCandidates": "Kein passender Benutzer gefunden",
     "role": "Prüfer",
     "managerRole": "Manager",
     "inspectorManagerRole": "Prüfer und Manager",
     "managerRoleHint": "Prüfrecht über die Rolle Manager",
     "back": "Zur Mandantenübersicht",
     "errors": {
-      "userSelectionUnavailable": "Die Benutzerauswahl ist derzeit nicht verfügbar. Bitte wenden Sie sich an den Administrator.",
-      "inspectorViaManager": "{{username}} ist Manager dieses Mandanten und prüft bereits über diese Rolle."
+      "associateRequired": "{{username}} gehört nicht zu diesem Mandanten. Der Administrator ordnet Benutzer dem Mandanten zu.",
+      "userSelectionUnavailable": "Die Benutzerauswahl konnte nicht geladen werden.",
+      "inspectorViaManager": "{{username}} ist Manager und hat das Prüfrecht über diese Rolle."
     }
   },
   "managers": {

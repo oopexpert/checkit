@@ -16,6 +16,7 @@ export const registryTestGroups = [
   ['check-capture'],
   ['categories', 'category-create', 'category-rename', 'category-detail', 'check-element-types', 'check-element-type-create', 'check-element-type-edit'],
   ['account-menu', 'delete-entity-action', 'client-rename-delete', 'units-under-test', 'unit-under-test-create', 'unit-under-test-rename', 'unit-under-test-detail', 'my-clients-associate', 'associates'],
+  ['inspectors'],
 ] as const;
 
 afterEach(cleanup);
@@ -32,6 +33,7 @@ function expectedHeading(entryId: string, scenarioId: string): string {
   if (entryId === 'account-menu') return 'Kontomenü';
   if (entryId === 'my-clients-associate') return 'Meine Mandanten';
   if (entryId === 'associates') return 'Zugehörige von Demo';
+  if (entryId === 'inspectors') return 'Prüfer von Demo';
   if (entryId === 'delete-entity-action') return 'Komponenten';
   if (entryId === 'client-rename-delete') return 'Mandant bearbeiten';
   if (entryId !== 'quality-element-type-rename' && scenarioId === 'forbidden') return 'Keine Berechtigung';

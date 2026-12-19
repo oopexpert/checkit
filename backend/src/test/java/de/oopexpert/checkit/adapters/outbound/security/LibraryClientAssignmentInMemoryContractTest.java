@@ -17,6 +17,98 @@ import org.junit.jupiter.api.Test;
 
 class LibraryClientAssignmentInMemoryContractTest extends LibraryClientAssignmentContractTest {
     @Test
+    void legacyInspectorListingRemainsAvailableWhileAssociateAssignmentFailsClosed() {
+        var legacyReferences = new java.util.LinkedHashMap<>(storedAuthorityReferences());
+        legacyReferences.remove("RIGHT_VIEW");
+        legacyReferences.remove("ROLE_ASSOCIATE");
+        replaceAssignmentReferences(legacyReferences);
+
+        as("manager_a", () -> {
+            assertEquals(List.of("inspector"), assignments.inspectors(1));
+            assertTrue(assignments.associates(1).isEmpty());
+            var failure = assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                    () -> assignments.assignInspector(1, "inspector"));
+            assertEquals("ASSOCIATE_REQUIRED", failure.code());
+            return null;
+        });
+    }
+
+    @Test
+    void inspectorGrantRejectsNonAssociatesAndChecksManagerBeforeMembership() {
+        admin(() -> {
+            createTestUser("foreign_member");
+            grant("foreign_member", roleAuthority("ROLE_ASSOCIATE"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(2, CLIENT_TYPE));
+        });
+
+        as("manager_a", () -> {
+            var unknown = assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                    () -> assignments.assignInspector(1, "not_a_user"));
+            var foreign = assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                    () -> assignments.assignInspector(1, "foreign_member"));
+            var administrator = assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                    () -> assignments.assignInspector(1, ADMIN));
+            assertEquals("ASSOCIATE_REQUIRED", unknown.code());
+            assertEquals(unknown.code(), foreign.code());
+            assertEquals(unknown.code(), administrator.code());
+            assertEquals(unknown.fieldErrors(), foreign.fieldErrors());
+            assertEquals(unknown.fieldErrors(), administrator.fieldErrors());
+
+            var manager = assertThrows(de.oopexpert.checkit.domain.shared.FieldConflictException.class,
+                    () -> assignments.assignInspector(1, "manager_a"));
+            assertEquals("INSPECTOR_VIA_MANAGER", manager.code());
+            assertEquals(List.of(new de.oopexpert.checkit.domain.shared.FieldError(
+                    "username", "INSPECTOR_VIA_MANAGER")), manager.fieldErrors());
+            return null;
+        });
+    }
+
+    @Test
+    void inspectorGrantSerializesWithAssociateRevocationAndNeverLeavesInspectorAlone() throws Exception {
+        admin(() -> {
+            createTestUser("race_member");
+            assignments.assignAssociate(1, "race_member");
+        });
+        CountDownLatch checked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch revocationStarted = new CountDownLatch(1);
+        AtomicBoolean firstCheckpoint = new AtomicBoolean(true);
+        onAssignmentStep(step -> {
+            if (!step.equals("assign_inspector_after_associate_check") || !firstCheckpoint.compareAndSet(true, false)) return;
+            checked.countDown();
+            try {
+                if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("inspector assignment checkpoint timed out");
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(interrupted);
+            }
+        });
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> assign = workers.submit(() -> as("manager_a", () -> assignments.assignInspector(1, "race_member")));
+            assertTrue(checked.await(5, TimeUnit.SECONDS));
+            Future<?> revoke = workers.submit(() -> {
+                revocationStarted.countDown();
+                return as(ADMIN, () -> assignments.revokeAssociate(1, "race_member"));
+            });
+            assertTrue(revocationStarted.await(5, TimeUnit.SECONDS));
+            assertFalse(isCompleteWithin(revoke, 300, TimeUnit.MILLISECONDS),
+                    "associate revoke must wait for the inspector grant at the shared lock");
+            release.countDown();
+            assign.get(5, TimeUnit.SECONDS);
+            revoke.get(5, TimeUnit.SECONDS);
+            admin(() -> {
+                assertFalse(assignments.inspectors(1).contains("race_member"));
+                assertFalse(assignments.associates(1).contains("race_member"));
+            });
+        } finally {
+            release.countDown();
+            workers.shutdownNow();
+            onAssignmentStep(step -> { });
+        }
+    }
+
+    @Test
     void revokeCascadesInspectorBeforeAssociationAndRetryHealsPartialFailure() {
         admin(() -> {
             createTestUser("cascade_member");

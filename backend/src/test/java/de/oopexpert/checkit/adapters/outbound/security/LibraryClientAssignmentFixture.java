@@ -39,6 +39,7 @@ abstract class LibraryClientAssignmentFixture {
 
     protected final Map<Long, ClientSecuredObject> clients = new LinkedHashMap<>();
     protected LibraryClientAssignment assignments;
+    protected AuthorityRefPort assignmentReferences;
     private Map<String, AuthorityReference> references = Map.of();
     private final Map<String, UserId> users = new LinkedHashMap<>();
     private LibrarySecurity library;
@@ -86,8 +87,8 @@ abstract class LibraryClientAssignmentFixture {
         }
         clients.values().forEach(client -> security.registerSecuredObject(
                 new de.oopexpert.security.ports.inbound.command.RegisterSecuredObjectCommand(client)));
-        AuthorityRefPort refs = createAuthorityRefPort();
-        clientAccess = new LibraryClientAccess(library, new SecurityExceptionTranslator(), refs,
+        assignmentReferences = createAuthorityRefPort();
+        clientAccess = new LibraryClientAccess(library, new SecurityExceptionTranslator(), assignmentReferences,
                 new de.oopexpert.checkit.ClientExistencePort() {
                     @Override public boolean exists(long clientId) { return clients.containsKey(clientId); }
                     @Override public List<Long> allIds() { return List.copyOf(clients.keySet()); }
@@ -96,10 +97,11 @@ abstract class LibraryClientAssignmentFixture {
         manager = authority("ROLE_MANAGER");
         inspector = authority("ROLE_INSPECTOR");
         reader = authority(READER_REFERENCE);
-        assignments = createClientAssignment(library, refs);
+        assignments = createClientAssignment(library, assignmentReferences);
         grant("manager_a", manager, client(1));
         grant("manager_b", manager, client(2));
         grant("inspector", inspector, client(1));
+        grant("inspector", authority("ROLE_ASSOCIATE"), client(1));
         grant("reader", reader, library.rootTarget());
         security.logout();
     }
@@ -109,6 +111,10 @@ abstract class LibraryClientAssignmentFixture {
             @Override public Map<String, AuthorityReference> findAll() { return storedAuthorityReferences(); }
             @Override public void complete(Map<String, AuthorityReference> values) { references = Map.copyOf(values); }
         };
+    }
+
+    protected final void replaceAssignmentReferences(Map<String, AuthorityReference> values) {
+        assignmentReferences.complete(values);
     }
 
     protected LibraryClientAssignment createClientAssignment(LibrarySecurity library, AuthorityRefPort refs) {

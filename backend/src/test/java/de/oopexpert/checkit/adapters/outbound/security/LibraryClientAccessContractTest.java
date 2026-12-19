@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.domain.client.AuthorityReference;
 import de.oopexpert.checkit.domain.client.ClientRole;
+import de.oopexpert.checkit.domain.assignment.AssignmentChange;
 import de.oopexpert.checkit.AuthorityRefPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.adapters.shared.Settings;
@@ -320,6 +321,30 @@ abstract class LibraryClientAccessContractTest {
         PermissionView inspectorPermission = adminGet(() -> permission(target, inspector, client(1)));
         as("manager_a", () -> { security.revokePermission(inspectorPermission.id()); return null; });
         admin(() -> assertFalse(permissionExists(target, inspector, client(1))));
+    }
+
+    /** Real store, manager context without root right: VIEW enumeration and inspector grant; spike covered InMemory only. */
+    @Test
+    void managerListsClientAssociatesWithoutRootRight() {
+        admin(() -> {
+            grant("inspector", associate, client(1));
+            grant("target", associate, client(1));
+            assertFalse(permissionExists(users.get("manager_a"), reader, root));
+        });
+
+        as("manager_a", () -> {
+            assertThrows(de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class,
+                    assignments::listUsernames);
+            assertThrows(de.oopexpert.checkit.domain.assignment.UserSelectionUnavailableException.class,
+                    () -> assignments.userExists("target"));
+            assertEquals(List.of("inspector", "target"),
+                    assignments.associates(1).stream().sorted().toList());
+            assertEquals(AssignmentChange.CHANGED, assignments.assignInspector(1, "target"));
+            assertTrue(security.getPermission(SubjectId.of(users.get("target")), inspector, client(1)).isPresent());
+            assertTrue(security.getPermission(SubjectId.of(users.get("ordinary")), associate, client(1)).isEmpty());
+            assertTrue(security.getPermission(SubjectId.of(users.get("ordinary")), manager, client(1)).isEmpty());
+            return null;
+        });
     }
 
     @Test
