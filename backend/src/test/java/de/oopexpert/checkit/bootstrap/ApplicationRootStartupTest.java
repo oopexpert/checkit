@@ -12,6 +12,8 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.Test;
 class ApplicationRootStartupTest {
 
     private static final String PASSWORD = "geheimes-testpasswort-4711";
+    private static final List<String> REQUIRED_SETTINGS = List.of("CHECKIT_DB_URL", "CHECKIT_DB_USER", "CHECKIT_DB_PASSWORD", "SECURITY_ADMIN_PASSWORD");
 
     @Test
     void startWithoutDatabaseAbortsAfterTheWaitTimeWithSafeMessageAndOpensNoHttpPort() throws IOException {
@@ -50,6 +53,13 @@ class ApplicationRootStartupTest {
 
     @Test
     void startWithMissingSettingsAbortsNamingOnlyTheMissingNames() {
+        // Der geteilte Slice-Container (TestApplication.slice()) laesst seine Einstellungen JVM-weit stehen; je nach Klassenreihenfolge waeren
+        // sie hier noch gesetzt. Der Test braucht ausdruecklich leere Einstellungen und stellt den vorigen Stand danach wieder her.
+        Map<String, String> previous = new HashMap<>();
+        for (String key : REQUIRED_SETTINGS) {
+            previous.put(key, System.getProperty(key));
+            System.clearProperty(key);
+        }
         try (LogCapture log = new LogCapture(); TestApplication application = new TestApplication(Map.of())) {
             Throwable failure = assertThrows(Throwable.class, application::start);
 
@@ -57,6 +67,12 @@ class ApplicationRootStartupTest {
             assertEquals("Start abgebrochen: Pflichteinstellungen fehlen: CHECKIT_DB_URL, CHECKIT_DB_USER, CHECKIT_DB_PASSWORD, SECURITY_ADMIN_PASSWORD",
                     message);
             assertFalse(log.text().contains("\tat "));
+        } finally {
+            previous.forEach((key, value) -> {
+                if (value != null) {
+                    System.setProperty(key, value);
+                }
+            });
         }
     }
 
