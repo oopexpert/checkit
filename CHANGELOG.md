@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 (2026-12-20)
+
+- US-I1.1: Sprache auf der Seite Mein Konto waehlen (Deutsch/English, sofort, im Browser gespeichert)
+- feat: Englisch als zweite UI-Sprache (Browsersprache), Rauchtest-Browser fest Deutsch
+
 ## 0.7.0 (2026-12-20)
 
 - feat: Zugehoerige je Mandant - Manager sieht nur noch Benutzer seiner Mandanten (Etappe Z1)
