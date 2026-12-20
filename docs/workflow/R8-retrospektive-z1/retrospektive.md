@@ -72,7 +72,7 @@ Nichts gekürzt. Reviews (F8) fanden einmalige Befunde und bleiben bei neuem Rec
 
 ## 5. Ergebnis für das Setup-Repository
 
-C1 bis C6 sind Vorschläge mit Herkunft; es wird nichts ohne ausdrückliche Anweisung in `agent-setup` geschrieben (Zweig, Herkunftsbeleg "Z1 R8 F5 bis F9; R7 F6 bis F7"). Wortlaut siehe Anhang.
+C1 bis C6 wurden auf Anweisung des Auftraggebers in `agent-setup` umgesetzt: Zweig `z1-retrospektive-erfahrungen`, Commit `060dc1b` (nicht gepusht, nicht in `main` gemerged), Herkunftsbeleg im Commit. Projektspezifisches (Namen, Pfade, Fehlercodes, Werkzeuge) steht nur hier und in `docs/lehren/z1-zugehoerige.md`, nicht im Setup. Der Anhang unten ist der Entwurf; maßgeblich ist der Wortlaut im Setup-Commit.
 
 ## Anhang: Wortlaut für das Setup (englisch, ohne Projektbezug)
 
