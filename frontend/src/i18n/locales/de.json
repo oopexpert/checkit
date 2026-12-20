@@ -39,7 +39,13 @@
     "account": {
       "documentTitle": "Mein Konto – CheckIt",
       "heading": "Mein Konto",
-      "usernameLabel": "Anmeldename:"
+      "usernameLabel": "Anmeldename:",
+      "language": {
+        "heading": "Sprache",
+        "explanation": "Wählen Sie die Sprache der Oberfläche. Die Auswahl gilt nur für diesen Browser.",
+        "name": "Deutsch",
+        "changed": "Sprache gewechselt zu {{language}}"
+      }
     },
     "password": {
       "documentTitle": "Neues Passwort festlegen – CheckIt",

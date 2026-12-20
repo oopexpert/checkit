@@ -14,4 +14,10 @@ afterEach(() => {
   vi.useRealTimers();
   document.title = '';
   document.documentElement.lang = '';
+  // jsdom behaelt `localStorage` zwischen Tests derselben Datei: keine gespeicherte Sprachwahl in andere Tests leaken lassen.
+  try {
+    localStorage.clear();
+  } catch {
+    // Tests mit werfendem Speicher ersetzen `localStorage` selbst und stellen ihn wieder her.
+  }
 });

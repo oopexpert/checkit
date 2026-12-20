@@ -5,6 +5,7 @@ import { AppFrame } from '../../components/AppFrame';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { ChangePasswordForm } from './ChangePasswordForm';
+import { LanguageSection } from './LanguageSection';
 
 export function PasswordPage() {
   const { t } = useTranslation();
@@ -32,6 +33,7 @@ export function AccountPage() {
   return <section className="page">
     <PageHeading focusOnMount>{t('auth.account.heading')}</PageHeading>
     <p className="account-username"><strong>{t('auth.account.usernameLabel')}</strong> {state.user.username}</p>
+    <LanguageSection />
     <section className="account-password">
       <h2>{t('auth.password.groupHeading')}</h2>
       <ChangePasswordForm onSuccess={() => undefined} showSuccess />

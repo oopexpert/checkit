@@ -39,7 +39,13 @@
     "account": {
       "documentTitle": "My account – CheckIt",
       "heading": "My account",
-      "usernameLabel": "Username:"
+      "usernameLabel": "Username:",
+      "language": {
+        "heading": "Language",
+        "explanation": "Choose the language of the interface. The choice applies to this browser only.",
+        "name": "English",
+        "changed": "Language changed to {{language}}"
+      }
     },
     "password": {
       "documentTitle": "Set new password – CheckIt",

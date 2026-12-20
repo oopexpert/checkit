@@ -1,10 +1,11 @@
 import i18next, { type i18n, type Resource } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
+import { readStoredLanguage } from './languageChoice';
 import { defaultLanguage, resources } from './resources';
 
 export interface CreateI18nOptions {
-  /** Erzwingt eine Sprache (Tests); sonst Erkennung ueber die Browser-Sprache. */
+  /** Erzwingt eine Sprache (Tests); sonst gespeicherte Wahl des Benutzers, sonst Erkennung ueber die Browser-Sprache. */
   language?: string;
 }
 
@@ -24,7 +25,9 @@ export function createI18n(extraResources: Resource = {}, options: CreateI18nOpt
   const allResources: Resource = { ...resources, ...extraResources };
   const instance = i18next.createInstance();
 
-  if (!options.language) {
+  // Vorrang: ausdrueckliche Sprache (Tests), dann die bewusste Wahl des Benutzers, sonst Browsersprache.
+  const language = options.language ?? readStoredLanguage();
+  if (!language) {
     instance.use(LanguageDetector);
   }
 
@@ -34,7 +37,7 @@ export function createI18n(extraResources: Resource = {}, options: CreateI18nOpt
     nonExplicitSupportedLngs: true,
     load: 'languageOnly',
     fallbackLng: defaultLanguage,
-    lng: options.language,
+    lng: language,
     initAsync: false,
     interpolation: { escapeValue: false },
     detection: {
