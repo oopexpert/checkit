@@ -319,10 +319,13 @@ export function safeDiagnosticText(value, limit = 180) {
 }
 
 
+// Feste Browsersprache: Die Oberflaeche folgt der Browsersprache (en-* = Englisch), die Pruefungen erwarten deutsche Texte.
+const BROWSER_LANGUAGE = 'de-DE'
+
 export async function startBrowser() {
   S.profile = await mkdtemp(join(tmpdir(), 'checkit-smoke-'))
   S.chrome = spawn(chromePath, [
-    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${S.profile}`,
+    '--headless=new', `--lang=${BROWSER_LANGUAGE}`, `--remote-debugging-port=${port}`, `--user-data-dir=${S.profile}`,
     '--window-size=1100,900', '--no-first-run', '--disable-gpu', '--disable-background-networking', 'about:blank',
   ], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' })
   const debugUrl = `http://127.0.0.1:${port}/json`

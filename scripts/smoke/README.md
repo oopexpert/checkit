@@ -14,6 +14,7 @@ Der Rauchtest prueft die zentrale Reise in CheckIt in einem echten Headless-Chro
 - Node.js gemaess `frontend/package.json` (Node 22.22.2, 24.15.0 oder >= 26); keine zusaetzlichen npm-Pakete.
 - Docker Compose mit dem eigenen CheckIt-Stack gestartet und erreichbar (Frontend standardmaessig unter `http://127.0.0.1:18081`).
 - Chrome oder Edge installiert. Bei abweichendem Ort `CHROME_PATH` setzen.
+- Der Rauchtest-Browser startet fest mit `--lang=de-DE` (`BROWSER_LANGUAGE` in `lib/browser.mjs`), unabhaengig von der Systemsprache: Die Oberflaeche folgt der Browsersprache (`en-*` = Englisch), die Pruefungen erwarten deutsche Texte.
 - `SMOKE_ADMIN_START_PASSWORD` gesetzt auf den aktuellen Initialwert aus der lokalen `.env` (`SECURITY_ADMIN_PASSWORD`). Das Skript liest `.env` nicht selbst.
 
 **Wichtig:** Der Test aendert das Passwort des Administratorkontos. Danach passt das Initialpasswort nicht mehr; fuer einen weiteren Lauf ist ein frischer Stack noetig: im Repo-Root `docker compose down -v` und danach `docker compose up -d --build`. Am Ende eines Testlaufs den Stack mit `docker compose down` stoppen.
