@@ -80,3 +80,4 @@ Spalte "in AGENTS.md": Abschnitt der neuen AGENTS.md, in dem die Regel als Zusam
 | Architektur: Schichten, oopsecurity, oopdi, Migrationen, Cookie/CSRF, Grenzen der Bibliothek | ja, Harte Architekturregeln | (unveraendert in AGENTS.md) |
 | Abschluss: Reflexion und Retrospektive je Etappe | ja, Abschluss groesserer Aufgaben | (unveraendert in AGENTS.md) |
 | Lehren Z1 (1) bis (5): Gegenproben nie von Hand, Berichte nicht ungeprueft, T3-Altzustand je Store, Slice-Client, Rauchtest-Konten | ja, Orchestrierung (Lehren Z1) | z1-zugehoerige.md (Prozessauswertung: docs/workflow/R8-retrospektive-z1/retrospektive.md; neutrale Fassung im Setup-Repository gent-setup, Zweig z1-retrospektive-erfahrungen) |
+| Lehren I1 (1) bis (7): Entwickler nur gezielte Laeufe, Mutationen kompilierbar, Wrapper-Fallen, `run-isolated` nur detached, Eingaberegeln in Texten, Sprachwahl/Rauchtest-Pin, Modellwahl | ja, Orchestrierung (Lehren I1) | i1-sprache-lehren.md |
