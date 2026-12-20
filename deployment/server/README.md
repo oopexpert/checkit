@@ -52,6 +52,8 @@ Drei Wege, derselbe Ablauf (Artefakt prüfen, hochladen, Symlink umschalten, Neu
 
 Ein Fehler im Deployment macht das bereits erstellte Release **nicht** rückgängig (Release und Tag bleiben); das Deployment kann jederzeit wiederholt werden.
 
+**Besonderheit Release mit Zugehörigen (Etappe Z1, ab v0.7.0):** Das Update migriert bestehende Prüfer zu Zugehörigen und baut die frühere Leserolle der Manager zurück. Beides läuft im Rechte-Bootstrap in der Sitzung des Administrators, **spätestens bei der ersten Anmeldung des Administrators nach dem Deployment** (bis dahin gilt das Verhalten der Vorversion, niemand wird ausgesperrt; die Prüferauswahl des Managers ist leer). Nach dem Deployment daher **einmal als Administrator anmelden**; im Betriebslog (`journalctl -u checkit`) stehen dann die Zeilen `Zugehoerigkeit migriert: …` und `Wurzel-Reader-Berechtigungen entfernt: …`. **Vor dem Deployment einen Datenbankabzug ziehen**: Der Rückbau ist nicht rückgängig; ein Zurückrollen auf die Vorversion braucht den Abzug (oder die erneute Zuordnung der Manager).
+
 ### Automatische Auslieferung (GitHub Actions)
 
 `.github/workflows/deploy.yml` (Name `Deploy`, Trigger `workflow_dispatch` und `workflow_call`, Eingabe `version` im Format `X.Y.Z`) lädt das Jar `checkit-<version>.jar` aus dem GitHub-Release `v<version>` und ruft `scripts/deploy/deploy-remote.sh` auf. Der Job läuft in der Umgebung `production`, Nebenläufigkeit ist auf einen Lauf begrenzt (Gruppe `deploy`, kein Abbruch eines laufenden Laufs).

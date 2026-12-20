@@ -68,3 +68,13 @@ Beginn des Vorhabens: 2026-12-19 14:21 (Auftrag zur Umsetzung). Je Story Zeit bi
 | Z1.1 | 14:59 | 16:02 (Commit 8a4e0db) | 7 Uebergaben, Review mit 1 hohem Befund (Obergrenze fail-open-Fenster), alle Befunde behoben; 63 Minuten |
 | Z1.2 Backend A (Migration) | 16:03 | ca. 19:00 | **Ueberschreitung:** Entwickler verlor rund 2,5 Stunden in Handarbeit an Gegenproben (Mutationsskripte, Wiederherstellung, Logs ohne Ergebnis). Code und Tests waren um 16:48 fertig; die Gegenproben fuehrte der Orchestrator selbst per deterministischem Wrapper in 3 Minuten aus (beide rot an erwarteter Assertion, Hash gleich). **Lehre:** Gegenproben nie dem Entwickler per Hand ueberlassen; Entwickler liefert exakte Spezifikation (Datei, Suchtext mit genau 1 Treffer, Ersatz, Test, erwartete Meldung), Orchestrator fuehrt sie mit Wrapper (Sicherung, Mutation, Lauf, Wiederherstellung per Hash in `finally`) aus. Zusaetzlich: komplette Unit-Suite vom Orchestrator fand 13 rote Tests (Fixtures ohne `allIds()`), die der Entwickler mit gezielten Laeufen nicht sah. |
 | Z1.2 Backend B (strenger Lesepfad) | 19:04 | 19:06 | 1 Auftrag (1,5 min), Folgeauftrag Suite-Reparatur 2 min |
+
+| Z1.2 Commit | 16:03 | 19:41 (336bd99) | 216 min, davon ca. 150 min Verlust durch Handarbeit des Entwicklers |
+| Z1.3 Commit | 19:48 | 21:22 (92bc083) | 94 min |
+| Z1.4 Commit | 21:23 | 21:58 (59cfced) | 35 min |
+| Z1.5 Commit | 22:00 | 00:13 (a3efd8b) | 133 min (erster Entwickler gab mit nicht kompilierendem Stand auf) |
+| Z1.6 Commit | 00:14 | 02:57 (c83dde3) | 163 min (drei rote PostgreSQL-ITs, die erst der Orchestrator fand) |
+| Z1.7 Commit | 02:57 | 09:46 (b6e00ab) | rund 6,8 h, davon ca. 3,5 h Pause (Kontingent des Entwicklers); Teil 3 des Rauchtests fuenf Fassungen, Bereinigung und Abnahme durch den Orchestrator |
+| Gesamt | 14:21 (19.12.) | 09:46 (20.12.) | 19 h 25 min Kalenderzeit; reine Arbeitszeit ca. 15 h |
+
+Volllauf (frischer Stack): 339/340, nach Nachzug eines Altschritts gruen. Release und Deployment: siehe unten.

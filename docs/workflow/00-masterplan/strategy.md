@@ -168,6 +168,7 @@ Verbindlich für UI-Texte (Deutsch) und Code-Bezeichner (Englisch). Nicht abweic
 | Administrator | `Administrator` | Systemweite Rolle: Benutzer, Mandanten, Systemeinstellungen |
 | Manager | `Manager` | Rolle je Mandant: pflegt Vorgaben, wertet aus |
 | Prüfer | `Inspector` | Rolle je Mandant: führt Prüfungen durch |
+| Zugehöriger | `ClientAssociate` | Rolle je Mandant (seit Z1): gehört dem Mandanten an und sieht ihn, sonst nichts; Voraussetzung für die Prüferrolle |
 | Berechtigung | `permission` | Recht eines Benutzers auf ein Objekt (z. B. Mandant) |
 | Referenzintegritätsfehler | `DeleteReferenceIntegrityException` | Löschen verweigert, weil abhängige Daten existieren |
 | Existiert bereits | `AlreadyExists` | Name im Elternobjekt nicht eindeutig |
@@ -187,9 +188,10 @@ Das Altsystem gab dem Administrator Sicht auf alle Mandanten und deren Profile. 
 |---|---|---|
 | Administrator | systemweit | Mandanten anlegen, Benutzer verwalten, Manager verwalten (Manager einem Mandanten zuordnen). Keine Fachdaten eines Mandanten (Schemata, Profile, Prüfungen). |
 | Manager | je Mandant | Innerhalb seines Mandanten grundsätzlich alles: Schemata, Profile, Prüfungen, Auswertung. |
-| Prüfer | je Mandant | Prüfungen durchführen. |
+| Prüfer | je Mandant | Prüfungen durchführen. Ist immer auch Zugehöriger (ausdrückliche Zuordnung). |
+| Zugehöriger | je Mandant | Seit Z1: den Mandanten sehen („Meine Mandanten“), sonst nichts. Vom Administrator zugeordnet. |
 
-**Komposition:** Die Rolle Manager enthält die Rolle Prüfer. Ein Manager kann deshalb ebenfalls Prüfungen durchführen, ohne dass ihm die Prüferrolle zusätzlich zugewiesen wird. In oopsecurity wird das als Rolle aus Rolle abgebildet (Rolle „Manager“ enthält Rolle „Prüfer“); keine eigene Rechtelogik daneben.
+**Komposition:** Die Rolle Manager enthält die Rollen Prüfer und Zugehöriger. Ein Manager kann deshalb ebenfalls Prüfungen durchführen und sieht seinen Mandanten, ohne dass ihm diese Rollen zusätzlich zugewiesen werden. In oopsecurity wird das als Rolle aus Rolle abgebildet (Rolle „Manager“ enthält die Rollen „Prüfer“ und „Zugehöriger“); keine eigene Rechtelogik daneben. Die Rolle Prüfer enthält die Rolle Zugehöriger bewusst **nicht** (siehe Z3).
 
 Folgen für den Plan: Weil der Administrator keine Fachdaten pflegt, braucht schon E2 (Schema-Stammdaten) die Zuordnung eines Managers zu einem Mandanten. Offene Fragen dazu stehen in der Roadmap.
 
@@ -205,7 +207,19 @@ Folgen für den Plan: Weil der Administrator keine Fachdaten pflegt, braucht sch
 | O13 | Darf ein Mandant mehrere Manager haben? | **Ja** (abgeleitet aus „keine Ausschlüsse“; vom Auftraggeber nicht gesondert bestätigt). |
 
 Folgen:
-- Der Manager sieht bei der Prüfer-Zuordnung alle Benutzer des Systems (ohne Filter nach deren sonstigen Rollen), muss dafür aber nicht Benutzer verwalten dürfen; er braucht lediglich eine Auswahl (Anzeigename/Anmeldename, keine technischen IDs). Datenschutz-/Sichtbarkeitsfrage der Benutzerliste für Manager siehe Architektenspike.
+- Der Manager sieht bei der Prüfer-Zuordnung nur die **Zugehörigen seines Mandanten** (Anmeldenamen, keine technischen IDs); **überholt durch Z1 (2026-12-19):** früher alle Benutzer des Systems über die Leserolle „User Directory Reader“ (Klärung K13); diese Wurzelrolle ist zurückgebaut.
 - O4 ist damit entschieden (Roadmap: Vor E6 nur noch O9).
+
+### Zugehörige je Mandant (Z1, Auftraggeber 2026-12-19)
+
+| Nr. | Thema | Entscheidung |
+|---|---|---|
+| Z1 | Wer ordnet Benutzer einem Mandanten zu? | **Nur der Administrator.** Er ordnet Benutzer als **Zugehörige** (`ClientAssociate`) zu und entzieht sie. |
+| Z2 | Bedeutung | Der Zugehörige hat das Recht „Mandant sehen“ (`CHECKIT_CLIENT_VIEW`): Anmeldung, „Meine Mandanten“, Mandantenübersicht ohne Bereiche. Sonst nichts. |
+| Z3 | Prüfer | Nur der **Manager** weist die Prüferrolle zu, **nur an Zugehörige seines Mandanten**. Keine Rollenkomposition Prüfer enthält Zugehöriger; wird die Zugehörigkeit entzogen, entfällt die Prüferrolle mit (Kaskade, Lesepfad verlangt Prüfrecht und Sicht-Recht). |
+| Z4 | Manager | Ein Manager ist **immer** zugehörig (Rolle Manager enthält Rolle Zugehöriger); er kann nicht zusätzlich ausdrücklich Zugehöriger werden; der Entzug der Managerrolle entzieht den Mandanten vollständig. |
+| Z5 | Leserolle | „User Directory Reader“ entfällt (Rückbau im Rechte-Bootstrap); der Manager sieht keine Benutzer außerhalb seiner Mandanten. |
+
+Einzelheiten und Belege: `docs/workflow/Z1-zugehoerige/` (Spike, Stories, Design).
 
 Technisch für den Architekten zu klären: Kann ein Manager (kein Bibliotheks-Administrator) die Prüferrolle auf seinem Mandanten vergeben, oder braucht er dafür ein zusätzliches Recht auf Systemebene (`SecuritySystem`)? Ein Spike gegen `security:1.0.0` klärt das, bevor Stories für E2 geschrieben werden.
