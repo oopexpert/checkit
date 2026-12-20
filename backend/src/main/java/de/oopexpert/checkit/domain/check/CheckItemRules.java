@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 import de.oopexpert.checkit.domain.shared.FieldError;
 import de.oopexpert.checkit.domain.shared.ValidationException;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 /** Pure validation and state transitions for a recorded check item. */
 public final class CheckItemRules {
@@ -17,11 +18,11 @@ public final class CheckItemRules {
         BigDecimal quantity = decimal(raw, "quantity");
         requireUnitIncluded(current);
         requireItemRated(current);
-        if (quantity != null && quantity.signum() == 0) invalid("quantity", "QUANTITY_MUST_BE_POSITIVE");
-        if (quantity != null && quantity.compareTo(MAX) > 0) invalid("quantity", "QUANTITY_TOO_LARGE");
+        if (quantity != null && quantity.signum() == 0) invalid("quantity", ErrorCodes.QUANTITY_MUST_BE_POSITIVE);
+        if (quantity != null && quantity.compareTo(MAX) > 0) invalid("quantity", ErrorCodes.QUANTITY_TOO_LARGE);
         BigDecimal highest = current.ratings().values().stream().max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
         if (quantity == null && !current.ratings().isEmpty() || quantity != null && quantity.compareTo(highest) < 0) {
-            invalid("quantity", "QUANTITY_BELOW_VALUES");
+            invalid("quantity", ErrorCodes.QUANTITY_BELOW_VALUES);
         }
         return new CheckEntry(quantity, current.reason(), current.ratings(), current.notRated(), current.unitReason());
     }
@@ -35,8 +36,8 @@ public final class CheckItemRules {
             ratings.remove(qualityId);
             return new CheckEntry(current.quantity(), current.reason(), ratings, current.notRated(), current.unitReason());
         }
-        if (current.quantity() == null) invalid("quantity", "QUANTITY_REQUIRED");
-        if (value.compareTo(current.quantity()) > 0) invalid("value", "VALUE_ABOVE_QUANTITY");
+        if (current.quantity() == null) invalid("quantity", ErrorCodes.QUANTITY_REQUIRED);
+        if (value.compareTo(current.quantity()) > 0) invalid("value", ErrorCodes.VALUE_ABOVE_QUANTITY);
         Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
         Map<Long, String> notRated = new HashMap<>(current.notRated());
         ratings.put(qualityId, value);
@@ -69,8 +70,8 @@ public final class CheckItemRules {
     public static String normalizeReason(String reason) {
         if (reason == null) return null;
         String normalized = reason.trim();
-        if (normalized.isEmpty()) invalid("reason", "REASON_REQUIRED");
-        if (normalized.length() > 500) invalid("reason", "REASON_TOO_LONG");
+        if (normalized.isEmpty()) invalid("reason", ErrorCodes.REASON_REQUIRED);
+        if (normalized.length() > 500) invalid("reason", ErrorCodes.REASON_TOO_LONG);
         return normalized;
     }
 
@@ -85,8 +86,8 @@ public final class CheckItemRules {
     public static String normalizeRatingReason(String reason) {
         if (reason == null) return null;
         String normalized = reason.trim();
-        if (normalized.isEmpty()) invalid("reason", "REASON_REQUIRED");
-        if (normalized.length() > 500) invalid("reason", "REASON_TOO_LONG");
+        if (normalized.isEmpty()) invalid("reason", ErrorCodes.REASON_REQUIRED);
+        if (normalized.length() > 500) invalid("reason", ErrorCodes.REASON_TOO_LONG);
         return normalized;
     }
 
@@ -97,13 +98,13 @@ public final class CheckItemRules {
             if (raw instanceof BigDecimal decimal) value = decimal;
             else if (raw instanceof BigInteger integer) value = new BigDecimal(integer);
             else if (raw instanceof Byte || raw instanceof Short || raw instanceof Integer || raw instanceof Long) value = BigDecimal.valueOf(raw.longValue());
-            else if (raw instanceof Double number && !Double.isFinite(number)) invalid(field, "VALUE_NOT_A_NUMBER");
-            else if (raw instanceof Float number && !Float.isFinite(number)) invalid(field, "VALUE_NOT_A_NUMBER");
+            else if (raw instanceof Double number && !Double.isFinite(number)) invalid(field, ErrorCodes.VALUE_NOT_A_NUMBER);
+            else if (raw instanceof Float number && !Float.isFinite(number)) invalid(field, ErrorCodes.VALUE_NOT_A_NUMBER);
             else value = new BigDecimal(raw.toString());
-        } catch (NumberFormatException invalidNumber) { invalid(field, "VALUE_NOT_A_NUMBER"); return null; }
+        } catch (NumberFormatException invalidNumber) { invalid(field, ErrorCodes.VALUE_NOT_A_NUMBER); return null; }
         BigDecimal normalized = value.stripTrailingZeros();
-        if (normalized.signum() < 0) invalid(field, field.equals("quantity") ? "QUANTITY_NEGATIVE" : "VALUE_NEGATIVE");
-        if (Math.max(0, normalized.scale()) > 6) invalid(field, "TOO_MANY_DECIMALS");
+        if (normalized.signum() < 0) invalid(field, field.equals("quantity") ? ErrorCodes.QUANTITY_NEGATIVE : ErrorCodes.VALUE_NEGATIVE);
+        if (Math.max(0, normalized.scale()) > 6) invalid(field, ErrorCodes.TOO_MANY_DECIMALS);
         return normalized;
     }
 

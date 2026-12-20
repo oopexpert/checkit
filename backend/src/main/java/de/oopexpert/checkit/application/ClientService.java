@@ -11,6 +11,7 @@ import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class ClientService {
@@ -88,7 +89,7 @@ public class ClientService {
     public ClientDetail findDetail(String pathName) {
         requireAdministrator();
         Client client = clients.findByNameKey(ClientName.lookupKey(pathName))
-                .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND));
         var counts = clients.countContent(client.id());
         return new ClientDetail(client.name().value(), client.version(),
                 new ClientDetail.Counts(counts.profiles(), counts.releasedProfiles(), counts.categories(),
@@ -99,7 +100,7 @@ public class ClientService {
         requireAdministrator();
         ClientName name = ClientName.from(rawName);
         Client current = clients.findByNameKey(ClientName.lookupKey(pathName))
-                .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND));
         if (current.name().value().equals(name.value())) return view(current);
         if (current.version() != expectedVersion) throw new de.oopexpert.checkit.domain.shared.VersionConflictException();
 

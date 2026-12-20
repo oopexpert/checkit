@@ -5,6 +5,7 @@ import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class ClientDeletionService {
@@ -21,7 +22,7 @@ public class ClientDeletionService {
     public void delete(String pathName) {
         contexts.requireAdministrator();
         var client = clients.findByNameKey(ClientName.lookupKey(pathName))
-                .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND));
         access.ensureAuthorities();
         access.ensureUnregistered(client.id());
         clients.deleteWithSchema(client.id());

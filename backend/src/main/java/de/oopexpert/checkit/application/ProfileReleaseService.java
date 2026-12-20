@@ -12,6 +12,7 @@ import de.oopexpert.checkit.domain.release.ProfileReleaseStatus;
 import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class ProfileReleaseService {
@@ -43,13 +44,13 @@ public class ProfileReleaseService {
         ClientRef manager = contexts.forManager(client.name());
         long profileId = findProfileId(manager, profileName);
         if (changeToken == null || changeToken.isBlank()) {
-            throw new ValidationException(List.of(new FieldError("changeToken", "CHANGE_TOKEN_REQUIRED")));
+            throw new ValidationException(List.of(new FieldError("changeToken", ErrorCodes.CHANGE_TOKEN_REQUIRED)));
         }
         return releases.freeze(manager.id(), profileId, authentication.currentUser().username(), changeToken);
     }
 
     private long findProfileId(ClientRef client, String profileName) {
         return profiles.findByNameKey(client.id(), CheckProfileName.lookupKey(profileName))
-                .orElseThrow(() -> new NotFoundException("PROFILE_NOT_FOUND")).id();
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND)).id();
     }
 }

@@ -8,7 +8,7 @@ public class ValidationException extends RuntimeException {
     private final String code;
 
     public ValidationException(List<FieldError> fieldErrors) {
-        this(fieldErrors, "VALIDATION_FAILED");
+        this(fieldErrors, ErrorCodes.VALIDATION_FAILED);
     }
 
     public ValidationException(List<FieldError> fieldErrors, String code) {

@@ -11,6 +11,7 @@ import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.identity.PasswordChangeRequiredException;
 import java.util.Map;
 import de.oopexpert.oopdi.annotation.Injectable;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class ClientContextResolver {
@@ -27,7 +28,7 @@ public class ClientContextResolver {
     public ClientRef forAdministrator(String rawName) {
         requireAdministrator();
         var client = clients.findByNameKey(ClientName.lookupKey(rawName))
-                .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND));
         return new ClientRef(client.id(), client.name().value(), ClientRole.MANAGER);
     }
 
@@ -49,9 +50,9 @@ public class ClientContextResolver {
         if (current.canManageClients()) throw new AccessDeniedException();
         var roles = access.myClientRoles();
         var client = clients.findByNameKey(ClientName.lookupKey(rawName))
-                .orElseThrow(() -> new NotFoundException("CLIENT_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND));
         var role = roles.get(client.id());
-        if (role == null) throw new NotFoundException("CLIENT_NOT_FOUND");
+        if (role == null) throw new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
         return new ClientRef(client.id(), client.name().value(), role);
     }
 

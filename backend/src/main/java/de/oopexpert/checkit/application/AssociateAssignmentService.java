@@ -15,6 +15,7 @@ import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Set;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class AssociateAssignmentService {
@@ -48,27 +49,27 @@ public class AssociateAssignmentService {
 
     public void assign(ClientRef ref, String rawUsername) {
         String username = Username.normalize(rawUsername);
-        if (username.isEmpty()) throw validation("USERNAME_REQUIRED");
+        if (username.isEmpty()) throw validation(ErrorCodes.USERNAME_REQUIRED);
 
         AssignmentChange change;
         String deniedReason = null;
         try {
             access.ensureAuthorities();
             access.ensureRegistered(ref.id());
-            if (!assignments.userExists(username)) throw validation("USERNAME_UNKNOWN");
+            if (!assignments.userExists(username)) throw validation(ErrorCodes.USERNAME_UNKNOWN);
             if (assignments.administrators().contains(username)) {
-                deniedReason = "ADMINISTRATOR_CANNOT_ASSOCIATE";
+                deniedReason = ErrorCodes.ADMINISTRATOR_CANNOT_ASSOCIATE;
                 change = null;
             } else if (assignments.managers(ref.id()).contains(username)) {
-                deniedReason = "ASSOCIATE_VIA_MANAGER";
+                deniedReason = ErrorCodes.ASSOCIATE_VIA_MANAGER;
                 change = null;
             } else if (!assignments.listUsernames().contains(username)) {
-                throw validation("USERNAME_UNKNOWN");
+                throw validation(ErrorCodes.USERNAME_UNKNOWN);
             } else {
                 change = assignments.assignAssociate(ref.id(), username);
             }
         } catch (FieldConflictException conflict) {
-            if (conflict.code().equals("ASSOCIATE_VIA_MANAGER")) {
+            if (conflict.code().equals(ErrorCodes.ASSOCIATE_VIA_MANAGER)) {
                 record(ref, username, AssignmentLogEntry.Outcome.DENIED, conflict.code());
             } else {
                 record(ref, username, AssignmentLogEntry.Outcome.FAILED, AssignmentFailureReason.of(conflict));
@@ -77,11 +78,11 @@ public class AssociateAssignmentService {
         } catch (ValidationException expected) {
             throw expected;
         } catch (NotFoundException missing) {
-            if (missing.code().equals("USER_NOT_FOUND")) throw validation("USERNAME_UNKNOWN");
+            if (missing.code().equals(ErrorCodes.USER_NOT_FOUND)) throw validation(ErrorCodes.USERNAME_UNKNOWN);
             record(ref, username, AssignmentLogEntry.Outcome.FAILED, AssignmentFailureReason.of(missing));
             throw missing;
         } catch (AccessDeniedException denied) {
-            record(ref, username, AssignmentLogEntry.Outcome.DENIED, "FORBIDDEN");
+            record(ref, username, AssignmentLogEntry.Outcome.DENIED, ErrorCodes.FORBIDDEN);
             throw denied;
         } catch (RuntimeException failure) {
             record(ref, username, AssignmentLogEntry.Outcome.FAILED, AssignmentFailureReason.of(failure));
@@ -92,7 +93,7 @@ public class AssociateAssignmentService {
             record(ref, username, AssignmentLogEntry.Outcome.DENIED, deniedReason);
             throw conflict(deniedReason);
         }
-        if (change == AssignmentChange.UNCHANGED) throw conflict("ASSIGNMENT_ALREADY_EXISTS");
+        if (change == AssignmentChange.UNCHANGED) throw conflict(ErrorCodes.ASSIGNMENT_ALREADY_EXISTS);
         record(ref, username, AssignmentLogEntry.Outcome.SUCCESS, null);
     }
 
@@ -103,7 +104,7 @@ public class AssociateAssignmentService {
             access.ensureAuthorities();
             revocation = assignments.revokeAssociate(ref.id(), username);
         } catch (FieldConflictException conflict) {
-            if (conflict.code().equals("ASSOCIATE_VIA_MANAGER")) {
+            if (conflict.code().equals(ErrorCodes.ASSOCIATE_VIA_MANAGER)) {
                 record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.DENIED,
                         conflict.code(), AssignmentLogEntry.Role.ASSOCIATE);
             } else {
@@ -114,7 +115,7 @@ public class AssociateAssignmentService {
         } catch (RuntimeException failure) {
             if (failure instanceof AccessDeniedException) {
                 record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.DENIED,
-                        "FORBIDDEN", AssignmentLogEntry.Role.ASSOCIATE);
+                        ErrorCodes.FORBIDDEN, AssignmentLogEntry.Role.ASSOCIATE);
             } else {
                 record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.FAILED,
                         AssignmentFailureReason.of(failure), AssignmentLogEntry.Role.ASSOCIATE);
@@ -123,7 +124,7 @@ public class AssociateAssignmentService {
         }
 
         if (!revocation.associateRevoked() && !revocation.inspectorRevoked()) {
-            throw new de.oopexpert.checkit.domain.shared.NotFoundException("ASSIGNMENT_NOT_FOUND");
+            throw new de.oopexpert.checkit.domain.shared.NotFoundException(ErrorCodes.ASSIGNMENT_NOT_FOUND);
         }
         if (revocation.inspectorRevoked()) {
             record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.SUCCESS, null,

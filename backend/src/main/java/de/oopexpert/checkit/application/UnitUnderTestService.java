@@ -14,6 +14,7 @@ import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Map;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class UnitUnderTestService {
@@ -30,20 +31,20 @@ public class UnitUnderTestService {
     }
     public UnitUnderTestView create(ClientRef client, String rawName, String rawCategory) {
         UnitUnderTestName name = UnitUnderTestName.from(rawName);
-        if (rawCategory == null || rawCategory.isBlank()) throw fieldError("CATEGORY_REQUIRED");
+        if (rawCategory == null || rawCategory.isBlank()) throw fieldError(ErrorCodes.CATEGORY_REQUIRED);
         var category = categories.findByNameKey(client.id(), UnitUnderTestName.lookupKey(rawCategory))
-                .orElseThrow(() -> fieldError("CATEGORY_UNKNOWN"));
+                .orElseThrow(() -> fieldError(ErrorCodes.CATEGORY_UNKNOWN));
         if (repository.findByNameKey(client.id(), name.key()).isPresent()) throw new UnitUnderTestAlreadyExistsException();
         return view(repository.create(client.id(), category.id(), name, authentication.currentUser().username()));
     }
     public UnitUnderTestView find(ClientRef client, String pathName) {
         return repository.findByNameKey(client.id(), UnitUnderTestName.lookupKey(pathName)).map(UnitUnderTestService::view)
-                .orElseThrow(() -> new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND));
     }
     public UnitUnderTestView rename(ClientRef client, String pathName, String rawName, long expectedVersion) {
         UnitUnderTestName name = UnitUnderTestName.from(rawName);
         UnitUnderTest current = repository.findByNameKey(client.id(), UnitUnderTestName.lookupKey(pathName))
-                .orElseThrow(() -> new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND));
         if (current.name().value().equals(name.value())) return view(current);
         if (current.version() != expectedVersion) throw new VersionConflictException();
         repository.findByNameKey(client.id(), name.key()).filter(other -> other.id() != current.id())
@@ -52,11 +53,11 @@ public class UnitUnderTestService {
     }
     public void delete(ClientRef client, String pathName) {
         UnitUnderTest current = repository.findByNameKey(client.id(), UnitUnderTestName.lookupKey(pathName))
-                .orElseThrow(() -> new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND));
         repository.deleteWithCheckElements(client.id(), current.id());
     }
     private static ValidationException fieldError(String code) {
-        return new ValidationException(List.of(new FieldError("category", code)), "VALIDATION_FAILED");
+        return new ValidationException(List.of(new FieldError("category", code)), ErrorCodes.VALIDATION_FAILED);
     }
     private static UnitUnderTestView view(UnitUnderTest item) {
         return new UnitUnderTestView(item.name().value(), item.categoryName(), item.version());

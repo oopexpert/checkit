@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Map;
 import de.oopexpert.checkit.domain.shared.Validation;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 public record DefaultQuantity(BigDecimal value) {
     /** Exclusive lower bound: the value must be greater than MIN. */
@@ -25,7 +26,7 @@ public record DefaultQuantity(BigDecimal value) {
                 return new DefaultQuantity(stripped);
             }
         }
-        validation.add("defaultQuantity", "DEFAULT_QUANTITY_OUT_OF_RANGE",
+        validation.add("defaultQuantity", ErrorCodes.DEFAULT_QUANTITY_OUT_OF_RANGE,
                 Map.of("min", MIN, "max", MAX, "maxDecimals", MAX_DECIMALS));
         return null;
     }

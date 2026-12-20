@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class RequiredRatingsService {
@@ -26,7 +27,7 @@ public class RequiredRatingsService {
 
     public View calculate(ClientRef client, String profileName) {
         var profile = profiles.findByNameKey(client.id(), CheckProfileName.lookupKey(profileName))
-                .orElseThrow(() -> new NotFoundException("PROFILE_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND));
         RequiredRatings result = RequiredRatings.compute(source.load(client.id(), profile.id()));
         Map<String, List<RequiredRatings.RequiredRating>> ratingsByUnit = new LinkedHashMap<>();
         for (var rating : result.ratings()) {

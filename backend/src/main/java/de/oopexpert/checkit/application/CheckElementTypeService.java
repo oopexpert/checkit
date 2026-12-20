@@ -13,6 +13,7 @@ import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Map;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class CheckElementTypeService {
@@ -30,20 +31,20 @@ public class CheckElementTypeService {
         String unit = rawUnit == null ? null : rawUnit.strip();
         unit = unit == null || unit.codePoints().allMatch(codePoint -> Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint)) ? null : unit;
         if (unit != null && unit.codePointCount(0, unit.length()) > 20)
-            throw new ValidationException(List.of(new FieldError("unit", "UNIT_TOO_LONG", Map.of("max", 20))));
+            throw new ValidationException(List.of(new FieldError("unit", ErrorCodes.UNIT_TOO_LONG, Map.of("max", 20))));
         if (repository.findByNameKey(client.id(), name.key()).isPresent()) throw new CheckElementTypeAlreadyExistsException();
         return view(repository.create(client.id(), name, unit, authentication.currentUser().username()));
     }
     public CheckElementTypeView find(ClientRef client, String pathName) {
         return repository.findByNameKey(client.id(), CheckElementTypeName.lookupKey(pathName))
-                .map(CheckElementTypeService::view).orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND"));
+                .map(CheckElementTypeService::view).orElseThrow(() -> new NotFoundException(ErrorCodes.CHECK_ELEMENT_TYPE_NOT_FOUND));
     }
 
     public void delete(ClientRef client, String pathName) {
         CheckElementType type = repository.findByNameKey(client.id(), CheckElementTypeName.lookupKey(pathName))
-                .orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CHECK_ELEMENT_TYPE_NOT_FOUND));
         ReferenceConflicts.deleteOrConflict(() -> repository.delete(client.id(), type.id()),
-                () -> repository.findCategoryNamesUsing(client.id(), type.id()), "CHECK_ELEMENT_TYPE_IN_USE", "CATEGORY");
+                () -> repository.findCategoryNamesUsing(client.id(), type.id()), ErrorCodes.CHECK_ELEMENT_TYPE_IN_USE, "CATEGORY");
     }
 
     public CheckElementTypeView update(ClientRef client, String pathName, String rawName, String rawUnit, long version) {
@@ -51,7 +52,7 @@ public class CheckElementTypeService {
         String unit = normalizeUnit(rawUnit);
         validateUnit(unit);
         CheckElementType current = repository.findByNameKey(client.id(), CheckElementTypeName.lookupKey(pathName))
-                .orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CHECK_ELEMENT_TYPE_NOT_FOUND));
         if (current.version() != version) throw new VersionConflictException();
         repository.findByNameKey(client.id(), name.key()).filter(other -> other.id() != current.id())
                 .ifPresent(other -> { throw new CheckElementTypeAlreadyExistsException(); });
@@ -65,7 +66,7 @@ public class CheckElementTypeService {
     }
     private static void validateUnit(String unit) {
         if (unit != null && unit.codePointCount(0, unit.length()) > 20)
-            throw new ValidationException(List.of(new FieldError("unit", "UNIT_TOO_LONG", Map.of("max", 20))));
+            throw new ValidationException(List.of(new FieldError("unit", ErrorCodes.UNIT_TOO_LONG, Map.of("max", 20))));
     }
     private static CheckElementTypeView view(CheckElementType value) { return new CheckElementTypeView(value.name().value(), value.unit(), value.version()); }
     public record CheckElementTypeView(String name, String unit, long version) { }

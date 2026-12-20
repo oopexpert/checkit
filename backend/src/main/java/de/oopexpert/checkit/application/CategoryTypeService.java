@@ -19,6 +19,7 @@ import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class CategoryTypeService {
@@ -47,14 +48,14 @@ public class CategoryTypeService {
     public CategoryTypeView assign(ClientRef client, String categoryPath, String rawType, Number rawImportance) {
         Validation validation = new Validation();
         String typeName = rawType == null ? null : rawType.strip();
-        if (typeName == null || typeName.isEmpty()) validation.add("checkElementType", "CHECK_ELEMENT_TYPE_REQUIRED");
+        if (typeName == null || typeName.isEmpty()) validation.add("checkElementType", ErrorCodes.CHECK_ELEMENT_TYPE_REQUIRED);
         Importance importance = Importance.from(rawImportance, validation);
         validation.throwIfInvalid();
 
         Category category = findCategory(client, categoryPath);
         CheckElementType type = checkElementTypes.findByNameKey(client.id(), CheckElementTypeName.lookupKey(typeName))
                 .orElseThrow(() -> new ValidationException(List.of(
-                        new FieldError("checkElementType", "CHECK_ELEMENT_TYPE_UNKNOWN"))));
+                        new FieldError("checkElementType", ErrorCodes.CHECK_ELEMENT_TYPE_UNKNOWN))));
         categoryTypes.findByTypeNameKey(client.id(), category.id(), type.name().key()).ifPresent(existing -> {
             throw new CategoryTypeAlreadyExistsException();
         });
@@ -71,7 +72,7 @@ public class CategoryTypeService {
         Category category = findCategory(client, categoryPath);
         CategoryTypeAssignment current = categoryTypes.findByTypeNameKey(client.id(), category.id(),
                 CheckElementTypeName.lookupKey(typePath))
-                .orElseThrow(() -> new NotFoundException("CATEGORY_TYPE_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CATEGORY_TYPE_NOT_FOUND));
         if (current.importance().equals(importance)) return view(current);
         if (current.version() != version) throw new VersionConflictException();
         return view(categoryTypes.changeImportance(client.id(), current, importance,
@@ -82,19 +83,19 @@ public class CategoryTypeService {
         Category category = findCategory(client, categoryPath);
         CategoryTypeAssignment assignment = categoryTypes.findByTypeNameKey(client.id(), category.id(),
                 CheckElementTypeName.lookupKey(typePath))
-                .orElseThrow(() -> new NotFoundException("CATEGORY_TYPE_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CATEGORY_TYPE_NOT_FOUND));
 
         ReferenceConflicts.deleteOrConflictByKind(() -> categoryTypes.delete(client.id(), assignment.id()), () -> {
             java.util.Map<String, List<String>> names = new java.util.LinkedHashMap<>();
             names.put("UNIT_UNDER_TEST", categoryTypes.findUnitNamesUsing(client.id(), assignment.id()));
             names.put("PROFILE", categoryTypes.findProfileNamesUsing(client.id(), assignment.id()));
             return names;
-        }, "CATEGORY_TYPE_IN_USE");
+        }, ErrorCodes.CATEGORY_TYPE_IN_USE);
     }
 
     private Category findCategory(ClientRef client, String categoryPath) {
         return categories.findByNameKey(client.id(), CategoryName.lookupKey(categoryPath))
-                .orElseThrow(() -> new NotFoundException("CATEGORY_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CATEGORY_NOT_FOUND));
     }
 
     private static CategoryTypeView view(CategoryTypeAssignment assignment) {

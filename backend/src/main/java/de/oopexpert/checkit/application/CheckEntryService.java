@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class CheckEntryService {
@@ -235,7 +236,7 @@ public class CheckEntryService {
         UUID id = parseId(rawCheckId);
         String actor = authentication.currentUser().username();
         CheckScope scope = new CheckScope(client.id(), client.role() == ClientRole.MANAGER ? null : actor);
-        Check check = checks.find(scope, id).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
+        Check check = checks.find(scope, id).orElseThrow(() -> new NotFoundException(ErrorCodes.CHECK_NOT_FOUND));
         if (writing && check.state() == CheckState.COMPLETED) throw new CheckCompletedException();
         return new Access(client, id, scope, check);
     }
@@ -245,7 +246,7 @@ public class CheckEntryService {
             UUID id = UUID.fromString(raw);
             if (!id.toString().equalsIgnoreCase(raw)) throw new IllegalArgumentException();
             return id;
-        } catch (RuntimeException invalid) { throw new NotFoundException("CHECK_NOT_FOUND"); }
+        } catch (RuntimeException invalid) { throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND); }
     }
 
     private static BigDecimal decimal(Number number, String field) {
@@ -255,7 +256,7 @@ public class CheckEntryService {
                     || (number instanceof Float floatValue && !Float.isFinite(floatValue))) throw new NumberFormatException();
             return number instanceof BigDecimal decimal ? decimal : new BigDecimal(number.toString());
         } catch (NumberFormatException invalid) {
-            throw new ValidationException(List.of(new FieldError(field, "VALUE_NOT_A_NUMBER")));
+            throw new ValidationException(List.of(new FieldError(field, ErrorCodes.VALUE_NOT_A_NUMBER)));
         }
     }
 

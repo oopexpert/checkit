@@ -10,6 +10,7 @@ import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class CategoryService {
@@ -39,13 +40,13 @@ public class CategoryService {
 
     public CategoryView find(ClientRef client, String pathName) {
         return categories.findByNameKey(client.id(), CategoryName.lookupKey(pathName)).map(CategoryService::view)
-                .orElseThrow(() -> new NotFoundException("CATEGORY_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CATEGORY_NOT_FOUND));
     }
 
     public CategoryView rename(ClientRef client, String pathName, String rawName, long expectedVersion) {
         CategoryName name = CategoryName.from(rawName);
         Category current = categories.findByNameKey(client.id(), CategoryName.lookupKey(pathName))
-                .orElseThrow(() -> new NotFoundException("CATEGORY_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CATEGORY_NOT_FOUND));
         if (current.name().value().equals(name.value())) return view(current);
         if (current.version() != expectedVersion) throw new VersionConflictException();
         categories.findByNameKey(client.id(), name.key()).filter(other -> other.id() != current.id())
@@ -55,13 +56,13 @@ public class CategoryService {
 
     public void delete(ClientRef client, String categoryPath) {
         Category category = categories.findByNameKey(client.id(), CategoryName.lookupKey(categoryPath))
-                .orElseThrow(() -> new NotFoundException("CATEGORY_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CATEGORY_NOT_FOUND));
         ReferenceConflicts.deleteOrConflictByKind(() -> categories.deleteWithAssignments(client.id(), category.id()), () -> {
             java.util.Map<String, List<String>> names = new java.util.LinkedHashMap<>();
             names.put("UNIT_UNDER_TEST", categories.findUnitNamesUsing(client.id(), category.id()));
             names.put("PROFILE", categories.findProfileNamesUsing(client.id(), category.id()));
             return names;
-        }, "CATEGORY_IN_USE");
+        }, ErrorCodes.CATEGORY_IN_USE);
     }
 
     private static CategoryView view(Category category) {

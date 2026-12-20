@@ -9,6 +9,7 @@ import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.UUID;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class CheckLifecycleService {
@@ -56,7 +57,7 @@ public class CheckLifecycleService {
             if (!id.toString().equalsIgnoreCase(rawCheckId)) throw new IllegalArgumentException();
             return id;
         } catch (RuntimeException invalid) {
-            throw new NotFoundException("CHECK_NOT_FOUND");
+            throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND);
         }
     }
 }

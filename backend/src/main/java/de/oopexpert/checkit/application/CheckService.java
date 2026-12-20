@@ -16,6 +16,7 @@ import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.UUID;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class CheckService {
@@ -52,10 +53,10 @@ public class CheckService {
         String actor = authentication.currentUser().username();
         CheckScope scope = scope(client, actor);
         if (profileName == null || profileName.isBlank()) {
-            throw new ValidationException(List.of(new FieldError("profile", "PROFILE_REQUIRED")));
+            throw new ValidationException(List.of(new FieldError("profile", ErrorCodes.PROFILE_REQUIRED)));
         }
         long profileId = profiles.findByNameKey(client.id(), CheckProfileName.lookupKey(profileName))
-                .orElseThrow(() -> new NotFoundException("PROFILE_NOT_FOUND")).id();
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND)).id();
         if (checks.find(scope, checkId).isPresent()) {
             CheckPutResult retry = checks.putWithStatus(scope, checkId, profileId, actor);
             return new CreateResult(retry.check(), retry.created());
@@ -89,7 +90,7 @@ public class CheckService {
             if (!parsed.toString().equalsIgnoreCase(rawCheckId)) throw new IllegalArgumentException("non-canonical UUID");
             return parsed;
         } catch (IllegalArgumentException | NullPointerException invalidId) {
-            throw new NotFoundException("CHECK_NOT_FOUND");
+            throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND);
         }
     }
 

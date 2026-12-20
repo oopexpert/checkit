@@ -11,6 +11,7 @@ import de.oopexpert.checkit.domain.profile.QualityElementMatrix;
 import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class QualityElementService {
@@ -65,7 +66,7 @@ public class QualityElementService {
     private long profileId(ClientRef client, String profileName) {
         return profiles.findByNameKey(client.id(), CheckProfileName.lookupKey(profileName))
                 .map(profile -> profile.id())
-                .orElseThrow(() -> new NotFoundException("PROFILE_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND));
     }
 
     private static QualityElementMatrix.Category sortedCategory(QualityElementMatrix.Category category) {

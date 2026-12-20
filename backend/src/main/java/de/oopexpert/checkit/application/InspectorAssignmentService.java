@@ -14,6 +14,7 @@ import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Set;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class InspectorAssignmentService {
@@ -50,13 +51,13 @@ public class InspectorAssignmentService {
 
     public void assign(ClientRef ref, String rawUsername) {
         String username = Username.normalize(rawUsername);
-        if (username.isEmpty()) throw validation("USERNAME_REQUIRED");
+        if (username.isEmpty()) throw validation(ErrorCodes.USERNAME_REQUIRED);
 
         AssignmentChange change;
         try {
             change = assignments.assignInspector(ref.id(), username);
         } catch (FieldConflictException conflict) {
-            if (conflict.code().equals("ASSOCIATE_REQUIRED") || conflict.code().equals("INSPECTOR_VIA_MANAGER")) {
+            if (conflict.code().equals(ErrorCodes.ASSOCIATE_REQUIRED) || conflict.code().equals(ErrorCodes.INSPECTOR_VIA_MANAGER)) {
                 record(ref, username, AssignmentLogEntry.Outcome.DENIED, conflict.code());
             } else {
                 record(ref, username, AssignmentLogEntry.Outcome.FAILED, AssignmentFailureReason.of(conflict));
@@ -66,13 +67,13 @@ public class InspectorAssignmentService {
             throw expected;
         } catch (RuntimeException failure) {
             if (failure instanceof AccessDeniedException) {
-                record(ref, username, AssignmentLogEntry.Outcome.DENIED, "FORBIDDEN");
+                record(ref, username, AssignmentLogEntry.Outcome.DENIED, ErrorCodes.FORBIDDEN);
             } else {
                 record(ref, username, AssignmentLogEntry.Outcome.FAILED, AssignmentFailureReason.of(failure));
             }
             throw failure;
         }
-        if (change == AssignmentChange.UNCHANGED) throw conflict("ASSIGNMENT_ALREADY_EXISTS");
+        if (change == AssignmentChange.UNCHANGED) throw conflict(ErrorCodes.ASSIGNMENT_ALREADY_EXISTS);
         record(ref, username, AssignmentLogEntry.Outcome.SUCCESS, null);
     }
 
@@ -82,7 +83,7 @@ public class InspectorAssignmentService {
         try {
             change = assignments.revokeInspector(ref.id(), username);
         } catch (FieldConflictException expected) {
-            if (expected.code().equals("INSPECTOR_VIA_MANAGER")) {
+            if (expected.code().equals(ErrorCodes.INSPECTOR_VIA_MANAGER)) {
                 record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.DENIED,
                         expected.code());
             } else {
@@ -93,14 +94,14 @@ public class InspectorAssignmentService {
         } catch (RuntimeException failure) {
             if (failure instanceof AccessDeniedException) {
                 record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.DENIED,
-                        "FORBIDDEN");
+                        ErrorCodes.FORBIDDEN);
             } else {
                 record(ref, username, AssignmentLogEntry.Action.REVOKE, AssignmentLogEntry.Outcome.FAILED,
                         AssignmentFailureReason.of(failure));
             }
             throw failure;
         }
-        if (change == AssignmentChange.UNCHANGED) throw new de.oopexpert.checkit.domain.shared.NotFoundException("ASSIGNMENT_NOT_FOUND");
+        if (change == AssignmentChange.UNCHANGED) throw new de.oopexpert.checkit.domain.shared.NotFoundException(ErrorCodes.ASSIGNMENT_NOT_FOUND);
         logs.record(authentication.currentUser().username(), ref.id(), ref.name(), username,
                 AssignmentLogEntry.Role.INSPECTOR, AssignmentLogEntry.Action.REVOKE,
                 AssignmentLogEntry.Outcome.SUCCESS, null);

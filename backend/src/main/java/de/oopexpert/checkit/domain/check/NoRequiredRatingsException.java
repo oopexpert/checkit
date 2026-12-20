@@ -1,5 +1,7 @@
 package de.oopexpert.checkit.domain.check;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
+
 
 public class NoRequiredRatingsException extends RuntimeException {
-    public NoRequiredRatingsException() { super("NO_REQUIRED_RATINGS"); }
+    public NoRequiredRatingsException() { super(ErrorCodes.NO_REQUIRED_RATINGS); }
 }

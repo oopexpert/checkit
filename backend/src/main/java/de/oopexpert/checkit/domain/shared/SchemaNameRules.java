@@ -20,16 +20,16 @@ public final class SchemaNameRules {
     public static String validate(String raw, List<String> reservedNames) {
         String normalized = normalize(raw);
         Validation validation = new Validation();
-        if (raw != null && raw.codePoints().anyMatch(Character::isISOControl)) validation.add("name", "NAME_INVALID");
+        if (raw != null && raw.codePoints().anyMatch(Character::isISOControl)) validation.add("name", ErrorCodes.NAME_INVALID);
         if (normalized.isEmpty() || normalized.codePoints().allMatch(SchemaNameRules::isWhitespace)) {
-            validation.add("name", "NAME_REQUIRED");
+            validation.add("name", ErrorCodes.NAME_REQUIRED);
         }
         if (normalized.codePointCount(0, normalized.length()) > 100) {
-            validation.add("name", "NAME_TOO_LONG", Map.of("max", 100));
+            validation.add("name", ErrorCodes.NAME_TOO_LONG, Map.of("max", 100));
         }
-        if (normalized.codePoints().anyMatch(SchemaNameRules::isForbidden)) validation.add("name", "NAME_INVALID");
+        if (normalized.codePoints().anyMatch(SchemaNameRules::isForbidden)) validation.add("name", ErrorCodes.NAME_INVALID);
         String key = lookupKey(normalized);
-        if (reservedNames.contains(key) || key.equals(".") || key.equals("..")) validation.add("name", "NAME_RESERVED");
+        if (reservedNames.contains(key) || key.equals(".") || key.equals("..")) validation.add("name", ErrorCodes.NAME_RESERVED);
         validation.throwIfInvalid();
         return normalized;
     }

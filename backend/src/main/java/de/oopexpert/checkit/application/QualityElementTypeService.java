@@ -12,6 +12,7 @@ import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
 import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class QualityElementTypeService {
@@ -32,7 +33,7 @@ public class QualityElementTypeService {
 
     public QualityElementTypeListView listWithProfile(ClientRef client, String profileName) {
         var profile = profiles.findByNameKey(client.id(), CheckProfileName.lookupKey(profileName))
-                .orElseThrow(() -> new NotFoundException("PROFILE_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND));
         return listWithProfile(client, profile.id(), profile.name().value());
     }
 
@@ -82,13 +83,13 @@ public class QualityElementTypeService {
         QualityElementType type = findType(client, profileId, typeName);
         ReferenceConflicts.deleteOrConflict(() -> types.delete(client.id(), profileId, type.id()),
                 () -> types.findQualityElementLabelsUsing(client.id(), profileId, type.id()),
-                "QUALITY_ELEMENT_TYPE_IN_USE", "QUALITY_ELEMENT");
+                ErrorCodes.QUALITY_ELEMENT_TYPE_IN_USE, "QUALITY_ELEMENT");
     }
 
     private QualityElementType findType(ClientRef client, long profileId, String typeName) {
         return types.findByNameKey(client.id(), profileId, QualityElementTypeName.lookupKey(typeName))
                 .filter(type -> type.name().value().equals(typeName))
-                .orElseThrow(() -> new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.QUALITY_ELEMENT_TYPE_NOT_FOUND));
     }
 
     public QualityElementTypeView create(ClientRef client, long profileId, String rawName) {
@@ -106,7 +107,7 @@ public class QualityElementTypeService {
     private long profileId(ClientRef client, String profileName) {
         return profiles.findByNameKey(client.id(), CheckProfileName.lookupKey(profileName))
                 .map(profile -> profile.id())
-                .orElseThrow(() -> new NotFoundException("PROFILE_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND));
     }
 
     private static QualityElementTypeView view(QualityElementType type) {

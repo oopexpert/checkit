@@ -1,7 +1,9 @@
 package de.oopexpert.checkit.domain.assignment;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
+
 
 public class UserSelectionUnavailableException extends RuntimeException {
     public UserSelectionUnavailableException() {
-        super("USER_SELECTION_UNAVAILABLE");
+        super(ErrorCodes.USER_SELECTION_UNAVAILABLE);
     }
 }

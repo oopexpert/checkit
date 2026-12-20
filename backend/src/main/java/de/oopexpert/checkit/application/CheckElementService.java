@@ -18,6 +18,7 @@ import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class CheckElementService {
@@ -46,7 +47,7 @@ public class CheckElementService {
     public CheckElementView create(ClientRef client, String unitPath, String rawType, Number rawDefaultQuantity) {
         Validation validation = new Validation();
         String typeName = rawType == null ? null : rawType.strip();
-        if (typeName == null || typeName.isEmpty()) validation.add("checkElementType", "CHECK_ELEMENT_TYPE_REQUIRED");
+        if (typeName == null || typeName.isEmpty()) validation.add("checkElementType", ErrorCodes.CHECK_ELEMENT_TYPE_REQUIRED);
         DefaultQuantity defaultQuantity = DefaultQuantity.from(rawDefaultQuantity, validation);
         validation.throwIfInvalid();
 
@@ -69,7 +70,7 @@ public class CheckElementService {
 
         UnitUnderTest unit = findUnit(client, unitPath);
         CheckElement current = elements.findByTypeNameKey(client.id(), unit.id(), CheckElementTypeName.lookupKey(typePath))
-                .orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CHECK_ELEMENT_NOT_FOUND));
         if (current.defaultQuantity().equals(defaultQuantity)) return view(current);
         if (current.version() != version) throw new VersionConflictException();
         return view(elements.changeDefaultQuantity(client.id(), current, defaultQuantity,
@@ -79,17 +80,17 @@ public class CheckElementService {
     public void remove(ClientRef client, String unitPath, String typePath) {
         UnitUnderTest unit = findUnit(client, unitPath);
         CheckElement current = elements.findByTypeNameKey(client.id(), unit.id(), CheckElementTypeName.lookupKey(typePath))
-                .orElseThrow(() -> new NotFoundException("CHECK_ELEMENT_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.CHECK_ELEMENT_NOT_FOUND));
         elements.delete(client.id(), current.id());
     }
 
     private UnitUnderTest findUnit(ClientRef client, String unitPath) {
         return units.findByNameKey(client.id(), UnitUnderTestName.lookupKey(unitPath))
-                .orElseThrow(() -> new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"));
+                .orElseThrow(() -> new NotFoundException(ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND));
     }
 
     private static ValidationException typeUnknown() {
-        return new ValidationException(List.of(new FieldError("checkElementType", "CHECK_ELEMENT_TYPE_UNKNOWN")));
+        return new ValidationException(List.of(new FieldError("checkElementType", ErrorCodes.CHECK_ELEMENT_TYPE_UNKNOWN)));
     }
 
     private static CheckElementView view(CheckElement element) {

@@ -11,6 +11,7 @@ import de.oopexpert.checkit.domain.shared.Validation;
 import de.oopexpert.oopdi.annotation.Injectable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 
 @Injectable
 public class AuthService {
@@ -27,8 +28,8 @@ public class AuthService {
 
     public AuthenticatedUser login(String username, String password) {
         Validation validation = new Validation();
-        if (username == null || username.isBlank()) validation.add("username", "USERNAME_REQUIRED");
-        if (password == null || password.isBlank()) validation.add("password", "PASSWORD_REQUIRED");
+        if (username == null || username.isBlank()) validation.add("username", ErrorCodes.USERNAME_REQUIRED);
+        if (password == null || password.isBlank()) validation.add("password", ErrorCodes.PASSWORD_REQUIRED);
         validation.throwIfInvalid();
         if (username.length() > 128 || password.length() > 1024) throw new AuthenticationFailedException();
         String normalized = Username.normalize(username);
@@ -48,11 +49,11 @@ public class AuthService {
     public void changePassword(String currentPassword, String newPassword) {
         Validation validation = new Validation();
         if (currentPassword == null || currentPassword.isBlank()) {
-            validation.add("currentPassword", "CURRENT_PASSWORD_REQUIRED");
+            validation.add("currentPassword", ErrorCodes.CURRENT_PASSWORD_REQUIRED);
         }
         new PasswordPolicy().validate(newPassword, "newPassword", validation);
         if (currentPassword != null && newPassword != null && newPassword.equals(currentPassword)) {
-            validation.add("newPassword", "PASSWORD_UNCHANGED");
+            validation.add("newPassword", ErrorCodes.PASSWORD_UNCHANGED);
         }
         validation.throwIfInvalid();
         authentication.changePassword(currentPassword, newPassword);
