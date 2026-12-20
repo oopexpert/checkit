@@ -57,7 +57,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
           canOpenAccount={!state.user.passwordChangeRequired}
           accountActive={location.pathname === '/account'}
           onLogout={signOut}
-          renderAccountLink={({ className, ariaCurrent }) => <Link to="/account" className={className} aria-current={ariaCurrent}>{t('app.account')}</Link>}
+          renderAccountLink={({ className, ariaCurrent }) => <Link to="/account" className={className} aria-current={ariaCurrent} onClick={(event) => {
+            // Schon auf Mein Konto: keine Navigation, damit der Verlaufseintrag (und damit "Zurueck"/"Zur Startseite") unveraendert bleibt.
+            const plainClick = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+            if (location.pathname === '/account' && plainClick) event.preventDefault();
+          }}>{t('app.account')}</Link>}
         />
         {error && <ErrorNotice code={error} />}
       </header>

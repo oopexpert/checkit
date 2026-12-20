@@ -47,6 +47,7 @@ DATA_SECTIONS.unshift(
   { prefix: 'C1-US-C1.2 anonym ', login: 'none', group: 'c1-anonym' },
   { prefix: 'C1-US-C1.1 angemeldet ', login: 'ben', group: 'checks-ben' },
   { prefix: 'I1 ben US-I1.1 ', login: 'ben', group: 'checks-ben' },
+  { prefix: 'K1 ben US-K1.1 ', login: 'ben', group: 'checks-ben' },
   { prefix: 'US-4.34 ', login: 'ben', group: 'checks-ben' },
   { prefix: 'US-4.35 ', login: 'ben', group: 'checks-ben' },
   { prefix: 'E2 admin E2-Demo ', login: 'admin', group: 'e2-admin' },

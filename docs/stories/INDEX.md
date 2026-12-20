@@ -98,6 +98,7 @@ Gesamtindex aller Stories. Story-Dateien werden fortgeschrieben, nie gelöscht. 
 | US-C1.1 | Impressum und Fußbereich auf jeder Seite | C1 Compliance | Done | [US-C1.1](../workflow/C1-compliance/US-C1.1-impressum.md) |
 | US-C1.2 | Vom Impressum zurückkehren („Zurück“ bzw. „Zur Startseite“) | C1 Compliance | Done | [US-C1.2](../workflow/C1-compliance/US-C1.2-impressum-zurueck.md) |
 | US-I1.1 | Sprache auf der Seite „Mein Konto“ wählen (Deutsch/English, sofort, im Browser gespeichert) | I1 Sprache | Done | [US-I1.1](../workflow/I1-sprache/US-I1.1-sprache-mein-konto.md) |
+| US-K1.1 | Von „Mein Konto“ zur vorigen Seite zurückkehren („Zurück“ bzw. „Zur Startseite“) | K1 Konto | Done | [US-K1.1](../workflow/K1-konto/US-K1.1-konto-zurueck.md) |
 | US-Z1.1 | Rolle „Zugehöriger“ mit Recht „Mandant sehen“, Manager enthält Zugehöriger, „Meine Mandanten“ zeigt Zugehörige | Z1 Zugehörige je Mandant | Done | [US-Z1.1](../workflow/Z1-zugehoerige/US-Z1.1-rolle-zugehoeriger-meine-mandanten.md) |
 | US-Z1.2 | Bestandsmigration der Prüfer im Bootstrap (Übergangsmodus); Lesepfad „Prüfrecht UND Sicht-Recht“ | Z1 Zugehörige je Mandant | Done | [US-Z1.2](../workflow/Z1-zugehoerige/US-Z1.2-bestandsmigration-pruefer-lesepfad.md) |
 | US-Z1.3 | Administrator ordnet Zugehörige einem Mandanten zu, Liste der Zugehörigen | Z1 Zugehörige je Mandant | Done | [US-Z1.3](../workflow/Z1-zugehoerige/US-Z1.3-zugehoerige-zuordnen.md) |

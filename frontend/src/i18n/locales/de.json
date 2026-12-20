@@ -39,6 +39,8 @@
     "account": {
       "documentTitle": "Mein Konto – CheckIt",
       "heading": "Mein Konto",
+      "back": "Zurück",
+      "toStart": "Zur Startseite",
       "usernameLabel": "Anmeldename:",
       "language": {
         "heading": "Sprache",

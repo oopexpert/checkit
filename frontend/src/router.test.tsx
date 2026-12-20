@@ -424,4 +424,85 @@ describe('Produktive Routentabelle', () => {
     expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
     expect(within(screen.getByRole('contentinfo')).getAllByRole('link', { name: 'Impressum' })).toHaveLength(1);
   });
+
+  async function openAccountFromMyClients() {
+    const user = userEvent.setup();
+    const rendered = renderProductionRoutes(['/my-clients'], true, false, false, undefined, false, true);
+    await screen.findByRole('heading', { name: 'Meine Mandanten' });
+    await user.click(screen.getByRole('button', { name: /admin/ }));
+    await user.click(screen.getByRole('link', { name: 'Mein Konto' }));
+    await screen.findByRole('heading', { level: 1, name: 'Mein Konto' });
+    return { user, ...rendered };
+  }
+
+  it('US-K1.1 AC1: fuehrt von Mein Konto mit "Zurück" auf die Seite, von der das Kontomenue geoeffnet wurde', async () => {
+    const { user, router } = await openAccountFromMyClients();
+    expect(router.state.location.pathname).toBe('/account');
+    const link = screen.getByRole('link', { name: 'Zurück' });
+    expect(link.compareDocumentPosition(screen.getByRole('heading', { level: 1, name: 'Mein Konto' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Zur Startseite' })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Mein Konto' })).toHaveFocus());
+
+    await user.click(link);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Meine Mandanten' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/my-clients');
+  });
+
+  it('US-K1.1 AC2: bietet beim Direktaufruf von /account "Zur Startseite" an und fuehrt zu /', async () => {
+    const user = userEvent.setup();
+    const { router, container } = renderProductionRoutes(['/account'], true);
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Mein Konto' });
+    expect(screen.queryByRole('link', { name: 'Zurück' })).toBeNull();
+    const link = screen.getByRole('link', { name: 'Zur Startseite' });
+    expect(link).toHaveAttribute('href', '/');
+    expect(link.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(await runAxe(container)).toEqual([]);
+
+    await user.click(link);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Willkommen bei CheckIt' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('US-K1.1: ein Klick auf Mein Konto im Kontomenue auf /account aendert den Verlaufseintrag nicht (weiter "Zur Startseite")', async () => {
+    const user = userEvent.setup();
+    const { router } = renderProductionRoutes(['/account'], true);
+    await screen.findByRole('heading', { level: 1, name: 'Mein Konto' });
+    expect(router.state.location.key).toBe('default');
+    await user.click(screen.getByRole('button', { name: /admin/ }));
+    await user.click(screen.getByRole('link', { name: 'Mein Konto' }));
+
+    expect(router.state.location.pathname).toBe('/account');
+    expect(router.state.location.key).toBe('default');
+    expect(screen.getByRole('link', { name: 'Zur Startseite' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('link', { name: 'Zurück' })).toBeNull();
+    expect(screen.getByRole('button', { name: /admin/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('US-K1.1: ein Klick auf Mein Konto von einer anderen Seite navigiert weiter normal (neuer Eintrag)', async () => {
+    const { router } = await openAccountFromMyClients();
+    expect(router.state.location.pathname).toBe('/account');
+    expect(router.state.location.key).not.toBe('default');
+    expect(router.state.historyAction).toBe('PUSH');
+    expect(screen.getByRole('link', { name: 'Zurück' })).toBeInTheDocument();
+  });
+
+  it('US-K1.1 AC4: Sprachwechsel auf Mein Konto erzeugt keinen Verlaufseintrag, "Back" fuehrt weiter auf die Seite davor', async () => {
+    const { user, router } = await openAccountFromMyClients();
+    const before = router.state.historyAction;
+
+    await user.click(screen.getByRole('radio', { name: 'English' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'My account' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/account');
+    expect(router.state.historyAction).toBe(before);
+    expect(screen.queryByRole('link', { name: 'Zurück' })).toBeNull();
+
+    await user.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'My clients' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/my-clients');
+  });
 });

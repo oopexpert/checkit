@@ -42,6 +42,7 @@ import { run as runO } from './sections/e4-pruefmerkmal-nicht-bewertet.mjs'
 import { run as runP } from './sections/e4-pruefobjekt-nicht-bewertet.mjs'
 import { run as runQ } from './sections/c1-impressum.mjs'
 import { run as runI1Sprache } from './sections/i1-sprache.mjs'
+import { run as runK1Konto } from './sections/k1-konto.mjs'
 import { run as runR } from './sections/e3-mandantengrenze.mjs'
 import { run as runS } from './sections/e3-rollen.mjs'
 import { run as runT } from './sections/e3-profilsperre.mjs'
@@ -102,6 +103,7 @@ try {
   await runI(ctx)
   await runQ(ctx)
   await runI1Sprache(ctx)
+  await runK1Konto(ctx)
   await runJ(ctx)
   await runL(ctx)
   await runM(ctx)

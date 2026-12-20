@@ -7,6 +7,7 @@ import { resetApiClientForTests } from '../../api/client';
 import { AuthProvider } from '../../auth/AuthProvider';
 import { RequireAuth, RequirePasswordChange, RequirePasswordChanged } from '../../auth/guards';
 import { createI18n } from '../../i18n';
+import { runAxe } from '../../test/axe';
 import { PasswordPage, AccountPage } from './PasswordPages';
 import { StartPage } from './StartPage';
 
@@ -85,5 +86,37 @@ describe('Passwortseiten', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Passwort ändern' }));
     expect(await screen.findByText('Passwort geändert')).toHaveAttribute('role', 'status');
     expect(screen.getByLabelText('Aktuelles Passwort')).toHaveValue('');
+  });
+
+  it('US-K1.1 AC4: die Passwortaenderung erzeugt keinen Verlaufseintrag, "Zurück" fuehrt weiter auf die Seite davor (axe ohne Verstoss)', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(session(false))
+      .mockResolvedValueOnce(policies())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const router = createMemoryRouter([
+      { path: '/prev', element: <h1>Vorige Seite</h1> },
+      { path: '/account', element: <RequireAuth><RequirePasswordChanged><AccountPage /></RequirePasswordChanged></RequireAuth> },
+    ], { initialEntries: ['/prev', '/account'], initialIndex: 1 });
+    const { container } = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><AuthProvider><RouterProvider router={router} /></AuthProvider></I18nextProvider>);
+    const heading = await screen.findByRole('heading', { name: 'Mein Konto' });
+    const back = screen.getByRole('link', { name: 'Zurück' });
+    expect(back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(await runAxe(container)).toEqual([]);
+    const entryBefore = router.state.location.key;
+
+    await userEvent.type(await screen.findByLabelText('Aktuelles Passwort'), 'old-password');
+    await userEvent.type(screen.getByLabelText('Neues Passwort'), 'replacement-password');
+    await userEvent.type(screen.getByLabelText('Neues Passwort wiederholen'), 'replacement-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Passwort ändern' }));
+    expect(await screen.findByText('Passwort geändert')).toHaveAttribute('role', 'status');
+    expect(router.state.location.pathname).toBe('/account');
+    expect(router.state.location.key).toBe(entryBefore);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Zurück' }));
+
+    expect(await screen.findByRole('heading', { name: 'Vorige Seite' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/prev');
   });
 });

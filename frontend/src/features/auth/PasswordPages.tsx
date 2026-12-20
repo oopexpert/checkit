@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../auth/AuthProvider';
 import { AppFrame } from '../../components/AppFrame';
+import { HistoryBackLink } from '../../components/HistoryBackLink';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { ChangePasswordForm } from './ChangePasswordForm';
@@ -31,6 +32,7 @@ export function AccountPage() {
   if (state.status !== 'authenticated') return null;
 
   return <section className="page">
+    <HistoryBackLink backKey="auth.account.back" toStartKey="auth.account.toStart" />
     <PageHeading focusOnMount>{t('auth.account.heading')}</PageHeading>
     <p className="account-username"><strong>{t('auth.account.usernameLabel')}</strong> {state.user.username}</p>
     <LanguageSection />
