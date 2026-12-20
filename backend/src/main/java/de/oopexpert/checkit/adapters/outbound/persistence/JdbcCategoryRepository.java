@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.CategoryRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.schema.Category;
@@ -31,7 +32,7 @@ public class JdbcCategoryRepository extends CategoryRepositoryPort {
             statement.setString(4, actor);
             statement.setLong(5, clientId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException("CLIENT_NOT_FOUND");
+                if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
                 return map(row);
             }
         } catch (SQLException failure) {
@@ -84,7 +85,7 @@ public class JdbcCategoryRepository extends CategoryRepositoryPort {
             }
             try (var exists = connection.prepareStatement("SELECT 1 FROM category c JOIN check_schema s ON s.id = c.check_schema_id WHERE s.client_id = ? AND c.id = ?")) {
                 exists.setLong(1, clientId); exists.setLong(2, categoryId);
-                try (var row = exists.executeQuery()) { if (!row.next()) throw new NotFoundException("CATEGORY_NOT_FOUND"); }
+                try (var row = exists.executeQuery()) { if (!row.next()) throw new NotFoundException(ErrorCodes.CATEGORY_NOT_FOUND); }
             }
             throw new VersionConflictException();
         } catch (SQLException failure) {
@@ -97,9 +98,9 @@ public class JdbcCategoryRepository extends CategoryRepositoryPort {
     public void deleteWithAssignments(long clientId, long categoryId) {
         try {
             Transactions.run(dataSource, connection -> {
-                if (lockCategory(connection, clientId, categoryId) == 0) throw new NotFoundException("CATEGORY_NOT_FOUND");
+                if (lockCategory(connection, clientId, categoryId) == 0) throw new NotFoundException(ErrorCodes.CATEGORY_NOT_FOUND);
                 deleteAssignments(connection, clientId, categoryId);
-                if (deleteCategory(connection, clientId, categoryId) == 0) throw new NotFoundException("CATEGORY_NOT_FOUND");
+                if (deleteCategory(connection, clientId, categoryId) == 0) throw new NotFoundException(ErrorCodes.CATEGORY_NOT_FOUND);
                 return null;
             });
         } catch (SQLException failure) {

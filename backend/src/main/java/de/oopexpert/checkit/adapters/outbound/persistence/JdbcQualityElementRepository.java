@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.QualityElementRepositoryPort;
 import de.oopexpert.checkit.domain.schema.CategoryName;
@@ -154,7 +155,7 @@ public class JdbcQualityElementRepository extends QualityElementRepositoryPort {
                 }
             }
         }
-        if (profileName == null) throw new NotFoundException("PROFILE_NOT_FOUND");
+        if (profileName == null) throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
         return new QualityElementMatrix(profileName, qualityElementTypes,
                 result.values().stream().map(MatrixCategory::toDomain).toList());
     }
@@ -205,7 +206,7 @@ public class JdbcQualityElementRepository extends QualityElementRepositoryPort {
             statement.setLong(4, clientId);
             statement.setLong(5, profileId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("PROFILE_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
                 return new QualityElement(assignment.category(), assignment.checkElementType(), type.name(),
                         row.getObject("created_at", OffsetDateTime.class), row.getString("created_by"));
             }
@@ -219,7 +220,7 @@ public class JdbcQualityElementRepository extends QualityElementRepositoryPort {
                     ? postgres.getServerErrorMessage().getConstraint() : null;
             if ("fk_quality_element_cct_schema".equals(constraint)) return new CategoryTypeUnknownException();
             if ("fk_quality_element_type_profile".equals(constraint)) return new QualityElementTypeUnknownException();
-            if ("fk_quality_element_profile_schema".equals(constraint)) return new NotFoundException("PROFILE_NOT_FOUND");
+            if ("fk_quality_element_profile_schema".equals(constraint)) return new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
         }
         return persistenceFailure(failure);
     }

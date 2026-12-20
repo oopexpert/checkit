@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.UnitUnderTestRepositoryPort;
 import de.oopexpert.checkit.domain.schema.UnitUnderTest;
@@ -42,7 +43,7 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
             statement.setLong(1, categoryId); statement.setString(2, name.value()); statement.setString(3, name.key());
             statement.setString(4, actor); statement.setString(5, actor); statement.setLong(6, clientId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException("CLIENT_NOT_FOUND");
+                if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
                 long id = row.getLong("id");
                 try (var lookup = connection.prepareStatement("SELECT c.name FROM unit_under_test u JOIN category c ON c.id=u.category_id AND c.check_schema_id=u.check_schema_id WHERE u.id=?")) {
                     lookup.setLong(1, id); try (var category = lookup.executeQuery()) {
@@ -54,7 +55,7 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new UnitUnderTestAlreadyExistsException();
             if ("23503".equals(failure.getSQLState())) throw new de.oopexpert.checkit.domain.shared.ValidationException(
-                    List.of(new de.oopexpert.checkit.domain.shared.FieldError("category", "CATEGORY_UNKNOWN")));
+                    List.of(new de.oopexpert.checkit.domain.shared.FieldError("category", ErrorCodes.CATEGORY_UNKNOWN)));
             throw persistenceFailure(failure);
         }
     }
@@ -81,7 +82,7 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
             }
             try (var exists = connection.prepareStatement("SELECT 1 FROM unit_under_test u JOIN check_schema s ON s.id=u.check_schema_id WHERE s.client_id=? AND u.id=?")) {
                 exists.setLong(1, clientId); exists.setLong(2, unitId);
-                try (var row = exists.executeQuery()) { if (!row.next()) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND"); }
+                try (var row = exists.executeQuery()) { if (!row.next()) throw new NotFoundException(ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND); }
             }
             throw new VersionConflictException();
         } catch (SQLException failure) {
@@ -92,9 +93,9 @@ public class JdbcUnitUnderTestRepository extends UnitUnderTestRepositoryPort {
     @Override public void deleteWithCheckElements(long clientId, long unitId) {
         try {
             Transactions.run(source, connection -> {
-                if (lockUnit(connection, clientId, unitId) == 0) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND");
+                if (lockUnit(connection, clientId, unitId) == 0) throw new NotFoundException(ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND);
                 deleteCheckElements(connection, clientId, unitId);
-                if (deleteUnit(connection, clientId, unitId) == 0) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND");
+                if (deleteUnit(connection, clientId, unitId) == 0) throw new NotFoundException(ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND);
                 return null;
             });
         } catch (SQLException failure) {

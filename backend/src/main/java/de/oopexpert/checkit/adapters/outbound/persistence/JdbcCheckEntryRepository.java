@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.CheckEntryRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.check.CheckCompletedException;
@@ -209,7 +210,7 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
             statement.setLong(1, scope.clientId()); statement.setObject(2, checkId);
             statement.setString(3, scope.owner()); statement.setString(4, scope.owner());
             try (var rows = statement.executeQuery()) {
-                if (!rows.next()) throw new NotFoundException("CHECK_NOT_FOUND");
+                if (!rows.next()) throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND);
                 return new long[] { rows.getLong("id"), rows.getLong("profile_release_id"), rows.getLong("schema_release_id") };
             }
         }
@@ -230,7 +231,7 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, scope.clientId()); statement.setObject(2, checkId);
             statement.setString(3, scope.owner()); statement.setString(4, scope.owner());
-            try (var rows = statement.executeQuery()) { if (!rows.next()) throw new NotFoundException("CHECK_NOT_FOUND"); }
+            try (var rows = statement.executeQuery()) { if (!rows.next()) throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND); }
         }
     }
 

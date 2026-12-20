@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import de.oopexpert.checkit.application.CheckElementService;
@@ -51,7 +52,7 @@ public class CheckElementController {
         var client = contexts.forManager(context.pathParam(PathParams.CLIENT));
         ChangeDefaultQuantityRequest request = json.read(context, ChangeDefaultQuantityRequest.class);
         if (request.defaultQuantity() == null) {
-            throw new ValidationException(List.of(new FieldError("defaultQuantity", "DEFAULT_QUANTITY_REQUIRED")));
+            throw new ValidationException(List.of(new FieldError("defaultQuantity", ErrorCodes.DEFAULT_QUANTITY_REQUIRED)));
         }
         var changed = checkElements.changeDefaultQuantity(client, context.pathParam(PathParams.UNIT), context.pathParam(PathParams.TYPE),
                 request.defaultQuantity().value(), request.version());

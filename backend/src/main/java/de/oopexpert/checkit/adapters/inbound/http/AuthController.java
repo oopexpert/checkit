@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.application.AuthService;
 import de.oopexpert.checkit.application.SessionContext;
 import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
@@ -72,7 +73,7 @@ public class AuthController {
         } catch (de.oopexpert.checkit.domain.identity.AuthenticationFailedException failure) {
             throw failure;
         } catch (RuntimeException failure) {
-            throw new HttpProblemException(503, "SERVICE_UNAVAILABLE");
+            throw new HttpProblemException(503, ErrorCodes.SERVICE_UNAVAILABLE);
         }
         try {
             SessionToken token = auth.issueToken();
@@ -81,7 +82,7 @@ public class AuthController {
             context.contentType(JsonSupport.CONTENT_TYPE)
                     .result(json.write(Map.of("user", userView(user), "csrfToken", rotatedCsrfToken)));
         } catch (RuntimeException failure) {
-            throw new HttpProblemException(503, "SERVICE_UNAVAILABLE");
+            throw new HttpProblemException(503, ErrorCodes.SERVICE_UNAVAILABLE);
         } finally {
             auth.logout();
             if (context.statusCode() != 200) {

@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.json.JsonReadFeature;
@@ -88,7 +89,7 @@ public class JsonSupport {
             while ((count = input.read(buffer)) != -1) {
                 total += count;
                 if (total > MAX_REQUEST_SIZE_BYTES) {
-                    throw new HttpProblemException(413, "PAYLOAD_TOO_LARGE");
+                    throw new HttpProblemException(413, ErrorCodes.PAYLOAD_TOO_LARGE);
                 }
                 body.write(buffer, 0, count);
             }
@@ -140,11 +141,11 @@ public class JsonSupport {
     // Unknown, duplicate, malformed and non-UTF-8 parameters are rejected instead of silently reinterpreted.
 
     private static void unsupportedMediaType() {
-        throw new HttpProblemException(415, "UNSUPPORTED_MEDIA_TYPE");
+        throw new HttpProblemException(415, ErrorCodes.UNSUPPORTED_MEDIA_TYPE);
     }
 
     private static HttpProblemException payloadProblem() {
-        return new HttpProblemException(422, "VALIDATION_FAILED");
+        return new HttpProblemException(422, ErrorCodes.VALIDATION_FAILED);
     }
 
     /** Mapper fuer Javalins JSON-Ausgaben; eingehende API-Koerper liest ausschliesslich {@link #read(Context, Class)}. */

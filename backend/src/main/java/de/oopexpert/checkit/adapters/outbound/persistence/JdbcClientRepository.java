@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.ClientRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.client.Client;
@@ -176,7 +177,7 @@ public class JdbcClientRepository extends ClientRepositoryPort {
             try (var existence = connection.prepareStatement("SELECT 1 FROM client WHERE id = ?")) {
                 existence.setLong(1, clientId);
                 try (var row = existence.executeQuery()) {
-                    if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException("CLIENT_NOT_FOUND");
+                    if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
                 }
             }
             throw new de.oopexpert.checkit.domain.shared.VersionConflictException();
@@ -221,7 +222,7 @@ public class JdbcClientRepository extends ClientRepositoryPort {
         try {
             Transactions.run(dataSource, connection -> {
                 if (lockClientAndSchemas(connection, clientId) == 0) {
-                    throw new NotFoundException("CLIENT_NOT_FOUND");
+                    throw new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
                 }
                 for (CascadeStep step : CASCADE) step.deletion().run(connection, clientId);
                 return null;

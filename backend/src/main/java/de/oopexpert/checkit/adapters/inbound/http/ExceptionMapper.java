@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import io.javalin.http.HttpResponseException;
@@ -62,37 +63,37 @@ public class ExceptionMapper {
             return;
         }
         if (cause instanceof io.javalin.http.ContentTooLargeResponse) {
-            respond(ctx, 413, "PAYLOAD_TOO_LARGE");
+            respond(ctx, 413, ErrorCodes.PAYLOAD_TOO_LARGE);
             return;
         }
         if (cause instanceof HttpResponseException http) {
             respond(ctx, http.getStatus(), codeForStatus(http.getStatus()));
             return;
         }
-        if (cause instanceof RightsSetupUnavailableException) { respond(ctx, 503, "RIGHTS_SETUP_UNAVAILABLE"); return; }
-        if (cause instanceof AssignmentIncompleteException) { respond(ctx, 503, "ASSIGNMENT_INCOMPLETE"); return; }
-        if (cause instanceof UserSelectionUnavailableException) { respond(ctx, 503, "USER_SELECTION_UNAVAILABLE"); return; }
-        if (hasSqlCause(cause)) { respond(ctx, 503, "SERVICE_UNAVAILABLE"); return; }
-        if (cause instanceof AuthenticationFailedException) { respond(ctx, 401, "LOGIN_FAILED"); return; }
+        if (cause instanceof RightsSetupUnavailableException) { respond(ctx, 503, ErrorCodes.RIGHTS_SETUP_UNAVAILABLE); return; }
+        if (cause instanceof AssignmentIncompleteException) { respond(ctx, 503, ErrorCodes.ASSIGNMENT_INCOMPLETE); return; }
+        if (cause instanceof UserSelectionUnavailableException) { respond(ctx, 503, ErrorCodes.USER_SELECTION_UNAVAILABLE); return; }
+        if (hasSqlCause(cause)) { respond(ctx, 503, ErrorCodes.SERVICE_UNAVAILABLE); return; }
+        if (cause instanceof AuthenticationFailedException) { respond(ctx, 401, ErrorCodes.LOGIN_FAILED); return; }
         if (cause instanceof NotAuthenticatedException unauthenticated) { respond(ctx, 401, unauthenticated.code()); return; }
-        if (cause instanceof PasswordChangeRequiredException) { respond(ctx, 403, "PASSWORD_CHANGE_REQUIRED"); return; }
-        if (cause instanceof AccessDeniedException) { respond(ctx, 403, "FORBIDDEN"); return; }
+        if (cause instanceof PasswordChangeRequiredException) { respond(ctx, 403, ErrorCodes.PASSWORD_CHANGE_REQUIRED); return; }
+        if (cause instanceof AccessDeniedException) { respond(ctx, 403, ErrorCodes.FORBIDDEN); return; }
         if (cause instanceof NotFoundException notFound) {
             respond(ctx, 404, notFound.code());
             return;
         }
-        if (cause instanceof VersionConflictException) { respond(ctx, 409, "VERSION_CONFLICT"); return; }
-        if (cause instanceof NothingToReleaseException) { respond(ctx, 409, "NOTHING_TO_RELEASE"); return; }
-        if (cause instanceof DraftChangedException) { respond(ctx, 409, "DRAFT_CHANGED"); return; }
-        if (cause instanceof ReleaseConflictException) { respond(ctx, 409, "RELEASE_CONFLICT"); return; }
-        if (cause instanceof CheckIdInUseException) { respond(ctx, 409, "CHECK_ID_IN_USE"); return; }
-        if (cause instanceof CheckCompletedException) { respond(ctx, 409, "CHECK_COMPLETED"); return; }
-        if (cause instanceof ItemNotRatedException) { respond(ctx, 409, "ITEM_NOT_RATED"); return; }
-        if (cause instanceof UnitExcludedException) { respond(ctx, 409, "UNIT_EXCLUDED"); return; }
-        if (cause instanceof CheckNotCompletedException) { respond(ctx, 409, "CHECK_NOT_COMPLETED"); return; }
-        if (cause instanceof ProfileNotReleasedException) { respond(ctx, 409, "PROFILE_NOT_RELEASED"); return; }
-        if (cause instanceof NoRequiredRatingsException) { respond(ctx, 422, "NO_REQUIRED_RATINGS"); return; }
-        if (cause instanceof ProfileReleasedException) { respond(ctx, 409, "PROFILE_RELEASED"); return; }
+        if (cause instanceof VersionConflictException) { respond(ctx, 409, ErrorCodes.VERSION_CONFLICT); return; }
+        if (cause instanceof NothingToReleaseException) { respond(ctx, 409, ErrorCodes.NOTHING_TO_RELEASE); return; }
+        if (cause instanceof DraftChangedException) { respond(ctx, 409, ErrorCodes.DRAFT_CHANGED); return; }
+        if (cause instanceof ReleaseConflictException) { respond(ctx, 409, ErrorCodes.RELEASE_CONFLICT); return; }
+        if (cause instanceof CheckIdInUseException) { respond(ctx, 409, ErrorCodes.CHECK_ID_IN_USE); return; }
+        if (cause instanceof CheckCompletedException) { respond(ctx, 409, ErrorCodes.CHECK_COMPLETED); return; }
+        if (cause instanceof ItemNotRatedException) { respond(ctx, 409, ErrorCodes.ITEM_NOT_RATED); return; }
+        if (cause instanceof UnitExcludedException) { respond(ctx, 409, ErrorCodes.UNIT_EXCLUDED); return; }
+        if (cause instanceof CheckNotCompletedException) { respond(ctx, 409, ErrorCodes.CHECK_NOT_COMPLETED); return; }
+        if (cause instanceof ProfileNotReleasedException) { respond(ctx, 409, ErrorCodes.PROFILE_NOT_RELEASED); return; }
+        if (cause instanceof NoRequiredRatingsException) { respond(ctx, 422, ErrorCodes.NO_REQUIRED_RATINGS); return; }
+        if (cause instanceof ProfileReleasedException) { respond(ctx, 409, ErrorCodes.PROFILE_RELEASED); return; }
         if (cause instanceof ReferenceConflictException conflict) {
             String requestId = newRequestId();
             ctx.status(409);
@@ -105,9 +106,9 @@ public class ExceptionMapper {
             return;
         }
         if (cause instanceof AlreadyExistsException alreadyExists) { respond(ctx, 409, alreadyExists.code()); return; }
-        if (cause instanceof OwnAccountProtectedException) { respond(ctx, 409, "OWN_ACCOUNT_PROTECTED"); return; }
-        if (cause instanceof SystemUserProtectedException) { respond(ctx, 409, "SYSTEM_USER_PROTECTED"); return; }
-        if (cause instanceof LastAdministratorException) { respond(ctx, 409, "LAST_ADMINISTRATOR"); return; }
+        if (cause instanceof OwnAccountProtectedException) { respond(ctx, 409, ErrorCodes.OWN_ACCOUNT_PROTECTED); return; }
+        if (cause instanceof SystemUserProtectedException) { respond(ctx, 409, ErrorCodes.SYSTEM_USER_PROTECTED); return; }
+        if (cause instanceof LastAdministratorException) { respond(ctx, 409, ErrorCodes.LAST_ADMINISTRATOR); return; }
         if (cause instanceof FieldConflictException conflict) {
             writeValidation(ctx, 409, conflict.code(), conflict.fieldErrors());
             return;
@@ -115,13 +116,13 @@ public class ExceptionMapper {
         if (cause instanceof ValidationException validation) {
             String requestId = newRequestId();
             int status = validation.code().endsWith("_ALREADY_EXISTS")
-                    && !validation.code().equals("ASSIGNMENT_ALREADY_EXISTS") ? 409 : 422;
+                    && !validation.code().equals(ErrorCodes.ASSIGNMENT_ALREADY_EXISTS) ? 409 : 422;
             writeValidation(ctx, status, validation.code(), validation.fieldErrors());
             return;
         }
         String requestId = newRequestId();
         LOG.error("Unbehandelter Fehler requestId={} typ={}", requestId, cause.getClass().getName());
-        write(ctx, ProblemResponse.of(500, "INTERNAL_ERROR", requestId));
+        write(ctx, ProblemResponse.of(500, ErrorCodes.INTERNAL_ERROR, requestId));
     }
 
     /** Handler fuer Fehlerstatus ohne Ausnahme (z. B. unbekannte Adresse). */
@@ -130,23 +131,23 @@ public class ExceptionMapper {
     }
 
     public void handleUserNotFound(Context ctx) {
-        respond(ctx, 404, "USER_NOT_FOUND");
+        respond(ctx, 404, ErrorCodes.USER_NOT_FOUND);
     }
 
     public void handleClientNotFound(Context ctx) {
-        respond(ctx, 404, "CLIENT_NOT_FOUND");
+        respond(ctx, 404, ErrorCodes.CLIENT_NOT_FOUND);
     }
 
-    public void handleCategoryNotFound(Context ctx) { respond(ctx, 404, "CATEGORY_NOT_FOUND"); }
+    public void handleCategoryNotFound(Context ctx) { respond(ctx, 404, ErrorCodes.CATEGORY_NOT_FOUND); }
 
-    public void handleCheckNotFound(Context ctx) { respond(ctx, 404, "CHECK_NOT_FOUND"); }
+    public void handleCheckNotFound(Context ctx) { respond(ctx, 404, ErrorCodes.CHECK_NOT_FOUND); }
 
-    public void handleCheckElementTypeNotFound(Context ctx) { respond(ctx, 404, "CHECK_ELEMENT_TYPE_NOT_FOUND"); }
+    public void handleCheckElementTypeNotFound(Context ctx) { respond(ctx, 404, ErrorCodes.CHECK_ELEMENT_TYPE_NOT_FOUND); }
 
-    public void handleUnitUnderTestNotFound(Context ctx) { respond(ctx, 404, "UNIT_UNDER_TEST_NOT_FOUND"); }
+    public void handleUnitUnderTestNotFound(Context ctx) { respond(ctx, 404, ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND); }
 
     public void handleAssignmentNotFound(Context ctx) {
-        respond(ctx, 404, "ASSIGNMENT_NOT_FOUND");
+        respond(ctx, 404, ErrorCodes.ASSIGNMENT_NOT_FOUND);
     }
 
     public boolean hasWrittenResponse(Context ctx) {
@@ -164,15 +165,15 @@ public class ExceptionMapper {
 
     static String codeForStatus(int status) {
         return switch (status) {
-            case 400 -> "BAD_REQUEST";
-            case 409 -> "CONFLICT";
-            case 401 -> "NOT_AUTHENTICATED";
-            case 403 -> "FORBIDDEN";
-            case 404 -> "NOT_FOUND";
-            case 405 -> "METHOD_NOT_ALLOWED";
-            case 413 -> "PAYLOAD_TOO_LARGE";
-            case 415 -> "UNSUPPORTED_MEDIA_TYPE";
-            default -> status >= 500 ? "INTERNAL_ERROR" : "BAD_REQUEST";
+            case 400 -> ErrorCodes.BAD_REQUEST;
+            case 409 -> ErrorCodes.CONFLICT;
+            case 401 -> ErrorCodes.NOT_AUTHENTICATED;
+            case 403 -> ErrorCodes.FORBIDDEN;
+            case 404 -> ErrorCodes.NOT_FOUND;
+            case 405 -> ErrorCodes.METHOD_NOT_ALLOWED;
+            case 413 -> ErrorCodes.PAYLOAD_TOO_LARGE;
+            case 415 -> ErrorCodes.UNSUPPORTED_MEDIA_TYPE;
+            default -> status >= 500 ? ErrorCodes.INTERNAL_ERROR : ErrorCodes.BAD_REQUEST;
         };
     }
 

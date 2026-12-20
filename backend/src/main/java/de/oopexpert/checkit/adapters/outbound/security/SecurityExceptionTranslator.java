@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.domain.identity.AccessDeniedException;
 import de.oopexpert.checkit.domain.shared.AlreadyExistsException;
 import de.oopexpert.checkit.domain.identity.AuthenticationFailedException;
@@ -27,20 +28,20 @@ public class SecurityExceptionTranslator {
 
     public RuntimeException translate(Throwable error, Operation operation) {
         if (error instanceof de.oopexpert.security.domain.model.exception.LoginException) return new AuthenticationFailedException();
-        if (error instanceof de.oopexpert.security.domain.model.exception.NotAuthenticatedException) return new NotAuthenticatedException("NOT_AUTHENTICATED");
+        if (error instanceof de.oopexpert.security.domain.model.exception.NotAuthenticatedException) return new NotAuthenticatedException(ErrorCodes.NOT_AUTHENTICATED);
         if (error instanceof de.oopexpert.security.domain.model.exception.PasswordChangeRequiredException) return new PasswordChangeRequiredException();
         if (error instanceof de.oopexpert.security.domain.model.exception.AccessDeniedException) return new AccessDeniedException();
         if (error instanceof de.oopexpert.security.domain.model.exception.PrivilegeEscalationException) return new AccessDeniedException();
         if (error instanceof de.oopexpert.security.domain.model.exception.NotFoundException) {
-            return new NotFoundException(operation == Operation.CLIENT_OBJECT ? "CLIENT_NOT_FOUND" : "USER_NOT_FOUND");
+            return new NotFoundException(operation == Operation.CLIENT_OBJECT ? ErrorCodes.CLIENT_NOT_FOUND : ErrorCodes.USER_NOT_FOUND);
         }
-        if (error instanceof de.oopexpert.security.domain.model.exception.UserAlreadyExistsException) return new AlreadyExistsException("USER_ALREADY_EXISTS");
+        if (error instanceof de.oopexpert.security.domain.model.exception.UserAlreadyExistsException) return new AlreadyExistsException(ErrorCodes.USER_ALREADY_EXISTS);
         if (error instanceof de.oopexpert.security.domain.model.exception.SystemObjectProtectedException) return new de.oopexpert.checkit.domain.identity.SystemUserProtectedException();
         if (error instanceof de.oopexpert.security.domain.model.exception.LastAdminDeleteException) return new de.oopexpert.checkit.domain.identity.LastAdministratorException();
         if (error instanceof de.oopexpert.security.domain.model.exception.ValidationException validation) {
             return validation(validation.getFieldErrors(), operation);
         }
-        return new IllegalStateException("INTERNAL_ERROR", error);
+        return new IllegalStateException(ErrorCodes.INTERNAL_ERROR, error);
     }
 
     private ValidationException validation(Map<String, String> errors, Operation operation) {
@@ -71,7 +72,7 @@ public class SecurityExceptionTranslator {
     }
 
     private String code(String key) {
-        return key.equals("altesPasswort") ? "CURRENT_PASSWORD_WRONG" : "INVALID";
+        return key.equals("altesPasswort") ? ErrorCodes.CURRENT_PASSWORD_WRONG : ErrorCodes.INVALID;
     }
 
     public enum Operation {

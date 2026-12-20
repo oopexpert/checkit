@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.CategoryTypeRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.schema.CategoryTypeAlreadyExistsException;
@@ -73,7 +74,7 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
             statement.setLong(6, clientId);
             long id;
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("CLIENT_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
                 id = row.getLong("id");
             }
             return findById(connection, clientId, id);
@@ -99,7 +100,7 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
                 else id = row.getLong("id");
             }
             if (id >= 0) return findById(connection, clientId, id);
-            if (!exists(connection, clientId, current.id())) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
+            if (!exists(connection, clientId, current.id())) throw new NotFoundException(ErrorCodes.CATEGORY_TYPE_NOT_FOUND);
             throw new VersionConflictException();
         } catch (SQLException failure) {
             throw mapConstraintFailure(failure);
@@ -113,7 +114,7 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
         try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId);
             statement.setLong(2, assignmentId);
-            if (statement.executeUpdate() == 0) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
+            if (statement.executeUpdate() == 0) throw new NotFoundException(ErrorCodes.CATEGORY_TYPE_NOT_FOUND);
         } catch (SQLException failure) {
             throw removalFailure(failure);
         }
@@ -166,7 +167,7 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
             statement.setLong(1, clientId);
             statement.setLong(2, id);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("CATEGORY_TYPE_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.CATEGORY_TYPE_NOT_FOUND);
                 return map(row);
             }
         }
@@ -195,18 +196,18 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
             String constraint = failure instanceof PSQLException postgres && postgres.getServerErrorMessage() != null
                     ? postgres.getServerErrorMessage().getConstraint() : null;
             if ("fk_cct_type_schema".equals(constraint)) return unknownType();
-            if ("fk_cct_category_schema".equals(constraint)) return new NotFoundException("CATEGORY_NOT_FOUND");
+            if ("fk_cct_category_schema".equals(constraint)) return new NotFoundException(ErrorCodes.CATEGORY_NOT_FOUND);
         }
         return persistenceFailure(failure);
     }
 
     private static ValidationException importanceOutOfRange() {
-        return new ValidationException(List.of(new FieldError("importance", "IMPORTANCE_OUT_OF_RANGE", Map.of("min", Importance.MIN,
+        return new ValidationException(List.of(new FieldError("importance", ErrorCodes.IMPORTANCE_OUT_OF_RANGE, Map.of("min", Importance.MIN,
                 "max", Importance.MAX))));
     }
 
     private static ValidationException unknownType() {
-        return new ValidationException(List.of(new FieldError("checkElementType", "CHECK_ELEMENT_TYPE_UNKNOWN")));
+        return new ValidationException(List.of(new FieldError("checkElementType", ErrorCodes.CHECK_ELEMENT_TYPE_UNKNOWN)));
     }
 
     private static RuntimeException persistenceFailure(SQLException failure) {

@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.CheckProfileRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.profile.CheckProfile;
@@ -63,7 +64,7 @@ public class JdbcCheckProfileRepository extends CheckProfileRepositoryPort {
             statement.setString(4, actor);
             statement.setLong(5, clientId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("CLIENT_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
                 return map(row);
             }
         } catch (SQLException failure) {
@@ -92,7 +93,7 @@ public class JdbcCheckProfileRepository extends CheckProfileRepositoryPort {
                 exists.setLong(1, clientId);
                 exists.setLong(2, profileId);
                 try (var row = exists.executeQuery()) {
-                    if (!row.next()) throw new NotFoundException("PROFILE_NOT_FOUND");
+                    if (!row.next()) throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
                 }
             }
             throw new VersionConflictException();
@@ -127,7 +128,7 @@ public class JdbcCheckProfileRepository extends CheckProfileRepositoryPort {
             statement.setLong(1, clientId);
             statement.setLong(2, profileId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("PROFILE_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
             }
         }
     }
@@ -145,7 +146,7 @@ public class JdbcCheckProfileRepository extends CheckProfileRepositoryPort {
     static void deleteProfile(java.sql.Connection connection, long clientId, long profileId) throws SQLException {
         int deleted = deleteChildren(connection, "DELETE FROM check_profile p USING check_schema s "
                 + "WHERE p.check_schema_id=s.id AND s.client_id=? AND p.id=?", clientId, profileId);
-        if (deleted == 0) throw new NotFoundException("PROFILE_NOT_FOUND");
+        if (deleted == 0) throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
     }
 
     private static int deleteChildren(java.sql.Connection connection, String sql, long clientId, long profileId)

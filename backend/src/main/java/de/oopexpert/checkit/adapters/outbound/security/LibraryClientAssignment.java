@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.security;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.AuthorityRefPort;
 import de.oopexpert.checkit.ClientAssignmentPort;
 import de.oopexpert.checkit.domain.client.AuthorityReference;
@@ -139,11 +140,11 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
             UserView user = listVisibleUsers().stream()
                     .filter(candidate -> normalize(candidate.name()).equals(normalizedUsername))
                     .findFirst()
-                    .orElseThrow(() -> new de.oopexpert.checkit.domain.shared.NotFoundException("USER_NOT_FOUND"));
+                    .orElseThrow(() -> new de.oopexpert.checkit.domain.shared.NotFoundException(ErrorCodes.USER_NOT_FOUND));
             try {
                 if (managers(clientId).contains(normalizedUsername)) {
-                    throw new de.oopexpert.checkit.domain.shared.FieldConflictException("ASSOCIATE_VIA_MANAGER",
-                            List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_VIA_MANAGER")));
+                    throw new de.oopexpert.checkit.domain.shared.FieldConflictException(ErrorCodes.ASSOCIATE_VIA_MANAGER,
+                            List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", ErrorCodes.ASSOCIATE_VIA_MANAGER)));
                 }
                 SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
                 AuthorityId associate = referenceAuthority(ASSOCIATE_REFERENCE);
@@ -201,7 +202,7 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
             Optional<PermissionView> permission = security.useCase().getPermission(user.subjectId(),
                     referenceAuthority("ROLE_INSPECTOR"), target);
             if (permission.isEmpty()) throw new de.oopexpert.checkit.domain.shared.FieldConflictException(
-                    "INSPECTOR_VIA_MANAGER", List.of());
+                    ErrorCodes.INSPECTOR_VIA_MANAGER, List.of());
             security.useCase().revokePermission(permission.orElseThrow().id());
             return AssignmentChange.CHANGED;
         }, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
@@ -266,18 +267,18 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     }
 
     private static de.oopexpert.checkit.domain.shared.FieldConflictException associateViaManagerConflict() {
-        return new de.oopexpert.checkit.domain.shared.FieldConflictException("ASSOCIATE_VIA_MANAGER",
-                List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_VIA_MANAGER")));
+        return new de.oopexpert.checkit.domain.shared.FieldConflictException(ErrorCodes.ASSOCIATE_VIA_MANAGER,
+                List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", ErrorCodes.ASSOCIATE_VIA_MANAGER)));
     }
 
     private static de.oopexpert.checkit.domain.shared.FieldConflictException associateRequiredConflict() {
-        return new de.oopexpert.checkit.domain.shared.FieldConflictException("ASSOCIATE_REQUIRED",
-                List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "ASSOCIATE_REQUIRED")));
+        return new de.oopexpert.checkit.domain.shared.FieldConflictException(ErrorCodes.ASSOCIATE_REQUIRED,
+                List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", ErrorCodes.ASSOCIATE_REQUIRED)));
     }
 
     private static de.oopexpert.checkit.domain.shared.FieldConflictException inspectorViaManagerConflict() {
-        return new de.oopexpert.checkit.domain.shared.FieldConflictException("INSPECTOR_VIA_MANAGER",
-                List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", "INSPECTOR_VIA_MANAGER")));
+        return new de.oopexpert.checkit.domain.shared.FieldConflictException(ErrorCodes.INSPECTOR_VIA_MANAGER,
+                List.of(new de.oopexpert.checkit.domain.shared.FieldError("username", ErrorCodes.INSPECTOR_VIA_MANAGER)));
     }
 
     private boolean hasViewReference() {

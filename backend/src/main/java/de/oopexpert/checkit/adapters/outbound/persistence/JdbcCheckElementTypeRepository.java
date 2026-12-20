@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.CheckElementTypeRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.schema.CheckElementType;
@@ -25,7 +26,7 @@ public class JdbcCheckElementTypeRepository extends CheckElementTypeRepositoryPo
             statement.setString(1, name.value()); statement.setString(2, name.key()); statement.setString(3, unit);
             statement.setString(4, actor); statement.setString(5, actor); statement.setLong(6, clientId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException("CLIENT_NOT_FOUND");
+                if (!row.next()) throw new de.oopexpert.checkit.domain.shared.NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
                 return map(row);
             }
         } catch (SQLException failure) {
@@ -71,7 +72,7 @@ public class JdbcCheckElementTypeRepository extends CheckElementTypeRepositoryPo
             statement.setString(1, name.value()); statement.setString(2, name.key()); statement.setString(3, unit);
             statement.setString(4, actor); statement.setLong(5, clientId); statement.setLong(6, typeId); statement.setLong(7, version);
             try (var row = statement.executeQuery()) { if (row.next()) return map(row); }
-            if (findById(clientId, typeId).isEmpty()) throw new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND");
+            if (findById(clientId, typeId).isEmpty()) throw new NotFoundException(ErrorCodes.CHECK_ELEMENT_TYPE_NOT_FOUND);
             throw new VersionConflictException();
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new CheckElementTypeAlreadyExistsException();
@@ -85,7 +86,7 @@ public class JdbcCheckElementTypeRepository extends CheckElementTypeRepositoryPo
         try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId);
             statement.setLong(2, typeId);
-            if (statement.executeUpdate() == 0) throw new NotFoundException("CHECK_ELEMENT_TYPE_NOT_FOUND");
+            if (statement.executeUpdate() == 0) throw new NotFoundException(ErrorCodes.CHECK_ELEMENT_TYPE_NOT_FOUND);
         } catch (SQLException failure) {
             throw Transactions.removalFailure(failure);
         }

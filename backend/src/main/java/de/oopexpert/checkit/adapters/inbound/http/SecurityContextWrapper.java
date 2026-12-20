@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.application.SessionContext;
 import de.oopexpert.checkit.domain.identity.SessionToken;
 import de.oopexpert.oopdi.annotation.Injectable;
@@ -57,7 +58,7 @@ public class SecurityContextWrapper implements HandlerWrapper {
                 }
                 if (policy.sessionRequired() && !authenticated) {
                     if (token != null && !policy.clearSessionCookie()) cookies.clearSession(context);
-                    throw new HttpProblemException(401, token == null ? "NOT_AUTHENTICATED" : "SESSION_EXPIRED");
+                    throw new HttpProblemException(401, token == null ? ErrorCodes.NOT_AUTHENTICATED : ErrorCodes.SESSION_EXPIRED);
                 }
                 if (policy.clearSessionCookie()) cookies.clearSession(context);
                 handler.handle(context);

@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.ProfileReleaseRepositoryPort;
 import de.oopexpert.checkit.domain.release.ContentDigest;
@@ -62,7 +63,7 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
             statement.setLong(1, clientId);
             statement.setLong(2, profileId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("PROFILE_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
                 return row.getObject("release_number") == null ? Optional.empty() : Optional.of(mapRelease(row));
             }
         } catch (SQLException failure) {
@@ -156,7 +157,7 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
         boolean profileChanged = current.isEmpty() || !profileDigest.equals(current.get().profileDigest())
                 || !metadata.name().equals(current.get().name());
         if (changeToken == null || changeToken.isBlank()) {
-            throw new ValidationException(List.of(new FieldError("changeToken", "CHANGE_TOKEN_REQUIRED")));
+            throw new ValidationException(List.of(new FieldError("changeToken", ErrorCodes.CHANGE_TOKEN_REQUIRED)));
         }
         if (!schemaChanged && !profileChanged) throw new NothingToReleaseException();
         // Gegenprobe: Entfernen dieser fachlichen Prüfung muss die Repository-IT wegen der Versionszeile rot machen.
@@ -214,7 +215,7 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
             statement.setLong(1, clientId);
             statement.setLong(2, profileId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("PROFILE_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
                 return new ProfileMetadata(row.getLong("check_schema_id"), row.getString("name"));
             }
         }
@@ -343,7 +344,7 @@ public class JdbcProfileReleaseRepository extends ProfileReleaseRepositoryPort {
         long existing = findSchemaRelease(connection, clientId, schemaId, digest);
         if (existing != 0) return existing;
         long releaseId = insertSchemaRelease(connection, clientId, schemaId, actor, digest);
-        if (releaseId == 0) throw new NotFoundException("CLIENT_NOT_FOUND");
+        if (releaseId == 0) throw new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
         copyCategories(connection, clientId, releaseId, schemaId, content);
         copyCheckElementTypes(connection, clientId, releaseId, schemaId, content);
         copyAssignments(connection, clientId, releaseId, schemaId, content);

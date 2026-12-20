@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.adapters.shared.Settings;
 import de.oopexpert.checkit.application.SessionContext;
 import de.oopexpert.checkit.domain.identity.SessionToken;
@@ -44,7 +45,7 @@ public class CsrfProtection {
     public void requireValid(Context context) {
         String supplied = context.header("X-CSRF-Token");
         if (supplied == null || !MessageDigest.isEqual(token(context).getBytes(StandardCharsets.UTF_8), supplied.getBytes(StandardCharsets.UTF_8))) {
-            throw new HttpProblemException(403, "CSRF_INVALID");
+            throw new HttpProblemException(403, ErrorCodes.CSRF_INVALID);
         }
     }
     private String token(String cookie, SessionToken sessionToken) {

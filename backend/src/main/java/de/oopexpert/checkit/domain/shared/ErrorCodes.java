@@ -8,9 +8,16 @@ package de.oopexpert.checkit.domain.shared;
 public final class ErrorCodes {
 
     // Allgemein
+    public static final String BAD_REQUEST = "BAD_REQUEST";
+    public static final String CONFLICT = "CONFLICT";
     public static final String FORBIDDEN = "FORBIDDEN";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+    public static final String INVALID = "INVALID";
+    public static final String METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED";
+    public static final String NOT_FOUND = "NOT_FOUND";
+    public static final String PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE";
     public static final String SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE";
+    public static final String UNSUPPORTED_MEDIA_TYPE = "UNSUPPORTED_MEDIA_TYPE";
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
 
     // Anmeldung und Konto
@@ -21,9 +28,15 @@ public final class ErrorCodes {
     public static final String PASSWORD_TOO_LONG = "PASSWORD_TOO_LONG";
     public static final String PASSWORD_UNCHANGED = "PASSWORD_UNCHANGED";
     public static final String CURRENT_PASSWORD_REQUIRED = "CURRENT_PASSWORD_REQUIRED";
+    public static final String CURRENT_PASSWORD_WRONG = "CURRENT_PASSWORD_WRONG";
     public static final String LAST_ADMINISTRATOR = "LAST_ADMINISTRATOR";
     public static final String OWN_ACCOUNT_PROTECTED = "OWN_ACCOUNT_PROTECTED";
     public static final String SYSTEM_USER_PROTECTED = "SYSTEM_USER_PROTECTED";
+
+    // Sitzung und CSRF
+    public static final String CSRF_INVALID = "CSRF_INVALID";
+    public static final String NOT_AUTHENTICATED = "NOT_AUTHENTICATED";
+    public static final String SESSION_EXPIRED = "SESSION_EXPIRED";
 
     // Benutzername und Benutzer
     public static final String USERNAME_REQUIRED = "USERNAME_REQUIRED";
@@ -94,6 +107,7 @@ public final class ErrorCodes {
     // Wichtigkeit und Standardmenge
     public static final String IMPORTANCE_REQUIRED = "IMPORTANCE_REQUIRED";
     public static final String IMPORTANCE_OUT_OF_RANGE = "IMPORTANCE_OUT_OF_RANGE";
+    public static final String DEFAULT_QUANTITY_REQUIRED = "DEFAULT_QUANTITY_REQUIRED";
     public static final String DEFAULT_QUANTITY_OUT_OF_RANGE = "DEFAULT_QUANTITY_OUT_OF_RANGE";
 
     // Pruefprofile und Qualitaetselemente
@@ -101,6 +115,7 @@ public final class ErrorCodes {
     public static final String PROFILE_ALREADY_EXISTS = "PROFILE_ALREADY_EXISTS";
     public static final String PROFILE_REQUIRED = "PROFILE_REQUIRED";
     public static final String PROFILE_NOT_RELEASED = "PROFILE_NOT_RELEASED";
+    public static final String PROFILE_RELEASED = "PROFILE_RELEASED";
     public static final String CHANGE_TOKEN_REQUIRED = "CHANGE_TOKEN_REQUIRED";
     public static final String QUALITY_ELEMENT_NOT_FOUND = "QUALITY_ELEMENT_NOT_FOUND";
     public static final String QUALITY_ELEMENT_ALREADY_EXISTS = "QUALITY_ELEMENT_ALREADY_EXISTS";
@@ -128,6 +143,12 @@ public final class ErrorCodes {
     public static final String TOO_MANY_DECIMALS = "TOO_MANY_DECIMALS";
     public static final String REASON_REQUIRED = "REASON_REQUIRED";
     public static final String REASON_TOO_LONG = "REASON_TOO_LONG";
+
+    // Versionierung und Veroeffentlichung
+    public static final String VERSION_CONFLICT = "VERSION_CONFLICT";
+    public static final String NOTHING_TO_RELEASE = "NOTHING_TO_RELEASE";
+    public static final String DRAFT_CHANGED = "DRAFT_CHANGED";
+    public static final String RELEASE_CONFLICT = "RELEASE_CONFLICT";
 
     private ErrorCodes() {
     }

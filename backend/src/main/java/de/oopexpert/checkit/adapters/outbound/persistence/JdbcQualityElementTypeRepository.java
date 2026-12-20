@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.QualityElementTypeRepositoryPort;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
@@ -67,13 +68,13 @@ public class JdbcQualityElementTypeRepository extends QualityElementTypeReposito
             statement.setLong(5, clientId);
             statement.setLong(6, profileId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("PROFILE_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
                 return map(row);
             }
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new QualityElementTypeAlreadyExistsException();
             if ("23503".equals(failure.getSQLState()) && hasConstraint(failure, "fk_quality_element_type_profile_schema")) {
-                throw new NotFoundException("PROFILE_NOT_FOUND");
+                throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
             }
             throw persistenceFailure(failure);
         }
@@ -97,8 +98,8 @@ public class JdbcQualityElementTypeRepository extends QualityElementTypeReposito
             try (var row = statement.executeQuery()) {
                 if (row.next()) return map(row);
             }
-            if (!existsForClient(connection, clientId, typeId)) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
-            if (!existsInProfile(connection, profileId, typeId)) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
+            if (!existsForClient(connection, clientId, typeId)) throw new NotFoundException(ErrorCodes.QUALITY_ELEMENT_TYPE_NOT_FOUND);
+            if (!existsInProfile(connection, profileId, typeId)) throw new NotFoundException(ErrorCodes.QUALITY_ELEMENT_TYPE_NOT_FOUND);
             throw new VersionConflictException();
         } catch (SQLException failure) {
             if ("23505".equals(failure.getSQLState())) throw new QualityElementTypeAlreadyExistsException();
@@ -114,7 +115,7 @@ public class JdbcQualityElementTypeRepository extends QualityElementTypeReposito
             statement.setLong(1, clientId);
             statement.setLong(2, profileId);
             statement.setLong(3, typeId);
-            if (statement.executeUpdate() == 0) throw new NotFoundException("QUALITY_ELEMENT_TYPE_NOT_FOUND");
+            if (statement.executeUpdate() == 0) throw new NotFoundException(ErrorCodes.QUALITY_ELEMENT_TYPE_NOT_FOUND);
         } catch (SQLException failure) {
             throw Transactions.removalFailure(failure);
         }

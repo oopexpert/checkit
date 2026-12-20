@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.application.UserAdministrationService;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
@@ -26,7 +27,7 @@ public class UserController {
             context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(
                     Map.of("username", user.username(), "passwordChangeRequired", user.passwordChangeRequired(), "self", user.self())));
         } catch (de.oopexpert.checkit.domain.shared.NotFoundException missing) {
-            throw new HttpProblemException(404, "USER_NOT_FOUND");
+            throw new HttpProblemException(404, ErrorCodes.USER_NOT_FOUND);
         }
     }
 
@@ -37,7 +38,7 @@ public class UserController {
             users.resetPassword(context.pathParam(PathParams.USERNAME), request.newInitialPassword());
             context.status(204);
         } catch (de.oopexpert.checkit.domain.shared.NotFoundException missing) {
-            throw new HttpProblemException(404, "USER_NOT_FOUND");
+            throw new HttpProblemException(404, ErrorCodes.USER_NOT_FOUND);
         }
     }
 

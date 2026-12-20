@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.CheckRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.check.Check;
@@ -33,7 +34,7 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
         try {
             return Transactions.run(dataSource, connection -> create(connection, scope, checkId, profileId, createdBy));
         } catch (SQLException failure) {
-            if ("23503".equals(failure.getSQLState())) throw new NotFoundException("PROFILE_NOT_FOUND");
+            if ("23503".equals(failure.getSQLState())) throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
             throw persistenceFailure(failure);
         }
     }
@@ -108,7 +109,7 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
             statement.setString(3, scope.owner());
             statement.setString(4, scope.owner());
             try (var rows = statement.executeQuery()) {
-                if (!rows.next()) throw new NotFoundException("CHECK_NOT_FOUND");
+                if (!rows.next()) throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND);
                 id = rows.getLong("id");
                 state = rows.getString("state");
             }
@@ -157,7 +158,7 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
             statement.setString(3, scope.owner());
             statement.setString(4, scope.owner());
             try (var rows = statement.executeQuery()) {
-                if (!rows.next()) throw new NotFoundException("CHECK_NOT_FOUND");
+                if (!rows.next()) throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND);
                 state = rows.getString("state");
             }
         }
@@ -168,9 +169,9 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
             statement.setObject(2, checkId);
             statement.setString(3, scope.owner());
             statement.setString(4, scope.owner());
-            if (statement.executeUpdate() != 1) throw new NotFoundException("CHECK_NOT_FOUND");
+            if (statement.executeUpdate() != 1) throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND);
         }
-        return find(connection, scope, checkId).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
+        return find(connection, scope, checkId).orElseThrow(() -> new NotFoundException(ErrorCodes.CHECK_NOT_FOUND));
     }
 
     private static Check complete(Connection connection, CheckScope scope, UUID checkId) throws SQLException {
@@ -183,7 +184,7 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
             statement.setString(3, scope.owner());
             statement.setString(4, scope.owner());
             try (var rows = statement.executeQuery()) {
-                if (!rows.next()) throw new NotFoundException("CHECK_NOT_FOUND");
+                if (!rows.next()) throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND);
                 state = rows.getString("state");
             }
         }
@@ -194,9 +195,9 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
             statement.setObject(2, checkId);
             statement.setString(3, scope.owner());
             statement.setString(4, scope.owner());
-            if (statement.executeUpdate() != 1) throw new NotFoundException("CHECK_NOT_FOUND");
+            if (statement.executeUpdate() != 1) throw new NotFoundException(ErrorCodes.CHECK_NOT_FOUND);
         }
-        return find(connection, scope, checkId).orElseThrow(() -> new NotFoundException("CHECK_NOT_FOUND"));
+        return find(connection, scope, checkId).orElseThrow(() -> new NotFoundException(ErrorCodes.CHECK_NOT_FOUND));
     }
 
     private static CheckPutResult create(Connection connection, CheckScope scope, UUID checkId, long profileId, String createdBy) throws SQLException {
@@ -251,7 +252,7 @@ public class JdbcCheckRepository extends CheckRepositoryPort {
                 if (rows.next()) throw new ProfileNotReleasedException();
             }
         }
-        throw new NotFoundException("PROFILE_NOT_FOUND");
+        throw new NotFoundException(ErrorCodes.PROFILE_NOT_FOUND);
     }
 
     private static boolean profileIdMatches(Connection connection, CheckScope scope, UUID checkId, long profileId, String createdBy) throws SQLException {

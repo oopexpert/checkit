@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.outbound.persistence;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.CheckElementRepositoryPort;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.schema.CategoryTypeAssignment;
@@ -76,7 +77,7 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
             statement.setLong(5, clientId);
             statement.setLong(6, unitId);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND);
                 return findById(connection, clientId, unitId, row.getLong("id"));
             }
         } catch (SQLException failure) {
@@ -104,7 +105,7 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
                     }
                 }
             }
-            if (!exists(connection, clientId, current.id())) throw new NotFoundException("CHECK_ELEMENT_NOT_FOUND");
+            if (!exists(connection, clientId, current.id())) throw new NotFoundException(ErrorCodes.CHECK_ELEMENT_NOT_FOUND);
             throw new VersionConflictException();
         } catch (SQLException failure) {
             throw mapConstraintFailure(failure);
@@ -118,7 +119,7 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
         try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId);
             statement.setLong(2, checkElementId);
-            if (statement.executeUpdate() == 0) throw new NotFoundException("CHECK_ELEMENT_NOT_FOUND");
+            if (statement.executeUpdate() == 0) throw new NotFoundException(ErrorCodes.CHECK_ELEMENT_NOT_FOUND);
         } catch (SQLException failure) {
             throw mapConstraintFailure(failure);
         }
@@ -131,7 +132,7 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
             statement.setLong(2, unitId);
             statement.setLong(3, id);
             try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new NotFoundException("CHECK_ELEMENT_NOT_FOUND");
+                if (!row.next()) throw new NotFoundException(ErrorCodes.CHECK_ELEMENT_NOT_FOUND);
                 return map(row);
             }
         }
@@ -161,16 +162,16 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
     private static RuntimeException mapConstraintFailure(SQLException failure) {
         if ("23505".equals(failure.getSQLState())) return new CheckElementAlreadyExistsException();
         if ("23514".equals(failure.getSQLState())) {
-            return new ValidationException(List.of(new FieldError("defaultQuantity", "DEFAULT_QUANTITY_OUT_OF_RANGE",
+            return new ValidationException(List.of(new FieldError("defaultQuantity", ErrorCodes.DEFAULT_QUANTITY_OUT_OF_RANGE,
                     Map.of("min", DefaultQuantity.MIN, "max", DefaultQuantity.MAX, "maxDecimals", DefaultQuantity.MAX_DECIMALS))));
         }
         if ("23503".equals(failure.getSQLState())) {
             String constraint = failure instanceof PSQLException postgres && postgres.getServerErrorMessage() != null
                     ? postgres.getServerErrorMessage().getConstraint() : null;
             if ("fk_check_element_cct_category".equals(constraint)) {
-                return new ValidationException(List.of(new FieldError("checkElementType", "CHECK_ELEMENT_TYPE_UNKNOWN")));
+                return new ValidationException(List.of(new FieldError("checkElementType", ErrorCodes.CHECK_ELEMENT_TYPE_UNKNOWN)));
             }
-            if ("fk_check_element_unit_category".equals(constraint)) return new NotFoundException("UNIT_UNDER_TEST_NOT_FOUND");
+            if ("fk_check_element_unit_category".equals(constraint)) return new NotFoundException(ErrorCodes.UNIT_UNDER_TEST_NOT_FOUND);
         }
         return persistenceFailure(failure);
     }

@@ -1,5 +1,6 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.domain.shared.ErrorCodes;
 import de.oopexpert.checkit.application.CheckService;
 import de.oopexpert.checkit.application.CheckEntryService;
 import de.oopexpert.checkit.application.CheckLifecycleService;
@@ -132,7 +133,7 @@ public class CheckController {
         RatingsRequest request = json.read(context, RatingsRequest.class);
         if (request.values() == null || !request.values().isObject()) {
             throw new de.oopexpert.checkit.domain.shared.ValidationException(List.of(
-                    new de.oopexpert.checkit.domain.shared.FieldError("values", "VALUE_NOT_A_NUMBER")));
+                    new de.oopexpert.checkit.domain.shared.FieldError("values", ErrorCodes.VALUE_NOT_A_NUMBER)));
         }
         Map<String, Number> values = new LinkedHashMap<>();
         request.values().fields().forEachRemaining(field -> values.put(field.getKey(), JsonSupport.numberOrNaN(field.getValue())));
