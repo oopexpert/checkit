@@ -48,10 +48,11 @@ export async function run(ctx) {
   })
 
   // Setzt den Schritt davor voraus (liest dessen Seitenzustand, keine Navigation): Fokus auf der h1 nach erfolgreichem Löschen.
-  // BEFUND (Browserbeleg, Vite-Entwicklungsserver, vier Läufe): DeleteEntityAction ruft focusTargetAfterDelete in einem
-  // requestAnimationFrame nach der Serverantwort auf; zu diesem Zeitpunkt ist der Bestätigungsdialog noch modal geöffnet
-  // (open=1, :modal), die Seite ist inert und h1.focus() bleibt wirkungslos (Fokus auf BODY). Der Altschritt war im
-  // Docker-Build (schnellere Produktionsversion) grün, hier gewinnt der Rennlauf nicht. Die Assertion bleibt unverändert streng.
+  // BEFUND (behoben 2026-12-20): DeleteEntityAction rief focusTargetAfterDelete in einem requestAnimationFrame nach der
+  // Serverantwort auf; der Frame lief vor dem React-Commit, der den Eintrag samt Bestätigungsdialog entfernt. Der Dialog war noch
+  // modal (:modal), die Seite inert und h1.focus() wirkungslos (Fokus auf BODY); Docker-Build und Dev-Server unterschieden sich
+  // nur im Timing. Jetzt fokussiert DeleteEntityAction das Ziel erst in einem Effekt nach dem Schließen bzw. Entfernen des
+  // Dialogs, kein Rennen mehr. Die Assertion bleibt unverändert streng.
   await step('US-3.8 Fokus nach Löschen auf der h1', async () => {
     await waitExpression(`document.activeElement===document.querySelector('.profile-detail h1')`, 'Fokus nach erfolgreichem Löschen auf der h1')
     return 'Fokus liegt nach dem Löschen des freien Typs auf der Profil-h1'

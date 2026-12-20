@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { runAxe } from '../test/axe';
@@ -164,4 +165,81 @@ describe('DeleteEntityAction', () => {
     await waitFor(() => expect(onGone).toHaveBeenCalledOnce());
   });
 
+  describe('Fokus nach erfolgreichem Löschen', () => {
+    /** Wie ein modaler Browserdialog: Solange ein Dialog offen ist, nehmen Elemente ausserhalb keinen Fokus an. */
+    function simulateInertOutsideOpenDialog() {
+      const originalFocus = HTMLElement.prototype.focus;
+      vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
+        const modal = document.querySelector('dialog[open]');
+        if (modal && !modal.contains(this)) return;
+        originalFocus.call(this, options);
+      });
+    }
+
+    /** Erzwingt die Reihenfolge des Browsers: der Animationsframe läuft vor dem React-Commit, der den Dialog entfernt oder schließt. */
+    function runAnimationFramesImmediately() {
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => { callback(0); return 0; });
+    }
+
+    function Page({ removeOnDelete, withTarget = true }: { removeOnDelete: boolean; withTarget?: boolean }) {
+      const [names, setNames] = useState(['WC', 'Bad']);
+      return <div>
+        <h1 tabIndex={-1}>Seite</h1>
+        <button type="button">Anderer Fokus</button>
+        {names.map((name) => <DeleteEntityAction key={name} compact name={name} labels={labels} description="Beschreibung" remove={async () => undefined}
+          onDeleted={() => { if (removeOnDelete) setNames((current) => current.filter((entry) => entry !== name)); }} onGone={vi.fn()}
+          focusTargetAfterDelete={withTarget ? () => document.querySelector<HTMLElement>('h1') : undefined} />)}
+      </div>;
+    }
+
+    async function deleteWc(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Prüfobjekt löschen' }));
+    }
+
+    it('fokussiert das Ziel auch dann, wenn der Animationsframe vor dem Entfernen des Dialogs läuft (Eintrag verschwindet)', async () => {
+      dialogMocks();
+      simulateInertOutsideOpenDialog();
+      runAnimationFramesImmediately();
+      renderWithI18n(<Page removeOnDelete />);
+      await deleteWc(userEvent.setup());
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' })).not.toBeInTheDocument());
+      expect(document.querySelector('dialog[open]')).toBeNull();
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Seite' })).toHaveFocus());
+    });
+
+    it('fokussiert das Ziel statt des Auslösers, wenn der Eintrag bestehen bleibt und der Animationsframe zu früh läuft', async () => {
+      dialogMocks();
+      simulateInertOutsideOpenDialog();
+      runAnimationFramesImmediately();
+      renderWithI18n(<Page removeOnDelete={false} />);
+      await deleteWc(userEvent.setup());
+      await waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Seite' })).toHaveFocus());
+    });
+
+    it('fokussiert das Ziel nur einmal: ein späteres Abbrechen gibt den Fokus an den Auslöser zurück', async () => {
+      dialogMocks();
+      simulateInertOutsideOpenDialog();
+      const user = userEvent.setup();
+      renderWithI18n(<Page removeOnDelete={false} />);
+      await deleteWc(user);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Seite' })).toHaveFocus());
+      const trigger = screen.getByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' });
+      await user.click(trigger);
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() => expect(trigger).toHaveFocus());
+    });
+
+    it('lässt ohne Fokusziel den Fokus beim Auslöser', async () => {
+      dialogMocks();
+      simulateInertOutsideOpenDialog();
+      runAnimationFramesImmediately();
+      renderWithI18n(<Page removeOnDelete={false} withTarget={false} />);
+      await deleteWc(userEvent.setup());
+      await waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' })).toHaveFocus());
+      expect(screen.getByRole('heading', { name: 'Seite' })).not.toHaveFocus();
+    });
+  });
 });

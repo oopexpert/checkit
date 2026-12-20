@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError } from '../api/client';
@@ -49,10 +49,21 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
   const confirmRef = useRef<HTMLButtonElement>(null);
   const active = useRef(false);
   const deleted = useRef(false);
+  const pendingFocusTarget = useRef<(() => HTMLElement | null) | undefined>(undefined);
   const { pending, submit } = useSubmit(confirmRef);
   useLayoutEffect(() => {
     if (!pending && error) requestAnimationFrame(() => confirmRef.current?.focus());
   }, [error, pending]);
+
+  // Der Fokus geht erst an das Ziel, wenn React den modalen Dialog geschlossen oder samt Eintrag entfernt hat (vorher ist die Seite inert).
+  // Kindeffekte (Rueckfokus im ConfirmDialog) laufen vor diesem Elterneffekt; beim Entfernen des Eintrags laeuft die Aufraeumfunktion nach dem Entfernen des DOM.
+  const focusPendingTarget = useCallback(() => {
+    const target = pendingFocusTarget.current;
+    pendingFocusTarget.current = undefined;
+    target?.()?.focus();
+  }, []);
+  useEffect(() => { if (!open) focusPendingTarget(); }, [open, focusPendingTarget]);
+  useEffect(() => () => focusPendingTarget(), [focusPendingTarget]);
 
   const openDialog = (trigger: HTMLButtonElement) => {
     triggerRef.current = trigger;
@@ -80,7 +91,7 @@ export function DeleteEntityAction({ name, labels, description, remove, onDelete
           deleted.current = true;
           setOpen(false);
           setError(undefined);
-          if (focusTargetAfterDelete) requestAnimationFrame(() => focusTargetAfterDelete()?.focus());
+          pendingFocusTarget.current = focusTargetAfterDelete;
           onDeleted();
         } catch (caught) {
           if (caught instanceof ApiError && caught.status === 404 && caught.code === 'CLIENT_NOT_FOUND') {
