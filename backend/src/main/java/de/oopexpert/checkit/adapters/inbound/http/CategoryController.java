@@ -24,7 +24,7 @@ public class CategoryController {
 
     public void list(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()),
                         "categories", categories.list(client))));
     }
@@ -32,14 +32,14 @@ public class CategoryController {
     public void find(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         var category = categories.find(client, context.pathParam("category"));
-        context.contentType("application/json; charset=utf-8").result(json.write(category));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(category));
     }
 
     public void rename(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         RenameCategoryRequest request = json.read(context, RenameCategoryRequest.class);
         var category = categories.rename(client, context.pathParam("category"), request.name(), request.version());
-        context.contentType("application/json; charset=utf-8").result(json.write(category));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(category));
     }
 
     public void remove(Context context) {
@@ -55,7 +55,7 @@ public class CategoryController {
         String encodedName = URLEncoder.encode(category.name(), StandardCharsets.UTF_8).replace("+", "%20");
         String encodedClient = URLEncoder.encode(context.pathParam("client"), StandardCharsets.UTF_8).replace("+", "%20");
         context.status(201).header("Location", "/api/clients/" + encodedClient + "/categories/" + encodedName)
-                .contentType("application/json; charset=utf-8")
+                .contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(category));
     }
 

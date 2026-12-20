@@ -10,6 +10,6 @@ public class PolicyController {
     private final JsonSupport json;
     public PolicyController(PolicyService policies, JsonSupport json) { this.policies = policies; this.json = json; }
     public void get(Context context) {
-        context.contentType("application/json; charset=utf-8").result(json.write(policies.policies()));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(policies.policies()));
     }
 }

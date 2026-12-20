@@ -26,21 +26,21 @@ public class InspectorAssignmentController {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         var users = inspectors.list(client).stream()
                 .map(user -> Map.of("username", user.username(), "role", user.role().name(), "manager", user.manager())).toList();
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()), "inspectors", users)));
     }
 
     public void candidates(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         var users = inspectors.candidates(client).stream().map(username -> Map.of("username", username)).toList();
-        context.contentType("application/json; charset=utf-8").result(json.write(Map.of("users", users)));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("users", users)));
     }
 
     public void assign(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         AssignInspectorRequest request = json.read(context, AssignInspectorRequest.class);
         inspectors.assign(client, request.username());
-        context.status(201).contentType("application/json; charset=utf-8")
+        context.status(201).contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("username", Username.normalize(request.username()))));
     }
 

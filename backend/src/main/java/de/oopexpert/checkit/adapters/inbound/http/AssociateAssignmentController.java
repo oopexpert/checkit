@@ -26,21 +26,21 @@ public class AssociateAssignmentController {
     public void list(Context context) {
         ClientRef client = contexts.forAdministrator(context.pathParam("client"));
         var users = associates.list(client).stream().map(AssociateAssignmentController::usernameView).toList();
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()), "associates", users)));
     }
 
     public void candidates(Context context) {
         ClientRef client = contexts.forAdministrator(context.pathParam("client"));
         var users = associates.candidates(client).stream().map(AssociateAssignmentController::usernameView).toList();
-        context.contentType("application/json; charset=utf-8").result(json.write(Map.of("users", users)));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("users", users)));
     }
 
     public void assign(Context context) {
         ClientRef client = contexts.forAdministrator(context.pathParam("client"));
         AssignAssociateRequest request = json.read(context, AssignAssociateRequest.class);
         associates.assign(client, request.username());
-        context.status(201).contentType("application/json; charset=utf-8")
+        context.status(201).contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("username", Username.normalize(request.username()))));
     }
 

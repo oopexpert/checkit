@@ -20,7 +20,7 @@ public class ClientController {
     }
 
     public void list(Context context) {
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("clients", clients.list())));
     }
 
@@ -29,12 +29,12 @@ public class ClientController {
         CreateClientRequest request = json.read(context, CreateClientRequest.class);
         ClientService.ClientView client = clients.create(request.name());
         context.status(201).header("Location", PATH + "/" + encodePathSegment(client.name()))
-                .contentType("application/json; charset=utf-8")
+                .contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(client));
     }
 
     public void find(Context context) {
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(clients.findDetail(context.pathParam("name"))));
     }
 
@@ -42,7 +42,7 @@ public class ClientController {
         clients.requireAdministrator();
         RenameClientRequest request = json.read(context, RenameClientRequest.class);
         ClientService.ClientView client = clients.rename(context.pathParam("name"), request.name(), request.version());
-        context.contentType("application/json; charset=utf-8").result(json.write(client));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(client));
     }
 
     public void delete(Context context) {

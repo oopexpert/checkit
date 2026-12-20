@@ -20,7 +20,7 @@ public class UnitUnderTestController {
     }
     public void list(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()), "unitsUnderTest", units.list(client))));
     }
     public void create(Context context) {
@@ -30,17 +30,17 @@ public class UnitUnderTestController {
         String encodedClient = URLEncoder.encode(context.pathParam("client"), StandardCharsets.UTF_8).replace("+", "%20");
         String encodedName = URLEncoder.encode(created.name(), StandardCharsets.UTF_8).replace("+", "%20");
         context.status(201).header("Location", "/api/clients/" + encodedClient + "/units-under-test/" + encodedName)
-                .contentType("application/json; charset=utf-8").result(json.write(created));
+                .contentType(JsonSupport.CONTENT_TYPE).result(json.write(created));
     }
     public void find(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(units.find(client, context.pathParam("unit"))));
     }
     public void rename(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
         RenameRequest request = json.read(context, RenameRequest.class);
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(units.rename(client, context.pathParam("unit"), request.name(), request.version())));
     }
     public void remove(Context context) {

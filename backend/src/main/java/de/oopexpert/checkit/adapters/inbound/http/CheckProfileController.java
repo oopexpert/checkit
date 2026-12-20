@@ -24,14 +24,14 @@ public class CheckProfileController {
 
     public void list(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()), "profiles", profiles.list(client))));
     }
 
     public void get(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         var profile = profiles.get(client, context.pathParam("profile"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("name", profile.name(), "version", profile.version(),
                         "client", Map.of("name", profile.clientName()))));
     }
@@ -39,7 +39,7 @@ public class CheckProfileController {
     public void rename(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         RenameCheckProfileRequest request = json.read(context, RenameCheckProfileRequest.class);
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(profiles.rename(client, context.pathParam("profile"), request.name(), request.version())));
     }
 
@@ -56,7 +56,7 @@ public class CheckProfileController {
         String encodedName = URLEncoder.encode(profile.name(), StandardCharsets.UTF_8).replace("+", "%20");
         String encodedClient = URLEncoder.encode(context.pathParam("client"), StandardCharsets.UTF_8).replace("+", "%20");
         context.status(201).header("Location", "/api/clients/" + encodedClient + "/profiles/" + encodedName)
-                .contentType("application/json; charset=utf-8").result(json.write(profile));
+                .contentType(JsonSupport.CONTENT_TYPE).result(json.write(profile));
     }
 
     public record CreateCheckProfileRequest(String name) { }

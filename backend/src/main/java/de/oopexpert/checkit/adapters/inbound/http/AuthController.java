@@ -56,7 +56,7 @@ public class AuthController {
         response.put("sessionExpired", expired);
         response.put("csrfToken", csrfToken);
         if (user != null) response.put("user", userView(user));
-        context.contentType("application/json; charset=utf-8").result(json.write(response));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(response));
     }
 
     public void login(Context context) {
@@ -78,7 +78,7 @@ public class AuthController {
             SessionToken token = auth.issueToken();
             cookies.setSession(context, token);
             String rotatedCsrfToken = csrf.rotateAndIssue(context, token);
-            context.contentType("application/json; charset=utf-8")
+            context.contentType(JsonSupport.CONTENT_TYPE)
                     .result(json.write(Map.of("user", userView(user), "csrfToken", rotatedCsrfToken)));
         } catch (RuntimeException failure) {
             throw new HttpProblemException(503, "SERVICE_UNAVAILABLE");
@@ -96,7 +96,7 @@ public class AuthController {
         cookies.clearSession(context);
         cookies.clearCsrf(context);
         String csrfToken = csrf.rotateAndIssue(context, null);
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("csrfToken", csrfToken)));
     }
 

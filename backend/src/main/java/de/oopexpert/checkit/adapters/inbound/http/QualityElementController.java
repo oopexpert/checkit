@@ -24,7 +24,7 @@ public class QualityElementController {
     public void matrix(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         var result = elements.matrix(client, context.pathParam("profile"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("profile", Map.of("name", result.profileName()),
                         "qualityElementTypes", result.qualityElementTypes(), "categories", result.categories())));
     }
@@ -35,7 +35,7 @@ public class QualityElementController {
         CreateQualityElementRequest request = json.read(context, CreateQualityElementRequest.class);
         var created = elements.create(client, profileId, request.category(), request.checkElementType(),
                 request.qualityElementType());
-        context.status(201).contentType("application/json; charset=utf-8").result(json.write(Map.of(
+        context.status(201).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of(
                 "category", created.category(), "checkElementType", created.checkElementType(),
                 "qualityElementType", created.qualityElementType(), "createdAt", created.createdAt().toString(),
                 "createdBy", created.createdBy())));

@@ -24,6 +24,8 @@ import java.nio.charset.StandardCharsets;
 public class JsonSupport {
 
     static final long MAX_REQUEST_SIZE_BYTES = 32 * 1024;
+    /** Content-Type der JSON-Antworten. */
+    public static final String CONTENT_TYPE = "application/json; charset=utf-8";
     private final ObjectMapper mapper;
     private final ObjectMapper defaultQuantityRequestMapper;
 

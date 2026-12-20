@@ -24,7 +24,7 @@ public class ProfileReleaseController {
     public void current(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         ProfileReleaseStatus current = releases.current(client, context.pathParam("profile"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(new StatusResponse(current.currentRelease() == null ? null : response(current.currentRelease()),
                         current.schemaChanged(), current.profileChanged(), current.changeToken())));
     }
@@ -35,7 +35,7 @@ public class ProfileReleaseController {
         releases.validateProfile(client, profileName);
         ReleaseRequest request = json.read(context, ReleaseRequest.class);
         ProfileRelease released = releases.release(client, profileName, request.changeToken());
-        context.status(201).contentType("application/json; charset=utf-8").result(json.write(response(released)));
+        context.status(201).contentType(JsonSupport.CONTENT_TYPE).result(json.write(response(released)));
     }
 
     private static ReleaseResponse response(ProfileRelease release) {

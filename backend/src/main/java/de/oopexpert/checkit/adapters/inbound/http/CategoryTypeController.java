@@ -26,7 +26,7 @@ public class CategoryTypeController {
     public void list(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
         var result = categoryTypes.list(client, context.pathParam("category"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()), "category", Map.of("name", result.categoryName()),
                         "checkElementTypes", result.items())));
     }
@@ -41,7 +41,7 @@ public class CategoryTypeController {
         String encodedType = encode(created.name());
         context.status(201).header("Location", "/api/clients/" + encodedClient + "/categories/" + encodedCategory
                         + "/check-element-types/" + encodedType)
-                .contentType("application/json; charset=utf-8").result(json.write(created));
+                .contentType(JsonSupport.CONTENT_TYPE).result(json.write(created));
     }
 
     public void changeImportance(Context context) {
@@ -49,7 +49,7 @@ public class CategoryTypeController {
         ChangeImportanceRequest request = json.read(context, ChangeImportanceRequest.class);
         var changed = categoryTypes.changeImportance(client, context.pathParam("category"), context.pathParam("type"),
                 JsonSupport.numberOrNaN(request.importance()), request.version());
-        context.contentType("application/json; charset=utf-8").result(json.write(changed));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(changed));
     }
 
     public void remove(Context context) {

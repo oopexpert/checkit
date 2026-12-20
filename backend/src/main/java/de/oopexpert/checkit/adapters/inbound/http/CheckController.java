@@ -83,7 +83,7 @@ public class CheckController {
                         "checkElementType", missing.checkElementType(), "qualityElementType", missing.qualityElementType())).toList()));
         response.put("counts", Map.of("units", view.units().size(), "items", view.units().stream().mapToInt(unit -> unit.items().size()).sum(),
                 "ratings", view.summary().total()));
-        context.contentType("application/json; charset=utf-8").result(json.write(response));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(response));
     }
 
     public void putQuantity(Context context) {
@@ -91,7 +91,7 @@ public class CheckController {
         QuantityRequest request = json.read(context, QuantityRequest.class);
         var result = entries.setQuantity(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
                 context.pathParam("item"), JsonSupport.numberOrNaN(request.quantity()));
-        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+        context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
     public void putRating(Context context) {
@@ -99,7 +99,7 @@ public class CheckController {
         RatingRequest request = json.read(context, RatingRequest.class);
         var result = entries.setRating(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
                 context.pathParam("item"), context.pathParam("quality"), JsonSupport.numberOrNaN(request.value()));
-        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+        context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
     public void putRatingReason(Context context) {
@@ -107,7 +107,7 @@ public class CheckController {
         ReasonRequest request = json.read(context, ReasonRequest.class);
         var result = entries.setRatingReason(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
                 context.pathParam("item"), context.pathParam("quality"), request.reason());
-        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+        context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
     public void putReason(Context context) {
@@ -115,7 +115,7 @@ public class CheckController {
         ReasonRequest request = json.read(context, ReasonRequest.class);
         var result = entries.setReason(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
                 context.pathParam("item"), request.reason());
-        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+        context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
     public void putUnitReason(Context context) {
@@ -123,7 +123,7 @@ public class CheckController {
         ReasonRequest request = json.read(context, ReasonRequest.class);
         var result = entries.setUnitReason(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
                 request.reason());
-        context.status(200).contentType("application/json; charset=utf-8")
+        context.status(200).contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("unit", unitResponse(result))));
     }
 
@@ -138,7 +138,7 @@ public class CheckController {
         request.values().fields().forEachRemaining(field -> values.put(field.getKey(), JsonSupport.numberOrNaN(field.getValue())));
         var result = entries.setRatings(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
                 context.pathParam("item"), values);
-        context.status(200).contentType("application/json; charset=utf-8").result(json.write(Map.of("item", itemResponse(result))));
+        context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
     private static Map<String, Object> itemResponse(CheckEntryService.ItemView item) {
@@ -167,7 +167,7 @@ public class CheckController {
         CreateRequest request = json.read(context, CreateRequest.class);
         CheckService.CreateResult result = checks.create(client, checkId, request.profile());
         int status = result.created() ? 201 : 200;
-        context.status(status).contentType("application/json; charset=utf-8")
+        context.status(status).contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(response(result.check(), true)));
     }
 
@@ -176,7 +176,7 @@ public class CheckController {
         List<Map<String, Object>> result = checks.list(client).stream()
                 .map(check -> response(check, client.role() == de.oopexpert.checkit.domain.client.ClientRole.MANAGER))
                 .toList();
-        context.contentType("application/json; charset=utf-8").result(json.write(new ListResponse(result)));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(new ListResponse(result)));
     }
 
     private static Map<String, Object> response(Check check, boolean includeCreator) {

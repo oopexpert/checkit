@@ -24,21 +24,21 @@ public class ManagerAssignmentController {
     public void list(Context context) {
         ClientRef client = contexts.forAdministrator(context.pathParam("client"));
         var users = managers.list(client).stream().map(ManagerAssignmentController::usernameView).toList();
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()), "managers", users)));
     }
 
     public void candidates(Context context) {
         ClientRef client = contexts.forAdministrator(context.pathParam("client"));
         var users = managers.candidates(client).stream().map(ManagerAssignmentController::usernameView).toList();
-        context.contentType("application/json; charset=utf-8").result(json.write(Map.of("users", users)));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("users", users)));
     }
 
     public void assign(Context context) {
         ClientRef client = contexts.forAdministrator(context.pathParam("client"));
         AssignManagerRequest request = json.read(context, AssignManagerRequest.class);
         managers.assign(client, request.username());
-        context.status(201).contentType("application/json; charset=utf-8")
+        context.status(201).contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("username",
                         de.oopexpert.checkit.domain.identity.Username.normalize(request.username()))));
     }

@@ -22,6 +22,6 @@ public class RequiredRatingsController {
     public void get(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
         var result = ratings.calculate(client, context.pathParam("profile"));
-        context.contentType("application/json; charset=utf-8").result(json.write(result));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(result));
     }
 }

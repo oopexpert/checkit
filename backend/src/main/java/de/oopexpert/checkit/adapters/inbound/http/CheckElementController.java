@@ -30,7 +30,7 @@ public class CheckElementController {
     public void list(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
         var result = checkElements.list(client, context.pathParam("unit"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()),
                         "unitUnderTest", Map.of("name", result.unitName(), "category", Map.of("name", result.categoryName())),
                         "checkElements", result.items())));
@@ -44,7 +44,7 @@ public class CheckElementController {
         String location = PATH.replace("{client}", encode(context.pathParam("client")))
                 .replace("{unit}", encode(context.pathParam("unit"))) + "/" + encode(created.checkElementType());
         context.status(201).header("Location", location)
-                .contentType("application/json; charset=utf-8").result(json.write(created));
+                .contentType(JsonSupport.CONTENT_TYPE).result(json.write(created));
     }
 
     public void changeDefaultQuantity(Context context) {
@@ -55,7 +55,7 @@ public class CheckElementController {
         }
         var changed = checkElements.changeDefaultQuantity(client, context.pathParam("unit"), context.pathParam("type"),
                 request.defaultQuantity().value(), request.version());
-        context.contentType("application/json; charset=utf-8").result(json.write(changed));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(changed));
     }
 
     public void remove(Context context) {

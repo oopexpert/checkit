@@ -17,13 +17,13 @@ public class UserController {
     }
 
     public void list(Context context) {
-        context.contentType("application/json; charset=utf-8").result(json.write(Map.of("users", users.list())));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("users", users.list())));
     }
 
     public void find(Context context) {
         try {
             var user = users.find(context.pathParam("username"));
-            context.contentType("application/json; charset=utf-8").result(json.write(
+            context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(
                     Map.of("username", user.username(), "passwordChangeRequired", user.passwordChangeRequired(), "self", user.self())));
         } catch (de.oopexpert.checkit.domain.shared.NotFoundException missing) {
             throw new HttpProblemException(404, "USER_NOT_FOUND");
@@ -52,7 +52,7 @@ public class UserController {
         UserRequest request = json.read(context, UserRequest.class);
         var user = users.create(request.username(), request.initialPassword());
         context.status(201).header("Location", PATH + "/" + user.username())
-                .contentType("application/json; charset=utf-8")
+                .contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("username", user.username(), "passwordChangeRequired", true)));
     }
 

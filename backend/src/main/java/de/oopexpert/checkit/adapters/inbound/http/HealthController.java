@@ -16,7 +16,6 @@ import java.util.Locale;
 public class HealthController {
 
     public static final String PATH = "/api/health";
-    static final String CONTENT_TYPE = "application/json; charset=utf-8";
 
     private final HealthService healthService;
     private final JsonSupport json;
@@ -29,7 +28,7 @@ public class HealthController {
     public void health(Context ctx) {
         StatusReport report = healthService.check();
         ctx.status(report.isOk() ? 200 : 503);
-        ctx.contentType(CONTENT_TYPE);
+        ctx.contentType(JsonSupport.CONTENT_TYPE);
         ctx.result(json.write(HealthResponse.from(report)));
     }
 

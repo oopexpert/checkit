@@ -18,13 +18,13 @@ public class MyClientsController {
 
     public void list(Context context) {
         var result = clients.list().stream().map(client -> Map.of("name", client.name(), "role", client.role().name())).toList();
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("clients", result)));
     }
 
     public void find(Context context) {
         var client = clients.find(context.pathParam("client"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("name", client.name(), "role", client.role().name())));
     }
 }

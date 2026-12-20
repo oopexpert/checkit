@@ -22,7 +22,7 @@ public class CheckableProfilesController {
         List<CheckableProfileResponse> result = profiles.listCheckable(context.pathParam("client")).stream()
                 .map(profile -> new CheckableProfileResponse(profile.name(), profile.releaseNumber(), profile.releasedAt().toString()))
                 .toList();
-        context.contentType("application/json; charset=utf-8").result(json.write(Map.of("profiles", result)));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("profiles", result)));
     }
 
     public record CheckableProfileResponse(String name, int releaseNumber, String releasedAt) { }

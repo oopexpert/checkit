@@ -19,7 +19,7 @@ public class CheckElementTypeController {
     }
     public void list(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
-        context.contentType("application/json; charset=utf-8").result(json.write(Map.of("client", Map.of("name", client.name()), "checkElementTypes", types.list(client))));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("client", Map.of("name", client.name()), "checkElementTypes", types.list(client))));
     }
     public void create(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
@@ -28,16 +28,16 @@ public class CheckElementTypeController {
         String encodedClient = URLEncoder.encode(context.pathParam("client"), StandardCharsets.UTF_8).replace("+", "%20");
         String encodedName = URLEncoder.encode(created.name(), StandardCharsets.UTF_8).replace("+", "%20");
         context.status(201).header("Location", "/api/clients/" + encodedClient + "/check-element-types/" + encodedName)
-                .contentType("application/json; charset=utf-8").result(json.write(created));
+                .contentType(JsonSupport.CONTENT_TYPE).result(json.write(created));
     }
     public void find(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
-        context.contentType("application/json; charset=utf-8").result(json.write(types.find(client, context.pathParam("type"))));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(types.find(client, context.pathParam("type"))));
     }
     public void update(Context context) {
         var client = contexts.forManager(context.pathParam("client"));
         UpdateRequest request = json.read(context, UpdateRequest.class);
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(types.update(client, context.pathParam("type"), request.name(), request.unit(), request.version())));
     }
     public void remove(Context context) {

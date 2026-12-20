@@ -27,7 +27,7 @@ public class RecentChangesController {
             response.put("updatedBy", item.updatedBy());
             return response;
         }).toList();
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("items", items)));
     }
 }

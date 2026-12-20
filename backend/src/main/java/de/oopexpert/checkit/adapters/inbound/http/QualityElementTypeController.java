@@ -24,7 +24,7 @@ public class QualityElementTypeController {
     public void list(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         var result = types.listWithProfile(client, context.pathParam("profile"));
-        context.contentType("application/json; charset=utf-8")
+        context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("profile", Map.of("name", result.profileName()),
                         "qualityElementTypes", result.qualityElementTypes())));
     }
@@ -33,14 +33,14 @@ public class QualityElementTypeController {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         long profileId = types.resolveProfileId(client, context.pathParam("profile"));
         CreateQualityElementTypeRequest request = json.read(context, CreateQualityElementTypeRequest.class);
-        context.status(201).contentType("application/json; charset=utf-8")
+        context.status(201).contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(types.create(client, profileId, request.name())));
     }
 
     public void get(Context context) {
         ClientRef client = contexts.forManager(context.pathParam("client"));
         var result = types.get(client, context.pathParam("profile"), context.pathParam("qualityElementType"));
-        context.contentType("application/json; charset=utf-8").result(json.write(result));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(result));
     }
 
     public void rename(Context context) {
@@ -49,7 +49,7 @@ public class QualityElementTypeController {
         RenameQualityElementTypeRequest request = json.read(context, RenameQualityElementTypeRequest.class);
         var result = types.rename(client, profileId, context.pathParam("qualityElementType"),
                 request.name(), request.version());
-        context.contentType("application/json; charset=utf-8").result(json.write(result));
+        context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(result));
     }
 
     public void delete(Context context) {
