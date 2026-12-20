@@ -1,6 +1,6 @@
 # US-K1.1: Von "Mein Konto" zur vorigen Seite zurueckkehren
 
-- **Status:** In Progress
+- **Status:** Done
 - **Etappe:** K1 Konto
 - **Prioritaet:** Should - "Mein Konto" ist eine Sackgasse; nur die Zurueck-Taste des Browsers hilft (Auftraggeber 2026-12-20)
 - **Abhaengigkeiten:** US-C1.2 (Muster `BackLink`, vorige Seite per Browser-Verlauf)
@@ -50,17 +50,21 @@ Gegenproben (Orchestrator, Wrapper mit Hash-Wiederherstellung): Frontend 4 Mutat
 |---|---|---|
 | Ready | 2026-12-20 16:38 | Muster aus US-C1.2 uebernommen, keine Rueckfrage noetig |
 | In Progress (**Beginn**) | 2026-12-20 16:40 | Auftrag vergeben |
-| Done (**Commit**) | | |
+| Done (**Commit**) | 2026-12-20 17:47 | Zeit laut `git log` (bf76303); die Story-Messung wurde in einem Folgecommit nachgetragen (Hilfsskript fehlgeschlagen, kein Amend) |
 
 ## Messung
 
 | Messgroesse | Wert |
 |---|---|
-| Zeit bis Commit | |
+| Zeit bis Commit (Beginn 16:40, Commit 17:47) | ca. 67 Minuten, davon ca. 25 Minuten Basisvergleich zu einem fremden Rot (siehe Befund unten) |
 | Eigene AC | 6 |
 | Standardkriterien (Kennungen unter "Gilt") | 3 |
-| Agentenuebergaben | |
-| Im Browser gefundene Maengel | |
-| In Komponententests gefundene Maengel vor dem Browser | |
-| Zeit je Phase (Frontend + Rauchtest-Abschnitt, Gegenproben, Volllauf) | |
-| Laufzahlen: Rauchtest-Teillaeufe, Volllauf | |
+| Agentenuebergaben | 4 (Auftrag und Rueckgabe; Folgeauftrag und Rueckgabe zum Randfall) |
+| Im Browser gefundene Maengel | 1: erneuter Klick auf "Mein Konto" bei Direktaufruf ersetzt den Verlaufseintrag (Link "Zurueck" statt "Zur Startseite", `navigate(-1)` verliesse die Anwendung); behoben in `AppFrame.tsx`, mit eigenem Schritt belegt (rot vor, gruen nach der Korrektur) |
+| In Komponententests gefundene Maengel vor dem Browser | 1: derselbe Randfall (Test in `router.test.tsx` war vor der Korrektur rot an der Pruefung des Verlaufsschluessels `default`) |
+| Zeit je Phase | Frontend + Rauchtest-Abschnitt ca. 13 Min., Randfall ca. 25 Min., Gegenproben des Orchestrators ca. 12 Min. (4 Frontend-Mutationen, 5 Rauchtest-Sollwerte, Altstand), Volllaeufe 2 x ca. 9 Min., Basisvergleich ca. 25 Min. |
+| Laufzahlen | Entwickler 12 Rauchtest-Teillaeufe; Orchestrator 5 gueltige Rauchtest-Gegenproben (je rot und gruen; eine mit falschem Praefix 0/0 ungueltig und wiederholt) und Altstand `1/7` rot; Volllauf 1 `Ergebnis: 354/355` (Vortest 8/8, Datenbasis 1/1, Datenabschnitte 345/346); Volllauf 2 (`-Scope data`) `Ergebnis: 346/347`; Basisvergleich (Kopie von HEAD 3e2fa0d ohne US-K1.1) `Ergebnis: 339/340`, selber roter Schritt; Frontend-Gesamtlauf `Test Files 96 passed (96)`, `Tests 1061 passed (1061)`, `VERIFY: GRUEN` |
+
+## Befund ausserhalb der Story (kein Mangel von US-K1.1)
+
+Im Docker-Volllauf ist `US-3.8 Fokus nach Loeschen auf der h1` (`sections/e3-qualitaetstyp-loeschen.mjs`) rot (Zeitlimit 10 s). Alle 7 neuen K1-Schritte und alle anderen Schritte sind gruen. Beleg, dass es nicht an dieser Story liegt: dieselbe Rotstelle in einer Kopie von `HEAD` (3e2fa0d, ohne US-K1.1) im selben Docker-Stack, `Ergebnis: 339/340`. In den Docker-Volllaeufen am selben Tag vor dem Commit der Sprachwahl (348/348 und 332/332) war der Schritt gruen. Der Schritt ist in der README (Abschnitt US-3.8) bereits als Rennbedingung beschrieben (Fokus-Aufruf im `requestAnimationFrame`, waehrend der Bestaetigungsdialog noch modal ist; im Vite-Dev-Stack rot, im Docker-Build bisher gruen). Ursache nicht geklaert; Vorschlag: eigene Story, in der `DeleteEntityAction` den Fokus erst nach dem Schliessen des Dialogs setzt.
