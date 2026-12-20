@@ -91,6 +91,11 @@ async function seedClient(client, admin, sessions) {
     await admin.post(`${api}/managers`, { username: accounts[key].username })
     line(`Mandant ${client.name}: Manager ${accounts[key].username} zugeordnet`)
   }
+  const associates = [...new Set([...(client.associates ?? []), ...client.inspectors])]
+  for (const key of associates) {
+    await admin.post(`${api}/associates`, { username: accounts[key].username })
+    line(`Mandant ${client.name}: Zugehoeriger ${accounts[key].username} zugeordnet`)
+  }
   if (client.managers.length === 0) return
   const manager = sessions[client.managers[0]]
   for (const key of client.inspectors) {

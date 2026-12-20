@@ -17,7 +17,7 @@ export function argument(name) {
 // Datenbasis und Teilausfuehrung:
 //   --compose-project <Name>  Compose-Projekt des Stacks (Standard: checkitsmoke); der DB-Container heisst <Name>-db-1
 //   --only <Praefix>          fuehrt nur Schritte aus, deren Name mit dem Praefix beginnt
-//   --login <Benutzer>        meldet sich vor den Schritten mit dem Seed-Passwort an (admin, anna oder ben)
+//   --login <Benutzer>        meldet sich vor den Schritten mit dem Seed-Passwort an (Seed-Konto aus seed-accounts.json)
 //   --seed                    feste Dummy-Passwoerter aus seed-accounts.json (gilt automatisch fuer die drei Optionen oben)
 export const composeProject = argument('--compose-project') ?? 'checkitsmoke'
 
@@ -78,6 +78,12 @@ DATA_SECTIONS.unshift(
   { prefix: 'E2 anna US-2.27 ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna US-2.28 ', login: 'anna', group: 'e2-anna' },
   { prefix: 'E2 anna US-2.29 ', login: 'anna', group: 'e2-anna' },
+  { prefix: 'Z1 admin ', login: 'admin', group: 'z1-admin' },
+  { prefix: 'Z1 mira ', login: 'mira', group: 'z1-mira' },
+  { prefix: 'Z1 anna US-Z1.5 ', login: 'anna', group: 'z1-us-z1-5-anna' },
+  { prefix: 'Z1 toni US-Z1.5 ', login: 'toni', group: 'z1-us-z1-5-toni' },
+  { prefix: 'Z1 admin US-Z1.6 ', login: 'admin', group: 'z1-us-z1-6-admin' },
+  { prefix: 'Z1 toni US-Z1.6 ', login: 'toni', group: 'z1-us-z1-6-toni' },
   { prefix: 'E2 lena US-2.29 ', login: 'lena', group: 'e2-lena' },
   { prefix: 'E2 zoe US-2.32 ', login: 'zoe', group: 'e2-zoe' },
   // neu1 muss abgemeldet bleiben, damit der erste Browser-Login das Initialpasswort wechseln kann.
@@ -113,7 +119,7 @@ export const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 10000)
 
 
 if (partialLoginAccount !== undefined && partialLoginAccount !== 'none' && !seed?.[partialLoginAccount]) {
-  console.error('FAIL Konfiguration: --login erwartet admin, anna, ben oder none.')
+  console.error('FAIL Konfiguration: --login erwartet ein Seed-Konto oder none.')
   process.exit(2)
 }
 

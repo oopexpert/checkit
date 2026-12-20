@@ -40,6 +40,7 @@ export async function runAdmin(ctx) {
     await click(`document.querySelector(${JSON.stringify(contentTrigger)})`, 'Löschdialog für Mandant mit Inhalt öffnen')
     await waitExpression(`!!document.querySelector('dialog[open] button.button--danger') && !document.querySelector('dialog[open] button.button--danger').disabled`, 'Mandantenlöschaktion bedienbar')
     const description = await evaluate(`document.querySelector('dialog[open] p')?.textContent ?? ''`)
+    await require(description.includes('Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff.'), `Dialog nennt nicht den Zugriff der Zugehörigen: ${description}`)
     await require(description.includes('Endgültig entfernt werden: 1 Kategorie'), `Dialog nennt den Mandanteninhalt nicht: ${description}`)
     await clickText('dialog[open] button', 'Abbrechen', 'Mandantenlöschung sicher abbrechen')
     await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(contentTrigger)})`, 'Abbruch erhält inhaltsreichen Mandanten')

@@ -57,6 +57,10 @@ import { run as runReiseAbnahme } from './sections/e3-reise-abnahme.mjs'
 import { run as runReiseLesen } from './sections/e3-reise-lesen.mjs'
 import { run as runProfilAnlegen } from './sections/e3-profil-anlegen.mjs'
 import { run as runProfilAendern } from './sections/e3-profil-aendern.mjs'
+import { runAdmin as runZ1AssociatesAdmin, runMember as runZ1AssociateMember } from './sections/z1-zugehoerige.mjs'
+import { runInspectorManager as runZ1InspectorManager, runInspectorRevokeMember as runZ1InspectorRevokeMember,
+  runAdminManager as runZ1AdminManager,
+  runRevokedManager as runZ1RevokedManager } from './sections/z1-pruefer-manager.mjs'
 
 const { S } = state
 if (!browser.chromePath) {
@@ -119,6 +123,12 @@ try {
   await runProfilAnlegen(ctx)
   await runProfilAendern(ctx)
   await runClientDeleteAdmin(ctx)
+  await runZ1AssociatesAdmin(ctx)
+  await runZ1AssociateMember(ctx)
+  await runZ1InspectorManager(ctx)
+  await runZ1InspectorRevokeMember(ctx)
+  await runZ1AdminManager(ctx)
+  await runZ1RevokedManager(ctx)
   await runE2Mandanten(ctx)
   await runE1Users(ctx)
   await runClientDeleteAnna(ctx)

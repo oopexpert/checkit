@@ -35,6 +35,8 @@ export { E2_SCHEMA } from './dataset/e2schema.mjs'
 export { E2_LOESCHEN } from './dataset/e2loeschen.mjs'
 export { E2_PRUEFER } from './dataset/e2pruefer.mjs'
 export { E2_DEMO } from './dataset/e2demo.mjs'
+export { Z1_ZUGEHOERIGE } from './dataset/z1zugehoerige.mjs'
+export { Z1_PRUEFER } from './dataset/z1pruefer.mjs'
 
 import { clients as basisClients } from './dataset/basis.mjs'
 import { clients as abschlussClients } from './dataset/abschluss.mjs'
@@ -53,6 +55,8 @@ import { clients as e2SchemaClients } from './dataset/e2schema.mjs'
 import { clients as e2LoeschenClients } from './dataset/e2loeschen.mjs'
 import { clients as e2PrueferClients } from './dataset/e2pruefer.mjs'
 import { clients as e2DemoClients } from './dataset/e2demo.mjs'
+import { clients as z1AssociateClients } from './dataset/z1zugehoerige.mjs'
+import { clients as z1InspectorManagerClients } from './dataset/z1pruefer.mjs'
 
 export const clients = [
   ...basisClients,
@@ -72,6 +76,8 @@ export const clients = [
   ...e2LoeschenClients,
   ...e2PrueferClients,
   ...e2DemoClients,
+  ...z1AssociateClients,
+  ...z1InspectorManagerClients,
 ]
 
 /** Mandantennamen nach Schluessel (fuer den Rauchtest). */

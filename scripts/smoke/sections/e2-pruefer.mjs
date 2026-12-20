@@ -30,23 +30,20 @@ export async function run(ctx) {
     return 'Pflichtfehler und Auswahlfokus; Managerliste unverändert'
   })
 
-  await step('E2 anna US-2.15 Manager ordnet sich selbst zu und entzieht nur das ausdrückliche Prüfrecht', async () => {
+  await step('E2 anna US-2.15 Manager ist kein Prüferkandidat', async () => {
     await navigateDirect(`${baseUrl}${viewPath}`)
     await waitExpression(`location.pathname === ${JSON.stringify(viewPath)} && !!document.querySelector('[role=combobox]')`, 'Prüferauswahl vor Selbstzuordnung')
+    await click(`document.querySelector('[role=combobox]')`, 'Prüferkandidaten laden')
+    await waitExpression(`document.querySelectorAll('[role=option]').length > 0`, 'Zugehörige als Prüferkandidaten geladen')
     await fill('[role=combobox]', manager)
-    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().toLowerCase() === ${JSON.stringify(manager.toLowerCase())})`, 'Manager als Prüferkandidat')
+    await waitExpression(`![...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim().toLowerCase() === ${JSON.stringify(manager.toLowerCase())})`, 'Manager bleibt aus Prüferkandidaten ausgeschlossen')
+    await fill('[role=combobox]', ctx.accounts.dora.username)
+    await waitExpression(`[...document.querySelectorAll('[role=option]')].some((option) => option.textContent.trim() === ${JSON.stringify(ctx.accounts.dora.username)})`, 'Zugehörige dora als Prüferkandidatin')
     await settle(400, 4000)
     await pressKey('ArrowDown', 'ArrowDown', 40); await pressKey('Enter', 'Enter', 13)
-    await click(`document.querySelector('button[type=submit]')`, 'Manager als Prüfer zuordnen')
-    await waitExpression(`[...document.querySelectorAll('.assignment-list li')].some((item) => item.textContent.toLowerCase().includes(${JSON.stringify(manager.toLowerCase())}) && item.textContent.includes('Prüfer und Manager'))`, 'Manager wird mit beiden Rollen angezeigt')
-    const trigger = `button[aria-label=${JSON.stringify(`Prüfer entziehen: ${manager}`)}]`
-    await require(await evaluate(`!!document.querySelector(${JSON.stringify(trigger)})`), 'Ausdrückliches Prüfrecht kann nicht gezielt entzogen werden')
-    await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Ausdrückliches Prüfrecht entziehen öffnen')
-    await waitExpression(`!!document.querySelector('dialog[open]') && document.querySelector('dialog[open] p')?.textContent.toLowerCase().includes(${JSON.stringify(manager.toLowerCase())})`, 'Dialog zur Selbstzuordnung')
-    await clickText('dialog[open] button', 'Prüfer entziehen', 'Ausdrückliches Prüfrecht bestätigen')
-    await waitExpression(`[...document.querySelectorAll('.assignment-list li')].some((item) => item.textContent.toLowerCase().includes(${JSON.stringify(manager.toLowerCase())}) && item.textContent.includes('Manager') && !item.textContent.includes('Prüfer und Manager'))`, 'Managerrolle bleibt nach Prüferrechtsentzug bestehen')
-    await require(await evaluate(`![...document.querySelectorAll('.assignment-list li')].some((item) => item.textContent.toLowerCase().includes(${JSON.stringify(manager.toLowerCase())}) && item.querySelector('button'))`), 'Für Manager ohne ausdrückliches Prüfrecht bleibt eine Entziehaktion')
-    return 'Selbstzuordnung und gezielter Entzug lassen die Managerrolle bestehen'
+    await require(await evaluate(`document.querySelector('[role=combobox]')?.value === ${JSON.stringify(ctx.accounts.dora.username)}`), 'Tastaturauswahl hat dora nicht gesetzt')
+    await require(await evaluate(`[...document.querySelectorAll('.assignment-list li')].some((item) => item.textContent.toLowerCase().includes(${JSON.stringify(manager.toLowerCase())}) && item.textContent.includes('Manager') && !item.querySelector('button'))`), 'Managerrolle fehlt oder bietet eine Prüfer-Entziehaktion')
+    return 'Manager steht nicht als Prüferkandidat zur Verfügung; Zugehörige dora bleibt auswählbar'
   })
 
   await step('E2 anna US-2.15 Prüferseite bei 320 px ohne horizontalen Seitenscroll', async () => {

@@ -11,7 +11,7 @@ export async function run(ctx) {
     await waitExpression(`!!document.querySelector('dialog[open]')&&document.activeElement?.textContent.trim()==='Abbrechen'`, 'US-4.6 sicherer Anfangsfokus')
       const dialog = await evaluate(`({title:document.querySelector('dialog[open] h2')?.textContent.trim(),description:document.querySelector('dialog[open] p')?.textContent.trim()})`)
       await require(dialog.title === `Mandant ‚${K.allDeleteName }‘ mit allen Daten löschen?`, `US-4.6 Dialogtitel falsch: ${dialog.title}`)
-      const expectedDialogText = `Endgültig entfernt werden: 2 Prüfprofile, davon 1 freigegebenes Prüfprofil, 1 Kategorie, 1 Prüfmerkmaltyp, 1 Prüfobjekt, 1 Prüfung. Das lässt sich nicht rückgängig machen.`
+      const expectedDialogText = `Seine zugeordneten Manager, Prüfer und Zugehörigen verlieren den Zugriff. Endgültig entfernt werden: 2 Prüfprofile, davon 1 freigegebenes Prüfprofil, 1 Kategorie, 1 Prüfmerkmaltyp, 1 Prüfobjekt, 1 Prüfung. Das lässt sich nicht rückgängig machen.`
       await require(dialog.description === expectedDialogText, `US-4.6 Dialoginhalt weicht ab: ${dialog.description}`)
     const before = clientDeleteRequests.length
     await pressEscape()

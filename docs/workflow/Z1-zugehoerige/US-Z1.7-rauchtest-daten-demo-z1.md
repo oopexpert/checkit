@@ -1,6 +1,6 @@
 # US-Z1.7: Rauchtest, Datenbasis und Demo-Anleitung für Z1 (Abnahme)
 
-- **Status:** Draft
+- **Status:** Done
 - **Etappe:** Z1 Zugehörige je Mandant
 - **Priorität:** Must – schließt die Etappe ab: Gesamtlauf gegen frischen Stack, angepasste Altabschnitte, Demo-Anleitung; Voraussetzung für Release und Deployment (Entscheidung Z8).
 - **Abhängigkeiten:** US-Z1.1 bis US-Z1.6 (alle Done); die Abschnitte und Daten je UI-Story (Z1.3 bis Z1.5) liegen schon dort, diese Story bündelt Abnahme, Altabschnitte und Dokumentation
@@ -55,17 +55,27 @@ keine Standardkriterien (Skript- und Dokumentationsstory; die Standardkriterien 
 | Status | Datum, Uhrzeit | Anmerkung |
 |---|---|---|
 | Draft | 2026-12-19 | Product Owner |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | siehe git log | |
+| In Progress (**Beginn**) | 2026-12-20 02:57 | Teil 1 (Seed, Altabschnitte) |
+| Done (**Commit**) | siehe git log | Volllauf 339/340, nach Nachzug des einen Altschritts Teillauf grün |
+
+## Umsetzung und Abweichungen (beim Abschluss)
+
+- **Daten:** `dataset/z1zugehoerige.mjs` (Z1.1, Z1.3, Z1.4), `dataset/z1pruefer.mjs` (Z1.5, Z1.6), neue Dummy-Konten `mira` und `toni`; Seed ordnet vor der Prüferzuordnung die Zugehörigkeit zu (`associates` je Mandantendefinition); `verify-dataset.mjs` prüft Zugehörige und Prüfer. Abzug neu (`seed.ps1`), `verify-dataset.mjs` grün (`z1-o2-verify.log`: Datenbasis in Ordnung).
+- **Abschnitte:** `sections/z1-zugehoerige.mjs` (Praefixe `Z1 admin `, `Z1 mira `) und `sections/z1-pruefer-manager.mjs` (`Z1 anna US-Z1.5 `, `Z1 toni US-Z1.5 `, `Z1 admin US-Z1.6 `, `Z1 toni US-Z1.6 `), genau 7 Z1-Praefixe in `DATA_SECTIONS`; `check-prefixes.mjs` 0 Verstöße; TS-Check: 0 Treffer TS2304/TS2307, keine Fehler in den Z1-Dateien (765 vorbestehende Typfehler in Altdateien unverändert).
+- **Altabschnitte nachgezogen:** `e2-manager` (Dialogtext), `e2-pruefer` (Manager kein Kandidat), `e2-mandant-loeschen` und `e4-versionierung` (Löschdialog nennt Zugehörige; den zweiten Fall fand erst der Volllauf).
+- **Läufe:** Kette aller Z1-Praefixe gegen frische Basis grün (6/6, 3/3, 5/5, 12/12, 1/1, 4/4, 3/3: `z1-o2-kette.1` bis `.7`); Volllauf `run-isolated.ps1 -Build` (frischer Stack): `Ergebnis: 339/340 Schritte OK; Laufzeit 455208 ms` (Vortest 8/8, Datenbasis 1/1, Datenabschnitte 330/331); der eine rote Schritt (US-4.6 Dialogtext) ist nachgezogen, Teillauf `US-4.6 ` 3/3 grün.
+- **Gegenprobe (AC5):** `gegenprobe.ps1` verfälscht in `Z1 anna US-Z1.5` die erwartete Kandidatenzahl: rot an „Zwei Zugehoerige als Kandidaten“, mit Original grün (12/12), Hash gleich, keine Kopien. Die weiteren Schutzmechanismen (Zugehörigkeitsentzug, Manager sieht keine Fremden) belegen die Backend-Gegenproben aus Z1.1 bis Z1.6.
+- **Prozess:** Ein Frontend-Entwickler legte ca. 80 Junk-Präfixe an und vermischte Konten; Teil 3 musste dreimal neu gefasst werden (siehe Lehren Z1 (5)). Danach Abbruch durch Kontingent des Entwicklers; Bereinigung und Abnahme durch den Orchestrator.
+- **Demo-Anleitung:** `README.md` „Demo: Zugehörige je Mandant (Etappe Z1)“, Betriebshinweis in `deployment/server/README.md`.
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit | siehe `orchestration-summary.md` (Beginn 02:57) |
+| Zeilen der Story-Datei | ca. 85 |
 | Eigene AC | 7 |
 | Standardkriterien | 0 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel (Zahl, Stichwort) | |
-| Laufzahlen (Teilläufe, Gesamtläufe) | |
+| Agentenübergaben | 7 (Teil 1, 2, 3 in fünf Fassungen, Orchestrator-Abnahme) |
+| Im Browser gefundene Mängel (Zahl, Stichwort) | 0 Anwendungsmängel; 1 Altschritt (Löschdialogtext) |
+| Laufzahlen (Teilläufe, Gesamtläufe) | 1 Volllauf, 1 Kette aller Z1-Präfixe, 1 Teillauf US-4.6, 2 Gegenprobe-Läufe |

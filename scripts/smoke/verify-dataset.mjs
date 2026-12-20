@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, E2_DEMO, E2_LOESCHEN, E2_MANAGER, E2_PRUEFER, E2_SCHEMA, E2_ZULETZT, FREIGABE, PROFILE_ANLEGEN, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_REISE, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, initialKeys, passiveKeys, userKeys } from './dataset.mjs'
+import { accounts, clients, E2_DEMO, E2_LOESCHEN, E2_MANAGER, E2_PRUEFER, E2_SCHEMA, E2_ZULETZT, FREIGABE, PROFILE_ANLEGEN, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_REISE, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, Z1_PRUEFER, initialKeys, passiveKeys, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -38,15 +38,28 @@ for (const key of initialKeys) {
   } catch (error) { check(false, `${key} Initialanmeldung: ${error.message}`) }
 }
 for (const dataClient of clients) {
+  const base = `/api/clients/${encodeURIComponent(dataClient.name)}`
+  try {
+    const admin = clientsByUser.admin
+    const associateList = (await admin.get(`${base}/associates`)).associates ?? []
+    const actualAssociates = associateList.map((entry) => typeof entry === 'string' ? entry : entry.username).sort()
+    const expectedAssociates = [...new Set([...(dataClient.associates ?? []), ...dataClient.inspectors])]
+      .filter((key) => !dataClient.managers.includes(key))
+      .map((key) => accounts[key].username).sort()
+    check(actualAssociates.join('|') === expectedAssociates.join('|'),
+      `Mandant ${dataClient.name}: Zugehoerige ${actualAssociates.join(', ') || 'keine'} (erwartet ${expectedAssociates.join(', ') || 'keine'})`)
+
+  } catch (error) { check(false, `Mandant ${dataClient.name} Zugehoerigen-/Prueferpruefung: ${error.message}`) }
+
   if (dataClient.managers.length > 0) {
     const manager = clientsByUser[dataClient.managers[0]]
     if (manager) {
       const base = `/api/clients/${encodeURIComponent(dataClient.name)}`
       const inspectorList = await manager.get(`${base}/inspectors`)
-      const assignedInspectors = (inspectorList.inspectors ?? []).map((inspector) => inspector.username)
-      for (const key of dataClient.inspectors.slice(0, 1)) {
-        check(assignedInspectors.includes(accounts[key].username), `${key} ist Pruefer in Mandant ${dataClient.name}`)
-      }
+      const actualInspectors = (inspectorList.inspectors ?? []).filter((entry) => !entry.manager).map((inspector) => inspector.username).sort()
+      const expectedInspectors = dataClient.inspectors.map((key) => accounts[key].username).sort()
+      check(actualInspectors.join('|') === expectedInspectors.join('|'),
+        `Mandant ${dataClient.name}: Pruefer ${actualInspectors.join(', ') || 'keine'} (erwartet ${expectedInspectors.join(', ') || 'keine'})`)
       const structure = dataClient.structure
       if (structure) {
         const profileList = await manager.get(`${base}/profiles`)
@@ -128,6 +141,12 @@ const expectedSeedClients = [
   { key: 'e2PrueferEntziehen', name: E2_PRUEFER.revoke, managers: 1, inspectors: 1, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
   { key: 'e2DemoLeer', name: E2_DEMO.empty, managers: 0, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
   { key: 'e2DemoFertig', name: E2_DEMO.ready, managers: 1, inspectors: 0, categories: 1, types: 1, assignments: 1, units: 1, elements: 1 },
+  { key: 'z1pInspectorAssign', name: Z1_PRUEFER.assign, managers: 1, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'z1pInspectorNoAssociates', name: Z1_PRUEFER.noAssociates, managers: 1, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'z1pInspectorAllAssigned', name: Z1_PRUEFER.allAssigned, managers: 1, inspectors: 1, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'z1pInspectorRevoke', name: Z1_PRUEFER.revoke, managers: 1, inspectors: 1, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'z1pPromotion', name: Z1_PRUEFER.promotion, managers: 1, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
+  { key: 'z1pManagerRevoke', name: Z1_PRUEFER.managerRevoke, managers: 2, inspectors: 0, categories: 0, types: 0, assignments: 0, units: 0, elements: 0 },
 ]
 
 const countElements = (dataClient) => (dataClient.structure?.categories ?? []).reduce((sum, category) =>
@@ -152,6 +171,13 @@ for (const expected of expectedSeedClients) {
     const actualManagers = managerList.map((entry) => typeof entry === 'string' ? entry : entry.username).sort()
     const expectedManagers = dataClient.managers.map((key) => accounts[key].username).sort()
     check(actualManagers.join('|') === expectedManagers.join('|'), `Mandant ${expected.name}: Manager ${actualManagers.join(', ') || 'keine'} (erwartet ${expectedManagers.join(', ') || 'keine'})`)
+    const associateList = (await admin.get(`${base}/associates`)).associates ?? []
+    const actualAssociates = associateList.map((entry) => typeof entry === 'string' ? entry : entry.username).sort()
+    const expectedAssociates = [...new Set([...(dataClient.associates ?? []), ...dataClient.inspectors])]
+      .filter((key) => !dataClient.managers.includes(key))
+      .map((key) => accounts[key].username).sort()
+    check(actualAssociates.join('|') === expectedAssociates.join('|'),
+      `Mandant ${expected.name}: Zugehoerige ${actualAssociates.join(', ') || 'keine'} (erwartet ${expectedAssociates.join(', ') || 'keine'})`)
     if (!manager) continue
     const inspectorList = (await manager.get(`${base}/inspectors`)).inspectors ?? []
     const actualInspectors = inspectorList.filter((entry) => !entry.manager).map((entry) => entry.username).sort()

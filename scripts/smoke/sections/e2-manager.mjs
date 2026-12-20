@@ -154,7 +154,7 @@ export async function run(ctx) {
     await waitExpression(`location.pathname === ${JSON.stringify(revokePath)} && !!document.querySelector(${JSON.stringify(trigger)})`, 'dora als Entzugsziel')
     await require(await evaluate(`document.querySelector('.assignment-list')?.innerText.includes('anna') && document.querySelectorAll('.assignment-list li').length === 2`), 'Positivkontrolle: anna und dora fehlen vor Abbruch')
     await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Entzug fuer dora oeffnen')
-    await waitExpression(`document.querySelector('dialog[open]')?.innerText.includes(${JSON.stringify(`${dora} verliert den Zugriff auf die Fachdaten von ${E2_MANAGER.revoke}`)})`, 'Bestaetigungsdialog fuer dora')
+    await waitExpression(`document.querySelector('dialog[open]')?.innerText.includes(${JSON.stringify(`${dora} verliert den Zugriff auf ${E2_MANAGER.revoke} vollständig, auch als Prüfer. Soll ${dora} weiter dazugehören, ordnen Sie sie danach als Zugehörige zu.`)})`, 'Bestaetigungsdialog fuer dora')
     await clickText('dialog[open] button', 'Abbrechen', 'Managerentzug abbrechen')
     await require(await evaluate(`document.querySelectorAll('.assignment-list li').length === 2 && document.querySelector('.assignment-list')?.innerText.includes(${JSON.stringify(dora)}) && document.querySelector('.assignment-list')?.innerText.includes('anna')`), 'Abbrechen hat die Managerliste veraendert')
     return 'Entzug abgebrochen; anna und dora bleiben gelistet'
