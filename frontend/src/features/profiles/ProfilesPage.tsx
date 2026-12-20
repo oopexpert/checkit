@@ -8,6 +8,7 @@ import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { compareText } from '../../i18n/textCompare';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useManagerClient } from '../clients/useManagerClient';
 
@@ -35,7 +36,8 @@ export function ProfilesPage() {
 }
 
 export function Profiles({ deps }: { deps: ProfilesDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const { client, canonicalClient, membership } = deps;
   const [profiles, setProfiles] = useState<ProfileSummary[]>();
   const [clientName, setClientName] = useState(canonicalClient);
@@ -59,14 +61,14 @@ export function Profiles({ deps }: { deps: ProfilesDeps }) {
     void load.current(canonicalClient || client).then((result) => {
       if (!active) return;
       setClientName(result.client.name);
-      setProfiles([...result.profiles].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' })));
+      setProfiles([...result.profiles].sort((a, b) => compareText(a.name, b.name, language, { sensitivity: 'base' })));
     }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setNotFound(true);
       else setFailed(true);
     });
     return () => { active = false; };
-  }, [canonicalClient, client, membership, reloadKey]);
+  }, [canonicalClient, client, language, membership, reloadKey]);
   useEffect(() => {
     if (!marker || membership !== 'manager') return;
     if (failed || notFound || (profiles && !profiles.some(({ name }) => name === marker))) {

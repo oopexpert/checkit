@@ -11,6 +11,7 @@ import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { compareText } from '../../i18n/textCompare';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useManagerClient } from '../clients/useManagerClient';
 import { CategoryTypesSection, type CategoryTypesSectionDeps } from './CategoryTypesSection';
@@ -43,7 +44,8 @@ export function CategoryDetailPage() {
 }
 
 export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const { client, canonicalClient, membership, category } = deps;
   const [detail, setDetail] = useState<CategoryTypesList>();
   const [types, setTypes] = useState<CheckElementTypeSummary[]>([]);
@@ -66,8 +68,8 @@ export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
     void Promise.all([loadRef.current(canonicalClient || client, category), loadTypesRef.current(canonicalClient || client)])
       .then(([result, typeList]) => {
         if (!active) return;
-        setDetail({ ...result, checkElementTypes: [...result.checkElementTypes].sort(compareType) });
-        setTypes([...typeList.checkElementTypes].sort(compareType));
+        setDetail({ ...result, checkElementTypes: [...result.checkElementTypes].sort((a, b) => compareType(a, b, language)) });
+        setTypes([...typeList.checkElementTypes].sort((a, b) => compareType(a, b, language)));
         setClientName(result.client.name);
       }).catch((error: unknown) => {
         if (!active) return;
@@ -76,7 +78,7 @@ export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
         else setFailed(true);
       }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [canonicalClient, category, client, membership, reloadKey]);
+  }, [canonicalClient, category, client, language, membership, reloadKey]);
 
   const reload = () => setReloadKey((key) => key + 1);
   if (membership === 'forbidden') return <ForbiddenPage />;
@@ -99,7 +101,7 @@ export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
     {loading && <p className="status-loading" role="status" aria-live="polite">{t('categories.detail.loading')}</p>}
     {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={reload}>{t('categories.retry')}</button></div>}
     {detail && <>
-      <CategoryTypesSection deps={{ ...deps, clientName, categoryName, assignments: detail.checkElementTypes, types, onChanged: (assignments) => setDetail((current) => current ? { ...current, checkElementTypes: [...assignments].sort(compareType) } : current), onReload: reload, typePath }} />
+      <CategoryTypesSection deps={{ ...deps, clientName, categoryName, assignments: detail.checkElementTypes, types, onChanged: (assignments) => setDetail((current) => current ? { ...current, checkElementTypes: [...assignments].sort((a, b) => compareType(a, b, language)) } : current), onReload: reload, typePath }} />
       <DeleteEntityAction name={categoryName} labels={{ action: 'categories.delete.action', accessible: 'categories.delete.accessible',
         title: 'categories.delete.title', cancel: 'categories.cancel', confirm: 'categories.delete.confirm', pending: 'categories.delete.pending', notFound: 'categories.delete.notFound' }}
         description={detail.checkElementTypes.length === 0 ? t('categories.delete.description')
@@ -111,6 +113,6 @@ export function CategoryDetail({ deps }: { deps: CategoryDetailDeps }) {
   </section>;
 }
 
-function compareType(a: { name: string }, b: { name: string }): number {
-  return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
+function compareType(a: { name: string }, b: { name: string }, language: string | undefined): number {
+  return compareText(a.name, b.name, language, { sensitivity: 'base' });
 }

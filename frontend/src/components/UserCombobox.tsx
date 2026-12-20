@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toLowerCaseFor } from '../i18n/textCompare';
 
 export type UserComboboxState = 'loading' | 'ready' | 'error';
 
@@ -31,7 +32,8 @@ export function UserCombobox(props: UserComboboxProps) { return <FilterCombobox 
 
 export function FilterCombobox({ label, hint, error, unavailableMessage, options, state, value, onChange, retry, inputRef: externalInputRef, resetKey = 0,
   loadingText, emptyText, listLabel, retryLabel, disabled = false, emptyContent }: FilterComboboxProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const accessibleLabel = label || t('managers.user');
   const id = useId();
   const inputId = `${id}-input`;
@@ -45,9 +47,9 @@ export function FilterCombobox({ label, hint, error, unavailableMessage, options
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const filteredOptions = useMemo(() => {
-    const filter = query.trim().toLocaleLowerCase();
-    return options.filter((option) => option.toLocaleLowerCase().includes(filter));
-  }, [options, query]);
+    const filter = toLowerCaseFor(query.trim(), language);
+    return options.filter((option) => toLowerCaseFor(option, language).includes(filter));
+  }, [language, options, query]);
 
   useEffect(() => {
     setQuery('');

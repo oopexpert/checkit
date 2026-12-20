@@ -11,6 +11,7 @@ import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
+import { compareText } from '../../i18n/textCompare';
 import { formatDate } from '../../lib/formatDate';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
@@ -34,6 +35,7 @@ export function NewCheckPage() {
 
 export function NewCheck({ deps }: { deps: NewCheckDeps }) {
   const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const navigate = useNavigate();
   const { client, canonicalClient, membership, role, renderAction } = deps;
   const [profiles, setProfiles] = useState<CheckableProfile[]>();
@@ -50,14 +52,14 @@ export function NewCheck({ deps }: { deps: NewCheckDeps }) {
     let active = true;
     setFailed(false); setNotFound(false);
     void load.current(clientName).then((result) => {
-      if (active) setProfiles([...result.profiles].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true })));
+      if (active) setProfiles([...result.profiles].sort((a, b) => compareText(a.name, b.name, language, { sensitivity: 'base', numeric: true })));
     }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setNotFound(true);
       else setFailed(true);
     });
     return () => { active = false; };
-  }, [clientName, membership, reloadKey]);
+  }, [clientName, language, membership, reloadKey]);
 
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found' || notFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;

@@ -9,6 +9,7 @@ import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { compareText } from '../../i18n/textCompare';
 import { useManagerClient } from '../clients/useManagerClient';
 
 export type CategoryMembership = 'loading' | 'manager' | 'forbidden' | 'not-found' | 'failed';
@@ -38,7 +39,8 @@ export function CategoriesPage() {
 }
 
 export function Categories({ deps }: { deps: CategoriesDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const { client, canonicalClient, membership } = deps;
   const [categories, setCategories] = useState<CategorySummary[]>();
   const [clientName, setClientName] = useState(canonicalClient);
@@ -61,14 +63,14 @@ export function Categories({ deps }: { deps: CategoriesDeps }) {
     void loadCategories.current(canonicalClient || client).then((result) => {
       if (!active) return;
       setClientName(result.client.name);
-      setCategories([...result.categories].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' })));
+      setCategories([...result.categories].sort((a, b) => compareText(a.name, b.name, language, { sensitivity: 'base' })));
     }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setNotFound(true);
       else setFailed(true);
     });
     return () => { active = false; };
-  }, [canonicalClient, client, membership, reloadKey]);
+  }, [canonicalClient, client, language, membership, reloadKey]);
 
   useEffect(() => {
     if (!markerName || membership !== 'manager') return;

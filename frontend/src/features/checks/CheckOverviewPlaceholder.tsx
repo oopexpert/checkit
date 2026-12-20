@@ -14,6 +14,7 @@ import { ReasonDialog } from '../../components/ReasonDialog';
 import { RatingProgress, countReasonedRatings } from '../../components/RatingProgress';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
+import { compareText, toLowerCaseFor } from '../../i18n/textCompare';
 import { formatDate, formatDateTime } from '../../lib/formatDate';
 import { formatQuantity } from '../../lib/quantity';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
@@ -42,6 +43,7 @@ export function CheckOverviewPlaceholder() {
 /** Read-only structure overview for one check. */
 export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
   const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const navigate = useNavigate();
   const { client, canonicalClient, check, membership } = deps;
   const clientName = canonicalClient || client;
@@ -90,11 +92,11 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
   const listPath = `/my-clients/${encodeURIComponent(clientName)}/checks`;
   const deletionDate = detail ? formatDate(detail.createdAt, i18n.resolvedLanguage) : '';
   const capturePath = (unit: string, item: string) => `${listPath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(item)}`;
-  const searchTerms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const searchTerms = toLowerCaseFor(query.trim(), language).split(/\s+/).filter(Boolean);
   const visibleUnits = useMemo(() => detail?.units.filter((unit) => {
-    const searchable = `${unit.name} ${unit.category}`.toLocaleLowerCase();
+    const searchable = toLowerCaseFor(`${unit.name} ${unit.category}`, language);
     return searchTerms.length === 0 || searchTerms.some((term) => searchable.includes(term));
-  }) ?? [], [detail, query]);
+  }) ?? [], [detail, language, query]);
   const firstMissing = detail ? findFirstMissingItem(detail) : undefined;
   const reopen = async () => {
     if (pending) return;
@@ -124,7 +126,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
     await submit(async () => {
       try {
         const response = await (deps.setUnitReason ?? updateCheckUnitReason)(clientName, check, unitName, null);
-        setDetail((previous) => previous ? applyUnitUpdate(previous, response.unit) : previous);
+        setDetail((previous) => previous ? applyUnitUpdate(previous, response.unit, language) : previous);
         window.requestAnimationFrame(() => unitHeadingRefs.current[unitName]?.focus());
       } catch (error) {
         if (error instanceof ApiError && error.status === 409 && error.code === 'CHECK_COMPLETED') {
@@ -156,7 +158,7 @@ export function CheckOverview({ deps }: { deps: CheckOverviewDeps }) {
       setReasonPending(true); setReasonError('');
       try {
         const response = await (deps.setUnitReason ?? updateCheckUnitReason)(clientName, check, unitName, reason);
-        setDetail((previous) => previous ? applyUnitUpdate(previous, response.unit) : previous);
+        setDetail((previous) => previous ? applyUnitUpdate(previous, response.unit, language) : previous);
         reasonReturnRef.current = unitHeadingRefs.current[unitName] ?? null;
         setReasonUnit(undefined); setReasonText('');
       } catch (error) {
@@ -319,11 +321,11 @@ function ReasonedHint({ label, id }: { label: string; id: string }) {
   </span>;
 }
 
-function applyUnitUpdate(structure: CheckStructure, updatedUnit: CheckStructureUnit): CheckStructure {
+function applyUnitUpdate(structure: CheckStructure, updatedUnit: CheckStructureUnit, language: string | undefined): CheckStructure {
   const units = structure.units.map((unit) => unit.name === updatedUnit.name ? { ...updatedUnit } : unit);
   const items = units.flatMap((unit) => unit.items);
   const ratings = items.flatMap((item) => item.ratings);
-  const excludedUnitNames = units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+  const excludedUnitNames = units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => compareText(a, b, language, { numeric: true }));
   return { ...structure, units, summary: { ...structure.summary, total: ratings.length,
     rated: ratings.filter((rating) => ['RATED', 'REASONED'].includes(rating.state)).length,
     recorded: ratings.filter((rating) => rating.value !== null).length,

@@ -13,6 +13,7 @@ import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { compareText } from '../../i18n/textCompare';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useManagerClient } from '../clients/useManagerClient';
 import { QualityElementTypesSection, type QualityElementTypesSectionDeps } from './QualityElementTypesSection';
@@ -61,7 +62,8 @@ export function ProfileDetailPage() {
 }
 
 export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const navigate = useNavigate();
   const location = useLocation();
   const [detail, setDetail] = useState<ProfileSummary>();
@@ -109,7 +111,7 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
     });
     void loadTypesRef.current(deps.canonicalClient || deps.client, deps.profile).then((result) => {
       if (!active) return;
-      setTypes(sortTypes(result.qualityElementTypes));
+      setTypes(sortTypes(result.qualityElementTypes, language));
     }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof ApiError && error.status === 404 && error.code === 'PROFILE_NOT_FOUND') setNotFound(true);
@@ -126,7 +128,7 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
       else setMatrixFailed(true);
     }).finally(() => { if (active) setMatrixLoading(false); });
     return () => { active = false; };
-  }, [deps.canonicalClient, deps.client, deps.membership, deps.profile, reloadKey]);
+  }, [deps.canonicalClient, deps.client, deps.membership, deps.profile, language, reloadKey]);
 
   const reload = () => setReloadKey((key) => key + 1);
   const selectedCount = matrix?.categories.reduce((count, category) => count + category.rows.reduce((sum, row) => sum + row.selected.length, 0), 0);
@@ -193,7 +195,7 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
         <QualityElementTypesSection deps={{ ...deps, types, loading: typesLoading, failed: typesFailed, hideHeading: true,
            retry: reload, onChanged: (next) => {
              setTypes(next);
-             setMatrix((current) => current ? { ...current, qualityElementTypes: next.map(({ name }) => name).sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' })) } : current);
+             setMatrix((current) => current ? { ...current, qualityElementTypes: next.map(({ name }) => name).sort((a, b) => compareText(a, b, language, { sensitivity: 'base' })) } : current);
            }, onGone: reload, renamedType: deps.renamedType, clearRenameMarker: deps.clearRenameMarker }} />
       </section>
       <section id="profile-panel-elements" role="tabpanel" aria-labelledby="profile-tab-elements" hidden={selectedTab !== 'quality-elements'}>
@@ -201,7 +203,7 @@ export function ProfileDetail({ deps }: { deps: ProfileDetailDeps }) {
           retry: () => { void refreshMatrix(); }, reload: refreshMatrix, onReloaded: setMatrix, set: deps.setElement, remove: deps.removeElement,
           onChanged: (categoryName, rowName, column, selected) => setMatrix((current) => current ? { ...current, categories: current.categories.map((category) => category.name !== categoryName ? category : {
             ...category, rows: category.rows.map((row) => row.checkElementType !== rowName ? row : {
-              ...row, selected: selected ? [...row.selected, column].sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' })) : row.selected.filter((name) => name !== column),
+              ...row, selected: selected ? [...row.selected, column].sort((a, b) => compareText(a, b, language, { sensitivity: 'base' })) : row.selected.filter((name) => name !== column),
             }),
           }) } : current),
           onGone: () => setNotFound(true), onForbidden: () => setForbidden(true), onChooseTypes: () => {
@@ -258,8 +260,8 @@ function parseTab(search: string): ProfileTab {
   return profileTabs.includes(tab as ProfileTab) ? tab as ProfileTab : 'quality-element-types';
 }
 
-function sortTypes(items: NonNullable<QualityElementTypesSectionDeps['types']>) {
-  return [...items].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }));
+function sortTypes(items: NonNullable<QualityElementTypesSectionDeps['types']>, language: string | undefined) {
+  return [...items].sort((a, b) => compareText(a.name, b.name, language, { sensitivity: 'base' }));
 }
 
 function deletionConsequences(typeCount: number | undefined, elementCount: number | undefined,

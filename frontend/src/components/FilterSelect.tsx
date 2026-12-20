@@ -1,5 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
+import { toLowerCaseFor } from '../i18n/textCompare';
 
 export interface FilterSelectOption {
   value: string;
@@ -19,6 +21,8 @@ export function FilterSelect({ label, value, options, onChange }: {
   options: readonly FilterSelectOption[];
   onChange: (value: string) => void;
 }) {
+  const { i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const id = useId();
   const labelId = `${id}-label`;
   const listId = `${id}-list`;
@@ -59,9 +63,9 @@ export function FilterSelect({ label, value, options, onChange }: {
       return;
     }
     if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const letter = key.toLocaleLowerCase();
+      const letter = toLowerCaseFor(key, language);
       const ordered = [...options.keys()].map((_, offset) => (activeIndex + 1 + offset) % options.length);
-      const match = ordered.find((index) => options[index]!.label.toLocaleLowerCase().startsWith(letter));
+      const match = ordered.find((index) => toLowerCaseFor(options[index]!.label, language).startsWith(letter));
       if (match !== undefined) { if (!open) setOpen(true); setActiveIndex(match); }
     }
   };

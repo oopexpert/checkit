@@ -8,6 +8,7 @@ import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { compareText, toLowerCaseFor } from '../../i18n/textCompare';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useManagerClient } from '../clients/useManagerClient';
 
@@ -26,7 +27,7 @@ export function UnitsUnderTestPage() {
   return <UnitsUnderTest deps={{ client: routeClient, canonicalClient, membership, load: fetchUnitsUnderTest, initialMarker, markerKind, clearMarker }} />;
 }
 export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
-  const { t } = useTranslation(); const { client, canonicalClient, membership } = deps;
+  const { t, i18n } = useTranslation(); const language = i18n.resolvedLanguage ?? i18n.language; const { client, canonicalClient, membership } = deps;
   const [values, setValues] = useState<UnitUnderTestSummary[]>(); const [clientName, setClientName] = useState(canonicalClient);
   const [failed, setFailed] = useState(false); const [notFound, setNotFound] = useState(false); const [reload, setReload] = useState(0);
   const [marker] = useState(deps.initialMarker); const [headingFocused, setHeadingFocused] = useState(!marker); const [fallback, setFallback] = useState(false);
@@ -35,13 +36,13 @@ export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
   useEffect(() => { if (marker && membership === 'manager') deps.clearMarker(); }, [deps.clearMarker, marker, membership]);
   useEffect(() => { if (membership !== 'manager') return; let active = true; setValues(undefined); setFailed(false); setNotFound(false);
     void load.current(canonicalClient || client).then((result) => { if (!active) return; setClientName(result.client.name);
-      setValues([...result.unitsUnderTest].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }))); })
+      setValues([...result.unitsUnderTest].sort((a, b) => compareText(a.name, b.name, language, { sensitivity: 'base' }))); })
       .catch((error: unknown) => { if (!active) return; if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setNotFound(true); else setFailed(true); });
-    return () => { active = false; }; }, [canonicalClient, client, membership, reload]);
-  useEffect(() => { if (!marker || membership !== 'manager') return; const match = values?.find(({ name }) => name.toLocaleLowerCase() === marker.toLocaleLowerCase());
+    return () => { active = false; }; }, [canonicalClient, client, language, membership, reload]);
+  useEffect(() => { if (!marker || membership !== 'manager') return; const match = values?.find(({ name }) => toLowerCaseFor(name, language) === toLowerCaseFor(marker, language));
     if (failed || notFound || (values && !match)) { setHeadingFocused(true); setFallback(true); return; }
     if (match) { setHeadingFocused(false); requestAnimationFrame(() => markerCell.current?.focus()); }
-  }, [failed, marker, membership, notFound, values]);
+  }, [failed, language, marker, membership, notFound, values]);
   if (membership === 'forbidden') return <ForbiddenPage />;
   if (membership === 'not-found' || notFound) return <ClientNotFound backTo="/my-clients" backLabel={t('myClients.heading')} />;
   if (membership === 'failed') return <section className="page"><PageHeading focusOnMount>{t('unitsUnderTest.heading')}</PageHeading><ErrorNotice code="GENERIC" /></section>;
@@ -57,7 +58,7 @@ export function UnitsUnderTest({ deps }: { deps: UnitsUnderTestDeps }) {
       <div className="users-table-scroll" role="region" aria-label={t('unitsUnderTest.tableRegion')} tabIndex={0 // NOSONAR typescript:S6845 Scrollbereich muss fuer Tastaturbedienung fokussierbar sein
       }><table className="users-table categories-table">
          <thead><tr><th scope="col">{t('unitsUnderTest.name')}</th><th scope="col"><span className="visually-hidden">{t('unitsUnderTest.actions')}</span></th><th scope="col">{t('unitsUnderTest.category')}</th></tr></thead><tbody>
-          {values.map(({ name, category }) => { const isMarker = name.toLocaleLowerCase() === marker?.toLocaleLowerCase(); return <tr key={name}>
+          {values.map(({ name, category }) => { const isMarker = marker !== undefined && toLowerCaseFor(name, language) === toLowerCaseFor(marker, language); return <tr key={name}>
               <td ref={isMarker ? markerCell : undefined} tabIndex={isMarker ? -1 : undefined} className="clients-name"
                  aria-label={isMarker ? `${name} ${t(deps.markerKind === 'renamed' ? 'unitsUnderTest.renamed' : 'unitsUnderTest.newlyCreated')}` : undefined}><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test/${encodeURIComponent(name)}`}>{name}</Link>{isMarker && <span className="users-new"> {t(deps.markerKind === 'renamed' ? 'unitsUnderTest.renamed' : 'unitsUnderTest.newlyCreated')}</span>}</td>
              <td><Link to={`/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test/${encodeURIComponent(name)}/rename`}

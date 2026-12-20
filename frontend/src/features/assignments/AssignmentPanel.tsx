@@ -7,6 +7,7 @@ import { ErrorNotice } from '../../components/ErrorNotice';
 import { mapApiFieldErrors } from '../../components/formMessages';
 import { useSubmit } from '../../hooks/useSubmit';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { compareText } from '../../i18n/textCompare';
 
 export interface AssignmentPanelProps {
   assignLabelKey: string;
@@ -67,7 +68,8 @@ interface RevokeTranslationKeys {
 }
 
 export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCountKey, pluralCountKey, roleNameKey, userLabelKey = 'managers.user', emptyKey = 'managers.empty', emptyHintKey = 'managers.emptyHint', countNounKey, unavailableMessageKey, rolesByUsername, managerRoleHintKey, managerRevokeDescriptionKey, associateEmptyHintKey, allAssignedHintKey, noCandidatesHintKey, candidateEmptyState, fieldErrorOverrides, revokeDescriptionKey, usernames, candidates, loading, failed, onRetry, onAssign, canRevoke = false, onRevoke, clientName = '', revokeRole = 'manager', inputRef: externalInputRef }: AssignmentPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const ownInputRef = useRef<HTMLInputElement>(null);
   const inputRef = externalInputRef ?? ownInputRef;
@@ -90,8 +92,8 @@ export function AssignmentPanel({ assignLabelKey, assignPendingKey, singularCoun
   const sortedUsernames = useMemo(() => [...usernames].sort((left, right) => {
     if (left === freshUsername) return -1;
     if (right === freshUsername) return 1;
-    return new Intl.Collator('de', { sensitivity: 'base' }).compare(left, right);
-  }), [freshUsername, usernames]);
+    return compareText(left, right, language, { sensitivity: 'base' });
+  }), [freshUsername, language, usernames]);
   const count = translate(usernames.length === 1 ? singularCountKey : pluralCountKey, { count: usernames.length });
   const revokeKeys: RevokeTranslationKeys = revokeRole === 'associate' ? {
     label: 'associates.revoke', accessible: 'associates.revokeAccessible', pending: 'associates.revokePending',

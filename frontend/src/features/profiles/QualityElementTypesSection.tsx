@@ -10,6 +10,7 @@ import { FormField } from '../../components/FormField';
 import { fieldErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError';
 import { useSubmit } from '../../hooks/useSubmit';
+import { compareText } from '../../i18n/textCompare';
 import type { LeaveGuard } from '../categories/CategoryCreatePage';
 
 export interface QualityElementTypesSectionDeps {
@@ -43,12 +44,13 @@ const nameErrors = {
 };
 
 export function QualityElementTypesSection({ deps }: { deps: QualityElementTypesSectionDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const [name, setName] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [formError, setFormError] = useState('');
   const [items, setItems] = useState<QualityElementTypeSummary[] | undefined>(deps.types);
-  const sortedItems = items === undefined ? undefined : sortTypes(items);
+  const sortedItems = items === undefined ? undefined : sortTypes(items, language);
   const [newName, setNewName] = useState<string>();
   const nameRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
@@ -118,7 +120,7 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
     await submit(async () => {
       try {
         const created = await deps.create(deps.client, deps.profile, name.trim());
-        const next = sortTypes([...(items ?? []), created]);
+        const next = sortTypes([...(items ?? []), created], language);
         setItems(next); deps.onChanged(next);
         setName(''); setFieldError(''); setFormError(''); setNewName(created.name);
         requestAnimationFrame(() => nameRef.current?.focus());
@@ -179,6 +181,6 @@ export function QualityElementTypesSection({ deps }: { deps: QualityElementTypes
   </section>;
 }
 
-function sortTypes(types: QualityElementTypeSummary[]): QualityElementTypeSummary[] {
-  return [...types].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }));
+function sortTypes(types: QualityElementTypeSummary[], language: string | undefined): QualityElementTypeSummary[] {
+  return [...types].sort((a, b) => compareText(a.name, b.name, language, { sensitivity: 'base' }));
 }

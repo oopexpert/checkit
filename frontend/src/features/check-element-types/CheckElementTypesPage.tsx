@@ -8,6 +8,7 @@ import { BackLink } from '../../components/BackLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { compareText } from '../../i18n/textCompare';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useManagerClient } from '../clients/useManagerClient';
 
@@ -28,7 +29,7 @@ export function CheckElementTypesPage() {
 }
 
 export function CheckElementTypes({ deps }: { deps: CheckElementTypesDeps }) {
-  const { t } = useTranslation(); const { client, canonicalClient, membership } = deps;
+  const { t, i18n } = useTranslation(); const language = i18n.resolvedLanguage ?? i18n.language; const { client, canonicalClient, membership } = deps;
   const [values, setValues] = useState<CheckElementTypeSummary[]>(); const [clientName, setClientName] = useState(canonicalClient);
   const [failed, setFailed] = useState(false); const [notFound, setNotFound] = useState(false); const [reload, setReload] = useState(0);
   const [marker] = useState(deps.initialMarker); const [markerKind] = useState(deps.markerKind ?? 'created'); const [headingFocused, setHeadingFocused] = useState(!marker);
@@ -38,10 +39,10 @@ export function CheckElementTypes({ deps }: { deps: CheckElementTypesDeps }) {
   useEffect(() => {
     if (membership !== 'manager') return; let active = true; setValues(undefined); setFailed(false); setNotFound(false);
     void load.current(canonicalClient || client).then((result) => { if (!active) return; setClientName(result.client.name);
-      setValues([...result.checkElementTypes].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }))); })
+      setValues([...result.checkElementTypes].sort((a, b) => compareText(a.name, b.name, language, { sensitivity: 'base' }))); })
       .catch((error: unknown) => { if (!active) return; if (error instanceof ApiError && error.status === 404 && error.code === 'CLIENT_NOT_FOUND') setNotFound(true); else setFailed(true); });
     return () => { active = false; };
-  }, [canonicalClient, client, membership, reload]);
+  }, [canonicalClient, client, language, membership, reload]);
   useEffect(() => {
     if (!marker || membership !== 'manager') return;
     if (failed || notFound || (values && !values.some(({ name }) => name === marker))) { setHeadingFocused(true); setFallback(true); return; }

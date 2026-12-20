@@ -12,6 +12,7 @@ import { FormField } from '../../components/FormField';
 import { categoryTypeFieldErrorOverrides, fieldErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError';
 import { useSubmit } from '../../hooks/useSubmit';
+import { compareText } from '../../i18n/textCompare';
 
 export interface CategoryTypesSectionDeps {
   client: string;
@@ -34,10 +35,11 @@ export interface CategoryTypesSectionDeps {
 interface FieldErrors { checkElementType?: string; importance?: string }
 
 export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const [localAssignments, setLocalAssignments] = useState<CategoryTypeAssignment[]>();
   useEffect(() => setLocalAssignments(deps.assignments), [deps.assignments]);
-  const assignments = [...(localAssignments ?? deps.assignments ?? [])].sort(compareType);
+  const assignments = [...(localAssignments ?? deps.assignments ?? [])].sort((a, b) => compareType(a, b, language));
   const allTypes = deps.types ?? [];
   const [selectedType, setSelectedType] = useState('');
   const [importance, setImportance] = useState('');
@@ -71,7 +73,7 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
   const focusFirstError = useFocusFirstError([typeInput, importanceInput], submitButton);
   const assignedNames = new Set(assignments.map(({ name }) => name));
   const updateAssignments = (next: CategoryTypeAssignment[]) => {
-    const sorted = [...next].sort(compareType);
+    const sorted = [...next].sort((a, b) => compareType(a, b, language));
     setLocalAssignments(sorted);
     deps.onChanged(sorted);
   };
@@ -311,4 +313,4 @@ function focusChangeButton(name: string): void {
     .find((button) => button.dataset.typeName === name)?.focus();
 }
 function safeId(value: string): string { return Array.from(value).map((character) => /[a-zA-Z0-9_-]/u.test(character) ? character : '-').join(''); }
-function compareType(a: { name: string }, b: { name: string }): number { return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }); }
+function compareType(a: { name: string }, b: { name: string }, language: string | undefined): number { return compareText(a.name, b.name, language, { sensitivity: 'base' }); }

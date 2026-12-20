@@ -41,6 +41,22 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(Object.keys(sources).some((path) => path.endsWith('StatusPage.tsx'))).toBe(true);
   });
 
+  it('Sortierung, Textvergleich und Kleinschreibung nennen im Produktivcode keine feste Sprache', () => {
+    const fixedGerman = /localeCompare\([^()]*,\s*['"]de['"]|Intl\.(?:Collator|DateTimeFormat|NumberFormat)\(\s*['"]de['"]|toLocale(?:Date|Time)?String\(\s*['"]de['"]/;
+    const localeLessCase = /toLocale(?:Lower|Upper)Case\(\s*\)/;
+    expect(fixedGerman.test("a.name.localeCompare(b.name, 'de', { sensitivity: 'base' })")).toBe(true);
+    expect(fixedGerman.test('new Intl.Collator("de")')).toBe(true);
+    expect(localeLessCase.test('name.toLocaleLowerCase()')).toBe(true);
+    expect(localeLessCase.test('name.toLocaleLowerCase(language)')).toBe(false);
+    const productionFiles = Object.entries(sources).filter(([path]) => !path.includes('/sandbox/'));
+    expect(productionFiles.some(([path]) => path.endsWith('UnitsUnderTestPage.tsx'))).toBe(true);
+    expect(productionFiles.some(([path]) => path.endsWith('textCompare.ts'))).toBe(true);
+    const offenders = productionFiles
+      .filter(([, code]) => fixedGerman.test(code) || localeLessCase.test(code))
+      .map(([path]) => path);
+    expect(offenders).toEqual([]);
+  });
+
   it('JSX enthaelt keinen Textinhalt ausser Ausdruecken ueber t(...)', () => {
     const jsxText = />[ \t]*[A-Za-zÄÖÜäöüß][^<>{}\n]*</;
     const offenders = Object.entries(sources)

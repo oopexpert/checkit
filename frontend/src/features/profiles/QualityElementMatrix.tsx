@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { QualityElementMatrix as MatrixData } from '../../api/qualityElements';
+import { compareText } from '../../i18n/textCompare';
 
 export interface QualityElementMatrixDeps {
   client: string;
@@ -25,7 +26,8 @@ interface CellState { selected: boolean; busy: boolean; message: string; visual:
 const cellId = (category: string, row: string, column: string) => JSON.stringify([category, row, column]);
 
 export function QualityElementMatrix({ deps }: { deps: QualityElementMatrixDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const [cells, setCells] = useState<Record<string, CellState>>({});
   const [alert, setAlert] = useState('');
   const [reloading, setReloading] = useState(false);
@@ -33,8 +35,8 @@ export function QualityElementMatrix({ deps }: { deps: QualityElementMatrixDeps 
   const pendingCells = useRef(new Set<string>());
   const rowsSorted = useMemo(() => deps.data?.categories.map((category) => ({
     ...category,
-    rows: [...category.rows].sort((a, b) => a.checkElementType.localeCompare(b.checkElementType, 'de', { sensitivity: 'base' })),
-  })).sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' })), [deps.data]);
+    rows: [...category.rows].sort((a, b) => compareText(a.checkElementType, b.checkElementType, language, { sensitivity: 'base' })),
+  })).sort((a, b) => compareText(a.name, b.name, language, { sensitivity: 'base' })), [deps.data, language]);
 
   const stateFor = (category: string, row: string, column: string, selected: boolean): CellState => cells[cellId(category, row, column)] ?? { selected, busy: false, message: '', visual: false };
   const restoreFocus = (key: string) => requestAnimationFrame(() => controls.current.get(key)?.focus());
@@ -105,7 +107,7 @@ export function QualityElementMatrix({ deps }: { deps: QualityElementMatrixDeps 
   if (deps.data.categories.length === 0) return <p role="status">{t('qualityElements.empty.noCategories')}</p>;
   if (deps.data.qualityElementTypes.length === 0) return <p role="status">{t('qualityElements.empty.noTypes')} <button className="button button--secondary" type="button" onClick={deps.onChooseTypes}>{t('profiles.detail.typesTabLabel')}</button></p>;
 
-  const qualityTypes = [...deps.data.qualityElementTypes].sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }));
+  const qualityTypes = [...deps.data.qualityElementTypes].sort((a, b) => compareText(a, b, language, { sensitivity: 'base' }));
   return <section className="quality-matrix" aria-label={t('qualityElements.region')}>
     {alert && <p className="quality-matrix__alert" role="alert">{alert}</p>}
     {rowsSorted?.map((category) => <section className="quality-matrix__category" key={category.name}>

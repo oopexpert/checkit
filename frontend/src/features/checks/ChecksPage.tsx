@@ -9,6 +9,7 @@ import { ErrorNotice } from '../../components/ErrorNotice';
 import { FilterSelect } from '../../components/FilterSelect';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { compareText } from '../../i18n/textCompare';
 import { formatDateTime } from '../../lib/formatDate';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
@@ -31,6 +32,7 @@ export function ChecksPage() {
 /** Prüfungsliste für den aktuellen Mandanten. */
 export function Checks({ deps }: { deps: ChecksDeps }) {
   const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const location = useLocation();
   const navigate = useNavigate();
   const { client, canonicalClient, membership } = deps;
@@ -98,7 +100,7 @@ export function Checks({ deps }: { deps: ChecksDeps }) {
   ];
   const profileOptions = [
     { value: '', label: t('checks.filter.all') },
-    ...[...new Set((checks ?? []).map((check) => check.profile))].sort((a, b) => a.localeCompare(b, 'de')).map((profile) => ({ value: profile, label: profile })),
+    ...[...new Set((checks ?? []).map((check) => check.profile))].sort((a, b) => compareText(a, b, language)).map((profile) => ({ value: profile, label: profile })),
   ];
   return <section className="page">
     <BackLink to={clientPath}>{t('checks.back')}</BackLink>

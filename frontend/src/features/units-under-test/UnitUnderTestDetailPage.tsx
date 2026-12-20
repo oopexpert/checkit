@@ -11,6 +11,7 @@ import { DeleteEntityAction } from '../../components/DeleteEntityAction';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { PageHeading } from '../../components/PageHeading';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { compareText } from '../../i18n/textCompare';
 import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useManagerClient } from '../clients/useManagerClient';
 import { CheckElementsSection } from './CheckElementsSection';
@@ -39,7 +40,8 @@ export function UnitUnderTestDetailPage() {
 }
 
 export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const { client, canonicalClient, membership, unit } = deps;
   const [detail, setDetail] = useState<Awaited<ReturnType<typeof deps.load>>>();
   const [clientName, setClientName] = useState(canonicalClient);
@@ -58,7 +60,7 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
     setLoading(true); setFailed(false); setNotFound(false); setClientNotFound(false); setDetail(undefined);
     void loadRef.current(canonicalClient || client, unit).then((result) => {
       if (!active) return;
-      setDetail({ ...result, checkElements: [...result.checkElements].sort((a, b) => a.checkElementType.localeCompare(b.checkElementType, 'de', { sensitivity: 'base' })) });
+      setDetail({ ...result, checkElements: [...result.checkElements].sort((a, b) => compareText(a.checkElementType, b.checkElementType, language, { sensitivity: 'base' })) });
       setClientName(result.client.name);
     }).catch((error: unknown) => {
       if (!active) return;
@@ -67,7 +69,7 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
       else setFailed(true);
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [canonicalClient, client, membership, reloadKey, unit]);
+  }, [canonicalClient, client, language, membership, reloadKey, unit]);
 
   const listPath = `/my-clients/${encodeURIComponent(canonicalClient)}/units-under-test`;
   const onGone = () => deps.onGone();
@@ -91,7 +93,7 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
     {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setReloadKey((key) => key + 1)}>{t('unitsUnderTest.reload')}</button></div>}
     {detail && <>
       <p className="unit-under-test-category">{t('unitsUnderTest.detail.category')} <Link to={categoryPath}>{categoryName}</Link></p>
-      <CheckElementsSection deps={{ ...deps, detail, onChanged: (checkElements) => setDetail((current) => current ? { ...current, checkElements: [...checkElements].sort((a, b) => a.checkElementType.localeCompare(b.checkElementType, 'de', { sensitivity: 'base' })) } : current), onReload: () => setReloadKey((key) => key + 1), categoryPath }} />
+      <CheckElementsSection deps={{ ...deps, detail, onChanged: (checkElements) => setDetail((current) => current ? { ...current, checkElements: [...checkElements].sort((a, b) => compareText(a.checkElementType, b.checkElementType, language, { sensitivity: 'base' })) } : current), onReload: () => setReloadKey((key) => key + 1), categoryPath }} />
       <DeleteEntityAction name={detail.unitUnderTest.name} labels={{ action: 'unitsUnderTest.delete.action', accessible: 'unitsUnderTest.delete.accessible',
         title: 'unitsUnderTest.delete.title', cancel: 'unitsUnderTest.cancel', confirm: 'unitsUnderTest.delete.confirm', pending: 'unitsUnderTest.delete.pending', notFound: 'unitsUnderTest.delete.notFound' }}
         description={detail.checkElements.length === 0 ? t('unitsUnderTest.delete.description')

@@ -11,6 +11,7 @@ import { FormField } from '../../components/FormField';
 import { checkElementFieldErrorOverrides, fieldErrorMessage, mapApiFieldErrors } from '../../components/formMessages';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError';
 import { useSubmit } from '../../hooks/useSubmit';
+import { compareText } from '../../i18n/textCompare';
 import type { UnitUnderTestDetailDeps } from './UnitUnderTestDetailPage';
 import { formatQuantity, parseQuantityInput } from '../../lib/quantity';
 
@@ -25,7 +26,8 @@ interface FieldErrors { checkElementType?: string; defaultQuantity?: string }
 type OptionsState = 'ready' | 'loading' | 'error';
 
 export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const { detail, client, canonicalClient, unit } = deps;
   const [types, setTypes] = useState<CategoryTypeAssignment[]>();
   const [optionsState, setOptionsState] = useState<OptionsState>('loading');
@@ -64,7 +66,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
     setOptionsState('loading');
     try {
       const result = await deps.loadTypes(canonicalClient || client, detail.unitUnderTest.category.name);
-      setTypes([...result].sort(compareType));
+      setTypes([...result].sort((a, b) => compareType(a, b, language)));
       setOptionsState('ready');
       setResetKey((key) => key + 1);
     } catch (error) {
@@ -73,7 +75,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
     }
   };
 
-  useEffect(() => { void loadTypes(); }, [canonicalClient, client, detail.unitUnderTest.category.name]);
+  useEffect(() => { void loadTypes(); }, [canonicalClient, client, detail.unitUnderTest.category.name, language]);
 
   const reloadData = async () => {
     try {
@@ -118,7 +120,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
   }, [focusNewlyCreated, newlyCreated, items]);
 
   const updateItems = (next: CheckElement[]) => {
-    const sorted = [...next].sort((a, b) => a.checkElementType.localeCompare(b.checkElementType, 'de', { sensitivity: 'base' }));
+    const sorted = [...next].sort((a, b) => compareText(a.checkElementType, b.checkElementType, language, { sensitivity: 'base' }));
     setItems(sorted);
     deps.onChanged(sorted);
   };
@@ -288,4 +290,4 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
 }
 
 function displayType(name: string, unit: string | null): string { return `${name} (${unit ?? '–'})`; }
-function compareType(a: { name: string }, b: { name: string }): number { return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }); }
+function compareType(a: { name: string }, b: { name: string }, language: string | undefined): number { return compareText(a.name, b.name, language, { sensitivity: 'base' }); }

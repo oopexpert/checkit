@@ -13,6 +13,7 @@ import { PageHeading } from '../../components/PageHeading';
 import { RatingProgress, countReasonedRatings } from '../../components/RatingProgress';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useSubmit } from '../../hooks/useSubmit';
+import { compareText } from '../../i18n/textCompare';
 import { SaveToast } from './SaveToast';
 import { useSaveToast } from './useSaveToast';
 import { CaptureRatingRow } from './CaptureRatingRow';
@@ -87,7 +88,8 @@ function isInputIssue(value: ParsedValue): value is 'invalid' | 'negative' | 'ze
 }
 
 export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const [detail, setDetail] = useState<CheckStructure>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -110,7 +112,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       const updatedItem = (response as { item?: CheckItemUpdate } | undefined)?.item;
       if (updatedItem && detail) setDetail(applyItemUpdate(detail, draft.unit, updatedItem));
       const updatedUnit = (response as { unit?: CheckStructureUnit } | undefined)?.unit;
-      const updatedStructure = updatedUnit && detail ? applyUnitUpdate(detail, updatedUnit) : undefined;
+      const updatedStructure = updatedUnit && detail ? applyUnitUpdate(detail, updatedUnit, language) : undefined;
       if (updatedStructure) setDetail(updatedStructure);
       if (draft.kind === 'unitReason' && draft.value !== null) {
         if (updatedStructure) {
@@ -969,11 +971,11 @@ function applyItemUpdate(structure: CheckStructure, unitName: string, updatedIte
   };
 }
 
-function applyUnitUpdate(structure: CheckStructure, updatedUnit: CheckStructureUnit): CheckStructure {
+function applyUnitUpdate(structure: CheckStructure, updatedUnit: CheckStructureUnit, language: string | undefined): CheckStructure {
   const units = structure.units.map((unit) => unit.name === updatedUnit.name ? { ...updatedUnit } : unit);
   const items = units.flatMap((unit) => unit.items);
   const ratings = items.flatMap((item) => item.ratings);
-  const excludedUnitNames = units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+  const excludedUnitNames = units.filter((unit) => unit.reason).map((unit) => unit.name).sort((a, b) => compareText(a, b, language, { numeric: true }));
   return { ...structure, units, summary: { ...structure.summary, total: ratings.length,
     rated: ratings.filter((rating) => rating.state === 'RATED' || rating.state === 'REASONED').length,
     recorded: ratings.filter((rating) => rating.value !== null).length,
