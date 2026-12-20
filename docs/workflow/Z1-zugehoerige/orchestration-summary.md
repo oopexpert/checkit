@@ -78,3 +78,6 @@ Beginn des Vorhabens: 2026-12-19 14:21 (Auftrag zur Umsetzung). Je Story Zeit bi
 | Gesamt | 14:21 (19.12.) | 09:46 (20.12.) | 19 h 25 min Kalenderzeit; reine Arbeitszeit ca. 15 h |
 
 Volllauf (frischer Stack): 339/340, nach Nachzug eines Altschritts gruen. Release und Deployment: siehe unten.
+
+Release v0.7.0 und Deployment: 2026-12-20 10:05 bis 10:13 (Release 7 min 47 s, Deploy 26 s), Gesundheitsabfrage HTTP 200; Migration im Betrieb erst bei der ersten Administratoranmeldung (offen, R8 P5).
+Prozess-Retrospektive: docs/workflow/R8-retrospektive-z1/retrospektive.md.
