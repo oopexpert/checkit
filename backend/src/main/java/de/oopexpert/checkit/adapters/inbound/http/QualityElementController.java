@@ -9,7 +9,7 @@ import java.util.Map;
 
 @Injectable
 public class QualityElementController {
-    public static final String PATH = CheckProfileController.PATH + "/{profile}/quality-elements";
+    public static final String PATH = CheckProfileController.PATH + "/" + PathParams.PROFILE_SEGMENT + "/quality-elements";
 
     private final ClientContextResolver contexts;
     private final QualityElementService elements;
@@ -22,16 +22,16 @@ public class QualityElementController {
     }
 
     public void matrix(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        var result = elements.matrix(client, context.pathParam("profile"));
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        var result = elements.matrix(client, context.pathParam(PathParams.PROFILE));
         context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("profile", Map.of("name", result.profileName()),
                         "qualityElementTypes", result.qualityElementTypes(), "categories", result.categories())));
     }
 
     public void create(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        long profileId = elements.resolveProfileId(client, context.pathParam("profile"));
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        long profileId = elements.resolveProfileId(client, context.pathParam(PathParams.PROFILE));
         CreateQualityElementRequest request = json.read(context, CreateQualityElementRequest.class);
         var created = elements.create(client, profileId, request.category(), request.checkElementType(),
                 request.qualityElementType());
@@ -42,10 +42,10 @@ public class QualityElementController {
     }
 
     public void delete(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        long profileId = elements.resolveProfileId(client, context.pathParam("profile"));
-        elements.delete(client, profileId, context.pathParam("category"), context.pathParam("checkElementType"),
-                context.pathParam("qualityElementType"));
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        long profileId = elements.resolveProfileId(client, context.pathParam(PathParams.PROFILE));
+        elements.delete(client, profileId, context.pathParam(PathParams.CATEGORY), context.pathParam(PathParams.CHECK_ELEMENT_TYPE),
+                context.pathParam(PathParams.QUALITY_ELEMENT_TYPE));
         context.status(204);
     }
 

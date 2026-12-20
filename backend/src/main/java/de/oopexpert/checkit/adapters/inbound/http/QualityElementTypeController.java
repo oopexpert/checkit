@@ -9,7 +9,7 @@ import java.util.Map;
 
 @Injectable
 public class QualityElementTypeController {
-    public static final String PATH = CheckProfileController.PATH + "/{profile}/quality-element-types";
+    public static final String PATH = CheckProfileController.PATH + "/" + PathParams.PROFILE_SEGMENT + "/quality-element-types";
 
     private final ClientContextResolver contexts;
     private final QualityElementTypeService types;
@@ -22,39 +22,39 @@ public class QualityElementTypeController {
     }
 
     public void list(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        var result = types.listWithProfile(client, context.pathParam("profile"));
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        var result = types.listWithProfile(client, context.pathParam(PathParams.PROFILE));
         context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("profile", Map.of("name", result.profileName()),
                         "qualityElementTypes", result.qualityElementTypes())));
     }
 
     public void create(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        long profileId = types.resolveProfileId(client, context.pathParam("profile"));
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        long profileId = types.resolveProfileId(client, context.pathParam(PathParams.PROFILE));
         CreateQualityElementTypeRequest request = json.read(context, CreateQualityElementTypeRequest.class);
         context.status(201).contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(types.create(client, profileId, request.name())));
     }
 
     public void get(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        var result = types.get(client, context.pathParam("profile"), context.pathParam("qualityElementType"));
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        var result = types.get(client, context.pathParam(PathParams.PROFILE), context.pathParam(PathParams.QUALITY_ELEMENT_TYPE));
         context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(result));
     }
 
     public void rename(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        long profileId = types.resolveProfileId(client, context.pathParam("profile"));
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        long profileId = types.resolveProfileId(client, context.pathParam(PathParams.PROFILE));
         RenameQualityElementTypeRequest request = json.read(context, RenameQualityElementTypeRequest.class);
-        var result = types.rename(client, profileId, context.pathParam("qualityElementType"),
+        var result = types.rename(client, profileId, context.pathParam(PathParams.QUALITY_ELEMENT_TYPE),
                 request.name(), request.version());
         context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(result));
     }
 
     public void delete(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        types.delete(client, context.pathParam("profile"), context.pathParam("qualityElementType"));
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        types.delete(client, context.pathParam(PathParams.PROFILE), context.pathParam(PathParams.QUALITY_ELEMENT_TYPE));
         context.status(204);
     }
 

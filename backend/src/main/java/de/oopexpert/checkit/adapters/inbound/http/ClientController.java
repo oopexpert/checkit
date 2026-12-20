@@ -35,19 +35,19 @@ public class ClientController {
 
     public void find(Context context) {
         context.contentType(JsonSupport.CONTENT_TYPE)
-                .result(json.write(clients.findDetail(context.pathParam("name"))));
+                .result(json.write(clients.findDetail(context.pathParam(PathParams.NAME))));
     }
 
     public void rename(Context context) {
         clients.requireAdministrator();
         RenameClientRequest request = json.read(context, RenameClientRequest.class);
-        ClientService.ClientView client = clients.rename(context.pathParam("name"), request.name(), request.version());
+        ClientService.ClientView client = clients.rename(context.pathParam(PathParams.NAME), request.name(), request.version());
         context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(client));
     }
 
     public void delete(Context context) {
         clients.requireAdministrator();
-        deletions.delete(context.pathParam("name"));
+        deletions.delete(context.pathParam(PathParams.NAME));
         context.status(204);
     }
 

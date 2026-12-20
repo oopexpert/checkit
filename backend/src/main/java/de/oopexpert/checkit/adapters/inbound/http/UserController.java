@@ -22,7 +22,7 @@ public class UserController {
 
     public void find(Context context) {
         try {
-            var user = users.find(context.pathParam("username"));
+            var user = users.find(context.pathParam(PathParams.USERNAME));
             context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(
                     Map.of("username", user.username(), "passwordChangeRequired", user.passwordChangeRequired(), "self", user.self())));
         } catch (de.oopexpert.checkit.domain.shared.NotFoundException missing) {
@@ -34,7 +34,7 @@ public class UserController {
         users.requireUserManager();
         try {
             PasswordResetRequest request = json.read(context, PasswordResetRequest.class);
-            users.resetPassword(context.pathParam("username"), request.newInitialPassword());
+            users.resetPassword(context.pathParam(PathParams.USERNAME), request.newInitialPassword());
             context.status(204);
         } catch (de.oopexpert.checkit.domain.shared.NotFoundException missing) {
             throw new HttpProblemException(404, "USER_NOT_FOUND");
@@ -43,7 +43,7 @@ public class UserController {
 
     public void delete(Context context) {
         users.requireUserManager();
-        users.delete(context.pathParam("username"));
+        users.delete(context.pathParam(PathParams.USERNAME));
         context.status(204);
     }
 

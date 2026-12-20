@@ -13,7 +13,7 @@ import java.util.Map;
 
 @Injectable
 public class CheckController {
-    public static final String PATH = "/api/clients/{client}/checks";
+    public static final String PATH = "/api/clients/" + PathParams.CLIENT_SEGMENT + "/checks";
     private final CheckService checks;
     private final CheckEntryService entries;
     private final CheckLifecycleService lifecycle;
@@ -27,24 +27,24 @@ public class CheckController {
     }
 
     public void get(Context context) {
-        CheckEntryService.View view = entries.get(context.pathParam("client"), context.pathParam("check"));
+        CheckEntryService.View view = entries.get(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         respond(context, view);
     }
 
     public void complete(Context context) {
-        CheckEntryService.View view = lifecycle.complete(context.pathParam("client"), context.pathParam("check"));
+        CheckEntryService.View view = lifecycle.complete(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         context.status(200);
         respond(context, view);
     }
 
     public void reopen(Context context) {
-        CheckEntryService.View view = lifecycle.reopen(context.pathParam("client"), context.pathParam("check"));
+        CheckEntryService.View view = lifecycle.reopen(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         context.status(200);
         respond(context, view);
     }
 
     public void delete(Context context) {
-        lifecycle.delete(context.pathParam("client"), context.pathParam("check"));
+        lifecycle.delete(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         context.status(204);
     }
 
@@ -87,48 +87,48 @@ public class CheckController {
     }
 
     public void putQuantity(Context context) {
-        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        entries.authorizeWrite(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         QuantityRequest request = json.read(context, QuantityRequest.class);
-        var result = entries.setQuantity(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
-                context.pathParam("item"), JsonSupport.numberOrNaN(request.quantity()));
+        var result = entries.setQuantity(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK), context.pathParam(PathParams.UNIT),
+                context.pathParam(PathParams.ITEM), JsonSupport.numberOrNaN(request.quantity()));
         context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
     public void putRating(Context context) {
-        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        entries.authorizeWrite(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         RatingRequest request = json.read(context, RatingRequest.class);
-        var result = entries.setRating(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
-                context.pathParam("item"), context.pathParam("quality"), JsonSupport.numberOrNaN(request.value()));
+        var result = entries.setRating(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK), context.pathParam(PathParams.UNIT),
+                context.pathParam(PathParams.ITEM), context.pathParam(PathParams.QUALITY), JsonSupport.numberOrNaN(request.value()));
         context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
     public void putRatingReason(Context context) {
-        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        entries.authorizeWrite(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         ReasonRequest request = json.read(context, ReasonRequest.class);
-        var result = entries.setRatingReason(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
-                context.pathParam("item"), context.pathParam("quality"), request.reason());
+        var result = entries.setRatingReason(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK), context.pathParam(PathParams.UNIT),
+                context.pathParam(PathParams.ITEM), context.pathParam(PathParams.QUALITY), request.reason());
         context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
     public void putReason(Context context) {
-        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        entries.authorizeWrite(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         ReasonRequest request = json.read(context, ReasonRequest.class);
-        var result = entries.setReason(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
-                context.pathParam("item"), request.reason());
+        var result = entries.setReason(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK), context.pathParam(PathParams.UNIT),
+                context.pathParam(PathParams.ITEM), request.reason());
         context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
     public void putUnitReason(Context context) {
-        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        entries.authorizeWrite(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         ReasonRequest request = json.read(context, ReasonRequest.class);
-        var result = entries.setUnitReason(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
+        var result = entries.setUnitReason(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK), context.pathParam(PathParams.UNIT),
                 request.reason());
         context.status(200).contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("unit", unitResponse(result))));
     }
 
     public void putRatings(Context context) {
-        entries.authorizeWrite(context.pathParam("client"), context.pathParam("check"));
+        entries.authorizeWrite(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         RatingsRequest request = json.read(context, RatingsRequest.class);
         if (request.values() == null || !request.values().isObject()) {
             throw new de.oopexpert.checkit.domain.shared.ValidationException(List.of(
@@ -136,8 +136,8 @@ public class CheckController {
         }
         Map<String, Number> values = new LinkedHashMap<>();
         request.values().fields().forEachRemaining(field -> values.put(field.getKey(), JsonSupport.numberOrNaN(field.getValue())));
-        var result = entries.setRatings(context.pathParam("client"), context.pathParam("check"), context.pathParam("unit"),
-                context.pathParam("item"), values);
+        var result = entries.setRatings(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK), context.pathParam(PathParams.UNIT),
+                context.pathParam(PathParams.ITEM), values);
         context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
@@ -161,8 +161,8 @@ public class CheckController {
     }
 
     public void create(Context context) {
-        ClientRef client = checks.authorizeInspector(context.pathParam("client"));
-        String checkId = context.pathParam("check");
+        ClientRef client = checks.authorizeInspector(context.pathParam(PathParams.CLIENT));
+        String checkId = context.pathParam(PathParams.CHECK);
         checks.parseCheckId(checkId);
         CreateRequest request = json.read(context, CreateRequest.class);
         CheckService.CreateResult result = checks.create(client, checkId, request.profile());
@@ -172,7 +172,7 @@ public class CheckController {
     }
 
     public void list(Context context) {
-        ClientRef client = checks.authorizeInspector(context.pathParam("client"));
+        ClientRef client = checks.authorizeInspector(context.pathParam(PathParams.CLIENT));
         List<Map<String, Object>> result = checks.list(client).stream()
                 .map(check -> response(check, client.role() == de.oopexpert.checkit.domain.client.ClientRole.MANAGER))
                 .toList();

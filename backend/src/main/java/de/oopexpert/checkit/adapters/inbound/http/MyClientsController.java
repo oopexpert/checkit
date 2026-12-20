@@ -23,7 +23,7 @@ public class MyClientsController {
     }
 
     public void find(Context context) {
-        var client = clients.find(context.pathParam("client"));
+        var client = clients.find(context.pathParam(PathParams.CLIENT));
         context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("name", client.name(), "role", client.role().name())));
     }

@@ -159,50 +159,50 @@ public class HttpServer {
         apiAccess.post(config.routes, AuthController.PASSWORD_PATH, authController::changePassword, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, UserController.PATH, userController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, UserController.PATH, userController::create, RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, UserController.PATH + "/{username}", userController::find, RouteRole.SESSION_REQUIRED);
-        apiAccess.post(config.routes, UserController.PATH + "/{username}/password-reset", userController::resetPassword, RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, UserController.PATH + "/{username}", userController::delete, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, UserController.PATH + "/" + PathParams.USERNAME_SEGMENT, userController::find, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, UserController.PATH + "/" + PathParams.USERNAME_SEGMENT + "/password-reset", userController::resetPassword, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, UserController.PATH + "/" + PathParams.USERNAME_SEGMENT, userController::delete, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ManagerAssignmentController.PATH, managerAssignmentController::list,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, ClientController.PATH + "/{client}/manager-candidates",
+        apiAccess.get(config.routes, ClientController.PATH + "/" + PathParams.CLIENT_SEGMENT + "/manager-candidates",
                 managerAssignmentController::candidates, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, ManagerAssignmentController.PATH, managerAssignmentController::assign,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, ManagerAssignmentController.PATH + "/{username}",
+        apiAccess.delete(config.routes, ManagerAssignmentController.PATH + "/" + PathParams.USERNAME_SEGMENT,
                 managerAssignmentController::revoke, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, InspectorAssignmentController.PATH, inspectorAssignmentController::list,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, ClientController.PATH + "/{client}/inspector-candidates",
+        apiAccess.get(config.routes, ClientController.PATH + "/" + PathParams.CLIENT_SEGMENT + "/inspector-candidates",
                 inspectorAssignmentController::candidates, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, InspectorAssignmentController.PATH, inspectorAssignmentController::assign,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, InspectorAssignmentController.PATH + "/{username}",
+        apiAccess.delete(config.routes, InspectorAssignmentController.PATH + "/" + PathParams.USERNAME_SEGMENT,
                 inspectorAssignmentController::revoke, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, AssociateAssignmentController.PATH, associateAssignmentController::list,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, ClientController.PATH + "/{client}/associate-candidates",
+        apiAccess.get(config.routes, ClientController.PATH + "/" + PathParams.CLIENT_SEGMENT + "/associate-candidates",
                 associateAssignmentController::candidates, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, AssociateAssignmentController.PATH, associateAssignmentController::assign,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, AssociateAssignmentController.PATH + "/{username}",
+        apiAccess.delete(config.routes, AssociateAssignmentController.PATH + "/" + PathParams.USERNAME_SEGMENT,
                 associateAssignmentController::revoke, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ClientController.PATH, clientController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, ClientController.PATH, clientController::create, RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, ClientController.PATH + "/{name}", clientController::find, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, ClientController.PATH + "/{name}", clientController::rename, RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, ClientController.PATH + "/{name}", clientController::delete, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, ClientController.PATH + "/" + PathParams.NAME_SEGMENT, clientController::find, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, ClientController.PATH + "/" + PathParams.NAME_SEGMENT, clientController::rename, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, ClientController.PATH + "/" + PathParams.NAME_SEGMENT, clientController::delete, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CategoryController.PATH, categoryController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CategoryController.PATH, categoryController::create, RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, CategoryController.PATH + "/{category}", categoryController::find, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CategoryController.PATH + "/{category}", categoryController::rename, RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, CategoryController.PATH + "/{category}", categoryController::remove, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, CategoryController.PATH + "/" + PathParams.CATEGORY_SEGMENT, categoryController::find, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CategoryController.PATH + "/" + PathParams.CATEGORY_SEGMENT, categoryController::rename, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, CategoryController.PATH + "/" + PathParams.CATEGORY_SEGMENT, categoryController::remove, RouteRole.SESSION_REQUIRED);
         registerProfileRoutes(config);
         registerCheckRoutes(config);
         apiAccess.get(config.routes, CheckElementTypeController.PATH, checkElementTypeController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CheckElementTypeController.PATH, checkElementTypeController::create, RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, CheckElementTypeController.PATH + "/{type}", checkElementTypeController::find, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckElementTypeController.PATH + "/{type}", checkElementTypeController::update, RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, CheckElementTypeController.PATH + "/{type}", checkElementTypeController::remove, RouteRole.SESSION_REQUIRED);
+        apiAccess.get(config.routes, CheckElementTypeController.PATH + "/" + PathParams.TYPE_SEGMENT, checkElementTypeController::find, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckElementTypeController.PATH + "/" + PathParams.TYPE_SEGMENT, checkElementTypeController::update, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, CheckElementTypeController.PATH + "/" + PathParams.TYPE_SEGMENT, checkElementTypeController::remove, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, UnitUnderTestController.PATH, unitUnderTestController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, UnitUnderTestController.PATH, unitUnderTestController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, UnitUnderTestController.ITEM_PATH, unitUnderTestController::find, RouteRole.SESSION_REQUIRED);
@@ -210,18 +210,18 @@ public class HttpServer {
         apiAccess.delete(config.routes, UnitUnderTestController.ITEM_PATH, unitUnderTestController::remove, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CategoryTypeController.PATH, categoryTypeController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CategoryTypeController.PATH, categoryTypeController::create, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CategoryTypeController.PATH + "/{type}", categoryTypeController::changeImportance,
+        apiAccess.put(config.routes, CategoryTypeController.PATH + "/" + PathParams.TYPE_SEGMENT, categoryTypeController::changeImportance,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, CategoryTypeController.PATH + "/{type}", categoryTypeController::remove,
+        apiAccess.delete(config.routes, CategoryTypeController.PATH + "/" + PathParams.TYPE_SEGMENT, categoryTypeController::remove,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckElementController.PATH, checkElementController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CheckElementController.PATH, checkElementController::create, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckElementController.PATH + "/{type}", checkElementController::changeDefaultQuantity,
+        apiAccess.put(config.routes, CheckElementController.PATH + "/" + PathParams.TYPE_SEGMENT, checkElementController::changeDefaultQuantity,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, CheckElementController.PATH + "/{type}", checkElementController::remove,
+        apiAccess.delete(config.routes, CheckElementController.PATH + "/" + PathParams.TYPE_SEGMENT, checkElementController::remove,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, MyClientsController.PATH, myClientsController::list, RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, MyClientsController.PATH + "/{client}", myClientsController::find,
+        apiAccess.get(config.routes, MyClientsController.PATH + "/" + PathParams.CLIENT_SEGMENT, myClientsController::find,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, RecentChangesController.PATH, recentChangesController::list,
                 RouteRole.SESSION_REQUIRED);
@@ -262,11 +262,11 @@ public class HttpServer {
                 RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckProfileController.PATH, checkProfileController::list, RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, CheckProfileController.PATH, checkProfileController::create, RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::get,
+        apiAccess.get(config.routes, CheckProfileController.PATH + "/" + PathParams.PROFILE_SEGMENT, checkProfileController::get,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::rename,
+        apiAccess.put(config.routes, CheckProfileController.PATH + "/" + PathParams.PROFILE_SEGMENT, checkProfileController::rename,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, CheckProfileController.PATH + "/{profile}", checkProfileController::delete,
+        apiAccess.delete(config.routes, CheckProfileController.PATH + "/" + PathParams.PROFILE_SEGMENT, checkProfileController::delete,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, ProfileReleaseController.PATH + "/release", profileReleaseController::current,
                 RouteRole.SESSION_REQUIRED);
@@ -276,39 +276,39 @@ public class HttpServer {
                 RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, QualityElementTypeController.PATH, qualityElementTypeController::create,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, QualityElementTypeController.PATH + "/{qualityElementType}",
+        apiAccess.get(config.routes, QualityElementTypeController.PATH + "/" + PathParams.QUALITY_ELEMENT_TYPE_SEGMENT,
                 qualityElementTypeController::get, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, QualityElementTypeController.PATH + "/{qualityElementType}",
+        apiAccess.put(config.routes, QualityElementTypeController.PATH + "/" + PathParams.QUALITY_ELEMENT_TYPE_SEGMENT,
                 qualityElementTypeController::rename, RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, QualityElementTypeController.PATH + "/{qualityElementType}",
+        apiAccess.delete(config.routes, QualityElementTypeController.PATH + "/" + PathParams.QUALITY_ELEMENT_TYPE_SEGMENT,
                 qualityElementTypeController::delete, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, QualityElementController.PATH, qualityElementController::matrix,
                 RouteRole.SESSION_REQUIRED);
         apiAccess.post(config.routes, QualityElementController.PATH, qualityElementController::create,
                 RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, QualityElementController.PATH + "/{category}/{checkElementType}/{qualityElementType}",
+        apiAccess.delete(config.routes, QualityElementController.PATH + "/" + PathParams.CATEGORY_SEGMENT + "/" + PathParams.CHECK_ELEMENT_TYPE_SEGMENT + "/" + PathParams.QUALITY_ELEMENT_TYPE_SEGMENT,
                 qualityElementController::delete, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, RequiredRatingsController.PATH, requiredRatingsController::get, RouteRole.SESSION_REQUIRED);
     }
 
     private void registerCheckRoutes(JavalinConfig config) {
-        apiAccess.put(config.routes, CheckController.PATH + "/{check}", checkController::create, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT, checkController::create, RouteRole.SESSION_REQUIRED);
         apiAccess.get(config.routes, CheckController.PATH, checkController::list, RouteRole.SESSION_REQUIRED);
-        apiAccess.get(config.routes, CheckController.PATH + "/{check}", checkController::get, RouteRole.SESSION_REQUIRED);
-        apiAccess.post(config.routes, CheckController.PATH + "/{check}/completion", checkController::complete, RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, CheckController.PATH + "/{check}/completion", checkController::reopen, RouteRole.SESSION_REQUIRED);
-        apiAccess.delete(config.routes, CheckController.PATH + "/{check}", checkController::delete, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/quantity",
+        apiAccess.get(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT, checkController::get, RouteRole.SESSION_REQUIRED);
+        apiAccess.post(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/completion", checkController::complete, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/completion", checkController::reopen, RouteRole.SESSION_REQUIRED);
+        apiAccess.delete(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT, checkController::delete, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/items/" + PathParams.ITEM_SEGMENT + "/quantity",
                 checkController::putQuantity, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/ratings/{quality}",
+        apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/items/" + PathParams.ITEM_SEGMENT + "/ratings/" + PathParams.QUALITY_SEGMENT,
                 checkController::putRating, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/ratings/{quality}/reason",
+        apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/items/" + PathParams.ITEM_SEGMENT + "/ratings/" + PathParams.QUALITY_SEGMENT + "/reason",
                 checkController::putRatingReason, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/ratings",
+        apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/items/" + PathParams.ITEM_SEGMENT + "/ratings",
                 checkController::putRatings, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/items/{item}/reason",
+        apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/items/" + PathParams.ITEM_SEGMENT + "/reason",
                 checkController::putReason, RouteRole.SESSION_REQUIRED);
-        apiAccess.put(config.routes, CheckController.PATH + "/{check}/units/{unit}/reason",
+        apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/reason",
                 checkController::putUnitReason, RouteRole.SESSION_REQUIRED);
     }
 

@@ -7,7 +7,7 @@ import io.javalin.http.Context;
 
 @Injectable
 public class RequiredRatingsController {
-    public static final String PATH = CheckProfileController.PATH + "/{profile}/required-ratings";
+    public static final String PATH = CheckProfileController.PATH + "/" + PathParams.PROFILE_SEGMENT + "/required-ratings";
 
     private final ClientContextResolver contexts;
     private final RequiredRatingsService ratings;
@@ -20,8 +20,8 @@ public class RequiredRatingsController {
     }
 
     public void get(Context context) {
-        var client = contexts.forManager(context.pathParam("client"));
-        var result = ratings.calculate(client, context.pathParam("profile"));
+        var client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        var result = ratings.calculate(client, context.pathParam(PathParams.PROFILE));
         context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(result));
     }
 }

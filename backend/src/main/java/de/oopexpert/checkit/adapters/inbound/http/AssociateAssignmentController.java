@@ -10,7 +10,7 @@ import java.util.Map;
 
 @Injectable
 public class AssociateAssignmentController {
-    public static final String PATH = "/api/clients/{client}/associates";
+    public static final String PATH = "/api/clients/" + PathParams.CLIENT_SEGMENT + "/associates";
 
     private final ClientContextResolver contexts;
     private final AssociateAssignmentService associates;
@@ -24,20 +24,20 @@ public class AssociateAssignmentController {
     }
 
     public void list(Context context) {
-        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
+        ClientRef client = contexts.forAdministrator(context.pathParam(PathParams.CLIENT));
         var users = associates.list(client).stream().map(AssociateAssignmentController::usernameView).toList();
         context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()), "associates", users)));
     }
 
     public void candidates(Context context) {
-        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
+        ClientRef client = contexts.forAdministrator(context.pathParam(PathParams.CLIENT));
         var users = associates.candidates(client).stream().map(AssociateAssignmentController::usernameView).toList();
         context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("users", users)));
     }
 
     public void assign(Context context) {
-        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
+        ClientRef client = contexts.forAdministrator(context.pathParam(PathParams.CLIENT));
         AssignAssociateRequest request = json.read(context, AssignAssociateRequest.class);
         associates.assign(client, request.username());
         context.status(201).contentType(JsonSupport.CONTENT_TYPE)
@@ -45,8 +45,8 @@ public class AssociateAssignmentController {
     }
 
     public void revoke(Context context) {
-        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
-        associates.revokeAssociate(client, context.pathParam("username"));
+        ClientRef client = contexts.forAdministrator(context.pathParam(PathParams.CLIENT));
+        associates.revokeAssociate(client, context.pathParam(PathParams.USERNAME));
         context.status(204);
     }
 

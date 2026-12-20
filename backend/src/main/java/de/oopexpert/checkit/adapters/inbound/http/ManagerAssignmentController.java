@@ -9,7 +9,7 @@ import java.util.Map;
 
 @Injectable
 public class ManagerAssignmentController {
-    public static final String PATH = "/api/clients/{client}/managers";
+    public static final String PATH = "/api/clients/" + PathParams.CLIENT_SEGMENT + "/managers";
     private final ClientContextResolver contexts;
     private final ManagerAssignmentService managers;
     private final JsonSupport json;
@@ -22,20 +22,20 @@ public class ManagerAssignmentController {
     }
 
     public void list(Context context) {
-        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
+        ClientRef client = contexts.forAdministrator(context.pathParam(PathParams.CLIENT));
         var users = managers.list(client).stream().map(ManagerAssignmentController::usernameView).toList();
         context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()), "managers", users)));
     }
 
     public void candidates(Context context) {
-        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
+        ClientRef client = contexts.forAdministrator(context.pathParam(PathParams.CLIENT));
         var users = managers.candidates(client).stream().map(ManagerAssignmentController::usernameView).toList();
         context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("users", users)));
     }
 
     public void assign(Context context) {
-        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
+        ClientRef client = contexts.forAdministrator(context.pathParam(PathParams.CLIENT));
         AssignManagerRequest request = json.read(context, AssignManagerRequest.class);
         managers.assign(client, request.username());
         context.status(201).contentType(JsonSupport.CONTENT_TYPE)
@@ -44,8 +44,8 @@ public class ManagerAssignmentController {
     }
 
     public void revoke(Context context) {
-        ClientRef client = contexts.forAdministrator(context.pathParam("client"));
-        managers.revokeManager(client, context.pathParam("username"));
+        ClientRef client = contexts.forAdministrator(context.pathParam(PathParams.CLIENT));
+        managers.revokeManager(client, context.pathParam(PathParams.USERNAME));
         context.status(204);
     }
 

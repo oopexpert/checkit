@@ -9,7 +9,7 @@ import java.util.Map;
 /** Read access of members (inspector and manager) to the released profiles; the profile list itself stays manager-only. */
 @Injectable
 public class CheckableProfilesController {
-    public static final String PATH = "/api/clients/{client}/checkable-profiles";
+    public static final String PATH = "/api/clients/" + PathParams.CLIENT_SEGMENT + "/checkable-profiles";
     private final CheckProfileService profiles;
     private final JsonSupport json;
 
@@ -19,7 +19,7 @@ public class CheckableProfilesController {
     }
 
     public void list(Context context) {
-        List<CheckableProfileResponse> result = profiles.listCheckable(context.pathParam("client")).stream()
+        List<CheckableProfileResponse> result = profiles.listCheckable(context.pathParam(PathParams.CLIENT)).stream()
                 .map(profile -> new CheckableProfileResponse(profile.name(), profile.releaseNumber(), profile.releasedAt().toString()))
                 .toList();
         context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("profiles", result)));

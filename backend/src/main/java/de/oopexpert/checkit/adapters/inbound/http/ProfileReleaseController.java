@@ -10,7 +10,7 @@ import io.javalin.http.Context;
 
 @Injectable
 public class ProfileReleaseController {
-    public static final String PATH = CheckProfileController.PATH + "/{profile}";
+    public static final String PATH = CheckProfileController.PATH + "/" + PathParams.PROFILE_SEGMENT;
     private final ClientContextResolver contexts;
     private final ProfileReleaseService releases;
     private final JsonSupport json;
@@ -22,16 +22,16 @@ public class ProfileReleaseController {
     }
 
     public void current(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        ProfileReleaseStatus current = releases.current(client, context.pathParam("profile"));
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        ProfileReleaseStatus current = releases.current(client, context.pathParam(PathParams.PROFILE));
         context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(new StatusResponse(current.currentRelease() == null ? null : response(current.currentRelease()),
                         current.schemaChanged(), current.profileChanged(), current.changeToken())));
     }
 
     public void release(Context context) {
-        ClientRef client = contexts.forManager(context.pathParam("client"));
-        String profileName = context.pathParam("profile");
+        ClientRef client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        String profileName = context.pathParam(PathParams.PROFILE);
         releases.validateProfile(client, profileName);
         ReleaseRequest request = json.read(context, ReleaseRequest.class);
         ProfileRelease released = releases.release(client, profileName, request.changeToken());

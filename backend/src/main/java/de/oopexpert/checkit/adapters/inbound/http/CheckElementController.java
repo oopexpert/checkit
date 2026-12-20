@@ -15,7 +15,7 @@ import java.util.Map;
 
 @Injectable
 public class CheckElementController {
-    public static final String PATH = "/api/clients/{client}/units-under-test/{unit}/check-elements";
+    public static final String PATH = "/api/clients/" + PathParams.CLIENT_SEGMENT + "/units-under-test/" + PathParams.UNIT_SEGMENT + "/check-elements";
 
     private final ClientContextResolver contexts;
     private final CheckElementService checkElements;
@@ -28,8 +28,8 @@ public class CheckElementController {
     }
 
     public void list(Context context) {
-        var client = contexts.forManager(context.pathParam("client"));
-        var result = checkElements.list(client, context.pathParam("unit"));
+        var client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        var result = checkElements.list(client, context.pathParam(PathParams.UNIT));
         context.contentType(JsonSupport.CONTENT_TYPE)
                 .result(json.write(Map.of("client", Map.of("name", client.name()),
                         "unitUnderTest", Map.of("name", result.unitName(), "category", Map.of("name", result.categoryName())),
@@ -37,30 +37,30 @@ public class CheckElementController {
     }
 
     public void create(Context context) {
-        var client = contexts.forManager(context.pathParam("client"));
+        var client = contexts.forManager(context.pathParam(PathParams.CLIENT));
         CreateRequest request = json.read(context, CreateRequest.class);
-        var created = checkElements.create(client, context.pathParam("unit"), request.checkElementType(),
+        var created = checkElements.create(client, context.pathParam(PathParams.UNIT), request.checkElementType(),
                 request.defaultQuantity() == null ? null : request.defaultQuantity().value());
-        String location = PATH.replace("{client}", encode(context.pathParam("client")))
-                .replace("{unit}", encode(context.pathParam("unit"))) + "/" + encode(created.checkElementType());
+        String location = PATH.replace(PathParams.CLIENT_SEGMENT, encode(context.pathParam(PathParams.CLIENT)))
+                .replace(PathParams.UNIT_SEGMENT, encode(context.pathParam(PathParams.UNIT))) + "/" + encode(created.checkElementType());
         context.status(201).header("Location", location)
                 .contentType(JsonSupport.CONTENT_TYPE).result(json.write(created));
     }
 
     public void changeDefaultQuantity(Context context) {
-        var client = contexts.forManager(context.pathParam("client"));
+        var client = contexts.forManager(context.pathParam(PathParams.CLIENT));
         ChangeDefaultQuantityRequest request = json.read(context, ChangeDefaultQuantityRequest.class);
         if (request.defaultQuantity() == null) {
             throw new ValidationException(List.of(new FieldError("defaultQuantity", "DEFAULT_QUANTITY_REQUIRED")));
         }
-        var changed = checkElements.changeDefaultQuantity(client, context.pathParam("unit"), context.pathParam("type"),
+        var changed = checkElements.changeDefaultQuantity(client, context.pathParam(PathParams.UNIT), context.pathParam(PathParams.TYPE),
                 request.defaultQuantity().value(), request.version());
         context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(changed));
     }
 
     public void remove(Context context) {
-        var client = contexts.forManager(context.pathParam("client"));
-        checkElements.remove(client, context.pathParam("unit"), context.pathParam("type"));
+        var client = contexts.forManager(context.pathParam(PathParams.CLIENT));
+        checkElements.remove(client, context.pathParam(PathParams.UNIT), context.pathParam(PathParams.TYPE));
         context.status(204);
     }
 
