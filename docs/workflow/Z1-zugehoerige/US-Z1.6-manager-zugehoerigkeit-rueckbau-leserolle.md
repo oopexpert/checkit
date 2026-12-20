@@ -1,6 +1,6 @@
 # US-Z1.6: Manager und Zugehörigkeit; Rückbau der Wurzelrolle „User Directory Reader“
 
-- **Status:** Draft
+- **Status:** Done (Rauchtest in Z1.7)
 - **Etappe:** Z1 Zugehörige je Mandant
 - **Priorität:** Must – erst mit dem Rückbau sieht ein Manager tatsächlich keine Benutzer außerhalb seiner Mandanten mehr (Entscheidung Z7); die Manager-Zuordnung muss zugleich die Zugehörigkeit konsistent halten (A1, A2).
 - **Abhängigkeiten:** US-Z1.5 (Kandidaten kommen nicht mehr aus der Leserolle; **vorher darf nichts zurückgebaut werden**, sonst ist die Prüfer-Auswahl leer), US-Z1.2 (Bootstrap-Ablauf, Übergangsmodus), US-Z1.4 (Kaskaden-Sperre), US-2.12, US-2.13, US-2.29
@@ -64,18 +64,26 @@ Als Administrator möchte ich, dass Manager keine Benutzer außerhalb ihrer Mand
 |---|---|---|
 | Draft | 2026-12-19 | Product Owner; vorgeschlagener Schnitt abgewandelt: Rückbau nach Z1.5 (Abhängigkeit der Auswahl), Zugehörigkeit des Managers hier |
 | Draft (geändert) | 2026-12-19 | Abgleich mit `design.md`: Rückbau im Bootstrap der Administratorsitzung statt beim Start (AC5, AC6), Beförderung nach D3 ohne Teilausfall (AC1) |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | siehe git log | |
+| In Progress (**Beginn**) | 2026-12-20 00:14 | Backend Teil A |
+| Done (**Commit**) | siehe git log | Review mit 3 hohen (rote ITs auf dem echten Store, `ClientApiIT`), 4 mittleren Befunden; alle behoben bzw. belegt. Rauchtest (AC2/AC3 im Browser, AC8 Demo) in Z1.7 |
+
+## Umsetzungsabweichungen und reale Tests (beim Abschluss)
+
+- **Rückbau:** `LibraryClientAccess.retireReader()` (Checkpoints `reader_permissions_revoked`, `reader_allowance_removed`, `reader_role_deleted`; Referenzen als letzter Schritt). Statt einer eigenen Klasse `ReaderRetirement` (Design 2.3) als private Methode umgesetzt (Klassengröße im Backlog). Referenzzustände: 6 (Übergang) und 7 (endgültig); ein Entwicklungszwischenstand mit 8 Referenzen ist fail-closed (nur lokale Entwicklungsdatenbanken aus Z1.1 bis Z1.5 betroffen: einmal frisch aufsetzen).
+- **Reale Tests:** `LibraryClientAccessContractTest.readerRoleDecommissionIsOrderedIdempotentAndRestartable` (T3, beide Stores: echter Altzustand mit Referenztabelle von 6 Einträgen, Reader-Rolle mit Vergaben, Allowlist-Erhalt, Abbruch je Checkpoint mit Legacy-Funktion, Manager sieht per `getUsers()` nur sich selbst, zweiter Lauf ändert nichts; Ergebnis PostgreSQL: der echte Store liefert die gelöschte Rolle nicht mehr in `getRoles()`); `LibraryClientAssignmentContractTest` (Manager-Beförderung unsichtbar, Entzug vollständig inkl. Kaskade Prüfer, Zugehörigkeit, Manager; Hook-Beobachtung der Reihenfolge); `ManagerAssignmentServiceTest`, `ManagerHttpSliceTest`, `ClientDeletionServiceTest` (nur noch `ensureAuthorities`, `ensureUnregistered`, `deleteWithSchema`); `ClientApiIT` ohne Reader-Rolle (Schutzaussage „Nicht-Administrator mit `USER_READ` ist kein Benutzerverwalter“ bleibt).
+- **Gegenproben (Orchestrator, Wrapper, je rot an erwarteter Assertion, Hash gleich; mehr als das Kontingent von zwei, weil Rückbau und Kaskade getrennte Schutzmechanismen sind):** B-G1 Reader-Vergaben nicht widerrufen („Schritt 1 ist abgeschlossen“), B-G2 Referenzen vor dem Rückbau („Referenzen bleiben bis zum vollständigen Abschluss im Legacy-Zustand“), B-G3 Wurzel-Allowlist geleert, A-G1 Manager-Entzug ohne Prüfer-Entzug, A-G2 Zugehörigkeit nicht mit entzogen.
+- **Funde des Orchestrators:** Der erste Entwickler lieferte zweimal Berichte ohne Verifikation des Endstands und überschritt die Laufgrenze (9 statt 6 und 7 statt 6 Maven-Aufrufe); die rote PostgreSQL-Suite fand erst der Orchestrator (T3 stellte den Altzustand nur im InMemory-Port her).
+- **Backlog:** `LibraryClientAccess` 478 Zeilen (Auslagerung); Laufzeit des Rückbaus (R10, je Benutzer ein `getPermission`) nicht gegen große Bestände gemessen (Log nennt die Dauer); `InspectorHttpSliceTest.candidatesNeverContainForeignUsers` (AC7 auf HTTP-Ebene) nicht eigens.
 
 ## Messung
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit | |
-| Zeilen der Story-Datei | |
+| Zeit bis Commit | siehe `orchestration-summary.md` (Beginn 00:14) |
+| Zeilen der Story-Datei | ca. 95 |
 | Eigene AC | 8 |
 | Standardkriterien | 9 |
-| Agentenübergaben | |
-| Im Browser gefundene Mängel | |
-| In Komponententests gefundene Mängel (auch 0) | |
-| Laufzahlen | |
+| Agentenübergaben | 9 (Backend A, Backend B, Frontend, Review, Nachbesserung, Orchestrator-Läufe) |
+| Im Browser gefundene Mängel | n. p. (Rauchtest in Z1.7) |
+| In Komponententests gefundene Mängel (auch 0) | 3 (T3-Altzustand nur InMemory, `ClientApiIT` setzt Reader-Rolle voraus, Postgres-Test mit inkonsistentem Szenario) |
+| Laufzahlen | siehe Etappenprotokoll |

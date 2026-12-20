@@ -10,12 +10,14 @@ import de.oopexpert.oopdi.annotation.Injectable;
 import de.oopexpert.security.domain.model.SecurityAction;
 import de.oopexpert.security.domain.model.SecuritySystem;
 import de.oopexpert.security.domain.model.ids.AuthorityId;
+import de.oopexpert.security.domain.model.ids.RoleId;
 import de.oopexpert.security.domain.model.ids.SecuredObjectId;
 import de.oopexpert.security.domain.model.ids.SubjectId;
 import de.oopexpert.security.ports.inbound.command.AddRightToRoleCommand;
 import de.oopexpert.security.ports.inbound.command.RemoveRightFromRoleCommand;
 import de.oopexpert.security.ports.inbound.command.CreateRightCommand;
 import de.oopexpert.security.ports.inbound.command.CreateRoleCommand;
+import de.oopexpert.security.ports.inbound.command.DeleteRoleCommand;
 import de.oopexpert.security.ports.inbound.command.SetAllowedAuthoritiesCommand;
 import de.oopexpert.security.ports.inbound.command.SetGrantableAuthoritiesCommand;
 import de.oopexpert.security.ports.inbound.command.RegisterSecuredObjectCommand;
@@ -41,9 +43,9 @@ public class LibraryClientAccess extends ClientAccessPort {
     private static final String ASSOCIATE_ROLE = "CheckIt Client Associate";
     private static final String READER_ROLE = "CheckIt User Directory Reader";
     private static final Map<String, String> CURRENT_REFERENCES = Map.of(
-            "RIGHT_INSPECT", "RIGHT", "RIGHT_MANAGE", "RIGHT", "ROLE_INSPECTOR", "ROLE",
-            "ROLE_MANAGER", "ROLE", "ROLE_USER_DIRECTORY_READER", "ROLE", "RIGHT_USER_READ", "RIGHT",
-            "RIGHT_VIEW", "RIGHT", "ROLE_ASSOCIATE", "ROLE");
+            "RIGHT_INSPECT", "RIGHT", "RIGHT_MANAGE", "RIGHT", "RIGHT_VIEW", "RIGHT",
+            "ROLE_INSPECTOR", "ROLE", "ROLE_MANAGER", "ROLE", "ROLE_ASSOCIATE", "ROLE",
+            "RIGHT_USER_READ", "RIGHT");
     private static final Map<String, String> LEGACY_REFERENCES = Map.of(
             "RIGHT_INSPECT", "RIGHT", "RIGHT_MANAGE", "RIGHT", "ROLE_INSPECTOR", "ROLE",
             "ROLE_MANAGER", "ROLE", "ROLE_USER_DIRECTORY_READER", "ROLE", "RIGHT_USER_READ", "RIGHT");
@@ -119,12 +121,12 @@ public class LibraryClientAccess extends ClientAccessPort {
     }
 
     private void ensureAuthoritiesInLibrary(boolean alreadyComplete) {
-        var useCase = security.useCase();
         currentStep = "rights";
+        var useCase = security.useCase();
         var inspect = ensureRight(INSPECT_RIGHT);
         var manage = ensureRight(MANAGE_RIGHT);
         var view = ensureRight(VIEW_RIGHT);
-        var reader = findRight(SecurityAction.USER_READ.rightName()).authorityId();
+        var userRead = findRight(SecurityAction.USER_READ.rightName()).authorityId();
         bootstrapStepCompleted("rights");
         currentStep = "roles";
         var inspector = ensureRole(INSPECTOR_ROLE);
@@ -134,9 +136,6 @@ public class LibraryClientAccess extends ClientAccessPort {
         currentStep = "manager_ceiling_ready";
         setGrantableAuthorities(manager, inspector.authorityId());
         bootstrapStepCompleted("manager_ceiling_ready");
-        currentStep = "reader_role";
-        var readerRole = ensureRole(READER_ROLE);
-
         currentStep = "role_contents";
         ensureOnlyRight(associate, view.authorityId());
         addIfMissing(inspector, inspect.authorityId());
@@ -150,7 +149,6 @@ public class LibraryClientAccess extends ClientAccessPort {
         addIfMissing(manager, permissionGrant);
         addIfMissing(manager, permissionRevoke);
         addIfMissing(manager, permissionRead);
-        addIfMissing(readerRole, reader);
         bootstrapStepCompleted("role_contents");
 
         currentStep = "client_allowance";
@@ -162,13 +160,6 @@ public class LibraryClientAccess extends ClientAccessPort {
         currentStep = "client_allowance_write";
         useCase.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(CLIENT_TYPE, clientAllowed));
         bootstrapStepCompleted("client_allowance");
-        currentStep = "root_allowance";
-        Set<AuthorityId> rootAllowed = new java.util.LinkedHashSet<>(useCase.getAllowedAuthorities(SecuritySystem.class.getName())
-                .stream().map(allowedAuthority -> allowedAuthority.authorityId()).toList());
-        rootAllowed.add(readerRole.authorityId());
-        currentStep = "root_allowance_write";
-        useCase.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(SecuritySystem.class.getName(), rootAllowed));
-
         Map<String, AuthorityReference> complete = new LinkedHashMap<>();
         complete.put("RIGHT_INSPECT", reference(inspect.authorityId()));
         complete.put("RIGHT_MANAGE", reference(manage.authorityId()));
@@ -176,17 +167,76 @@ public class LibraryClientAccess extends ClientAccessPort {
         complete.put("ROLE_INSPECTOR", reference(inspector.authorityId()));
         complete.put("ROLE_MANAGER", reference(manager.authorityId()));
         complete.put("ROLE_ASSOCIATE", reference(associate.authorityId()));
-        complete.put("ROLE_USER_DIRECTORY_READER", reference(readerRole.authorityId()));
-        complete.put("RIGHT_USER_READ", reference(reader));
+        complete.put("RIGHT_USER_READ", reference(userRead));
         if (!alreadyComplete) {
             currentStep = "associate_migration";
             migrateAssociates(inspect.authorityId(), view.authorityId(), associate.authorityId());
             bootstrapStepCompleted("associate_migration");
+            retireReader();
         }
         currentStep = "before_references";
         bootstrapStepCompleted("before_references");
         currentStep = "references_complete";
         references.complete(complete);
+    }
+
+    private void retireReader() {
+        var useCase = security.useCase();
+        long started = System.nanoTime();
+        currentStep = "reader_permissions_revoked";
+        var readerRole = useCase.getRoles().stream().filter(role -> role.name().equals(READER_ROLE))
+                .findFirst().orElse(null);
+        if (readerRole != null) {
+            AuthorityId readerAuthority = readerRole.authorityId();
+            Set<RoleId> rolesContainingReader = useCase.getRoles().stream()
+                    .filter(role -> role.containedRights().contains(readerAuthority))
+                    .map(role -> role.id()).collect(java.util.stream.Collectors.toSet());
+            for (RoleId role : rolesContainingReader) {
+                useCase.removeRightFromRole(new RemoveRightFromRoleCommand(role, readerAuthority));
+            }
+            Set<String> administrators = useCase.getUsersWithAuthority(permissionRight(), security.rootTarget()).stream()
+                    .map(de.oopexpert.security.ports.inbound.view.UserView::name)
+                    .map(LibraryClientAccess::normalizeUsername).collect(java.util.stream.Collectors.toSet());
+            int revoked = 0;
+            int skippedAdministrators = 0;
+            for (var user : useCase.getUsers()) {
+                var permission = useCase.getPermission(user.subjectId(), readerAuthority, security.rootTarget());
+                if (permission.isPresent()) {
+                    if (administrators.contains(normalizeUsername(user.name()))) {
+                        skippedAdministrators++;
+                    } else {
+                        useCase.revokePermission(permission.orElseThrow().id());
+                        revoked++;
+                    }
+                }
+            }
+            LOG.info("Wurzel-Reader-Berechtigungen entfernt: Benutzer={}", revoked);
+            if (skippedAdministrators > 0) {
+                LOG.info("Wurzel-Reader-Pruefung: Administratoren uebersprungen={}", skippedAdministrators);
+            }
+        }
+        bootstrapStepCompleted("reader_permissions_revoked");
+
+        currentStep = "reader_allowance_removed";
+        readerRole = useCase.getRoles().stream().filter(role -> role.name().equals(READER_ROLE))
+                .findFirst().orElse(null);
+        if (readerRole != null) {
+            Set<AuthorityId> rootAllowed = new java.util.LinkedHashSet<>(useCase
+                    .getAllowedAuthorities(SecuritySystem.class.getName()).stream()
+                    .map(allowedAuthority -> allowedAuthority.authorityId()).toList());
+            if (rootAllowed.remove(readerRole.authorityId())) {
+                useCase.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(SecuritySystem.class.getName(), rootAllowed));
+            }
+        }
+        bootstrapStepCompleted("reader_allowance_removed");
+
+        currentStep = "reader_role_deleted";
+        if (readerRole != null) {
+            useCase.deleteRole(new DeleteRoleCommand(readerRole.id()));
+        }
+        bootstrapStepCompleted("reader_role_deleted");
+        LOG.info("Wurzel-Reader-Rueckbau abgeschlossen: Dauer={}ms",
+                Duration.ofNanos(System.nanoTime() - started).toMillis());
     }
 
     protected void bootstrapStepCompleted(String step) { }

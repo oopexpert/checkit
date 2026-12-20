@@ -150,6 +150,25 @@ class ManagerHttpSliceTest {
         assertProblem(administrator.post(path + "/managers", "not-json"), 422, "VALIDATION_FAILED");
     }
 
+    @Test void promotionKeepsAssociateHiddenAndManagerRevokeIsCompleteAndRetryable() {
+        SliceHttpClient administrator = login("security_admin");
+        assignments.setAssociates(1, List.of("anna"));
+        assignments.setExplicitInspectors(1, List.of("anna"));
+
+        assertEquals(201, administrator.post("/api/clients/Acme/managers", "{\"username\":\"anna\"}").statusCode());
+        assertTrue(administrator.get("/api/clients/Acme/managers").body().contains("anna"));
+        assertFalse(administrator.get("/api/clients/Acme/associates").body().contains("anna"));
+        assertTrue(assignments.inspectors(1).contains("anna"));
+
+        assignments.setRevokeFailure(true);
+        assertProblem(administrator.delete("/api/clients/Acme/managers/anna"), 503, "ASSIGNMENT_INCOMPLETE");
+        assertTrue(assignments.managers(1).contains("anna"));
+        assertFalse(assignments.inspectors(1).contains("anna"));
+        assertFalse(assignments.associates(1).contains("anna"));
+        assertEquals(204, administrator.delete("/api/clients/Acme/managers/anna").statusCode());
+        assertProblem(administrator.delete("/api/clients/Acme/managers/anna"), 404, "ASSIGNMENT_NOT_FOUND");
+    }
+
     @Test void passwordChangeAndCsrfAreEnforced() {
         SliceHttpClient forcedPasswordChange = login("password-change-required-admin");
         assertProblem(forcedPasswordChange.get("/api/clients/unknown/managers"), 403, "PASSWORD_CHANGE_REQUIRED");
@@ -174,6 +193,9 @@ class ManagerHttpSliceTest {
                 503, "RIGHTS_SETUP_UNAVAILABLE");
         assertProblem(administrator.delete("/api/clients/Acme/managers/anna"), 503, "RIGHTS_SETUP_UNAVAILABLE");
         access.setAuthoritiesAvailable(true);
+        assignments.setManagers(1, List.of("anna"));
+        assignments.setAssociates(1, List.of("anna"));
+        assignments.setExplicitInspectors(1, List.of("anna"));
         assignments.setAssignmentFailure(true);
         assertProblem(administrator.delete("/api/clients/Acme/managers/anna"), 503, "ASSIGNMENT_INCOMPLETE");
         assertProblem(administrator.post("/api/clients/Acme/managers", "{\"username\":\"anna\"}"),

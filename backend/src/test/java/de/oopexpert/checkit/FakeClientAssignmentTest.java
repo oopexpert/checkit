@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 class FakeClientAssignmentTest {
     @Test
-    void normalizesVisibleAndTechnicalAccountsAndCanSimulateMissingReader() {
+    void normalizesVisibleAndTechnicalAccounts() {
         FakeClientAssignment fake = new FakeClientAssignment();
         fake.setUsernames(List.of(" Anna ", "BOB"));
         fake.setTechnicalUsernames(List.of("BatchUser"));
@@ -31,14 +31,19 @@ class FakeClientAssignmentTest {
     }
 
     @Test
-    void managerAssignmentsAreIdempotentAndReconciliationAcceptsEmptyBatch() {
+    void managerAssignmentsAreIdempotent() {
         FakeClientAssignment fake = new FakeClientAssignment();
+        fake.setAssociates(12, List.of("anna"));
+        fake.setExplicitInspectors(12, List.of("anna"));
         assertEquals(AssignmentChange.CHANGED, fake.assignManager(12, " Anna "));
         assertEquals(AssignmentChange.UNCHANGED, fake.assignManager(12, "ANNA"));
+        assertFalse(fake.associates(12).contains("anna"), "Manager bleiben aus der Zugehörigenliste ausgeblendet");
+        assertTrue(fake.inspectors(12).contains("anna"), "Beförderung lässt explizite Prüferrolle bestehen");
         assertEquals(List.of("anna"), fake.managers(12));
         assertEquals(AssignmentChange.CHANGED, fake.revokeManager(12, "anna"));
+        assertFalse(fake.associates(12).contains("anna"));
+        assertFalse(fake.inspectors(12).contains("anna"));
         assertEquals(AssignmentChange.UNCHANGED, fake.revokeManager(12, "anna"));
-        fake.reconcileReaders(List.of());
     }
 
     @Test
@@ -93,21 +98,4 @@ class FakeClientAssignmentTest {
                 () -> fake.assignInspector(12, "anna"));
     }
 
-    @Test
-    void releasingReadersCountsOnlyOtherManagerMandatesAndRecordsFailures() {
-        FakeClientAssignment fake = new FakeClientAssignment();
-        fake.setManagers(1, List.of("anna", "bob"));
-        fake.setManagers(2, List.of("bob"));
-        fake.setReader("anna", true);
-        fake.setReader("bob", true);
-
-        fake.releaseReaders(1, List.of("anna", "bob"));
-        assertFalse(fake.hasReader("anna"));
-        assertTrue(fake.hasReader("bob"));
-        assertEquals(List.of("releaseReaders:1"), fake.calls());
-
-        fake.failNext("releaseReaders:1", new IllegalStateException("injected"));
-        assertThrows(IllegalStateException.class, () -> fake.releaseReaders(1, List.of("anna")));
-        assertEquals(List.of("releaseReaders:1", "releaseReaders:1"), fake.calls());
-    }
 }

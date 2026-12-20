@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,7 +10,6 @@ import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.ClientAccessPort;
 import de.oopexpert.checkit.ClientAssignmentPort;
 import de.oopexpert.checkit.domain.assignment.AssignmentChange;
-import de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException;
 import de.oopexpert.checkit.domain.assignment.AssignmentLogEntry;
 import de.oopexpert.checkit.domain.identity.AuthenticatedUser;
 import de.oopexpert.checkit.domain.client.ClientRef;
@@ -28,7 +28,6 @@ class ManagerAssignmentServiceTest {
     private final List<AssignmentLogEntry> entries = new ArrayList<>();
     private final FakeAssignments assignments = new FakeAssignments();
     private boolean failAuthorities;
-    private boolean incomplete;
     private boolean unchangedAssignment;
     private boolean unchangedRevoke;
     private RuntimeException assignmentFailure;
@@ -38,11 +37,12 @@ class ManagerAssignmentServiceTest {
         operations.clear();
         entries.clear();
         assignments.managers.clear();
+        assignments.associates.clear();
+        assignments.inspectors.clear();
         assignments.users = List.of("anna", "bob", "charlie");
         assignments.admins = Set.of("security_admin");
         assignments.technical = Set.of("service_account");
         failAuthorities = false;
-        incomplete = false;
         unchangedAssignment = false;
         unchangedRevoke = false;
         assignmentFailure = null;
@@ -89,14 +89,6 @@ class ManagerAssignmentServiceTest {
         assertEquals(List.of("ensureAuthorities"), operations);
         assertTrue(assignments.managers.isEmpty());
         assertTrue(failure.getMessage().contains("RIGHTS_SETUP_UNAVAILABLE"));
-    }
-
-    @Test
-    void incompleteAssignmentYields503AndLogsFailed() {
-        incomplete = true;
-        assertThrows(AssignmentIncompleteException.class, () -> service().assign(ref(), "anna"));
-        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
-        assertEquals("ASSIGNMENT_INCOMPLETE", entries.getFirst().reason());
     }
 
     @Test
@@ -169,10 +161,56 @@ class ManagerAssignmentServiceTest {
     }
 
     @Test
+    void promotionKeepsAccessAndIsOneStep() {
+        assignments.associates.add("anna");
+        assignments.inspectors.add("anna");
+
+        service().assign(ref(), "anna");
+
+        assertEquals(List.of("ensureAuthorities", "ensureRegistered", "exists:anna", "administrators", "assign"), operations);
+        assertTrue(assignments.managers.contains("anna"));
+        assertTrue(assignments.associates.contains("anna"));
+        assertTrue(assignments.inspectors.contains("anna"));
+    }
+
+    @Test
+    void revokeRemovesExplicitInspectorAndAssociationBeforeManager() {
+        assignments.managers.add("anna");
+        assignments.associates.add("anna");
+        assignments.inspectors.add("anna");
+
+        service().revokeManager(ref(), "anna");
+
+        assertEquals(List.of("ensureAuthorities", "revokeInspector", "revokeAssociate", "revokeManager"), operations);
+        assertTrue(assignments.managers.isEmpty());
+        assertTrue(assignments.associates.isEmpty());
+        assertTrue(assignments.inspectors.isEmpty());
+    }
+
+    @Test
+    void partialFailureKeepsManagerAndRetryCompletes() {
+        assignments.managers.add("anna");
+        assignments.associates.add("anna");
+        assignments.inspectors.add("anna");
+        assignments.failAt = "revokeAssociate";
+
+        assertThrows(IllegalStateException.class, () -> service().revokeManager(ref(), "anna"));
+        assertTrue(assignments.managers.contains("anna"));
+        assertFalse(assignments.inspectors.contains("anna"));
+        assertTrue(assignments.associates.contains("anna"));
+
+        operations.clear();
+        service().revokeManager(ref(), "anna");
+        assertEquals(List.of("ensureAuthorities", "revokeAssociate", "revokeManager"), operations);
+        assertTrue(assignments.managers.isEmpty());
+        assertTrue(assignments.associates.isEmpty());
+    }
+
+    @Test
     void revokeChecksRightsFirstLogsSuccessAndAllowsFinalManagerAndRetryAfterPartialFailure() {
         assignments.managers.add("anna");
         service().revokeManager(ref(), " ANNA ");
-        assertEquals(List.of("ensureAuthorities", "revoke"), operations);
+        assertEquals(List.of("ensureAuthorities", "revokeManager"), operations);
         assertTrue(assignments.managers.isEmpty());
         assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
         assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
@@ -193,13 +231,7 @@ class ManagerAssignmentServiceTest {
         assertTrue(entries.isEmpty());
 
         unchangedRevoke = false;
-        incomplete = true;
-        assertThrows(AssignmentIncompleteException.class, () -> service().revokeManager(ref(), "anna"));
-        assertEquals(AssignmentLogEntry.Outcome.FAILED, entries.getFirst().outcome());
-        assertEquals("ASSIGNMENT_INCOMPLETE", entries.getFirst().reason());
-
         entries.clear();
-        incomplete = false;
         assignments.managers.add("anna");
         service().revokeManager(ref(), "anna");
         assertEquals(AssignmentLogEntry.Outcome.SUCCESS, entries.getFirst().outcome());
@@ -212,7 +244,7 @@ class ManagerAssignmentServiceTest {
         assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
                 () -> service().revokeManager(ref(), "anna"));
 
-        assertEquals(List.of("ensureAuthorities", "revoke"), operations);
+        assertEquals(List.of("ensureAuthorities", "revokeManager"), operations);
         assertEquals(AssignmentLogEntry.Action.REVOKE, entries.getFirst().action());
         assertEquals(AssignmentLogEntry.Outcome.DENIED, entries.getFirst().outcome());
         assertEquals("FORBIDDEN", entries.getFirst().reason());
@@ -244,6 +276,9 @@ class ManagerAssignmentServiceTest {
         private Set<String> admins = Set.of();
         private Set<String> technical = Set.of();
         private final Set<String> managers = new LinkedHashSet<>();
+        private final Set<String> associates = new LinkedHashSet<>();
+        private final Set<String> inspectors = new LinkedHashSet<>();
+        private String failAt;
 
         @Override public List<String> managers(long clientId) { return List.copyOf(managers); }
         @Override public List<String> listUsernames() { return users.stream().filter(name -> !technical.contains(name)).toList(); }
@@ -258,16 +293,29 @@ class ManagerAssignmentServiceTest {
         @Override public AssignmentChange assignManager(long clientId, String username) {
             operations.add("assign");
             if (assignmentFailure != null) throw assignmentFailure;
-            if (incomplete) throw new AssignmentIncompleteException();
             if (unchangedAssignment) return AssignmentChange.UNCHANGED;
             return managers.add(username) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
         }
         @Override public AssignmentChange revokeManager(long clientId, String username) {
-            operations.add("revoke");
+            if (inspectors.contains(username)) {
+                step("revokeInspector");
+                inspectors.remove(username);
+            }
+            if (associates.contains(username)) {
+                step("revokeAssociate");
+                associates.remove(username);
+            }
+            step("revokeManager");
             if (assignmentFailure != null) throw assignmentFailure;
-            if (incomplete) throw new AssignmentIncompleteException();
             return unchangedRevoke ? AssignmentChange.UNCHANGED
                     : managers.remove(username) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+        }
+        private void step(String operation) {
+            operations.add(operation);
+            if (operation.equals(failAt)) {
+                failAt = null;
+                throw new IllegalStateException("injected " + operation);
+            }
         }
     }
 }

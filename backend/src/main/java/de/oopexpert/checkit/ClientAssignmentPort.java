@@ -3,7 +3,6 @@ package de.oopexpert.checkit;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Set;
-import java.util.Collection;
 
 @Injectable(profiles = "port")
 public class ClientAssignmentPort {
@@ -35,6 +34,4 @@ public class ClientAssignmentPort {
     public de.oopexpert.checkit.domain.assignment.AssignmentChange revokeInspector(long clientId, String username) {
         throw new UnsupportedOperationException();
     }
-    public void reconcileReaders(Collection<String> usernames) { throw new UnsupportedOperationException(); }
-    public void releaseReaders(long clientId, Collection<String> usernames) { throw new UnsupportedOperationException(); }
 }

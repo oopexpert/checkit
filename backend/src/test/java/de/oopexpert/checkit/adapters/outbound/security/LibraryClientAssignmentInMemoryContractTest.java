@@ -6,12 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import de.oopexpert.security.domain.model.ids.SubjectId;
 import org.junit.jupiter.api.Test;
 
@@ -109,6 +109,48 @@ class LibraryClientAssignmentInMemoryContractTest extends LibraryClientAssignmen
     }
 
     @Test
+    void managerRevokeRemovesInspectorThenAssociateThenManagerAndRetryKeepsManagerUntilLastStep() {
+        admin(() -> {
+            grant("target", roleAuthority("ROLE_ASSOCIATE"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE));
+            grant("target", roleAuthority("ROLE_INSPECTOR"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE));
+            assignments.assignManager(1, "target");
+        });
+
+        AtomicBoolean observedSafeBoundary = new AtomicBoolean();
+        onAssignmentStep(step -> {
+            if (!step.equals("revoke_manager_before_associate_revoke")) return;
+            assertTrue(currentSecurity().getPermission(SubjectId.of(userId("target")), roleAuthority("ROLE_INSPECTOR"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isEmpty(),
+                    "Pruefer-Berechtigung wird vor Zugehoerigkeit entzogen");
+            assertTrue(currentSecurity().getPermission(SubjectId.of(userId("target")), roleAuthority("ROLE_ASSOCIATE"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isPresent(),
+                    "Zugehoerigkeit bleibt am Hook vor ihrem Entzug bestehen");
+            observedSafeBoundary.set(true);
+        });
+        try {
+            failNextAssignmentStep("revoke_manager_before_associate_revoke");
+            admin(() -> assertThrows(de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException.class,
+                    () -> assignments.revokeManager(1, "target")));
+        } finally {
+            onAssignmentStep(step -> { });
+        }
+        assertTrue(observedSafeBoundary.get());
+        admin(() -> {
+            assertTrue(assignments.managers(1).contains("target"));
+            assertFalse(assignments.inspectors(1).contains("target"));
+            assertTrue(currentSecurity().getPermission(SubjectId.of(userId("target")), roleAuthority("ROLE_ASSOCIATE"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isPresent());
+            assertEquals(de.oopexpert.checkit.domain.assignment.AssignmentChange.CHANGED,
+                    assignments.revokeManager(1, "target"));
+            assertFalse(assignments.managers(1).contains("target"));
+            assertTrue(currentSecurity().getPermission(SubjectId.of(userId("target")), roleAuthority("ROLE_ASSOCIATE"),
+                    new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isEmpty());
+        });
+    }
+
+    @Test
     void revokeCascadesInspectorBeforeAssociationAndRetryHealsPartialFailure() {
         admin(() -> {
             createTestUser("cascade_member");
@@ -169,54 +211,6 @@ class LibraryClientAssignmentInMemoryContractTest extends LibraryClientAssignmen
                     roleAuthority("ROLE_INSPECTOR"), new de.oopexpert.security.domain.model.ids.SecuredObjectId(1, CLIENT_TYPE)).isPresent());
         });
     }
-    @Test
-    void serializesReaderReconciliationAcrossConcurrentAssignments() throws Exception {
-        admin(() -> createTestUser("target_lock"));
-        CountDownLatch firstAtReaderStep = new CountDownLatch(1);
-        CountDownLatch secondStarted = new CountDownLatch(1);
-        CountDownLatch releaseFirst = new CountDownLatch(1);
-        AtomicBoolean firstCallback = new AtomicBoolean(true);
-        onAssignmentStep(step -> {
-            if (!step.equals("assign_reader_before_reader_grant")) return;
-            if (!firstCallback.compareAndSet(true, false)) {
-                return;
-            }
-            firstAtReaderStep.countDown();
-            try {
-                if (!releaseFirst.await(5, TimeUnit.SECONDS)) throw new AssertionError("first assignment was not released");
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new AssertionError(interrupted);
-            }
-        });
-
-        ExecutorService workers = Executors.newFixedThreadPool(2);
-        try {
-            Future<?> first = workers.submit(() -> as(ADMIN, () -> assignments.assignManager(1, "target_lock")));
-            assertTrue(firstAtReaderStep.await(5, TimeUnit.SECONDS), "first assignment reached reader reconciliation");
-            Future<?> second = workers.submit(() -> {
-                secondStarted.countDown();
-                return as(ADMIN, () -> assignments.assignManager(2, "target_lock"));
-            });
-            assertTrue(secondStarted.await(5, TimeUnit.SECONDS), "second assignment started");
-
-            assertFalse(isCompleteWithin(second, 300, TimeUnit.MILLISECONDS),
-                    "second assignment must wait while reader reconciliation is locked");
-            releaseFirst.countDown();
-            first.get(5, TimeUnit.SECONDS);
-            second.get(5, TimeUnit.SECONDS);
-            admin(() -> {
-                assertTrue(assignments.managers(1).contains("target_lock"));
-                assertTrue(assignments.managers(2).contains("target_lock"));
-                assertEquals(1, readerPermissionCount("target_lock"));
-            });
-        } finally {
-            releaseFirst.countDown();
-            workers.shutdownNow();
-            onAssignmentStep(step -> { });
-        }
-    }
-
     private static boolean isCompleteWithin(Future<?> future, long timeout, TimeUnit unit) throws Exception {
         try {
             future.get(timeout, unit);

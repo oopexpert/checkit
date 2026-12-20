@@ -22,11 +22,9 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     private final java.util.Map<Long, List<String>> explicitInspectorsByClient = new java.util.LinkedHashMap<>();
     private boolean userSelectionAvailable = true;
     private boolean assignmentFailure;
-    private boolean revokeFailure;
-    private final Set<String> partialRevokes = new java.util.LinkedHashSet<>();
+    private boolean managerRevocationFailure;
     private final List<String> callLog = new java.util.ArrayList<>();
     private final java.util.Map<String, RuntimeException> callFailures = new java.util.LinkedHashMap<>();
-    private final Set<String> readerUsers = new java.util.LinkedHashSet<>();
 
     public FakeClientAssignment() { }
 
@@ -54,14 +52,10 @@ public class FakeClientAssignment extends ClientAssignmentPort {
     }
     public void setUserSelectionAvailable(boolean available) { userSelectionAvailable = available; }
     public void setAssignmentFailure(boolean failure) { assignmentFailure = failure; }
-    public void setRevokeFailure(boolean failure) { revokeFailure = failure; }
+    public void setRevokeFailure(boolean failure) { managerRevocationFailure = failure; }
     public List<String> calls() { return List.copyOf(callLog); }
     public void clearCalls() { callLog.clear(); }
     public void failNext(String call, RuntimeException failure) { callFailures.put(call, failure); }
-    public void setReader(String username, boolean enabled) {
-        if (enabled) readerUsers.add(normalize(username)); else readerUsers.remove(normalize(username));
-    }
-    public boolean hasReader(String username) { return readerUsers.contains(normalize(username)); }
     private void called(String call) {
         callLog.add(call);
         RuntimeException failure = callFailures.remove(call);
@@ -71,8 +65,8 @@ public class FakeClientAssignment extends ClientAssignmentPort {
         usernames = List.of(); technicalUsernames = List.of(); administratorNames = Set.of();
         managersByClient.clear(); inspectorsByClient.clear(); explicitInspectorsByClient.clear(); assignedManagersByClient.clear(); assignedInspectorsByClient.clear();
         associatesByClient.clear(); assignedAssociatesByClient.clear();
-        userSelectionAvailable = true; assignmentFailure = false; revokeFailure = false; partialRevokes.clear();
-        callLog.clear(); callFailures.clear(); readerUsers.clear();
+        userSelectionAvailable = true; assignmentFailure = false; managerRevocationFailure = false;
+        callLog.clear(); callFailures.clear();
     }
 
     @Override public List<String> listUsernames() {
@@ -173,26 +167,43 @@ public class FakeClientAssignment extends ClientAssignmentPort {
                 .add(normalize(username)) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
     @Override public AssignmentChange revokeManager(long clientId, String username) {
-        String key = clientId + ":" + normalize(username);
-        if (partialRevokes.remove(key)) return AssignmentChange.CHANGED;
+        String normalized = normalize(username);
+        boolean assigned = assignedManagersByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>())
+                .contains(normalized) || managersByClient.getOrDefault(clientId, List.of()).contains(normalized);
+        if (!assigned) return AssignmentChange.UNCHANGED;
         if (assignmentFailure) throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
-        if (revokeFailure) {
-            assignedManagersByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(normalize(username));
-            List<String> configured = managersByClient.getOrDefault(clientId, List.of());
-            managersByClient.put(clientId, configured.stream().filter(name -> !name.equals(normalize(username))).toList());
-            partialRevokes.add(key);
-            revokeFailure = false;
-            throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
-        }
-        if (managersByClient.getOrDefault(clientId, List.of()).contains(normalize(username))) {
-            List<String> remaining = managersByClient.get(clientId).stream()
-                    .filter(name -> !name.equals(normalize(username))).toList();
-            managersByClient.put(clientId, remaining);
+
+        boolean earlierRevoked = false;
+        try {
+            if (inspectors(clientId).contains(normalized)) {
+                called("revoke_manager_before_inspector_revoke");
+                removeInspector(clientId, normalized);
+                earlierRevoked = true;
+            }
+            boolean explicitAssociate = associatesByClient.getOrDefault(clientId, List.of()).contains(normalized)
+                    || assignedAssociatesByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).contains(normalized);
+            if (explicitAssociate) {
+                called("revoke_manager_before_associate_revoke");
+                associatesByClient.put(clientId, associatesByClient.getOrDefault(clientId, List.of()).stream()
+                        .filter(name -> !name.equals(normalized)).toList());
+                assignedAssociatesByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(normalized);
+                earlierRevoked = true;
+            }
+            if (managerRevocationFailure) {
+                managerRevocationFailure = false;
+                throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
+            }
+            called("revoke_manager_before_manager_revoke");
+            assignedManagersByClient.getOrDefault(clientId, new java.util.LinkedHashSet<>()).remove(normalized);
+            managersByClient.put(clientId, managersByClient.getOrDefault(clientId, List.of()).stream()
+                    .filter(name -> !name.equals(normalized)).toList());
             return AssignmentChange.CHANGED;
+        } catch (RuntimeException failure) {
+            if (earlierRevoked) {
+                throw new de.oopexpert.checkit.domain.assignment.AssignmentIncompleteException();
+            }
+            throw failure;
         }
-        java.util.Set<String> managers = assignedManagersByClient.get(clientId);
-        return managers != null && managers.remove(normalize(username))
-                ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
     }
     @Override public de.oopexpert.checkit.domain.assignment.AssociateRevocation revokeAssociate(long clientId, String username) {
         String normalized = normalize(username);
@@ -237,29 +248,6 @@ public class FakeClientAssignment extends ClientAssignmentPort {
         List<String> configured = inspectorsByClient.getOrDefault(clientId, List.of());
         inspectorsByClient.put(clientId, configured.stream().filter(name -> !name.equals(username)).toList());
     }
-    @Override public void reconcileReaders(java.util.Collection<String> usernames) {
-        called("reconcileReaders");
-        for (String username : usernames) {
-            if (managersByClient.values().stream().anyMatch(names -> names.contains(normalize(username)))
-                    || assignedManagersByClient.values().stream().anyMatch(names -> names.contains(normalize(username)))) {
-                readerUsers.add(normalize(username));
-            }
-        }
-    }
-    @Override public void releaseReaders(long clientId, java.util.Collection<String> usernames) {
-        called("releaseReaders:" + clientId);
-        for (String username : usernames) {
-            String normalized = normalize(username);
-            boolean otherMandate = managersByClient.entrySet().stream()
-                    .filter(entry -> entry.getKey() != clientId)
-                    .anyMatch(entry -> entry.getValue().contains(normalized))
-                    || assignedManagersByClient.entrySet().stream()
-                            .filter(entry -> entry.getKey() != clientId)
-                            .anyMatch(entry -> entry.getValue().contains(normalized));
-            if (!otherMandate) readerUsers.remove(normalized);
-        }
-    }
-
     private static List<String> normalized(List<String> values) {
         return List.copyOf(new LinkedHashSet<>(values.stream().map(FakeClientAssignment::normalize).toList()));
     }

@@ -15,7 +15,6 @@ import de.oopexpert.security.domain.model.ids.SecuredObjectId;
 import de.oopexpert.security.ports.inbound.command.GrantPermissionCommand;
 import de.oopexpert.security.ports.inbound.view.UserView;
 import de.oopexpert.security.ports.inbound.view.PermissionView;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -28,8 +27,6 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
     private static final String INSPECT_REFERENCE = "RIGHT_INSPECT";
     private static final String MANAGER_REFERENCE = "ROLE_MANAGER";
     private static final String ASSOCIATE_REFERENCE = "ROLE_ASSOCIATE";
-    private static final String READER_REFERENCE = "ROLE_USER_DIRECTORY_READER";
-    private static final String MANAGE_RIGHT_REFERENCE = "RIGHT_MANAGE";
     private static final String CLIENT_TYPE = ClientSecuredObject.class.getName();
     private static final Object ASSIGNMENT_LOCK = new Object();
 
@@ -131,8 +128,7 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
             } catch (RuntimeException failure) {
                 throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
             }
-            boolean repaired = reconcileAfterMainStep(user, "assign_reader");
-            return created || repaired ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
+            return created ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
         }
     }
 
@@ -294,84 +290,57 @@ public class LibraryClientAssignment extends ClientAssignmentPort {
         synchronized (ASSIGNMENT_LOCK) {
             Optional<UserView> user = resolveUser(username);
             if (user.isEmpty()) return AssignmentChange.UNCHANGED;
-            Optional<PermissionView> permission;
+            SecuredObjectId target = new SecuredObjectId(clientId, CLIENT_TYPE);
+            AuthorityId manager = referenceAuthority(MANAGER_REFERENCE);
+            Optional<PermissionView> managerPermission;
             try {
-                permission = security.useCase().getPermission(user.orElseThrow().subjectId(),
-                        referenceAuthority(MANAGER_REFERENCE), new SecuredObjectId(clientId, CLIENT_TYPE));
+                managerPermission = security.useCase().getPermission(user.orElseThrow().subjectId(), manager, target);
             } catch (RuntimeException failure) {
                 throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
             }
-            if (permission.isEmpty()) {
-                return reconcile(user.orElseThrow()) ? AssignmentChange.CHANGED : AssignmentChange.UNCHANGED;
-            }
+            if (managerPermission.isEmpty()) return AssignmentChange.UNCHANGED;
+
+            boolean earlierRevoked = false;
+            AuthorityId inspector = referenceAuthority("ROLE_INSPECTOR");
+            Optional<PermissionView> inspectorPermission;
             try {
-                security.useCase().revokePermission(permission.orElseThrow().id());
+                inspectorPermission = security.useCase().getPermission(user.orElseThrow().subjectId(), inspector, target);
+                if (inspectorPermission.isPresent()) {
+                    assignmentStepCompleted("revoke_manager_before_inspector_revoke");
+                    security.useCase().revokePermission(inspectorPermission.orElseThrow().id());
+                    earlierRevoked = true;
+                }
             } catch (RuntimeException failure) {
-                throw translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
+                throw managerRevocationFailure(failure, earlierRevoked);
             }
-            reconcileAfterMainStep(user.orElseThrow(), "revoke_reader");
+
+            Optional<PermissionView> associatePermission;
+            try {
+                associatePermission = security.useCase().getPermission(user.orElseThrow().subjectId(),
+                        referenceAuthority(ASSOCIATE_REFERENCE), target);
+                if (associatePermission.isPresent()) {
+                    assignmentStepCompleted("revoke_manager_before_associate_revoke");
+                    security.useCase().revokePermission(associatePermission.orElseThrow().id());
+                    earlierRevoked = true;
+                }
+            } catch (RuntimeException failure) {
+                throw managerRevocationFailure(failure, earlierRevoked);
+            }
+
+            try {
+                assignmentStepCompleted("revoke_manager_before_manager_revoke");
+                security.useCase().revokePermission(managerPermission.orElseThrow().id());
+            } catch (RuntimeException failure) {
+                throw managerRevocationFailure(failure, earlierRevoked);
+            }
             return AssignmentChange.CHANGED;
         }
     }
 
-    @Override
-    public void reconcileReaders(Collection<String> usernames) {
-        synchronized (ASSIGNMENT_LOCK) {
-            for (String username : usernames) {
-                resolveUser(username).ifPresent(this::reconcile);
-            }
-        }
-    }
-
-    @Override
-    public void releaseReaders(long clientId, Collection<String> usernames) {
-        synchronized (ASSIGNMENT_LOCK) {
-            withTranslation(() -> {
-                for (String username : usernames) {
-                    resolveUser(username).ifPresent(user -> reconcile(user, "release", clientId));
-                }
-                return null;
-            }, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
-        }
-    }
-
-    private boolean reconcileAfterMainStep(UserView user, String operation) {
-        try {
-            return reconcile(user, operation);
-        } catch (RuntimeException failure) {
-            if (failure instanceof AssignmentIncompleteException incomplete) throw incomplete;
-            throw new AssignmentIncompleteException();
-        }
-    }
-
-    private boolean reconcile(UserView user) {
-        return reconcile(user, "reconcile");
-    }
-
-    private boolean reconcile(UserView user, String operation) {
-        return reconcile(user, operation, null);
-    }
-
-    private boolean reconcile(UserView user, String operation, Long excludedClientId) {
-        var useCase = security.useCase();
-        int managerClientCount = (int) useCase.getPermittedSecuredObjects(user.subjectId(),
-                referenceRight(MANAGE_RIGHT_REFERENCE), ClientSecuredObject.class).stream()
-                .filter(client -> excludedClientId == null || client.id().id() != excludedClientId)
-                .count();
-        AuthorityId reader = referenceAuthority(READER_REFERENCE);
-        SecuredObjectId root = security.rootTarget();
-        Optional<PermissionView> existing = useCase.getPermission(user.subjectId(), reader, root);
-        if (managerClientCount > 0 && existing.isEmpty()) {
-            assignmentStepCompleted(operation + "_before_reader_grant");
-            useCase.grantPermission(new GrantPermissionCommand(user.subjectId(), reader, root));
-            return true;
-        }
-        if (managerClientCount == 0 && existing.isPresent()) {
-            assignmentStepCompleted(operation + "_before_reader_revoke");
-            useCase.revokePermission(existing.orElseThrow().id());
-            return true;
-        }
-        return false;
+    private RuntimeException managerRevocationFailure(RuntimeException failure, boolean earlierRevoked) {
+        if (earlierRevoked) return new AssignmentIncompleteException();
+        return failure instanceof AssignmentIncompleteException ? failure
+                : translator.translate(failure, SecurityExceptionTranslator.Operation.CLIENT_OBJECT);
     }
 
     protected void assignmentStepCompleted(String step) { }

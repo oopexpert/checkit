@@ -209,11 +209,14 @@ describe('ManagersPage', () => {
 
   it('bestätigt den Entzug mit Name und Folge, startet sicher, erlaubt Escape und belässt die Liste', async () => {
     vi.mocked(fetchManagers).mockResolvedValue(managerList(['anna']));
-    renderPage();
+    const { container } = renderWithI18n(<main><RouterProvider router={createMemoryRouter([
+      { path: '/clients/:client/managers', element: <ManagersPage /> },
+    ], { initialEntries: ['/clients/%C3%84hre%20%26%20Co/managers'] })} /></main>);
     const trigger = await screen.findByRole('button', { name: 'Manager entziehen: anna' });
     await userEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Manager „anna“ entziehen?' });
-    expect(dialog).toHaveTextContent('anna verliert den Zugriff auf die Fachdaten von Ähre & Co. Zugeordnete Prüfer bleiben bestehen.');
+    expect(dialog).toHaveTextContent('anna verliert den Zugriff auf Ähre & Co vollständig, auch als Prüfer. Soll anna weiter dazugehören, ordnen Sie sie danach als Zugehörige zu.');
+    expect(await runAxe(container)).toEqual([]);
     expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     await waitFor(() => expect(dialog).not.toBeVisible());
@@ -221,9 +224,12 @@ describe('ManagersPage', () => {
     expect(screen.getByText('anna', { selector: 'li span' })).toBeInTheDocument();
     expect(revokeManager).not.toHaveBeenCalled();
     await userEvent.click(trigger);
-    fireEvent(dialog, new Event('cancel', { cancelable: true }));
-    await waitFor(() => expect(dialog).not.toBeVisible());
+    const escapeDialog = screen.getByRole('dialog');
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    fireEvent(escapeDialog, new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(escapeDialog).not.toBeVisible());
     expect(trigger).toHaveFocus();
+    expect(revokeManager).not.toHaveBeenCalled();
   });
 
   it('entzieht den letzten Manager, aktualisiert Zählung und Auswahl und setzt den Fokus zurück', async () => {
@@ -245,9 +251,12 @@ describe('ManagersPage', () => {
     vi.mocked(fetchManagers).mockResolvedValue(managerList(['anna']));
     vi.mocked(revokeManager).mockRejectedValueOnce(new ApiError(503, 'ASSIGNMENT_INCOMPLETE', [], 'request-503'))
       .mockResolvedValueOnce(undefined);
-    renderPage();
+    const { container } = renderWithI18n(<main><RouterProvider router={createMemoryRouter([
+      { path: '/clients/:client/managers', element: <ManagersPage /> },
+    ], { initialEntries: ['/clients/%C3%84hre%20%26%20Co/managers'] })} /></main>);
     await userEvent.click(await screen.findByRole('button', { name: 'Manager entziehen: anna' }));
     const confirm = screen.getByRole('dialog').querySelector('button.button--danger')!;
+    expect(await runAxe(container)).toEqual([]);
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     expect(revokeManager).toHaveBeenCalledTimes(1);

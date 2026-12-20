@@ -34,8 +34,6 @@ abstract class LibraryClientAssignmentFixture {
     static final String MANAGE_RIGHT = "CHECKIT_CLIENT_MANAGE";
     static final String INSPECTOR_ROLE = "CheckIt Inspector";
     static final String MANAGER_ROLE = "CheckIt Manager";
-    static final String READER_ROLE = "CheckIt User Directory Reader";
-    static final String READER_REFERENCE = "ROLE_USER_DIRECTORY_READER";
 
     protected final Map<Long, ClientSecuredObject> clients = new LinkedHashMap<>();
     protected LibraryClientAssignment assignments;
@@ -47,7 +45,6 @@ abstract class LibraryClientAssignmentFixture {
     private SecurityUseCase security;
     private AuthorityId manager;
     private AuthorityId inspector;
-    private AuthorityId reader;
     private String failAssignmentStep;
 
     protected SecurityConfig securityConfig() {
@@ -82,7 +79,7 @@ abstract class LibraryClientAssignmentFixture {
         security = library.useCase();
         security.login(new LoginCommand(ADMIN, INITIAL_PASSWORD));
         security.changeOwnPassword(new ChangeOwnPasswordCommand(INITIAL_PASSWORD, PASSWORD));
-        for (String username : List.of("manager_a", "manager_b", "inspector", "reader", "ordinary", "target")) {
+        for (String username : List.of("manager_a", "manager_b", "inspector", "ordinary", "target")) {
             users.put(username, security.createUser(new CreateUserCommand(username, USER_PASSWORD)).id());
         }
         clients.values().forEach(client -> security.registerSecuredObject(
@@ -96,13 +93,11 @@ abstract class LibraryClientAssignmentFixture {
         clientAccess.ensureAuthorities();
         manager = authority("ROLE_MANAGER");
         inspector = authority("ROLE_INSPECTOR");
-        reader = authority(READER_REFERENCE);
         assignments = createClientAssignment(library, assignmentReferences);
         grant("manager_a", manager, client(1));
         grant("manager_b", manager, client(2));
         grant("inspector", inspector, client(1));
         grant("inspector", authority("ROLE_ASSOCIATE"), client(1));
-        grant("reader", reader, library.rootTarget());
         security.logout();
     }
 
@@ -169,18 +164,6 @@ abstract class LibraryClientAssignmentFixture {
     protected final <T> T as(String username, Supplier<T> action) {
         security.login(new LoginCommand(username, username.equals(ADMIN) ? PASSWORD : USER_PASSWORD));
         try { return action.get(); } finally { security.logout(); }
-    }
-
-    protected final boolean readerPermissionExists(String username) {
-        var target = security.getUsers().stream().filter(user -> user.name().equals(username)).findFirst().orElseThrow();
-        return security.getPermission(target.subjectId(), reader, library.rootTarget()).isPresent();
-    }
-
-    protected final long readerPermissionCount(String username) {
-        var target = security.getUsers().stream().filter(user -> user.name().equals(username)).findFirst().orElseThrow();
-        return security.getPermissions(target.subjectId()).stream()
-                .filter(permission -> permission.authorityId().equals(reader)
-                        && permission.target().equals(library.rootTarget())).count();
     }
 
     private AuthorityId authority(String key) {

@@ -1035,7 +1035,7 @@
     "revokeAccessible": "Manager entziehen: {{username}}",
     "revokePending": "Manager wird entzogen…",
     "revokeConfirmTitle": "Manager „{{username}}“ entziehen?",
-    "revokeConfirmDescription": "{{username}} verliert den Zugriff auf die Fachdaten von {{client}}. Zugeordnete Prüfer bleiben bestehen.",
+    "revokeConfirmDescription": "{{username}} verliert den Zugriff auf {{client}} vollständig, auch als Prüfer. Soll {{username}} weiter dazugehören, ordnen Sie sie danach als Zugehörige zu.",
     "cancel": "Abbrechen",
     "close": "Schließen"
   },

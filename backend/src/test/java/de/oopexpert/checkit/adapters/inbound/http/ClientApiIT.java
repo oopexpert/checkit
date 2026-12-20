@@ -18,8 +18,6 @@ import de.oopexpert.security.domain.model.SecurityAction;
 import de.oopexpert.security.domain.model.SecuritySystem;
 import de.oopexpert.security.domain.model.ids.SubjectId;
 import de.oopexpert.security.ports.inbound.command.CreateUserCommand;
-import de.oopexpert.security.ports.inbound.command.AddRightToRoleCommand;
-import de.oopexpert.security.ports.inbound.command.CreateRoleCommand;
 import de.oopexpert.security.ports.inbound.command.GrantPermissionCommand;
 import de.oopexpert.security.ports.inbound.command.LoginCommand;
 import de.oopexpert.security.ports.inbound.command.SetAllowedAuthoritiesCommand;
@@ -225,11 +223,14 @@ class ClientApiIT {
             var security = assembly.useCase();
             security.login(new LoginCommand("security_admin", ADMIN_PASSWORD));
             var user = security.createUser(new CreateUserCommand("directory_reader", USER_PASSWORD));
-            var role = security.getRoles().stream().filter(item -> item.name().equals("CheckIt User Directory Reader"))
-                    .findFirst().orElseThrow();
-            security.grantPermission(new GrantPermissionCommand(SubjectId.of(user.id()), role.authorityId(), assembly.rootTarget()));
             var userRead = security.getRights().stream()
                     .filter(right -> right.name().equals(SecurityAction.USER_READ.rightName())).findFirst().orElseThrow();
+            var rootAllowed = new java.util.LinkedHashSet<>(security.getAllowedAuthorities(SecuritySystem.class.getName())
+                    .stream().map(allowed -> allowed.authorityId()).toList());
+            rootAllowed.add(userRead.authorityId());
+            security.setAllowedAuthorities(new SetAllowedAuthoritiesCommand(SecuritySystem.class.getName(), rootAllowed));
+            security.grantPermission(new GrantPermissionCommand(SubjectId.of(user.id()), userRead.authorityId(),
+                    assembly.rootTarget()));
             assertTrue(security.hasPermission(SubjectId.of(user.id()), userRead.authorityId(), assembly.rootTarget()),
                     "test fixture must create a non-admin with USER_READ at root");
             security.logout();

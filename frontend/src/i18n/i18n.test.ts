@@ -212,6 +212,10 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.inspectors.revokeConfirmDescription).toBe('{{username}} kann {{client}} nicht mehr prüfen. Der Zugriff als Zugehöriger bleibt bestehen.');
   });
 
+  it('enthält den verbindlichen Hinweis beim Entzug der Managerrolle', () => {
+    expect(de.managers.revokeConfirmDescription).toBe('{{username}} verliert den Zugriff auf {{client}} vollständig, auch als Prüfer. Soll {{username}} weiter dazugehören, ordnen Sie sie danach als Zugehörige zu.');
+  });
+
   it('enthält die Texte der Prüfungsübersicht mit Bezugswörtern und Fortschritt', () => {
     expect(de.checks.overview.notFound).toBe('Diese Prüfung existiert nicht oder ist nicht zugänglich.');
     expect(de.checks.overview.completedLabel).toBe('Abgeschlossen am');
