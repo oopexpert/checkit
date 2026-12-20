@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 (2026-12-20)
+
+- feat: Zugehoerige je Mandant - Manager sieht nur noch Benutzer seiner Mandanten (Etappe Z1)
+- US-Z1.7: Rauchtest, Datenbasis und Demo fuer Zugehoerige je Mandant (Seed, Abschnitte, Altabschnitte)
+- US-Z1.6: Manager-Zuordnung und -Entzug ohne Leserolle, Rueckbau der Wurzelrolle im Bootstrap; Rauchtest in Z1.7
+- US-Z1.5: Manager vergibt die Pruefer-Rolle nur an Zugehoerige seines Mandanten; Rauchtest und Seed in Z1.7
+- US-Z1.4: Administrator entzieht Zugehoerige (Kaskade Pruefer, dann Zugehoeriger); Rauchtest in Z1.7
+- US-Z1.3: Administrator ordnet Zugehoerige einem Mandanten zu (Liste, Kandidaten, Zuordnen, V24); Rauchtest in Z1.7
+- US-Z1.2: Bestandsmigration der Pruefer, Uebergangsmodus, strenger Lesepfad (Pruefrecht und Sicht-Recht)
+- US-Z1.1: Rolle Zugehoeriger mit Recht Mandant sehen; Zugehoeriger ist kein Pruefer (forInspector)
+
 ## 0.6.0 (2026-12-19)
 
 - feat: intelligente Speicher-Warteschlange der Erfassung; Widerspruch zwischen Menge und Bewertung rot markiert
