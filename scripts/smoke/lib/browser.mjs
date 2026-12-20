@@ -1,10 +1,9 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { randomBytes } from 'node:crypto'
 import { argument, timeoutMs } from './config.mjs'
 import { S } from './state.mjs'
 
@@ -34,7 +33,7 @@ export function findChrome() {
 export const chromePath = findChrome()
 
 
-export const port = 19000 + randomBytes(2).readUInt16BE() % 40000
+export let port = 0
 
 export const pending = new Map()
 
@@ -322,12 +321,29 @@ export function safeDiagnosticText(value, limit = 180) {
 // Feste Browsersprache: Die Oberflaeche folgt der Browsersprache (en-* = Englisch), die Pruefungen erwarten deutsche Texte.
 const BROWSER_LANGUAGE = 'de-DE'
 
+// Chrome waehlt den Debug-Port selbst (--remote-debugging-port=0) und schreibt ihn als erste Zeile nach <Profil>/DevToolsActivePort.
+// Gleichzeitige Prozesse (Worker) teilen damit nie einen Port; frueher: zufaelliger Port ohne Pruefung auf Belegung. Das Profil ist je Prozess eigen.
+async function readDebugPort() {
+  const end = Date.now() + 15000
+  while (Date.now() < end) {
+    if (S.chrome.exitCode !== null) throw new Error('Chrome konnte nicht gestartet werden')
+    try {
+      const lines = (await readFile(join(S.profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)
+      const value = Number(lines[0])
+      if (lines.length > 1 && lines[1] !== '' && Number.isInteger(value) && value > 0) return value
+    } catch { /* Datei entsteht erst beim Start von Chrome */ }
+    await pause(50)
+  }
+  throw new Error('Zeitlimit: Chrome meldet den DevTools-Port nicht')
+}
+
 export async function startBrowser() {
   S.profile = await mkdtemp(join(tmpdir(), 'checkit-smoke-'))
   S.chrome = spawn(chromePath, [
-    '--headless=new', `--lang=${BROWSER_LANGUAGE}`, `--remote-debugging-port=${port}`, `--user-data-dir=${S.profile}`,
+    '--headless=new', `--lang=${BROWSER_LANGUAGE}`, '--remote-debugging-port=0', `--user-data-dir=${S.profile}`,
     '--window-size=1100,900', '--no-first-run', '--disable-gpu', '--disable-background-networking', 'about:blank',
   ], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' })
+  port = await readDebugPort()
   const debugUrl = `http://127.0.0.1:${port}/json`
   let targets
   await until(async () => {

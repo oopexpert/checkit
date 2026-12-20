@@ -18,6 +18,7 @@ import * as ui from './lib/ui.mjs'
 import * as auth from './lib/auth.mjs'
 import * as data from './lib/data.mjs'
 import * as stepTools from './lib/step.mjs'
+import * as worker from './lib/worker.mjs'
 import { run as runVortest } from './sections/vortest.mjs'
 import { run as runE2Mandanten } from './sections/e2-mandanten.mjs'
 import { runUserCreation as runManagerUserCreation, run as runManager } from './sections/e2-manager.mjs'
@@ -89,7 +90,7 @@ try {
     readFileSync: fs.readFileSync,
     writeFileSync: fs.writeFileSync,
     ...api, ...snapshot, ...paths, ...dataset, ...config, ...state, ...browser,
-    ...ui, ...auth, ...data, ...stepTools, K,
+    ...ui, ...auth, ...data, ...stepTools, ...worker, K,
   }
   paths.installPaths(ctx)
   await runVortest(ctx)

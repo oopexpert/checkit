@@ -48,6 +48,14 @@
 .PARAMETER Release
   Mit -Scope auto: erzwingt full (Etappen-/Release-Abnahme).
 
+.PARAMETER Workers
+  Zahl der parallelen Worker (Standard 1 = serieller Lauf, Befehlszeile und Verhalten wie bisher). Ab 2 startet das Skript
+  scripts/smoke/run-parallel.mjs statt smoke.mjs: serielle Phase (Vortest je Scope, Datenbasis), dann N Worker gegen denselben Stack,
+  konsolidierte Ausgabe im Format des seriellen Laufs (siehe README, "Worker-Modus"). Worker-Dateien: <Out>.w1, <Out>.w1.err, ...
+
+.PARAMETER Stagger
+  Versatz zwischen den Worker-Starts in Sekunden (nur mit -Workers ab 2, Standard 0).
+
 .PARAMETER DryRun
   Nur Scope entscheiden, Kopfzeile schreiben und die geplante Smoke-Befehlszeile ausgeben; kein Docker, kein Rauchtest.
 #>
@@ -60,6 +68,8 @@ param(
   [ValidateSet('auto', 'full', 'data')][string]$Scope = 'full',
   [string]$ScopeBase = 'HEAD',
   [switch]$Release,
+  [ValidateRange(1, 16)][int]$Workers = 1,
+  [ValidateRange(0, 600)][int]$Stagger = 0,
   [switch]$DryRun
 )
 $ErrorActionPreference = 'Continue'
@@ -88,6 +98,12 @@ $header = if ($Scope -eq 'full') { '' } else {
 
 $smokeArgs = @('scripts/smoke/smoke.mjs', '--base-url', 'http://127.0.0.1:38081', '--basis', $Basis, '--compose-project', $Project)
 if ($resolved -eq 'data') { $smokeArgs += '--data-only' }
+if ($Workers -ge 2) {
+  # Paralleler Pfad: Starter statt smoke.mjs (serielle Phase Vortest + Datenbasis, dann N Worker, konsolidierte Ausgabe auf stdout).
+  # Die Worker-Dateien liegen neben der Ausgabe (<Out>.wK); mit -Workers 1 bleibt die Befehlszeile exakt die bisherige.
+  $smokeArgs[0] = 'scripts/smoke/run-parallel.mjs'
+  $smokeArgs += @('--workers', "$Workers", '--stagger', "$Stagger", '--out', $Out)
+}
 
 if ($DryRun) {
   $plannedCommand = "DRYRUN: node $($smokeArgs -join ' ')"

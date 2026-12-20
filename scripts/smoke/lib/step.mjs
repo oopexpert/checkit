@@ -1,4 +1,6 @@
 import { DATA_PREFIXES, onlyPrefix, dataOnly, DATA_SECTIONS, PRETEST_STEPS } from './config.mjs'
+import { sectionPrefixFor } from './parallel.mjs'
+import { workerSections, workerName, workerRanSections, noteWorkerSection, stopAfterBasis } from './worker.mjs'
 import { S } from './state.mjs'
 import { completed, safeDiagnosticText, evaluate, waitExpression, BrowserDeadError } from './browser.mjs'
 import { pressEscape, failureDiagnostic } from './ui.mjs'
@@ -11,13 +13,17 @@ export async function step(name, action) {
   if (name === 'US-2.9 Leerzustand Mandantenliste' && (onlyPrefix || dataOnly)) return
   if (name.startsWith('US-4.5 ') && name !== 'US-4.5 freigegebenes Profil bleibt auf derselben Seite unlöschbar') return
   const dataStep = DATA_PREFIXES.some((prefix) => name.startsWith(prefix))
+  if (stopAfterBasis && dataStep) return
+  if (workerSections && dataStep && !workerSections.has(sectionPrefixFor(name, DATA_PREFIXES))) return
   if (onlyPrefix && !name.startsWith(onlyPrefix)) return
   if (!onlyPrefix && dataOnly && !dataStep && !name.startsWith('Datenbasis')) return
   if (dataStep && !onlyPrefix && !S.dataPhase) return
   const start = Date.now()
   try {
     if (dataStep && !onlyPrefix) {
-      const section = DATA_SECTIONS.find((candidate) => name.startsWith(candidate.prefix))
+      // Laengstes passendes Praefix (eindeutig): "Z1 admin US-Z1.6 ..." gehoert zu "Z1 admin US-Z1.6 ", nicht zu "Z1 admin ".
+      const section = DATA_SECTIONS.find((candidate) => candidate.prefix === sectionPrefixFor(name, DATA_PREFIXES))
+      noteWorkerSection(section.prefix)
       const group = section.group ?? section.prefix
       // Vorbereitung nur beim Wechsel des ABSCHNITTS (nicht bei jedem Schritt): sonst wird vor jedem Schritt das Netz zurueckgesetzt
       // und neu navigiert (Beleg: US-4.20 "Netz zurueck" startete nicht mehr dort, wo "Netz weg" endete).
@@ -62,7 +68,20 @@ export function printResults() {
     const phase = completed.filter((entry) => phaseOf(entry.name) === label)
     if (phase.length && !onlyPrefix) console.log(`PHASE ${label}: ${phase.filter((entry) => entry.ok).length}/${phase.length} OK, ${Math.round(phase.reduce((sum, entry) => sum + entry.ms, 0) / 1000)} s`)
   }
+  if (workerSections) {
+    // Worker: ein zugeteilter Abschnitt ohne einen einzigen ausgefuehrten Schritt waere ein stilles Auslassen (falsches Praefix, Abbruch).
+    for (const prefix of workerSections) {
+      if (workerRanSections.has(prefix)) continue
+      const entry = { name: `Worker ${workerName}: Abschnitt ohne ausgefuehrte Schritte: ${prefix.trim()}`, ok: false, ms: 0 }
+      completed.push(entry)
+      console.log(`FAIL ${entry.name}`)
+    }
+  }
   const failed = completed.filter((entry) => !entry.ok)
   console.log(`Ergebnis: ${completed.length - failed.length}/${completed.length} Schritte OK; Laufzeit ${completed.reduce((sum, entry) => sum + entry.ms, 0)} ms.`)
+  if (workerSections) {
+    // Maschinenlesbare Abschlusszeile fuer den Konsolidierer (Teil B); die Zeile "Ergebnis:" oben bleibt wie im seriellen Lauf.
+    console.log(`WORKER ${workerName}: ${completed.length - failed.length}/${completed.length} Schritte OK; Abschnitte ${workerRanSections.size}/${workerSections.size}; Laufzeit ${completed.reduce((sum, entry) => sum + entry.ms, 0)} ms; Exit ${failed.length ? 1 : 0}`)
+  }
   if (failed.length) process.exitCode = 1
 }

@@ -1,13 +1,17 @@
 export async function run(ctx) {
   const { step, baseUrl, waitExpression, evaluate, dataOnly, basisRestored, argument, execFileSync, join, resolve,
     validateSnapshot, basisName, restoreBasisSnapshot, composeProject, adminChanged, seed, loginForPartialRun,
-    S, completed, onlyPrefix, send, restoreWindowViewport, navigateDirect, logout } = ctx
+    S, completed, onlyPrefix, send, restoreWindowViewport, navigateDirect, logout, workerSections } = ctx
 
-  if (dataOnly && basisRestored) {
+  if (workerSections) {
+    // Worker (lib/worker.mjs): Der Starter hat die Datenbasis eingespielt und einmal verifiziert. verify-dataset.mjs meldet neu1 mit dem
+    // Initialpasswort an und waere ab dem zweiten Prozess rot; deshalb hier keine Verifikation und kein Schritt, nur die Freigabe.
+    S.dataPhase = true
+  } else if (dataOnly && basisRestored) {
     await step('Datenbasis: eingespielten Abzug verifizieren', async () => {
       try {
         const verifyArgs = argument('--compose-project') == null ? [] : ['--api', baseUrl]
-        const output = execFileSync('node', [join(ctx.smokeDir, 'verify-dataset.mjs'), ...verifyArgs], { encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'], env: process.env })
+        const output = execFileSync('node', [join(ctx.smokeDir, 'verify-dataset.mjs'), ...verifyArgs], { encoding: 'utf8', timeout: Number(process.env.SMOKE_VERIFY_TIMEOUT_MS ?? 120000), stdio: ['ignore', 'pipe', 'pipe'], env: process.env })
         S.dataPhase = true
         return output.trim().split(/\r?\n/).at(-1)
       } catch (error) {
