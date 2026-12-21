@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Release and version – CheckIt Online Documentation</title>
+  <meta name="description" content="How a check profile is released and what a version is.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../version-freigabe.html">
+  <link rel="alternate" hreflang="en" href="release-version.html">
+  <link rel="alternate" hreflang="x-default" href="../version-freigabe.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../version-freigabe.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="release-version.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html" aria-current="page">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Check profile › Release and version</p>
+      <h1>Release and version</h1>
+      <p class="lead">The draft of a check profile changes continuously. By releasing, you record a state as an immutable, numbered version.</p>
+<h2 id="what">What is this?</h2>
+<p>A <strong>version</strong> is a frozen copy of the <a href="check-schema.html">check schema</a> and <a href="check-profile.html">check profile</a>. It is created by <span class="ui-term">Release check profile</span> and receives the next number (version 1, 2, 3 …). The <strong>draft</strong> is the state that managers continue to maintain; changes to it do not affect existing versions.</p>
+<p><a href="check.html">Checks</a> are always created on a released version. A check already started remains on its version, even if a new one is released later.</p>
+<div class="callout callout--warning"><span class="callout-title">Note</span><p>A version cannot be undone. Corrections are made through a new version.</p></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="check-profile.html">Check profile</a>: is released</li><li><a href="check-schema.html">Check schema</a>: changes to it affect all check profiles of the client</li><li><a href="check.html">Check</a>: is performed on a version</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>The “Release” section shows “Not yet released” or “Currently released: version n (on …, by …)” and what has changed since the last version: “Check schema”, “Check profile” or both.</li><li>Because the check schema applies to all check profiles, a schema change makes <strong>all</strong> check profiles of the client report a change. A change to the matrix affects only the profile itself.</li><li>Before releasing, a dialog asks for confirmation (“Release check profile “Standard”?”). It states the future version number and the changes.</li><li>Without a change since the last version, no new release is possible (“No changes since version n”).</li><li>If the check profile was changed by someone else in the meantime while confirming, the dialog stays open: “The check profile has been changed in the meantime. Check the current state and confirm again.”</li><li>A released check profile cannot be deleted individually. Only managers of the client can release.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Open the check profile, “Release” section above the tabs, button <span class="ui-term">Release check profile</span>. In the list, the “Release state” column shows the current version.</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="required-ratings.html" rel="prev">← Required ratings</a><a class="pager-next" href="check.html" rel="next">Check →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

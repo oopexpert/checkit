@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clients – CheckIt Online Documentation</title>
+  <meta name="description" content="What a client is in CheckIt.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../mandant.html">
+  <link rel="alternate" hreflang="en" href="clients.html">
+  <link rel="alternate" hreflang="x-default" href="../mandant.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../mandant.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="clients.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html" aria-current="page">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Fundamentals › Clients</p>
+      <h1>Clients</h1>
+      <p class="lead">A client is the organisational unit or customer that owns all check data. It is also the boundary for access and data separation.</p>
+<h2 id="what">What is this?</h2>
+<p>Check schema, check profiles and checks always belong to exactly one client. What is created in “Klinik Nord” is invisible to other clients. The same names (for example a category “Sanitary”) can exist independently in different clients.</p>
+<div class="example"><p><strong>Example:</strong> A cleaning service provider serves the customers “Klinik Nord” and “Hotel am Park”. Each customer is a client with its own check schema, its own check profiles and its own checks.</p></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="check-schema.html">Check schema</a>: the specifications for what is checked at the client</li><li><a href="check-profile.html">Check profile</a>: what is required for the client's checks</li><li><a href="check.html">Check</a>: executions at the client</li><li><a href="roles.html">Roles and permissions</a>: managers and inspectors apply per client</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>The administrator assigns the name: 1 to 100 characters, without “/” and “\”. The name must be unique (“This client name is already taken.”).</li><li>The administrator can rename a client. If the client was changed by someone else in the meantime, “Changed in the meantime, please reload.” appears.</li><li><strong>Delete client</strong> removes the client <em>with all data</em>. The confirmation dialog first states the counts (for example categories, check element types, units under test, check profiles, of which released, and checks). This cannot be undone. Emptying it beforehand is not necessary.</li><li>Managers and inspectors see their clients under “My clients” together with their role. Without an assignment, it says: “You are not assigned to any client yet. The administrator assigns you.”</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p><strong>Administrator:</strong> menu <span class="ui-term">Clients</span>: <span class="ui-term">Create client</span>, <span class="ui-term">Edit</span>, <span class="ui-term">Delete client</span> and <span class="ui-term">Managers</span> per row.</p>
+<p><strong>Managers and inspectors:</strong> menu <span class="ui-term">My clients</span>, then open the client. The client overview shows the areas your role permits (for example <span class="ui-term">Categories</span>, <span class="ui-term">Check profiles</span>, <span class="ui-term">Checks</span>).</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="users.html" rel="prev">← Users</a><a class="pager-next" href="check-schema.html" rel="next">Check schema →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

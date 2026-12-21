@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check – CheckIt Online Documentation</title>
+  <meta name="description" content="Performing and managing a check.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../pruefung.html">
+  <link rel="alternate" hreflang="en" href="check.html">
+  <link rel="alternate" hreflang="x-default" href="../pruefung.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../pruefung.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="check.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html" aria-current="page">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Check › Check</p>
+      <h1>Check</h1>
+      <p class="lead">A check is the execution of a quality check with a released check profile. Quantities and ratings are recorded in it.</p>
+<h2 id="what">What is this?</h2>
+<p>When starting, CheckIt records the <strong>version</strong> of the check profile, as well as the creator and the creation time. A check is either <strong>Open</strong> or <strong>Completed</strong>. Open checks can be edited at any time; completed ones are read-only.</p>
+<h3>Process</h3>
+<ol><li>Select <span class="ui-term">New check</span> and, for a released check profile, <span class="ui-term">Start with …</span>. Without a released check profile no check is possible; a manager must <a href="release-version.html">release</a> one first.</li><li>In the check overview you see the progress (“x of y ratings”) and all units under test with their check elements. <span class="ui-term">Continue</span> leads to the next open item; the “Search unit under test” search finds a specific object.</li><li>On the capture page you enter the quantity and <a href="rating.html">ratings</a> per check element.</li><li><span class="ui-term">Continue to summary</span>: here you find missing, not rated with reason and completely not rated units under test. <span class="ui-term">Complete check</span> ends the check.</li></ol>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="release-version.html">Release and version</a>: basis of every check</li><li><a href="rating.html">Rating</a>: what is recorded in the check</li><li><a href="required-ratings.html">Required ratings</a>: what the check demands</li><li><a href="roles.html">Roles and permissions</a>: who may see which check</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li><strong>Visibility:</strong> inspectors see only their own checks, managers all checks of the client (with creator). The list can be filtered by status and check profile.</li><li><strong>Complete:</strong> this is also possible with missing ratings; CheckIt shows beforehand what is missing, and the button states it (“Complete with 2 missing ratings”). Afterwards the check is read-only.</li><li><strong>Reopen:</strong> only a manager can reopen a completed check with <span class="ui-term">Reopen</span>.</li><li><strong>Delete:</strong> an inspector deletes only their <em>own open</em> checks, a manager any. The dialog names the profile, date and number of saved ratings. This cannot be undone.</li><li><strong>Local cache:</strong> entries are first kept on the device and then sent. If the network fails, it says “Stored on this device only. Will be sent as soon as the network is available.”; <span class="ui-term">Send now</span> triggers sending.</li><li><strong>Session expired:</strong> “Session expired. Sign in; your entries are kept.” After signing in again, you continue where you left off.</li><li>If a check is completed while someone is still entering data, the last entries are not accepted; CheckIt reports this.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Menu <span class="ui-term">My clients</span>, open the client, <span class="ui-term">Checks</span> area. The list shows profile, version, date and state for each check.</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="release-version.html" rel="prev">← Release and version</a><a class="pager-next" href="rating.html" rel="next">Rating →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

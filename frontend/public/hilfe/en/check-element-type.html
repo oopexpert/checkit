@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check element type – CheckIt Online Documentation</title>
+  <meta name="description" content="Check element types are the things that are checked in the units under test of a category.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../pruefmerkmaltyp.html">
+  <link rel="alternate" hreflang="en" href="check-element-type.html">
+  <link rel="alternate" hreflang="x-default" href="../pruefmerkmaltyp.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../pruefmerkmaltyp.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="check-element-type.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html" aria-current="page">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Check schema › Check element type</p>
+      <h1>Check element type</h1>
+      <p class="lead">A check element type is a thing that is checked within a unit under test. In a bathroom of the category “Sanitary”, these are, for example, <em>washbasin</em>, <em>toilet</em>, <em>soap dispenser</em>, <em>toilet paper holder</em> or <em>floor</em>.</p>
+<h2 id="what">What is this?</h2>
+<p>A check element type describes <em>what</em> is checked, not <em>how good</em> it should be: whether the washbasin is clean or intact is defined by the <a href="quality-element-type.html">quality element types</a> of the check profile.</p>
+<p>A check element type can carry a <strong>unit of measure</strong> in which quantities are given, such as <em>pieces</em> or <em>m²</em>. The unit is optional. Check element types apply to the whole <a href="clients.html">client</a>; which of them are checked in the units under test of a <a href="category.html">category</a> is determined by the <a href="assignment-weighting.html">assignment</a>.</p>
+<div class="example"><p><strong>Example:</strong> <em>Washbasin</em> (unit <em>pieces</em>) and <em>Floor</em> (unit <em>m²</em>). In a check, “quantity 3 pieces” means that three washbasins are to be rated; “quantity 12,5 m²” is the area of the floor.</p></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="category.html">Category</a>: assigns the check element type</li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a>: the check element type on a concrete unit under test</li><li><a href="quality-element.html">Quality element</a>: check element type × quality element type</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>The name has at most 100 characters, without “/” and “\”; the unit has at most 20 characters. Case does not distinguish check element types.</li><li>Name and unit can be changed later.</li><li><strong>Delete</strong> is only possible if no category uses the type anymore. The dialog names the affected categories; remove the assignment there first.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Client overview, <span class="ui-term">Check element types</span> area: <span class="ui-term">Create check element type</span>, <span class="ui-term">Edit</span> or <span class="ui-term">Delete check element type</span>.</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="category.html" rel="prev">← Category</a><a class="pager-next" href="unit-under-test.html" rel="next">Unit under test →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

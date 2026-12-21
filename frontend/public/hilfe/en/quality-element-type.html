@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quality element type – CheckIt Online Documentation</title>
+  <meta name="description" content="Quality element types are the aspects under which ratings are made.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../qualitaetsmerkmaltyp.html">
+  <link rel="alternate" hreflang="en" href="quality-element-type.html">
+  <link rel="alternate" hreflang="x-default" href="../qualitaetsmerkmaltyp.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../qualitaetsmerkmaltyp.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="quality-element-type.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html" aria-current="page">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Check profile › Quality element type</p>
+      <h1>Quality element type</h1>
+      <p class="lead">A quality element type is an aspect under which the checked things are rated, for example “visibly clean”, “intact”, “odor-free” or “crumb-free”.</p>
+<h2 id="what">What is this?</h2>
+<p>Quality element types belong to a single <a href="check-profile.html">check profile</a>. They form the columns of the matrix in which the <a href="quality-element.html">quality elements</a> are set.</p>
+<div class="example"><p><strong>Example:</strong> The “Standard” check profile has the quality element types <em>visibly clean</em> and <em>intact</em>. They describe <em>how</em> washbasin, toilet and co. are rated — not <em>what</em> is checked (those are the check element types).</p></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="check-profile.html">Check profile</a>: has its own quality element types</li><li><a href="quality-element.html">Quality element</a>: uses the type as a column of the matrix</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>The name has at most 100 characters, without “/” and “\” and applies <strong>only within this check profile</strong>; the same name may occur again in another check profile.</li><li>A quality element type can be renamed.</li><li><strong>Delete</strong> is blocked as long as quality elements use the type. The dialog names the affected elements (for example “Sanitary / Washbasin”); remove them first in the matrix.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Open the check profile, tab “Quality element types (n)”: <span class="ui-term">Create quality element type</span>, <span class="ui-term">Rename</span>, <span class="ui-term">Delete</span>.</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="check-profile.html" rel="prev">← Check profile</a><a class="pager-next" href="quality-element.html" rel="next">Quality element →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

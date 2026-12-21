@@ -69,6 +69,7 @@ export async function run(ctx) {
       heading:document.querySelector('.account-language h2')?.textContent.trim(),
       menuAccount:document.querySelector('.account-menu__link-control')?.textContent.trim(),menuLogout:document.querySelector('.account-menu__logout')?.textContent.trim(),
       focusOnEnglish:document.activeElement===${radio('en')},status:${status}?.textContent.trim(),
+      footerHref:document.querySelector('footer a[target="_blank"]')?.getAttribute('href'),footerName:document.querySelector('footer a[target="_blank"]')?.textContent.replace(/\\s+/g,' ').trim(),
       names:[...document.querySelectorAll('.account-language label')].map((l)=>l.textContent.trim()),stored:localStorage.getItem(${JSON.stringify(KEY)})}))()`)
     await require(state.marker === 'vor-dem-klick', `Seite wurde neu geladen (Fenstermarke fehlt): ${JSON.stringify(state)}`)
     await require(state.h1 === 'My account' && state.heading === 'Language' && state.title === 'My account – CheckIt' && state.lang === 'en'
@@ -76,7 +77,8 @@ export async function run(ctx) {
     await require(state.focusOnEnglish, `Fokus liegt nicht auf dem Radioknopf English: ${JSON.stringify(state)}`)
     await require(state.status === 'Language changed to English', `Statusansage ungueltig: ${JSON.stringify(state)}`)
     await require(JSON.stringify(state.names) === JSON.stringify(['Deutsch', 'English']) && state.stored === 'en', `Eigennamen oder Speicher ungueltig: ${JSON.stringify(state)}`)
-    return 'English ohne Neuladen: Titel, lang=en, Menue, Fokus auf dem Radioknopf, Status "Language changed to English", Eigennamen unveraendert'
+    await require(state.footerHref === '/hilfe/en/index.html' && state.footerName === 'Online documentation (opens in a new tab)', `Footer-Link zeigt nicht auf die englische Online-Doku: ${JSON.stringify(state)}`)
+    return 'English ohne Neuladen: Titel, lang=en, Menue, Fokus auf dem Radioknopf, Status "Language changed to English", Eigennamen unveraendert, Footer-Link auf /hilfe/en/index.html'
   })
 
   await step(`${P}Pfeiltaste links wechselt zurueck auf Deutsch, Fokus bleibt auf dem Radioknopf`, async () => {

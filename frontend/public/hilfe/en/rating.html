@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rating – CheckIt Online Documentation</title>
+  <meta name="description" content="How quantities and ratings are recorded in a check.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../bewertung.html">
+  <link rel="alternate" hreflang="en" href="rating.html">
+  <link rel="alternate" hreflang="x-default" href="../bewertung.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../bewertung.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="rating.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html" aria-current="page">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Check › Rating</p>
+      <h1>Rating and quantity</h1>
+      <p class="lead">A rating is the recorded value for a quality element of a check element in a check: how many of the checked items fulfil the requirement?</p>
+<h2 id="what">What is this?</h2>
+<p>For each <a href="check-element.html">check element</a> and <a href="check.html">check</a> there is a <strong>quantity</strong>: the number of items to be rated. It is pre-filled with the default quantity, if present. For each <a href="quality-element.html">quality element</a> you then enter the value <strong>fulfilled</strong>: how many of the items fulfil the requirement.</p>
+<div class="example"><p><strong>Example:</strong> Check element <em>Washbasin</em> in <em>Bathroom 1</em>, quantity 3. Quality element “visibly clean”: 2 of 3 fulfilled. Quality element “intact”: all 3 fulfilled.</p></div>
+<h3>Quick entry</h3>
+<ul><li><span class="ui-term">All … fulfilled, continue</span> sets all open quality elements of the check element to the quantity and jumps to the next open item. <span class="ui-term">All OK</span> does the same for a single row.</li><li><span class="ui-term">Remainder fulfilled, continue</span> fills only the rows that are still empty.</li><li><span class="ui-term">Next missing rating</span> jumps to the next missing rating.</li></ul>
+<h3>Not rated – with reason</h3>
+<p>If something must deliberately be excluded from the rating (for example “No access”), there are three levels. Each requires a <strong>reason</strong> (at most 500 characters) and then counts as “not rated with reason” instead of missing:</p>
+<div class="table-scroll" role="region" tabindex="0" aria-label="Levels of “not rated”"><table><thead><tr><th scope="col">Level</th><th scope="col">Effect</th></tr></thead><tbody><tr><th scope="row">Single row (quality element)</th><td>Only this quality element is not rated; “not rated” toggle in the row.</td></tr><tr><th scope="row">Check element</th><td>All rows of this check element that are still empty are not rated (button “Do not rate …”).</td></tr><tr><th scope="row">Unit under test</th><td>The entire unit under test is excluded from all ratings (“Do not rate … at all”). <span class="ui-term">Include in rating again</span> undoes this.</td></tr></tbody></table></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="check.html">Check</a>: framework in which ratings are made</li><li><a href="check-element.html">Check element</a>: provides the default quantity</li><li><a href="quality-element.html">Quality element</a>: defines what a value is recorded for</li><li><a href="required-ratings.html">Required ratings</a>: those not yet recorded are called “missing ratings”</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>The quantity is a number; decimal places with a comma (for example 1,5), at most 6 decimal places, at most 1,000,000. Quantity 0 is not possible; if there is nothing to rate, select “not rated” and enter a reason.</li><li>The value “fulfilled” must not be negative and must not exceed the quantity (“At most n possible, the quantity is n.”).</li><li>The quantity cannot be lowered below fulfilled values already entered: correct the fulfilled count first.</li><li>A rating is saved automatically as you type; the status line shows “Saving …”, “Saved” or, in case of network problems, “Stored on this device only. Will be sent as soon as the network is available.”</li><li>In a completed check, ratings are read-only: the field shows the recorded value with “of 5 fulfilled”, plus, if applicable, “Not rated: …” or “Missing: not rated”. The way back is the “Back to check” link at the top left.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Open the check, in the overview <span class="ui-term">Continue</span> or select a check element. The capture page shows “Back to check”, “Overview” and “Next” at the top, plus the progress.</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="check.html" rel="prev">← Check</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

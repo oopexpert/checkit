@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CheckIt Online Documentation</title>
+  <meta name="description" content="Explanations of the terms and objects of CheckIt, the application for quality checks in the cleaning industry.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../index.html">
+  <link rel="alternate" hreflang="en" href="index.html">
+  <link rel="alternate" hreflang="x-default" href="../index.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../index.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="index.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html" aria-current="page">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <h1>CheckIt Online Documentation</h1>
+      <p class="lead">CheckIt makes the quality of your cleaning verifiable: define check schemas, perform checks, evaluate results. This documentation explains the terms and objects you work with.</p>
+<h2 id="path">The path from specification to rating</h2>
+<ol><li>The administrator creates a <a href="clients.html">client</a> and assigns managers to it (<a href="roles.html">Roles and permissions</a>).</li><li>A manager describes in the <a href="check-schema.html">check schema</a> <em>what</em> is checked: <a href="category.html">categories</a>, <a href="check-element-type.html">check element types</a>, <a href="unit-under-test.html">units under test</a> and <a href="check-element.html">check elements</a>.</li><li>In the <a href="check-profile.html">check profile</a>, they define <em>which quality aspects</em> are rated (<a href="quality-element-type.html">quality element types</a> and <a href="quality-element.html">quality elements</a>). The preview shows the <a href="required-ratings.html">required ratings</a>.</li><li>They <a href="release-version.html">release the check profile</a>. This creates an immutable version.</li><li>Inspectors perform a <a href="check.html">check</a> on this version and record the <a href="rating.html">ratings</a>.</li><li>The check is completed and is read-only afterwards.</li></ol>
+<h2 id="structure">How the objects relate</h2>
+<ul class="tree">
+  <li><a href="clients.html">Client</a>
+    <ul>
+      <li><a href="check-schema.html">Check schema</a>
+        <ul>
+          <li><a href="category.html">Categories</a> (for example <em>Sanitary</em>)
+            <ul><li><a href="assignment-weighting.html">Assignment with weighting</a> to check element types</li></ul>
+          </li>
+          <li><a href="check-element-type.html">Check element types</a> (for example <em>Washbasin</em>, <em>Toilet</em>, <em>Floor</em>)</li>
+          <li><a href="unit-under-test.html">Units under test</a> (for example <em>Bathroom 1</em>)
+            <ul><li><a href="check-element.html">Check elements</a> with default quantity</li></ul>
+          </li>
+        </ul>
+      </li>
+      <li><a href="check-profile.html">Check profiles</a>
+        <ul>
+          <li><a href="quality-element-type.html">Quality element types</a></li>
+          <li><a href="quality-element.html">Quality elements</a></li>
+          <li><a href="release-version.html">Versions</a> (releases)</li>
+        </ul>
+      </li>
+      <li><a href="check.html">Checks</a>
+        <ul><li><a href="rating.html">Ratings</a></li></ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+<p>Categories, check element types and units under test are the three master data items of the check schema and are on an equal footing. They are connected as follows: a unit under test belongs to a category, the assignment defines which check element types are checked in a category, and a check element is a check element type on a unit under test.</p>
+<h2 id="start">Getting started by role</h2>
+<div class="table-scroll" role="region" tabindex="0" aria-label="Getting started by role"><table><thead><tr><th scope="col">Your role</th><th scope="col">This is especially important for you</th></tr></thead><tbody><tr><th scope="row">Administrator</th><td>Create <a href="users.html">users</a>, manage <a href="clients.html">clients</a>, assign managers.</td></tr><tr><th scope="row">Manager</th><td>Maintain specifications: <a href="check-schema.html">check schema</a>, <a href="check-profile.html">check profile</a>, <a href="release-version.html">release</a>; assign inspectors; view checks.</td></tr><tr><th scope="row">Inspector</th><td>Start a <a href="check.html">check</a>, record <a href="rating.html">ratings</a> and complete the check.</td></tr></tbody></table></div>
+<h2 id="topics">All topics</h2>
+<ul class="card-grid">
+<li><a class="card" href="roles.html"><span class="card-title">Roles and permissions</span><span class="card-text">Who may do what: administrator, manager and inspector.</span></a></li>
+<li><a class="card" href="users.html"><span class="card-title">Users</span><span class="card-text">Sign-in account, password and account management.</span></a></li>
+<li><a class="card" href="clients.html"><span class="card-title">Clients</span><span class="card-text">The customer or organisational unit that owns all data.</span></a></li>
+<li><a class="card" href="check-schema.html"><span class="card-title">Check schema</span><span class="card-text">The specifications: what is checked, in which structure?</span></a></li>
+<li><a class="card" href="category.html"><span class="card-title">Category</span><span class="card-text">Grouping level, for example Sanitary or Corridor.</span></a></li>
+<li><a class="card" href="check-element-type.html"><span class="card-title">Check element type</span><span class="card-text">A thing that is checked in units under test, for example a washbasin.</span></a></li>
+<li><a class="card" href="unit-under-test.html"><span class="card-title">Unit under test</span><span class="card-text">The concrete room or installation, for example Bathroom 1.</span></a></li>
+<li><a class="card" href="assignment-weighting.html"><span class="card-title">Assignment and weighting</span><span class="card-text">Assign a check element type to a category and weight it.</span></a></li>
+<li><a class="card" href="check-element.html"><span class="card-title">Check element</span><span class="card-text">What is checked on a unit under test, with default quantity.</span></a></li>
+<li><a class="card" href="check-profile.html"><span class="card-title">Check profile</span><span class="card-text">Defines which requirements apply during checks.</span></a></li>
+<li><a class="card" href="quality-element-type.html"><span class="card-title">Quality element type</span><span class="card-text">A rated aspect, for example ‘crumb-free’.</span></a></li>
+<li><a class="card" href="quality-element.html"><span class="card-title">Quality element</span><span class="card-text">The requirement: which aspect applies to which type.</span></a></li>
+<li><a class="card" href="required-ratings.html"><span class="card-title">Required ratings</span><span class="card-text">Preview: which ratings a check profile requires.</span></a></li>
+<li><a class="card" href="release-version.html"><span class="card-title">Release and version</span><span class="card-text">Draft, version and release of a check profile.</span></a></li>
+<li><a class="card" href="check.html"><span class="card-title">Check</span><span class="card-text">Perform, complete, reopen and delete.</span></a></li>
+<li><a class="card" href="rating.html"><span class="card-title">Rating</span><span class="card-text">Quantity, fulfilled, not rated and reason.</span></a></li>
+</ul>
+<div class="callout"><span class="callout-title">Note on terminology</span><p>The terms correspond to the texts of the application. Names of buttons and menu items are highlighted like this: <span class="ui-term">New check</span>. Examples use the fictional client “Klinik Nord”.</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-next" href="roles.html" rel="next">Roles and permissions →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

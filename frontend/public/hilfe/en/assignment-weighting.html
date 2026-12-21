@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assignment and weighting – CheckIt Online Documentation</title>
+  <meta name="description" content="Assigning check element types to categories with weighting.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../zuordnung-gewichtung.html">
+  <link rel="alternate" hreflang="en" href="assignment-weighting.html">
+  <link rel="alternate" hreflang="x-default" href="../zuordnung-gewichtung.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../zuordnung-gewichtung.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="assignment-weighting.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html" aria-current="page">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Check schema › Assignment and weighting</p>
+      <h1>Assignment and weighting</h1>
+      <p class="lead">The assignment defines that a thing (check element type) is checked in the units under test of a category. The weighting says how important it is there.</p>
+<h2 id="what">What is this?</h2>
+<p>Only through the assignment does a <a href="check-element-type.html">check element type</a> become usable in a <a href="category.html">category</a>: only assigned types can be created as a <a href="check-element.html">check element</a> on units under test of the category. The same category-type connection is called “categorized check element type” in domain terms.</p>
+<div class="example"><p><strong>Example:</strong> <em>Sanitary</em> ↔ <em>Toilet</em> with weighting 5, <em>Sanitary</em> ↔ <em>Washbasin</em> with weighting 4 and <em>Sanitary</em> ↔ <em>Soap dispenser</em> with weighting 2. In bathrooms, the toilet therefore counts more than the soap dispenser.</p></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="check-element.html">Check element</a>: requires an assignment</li><li><a href="quality-element.html">Quality element</a>: is set per assignment in the matrix</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>The weighting is an <strong>integer from 1 to 10</strong>. The higher, the more the type counts in the evaluation.</li><li>A check element type can be assigned to a category only <strong>once</strong>. If it is already assigned, CheckIt points this out: change the weighting there.</li><li>The weighting can be adjusted at any time with <span class="ui-term">Change</span>.</li><li><strong>Remove</strong> the assignment: the check element type is kept, the weighting is lost. Removal is blocked as long as check elements or quality elements use the assignment; the dialog names the affected units under test or check profiles.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Open the category, section “Check element types (n)”: select a type, enter the weighting and <span class="ui-term">Assign check element type</span>. To remove, use <span class="ui-term">Remove assignment</span>.</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="unit-under-test.html" rel="prev">← Unit under test</a><a class="pager-next" href="check-element.html" rel="next">Check element →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unit under test – CheckIt Online Documentation</title>
+  <meta name="description" content="Units under test are the concrete rooms or installations in which checks are performed.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../pruefobjekt.html">
+  <link rel="alternate" hreflang="en" href="unit-under-test.html">
+  <link rel="alternate" hreflang="x-default" href="../pruefobjekt.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../pruefobjekt.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="unit-under-test.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html" aria-current="page">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Check schema › Unit under test</p>
+      <h1>Unit under test</h1>
+      <p class="lead">A unit under test is the concrete room or installation in which checks are performed, for example <em>Bathroom 1</em>, <em>Corridor GF</em> or <em>Office 1</em>.</p>
+<h2 id="what">What is this?</h2>
+<p>Each unit under test belongs to exactly one <a href="category.html">category</a>. Which things are checked in it (for example washbasin, toilet, floor) is defined by the <a href="check-element.html">check elements</a>. Units under test are the units that inspectors go through one after another during a <a href="check.html">check</a>.</p>
+<div class="example"><p><strong>Example:</strong> <em>Bathroom 1</em> and <em>Bathroom 2</em> belong to the category <em>Sanitary</em>, <em>Corridor GF</em> to the category <em>Corridor</em>.</p></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="category.html">Category</a>: each unit under test belongs to exactly one</li><li><a href="check-element.html">Check element</a>: which things are checked in the unit under test</li><li><a href="required-ratings.html">Required ratings</a>: units under test without a required rating count as “uncovered”</li><li><a href="check.html">Check</a>: a unit under test can be completely not rated in a check</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>When creating, the category is selected. It <strong>cannot be changed</strong>; to switch, delete the unit under test and create it anew.</li><li>The name has at most 100 characters, without “/” and “\”. Case does not distinguish units under test. Renaming is possible.</li><li>When <strong>deleting</strong>, the check elements of the unit under test are also permanently removed; the dialog states their count.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Client overview, <span class="ui-term">Units under test</span> area: <span class="ui-term">Create unit under test</span>. The detail page of a unit under test shows the category and check elements (“Check elements (n)”).</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="check-element-type.html" rel="prev">← Check element type</a><a class="pager-next" href="assignment-weighting.html" rel="next">Assignment and weighting →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

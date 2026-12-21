@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roles and permissions – CheckIt Online Documentation</title>
+  <meta name="description" content="The three roles of CheckIt and their permissions.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../rollen.html">
+  <link rel="alternate" hreflang="en" href="roles.html">
+  <link rel="alternate" hreflang="x-default" href="../rollen.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../rollen.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="roles.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html" aria-current="page">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Fundamentals › Roles and permissions</p>
+      <h1>Roles and permissions</h1>
+      <p class="lead">CheckIt has three roles. They determine which areas you can see and what you may change.</p>
+<h2 id="what">What is this?</h2>
+<p>The <strong>Administrator</strong> applies to the entire system. <strong>Manager</strong> and <strong>Inspector</strong> each apply to a specific <a href="clients.html">client</a>. Permissions are granted from top to bottom: the administrator assigns managers, the manager assigns inspectors.</p>
+<div class="table-scroll" role="region" tabindex="0" aria-label="Roles at a glance"><table><thead><tr><th scope="col">Role</th><th scope="col">Applies to</th><th scope="col">May</th></tr></thead><tbody><tr><th scope="row">Administrator</th><td>system-wide</td><td>Create and manage <a href="users.html">users</a>, create, rename and delete <a href="clients.html">clients</a>, assign or revoke managers for a client. The administrator sees <em>no</em> domain data of a client (schema, profiles, checks).</td></tr><tr><th scope="row">Manager</th><td>per client</td><td>Within their client, everything domain-related: maintain the <a href="check-schema.html">check schema</a> and <a href="check-profile.html">check profiles</a>, <a href="release-version.html">release check profiles</a>, assign or revoke inspectors, view, complete, reopen and delete all <a href="check.html">checks</a>. A manager may also perform checks themselves.</td></tr><tr><th scope="row">Inspector</th><td>per client</td><td>Start <a href="check.html">checks</a> with a released check profile, record <a href="rating.html">ratings</a>, complete their own check and delete their own open checks. An inspector sees only their own checks.</td></tr></tbody></table></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="users.html">Users</a>: the sign-in account to which roles are assigned</li><li><a href="clients.html">Clients</a>: managers and inspectors always apply to a client</li><li><a href="check.html">Check</a>: what inspectors and managers may do there</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>Only the administrator creates users. The manager selects inspectors from existing users; they do not create users.</li><li>A user can be a manager for one client and an inspector for another. A client may have several managers.</li><li>A manager is automatically also an inspector (“inspector permission through the manager role”). They do not need to be assigned as an inspector additionally.</li><li>An administrator cannot be assigned as a manager or inspector of a client.</li><li>If a manager is revoked, they lose access to the client's domain data; inspectors already assigned remain.</li><li>If you lack permission for a page, CheckIt shows “No permission”. If a client does not belong to you, “This client no longer exists.” appears.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p><strong>Assign manager:</strong> as administrator, in the menu <span class="ui-term">Clients</span>, select <span class="ui-term">Managers</span> in the client's row, choose a user and <span class="ui-term">Assign manager</span>.</p>
+<p><strong>Assign inspector:</strong> as manager, in the menu <span class="ui-term">My clients</span>, open the client, select the <span class="ui-term">Inspectors</span> area, choose a user and <span class="ui-term">Assign inspector</span>.</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="index.html" rel="prev">← Start</a><a class="pager-next" href="users.html" rel="next">Users →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

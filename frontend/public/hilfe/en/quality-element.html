@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quality element – CheckIt Online Documentation</title>
+  <meta name="description" content="Quality elements are created by setting the matrix in the check profile.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../qualitaetsmerkmal.html">
+  <link rel="alternate" hreflang="en" href="quality-element.html">
+  <link rel="alternate" hreflang="x-default" href="../qualitaetsmerkmal.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../qualitaetsmerkmal.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="quality-element.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html" aria-current="page">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Check profile › Quality element</p>
+      <h1>Quality element</h1>
+      <p class="lead">A quality element is a requirement of the check profile: a specific quality aspect is rated for a check element type of a category.</p>
+<h2 id="what">What is this?</h2>
+<p>Quality elements are set in a <strong>matrix</strong>. For each <a href="category.html">category</a> there is a table: the rows are the assigned <a href="check-element-type.html">check element types</a>, the columns the <a href="quality-element-type.html">quality element types</a> of the check profile. Each set checkbox is a quality element.</p>
+<div class="example"><p><strong>Example:</strong> Checkbox <em>Sanitary / Washbasin / visibly clean</em> set: in the units under test of the category <em>Sanitary</em>, the washbasin is rated under the aspect “visibly clean”.</p></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="quality-element-type.html">Quality element type</a>: the columns of the matrix</li><li><a href="assignment-weighting.html">Assignment and weighting</a>: provides the rows of the matrix</li><li><a href="required-ratings.html">Required ratings</a>: are calculated from the set checkboxes</li><li><a href="rating.html">Rating</a>: is recorded per quality element during the check</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>A click on a checkbox saves immediately; the application confirms “Set” or “Not set”.</li><li>If someone else has changed the same thing in the meantime, CheckIt updates the matrix and points this out.</li><li>A matrix appears only when the category has assigned check element types and the check profile has quality element types. Otherwise CheckIt explains what to create first.</li><li>On small screens, the matrix is displayed row by row, one below the other.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Open the check profile, tab “Quality elements (n)”. Set or clear checkboxes; via <span class="ui-term">Open category ‘…’</span> you jump to the category.</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="quality-element-type.html" rel="prev">← Quality element type</a><a class="pager-next" href="required-ratings.html" rel="next">Required ratings →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>

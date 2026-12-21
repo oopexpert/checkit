@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Category – CheckIt Online Documentation</title>
+  <meta name="description" content="Categories structure the check schema.">
+  <link rel="stylesheet" href="../assets/doku.css">
+  <link rel="alternate" hreflang="de" href="../kategorie.html">
+  <link rel="alternate" hreflang="en" href="category.html">
+  <link rel="alternate" hreflang="x-default" href="../kategorie.html">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="doku">
+    <div class="doku-sidebar">
+      <a class="doku-brand" href="index.html"><img src="../assets/logo-160.webp" srcset="../assets/logo-160.webp 1x, ../assets/logo-320.webp 2x" width="160" height="40" alt="CheckIt – online documentation home"></a>
+      <p class="doku-subtitle">Online documentation</p>
+      <nav class="doku-lang" aria-label="Language">
+        <a href="../kategorie.html" lang="de" hreflang="de">Deutsch</a>
+        <a href="category.html" lang="en" hreflang="en" aria-current="page">English</a>
+      </nav>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+      <label for="nav-toggle" class="nav-toggle">Menu</label>
+      <nav class="doku-nav" aria-label="Documentation navigation">
+      <div class="nav-group"><p class="nav-heading">Overview</p><ul class="nav-list"><li><a href="index.html">Start</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Fundamentals</p><ul class="nav-list"><li><a href="roles.html">Roles and permissions</a></li><li><a href="users.html">Users</a></li><li><a href="clients.html">Clients</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check schema</p><ul class="nav-list"><li><a href="check-schema.html">Check schema</a></li><li><a href="category.html" aria-current="page">Category</a></li><li><a href="check-element-type.html">Check element type</a></li><li><a href="unit-under-test.html">Unit under test</a></li><li><a href="assignment-weighting.html">Assignment and weighting</a></li><li><a href="check-element.html">Check element</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check profile</p><ul class="nav-list"><li><a href="check-profile.html">Check profile</a></li><li><a href="quality-element-type.html">Quality element type</a></li><li><a href="quality-element.html">Quality element</a></li><li><a href="required-ratings.html">Required ratings</a></li><li><a href="release-version.html">Release and version</a></li></ul></div>
+      <div class="nav-group"><p class="nav-heading">Check</p><ul class="nav-list"><li><a href="check.html">Check</a></li><li><a href="rating.html">Rating</a></li></ul></div>
+      </nav>
+    </div>
+    <main class="doku-main" id="content" tabindex="-1">
+      <p class="breadcrumb">Check schema › Category</p>
+      <h1>Category</h1>
+      <p class="lead">A category is a grouping level of the check schema, for example an area or a room group.</p>
+<h2 id="what">What is this?</h2>
+<p>Categories group <a href="unit-under-test.html">units under test</a> of the same kind, for example all bathrooms. A category defines which <a href="check-element-type.html">check element types</a> (that is, which things) are checked in these units under test and how important they are (<a href="assignment-weighting.html">assignment and weighting</a>). All units under test of the category use this selection.</p>
+<div class="example"><p><strong>Example:</strong> The category <em>Sanitary</em> contains the units under test <em>Bathroom 1</em> and <em>Bathroom 2</em>. The check element types <em>Washbasin</em>, <em>Toilet</em>, <em>Soap dispenser</em>, <em>Toilet paper holder</em> and <em>Floor</em> are assigned to it.</p></div>
+<h2 id="context">Relationships</h2>
+<ul><li><a href="check-schema.html">Check schema</a>: part of the client's specifications</li><li><a href="check-element-type.html">Check element type</a>: is assigned to the category</li><li><a href="assignment-weighting.html">Assignment and weighting</a>: connection between category and check element type</li><li><a href="unit-under-test.html">Unit under test</a>: belongs to exactly one category</li><li><a href="quality-element.html">Quality element</a>: is set per category in the matrix</li></ul>
+<h2 id="rules">Rules and notes</h2>
+<ul><li>The name has at most 100 characters, without “/” and “\”. Case does not distinguish categories: “sanitary” counts as “Sanitary” (“This name is already taken.”).</li><li>A category can be renamed.</li><li><strong>Delete</strong> is only possible if no unit under test is assigned to it anymore. Otherwise the dialog names the affected units under test; delete them first.</li><li>When deleting, the category's assignments are removed as well; the check element types themselves are kept.</li><li>If check profiles still use quality elements of the category, deletion is also blocked; the dialog names the affected check profiles.</li></ul>
+<h2 id="where">Where do I find this in CheckIt?</h2>
+<div class="callout callout--where callout--ok"><p>Client overview, <span class="ui-term">Categories</span> area. <span class="ui-term">Create category</span> creates a new one; clicking the name opens the detail page with the assigned check element types (“Check element types (n)”).</p></div>
+      <nav class="pager" aria-label="More pages"><a class="pager-prev" href="check-schema.html" rel="prev">← Check schema</a><a class="pager-next" href="check-element-type.html" rel="next">Check element type →</a></nav>
+      <p class="doku-footer">CheckIt Online Documentation – Explanations of the domain objects of the application.</p>
+    </main>
+  </div>
+</body>
+</html>
