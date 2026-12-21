@@ -1,0 +1,19 @@
+Teilausfuehrung: angemeldet als ben, nur Schritte mit Praefix "undefined"
+OK   US-4.17 Offene Übersicht: Abschließen-Spalte im Kopf (5055 ms) — Abschlusslink unter der Beschriftung, ohne Datum und mit gleicher Aktionsbreite; Zusammenfassung zeigt fehlende Bewertungen; /my-clients/Abschluss/checks/a4c10000-0000-4000-8000-000000000001/summary | h1="Prüfung abschließen" | Titel="Prüfung abschließen – Abschluss – CheckIt" | Fokus=h1
+OK   US-4.17 Lücken: Zusammenfassung und Link zur Erfassung (3096 ms) — 3 fehlende Bewertungen verlinkt; begründetes Nichtbewerten genannt; /my-clients/Abschluss/checks/a4c10000-0000-4000-8000-000000000001/units/WC%202/items/Waschbecken | h1="WC 2: Waschbecken" | Titel="WC 2: Waschbecken – Erfassung – CheckIt" | Fokus=h1
+OK   US-4.17 320 px: vollständige Zusammenfassung ohne Seitenscroll (1362 ms) — 3 Links, Hinweise und Aktionen bei 320 px vorhanden; kein horizontaler Seitenscroll
+OK   US-4.17 Lücken abschließen: Hinweis und h1-Fokus (4071 ms) — Ein POST /completion (200); Abgeschlossen am sichtbar, h1 fokussiert; /my-clients/Abschluss/checks/a4c10000-0000-4000-8000-000000000001 | h1="Standard – Version 1" | Titel="Prüfung – Abschluss – CheckIt" | Fokus=h1
+OK   US-4.17 Abgeschlossen: nur lesbar und Erfassung leitet um (9832 ms) — Abgeschlossene Übersicht verlinkt in readonly Erfassung; Begründung und fehlende Zeile lesbar; ausgeschlossene Prüfobjekte ohne Link
+OK   US-4.17 Abgeschlossene Übersicht: Kopfbereich ohne Zähl- und Zustandszeilen, Angaben in einer Zeile (1873 ms) — Zurück-Link links oberhalb h1 (Abstand 12px), Klick öffnet Prüfungsliste; Beschriftungen Angelegt am, Abgeschlossen am in einer Zeile; keine Zähl- oder Zustandszeile; "Abgeschlossen am" einmal
+OK   US-4.17 Offene Übersicht bei 320 px: Aktionsbreite und kein Seitenscroll (3063 ms) — Abschlusslink bei 320 px vollständig erreichbar, Aktionsbreite bleibt stabil, kein Seitenscroll
+OK   US-4.17 Prüfmerkmale als Tabelle mit vier Spalten und eigener Mengenspalte (682 ms) — Vier Spalten semantisch benannt; Menge getrennt vom Prüfmerkmal, Name als Link
+OK   US-4.17 Begründungshinweis ist in der betroffenen Prüfmerkmalzeile zugänglich (718 ms) — Dreieck nur an Tür, Text per Screenreader und Tastatur, Haken erhalten, Kontrast 6.56:1
+OK   US-4.17 Prüfmerkmal-Tabelle bei 320 px ohne Seitenscroll und Mengen fluchten (551 ms) — Tabellen und Namen vollständig sichtbar; Mengen innerhalb der Karte rechtsbündig; kein Seitenscroll bei 320 px
+OK   US-4.17 Komplett: Zusammenfassung ohne Lücken (732 ms) — Es fehlen keine Bewertungen; Prüfung abschließen ist verfügbar, blieb unangetastet
+OK   US-4.17 Leer als Manager: zwölf Lücken und Abschluss (5653 ms) — 12 Bewertungen vollständig verlinkt; Managerhinweis; Abschluss ohne Bewertungen erfolgreich
+OK   US-4.17 Doppelklick: genau ein Abschluss, Wiederaufruf lesend (5302 ms) — Doppelklick genau ein POST /completion; Zusammenfassungsdirektaufruf leitet um
+OK   US-4.17 Parallel: Abschluss während Eingabe verwirft Speichern sichtbar (2141 ms) — Hintergrundabschluss per anna-API mit ApiClient/CSRF; Ben bleibt lesend, Wert sichtbar und Konfliktstatus gemeldet
+OK   US-4.17 404: Prüfung nicht mehr vorhanden (485 ms) — CHECK_NOT_FOUND zeigt „Diese Prüfung existiert nicht mehr.“ und Link zur Prüfungsliste
+Teilausfuehrung: angemeldet als ben, nur Schritte mit Praefix "undefined"
+OK   US-4.20 Netz weg: lokal sichern, Bildschirmwechsel und 320 px (4447 ms) — 2 lokale Einträge; anderer Erfassungsbildschirm offline mit gecachter Struktur/Zähler; kein Fehlerbanner; 320 px ohne Seitenscroll; Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.
+Jetzt senden

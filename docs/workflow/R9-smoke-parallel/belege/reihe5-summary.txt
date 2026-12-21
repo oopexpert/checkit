@@ -1,0 +1,51 @@
+START 2026-12-21T00:48:16
+RUN H1 :
+   PHASE Vortest: 8/8 OK, 4 s
+   PHASE Datenbasis: 1/1 OK, 8 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 347/347 OK, 162 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 131457 ms; Exit 0; Start +0 s; Wanduhr 135 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 134303 ms; Exit 0; Start +10 s; Wanduhr 138 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 131482 ms; Exit 0; Start +20 s; Wanduhr 136 s
+   WORKER w4: 87/87 Schritte OK; Abschnitte 23/23; Laufzeit 127879 ms; Exit 0; Start +30 s; Wanduhr 132 s
+   Ergebnis: 356/356 Schritte OK; Laufzeit 177381 ms.
+RUN H2 :
+   PHASE Datenbasis: 1/1 OK, 8 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 347/347 OK, 165 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 130557 ms; Exit 0; Start +0 s; Wanduhr 134 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 136686 ms; Exit 0; Start +10 s; Wanduhr 141 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 133094 ms; Exit 0; Start +20 s; Wanduhr 138 s
+   WORKER w4: 87/87 Schritte OK; Abschnitte 23/23; Laufzeit 130577 ms; Exit 0; Start +30 s; Wanduhr 135 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 176813 ms.
+RUN H3 :
+   PHASE Datenbasis: 1/1 OK, 8 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 347/347 OK, 164 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 129801 ms; Exit 0; Start +0 s; Wanduhr 133 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 136594 ms; Exit 0; Start +10 s; Wanduhr 141 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 133097 ms; Exit 0; Start +20 s; Wanduhr 138 s
+   WORKER w4: 87/87 Schritte OK; Abschnitte 23/23; Laufzeit 129454 ms; Exit 0; Start +30 s; Wanduhr 134 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 175310 ms.
+RUN H4 :
+   PHASE Datenbasis: 1/1 OK, 8 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 347/347 OK, 165 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 129376 ms; Exit 0; Start +0 s; Wanduhr 133 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 134978 ms; Exit 0; Start +10 s; Wanduhr 139 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 132605 ms; Exit 0; Start +20 s; Wanduhr 137 s
+   WORKER w4: 87/87 Schritte OK; Abschnitte 23/23; Laufzeit 130883 ms; Exit 0; Start +30 s; Wanduhr 135 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 176863 ms.
+RUN H5 :
+   PHASE Datenbasis: 1/1 OK, 8 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 347/347 OK, 166 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 132937 ms; Exit 0; Start +0 s; Wanduhr 137 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 138257 ms; Exit 0; Start +10 s; Wanduhr 142 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 133360 ms; Exit 0; Start +20 s; Wanduhr 138 s
+   WORKER w4: 87/87 Schritte OK; Abschnitte 23/23; Laufzeit 131441 ms; Exit 0; Start +30 s; Wanduhr 136 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 177223 ms.
+RUN H6 :
+   PHASE Datenbasis: 1/1 OK, 7 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 347/347 OK, 163 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 130610 ms; Exit 0; Start +0 s; Wanduhr 134 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 133902 ms; Exit 0; Start +10 s; Wanduhr 138 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 131544 ms; Exit 0; Start +20 s; Wanduhr 136 s
+   WORKER w4: 87/87 Schritte OK; Abschnitte 23/23; Laufzeit 128903 ms; Exit 0; Start +30 s; Wanduhr 133 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 173869 ms.
+=== FERTIG 2026-12-21T01:09:23

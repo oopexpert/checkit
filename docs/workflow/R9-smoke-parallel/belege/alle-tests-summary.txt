@@ -1,0 +1,40 @@
+START 2026-12-21T09:52:59  HEAD dec5f46
+BEGINN B1 Backend Unit+Slice+Start (ohne Integration) 09:52:59
+   [INFO] Tests run: 558, Failures: 0, Errors: 0, Skipped: 1
+   [INFO] BUILD SUCCESS
+   [INFO] Total time:  28.975 s
+ENDE   B1 Backend Unit+Slice+Start (ohne Integration) Dauer 31 s
+BEGINN B2 Backend Integration (T3, Docker/PostgreSQL) 09:53:30
+   [INFO] Tests run: 108, Failures: 0, Errors: 0, Skipped: 0
+   [INFO] BUILD SUCCESS
+   [INFO] Total time:  05:18 min
+ENDE   B2 Backend Integration (T3, Docker/PostgreSQL) Dauer 320 s
+BEGINN F1 Frontend typecheck + vitest (verify-story) 09:58:51
+   VERIFY-BELEG 2026-12-21 09:58:51  Stand: C:\Daten\Ablage\checkitnew
+   ENDE typecheck: Exitcode 0, 3 s, Rohlog C:\Users\arnel\AppData\Local\Temp\opencode\at-f1.txt.typecheck.log
+   Test Files  96 passed (96)
+   Tests  1066 passed (1066)
+   ENDE tests: Exitcode 0, 104 s, Rohlog C:\Users\arnel\AppData\Local\Temp\opencode\at-f1.txt.tests.log
+   VERIFY: GRUEN
+ENDE   F1 Frontend typecheck + vitest (verify-story) Dauer 107 s
+BEGINN S1 Rauchtest seriell voll (inkl. Docker-Build) 10:00:38
+   PHASE Vortest: 8/8 OK, 4 s
+   PHASE Datenbasis: 1/1 OK, 6 s
+   PHASE Datenabschnitte: 347/347 OK, 441 s
+   Ergebnis: 356/356 Schritte OK; Laufzeit 450267 ms.
+ENDE   S1 Rauchtest seriell voll (inkl. Docker-Build) Dauer 485 s
+BEGINN S2 Rauchtest parallel voll, 4 Worker 10:08:44
+   PHASE Vortest: 8/8 OK, 4 s
+   PHASE Datenbasis: 1/1 OK, 6 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 347/347 OK, 173 s
+   Ergebnis: 356/356 Schritte OK; Laufzeit 188045 ms.
+ENDE   S2 Rauchtest parallel voll, 4 Worker Dauer 217 s
+BEGINN S3 Rauchtest parallel voll, 6 Worker 10:12:21
+   PHASE Vortest: 8/8 OK, 4 s
+   PHASE Datenbasis: 1/1 OK, 7 s
+   FAIL Parallel: Worker w3 ohne Abschlusszeile (Exit 3221226505)
+   FAIL Parallel: Schrittmenge weicht ab (284 statt 347 Schritte; abweichend (Praefix gefunden/erwartet): US-4.20 2/7, US-4.21 0/2, C1-US-C1.1 anonym 0/5
+   PHASE Datenabschnitte (parallel, 6 Worker): 284/286 OK, 145 s
+   Ergebnis: 293/295 Schritte OK; Laufzeit 159730 ms.
+ENDE   S3 Rauchtest parallel voll, 6 Worker Dauer 188 s
+=== FERTIG 2026-12-21T10:15:31

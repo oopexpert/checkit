@@ -1,0 +1,43 @@
+START 2026-12-20T21:40:57
+RUN S (Workers 1, Stagger 0, full):
+   PHASE Vortest: 8/8 OK, 5 s
+   PHASE Datenbasis: 1/1 OK, 11 s
+   PHASE Datenabschnitte: 346/346 OK, 478 s
+   Ergebnis: 355/355 Schritte OK; Laufzeit 494001 ms.
+RUN F1 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 10 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 346/346 OK, 203 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 170842 ms; Exit 0; Start +0 s; Wanduhr 175 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 179922 ms; Exit 0; Start +10 s; Wanduhr 184 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 170948 ms; Exit 0; Start +20 s; Wanduhr 176 s
+   WORKER w4: 86/86 Schritte OK; Abschnitte 23/23; Laufzeit 168208 ms; Exit 0; Start +30 s; Wanduhr 173 s
+   Ergebnis: 347/347 Schritte OK; Laufzeit 216418 ms.
+RUN F2 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 13 s
+   FAIL E2 anna US-2.25 Zuordnung mit Prüfmerkmal blockiert -> Namen, Fokus, 320 px und auflösen (13659 ms) — Zeitlimit: Prüfmerkmal-Löschdialog — Diagnose: Seite={"path":"/my-clients/Schema%20
+   PHASE Datenabschnitte (parallel, 4 Worker): 345/346 OK, 187 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 161180 ms; Exit 0; Start +0 s; Wanduhr 165 s
+   WORKER w2: 84/85 Schritte OK; Abschnitte 24/24; Laufzeit 172976 ms; Exit 1; Start +10 s; Wanduhr 177 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 157173 ms; Exit 0; Start +20 s; Wanduhr 162 s
+   WORKER w4: 86/86 Schritte OK; Abschnitte 23/23; Laufzeit 150789 ms; Exit 0; Start +30 s; Wanduhr 156 s
+   Ergebnis: 346/347 Schritte OK; Laufzeit 205876 ms.
+RUN F3 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 7 s
+   FAIL E2 anna US-2.24 Prüfmerkmal entfernen -> Dialogfokus und Prüfmerkmale (0) (11928 ms) — Zeitlimit: Prüfmerkmal-Bestätigungsdialog — Diagnose: Seite={"path":"/my-clients/Schema%20Detail/u
+   PHASE Datenabschnitte (parallel, 4 Worker): 345/346 OK, 218 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 177759 ms; Exit 0; Start +0 s; Wanduhr 182 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 181803 ms; Exit 0; Start +10 s; Wanduhr 186 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 179628 ms; Exit 0; Start +20 s; Wanduhr 184 s
+   WORKER w4: 85/86 Schritte OK; Abschnitte 23/23; Laufzeit 183030 ms; Exit 1; Start +30 s; Wanduhr 188 s
+   Ergebnis: 346/347 Schritte OK; Laufzeit 229333 ms.
+RUN F4 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 9 s
+   FAIL US-3.11 Dezimal 12,5 anlegen als JSON-Zahl (11414 ms) — Zeitlimit: Dezimaltyp auswählen: Auswahl übernommen — Diagnose: Seite={"path":"/my-clients/Profile%20Dezimal/units-under-test/Dez
+   FAIL US-3.11 Dezimal 12,5 nach Neuladen angezeigt (10119 ms) — Zeitlimit: Neugeladene Standardmenge 12,5 — Diagnose: Seite={"path":"/my-clients/Profile%20Dezimal/units-under-test/Dezimalraum
+   PHASE Datenabschnitte (parallel, 4 Worker): 344/346 OK, 239 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 192262 ms; Exit 0; Start +0 s; Wanduhr 196 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 201327 ms; Exit 0; Start +10 s; Wanduhr 206 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 191506 ms; Exit 0; Start +20 s; Wanduhr 197 s
+   WORKER w4: 84/86 Schritte OK; Abschnitte 23/23; Laufzeit 203579 ms; Exit 1; Start +30 s; Wanduhr 209 s
+   Ergebnis: 345/347 Schritte OK; Laufzeit 251970 ms.
+=== FERTIG 2026-12-20T22:07:21

@@ -1,0 +1,85 @@
+START 2026-12-21T08:10:01
+RUN W6a (Workers 6, Stagger 5):
+   PHASE Datenbasis: 1/1 OK, 8 s
+   PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 155 s
+   WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 132143 ms; Exit 0; Start +0 s; Wanduhr 136 s
+   WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 134638 ms; Exit 0; Start +5 s; Wanduhr 139 s
+   WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 119004 ms; Exit 0; Start +10 s; Wanduhr 123 s
+   WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 133166 ms; Exit 0; Start +15 s; Wanduhr 137 s
+   WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 127030 ms; Exit 0; Start +20 s; Wanduhr 132 s
+   WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 124789 ms; Exit 0; Start +25 s; Wanduhr 130 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 167758 ms.
+RUN W6b (Workers 6, Stagger 5):
+   PHASE Datenbasis: 1/1 OK, 8 s
+   PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 155 s
+   WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 131116 ms; Exit 0; Start +0 s; Wanduhr 135 s
+   WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 134879 ms; Exit 0; Start +5 s; Wanduhr 139 s
+   WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 121089 ms; Exit 0; Start +10 s; Wanduhr 125 s
+   WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 134218 ms; Exit 0; Start +15 s; Wanduhr 138 s
+   WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 126484 ms; Exit 0; Start +20 s; Wanduhr 132 s
+   WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 124740 ms; Exit 0; Start +25 s; Wanduhr 130 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 166655 ms.
+RUN W6c (Workers 6, Stagger 5):
+   PHASE Datenbasis: 1/1 OK, 7 s
+   PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 156 s
+   WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 131165 ms; Exit 0; Start +0 s; Wanduhr 135 s
+   WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 134280 ms; Exit 0; Start +5 s; Wanduhr 138 s
+   WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 119490 ms; Exit 0; Start +10 s; Wanduhr 124 s
+   WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 135038 ms; Exit 0; Start +15 s; Wanduhr 139 s
+   WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 130027 ms; Exit 0; Start +20 s; Wanduhr 136 s
+   WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 125121 ms; Exit 0; Start +25 s; Wanduhr 131 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 166993 ms.
+RUN W5a (Workers 5, Stagger 5):
+   PHASE Datenbasis: 1/1 OK, 7 s
+   PHASE Datenabschnitte (parallel, 5 Worker): 347/347 OK, 158 s
+   WORKER w1: 81/81 Schritte OK; Abschnitte 18/18; Laufzeit 136895 ms; Exit 0; Start +0 s; Wanduhr 141 s
+   WORKER w2: 57/57 Schritte OK; Abschnitte 21/21; Laufzeit 144437 ms; Exit 0; Start +5 s; Wanduhr 148 s
+   WORKER w3: 61/61 Schritte OK; Abschnitte 15/15; Laufzeit 130175 ms; Exit 0; Start +10 s; Wanduhr 135 s
+   WORKER w4: 81/81 Schritte OK; Abschnitte 17/17; Laufzeit 139199 ms; Exit 0; Start +15 s; Wanduhr 143 s
+   WORKER w5: 67/67 Schritte OK; Abschnitte 19/19; Laufzeit 131008 ms; Exit 0; Start +20 s; Wanduhr 136 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 169580 ms.
+RUN W5b (Workers 5, Stagger 5):
+   PHASE Datenbasis: 1/1 OK, 7 s
+   PHASE Datenabschnitte (parallel, 5 Worker): 347/347 OK, 163 s
+   WORKER w1: 81/81 Schritte OK; Abschnitte 18/18; Laufzeit 137265 ms; Exit 0; Start +0 s; Wanduhr 141 s
+   WORKER w2: 57/57 Schritte OK; Abschnitte 21/21; Laufzeit 144433 ms; Exit 0; Start +5 s; Wanduhr 149 s
+   WORKER w3: 61/61 Schritte OK; Abschnitte 15/15; Laufzeit 132312 ms; Exit 0; Start +10 s; Wanduhr 137 s
+   WORKER w4: 81/81 Schritte OK; Abschnitte 17/17; Laufzeit 143215 ms; Exit 0; Start +15 s; Wanduhr 148 s
+   WORKER w5: 67/67 Schritte OK; Abschnitte 19/19; Laufzeit 132095 ms; Exit 0; Start +20 s; Wanduhr 137 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 174353 ms.
+RUN W5c (Workers 5, Stagger 5):
+   PHASE Datenbasis: 1/1 OK, 7 s
+   PHASE Datenabschnitte (parallel, 5 Worker): 347/347 OK, 153 s
+   WORKER w1: 81/81 Schritte OK; Abschnitte 18/18; Laufzeit 129366 ms; Exit 0; Start +0 s; Wanduhr 133 s
+   WORKER w2: 57/57 Schritte OK; Abschnitte 21/21; Laufzeit 137064 ms; Exit 0; Start +5 s; Wanduhr 141 s
+   WORKER w3: 61/61 Schritte OK; Abschnitte 15/15; Laufzeit 125474 ms; Exit 0; Start +10 s; Wanduhr 129 s
+   WORKER w4: 81/81 Schritte OK; Abschnitte 17/17; Laufzeit 132943 ms; Exit 0; Start +15 s; Wanduhr 138 s
+   WORKER w5: 67/67 Schritte OK; Abschnitte 19/19; Laufzeit 125453 ms; Exit 0; Start +20 s; Wanduhr 131 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 164021 ms.
+RUN W8a (Workers 8, Stagger 3):
+   PHASE Datenbasis: 1/1 OK, 7 s
+   FAIL Parallel: Worker w7 ohne Abschlusszeile (Exit 3221226505)
+   FAIL Parallel: Schrittmenge weicht ab (321 statt 347 Schritte; abweichend (Praefix gefunden/erwartet): US-4.20 1/7, US-4.21 0/2, US-4.11 0/2, US-3.6 0/3, US-3.5 0/2, Roll
+   PHASE Datenabschnitte (parallel, 8 Worker): 321/323 OK, 138 s
+   WORKER w1: 53/53 Schritte OK; Abschnitte 11/11; Laufzeit 117062 ms; Exit 0; Start +0 s; Wanduhr 121 s
+   WORKER w2: 37/37 Schritte OK; Abschnitte 14/14; Laufzeit 126368 ms; Exit 0; Start +3 s; Wanduhr 130 s
+   WORKER w3: 54/54 Schritte OK; Abschnitte 11/11; Laufzeit 108423 ms; Exit 0; Start +6 s; Wanduhr 113 s
+   WORKER w4: 49/49 Schritte OK; Abschnitte 11/11; Laufzeit 120725 ms; Exit 0; Start +9 s; Wanduhr 125 s
+   WORKER w5: 48/48 Schritte OK; Abschnitte 11/11; Laufzeit 120246 ms; Exit 0; Start +12 s; Wanduhr 126 s
+   WORKER w6: 30/30 Schritte OK; Abschnitte 11/11; Laufzeit 117500 ms; Exit 0; Start +15 s; Wanduhr 123 s
+   WORKER w7: ohne Abschlusszeile; Exit 3221226505; Start +18 s; Wanduhr 55 s
+   WORKER w8: 34/34 Schritte OK; Abschnitte 11/11; Laufzeit 107665 ms; Exit 0; Start +21 s; Wanduhr 115 s
+   Ergebnis: 322/324 Schritte OK; Laufzeit 148751 ms.
+RUN W8b (Workers 8, Stagger 3):
+   PHASE Datenbasis: 1/1 OK, 7 s
+   PHASE Datenabschnitte (parallel, 8 Worker): 347/347 OK, 150 s
+   WORKER w1: 53/53 Schritte OK; Abschnitte 11/11; Laufzeit 122532 ms; Exit 0; Start +0 s; Wanduhr 126 s
+   WORKER w2: 37/37 Schritte OK; Abschnitte 14/14; Laufzeit 134270 ms; Exit 0; Start +3 s; Wanduhr 138 s
+   WORKER w3: 54/54 Schritte OK; Abschnitte 11/11; Laufzeit 117375 ms; Exit 0; Start +6 s; Wanduhr 122 s
+   WORKER w4: 49/49 Schritte OK; Abschnitte 11/11; Laufzeit 130006 ms; Exit 0; Start +9 s; Wanduhr 135 s
+   WORKER w5: 48/48 Schritte OK; Abschnitte 11/11; Laufzeit 129419 ms; Exit 0; Start +12 s; Wanduhr 134 s
+   WORKER w6: 30/30 Schritte OK; Abschnitte 11/11; Laufzeit 129929 ms; Exit 0; Start +15 s; Wanduhr 135 s
+   WORKER w7: 42/42 Schritte OK; Abschnitte 10/10; Laufzeit 124098 ms; Exit 0; Start +18 s; Wanduhr 129 s
+   WORKER w8: 34/34 Schritte OK; Abschnitte 11/11; Laufzeit 119599 ms; Exit 0; Start +21 s; Wanduhr 128 s
+   Ergebnis: 348/348 Schritte OK; Laufzeit 160768 ms.
+=== FERTIG 2026-12-21T08:36:25

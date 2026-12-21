@@ -1,0 +1,22 @@
+Teilausfuehrung: angemeldet als security_admin, nur Schritte mit Praefix "undefined"
+OK   E2 admin US-2.12 Manager Leer: Leerzustand, h1-Fokus und Benutzerauswahl (1951 ms) — h1-Fokus; Leerzustand; sichtbares Label Benutzer; security_admin nicht angeboten
+OK   E2 admin US-2.12 Manager Leer: Leere Auswahl -> Feldfehler und Fokus (675 ms) — Positivkontrolle: leerer Managerzustand; Feldfehler und Feldfokus
+OK   E2 admin US-2.12 Manager Leer: 320 px ohne horizontalen Seitenscroll (217 ms) — 320 px; Manager-Leerzustand ohne horizontalen Seitenscroll
+OK   E2 admin US-2.12 Manager Tastatur: dora zuordnen, Marke und Abstand (2509 ms) — Neu zugeordnet; Feld geleert und fokussiert; 1 Manager; Abstand 16.0 px; 320 px ohne Seitenscroll
+OK   E2 admin US-2.12 Manager Doppelklick: dora genau einmal zuordnen (2569 ms) — dora genau einmal zugeordnet; anna bleibt; 2 Manager
+Teilausfuehrung: angemeldet als anna, nur Schritte mit Praefix "undefined"
+OK   E2 anna US-2.19 Typen Leerzustand auf Schema Leer (2408 ms) — Schema Leer: Typen-Leerzustand, feste Aktion und Fokus
+OK   E2 anna US-2.19 Fenster mit Stück anlegen -> markiert, fokussiert (2606 ms) — Positivkontrolle Vorhanden T; FensterNeu angelegt	Stück	Ändern; 2 Prüfmerkmaltypen
+OK   E2 anna US-2.19 Duplikat VORHANDEN T, 21 Zeichen und Pflichtfeld (4393 ms) — Vorhanden T als Positivkontrolle; Duplikat, zu lange Einheit, Pflichtfeld und jeweiliger Fokus
+HINWEIS JavaScript-Dialog (beforeunload) automatisch bestaetigt: 
+OK   E2 anna US-2.19 Typ-Eingaben abbrechen -> Verwerfungsdialog (1506 ms) — Gezieltes Verwerfen kehrt zur Typenliste zurück
+OK   E2 anna US-2.19 Fläche ohne Einheit -> Strich und zugängliche Beschriftung (2832 ms) — Fläche ohne Einheit als – mit zugänglicher Beschriftung
+OK   E2 anna US-2.19 Typenliste bei 320 px und Rücklink zur Mandantenübersicht (1633 ms) — Typen Anlegen bei 320 px ohne horizontalen Seitenscroll
+OK   E2 anna US-2.19 Rücklink zur Mandantenübersicht (1882 ms) — Mandantenübersicht nach Rücklink mit h1-Fokus
+Teilausfuehrung: angemeldet als anna, nur Schritte mit Praefix "undefined"
+OK   US-4.1 Freigabeabbrechen und Status des Entwurfs (4140 ms) — Status Noch nicht freigegeben; Dialog benannt, Escape ohne POST und mit Rückfokus
+OK   US-4.1 Doppelklick ergibt genau einen POST und Version 1 (4254 ms) — Doppelklick erzeugt genau einen POST; Version 1, Freigabe durch anna und h1-nahe Fokusprüfung
+OK   US-4.1 Version 1 in der Liste und bei 320 px (1082 ms) — Version 1 in Profilliste; 320 px ohne horizontalen Seitenscroll
+OK   US-4.1 konkurrierende Erstfreigabe -> 409 und Neuladen (5376 ms) — 409 NOTHING_TO_RELEASE, Meldung und Fokus; Dialogschluss lädt Version 1 nach
+Teilausfuehrung: angemeldet als anna, nur Schritte mit Praefix "undefined"
+OK   US-4.2 Erstfreigabe mit Inhalt (4751 ms) — Seedprofil mit Inhalt erstmals zu Version 1 freigegeben

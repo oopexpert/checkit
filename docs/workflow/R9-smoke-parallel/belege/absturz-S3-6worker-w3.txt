@@ -1,0 +1,15 @@
+Teilausfuehrung: angemeldet als security_admin, nur Schritte mit Praefix "undefined"
+OK   E2 admin US-2.35 Manager Leer: Fokusrahmen der Überschrift (1229 ms) — h1-Fokus; Rahmenbreite 362.9 px, Textbreite 362.9 px
+Teilausfuehrung: angemeldet als anna, nur Schritte mit Praefix "undefined"
+OK   E2 anna US-2.17 Kategorien Leerzustand auf Schema Leer (2252 ms) — Schema Leer: Kategorien-Leerzustand, Aktion und h1-Fokus
+OK   E2 anna US-2.17 Umlaut und & anlegen -> markierter, fokussierter Eintrag (4097 ms) — Positivkontrolle Vorhanden K; Ähre & Öl Neu angelegt; 2 Kategorien; Fokus=td
+OK   E2 anna US-2.17 Duplikat VORHANDEN K -> Feldfehler und Eingabe bleibt (3698 ms) — Vorhanden K als Positivkontrolle; Duplikatfehler, Eingabe und Feldfokus
+HINWEIS JavaScript-Dialog (beforeunload) automatisch bestaetigt: 
+OK   E2 anna US-2.17 leerer Kategoriename -> Pflichtfehler und Fokus (1054 ms) — Pflichtfehler und Feldfokus
+OK   E2 anna US-2.17 Kategorie abbrechen -> Dialog, Escape bleibt (1465 ms) — Escape bearbeitet weiter; gezieltes Verwerfen kehrt zur Liste zurück
+OK   E2 anna US-2.17 Kategorienseite bei 320 px ohne Seitenscroll (4047 ms) — Kategorien Anlegen bei 320 px ohne horizontalen Seitenscroll
+OK   E2 anna US-2.17 Rücklink zur Mandantenübersicht (2268 ms) — Mandantenübersicht nach Rücklink mit h1-Fokus
+Teilausfuehrung: angemeldet als ben, nur Schritte mit Praefix "undefined"
+OK   US-4.20 Netz weg: lokal sichern, Bildschirmwechsel und 320 px (4775 ms) — 2 lokale Einträge; anderer Erfassungsbildschirm offline mit gecachter Struktur/Zähler; kein Fehlerbanner; 320 px ohne Seitenscroll; Nur auf diesem Gerät gespeichert. Wird gesendet, sobald das Netz da ist.
+Jetzt senden
+OK   US-4.20 Netz zurück: genau ein Sendedurchlauf und bestätigte Werte (3144 ms) — 3 PUTs nach lokalem Screenwechsel, Menge zuerst und alle 200; Serverwerte bestätigt; IndexedDB leer; tatsächlicher Fokus h1

@@ -1,0 +1,53 @@
+START 2026-12-20T23:30:59
+RUN G1 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 10 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 346/346 OK, 227 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 186837 ms; Exit 0; Start +0 s; Wanduhr 191 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 202731 ms; Exit 0; Start +10 s; Wanduhr 207 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 195777 ms; Exit 0; Start +20 s; Wanduhr 201 s
+   WORKER w4: 86/86 Schritte OK; Abschnitte 23/23; Laufzeit 190881 ms; Exit 0; Start +30 s; Wanduhr 197 s
+   Ergebnis: 347/347 Schritte OK; Laufzeit 240723 ms.
+RUN G2 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 10 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 346/346 OK, 226 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 194978 ms; Exit 0; Start +0 s; Wanduhr 199 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 204259 ms; Exit 0; Start +10 s; Wanduhr 208 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 196557 ms; Exit 0; Start +20 s; Wanduhr 202 s
+   WORKER w4: 86/86 Schritte OK; Abschnitte 23/23; Laufzeit 189477 ms; Exit 0; Start +30 s; Wanduhr 195 s
+   Ergebnis: 347/347 Schritte OK; Laufzeit 239540 ms.
+RUN G3 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 12 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 346/346 OK, 228 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 202170 ms; Exit 0; Start +0 s; Wanduhr 207 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 202396 ms; Exit 0; Start +10 s; Wanduhr 208 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 198059 ms; Exit 0; Start +20 s; Wanduhr 204 s
+   WORKER w4: 86/86 Schritte OK; Abschnitte 23/23; Laufzeit 192233 ms; Exit 0; Start +30 s; Wanduhr 198 s
+   Ergebnis: 347/347 Schritte OK; Laufzeit 244050 ms.
+RUN G4 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 9 s
+   FAIL E2 anna US-2.26 Prüfobjekt löschen: sein 1 Prüfmerkmal, Abbrechen und Escape (11411 ms) — Zeitlimit: Sicherer Fokus vor Escape — Diagnose: Seite={"path":"/my-clients/Schema%20Loeschen/u
+   PHASE Datenabschnitte (parallel, 4 Worker): 345/346 OK, 199 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 167990 ms; Exit 0; Start +0 s; Wanduhr 172 s
+   WORKER w2: 84/85 Schritte OK; Abschnitte 24/24; Laufzeit 182488 ms; Exit 1; Start +10 s; Wanduhr 187 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 165463 ms; Exit 0; Start +20 s; Wanduhr 170 s
+   WORKER w4: 86/86 Schritte OK; Abschnitte 23/23; Laufzeit 164205 ms; Exit 0; Start +30 s; Wanduhr 169 s
+   Ergebnis: 346/347 Schritte OK; Laufzeit 211952 ms.
+RUN G5 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 8 s
+   PHASE Datenabschnitte (parallel, 4 Worker): 346/346 OK, 205 s
+   WORKER w1: 88/88 Schritte OK; Abschnitte 21/21; Laufzeit 170379 ms; Exit 0; Start +0 s; Wanduhr 174 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 180832 ms; Exit 0; Start +10 s; Wanduhr 185 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 172320 ms; Exit 0; Start +20 s; Wanduhr 178 s
+   WORKER w4: 86/86 Schritte OK; Abschnitte 23/23; Laufzeit 168501 ms; Exit 0; Start +30 s; Wanduhr 175 s
+   Ergebnis: 347/347 Schritte OK; Laufzeit 216406 ms.
+RUN G6 (Workers 4, Stagger 10, data):
+   PHASE Datenbasis: 1/1 OK, 8 s
+   FAIL Parallel: Worker w1 ohne Abschlusszeile (Exit 3221226505)
+   FAIL Parallel: Schrittmenge weicht ab (345 statt 346 Schritte; abweichend (Praefix gefunden/erwartet): E2 admin E1 8/9)
+   PHASE Datenabschnitte (parallel, 4 Worker): 345/347 OK, 228 s
+   WORKER w1: ohne Abschlusszeile; Exit 3221226505; Start +0 s; Wanduhr 200 s
+   WORKER w2: 85/85 Schritte OK; Abschnitte 24/24; Laufzeit 204305 ms; Exit 0; Start +10 s; Wanduhr 209 s
+   WORKER w3: 87/87 Schritte OK; Abschnitte 22/22; Laufzeit 192186 ms; Exit 0; Start +20 s; Wanduhr 198 s
+   WORKER w4: 86/86 Schritte OK; Abschnitte 23/23; Laufzeit 190846 ms; Exit 0; Start +30 s; Wanduhr 198 s
+   Ergebnis: 346/348 Schritte OK; Laufzeit 240547 ms.
+=== FERTIG 2026-12-20T23:57:43

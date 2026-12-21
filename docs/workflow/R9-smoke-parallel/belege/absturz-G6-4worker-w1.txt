@@ -1,0 +1,109 @@
+Teilausfuehrung: angemeldet als security_admin, nur Schritte mit Praefix "undefined"
+OK   E2 admin E1 Navigation zu Benutzer (1439 ms) — Benutzerliste geöffnet; h1 fokussiert
+OK   E2 admin E1 Zu kurzer Anmeldename -> Feldfehler und Fokus (779 ms) — Fokus auf Anmeldename; Der Anmeldename muss mindestens 3 Zeichen lang sein.
+HINWEIS JavaScript-Dialog (beforeunload) automatisch bestaetigt: 
+OK   E2 admin E1 Gueltigen Testbenutzer anlegen -> Liste (859 ms) — Testbenutzer rauchtest-mxwg09jh-c9c511 angelegt und bleibt bestehen
+Teilausfuehrung: angemeldet als anna, nur Schritte mit Praefix "undefined"
+OK   E2 anna US-2.17 Kategorien Leerzustand auf Schema Leer (2420 ms) — Schema Leer: Kategorien-Leerzustand, Aktion und h1-Fokus
+OK   E2 anna US-2.17 Umlaut und & anlegen -> markierter, fokussierter Eintrag (3714 ms) — Positivkontrolle Vorhanden K; Ähre & Öl Neu angelegt; 2 Kategorien; Fokus=td
+OK   E2 anna US-2.17 Duplikat VORHANDEN K -> Feldfehler und Eingabe bleibt (4266 ms) — Vorhanden K als Positivkontrolle; Duplikatfehler, Eingabe und Feldfokus
+HINWEIS JavaScript-Dialog (beforeunload) automatisch bestaetigt: 
+OK   E2 anna US-2.17 leerer Kategoriename -> Pflichtfehler und Fokus (1000 ms) — Pflichtfehler und Feldfokus
+OK   E2 anna US-2.17 Kategorie abbrechen -> Dialog, Escape bleibt (1266 ms) — Escape bearbeitet weiter; gezieltes Verwerfen kehrt zur Liste zurück
+OK   E2 anna US-2.17 Kategorienseite bei 320 px ohne Seitenscroll (2835 ms) — Kategorien Anlegen bei 320 px ohne horizontalen Seitenscroll
+OK   E2 anna US-2.17 Rücklink zur Mandantenübersicht (1495 ms) — Mandantenübersicht nach Rücklink mit h1-Fokus
+Teilausfuehrung: angemeldet als security_admin, nur Schritte mit Praefix "undefined"
+OK   E2 admin Mandant mit Inhalt Löschfolgen sichtbar, Abbruch ohne Wirkung (3142 ms) — Fachdaten und Dialog stimmen überein ({"profiles":1,"releasedProfiles":1,"categories":1,"checkElementTypes":2,"unitsUnderTest":2,"checks":0}); Escape bricht ab
+Teilausfuehrung: angemeldet als anna, nur Schritte mit Praefix "undefined"
+OK   US-4.18 Prüfer ohne Aktion und API-Rechtsschutz (6304 ms) — Kein Wiederöffnen-Button; DELETE mit CSRF 403 FORBIDDEN, Prüfung bleibt COMPLETED
+OK   US-4.18 Manager sieht Aktion bei 320 px (3283 ms) — Wieder öffnen und Prüfung löschen je 224 px breit; 320 px ohne horizontalen Seitenscroll
+OK   US-4.18 Wieder öffnen behält beim Warten die Breite (4055 ms) — Breite vor und während „Prüfung wird wieder geöffnet…“ unverändert: 224 px; Request künstlich gehalten und vor Ausführung verlassen
+OK   US-4.18 Manager öffnet wieder mit Doppelklick-Schutz (6101 ms) — Genau ein DELETE (200); offen/bearbeitbar mit 3 Lücken, Mengen/Bewertungen/Begründungen erhalten, completedAt fehlt; h1 fokussiert, keine Erfolgsmeldung
+OK   US-4.18 Prüfer arbeitet an wieder geöffneter Prüfung weiter (5012 ms) — Ben sieht „Offen“ in der Liste und bearbeitbare Menge/Bewertung
+OK   US-4.18 zweites Fenster meldet bereits offen und aktualisiert (5499 ms) — Hintergrund-DELETE 200; Klick ergibt genau ein DELETE 409, Meldung „Diese Prüfung ist bereits offen.“, neu geladen/bearbeitbar, Fokus auf h1
+Teilausfuehrung: angemeldet als ben, nur Schritte mit Praefix "undefined"
+HINWEIS Klicks bis zur fertigen Prüfung: 7 (2 beginnen und bis zum ersten Bildschirm, 4 Prüfmerkmale, 1 abschließen)
+OK   US-4.21 Klicks bis zur fertigen Prüfung (12819 ms) — Klicks gesamt 7: 2 beginnen und bis zum ersten Bildschirm, 4 Prüfmerkmale, 1 abschließen; Standardmengen unverändert, nichts getippt; API COMPLETED, missing 0
+OK   US-4.21 Prüfung entfernen (Aufräumen) (552 ms) — Prüfung als anna per API mit 204 gelöscht; Browser-Sitzung von ben unverändert
+OK   US-4.8 Prüfer sieht Prüfungen und nur das freigegebene Profil (1005 ms) — Prüfernavigation sichtbar; Standard Version 1 vorhanden; Entwurf nicht sichtbar
+OK   US-4.8 Profilkarte bei 320 px (10 ms) — Freigegebenes Profil bei 320 px ohne Seitenscroll
+OK   US-4.8 Manager sieht Prüfungen, Administrator erhält keine Berechtigung (3861 ms) — Manager sieht Navigation und Profil; Administrator ohne Navigationspunkt und ohne Berechtigung
+Teilausfuehrung: angemeldet als security_admin, nur Schritte mit Praefix "undefined"
+OK   US-4.10 Mandant mit Prüfung: Abbrechen und Escape ohne Wirkung (2003 ms) — Mandantendialog nennt exakt 1 Prüfung; Abbrechen und Escape ohne DELETE
+OK   US-4.10 Mandant mit Prüfung löschen -> 204 (1142 ms) — Genau ein DELETE 204; Mandant mit Prüfung entfernt, Administrator auf /clients
+Teilausfuehrung: angemeldet als ben, nur Schritte mit Praefix "undefined"
+OK   US-4.15 Nicht bewertet ohne Begründung ablehnen, mit Begründung speichern (3992 ms) — Pflichtfehler mit Feldfokus; Begründung gespeichert und alle drei Merkmale begründet unbewertet
+OK   US-4.15 Eingabe 0 zeigt Feldfehler, speichert nichts; 320 px ohne Seitenscroll (810 ms) — Eingabe 0 mit Feldfehler und Nichtbewerten-Hinweis; keine Schreibanfrage, Navigation blockiert; 320 px ohne Seitenscroll
+HINWEIS JavaScript-Dialog (beforeunload) automatisch bestaetigt: 
+Teilausfuehrung: angemeldet als anna, nur Schritte mit Praefix "undefined"
+OK   US-3.6 Zuordnungsdialog vor Bestätigung ohne Blockadehinweis (3353 ms) — Dialog „Zuordnung ‚Sperrmerkmal‘ entfernen“ zeigt nur den Standardtext (Gewichtung 5), Abbrechen im Fokus, kein DELETE
+OK   US-3.6 Löschblockaden durch Prüfprofile (1910 ms) — Zuordnung ‚Sperrmerkmal‘ blockiert (409), Dialog nennt „Blockade“, Fokus bleibt, ein DELETE, 320 px ohne Seitenscroll, Zuordnung bleibt
+OK   US-3.6 Kategorie löschen durch Prüfprofil blockiert (2891 ms) — Kategorie „Löschprobe“ blockiert (409), Dialog nennt „Blockade“, Fokus bleibt, ein DELETE; Kategorie und Zuordnung bestehen weiter
+OK   US-3.9 Prüfprofil Löschdialog bei 320 px (2336 ms) — Dialog „Kaskade“: „sein 1 Qualitätsmerkmal“/„sein 1 Qualitätsmerkmaltyp“, Abbrechen im Fokus, 320 px erreichbar, Escape ohne DELETE mit Fokus am Auslöser; Kaskade unverändert
+OK   US-3.9 Prüfprofil löschen per Doppelklick (3450 ms) — Kaskade per Doppelklick gelöscht: ein DELETE 204, Liste ohne Profil, Fokus auf h1, keine Meldung (verbraucht Kaskade)
+OK   US-3.9 Prüfprofilname nach Löschen wiederverwendbar (3006 ms) — Name „Kaskade“ nach dem Löschen wieder anlegbar (201, 0 Qualitätsmerkmaltypen), in der Liste sichtbar, wieder gelöscht
+OK   US-3.9 Prüfprofil zwischenzeitlich gelöscht: 404 im Dialog (4119 ms) — Nichtmehr unter der geöffneten Seite gelöscht: 404 hält den Dialog mit „Dieses Prüfprofil existiert nicht mehr.“ offen, Schließen zeigt den Nichtmehr-Zustand mit Rückweg (verbraucht Nichtmehr)
+OK   US-3.7 Notwendige Bewertungen Leerzustand (2079 ms) — Vorschau Leer: Leerzustand „Dieses Prüfprofil verlangt noch keine Bewertungen.“, Tab in der Adresse, WC und Waschbecken nicht abgedeckt
+OK   US-3.7 Notwendige Bewertungen nach Zellen (3209 ms) — Vorschau Klick: zwei Zellen per Klick gesetzt, Vorschau „4 notwendige Bewertungen für 2 Prüfobjekte“ mit Abdeckung, 320 px ohne Seitenscroll (verbraucht Vorschau Klick)
+OK   US-3.10 Reise Lesen nicht abgedeckt und Standardmenge (5198 ms) — Profile Reise: Büro 1 nicht abgedeckt; WC 1 Sauberkeit, Menge 5 Stück; Vorschau 7/3 und 320 px geprüft
+OK   US-3.10 Reise Lesen doppelter Profilname (2004 ms) — Standard bleibt sichtbar; standard wird mit NAME_TAKEN am Feld abgelehnt
+HINWEIS JavaScript-Dialog (beforeunload) automatisch bestaetigt: 
+OK   US-3.10 Reise Lesen Zuordnung entfernen blockiert (2498 ms) — Blockade nennt Standard, Dialog/Fokus bleiben; Doppelklick ergibt genau ein DELETE und Zuordnung bleibt
+OK   US-3.10 Reise Lesen Kategorie löschen blockiert (3600 ms) — Standard blockiert das Löschen; Sanitär bleibt nach Abbruch bestehen
+OK   US-3.10 Reise Lesen Qualitätsmerkmaltyp löschen blockiert (3886 ms) — Blockade nennt Sanitär/Sauberkeit und Flur/Sauberkeit; zwei Typen bleiben
+OK   US-3.10 Reise Lesen Tastaturhaken bleibt gesetzt (3535 ms) — Fensterhaken per Leertaste aus/an, Fokus und Persistenz geprüft; Endzustand gesetzt
+OK   US-3.10 Reise Lesen Prüfprofile bei 320 px (3784 ms) — Profildetail, Matrix und Vorschau mit nicht abgedecktem Büro 1 bei 320 px ohne Seitenscroll
+OK   US-3.2 Schreibweise ändern -> Marker und Fokus (3745 ms) — „Schreibweise“ -> „SCHREIBWEISE“: Marker „Umbenannt“, Eintragsfokus und genau ein PUT
+OK   US-3.2 Abbrechen (1832 ms) — „Abbrechen Profil“: Abbruch bestätigt; ursprünglicher Profilname bleibt bestehen
+OK   US-3.2 Duplikat (2404 ms) — „Duplikat Quelle“ -> „Duplikat Ziel“: NAME_TAKEN, Eingabe/Fokus/Adresse erhalten; verworfen
+Teilausfuehrung: angemeldet als security_admin, nur Schritte mit Praefix "undefined"
+OK   Z1 admin US-Z1.3 Mandantenliste verlinkt Zugehörige (1902 ms) — Mandantenlink, H1-Fokus, 2 Zugehörige und Managerhinweis geprüft
+OK   Z1 admin US-Z1.3 Leerzustand und Feldbeschriftung (444 ms) — Leerzustand und sichtbares Benutzerlabel vorhanden
+OK   Z1 admin US-Z1.3 Kandidaten sind lesbar und Manager/Technikkonto fehlen (861 ms) — Manager und technisches Konto ausgeschlossen; dora als Kandidatin
+OK   Z1 admin US-Z1.3 Pflichtauswahl zeigt Feldfehler und Fokus (710 ms) — Pflichtfehler am Feld, Fokus im Feld, keine Zuordnung
+OK   Z1 admin US-Z1.3 Zuordnen markiert Eintrag und hält Feldposition (2097 ms) — dora zugeordnet, Feldfokus/Position stabil und Bezugszaehler korrekt
+OK   Z1 admin US-Z1.3 Formular bei 320 px erreichbar (536 ms) — 320 px ohne Seitenscroll; Auswahl und Aktion erreichbar
+OK   Z1 admin US-Z1.4 Entzug abbrechen mit sicherem Fokus (861 ms) — Dialogfolge, Abbrechen-Fokus, Escape und Rueckfokus geprüft
+OK   Z1 admin US-Z1.4 emil entziehen aktualisiert Liste und Auswahl (1974 ms) — emil entfernt, ben bleibt; Zaehler, Fokus und Auswahl aktualisiert
+OK   Z1 admin US-Z1.4 Kaskade entfernt emil aus Zugehörigen und Prüfern (1135 ms) — API bestätigt: emil weder Zugehöriger noch Prüfer; ben bleibt
+Teilausfuehrung: angemeldet als mira, nur Schritte mit Praefix "undefined"
+OK   Z1 mira US-Z1.1 Meine Mandanten zeigt Rolle und Bezugszähler (1716 ms) — Meine Mandanten zeigt genau einen Mandanten mit Rolle Zugehöriger
+OK   Z1 mira US-Z1.1 Übersicht zeigt keine Bereiche für Zugehörige (338 ms) — Hinweis ohne Bereiche und Ruecklink sichtbar
+OK   Z1 mira US-Z1.1 Bereichsadresse bleibt verboten (185 ms) — Pruefungsbereich bleibt fuer Zugehörige verboten
+OK   Z1 mira US-Z1.1 fremder Mandant wird nicht gefunden (389 ms) — Fremder Mandant wird wie nicht vorhanden behandelt
+OK   Z1 mira US-Z1.1 Meine Mandanten und Übersicht bei 320 px (648 ms) — Meine Mandanten und Übersicht bei 320 px ohne Seitenscroll
+Teilausfuehrung: angemeldet als anna, nur Schritte mit Praefix "undefined"
+OK   Z1 anna US-Z1.5 Kandidaten nur Zugehörige, Manager und Fremde fehlen (2965 ms) — dora und emil sind Kandidaten; anna, zoe und security_admin fehlen
+OK   Z1 anna US-Z1.5 Managerbezeichnung erscheint nicht als eigene Option (960 ms) — Manager anna erscheint nicht in der Auswahl
+OK   Z1 anna US-Z1.5 Pflichtauswahl zeigt Feldfehler (1936 ms) — Verstaendlicher Pflichtfehler, Feldfokus, Manager als einzige Person mit Prüfrecht
+OK   Z1 anna US-Z1.5 Zugehörige zuordnen und Rückmeldung prüfen (3771 ms) — dora neu zugeordnet, Feld geleert und fokussiert, Position stabil (312 px), 2 Personen mit Prüfrecht
+OK   Z1 anna US-Z1.5 Prüferentzug-Dialog und Escape erhalten Zugehörigkeit (1179 ms) — Dialogtext, sicherer Anfangsfokus und Escape ohne Mutation
+OK   Z1 anna US-Z1.5 Hinweis ohne Zugehörige bleibt bedienbar (877 ms) — Hinweis ohne Zugehörige; Manager bleibt als eine Person mit Prüfrecht sichtbar
+OK   Z1 anna US-Z1.5 Hinweis wenn alle Zugehörigen bereits Prüfer sind (1018 ms) — Alle Zugehörigen sind bereits Prüfer; Manager und dora mit Prüfrecht
+OK   Z1 anna US-Z1.5 Filter ohne Treffer lässt Liste sichtbar (1350 ms) — Kein passender Benutzer gefunden; Liste und Aktion bleiben sichtbar
+OK   Z1 anna US-Z1.5 Bestätigter Prüferentzug, Rolle bleibt Zugehöriger (3037 ms) — Prueferrolle entzogen; toni sieht Mandant als Zugehöriger und steht wieder zur Auswahl
+OK   Z1 anna US-Z1.5 Nach Prüferentzug bleibt Anna als Managerin gelistet (855 ms) — Nach dem Prüferentzug bleibt Anna als Managerin mit Prüfrecht gelistet
+OK   Z1 anna US-Z1.5 nach Entzug Kandidaten sichtbar (952 ms) — toni steht nach Entzug wieder in der Auswahl
+OK   Z1 anna US-Z1.5 Prüferformular bei 320 px erreichbar (1188 ms) — Formular und Liste bei 320 px ohne horizontalen Seitenscroll erreichbar
+Teilausfuehrung: angemeldet als toni, nur Schritte mit Praefix "undefined"
+OK   Z1 toni US-Z1.5 Prüferentzug zeigt Mandant als Zugehöriger (1753 ms) — Meine Mandanten und Uebersicht zeigen toni als Zugehöriger
+Teilausfuehrung: angemeldet als security_admin, nur Schritte mit Praefix "undefined"
+OK   Z1 admin US-Z1.6 Zugehörigen zum Manager befördern (4249 ms) — toni steht in der Managerliste und nicht in der Zugehörigenliste
+OK   Z1 admin US-Z1.6 Beförderter Zugehöriger ist in der Managerliste (713 ms) — API zeigt toni als Manager und nicht als Zugehöriger
+OK   Z1 admin US-Z1.6 Beförderter Benutzer sieht Managerrolle (149 ms) — Meine Mandanten-API zeigt toni nach Beförderung als Manager
+Teilausfuehrung: angemeldet als toni, nur Schritte mit Praefix "undefined"
+OK   Z1 toni US-Z1.6 nach Beförderung zeigt Managerrolle (1838 ms) — Meine Mandanten zeigt toni als Manager; der Beförderungsmandant bleibt erreichbar
+OK   Z1 toni US-Z1.6 Beförderungsmandant bleibt beim getrennten Managerentzug erreichbar (524 ms) — Getrennte Beförderung bleibt für toni erreichbar
+Teilausfuehrung: angemeldet als security_admin, nur Schritte mit Praefix "undefined"
+OK   Z1 admin US-Z1.6 Managerentzug mit sicherem Fokus und Escape (3425 ms) — AC2-Dialogtext, keine Leserollenerwaehnung, Abbrechen, Escape und bestaetigter Entzug; anna bleibt
+Teilausfuehrung: angemeldet als toni, nur Schritte mit Praefix "undefined"
+OK   Z1 toni US-Z1.6 nach Managerentzug verliert Mandantenzugriff (2066 ms) — Meine Mandanten und Direktaufruf bestätigen den vollständigen Zugriffsentzug
+Teilausfuehrung: angemeldet als security_admin, nur Schritte mit Praefix "undefined"
+OK   E2 admin US-2.31 Startseite: Text und Grafik, 320 px (2243 ms) — Startseite: Text, Grafik, Desktop und 320 px
+OK   E2 admin US-2.33 Hover sekundärer Knopf bleibt lesbar (1454 ms) — Abbrechen-Hover-Kontrast 8.68:1
+OK   E2 admin US-2.33 Link-Hover Bearbeiten (721 ms) — Farbe rgb(11, 92, 173) -> rgb(8, 70, 127); skip-ink=none
+OK   E2 admin E1 Doppelter Name -> verstaendliche Meldung (2179 ms) — Dieser Anmeldename ist bereits vergeben.
+OK   E2 admin E1 Detail und Passwort-Reset -> Statusmeldung, Fokus bleibt ausserhalb body (2383 ms) — Status=Passwort zurückgesetzt. Der Benutzer muss es bei der nächsten Anmeldung ändern.; Fokus=button[type=submit]
+OK   E2 admin E1 Loeschdialog: sicherer Anfangsfokus, Escape schliesst, Bestaetigung loescht (991 ms) — Fokus vor Escape=button[type=button]; Escape ohne DELETE; Bestaetigung mit genau einem DELETE; emil entfernt
+OK   E2 admin E1 Eigenes Konto kann nicht geloescht werden (474 ms) — Loeschaktion nicht angeboten
+OK   E2 admin E1 Abmelden -> Login; direkter Aufruf /users bleibt geschuetzt (703 ms) — /login | h1="Anmelden" | Titel="Anmelden – CheckIt" | Fokus=h1
