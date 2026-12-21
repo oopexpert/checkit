@@ -211,7 +211,7 @@ div:not([class]) > .form-error + .button {
 }
 
 .login-form .button {
-  justify-self: start;
+  justify-self: center;
 }
 
 .page-loading {
