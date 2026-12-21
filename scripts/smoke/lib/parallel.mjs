@@ -191,7 +191,7 @@ export const STEP_COUNTS = {
   'E2 anna US-2.21 ': 3,
   'E2 anna US-2.22 ': 2,
   'E2 anna US-2.23 ': 5,
-  'E2 anna US-2.24 ': 6,
+  'E2 anna US-2.24 ': 7,
   'E2 lena US-2.29 ': 1,
   'E2 zoe US-2.32 ': 1,
   'E2 neu1 ': 6,

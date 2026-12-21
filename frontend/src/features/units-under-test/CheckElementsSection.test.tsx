@@ -36,7 +36,7 @@ describe('CheckElementsSection', () => {
     view.unmount();
 
     renderSection(makeDeps());
-    expect(await screen.findByRole('status', { name: '' })).toHaveTextContent('Dieses Prüfobjekt hat noch kein Prüfmerkmal.');
+    await waitFor(() => expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Dieses Prüfobjekt hat noch kein Prüfmerkmal.'));
     expect(screen.getByRole('heading', { name: 'Prüfmerkmale (0)' })).toBeInTheDocument();
     expect(await runAxe(document.body)).toEqual([]);
   });

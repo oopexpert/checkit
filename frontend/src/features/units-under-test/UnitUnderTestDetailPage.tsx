@@ -50,6 +50,7 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
   const [notFound, setNotFound] = useState(false);
   const [clientNotFound, setClientNotFound] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [typesSettled, setTypesSettled] = useState(false);
   const loadRef = useRef(deps.load);
   loadRef.current = deps.load;
   useDocumentTitle('unitsUnderTest.detailDocumentTitle', { unit: detail?.unitUnderTest.name ?? unit, client: clientName });
@@ -57,7 +58,7 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
   useEffect(() => {
     if (membership !== 'manager') return;
     let active = true;
-    setLoading(true); setFailed(false); setNotFound(false); setClientNotFound(false); setDetail(undefined);
+    setLoading(true); setFailed(false); setNotFound(false); setClientNotFound(false); setDetail(undefined); setTypesSettled(false);
     void loadRef.current(canonicalClient || client, unit).then((result) => {
       if (!active) return;
       setDetail({ ...result, checkElements: [...result.checkElements].sort((a, b) => compareText(a.checkElementType, b.checkElementType, language, { sensitivity: 'base' })) });
@@ -93,12 +94,12 @@ export function UnitUnderTestDetail({ deps }: { deps: UnitUnderTestDetailDeps })
     {failed && <div><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => setReloadKey((key) => key + 1)}>{t('unitsUnderTest.reload')}</button></div>}
     {detail && <>
       <p className="unit-under-test-category">{t('unitsUnderTest.detail.category')} <Link to={categoryPath}>{categoryName}</Link></p>
-      <CheckElementsSection deps={{ ...deps, detail, onChanged: (checkElements) => setDetail((current) => current ? { ...current, checkElements: [...checkElements].sort((a, b) => compareText(a.checkElementType, b.checkElementType, language, { sensitivity: 'base' })) } : current), onReload: () => setReloadKey((key) => key + 1), categoryPath }} />
-      <DeleteEntityAction name={detail.unitUnderTest.name} labels={{ action: 'unitsUnderTest.delete.action', accessible: 'unitsUnderTest.delete.accessible',
+      <CheckElementsSection deps={{ ...deps, detail, onChanged: (checkElements) => setDetail((current) => current ? { ...current, checkElements: [...checkElements].sort((a, b) => compareText(a.checkElementType, b.checkElementType, language, { sensitivity: 'base' })) } : current), onReload: () => setReloadKey((key) => key + 1), categoryPath, onSettled: () => setTypesSettled(true) }} />
+      {typesSettled && <DeleteEntityAction name={detail.unitUnderTest.name} labels={{ action: 'unitsUnderTest.delete.action', accessible: 'unitsUnderTest.delete.accessible',
         title: 'unitsUnderTest.delete.title', cancel: 'unitsUnderTest.cancel', confirm: 'unitsUnderTest.delete.confirm', pending: 'unitsUnderTest.delete.pending', notFound: 'unitsUnderTest.delete.notFound' }}
         description={detail.checkElements.length === 0 ? t('unitsUnderTest.delete.description')
           : t(detail.checkElements.length === 1 ? 'unitsUnderTest.delete.descriptionWithCount_one' : 'unitsUnderTest.delete.descriptionWithCount_other', { count: detail.checkElements.length })}
-        remove={() => deps.deleteUnit(canonicalClient || client, unit)} onDeleted={deps.onDeleted} onGone={onGone} />
+        remove={() => deps.deleteUnit(canonicalClient || client, unit)} onDeleted={deps.onDeleted} onGone={onGone} />}
     </>}
   </section>;
 }

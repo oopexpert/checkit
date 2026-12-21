@@ -6,6 +6,9 @@ const typesPath = `${clientPath}/check-element-types`
 const unitsPath = `${clientPath}/units-under-test`
 const categoryPath = (name) => `${categoriesPath}/${encodeURIComponent(name)}`
 const unitPath = (name) => `${unitsPath}/${encodeURIComponent(name)}`
+// Stabiles Signal der Prüfobjektseite: Der Abschnitt Prüfmerkmale trägt bis zum Eintreffen der Typen `check-elements--loading`
+// (nur Überschrift und Ladehinweis); erst danach stehen Formular, Liste und "Prüfobjekt löschen" an ihrer endgültigen Stelle.
+const DETAIL_READY = '.check-elements:not(.check-elements--loading)'
 
 async function openCategory(ctx, name) {
   const { baseUrl, navigateDirect, waitExpression, clickFirstLine } = ctx
@@ -25,7 +28,7 @@ async function openUnit(ctx, name) {
   await navigateDirect(`${baseUrl}${unitsPath}`)
   await waitExpression(`location.pathname === ${JSON.stringify(unitsPath)} && !!document.querySelector(${JSON.stringify(link)})`, `Prüfobjekt-Link ${name}`)
   await clickFirstLine(`document.querySelector(${JSON.stringify(link)})`, `Prüfobjekt ${name} öffnen`)
-  await waitExpression(`location.pathname === ${JSON.stringify(path)} && !!document.querySelector('.check-elements')`, `Prüfobjekt-Detail ${name}`)
+  await waitExpression(`location.pathname === ${JSON.stringify(path)} && !!document.querySelector('${DETAIL_READY}')`, `Prüfobjekt-Detail ${name}`)
   return path
 }
 
@@ -45,7 +48,7 @@ async function chooseType(ctx, name) {
 
 export async function run(ctx) {
   const { step, baseUrl, navigateDirect, waitExpression, evaluate, require, click, clickText,
-    fill, pressKey, send, restoreWindowViewport } = ctx
+    fill, pressKey, send, restoreWindowViewport, until } = ctx
   const A = E2_SCHEMA.typeA
   const B = E2_SCHEMA.typeB
   const C = E2_SCHEMA.typeC
@@ -166,6 +169,32 @@ export async function run(ctx) {
     return 'Standardmenge 12 -> 24 und leer; Fokus jeweils zum Auslöser'
   })
 
+  // Layout bleibt stabil, wenn die Typen spät eintreffen. Position: nach dem Ändern der Standardmenge, vor dem Entfernen; nur lesend an
+  // `Detail Menge` (Typ C ist der einzige Typ der Kategorie und schon verwendet -> Hinweis statt Formular, der größte Höhenunterschied).
+  // Die Typanfrage der Seite wird per Skript beim Dokumentstart um 1,5 s verzögert (erzwungen, nicht abgewartet) und danach entfernt.
+  // Folgezustand: unverändert; die nächste Navigation lädt ein neues Dokument ohne die Verzögerung.
+  await step('E2 anna US-2.24 Layout bleibt stabil, wenn die Typen spät eintreffen -> Löschen und Entfernen verschieben sich nicht', async () => {
+    const path = unitPath(E2_SCHEMA.unitChange)
+    const deleteButton = `button[aria-label=${JSON.stringify(`Prüfobjekt ‚${E2_SCHEMA.unitChange}‘ löschen`)}]`
+    const removeButton = `button[aria-label=${JSON.stringify(`Prüfmerkmal ‚${C}‘ entfernen`)}]`
+    const typesPath = `/categories/${E2_SCHEMA.singleTypeCategory}/check-element-types`
+    const position = (selector) => evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)return null;const r=el.getBoundingClientRect();return {top:Math.round((r.top+window.scrollY)*10)/10,left:Math.round((r.left+window.scrollX)*10)/10}})()`)
+    const delayed = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const nativeFetch=window.fetch.bind(window);window.__typesAnswered=false;window.fetch=(input,init)=>{const url=decodeURIComponent(new URL(String(input&&input.url?input.url:input),location.href).pathname);if(url.endsWith(${JSON.stringify(typesPath)})){return new Promise(resolve=>setTimeout(resolve,1500)).then(()=>nativeFetch(input,init)).then((response)=>{window.__typesAnswered=true;return response})}return nativeFetch(input,init)}})()` })
+    try {
+      await navigateDirect(`${baseUrl}${path}`)
+      await waitExpression(`location.pathname === ${JSON.stringify(path)} && !!document.querySelector(${JSON.stringify(deleteButton)}) && !!document.querySelector(${JSON.stringify(removeButton)})`, 'Prüfobjekt löschen und Prüfmerkmal entfernen erstmals sichtbar')
+      const first = { deleteButton: await position(deleteButton), removeButton: await position(removeButton) }
+      await until(() => evaluate(`window.__typesAnswered === true && document.body.innerText.includes('Alle Prüfmerkmaltypen dieser Kategorie werden bereits verwendet.')`), 'Typantwort eingetroffen und Typenhinweis gezeichnet', 9000)
+      const last = { deleteButton: await position(deleteButton), removeButton: await position(removeButton) }
+      for (const key of ['deleteButton', 'removeButton']) {
+        await require(first[key] && last[key] && Math.abs(first[key].top - last[key].top) <= 1 && Math.abs(first[key].left - last[key].left) <= 1, `${key} verschiebt sich beim Eintreffen der Typen: erst ${JSON.stringify(first[key])}, danach ${JSON.stringify(last[key])}`)
+      }
+      return `Positionen vor und nach der Typantwort gleich (Löschen ${JSON.stringify(last.deleteButton)}, Entfernen ${JSON.stringify(last.removeButton)})`
+    } finally {
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: delayed.identifier }).catch(() => undefined)
+    }
+  })
+
   await step('E2 anna US-2.24 Prüfmerkmal entfernen -> Dialogfokus und Prüfmerkmale (0)', async () => {
     await openUnit(ctx, E2_SCHEMA.unitRemove)
     const removeName = `Prüfmerkmal ‚${C}‘ entfernen`
@@ -201,7 +230,7 @@ export async function run(ctx) {
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
     try {
       await navigateDirect(`${baseUrl}${path}`)
-      await waitExpression(`location.pathname === ${JSON.stringify(path)} && !!document.querySelector('.check-elements')`, 'Prüfobjektdetail bei 320 px')
+      await waitExpression(`location.pathname === ${JSON.stringify(path)} && !!document.querySelector('${DETAIL_READY}')`, 'Prüfobjektdetail bei 320 px')
       const widths = await evaluate(`({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})`)
       await require(widths.scroll <= widths.client && widths.client <= 320, `Prüfobjektdetail scrollt horizontal ${JSON.stringify(widths)}`)
     } finally { await restoreWindowViewport() }

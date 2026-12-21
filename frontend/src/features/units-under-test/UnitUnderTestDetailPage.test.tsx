@@ -142,4 +142,44 @@ describe('UnitUnderTestDetailPage', () => {
     expect(await screen.findByText('Noch keine Prüfobjekte. Legen Sie das erste Prüfobjekt an.')).toBeInTheDocument();
     router.dispose();
   });
+
+  it('zeichnet Aktionen unter dem Ladehinweis erst nach den Typen und verschiebt sie danach nicht mehr (Layout stabil)', async () => {
+    let releaseTypes: () => void = () => undefined;
+    const typesGate = new Promise<void>((resolve) => { releaseTypes = resolve; });
+    const element = { checkElementType: 'Sauberkeit', unit: 'Stück', defaultQuantity: 3, version: 0 };
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return reply(session);
+      if (url === '/api/my/clients/Acme') return reply({ name: 'Acme', role: 'MANAGER' });
+      if (url.endsWith('/units-under-test/WC/check-elements')) return reply({ ...list, client: { name: 'Acme' }, checkElements: [element] });
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) {
+        await typesGate;
+        return reply({ client: { name: 'Acme' }, category: { name: 'Sanitär' }, checkElementTypes: [{ name: 'Sauberkeit', unit: 'Stück', importance: 1, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 1, version: 0 }] });
+      }
+      return reply({}, 404);
+    });
+    const { router } = renderDetail('/my-clients/Acme/units-under-test/WC', fetcher);
+    const heading = await screen.findByRole('heading', { name: 'Prüfobjekt ‚WC‘' });
+    await screen.findByRole('heading', { name: 'Prüfmerkmale (1)' });
+    await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/check-element-types'))).toBe(true));
+    // Typen fehlen noch: nur ein Ladehinweis, keine Aktion, die sich beim Eintreffen verschieben koennte.
+    expect(screen.getByRole('status')).toHaveTextContent('Prüfmerkmaltypen werden geladen');
+    expect(screen.queryByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Prüfmerkmal ‚Sauberkeit‘ entfernen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(heading).toBeInTheDocument();
+
+    releaseTypes();
+    const remove = await screen.findByRole('button', { name: 'Prüfmerkmal ‚Sauberkeit‘ entfernen' });
+    const del = await screen.findByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' });
+    const combo = screen.getByRole('combobox', { name: 'Prüfmerkmaltyp' });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Prüfobjekt ‚WC‘' })).toBe(heading);
+    // Ein weiterer Render (Eingabe) laesst dieselben Knoten stehen: nichts wird neu aufgebaut oder verschoben.
+    await userEvent.setup().type(screen.getByLabelText('Standardmenge (optional)'), '2');
+    expect(screen.getByRole('button', { name: 'Prüfmerkmal ‚Sauberkeit‘ entfernen' })).toBe(remove);
+    expect(screen.getByRole('button', { name: 'Prüfobjekt ‚WC‘ löschen' })).toBe(del);
+    expect(screen.getByRole('combobox', { name: 'Prüfmerkmaltyp' })).toBe(combo);
+    router.dispose();
+  });
 });

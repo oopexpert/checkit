@@ -20,6 +20,8 @@ export interface CheckElementsSectionDeps extends UnitUnderTestDetailDeps {
   onChanged(elements: CheckElement[]): void;
   onReload(): void;
   categoryPath: string;
+  /** Wird einmal gemeldet, sobald die Typen zum ersten Mal geladen sind (Erfolg oder Fehler); erst dann ist das Layout der Seite endgueltig. */
+  onSettled?(): void;
 }
 
 interface FieldErrors { checkElementType?: string; defaultQuantity?: string }
@@ -31,6 +33,7 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
   const { detail, client, canonicalClient, unit } = deps;
   const [types, setTypes] = useState<CategoryTypeAssignment[]>();
   const [optionsState, setOptionsState] = useState<OptionsState>('loading');
+  const [settled, setSettled] = useState(false);
   const [selectedType, setSelectedType] = useState('');
   const [defaultQuantity, setDefaultQuantity] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -69,12 +72,13 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
       setTypes([...result].sort((a, b) => compareType(a, b, language)));
       setOptionsState('ready');
       setResetKey((key) => key + 1);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404 && error.code === 'CATEGORY_NOT_FOUND') { setOptionsState('error'); return; }
+    } catch {
       setOptionsState('error');
     }
+    setSettled(true);
   };
 
+  useEffect(() => { if (settled) deps.onSettled?.(); }, [settled]);
   useEffect(() => { void loadTypes(); }, [canonicalClient, client, detail.unitUnderTest.category.name, language]);
 
   const reloadData = async () => {
@@ -230,12 +234,17 @@ export function CheckElementsSection({ deps }: { deps: CheckElementsSectionDeps 
 
   const sectionHeadingRef = (node: HTMLHeadingElement | null) => { sectionHeading.current = node; };
   const choicesState = optionsState;
+  // Bis die Typen zum ersten Mal da sind, steht nur die Ueberschrift mit EINEM Ladehinweis: Formular, Liste und die Aktionen darunter
+  // erscheinen gemeinsam und danach unverschoben (Layout bleibt stabil, wenn Typen spaet eintreffen).
+  if (!settled) return <section className="check-elements check-elements--loading" aria-labelledby={headingId}>
+    <h2 id={headingId} ref={sectionHeadingRef} tabIndex={-1}>{t('unitsUnderTest.checkElements.heading', { count: items.length })}</h2>
+    <p className="status-loading" role="status" aria-live="polite">{t('unitsUnderTest.checkElements.loadingTypes')}</p>
+  </section>;
   return <section className="check-elements" aria-labelledby={headingId}>
     <h2 id={headingId} ref={sectionHeadingRef} tabIndex={-1}>{t('unitsUnderTest.checkElements.heading', { count: items.length })}</h2>
     {actionNotice === 'notFound' && <p role="status" aria-live="polite">{t('unitsUnderTest.checkElements.notFound')}</p>}
     {optionsState === 'error' && <div className="check-elements__error"><ErrorNotice code="GENERIC" /><button className="button button--secondary" type="button" onClick={() => void reloadData()}>{t('unitsUnderTest.reload')}</button></div>}
     {noAssignedTypes && <p className="form-hint">{t('unitsUnderTest.checkElements.noAssignedTypes')} <Link to={deps.categoryPath}>{t('unitsUnderTest.checkElements.categoryLink')}</Link></p>}
-    {optionsState === 'loading' && <p className="status-loading" role="status" aria-live="polite">{t('unitsUnderTest.checkElements.loadingTypes')}</p>}
     {!noAssignedTypes && !allTypesUsed && optionsState !== 'error' && <form className="user-form check-elements__form" onSubmit={submitCreate} noValidate>
       <FilterCombobox label={t('unitsUnderTest.checkElements.type')} hint={t('unitsUnderTest.checkElements.typeHint')} error={errors.checkElementType}
         options={availableLabels} state={choicesState} value={selectedType ? displayType(selectedType, selectedLabel?.unit ?? null) : ''}

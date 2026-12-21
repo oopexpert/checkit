@@ -81,7 +81,7 @@ export async function run25_26(ctx) {
     } finally { await restoreWindowViewport() }
 
     await navigateDirect(`${baseUrl}${detailPath}`)
-    await waitExpression(`location.pathname === ${JSON.stringify(detailPath)} && !!document.querySelector(${JSON.stringify(elementTrigger)})`, 'Prüfmerkmal zum Auflösen der Blockade')
+    await waitExpression(`location.pathname === ${JSON.stringify(detailPath)} && !!document.querySelector(${JSON.stringify(elementTrigger)})`, 'Prüfmerkmal zum Auflösen der Blockade (erscheint erst mit den geladenen Prüfmerkmaltypen, Layout endgültig)')
     await click(`document.querySelector(${JSON.stringify(elementTrigger)})`, 'Prüfmerkmal-Löschdialog öffnen')
     await waitExpression(`!!document.querySelector('dialog[open]')`, 'Prüfmerkmal-Löschdialog')
     await clickText('dialog[open] button', 'Prüfmerkmal entfernen', 'Blockierendes Prüfmerkmal entfernen')

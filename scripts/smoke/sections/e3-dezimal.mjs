@@ -12,7 +12,7 @@ import { PROFILE_DEZIMAL } from '../dataset.mjs'
 //   Prüfobjekt B, VERBRAUCHT: Ändern auf 7,125 (Schritt 5, letzter Schritt)
 // Wiederholung nur nach frischer Basis (scripts\dev\db-up.ps1 -Fresh -Name basis, dann scripts\dev\backend-up.ps1).
 export async function run(ctx) {
-  const { step, baseUrl, navigateDirect, waitExpression, evaluate, require, fill, click, clickText, pressKey, settle, checkElementCreateRequests } = ctx
+  const { step, baseUrl, navigateDirect, waitExpression, evaluate, require, fill, click, clickText, pressKey, checkElementCreateRequests } = ctx
 
   const { name: clientName, typeFirst, typeSecond, unitCreate, unitChange, presetQuantity } = PROFILE_DEZIMAL
   const unitPath = (unit) => `/my-clients/${encodeURIComponent(clientName)}/units-under-test/${encodeURIComponent(unit)}`
@@ -22,13 +22,12 @@ export async function run(ctx) {
   const dotMessage = 'Geben Sie die Standardmenge als Zahl mit Komma an, zum Beispiel 12,5.'
   const changeTrigger = `button[aria-label=${JSON.stringify(`Standardmenge von ‚${typeFirst}‘ ändern`)}]`
 
-  // Öffnet das Prüfobjekt per Direktnavigation und wartet auf das konkrete Formular mit dem erwarteten Zähler.
+  // Öffnet das Prüfobjekt per Direktnavigation und wartet auf das konkrete Formular mit dem erwarteten Zähler. Die Typauswahl
+  // ist beim Laden der Typen deaktiviert (Eingaben und Tasten gehen dann ins Leere, die Optionen stehen danach trotzdem im DOM):
+  // erst mit aktivierter Auswahl ist das Formular bedienbar (kein festes Warten auf Netzwerkruhe).
   const openUnit = async (unit, count, label) => {
     await navigateDirect(`${baseUrl}${unitPath(unit)}`)
-    await waitExpression(`location.pathname===${JSON.stringify(unitPath(unit))}&&${countHeading(count)}&&!!document.querySelector('[role=combobox]')&&!!document.querySelector(${JSON.stringify(quantityInput)})`, label)
-    // Netzwerkruhe abwarten: Die Typauswahl lädt ihre Optionen und setzt sich danach noch einmal zurück; Eingaben in diesem
-    // Fenster gehen verloren (Beleg: Auswahl blieb leer, Meldung "Wählen Sie einen Prüfmerkmaltyp.").
-    await settle(400, 4000)
+    await waitExpression(`location.pathname===${JSON.stringify(unitPath(unit))}&&${countHeading(count)}&&document.querySelector('[role=combobox]')?.disabled===false&&!!document.querySelector(${JSON.stringify(quantityInput)})`, label)
   }
   const selectType = async (name, description) => {
     await fill('[role=combobox]', name)

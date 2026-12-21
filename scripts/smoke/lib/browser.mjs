@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { argument, timeoutMs } from './config.mjs'
+import { argument, cpuThrottle, timeoutMs } from './config.mjs'
 import { S } from './state.mjs'
 
 
@@ -306,6 +306,8 @@ export async function connectToPage() {
   await send('Runtime.enable')
   await send('Log.enable')
   await send('Network.enable')
+  // Drosselung gilt je DevTools-Sitzung der Seite und bleibt ueber Navigationen erhalten; connectToPage setzt sie bei jeder neuen Sitzung.
+  if (cpuThrottle > 1) await send('Emulation.setCPUThrottlingRate', { rate: cpuThrottle })
 }
 
 export function safeDiagnosticText(value, limit = 180) {

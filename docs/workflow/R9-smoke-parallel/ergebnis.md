@@ -29,3 +29,13 @@ Die Schrittmengen waren in allen vollstaendigen Laeufen identisch mit dem seriel
 ## Entscheidung
 
 `-Workers` bleibt Standard 1 (seriell). Der parallele Modus ist als Werkzeug vorhanden (`run-isolated.ps1 -Workers 4 -Stagger 10`), aber nicht Standard und nicht als Abnahme zu verwenden, bis die drei Schritte unter Last stabil sind. Naechster Schritt: Ursache der drei lastabhaengigen Schritte klaeren (Vorschlag: Reproduktion per CPU-Drosselung des Browsers, `Emulation.setCPUThrottlingRate`, statt per Parallellauf).
+
+## Nachtrag: Ursache gefunden und behoben (2026-12-21)
+
+Die wiederkehrenden roten Schritte (`US-2.24`, `US-2.25`, `US-2.26`, `US-3.11`) hatten EINE Ursache, belegt per Ereignisprotokoll mit erzwungener Verzoegerung der Typantwort (nicht durch CPU-Drosselung, die allein keinen Schritt rot machte): Auf der Seite "Pruefobjekt" sprangen "Pruefmerkmal entfernen" und "Pruefobjekt loeschen" nach unten bzw. oben, sobald die Kategorie-Typen eintrafen (Formular erschien oder entfiel). Der Rauchtest-Klick traf dann den Container (`EVT click div.site-content`). Das ist auch fuer echte Nutzer ein Fehlklick-Risiko (UI-Standard 7, "Stable layout"). `US-3.11` hatte eine zweite Ursache im Skript (Typauswahl beim Laden deaktiviert, Eingaben gingen ins Leere).
+
+Korrektur: `CheckElementsSection` zeichnet bis zum ersten Eintreffen der Typen nur Ueberschrift und Ladehinweis; Formular, Liste und die Gefahrenzone ("Pruefobjekt loeschen") erscheinen gemeinsam danach und bleiben an ihrer Stelle. Neuer Komponententest (vor der Korrektur rot) und neuer Rauchtest-Schritt `E2 anna US-2.24 Layout bleibt stabil ...` (rot am alten Stand, gruen danach). Skriptseitig wartet `US-3.11` auf die aktivierte Typauswahl, `openUnit` auf das stabile Signal. Neu: Option `--cpu-throttle <Faktor>` (Stabilitaetspruefung ohne Parallellauf).
+
+Messung danach (Docker-Stack, 4 Worker, Versatz 10 s): 6 Laeufe in Folge gruen (H1 voll `356/356` in 177 s, H2 bis H6 nur Daten `348/348` in 174 bis 177 s). Vorher bei gleicher Konfiguration 4 von 7 gruen (Zufallswahrscheinlichkeit fuer sechs Gruene bei damaliger Quote: ca. 3 %). Serieller Lauf zum Vergleich: 494 s.
+
+Offen: zwei Abstuerze eines Workers ohne Fehlerausgabe (Exit `3221226505` = 0xC0000409) in Lauf D und G6, in den sechs Laeufen danach keiner. Ursache nicht geklaert. Weitere Seiten mit demselben Muster (nur gemeldet, nicht geaendert): `ProfileDetailPage.tsx:181/223`, `QualityElementTypesSection.tsx:157/166`, `ClientRenamePage.tsx:163/189` (vermutlich unkritisch).
