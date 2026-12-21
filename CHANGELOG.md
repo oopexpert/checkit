@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 (2026-12-21)
+
+- feat: Online-Doku auf Englisch, Fussbereich-Link sprachabhaengig
+
 ## 0.8.1 (2026-12-21)
 
 - fix: Anmelden-Button auf der Anmeldeseite zentriert
