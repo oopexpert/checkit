@@ -74,10 +74,10 @@ function killTree(pid) {
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { for (const pid of live) killTree(pid); process.exit(130) })
 
 /** Startet node mit stdout/stderr in Dateien; liefert { pid, done: Promise<{exitCode, timedOut}> }. */
-function run(scriptArgs, file, timeoutMs, onSpawn) {
+function run(scriptArgs, file, timeoutMs, onSpawn, env = process.env) {
   const outFd = openSync(file, 'w')
   const errFd = openSync(`${file}.err`, 'w')
-  const child = spawn(process.execPath, scriptArgs, { stdio: ['ignore', outFd, errFd], windowsHide: true, detached: process.platform !== 'win32', env: process.env })
+  const child = spawn(process.execPath, scriptArgs, { stdio: ['ignore', outFd, errFd], windowsHide: true, detached: process.platform !== 'win32', env })
   closeSync(outFd)
   closeSync(errFd)
   live.add(child.pid)
@@ -123,9 +123,13 @@ const results = await Promise.all(workers.map(async (worker, index) => {
   writeFileSync(sectionsFile, worker.prefixes.join('\n') + '\n', 'utf8')
   const timeoutS = timeoutOverrideS ?? Math.ceil(workerTimeoutMs(worker.prefixes, durations) / 1000)
   const startMs = Date.now()
+  const file = `${outBase}.${worker.name}`
+  const env = process.env.CHECKIT_SMOKE_WORKER_TRACE === '1'
+    ? { ...process.env, CHECKIT_SMOKE_WORKER_TRACE_FILE: `${file}.trace.jsonl` }
+    : process.env
   let pid
   const finished = await run([join(here, 'smoke.mjs'), '--base-url', baseUrl, '--data-only', '--basis-restored', '--worker-name', worker.name, '--worker-sections', sectionsFile],
-    `${outBase}.${worker.name}`, timeoutS * 1000, (spawned) => { pid = spawned; out(`PARALLEL ${worker.name} gestartet PID ${pid} nach ${Math.round((startMs - parallelStart) / 1000)} s, Zeitlimit ${timeoutS} s`) })
+    file, timeoutS * 1000, (spawned) => { pid = spawned; out(`PARALLEL ${worker.name} gestartet PID ${pid} nach ${Math.round((startMs - parallelStart) / 1000)} s, Zeitlimit ${timeoutS} s`) }, env)
   const wallS = Math.round((Date.now() - startMs) / 1000)
   out(`PARALLEL ${worker.name} beendet Exit ${finished.exitCode}${finished.timedOut ? ' (Zeitlimit)' : ''} nach ${wallS} s`)
   return { ...worker, pid, timeoutS, startOffsetS: Math.round((startMs - parallelStart) / 1000), wallS, exitCode: finished.exitCode, timedOut: finished.timedOut }

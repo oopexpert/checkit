@@ -1,0 +1,328 @@
+# Gekuerzte Rohlogs der Absturzuntersuchung (nur Zeilen FAIL, PHASE, WORKER, Ergebnis, PARALLEL; Originale in %TEMP%\opencode, nicht im Repo)
+
+## r9-baseline-20261221-183201-1.log (69 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 122 s
+PARALLEL w3 beendet Exit 0 nach 114 s
+PARALLEL w2 beendet Exit 0 nach 121 s
+PARALLEL w4 beendet Exit 0 nach 122 s
+PARALLEL w5 beendet Exit 0 nach 118 s
+PARALLEL w6 beendet Exit 0 nach 115 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 140 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 117852 ms; Exit 0; Start +0 s; Wanduhr 122 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 117598 ms; Exit 0; Start +5 s; Wanduhr 121 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 109766 ms; Exit 0; Start +10 s; Wanduhr 114 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 117982 ms; Exit 0; Start +15 s; Wanduhr 122 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 112930 ms; Exit 0; Start +20 s; Wanduhr 118 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 110841 ms; Exit 0; Start +25 s; Wanduhr 115 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 151000 ms.
+
+## r9-baseline-20261221-183201-2.log (69 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 118 s
+PARALLEL w3 beendet Exit 0 nach 111 s
+PARALLEL w2 beendet Exit 0 nach 121 s
+PARALLEL w4 beendet Exit 0 nach 121 s
+PARALLEL w5 beendet Exit 0 nach 117 s
+PARALLEL w6 beendet Exit 0 nach 114 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 139 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 114715 ms; Exit 0; Start +0 s; Wanduhr 118 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 117296 ms; Exit 0; Start +5 s; Wanduhr 121 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 107350 ms; Exit 0; Start +10 s; Wanduhr 111 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 117159 ms; Exit 0; Start +15 s; Wanduhr 121 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 112624 ms; Exit 0; Start +20 s; Wanduhr 117 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 109377 ms; Exit 0; Start +25 s; Wanduhr 114 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 149445 ms.
+
+## r9-baseline-20261221-183201-3.log (70 KB)
+PHASE Datenbasis: 1/1 OK, 6 s
+PARALLEL w3 beendet Exit 0 nach 112 s
+PARALLEL w1 beendet Exit 0 nach 122 s
+PARALLEL w2 beendet Exit 0 nach 124 s
+PARALLEL w5 beendet Exit 0 nach 117 s
+PARALLEL w6 beendet Exit 0 nach 114 s
+PARALLEL w4 beendet Exit 0 nach 125 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 140 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 118708 ms; Exit 0; Start +0 s; Wanduhr 122 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 120110 ms; Exit 0; Start +5 s; Wanduhr 124 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 107892 ms; Exit 0; Start +10 s; Wanduhr 112 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 120597 ms; Exit 0; Start +15 s; Wanduhr 125 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 112687 ms; Exit 0; Start +20 s; Wanduhr 117 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 109540 ms; Exit 0; Start +25 s; Wanduhr 114 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 149465 ms.
+
+## r9-baseline-20261221-183201-4.log (69 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 118 s
+PARALLEL w3 beendet Exit 0 nach 111 s
+PARALLEL w2 beendet Exit 0 nach 124 s
+PARALLEL w4 beendet Exit 0 nach 123 s
+PARALLEL w5 beendet Exit 0 nach 118 s
+PARALLEL w6 beendet Exit 0 nach 116 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 141 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 114191 ms; Exit 0; Start +0 s; Wanduhr 118 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 119807 ms; Exit 0; Start +5 s; Wanduhr 124 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 107483 ms; Exit 0; Start +10 s; Wanduhr 111 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 118895 ms; Exit 0; Start +15 s; Wanduhr 123 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 113357 ms; Exit 0; Start +20 s; Wanduhr 118 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 111356 ms; Exit 0; Start +25 s; Wanduhr 116 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 151254 ms.
+
+## r9-compare-20261221-180855-1.log (70 KB)
+PHASE Vortest: 8/8 OK, 4 s
+PHASE Datenbasis: 1/1 OK, 6 s
+PARALLEL w1 beendet Exit 0 nach 123 s
+PARALLEL w3 beendet Exit 0 nach 117 s
+PARALLEL w2 beendet Exit 0 nach 129 s
+PARALLEL w5 beendet Exit 0 nach 124 s
+PARALLEL w6 beendet Exit 0 nach 119 s
+PARALLEL w4 beendet Exit 0 nach 130 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 145 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 119255 ms; Exit 0; Start +0 s; Wanduhr 123 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 124830 ms; Exit 0; Start +5 s; Wanduhr 129 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 112920 ms; Exit 0; Start +10 s; Wanduhr 117 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 125601 ms; Exit 0; Start +15 s; Wanduhr 130 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 119068 ms; Exit 0; Start +20 s; Wanduhr 124 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 114660 ms; Exit 0; Start +25 s; Wanduhr 119 s
+Ergebnis: 356/356 Schritte OK; Laufzeit 158215 ms.
+
+## r9-compare-20261221-180855-2.log (70 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 126 s
+PARALLEL w3 beendet Exit 0 nach 118 s
+PARALLEL w2 beendet Exit 0 nach 130 s
+PARALLEL w5 beendet Exit 0 nach 124 s
+PARALLEL w6 beendet Exit 1 nach 120 s
+PARALLEL w4 beendet Exit 0 nach 130 s
+FAIL US-4.17 Abgeschlossen: nur lesbar und Erfassung leitet um (2155 ms) — Begründetes Nichtbewerten fehlt im Lesemodus — Diagnose: Seite={"path":"/my-clients/Abschluss/checks/a4c10000-0000-4000-8000-000000000004/units/W
+PHASE Datenabschnitte (parallel, 6 Worker): 346/347 OK, 145 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 121726 ms; Exit 0; Start +0 s; Wanduhr 126 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 125816 ms; Exit 0; Start +5 s; Wanduhr 130 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 114393 ms; Exit 0; Start +10 s; Wanduhr 118 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 126306 ms; Exit 0; Start +15 s; Wanduhr 130 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 119382 ms; Exit 0; Start +20 s; Wanduhr 124 s
+WORKER w6: 51/52 Schritte OK; Abschnitte 15/15; Laufzeit 115303 ms; Exit 1; Start +25 s; Wanduhr 120 s
+Ergebnis: 347/348 Schritte OK; Laufzeit 156296 ms.
+
+## r9-diag-20261221-180009-1.log (71 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w3 beendet Exit 1 nach 120 s
+PARALLEL w1 beendet Exit 0 nach 131 s
+PARALLEL w2 beendet Exit 0 nach 133 s
+PARALLEL w5 beendet Exit 0 nach 128 s
+PARALLEL w6 beendet Exit 0 nach 123 s
+PARALLEL w4 beendet Exit 0 nach 134 s
+FAIL US-4.20 Netz weg: lokal sichern, Bildschirmwechsel und 320 px (5711 ms) — Gecachte Struktur oder lokaler Zähler fehlt: {"quantity":"2","count":"4 Änderungen noch nicht gesendet","alert":[]} — Diagnose: Seite={"path"
+PHASE Datenabschnitte (parallel, 6 Worker): 346/347 OK, 149 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 126496 ms; Exit 0; Start +0 s; Wanduhr 131 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 128720 ms; Exit 0; Start +5 s; Wanduhr 133 s
+WORKER w3: 72/73 Schritte OK; Abschnitte 14/14; Laufzeit 115517 ms; Exit 1; Start +10 s; Wanduhr 120 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 129488 ms; Exit 0; Start +15 s; Wanduhr 134 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 122680 ms; Exit 0; Start +20 s; Wanduhr 128 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 117701 ms; Exit 0; Start +25 s; Wanduhr 123 s
+Ergebnis: 347/348 Schritte OK; Laufzeit 159790 ms.
+
+## r9-diag-20261221-180009-2.log (69 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 116 s
+PARALLEL w3 beendet Exit 0 nach 110 s
+PARALLEL w2 beendet Exit 0 nach 120 s
+PARALLEL w4 beendet Exit 0 nach 118 s
+PARALLEL w5 beendet Exit 0 nach 115 s
+PARALLEL w6 beendet Exit 0 nach 112 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 137 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 112763 ms; Exit 0; Start +0 s; Wanduhr 116 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 116304 ms; Exit 0; Start +5 s; Wanduhr 120 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 105986 ms; Exit 0; Start +10 s; Wanduhr 110 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 114261 ms; Exit 0; Start +15 s; Wanduhr 118 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 109900 ms; Exit 0; Start +20 s; Wanduhr 115 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 107896 ms; Exit 0; Start +25 s; Wanduhr 112 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 147994 ms.
+
+## r9-diag-20261221-180009-3.log (70 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w3 beendet Exit 1 nach 130 s
+PARALLEL w1 beendet Exit 0 nach 144 s
+PARALLEL w2 beendet Exit 0 nach 148 s
+PARALLEL w4 beendet Exit 0 nach 145 s
+PARALLEL w6 beendet Exit 0 nach 137 s
+PARALLEL w5 beendet Exit 0 nach 146 s
+FAIL US-4.20 Netz weg: lokal sichern, Bildschirmwechsel und 320 px (5512 ms) — Gecachte Struktur oder lokaler Zähler fehlt: {"quantity":"2","count":"4 Änderungen noch nicht gesendet","alert":[]} — Diagnose: Seite={"path"
+PHASE Datenabschnitte (parallel, 6 Worker): 346/347 OK, 166 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 140410 ms; Exit 0; Start +0 s; Wanduhr 144 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 144155 ms; Exit 0; Start +5 s; Wanduhr 148 s
+WORKER w3: 72/73 Schritte OK; Abschnitte 14/14; Laufzeit 125393 ms; Exit 1; Start +10 s; Wanduhr 130 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 140930 ms; Exit 0; Start +15 s; Wanduhr 145 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 139404 ms; Exit 0; Start +20 s; Wanduhr 146 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 131432 ms; Exit 0; Start +25 s; Wanduhr 137 s
+Ergebnis: 347/348 Schritte OK; Laufzeit 177374 ms.
+
+## r9-diag-20261221-180009-4.log (70 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w3 beendet Exit 0 nach 126 s
+PARALLEL w1 beendet Exit 0 nach 138 s
+PARALLEL w2 beendet Exit 0 nach 140 s
+PARALLEL w5 beendet Exit 0 nach 133 s
+PARALLEL w4 beendet Exit 0 nach 139 s
+PARALLEL w6 beendet Exit 0 nach 130 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 155 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 134492 ms; Exit 0; Start +0 s; Wanduhr 138 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 136128 ms; Exit 0; Start +5 s; Wanduhr 140 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 122315 ms; Exit 0; Start +10 s; Wanduhr 126 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 135270 ms; Exit 0; Start +15 s; Wanduhr 139 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 127937 ms; Exit 0; Start +20 s; Wanduhr 133 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 123964 ms; Exit 0; Start +25 s; Wanduhr 130 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 165537 ms.
+
+## r9-diag-20261221-180009-5.log (69 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 137 s
+PARALLEL w3 beendet Exit 0 nach 127 s
+PARALLEL w2 beendet Exit 0 nach 140 s
+PARALLEL w6 beendet Exit 0 nach 128 s
+PARALLEL w4 beendet Exit 0 nach 138 s
+PARALLEL w5 beendet Exit 0 nach 134 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 154 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 132875 ms; Exit 0; Start +0 s; Wanduhr 137 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 135668 ms; Exit 0; Start +5 s; Wanduhr 140 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 123261 ms; Exit 0; Start +10 s; Wanduhr 127 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 134197 ms; Exit 0; Start +15 s; Wanduhr 138 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 128723 ms; Exit 0; Start +20 s; Wanduhr 134 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 122779 ms; Exit 0; Start +25 s; Wanduhr 128 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 165354 ms.
+
+## r9-diag-20261221-180009-6.log (69 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 129 s
+PARALLEL w3 beendet Exit 0 nach 122 s
+PARALLEL w2 beendet Exit 0 nach 136 s
+PARALLEL w5 beendet Exit 0 nach 129 s
+PARALLEL w4 beendet Exit 0 nach 135 s
+PARALLEL w6 beendet Exit 0 nach 126 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 151 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 124577 ms; Exit 0; Start +0 s; Wanduhr 129 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 131728 ms; Exit 0; Start +5 s; Wanduhr 136 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 117629 ms; Exit 0; Start +10 s; Wanduhr 122 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 130905 ms; Exit 0; Start +15 s; Wanduhr 135 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 123960 ms; Exit 0; Start +20 s; Wanduhr 129 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 121349 ms; Exit 0; Start +25 s; Wanduhr 126 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 161585 ms.
+
+## r9-diag-20261221-180009-7.log (69 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 133 s
+PARALLEL w3 beendet Exit 0 nach 123 s
+PARALLEL w2 beendet Exit 0 nach 137 s
+PARALLEL w5 beendet Exit 0 nach 131 s
+PARALLEL w4 beendet Exit 0 nach 136 s
+PARALLEL w6 beendet Exit 0 nach 126 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 151 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 128908 ms; Exit 0; Start +0 s; Wanduhr 133 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 132739 ms; Exit 0; Start +5 s; Wanduhr 137 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 118849 ms; Exit 0; Start +10 s; Wanduhr 123 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 131070 ms; Exit 0; Start +15 s; Wanduhr 136 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 125811 ms; Exit 0; Start +20 s; Wanduhr 131 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 120659 ms; Exit 0; Start +25 s; Wanduhr 126 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 161766 ms.
+
+## r9-diag-20261221-180009-8.log (69 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 134 s
+PARALLEL w3 beendet Exit 0 nach 125 s
+PARALLEL w2 beendet Exit 0 nach 138 s
+PARALLEL w5 beendet Exit 0 nach 132 s
+PARALLEL w4 beendet Exit 0 nach 138 s
+PARALLEL w6 beendet Exit 0 nach 129 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 154 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 130414 ms; Exit 0; Start +0 s; Wanduhr 134 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 133456 ms; Exit 0; Start +5 s; Wanduhr 138 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 121213 ms; Exit 0; Start +10 s; Wanduhr 125 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 133401 ms; Exit 0; Start +15 s; Wanduhr 138 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 126074 ms; Exit 0; Start +20 s; Wanduhr 132 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 123448 ms; Exit 0; Start +25 s; Wanduhr 129 s
+Ergebnis: 348/348 Schritte OK; Laufzeit 164443 ms.
+
+## r9-visible-full-20261221-190220.cleanup.log (2 KB)
+
+## r9-visible-full-20261221-190220.log (70 KB)
+PHASE Vortest: 8/8 OK, 4 s
+PHASE Datenbasis: 1/1 OK, 7 s
+PARALLEL w1 beendet Exit 0 nach 132 s
+PARALLEL w3 beendet Exit 0 nach 124 s
+PARALLEL w2 beendet Exit 0 nach 137 s
+PARALLEL w5 beendet Exit 0 nach 130 s
+PARALLEL w6 beendet Exit 0 nach 126 s
+PARALLEL w4 beendet Exit 0 nach 136 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 151 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 128726 ms; Exit 0; Start +0 s; Wanduhr 132 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 132646 ms; Exit 0; Start +5 s; Wanduhr 137 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 119499 ms; Exit 0; Start +10 s; Wanduhr 124 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 132241 ms; Exit 0; Start +15 s; Wanduhr 136 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 124244 ms; Exit 0; Start +20 s; Wanduhr 130 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 120605 ms; Exit 0; Start +25 s; Wanduhr 126 s
+Ergebnis: 356/356 Schritte OK; Laufzeit 166200 ms.
+
+## r9-visible-observe-parallel-20261221-190120.1.basis.log (0 KB)
+PHASE Datenbasis: 1/1 OK, 7 s
+Ergebnis: 1/1 Schritte OK; Laufzeit 7385 ms.
+
+## r9-visible-observe-parallel-20261221-190120.1.log (138 KB)
+PARALLEL w1 beendet Exit 0 nach 132 s
+PARALLEL w3 beendet Exit 0 nach 126 s
+PARALLEL w2 beendet Exit 0 nach 139 s
+PARALLEL w5 beendet Exit 0 nach 135 s
+PARALLEL w6 beendet Exit 0 nach 130 s
+PARALLEL w4 beendet Exit 0 nach 141 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 156 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 128447 ms; Exit 0; Start +0 s; Wanduhr 132 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 134956 ms; Exit 0; Start +5 s; Wanduhr 139 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 121825 ms; Exit 0; Start +10 s; Wanduhr 126 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 136343 ms; Exit 0; Start +15 s; Wanduhr 141 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 129961 ms; Exit 0; Start +20 s; Wanduhr 135 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 124308 ms; Exit 0; Start +25 s; Wanduhr 130 s
+Ergebnis: 347/347 Schritte OK; Laufzeit 155751 ms.
+
+## r9-visible-observe-parallel-20261221-190120.2.basis.log (0 KB)
+PHASE Datenbasis: 1/1 OK, 8 s
+Ergebnis: 1/1 Schritte OK; Laufzeit 7833 ms.
+
+## r9-visible-observe-parallel-20261221-190120.2.log (140 KB)
+PARALLEL w3 beendet Exit 0 nach 125 s
+PARALLEL w1 beendet Exit 0 nach 139 s
+PARALLEL w2 beendet Exit 0 nach 140 s
+PARALLEL w4 beendet Exit 0 nach 137 s
+PARALLEL w5 beendet Exit 0 nach 132 s
+PARALLEL w6 beendet Exit 0 nach 130 s
+PHASE Datenabschnitte (parallel, 6 Worker): 347/347 OK, 155 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 135309 ms; Exit 0; Start +0 s; Wanduhr 139 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 136110 ms; Exit 0; Start +5 s; Wanduhr 140 s
+WORKER w3: 73/73 Schritte OK; Abschnitte 14/14; Laufzeit 120952 ms; Exit 0; Start +10 s; Wanduhr 125 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 133019 ms; Exit 0; Start +15 s; Wanduhr 137 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 127387 ms; Exit 0; Start +20 s; Wanduhr 132 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 125277 ms; Exit 0; Start +25 s; Wanduhr 130 s
+Ergebnis: 347/347 Schritte OK; Laufzeit 155097 ms.
+
+## r9-visible-observe-parallel-20261221-190120.3.basis.log (0 KB)
+PHASE Datenbasis: 1/1 OK, 8 s
+Ergebnis: 1/1 Schritte OK; Laufzeit 8008 ms.
+
+## r9-visible-observe-parallel-20261221-190120.3.log (142 KB)
+PARALLEL w3 beendet Exit 1 nach 122 s
+PARALLEL w1 beendet Exit 0 nach 133 s
+PARALLEL w2 beendet Exit 0 nach 136 s
+PARALLEL w4 beendet Exit 0 nach 136 s
+PARALLEL w5 beendet Exit 0 nach 131 s
+PARALLEL w6 beendet Exit 0 nach 127 s
+FAIL US-4.20 Netz weg: lokal sichern, Bildschirmwechsel und 320 px (5156 ms) ÔÇö Gecachte Struktur oder lokaler Z├ñhler fehlt: {"quantity":"2","count":"4 ├änderungen noch nicht gesendet","alert":[]} ÔÇö Diagnose: Seite={
+PHASE Datenabschnitte (parallel, 6 Worker): 346/347 OK, 152 s
+WORKER w1: 57/57 Schritte OK; Abschnitte 14/14; Laufzeit 129203 ms; Exit 0; Start +0 s; Wanduhr 133 s
+WORKER w2: 52/52 Schritte OK; Abschnitte 17/17; Laufzeit 131965 ms; Exit 0; Start +5 s; Wanduhr 136 s
+WORKER w3: 72/73 Schritte OK; Abschnitte 14/14; Laufzeit 118002 ms; Exit 1; Start +10 s; Wanduhr 122 s
+WORKER w4: 50/50 Schritte OK; Abschnitte 16/16; Laufzeit 131568 ms; Exit 0; Start +15 s; Wanduhr 136 s
+WORKER w5: 63/63 Schritte OK; Abschnitte 14/14; Laufzeit 125530 ms; Exit 0; Start +20 s; Wanduhr 131 s
+WORKER w6: 52/52 Schritte OK; Abschnitte 15/15; Laufzeit 121301 ms; Exit 0; Start +25 s; Wanduhr 127 s
+Ergebnis: 346/347 Schritte OK; Laufzeit 151617 ms.
+
+## r9-visible-observe-parallel-20261221-190120.cleanup.log (2 KB)
+
+## r9-visible-observe-parallel-20261221-190120.stack.log (3 KB)

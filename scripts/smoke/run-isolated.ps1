@@ -70,6 +70,7 @@ param(
   [switch]$Release,
   [ValidateRange(1, 16)][int]$Workers = 1,
   [ValidateRange(0, 600)][int]$Stagger = 0,
+  [switch]$Trace,
   [switch]$DryRun
 )
 $ErrorActionPreference = 'Continue'
@@ -118,6 +119,10 @@ $env:CHECKIT_DB_PORT = '58441'; $env:CHECKIT_BACKEND_PORT = '38080'; $env:CHECKI
 $env:CHECKIT_ALLOWED_ORIGINS = 'http://localhost:38081,http://127.0.0.1:38081'
 # Nur dieser Rauchtest-Stack (Prozess-Umgebung, nicht dauerhaft): schwaechere Passwort-Hash-Staerke, siehe docker-compose.yml.
 $env:CHECKIT_PASSWORD_HASH_ITERATIONS = '1000'
+# Parallelmodus mit -Trace: Ablaufspur der Worker (Schrittbeginn/-ende, CDP-Methoden; je Worker <Out>.wK.trace.jsonl, ca. 1,6 MB je Lauf),
+# damit ein harter Worker-Absturz (Exit 3221226505) ausgewertet werden kann. Kostet Laufzeit (gemessen ca. 25 bis 50 % in der Datenphase
+# bei 4 Workern, nicht sauber verglichen), deshalb nicht Standard. Ohne -Trace und im seriellen Lauf bleibt alles unveraendert.
+if ($Trace -and $Workers -gt 1) { $env:CHECKIT_SMOKE_WORKER_TRACE = '1' } else { Remove-Item Env:\CHECKIT_SMOKE_WORKER_TRACE -ErrorAction SilentlyContinue }
 # Kopfzeile sofort schreiben (die Ausgabe des Rauchtests wird angehaengt, siehe unten)
 if ($header) { [IO.File]::WriteAllText($Out, $header + "`n", (New-Object Text.UTF8Encoding $false)); $header }
 docker compose -p $Project down -v 2>&1 | Out-Null

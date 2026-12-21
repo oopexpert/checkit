@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { argument, cpuThrottle, timeoutMs } from './config.mjs'
 import { S } from './state.mjs'
+import { traceWorker } from './worker-trace.mjs'
 
 
 
@@ -104,6 +105,7 @@ export function send(method, params = {}) {
   if (S.browserDead) return Promise.reject(new Error('Browser antwortet nicht mehr'))
   if (!S.socket || S.socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('DevTools-Verbindung geschlossen'))
   const id = ++S.nextId
+  traceWorker('cdp-send', { id, method })
   S.socket.send(JSON.stringify({ id, method, params }))
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -111,7 +113,7 @@ export function send(method, params = {}) {
       if (++S.consecutiveCdpTimeouts  >= maxConsecutiveCdpTimeouts) S.browserDead  = true
       reject(new Error(`CDP-Timeout: ${method}`))
     }, 10000)
-    pending.set(id, { resolve, reject, timer })
+    pending.set(id, { resolve, reject, timer, method })
   })
 }
 
@@ -154,6 +156,7 @@ export async function connectToPage() {
   if (S.socket?.readyState === WebSocket.OPEN && S.pageTargetId === page.id) return
   try { S.socket?.close() } catch { /* alte Seitensitzung wird ersetzt */ }
   S.pageTargetId = page.id
+  traceWorker('cdp-connect')
   S.socket = new WebSocket(page.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('DevTools-WebSocket-Verbindung fehlgeschlagen')), 5000)
@@ -162,6 +165,7 @@ export async function connectToPage() {
   })
   S.socket.addEventListener('message', (message) => {
     const data = JSON.parse(message.data)
+    traceWorker('cdp-receive', { id: data.id, method: data.method ?? pending.get(data.id)?.method })
     if (!data.id) {
       // Ein offener JavaScript-Dialog (z. B. beforeunload der Formulare bei ungespeicherten Eingaben) blockiert den Renderer:
       // Danach laufen alle DevTools-Befehle in die Zeitueberschreitung. Daher bestaetigen und sichtbar melden.
@@ -345,6 +349,7 @@ export async function startBrowser() {
     '--headless=new', `--lang=${BROWSER_LANGUAGE}`, '--remote-debugging-port=0', `--user-data-dir=${S.profile}`,
     '--window-size=1100,900', '--no-first-run', '--disable-gpu', '--disable-background-networking', 'about:blank',
   ], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' })
+  traceWorker('chrome-start', { pid: S.chrome.pid, profile: S.profile })
   port = await readDebugPort()
   const debugUrl = `http://127.0.0.1:${port}/json`
   let targets

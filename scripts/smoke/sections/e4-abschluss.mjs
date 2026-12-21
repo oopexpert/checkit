@@ -83,8 +83,7 @@ export async function run(ctx) {
     const reasonedLink = `[...document.querySelectorAll('.check-overview__item-name')].filter((link)=>link.textContent.trim()==='${sinkType}').at(-1)`
     await click(reasonedLink, 'Link begründet nicht bewertetes Waschbecken zur Erfassung')
     const reasonedPath = K.checkUrl ('abgeschlossen',`/units/${encodeURIComponent(wc10Unit)}/items/${sinkType}`)
-    await waitExpression(`location.pathname===${JSON.stringify(reasonedPath)}&&!!document.querySelector('#capture-quantity')`, 'Erfassungsseite begründet nicht bewertetes Waschbecken')
-    await require(await evaluate(`document.body.innerText.includes('Prüfmerkmal nicht bewertet: Prüfmerkmal nicht vorhanden')`), 'Begründetes Nichtbewerten fehlt im Lesemodus')
+    await waitExpression(`location.pathname===${JSON.stringify(reasonedPath)}&&[...document.querySelectorAll('.check-capture__reason')].some(element=>element.getClientRects().length>0&&element.innerText.trim()==='Prüfmerkmal nicht bewertet: Prüfmerkmal nicht vorhanden')`, 'Begründetes Nichtbewerten im Lesemodus des Waschbeckens sichtbar')
     await require(await evaluate(`document.querySelector('#capture-quantity')?.value===''&&document.querySelector('#capture-quantity')?.readOnly===true`), 'Begründetes Nichtbewerten muss ohne Menge lesbar sein')
     await navigateDirect(`${baseUrl}${K.checkUrl ('abgeschlossen',`/units/${encodeURIComponent(wc10Unit)}/items/${encodeURIComponent(doorType)}`)}`)
     const missingPath = K.checkUrl ('abgeschlossen',`/units/${encodeURIComponent(wc10Unit)}/items/${encodeURIComponent(doorType)}`)
@@ -545,7 +544,8 @@ export async function run(ctx) {
       } finally { await restoreWindowViewport() }
       await click(`document.querySelector('.check-capture__primary')`, 'Offline zum nächsten Erfassungsbildschirm wechseln')
       const nextPath = captureUrl('netzAus', wc10Unit, doorType)
-      await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&!!document.querySelector('#capture-quantity')&&!!document.querySelector('#capture-rating-0')`, 'Anderen Erfassungsbildschirm mit geladener Struktur anzeigen')
+      // Das Mengenfeld wird beim Wechsel wiederverwendet; der Zielpfad allein garantiert noch nicht den neuen Feldwert.
+      await waitExpression(`location.pathname===${JSON.stringify(nextPath)}&&document.querySelector('#capture-quantity')?.value==='1'&&!!document.querySelector('#capture-rating-0')`, 'Offline-Zielbildschirm mit Standardmenge 1 und Bewertungsfeld')
       const offlineNextState = await evaluate(`({quantity:document.querySelector('#capture-quantity')?.value,count:document.querySelector('.check-capture__pending-count')?.textContent.trim(),alert:[...document.querySelectorAll('[role=alert]')].map((element)=>element.textContent.trim()).filter(Boolean)})`)
       await require(offlineNextState.quantity==='1'&&/\d+ Änderungen? noch nicht gesendet/.test(offlineNextState.count??'')&&!offlineNextState.alert.length, `Gecachte Struktur oder lokaler Zähler fehlt: ${JSON.stringify(offlineNextState)}`)
       return `2 lokale Einträge; anderer Erfassungsbildschirm offline mit gecachter Struktur/Zähler; kein Fehlerbanner; 320 px ohne Seitenscroll; ${currentStatus}`

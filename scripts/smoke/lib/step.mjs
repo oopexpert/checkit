@@ -4,6 +4,7 @@ import { workerSections, workerName, workerRanSections, noteWorkerSection, stopA
 import { S } from './state.mjs'
 import { completed, safeDiagnosticText, evaluate, waitExpression, BrowserDeadError } from './browser.mjs'
 import { pressEscape, failureDiagnostic } from './ui.mjs'
+import { traceWorker } from './worker-trace.mjs'
 
 export async function require(condition, reason) {
   if (!condition) throw new Error(reason)
@@ -19,6 +20,7 @@ export async function step(name, action) {
   if (!onlyPrefix && dataOnly && !dataStep && !name.startsWith('Datenbasis')) return
   if (dataStep && !onlyPrefix && !S.dataPhase) return
   const start = Date.now()
+  traceWorker('step-start', { name })
   try {
     if (dataStep && !onlyPrefix) {
       // Laengstes passendes Praefix (eindeutig): "Z1 admin US-Z1.6 ..." gehoert zu "Z1 admin US-Z1.6 ", nicht zu "Z1 admin ".
@@ -38,8 +40,10 @@ export async function step(name, action) {
     const entry = { name, ok: true, ms: Date.now() - start }
     completed.push(entry)
     console.log(`OK   ${name} (${entry.ms} ms)${detail ? ` — ${detail}` : ''}`)
+    traceWorker('step-end', { name, ok: true })
     if (PRETEST_STEPS.includes(name) && name === PRETEST_STEPS.at(-1)) S.inLoginPretest = false
   } catch (error) {
+    traceWorker('step-error', { name })
     const reason = safeDiagnosticText(error?.message ?? error, 220)
     try {
       if (await evaluate(`!!document.querySelector('dialog[open]')`)) {
@@ -53,6 +57,7 @@ export async function step(name, action) {
     const entry = { name, ok: false, ms: Date.now() - start, reason: `${reason} — ${diagnostic}` }
     completed.push(entry)
     console.log(`FAIL ${name} (${entry.ms} ms) — ${entry.reason}`)
+    traceWorker('step-end', { name, ok: false })
     if (S.inLoginPretest) throw new LoginPretestError()
     if (S.browserDead) throw new BrowserDeadError()
   }
