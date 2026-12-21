@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1 (2026-12-21)
+
+- fix: Anmelden-Button auf der Anmeldeseite zentriert
+- fix: Layout der Pruefobjekt-Seite bleibt stabil, wenn Typen spaet eintreffen; Rauchtest stabil mit 4 Workern, --cpu-throttle
+- fix: Fokus nach dem Loeschen eines Qualitaetsmerkmaltyps wird nach dem Entfernen des Dialogs gesetzt (kein Rennen mit dem Frame)
+- US-K1.1: Von Mein Konto zur vorigen Seite zurueckkehren (Zurueck bzw. Zur Startseite)
+
 ## 0.8.0 (2026-12-20)
 
 - US-I1.1: Sprache auf der Seite Mein Konto waehlen (Deutsch/English, sofort, im Browser gespeichert)
