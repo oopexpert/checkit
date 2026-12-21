@@ -62,9 +62,10 @@ public class TestApplication implements AutoCloseable {
     private static TestApplication sharedSlice;
 
     /**
-     * Liefert den JVM-weit einmal gestarteten Container des Profils {@code test} (Fakes, HTTP auf Port 0). Ein Start kostet
-     * ca. 8 s (Klassenpfad-Scan von oopdi je Container, gemessen 2026-12-09); deshalb teilen sich alle Slice-Klassen einen
-     * Container. Jede Abholung setzt alle Fakes mit {@code reset()} zurueck; Klassen duerfen sich nicht auf Zustand einer
+     * Liefert den JVM-weit einmal gestarteten Container des Profils {@code test} (Fakes, HTTP auf Port 0). Ein Start kostete
+     * mit oopdi 2.0.0 ca. 8 s (2026-12-09), mit wachsender Klassenzahl zuletzt 30 bis 45 s (Klassenpfad-Scan je Container);
+     * oopdi 2.1.0 (Paket-Cache, Jar-Index, keine Rekursion) bringt ihn auf 1 bis 3 s. Trotzdem teilen sich alle Slice-Klassen
+     * einen Container. Jede Abholung setzt alle Fakes mit {@code reset()} zurueck; Klassen duerfen sich nicht auf Zustand einer
      * anderen verlassen. {@link #close()} beendet den geteilten Container nicht, das erledigt ein Shutdown-Hook.
      */
     public static synchronized TestApplication slice() {

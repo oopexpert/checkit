@@ -9,9 +9,9 @@ Die Binaerdateien sind vom Auftraggeber freigegeben (ADR-11; eigene Bibliotheken
 | Artefakt | Datei | Herkunft | SHA-256 |
 |---|---|---|---|
 | `de.oopexpert.security:security:1.1.0` | `de/oopexpert/security/security/1.1.0/security-1.1.0.jar` | Lokaler Build von `oopexpert/oopsecurity` (Release `security-v1.1.0`, zielbezogene Delegation, PostgreSQL-Schema-Version 6, Java 17), aus dem lokalen Maven-Repository des Entwicklungsrechners kopiert (`mvn install`, kein Download) | `F37E0B13DA7D1525B5F3A7A1DD12E300075EBABEEBF94A061E03602BC1AFD0BC` |
-| `de.oopexpert.oopdi:oopdi-core:2.0.0` | `de/oopexpert/oopdi/oopdi-core/2.0.0/oopdi-core-2.0.0.jar` | `oopexpert/oopdi` (GitHub Packages), aus dem lokalen Maven-Repository des Entwicklungsrechners kopiert | `E01BFEC477FA2AE14D16B49DB72F6A7E968511FE06CFD7BD6D91C5F79CEAD96F` |
+| `de.oopexpert.oopdi:oopdi-core:2.1.0` | `de/oopexpert/oopdi/oopdi-core/2.1.0/oopdi-core-2.1.0.jar` | Release `v2.1.0` von `oopexpert/oopdi` (GitHub-Release-Anhang, 2026-12-21; Sha-256 gegen die vom Release veroeffentlichte Pruefsumme geprueft; billigerer Klassenpfad-Scan: Paket-Cache, Jar-Index, Scope `oopdi.scan.packages`). Vorgaenger 2.0.0 entfernt | `215E3D3F7F2967C0DF18312679AB489E77192F2247A9F979946D03F7E68B5680` |
 | `security-1.1.0.pom` | `de/oopexpert/security/security/1.1.0/` | wie oben | `F5BC00AF72F802197EFDFA2EB6131302754B344E5447AA07BFE6116E3769DB99` |
-| `oopdi-core-2.0.0.pom` | `de/oopexpert/oopdi/oopdi-core/2.0.0/` | wie oben | `EFEE4084A1D71A6D8DAB89B98559DCC52B3D7D16BAA4A7AB8EC83921DE2D89E4` |
+| `oopdi-core-2.1.0.pom` | `de/oopexpert/oopdi/oopdi-core/2.1.0/` | `oopdi/pom.xml` im Tag `v2.1.0` (unveraendert, wie schon bei 2.0.0 geprueft) | `06FC1CFE9FDA7C54DCEA8B05406BAD25D4BA8BD55DBBED0248B77289D393F8F7` |
 
 Zu jeder Datei liegt eine `.sha1`-Datei (Maven prueft damit die Integritaet; ohne sie warnt Maven).
 
@@ -21,7 +21,7 @@ Achtung zur Version: Das fruehere lokale `security:1.0.0` (Schema-Version 5) war
 
 ```powershell
 Get-FileHash -Algorithm SHA256 backend\libs-repo\de\oopexpert\security\security\1.1.0\security-1.1.0.jar
-Get-FileHash -Algorithm SHA256 backend\libs-repo\de\oopexpert\oopdi\oopdi-core\2.0.0\oopdi-core-2.0.0.jar
+Get-FileHash -Algorithm SHA256 backend\libs-repo\de\oopexpert\oopdi\oopdi-core\2.1.0\oopdi-core-2.1.0.jar
 ```
 
 Nachweis, dass Maven die Artefakte aus diesem Repository aufloest (frisches lokales Repository, kein `~/.m2`):

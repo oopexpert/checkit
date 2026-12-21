@@ -7,7 +7,7 @@ Geltungsbereich: Gesamtsystem. Später auftretende, dauerhaft relevante Erkenntn
 
 Alle Aussagen mit „(verifiziert)“ wurden vor dem Schreiben in zwei Wegwerf-Spikes (außerhalb des Repositories, `%TEMP%\opencode\spike-arch` und `spike-fe`; nicht Teil des Repos) auf diesem Rechner nachgewiesen (JDK 21.0.5, Maven 3.9.15, Node 24.15.0, Docker 29.4.1):
 
-- Java: `oopdi-core:2.0.0`, `security:1.1.0`, Javalin 7.3.0, HikariCP 7.1.0, Flyway 13.13.0, PostgreSQL-JDBC 42.7.15, Testcontainers 2.0.5, ArchUnit 1.5.1, JUnit 6.1.3 lösen sich gemeinsam auf (`mvn dependency:tree`) und laufen zusammen in einem Testlauf (10 Tests grün).
+- Java: `oopdi-core:2.1.0` (seit 2026-12-21, vorher 2.0.0), `security:1.1.0`, Javalin 7.3.0, HikariCP 7.1.0, Flyway 13.13.0, PostgreSQL-JDBC 42.7.15, Testcontainers 2.0.5, ArchUnit 1.5.1, JUnit 6.1.3 lösen sich gemeinsam auf (`mvn dependency:tree`) und laufen zusammen in einem Testlauf (10 Tests grün).
 - Frontend: React 19.3.1, react-router 8.5.3, i18next 27.2.11 / react-i18next 18.0.3, Vite 8.4.1, Vitest 5.1.2, TypeScript 7.0.2, Testing Library, axe-core: `npm install`, `tsc --noEmit`, `vitest run`, `vite build` laufen grün.
 - Nicht verifiziert: Verhalten unter Last, Browser-/Gerätetests auf echten Geräten. Die Docker-Builds beider Images und der Gesamtstart sind seit US-0.4 verifiziert (Backend-Image 328 MB, Frontend-Image 102 MB; Dockerfiles im Repo).
 
@@ -82,7 +82,7 @@ Weitere Regeln: Adapter hängen nie von anderen Adaptern ab (nur über Ports ode
 
 ### 3.3 oopdi-Konventionen (Ergebnis zu Risiko R2/R3, verifiziert)
 
-Verifizierte Eigenschaften von `oopdi-core:2.0.0`, die die Architektur bestimmen:
+Verifizierte Eigenschaften von `oopdi-core:2.0.0` (gelten unveraendert fuer 2.1.0, das nur den Klassenpfad-Scan verbessert: Paket-Cache, Jar-Index, Scope `oopdi.scan.packages`), die die Architektur bestimmen:
 
 1. **Injizierbar ist nur eine konkrete `@Injectable`-Klasse.** Der angeforderte Typ wird auf `@Injectable` und „nicht abstrakt“ geprüft; Interfaces und abstrakte Klassen scheitern mit `NotInjectableBean`. Ersatzklassen werden über Unterklassen mit Profilen gefunden.
 2. **Der Klassenpfad-Scan sucht Unterklassen nur im Package des angeforderten Typs und darunter.** Ein Port in `…application.port` findet Adapter in `…adapters` nicht.
@@ -290,7 +290,7 @@ Projektname `checkit` (`name: checkit`), Netz und Volumes automatisch mit Präfi
 
 ## 8. Versionen (festgelegt, verifiziert aufgelöst am 05.12.2026)
 
-Backend: Java 21 (`release 21`), `oopdi-core` 2.0.0 (zieht `byte-buddy` 1.18.12), `security` 1.1.0 (lokaler Build, R9; seit 2026-12-06, ersetzt 1.0.0), `io.javalin:javalin` 7.3.0 (Jetty 12.1.15, Kotlin-Stdlib 2.2.20 transitiv), `jackson-databind` 2.23.0, `slf4j-api`/`slf4j-simple`/`slf4j-jdk-platform-logging` 2.0.20, `org.postgresql:postgresql` 42.7.15, `HikariCP` 7.1.0, `flyway-core`/`flyway-database-postgresql` 13.13.0. Test: `junit-jupiter` 6.1.3, `archunit-junit5` 1.5.1, `testcontainers-postgresql` und `testcontainers-junit-jupiter` 2.0.5 (2.x-Artefaktnamen, Paket `org.testcontainers.postgresql`). Maven-Plugins: compiler 3.16.0 und surefire 3.6.1 (ausgeführt), jar 3.5.1, dependency 3.11.0, enforcer 3.7.0 (nur Metadaten).
+Backend: Java 21 (`release 21`), `oopdi-core` 2.1.0 (seit 2026-12-21, vorher 2.0.0; zieht `byte-buddy` 1.18.12), `security` 1.1.0 (lokaler Build, R9; seit 2026-12-06, ersetzt 1.0.0), `io.javalin:javalin` 7.3.0 (Jetty 12.1.15, Kotlin-Stdlib 2.2.20 transitiv), `jackson-databind` 2.23.0, `slf4j-api`/`slf4j-simple`/`slf4j-jdk-platform-logging` 2.0.20, `org.postgresql:postgresql` 42.7.15, `HikariCP` 7.1.0, `flyway-core`/`flyway-database-postgresql` 13.13.0. Test: `junit-jupiter` 6.1.3, `archunit-junit5` 1.5.1, `testcontainers-postgresql` und `testcontainers-junit-jupiter` 2.0.5 (2.x-Artefaktnamen, Paket `org.testcontainers.postgresql`). Maven-Plugins: compiler 3.16.0 und surefire 3.6.1 (ausgeführt), jar 3.5.1, dependency 3.11.0, enforcer 3.7.0 (nur Metadaten).
 
 Frontend (exakte Versionen in `package.json` fixieren, `package-lock.json` versionieren): `react`/`react-dom` 19.3.1, `react-router` 8.5.3, `i18next` 27.2.11, `react-i18next` 18.0.3, `i18next-browser-languagedetector` 8.3.1, `vite` 8.4.1, `@vitejs/plugin-react` 6.3.1, `typescript` 7.0.2, `vitest` 5.1.2, `jsdom` 31.0.1, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `@testing-library/user-event` 14.6.14, `@testing-library/jest-dom` 8.0.0, `axe-core` 4.14.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `@types/node` 24.19.4.
 
