@@ -5,8 +5,8 @@
 // Aufruf (wie smoke.mjs; die Ausgabe geht nach stdout, <out> ist nur der Namensstamm fuer die Worker-Dateien):
 //   node scripts/smoke/run-parallel.mjs --base-url <URL> [--basis <Name>] [--compose-project <Name>] [--data-only] [--basis-restored]
 //        --workers <N> [--stagger <s>] [--out <Datei>] [--durations <json|log>] [--sections <a|b|c|Datei>] [--worker-timeout <s>]
-//   --workers <N>          Zahl der Worker (Standard 2); leere Worker (mehr Worker als Einheiten) entfallen
-//   --stagger <s>          Versatz zwischen den Worker-Starts in Sekunden (Standard 0): Chrome-Start, erste Anmeldung und Rechte-Bootstrap
+//   --workers <N>          Zahl der Worker (Standard 4); leere Worker (mehr Worker als Einheiten) entfallen
+//   --stagger <s>          Versatz zwischen den Worker-Starts in Sekunden (Standard 10): Chrome-Start, erste Anmeldung und Rechte-Bootstrap
 //                          sind die Lastspitze
 //   --out <Datei>          Stamm der Worker-Dateien: <Datei>.serial, <Datei>.wK, <Datei>.wK.err, <Datei>.wK.sections (Standard: Temp-Ordner)
 //   --durations <Datei>    Gewichte fuer den Plan: .json (wie lib/parallel-durations.json) oder Ausgabedatei eines Laufs (Standard: lib/parallel-durations.json)
@@ -32,9 +32,9 @@ const out = (text) => process.stdout.write(text.endsWith('\n') ? text : `${text}
 
 const baseUrl = argument('--base-url')
 if (!baseUrl) fail('--base-url fehlt.')
-const workerCount = Number(argument('--workers') ?? 2)
+const workerCount = Number(argument('--workers') ?? 4)
 if (!Number.isInteger(workerCount) || workerCount < 1 || workerCount > 16) fail('--workers erwartet eine ganze Zahl von 1 bis 16.')
-const staggerS = Number(argument('--stagger') ?? 0)
+const staggerS = Number(argument('--stagger') ?? 10)
 if (!Number.isFinite(staggerS) || staggerS < 0) fail('--stagger erwartet Sekunden >= 0.')
 const timeoutOverrideS = argument('--worker-timeout') === undefined ? undefined : Number(argument('--worker-timeout'))
 if (timeoutOverrideS !== undefined && !(timeoutOverrideS > 0)) fail('--worker-timeout erwartet Sekunden > 0.')

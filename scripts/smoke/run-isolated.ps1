@@ -7,12 +7,13 @@
   Projekt "checkitsmoke" mit den Ports 58441 (DB), 38080 (Backend) und 38081 (Frontend).
   1. verwirft den Stack des Projekts (down -v), baut ihn bei -Build neu und startet ihn,
   2. wartet auf "healthy" (hoechstens 8 Minuten),
-  3. startet scripts/smoke/smoke.mjs im Hintergrund, Ausgabe in die Datei -Out (UTF-8),
+  3. startet scripts/smoke/run-parallel.mjs (Standard: 4 Worker) oder bei -Workers 1 scripts/smoke/smoke.mjs im Hintergrund,
+     Ausgabe in die Datei -Out (UTF-8),
   4. gibt die Prozess-ID aus und kehrt SOFORT zurueck (nicht blockierend).
 
   Fortschritt in kurzen Abfragen lesen, z. B.:  Get-Content <Out> -Encoding UTF8 | Select-Object -Last 3
   Ein Lauf ist fertig, wenn die Zeile "Ergebnis:" erscheint. Der Volllauf hat drei Phasen (Vortest, Datenbasis Restore ca. 20 s
-  oder API-Seed ca. 80 s, Datenabschnitte; je Phase eine Zeile "PHASE ..."; gesamt ca. 320 s, mit -Scope data ca. 190 s);
+  oder API-Seed ca. 80 s, Datenabschnitte; je Phase eine Zeile "PHASE ..."); parallel ca. 190 s, seriell ca. 490 s;
   nach 14 Minuten ohne "Ergebnis:" abbrechen (scripts/smoke/README.md, Abschnitt "Volllauf in drei Phasen"). Danach Projekt entfernen:
   docker compose -p checkitsmoke down -v   (mit denselben CHECKIT_*-Variablen, siehe unten).
 
@@ -49,12 +50,12 @@
   Mit -Scope auto: erzwingt full (Etappen-/Release-Abnahme).
 
 .PARAMETER Workers
-  Zahl der parallelen Worker (Standard 1 = serieller Lauf, Befehlszeile und Verhalten wie bisher). Ab 2 startet das Skript
+  Zahl der parallelen Worker (Standard 4; 1 = serieller Lauf ohne Parallelisierung, vorgesehen fuer Hinweise auf Instabilitaet). Ab 2 startet das Skript
   scripts/smoke/run-parallel.mjs statt smoke.mjs: serielle Phase (Vortest je Scope, Datenbasis), dann N Worker gegen denselben Stack,
   konsolidierte Ausgabe im Format des seriellen Laufs (siehe README, "Worker-Modus"). Worker-Dateien: <Out>.w1, <Out>.w1.err, ...
 
 .PARAMETER Stagger
-  Versatz zwischen den Worker-Starts in Sekunden (nur mit -Workers ab 2, Standard 0).
+  Versatz zwischen den Worker-Starts in Sekunden (nur mit -Workers ab 2, Standard 10).
 
 .PARAMETER DryRun
   Nur Scope entscheiden, Kopfzeile schreiben und die geplante Smoke-Befehlszeile ausgeben; kein Docker, kein Rauchtest.
@@ -68,8 +69,8 @@ param(
   [ValidateSet('auto', 'full', 'data')][string]$Scope = 'full',
   [string]$ScopeBase = 'HEAD',
   [switch]$Release,
-  [ValidateRange(1, 16)][int]$Workers = 1,
-  [ValidateRange(0, 600)][int]$Stagger = 0,
+  [ValidateRange(1, 16)][int]$Workers = 4,
+  [ValidateRange(0, 600)][int]$Stagger = 10,
   [switch]$Trace,
   [switch]$DryRun
 )

@@ -39,3 +39,7 @@ Korrektur: `CheckElementsSection` zeichnet bis zum ersten Eintreffen der Typen n
 Messung danach (Docker-Stack, 4 Worker, Versatz 10 s): 6 Laeufe in Folge gruen (H1 voll `356/356` in 177 s, H2 bis H6 nur Daten `348/348` in 174 bis 177 s). Vorher bei gleicher Konfiguration 4 von 7 gruen (Zufallswahrscheinlichkeit fuer sechs Gruene bei damaliger Quote: ca. 3 %). Serieller Lauf zum Vergleich: 494 s.
 
 Offen: zwei Abstuerze eines Workers ohne Fehlerausgabe (Exit `3221226505` = 0xC0000409) in Lauf D und G6, in den sechs Laeufen danach keiner. Ursache nicht geklaert. Weitere Seiten mit demselben Muster (nur gemeldet, nicht geaendert): `ProfileDetailPage.tsx:181/223`, `QualityElementTypesSection.tsx:157/166`, `ClientRenamePage.tsx:163/189` (vermutlich unkritisch).
+
+## Nachtrag: Paralleler Lauf als Standard (2026-12-22)
+
+Auf Entscheidung des Auftraggebers ist `-Workers 4 -Stagger 10` jetzt der Standard von `run-isolated.ps1` und `run-parallel.mjs`; die fruehere Entscheidung "Standard 1" ist damit abgeloest. Parallellauf ist zu bevorzugen, bis Hinweise auf Instabilitaet vorliegen; erst dann `-Workers 1` (seriell) und Ursache klaeren. Belege: 13 frische Volllaeufe in Folge mit 4 Workern unter Node 26.15.1 waren gruen (je `356/356`; Laufzeiten 184850 bis 194968 ms). Der harte Worker-Abbruch (`0xC0000409`) bleibt ungeklaert.
