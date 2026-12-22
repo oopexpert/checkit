@@ -70,13 +70,15 @@ Basis-Package `de.oopexpert.checkit`. Abhängigkeiten zeigen nur nach innen (Ver
 | `de.oopexpert.checkit` (Wurzel, **exakt**) | **Ports** (ausgehende Schnittstellen der Anwendung, siehe 3.3) | `domain` |
 | `…domain` | Wertobjekte, Fachregeln, Fehlermodell (`FieldError`, `ValidationException`, …); reines Java, keine Frameworks | – |
 | `…application` | Anwendungsfälle (verwaltete Klassen, zustandslos); orchestrieren Ports; **kein** `io.javalin`, `javax.sql`, Flyway, Hikari, JDBC, `de.oopexpert.security` | `domain`, Ports |
-| `…adapters.inbound.http` | Javalin-Routen, Controller, Cookies/CSRF, Fehlerabbildung, JSON | `application`, `domain`, Ports |
+| `…adapters.inbound.http` | Javalin-Routen, Controller, Cookies/CSRF, Fehlerabbildung, JSON (Unterpakete siehe unten) | `application`, `domain`, Ports |
 | `…adapters.outbound.persistence` | Hikari, JDBC, Flyway | Ports, `domain` |
 | `…adapters.outbound.security` | **einziger** Ort, der `de.oopexpert.security.*` importiert | Ports, `domain` |
 | `…adapters.shared` | adapterübergreifende Konfiguration (`Settings`) | – |
 | `…bootstrap` | `Main`, `ApplicationRoot` (Composition Root, Startsequenz) | alles |
 
 Weitere Regeln: Adapter hängen nie von anderen Adaptern ab (nur über Ports oder `adapters.shared`); `bootstrap` wird von niemandem verwendet; `io.javalin` nur in `adapters.inbound.http`; JDBC/Hikari/Flyway nur in `adapters.outbound.persistence`.
+
+Innerhalb von `adapters.inbound.http` gilt: Wurzel `http` enthält `HttpServer`, `StaticFrontend` und `ExceptionMapper`; Infrastruktur-Unterpakete sind `routing` (`ApiAccess`, `RouteRole`, `PathParams`), `security` (`SecurityContextWrapper`, `OriginGuard`, `CsrfProtection`, `SessionCookies`), `json` (`JsonSupport`, `BoundedJsonRequest`) und `problem` (`HttpProblemException`, `ProblemResponse`); die Fachpakete `identity`, `client`, `schema`, `profile`, `check`, `system` enthalten die Controller ihres Bereichs. Infrastrukturpakete hängen nicht von Fachpaketen oder der Wurzel ab, Fachpakete nicht voneinander; `ArchitectureTest` erzwingt Zyklenfreiheit und die Entkopplung der Fachpakete.
 
 **Erzwingung:** `ArchitectureTest` (ArchUnit 1.5.1, `DoNotIncludeTests`). Verifiziert wurden die Schichtregel (`layeredArchitecture().consideringOnlyDependenciesInLayers()` mit der Ports-Schicht = Wurzelpackage exakt), die oopdi-Regeln (nicht `final`, genau ein Konstruktor, Scope `GLOBAL`) und die Regel „kein `new` auf verwaltete Klassen“. Letztere muss `super()`-Aufrufe ausnehmen (`!call.getOriginOwner().isAssignableTo(call.getTargetOwner().getName())`), sonst verletzt jeder Adapter sie durch den impliziten Aufruf des Port-Konstruktors. Ausnahme: Tests dürfen einzelne Klassen mit Fakes selbst konstruieren (Unit-Tests von Anwendungsfällen).
 

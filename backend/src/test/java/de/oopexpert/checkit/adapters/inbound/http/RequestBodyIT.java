@@ -1,5 +1,8 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.adapters.inbound.http.identity.AuthController;
+import de.oopexpert.checkit.adapters.inbound.http.identity.UserController;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

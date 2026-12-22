@@ -1,5 +1,34 @@
 package de.oopexpert.checkit.adapters.inbound.http;
 
+import de.oopexpert.checkit.adapters.inbound.http.check.CheckController;
+import de.oopexpert.checkit.adapters.inbound.http.client.AssociateAssignmentController;
+import de.oopexpert.checkit.adapters.inbound.http.client.ClientController;
+import de.oopexpert.checkit.adapters.inbound.http.client.InspectorAssignmentController;
+import de.oopexpert.checkit.adapters.inbound.http.client.ManagerAssignmentController;
+import de.oopexpert.checkit.adapters.inbound.http.client.MyClientsController;
+import de.oopexpert.checkit.adapters.inbound.http.client.RecentChangesController;
+import de.oopexpert.checkit.adapters.inbound.http.identity.AuthController;
+import de.oopexpert.checkit.adapters.inbound.http.identity.PolicyController;
+import de.oopexpert.checkit.adapters.inbound.http.identity.UserController;
+import de.oopexpert.checkit.adapters.inbound.http.json.JsonSupport;
+import de.oopexpert.checkit.adapters.inbound.http.profile.CheckProfileController;
+import de.oopexpert.checkit.adapters.inbound.http.profile.CheckableProfilesController;
+import de.oopexpert.checkit.adapters.inbound.http.profile.ProfileReleaseController;
+import de.oopexpert.checkit.adapters.inbound.http.profile.QualityElementController;
+import de.oopexpert.checkit.adapters.inbound.http.profile.QualityElementTypeController;
+import de.oopexpert.checkit.adapters.inbound.http.profile.RequiredRatingsController;
+import de.oopexpert.checkit.adapters.inbound.http.routing.ApiAccess;
+import de.oopexpert.checkit.adapters.inbound.http.routing.PathParams;
+import de.oopexpert.checkit.adapters.inbound.http.routing.RouteRole;
+import de.oopexpert.checkit.adapters.inbound.http.schema.CategoryController;
+import de.oopexpert.checkit.adapters.inbound.http.schema.CategoryTypeController;
+import de.oopexpert.checkit.adapters.inbound.http.schema.CheckElementController;
+import de.oopexpert.checkit.adapters.inbound.http.schema.CheckElementTypeController;
+import de.oopexpert.checkit.adapters.inbound.http.schema.UnitUnderTestController;
+import de.oopexpert.checkit.adapters.inbound.http.security.OriginGuard;
+import de.oopexpert.checkit.adapters.inbound.http.security.SecurityContextWrapper;
+import de.oopexpert.checkit.adapters.inbound.http.system.HealthController;
+
 import de.oopexpert.checkit.adapters.shared.Settings;
 import de.oopexpert.checkit.adapters.shared.StartupException;
 import de.oopexpert.oopdi.annotation.Injectable;

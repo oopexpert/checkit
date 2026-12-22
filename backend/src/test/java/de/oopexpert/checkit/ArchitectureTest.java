@@ -36,7 +36,12 @@ class ArchitectureTest {
     private static final String ROOT = "de.oopexpert.checkit";
     private static final String DOMAIN = ROOT + ".domain..";
     private static final String APPLICATION = ROOT + ".application..";
-    private static final String INBOUND_HTTP = ROOT + ".adapters.inbound.http..";
+    private static final String HTTP = ROOT + ".adapters.inbound.http";
+    private static final String INBOUND_HTTP = HTTP + "..";
+    private static final String HTTP_ROUTING = HTTP + ".routing";
+    private static final String HTTP_SECURITY = HTTP + ".security";
+    private static final Set<String> HTTP_FEATURE_PACKAGES = Set.of(
+            HTTP + ".identity", HTTP + ".client", HTTP + ".schema", HTTP + ".profile", HTTP + ".check", HTTP + ".system");
     private static final String OUTBOUND_PERSISTENCE = ROOT + ".adapters.outbound.persistence..";
     private static final String OUTBOUND_SECURITY = ROOT + ".adapters.outbound.security..";
     private static final String SHARED = ROOT + ".adapters.shared..";
@@ -132,9 +137,19 @@ class ArchitectureTest {
             .should(notExposeSessionTokenInHttpTypes());
 
     @ArchTest
+    static final ArchRule httpSubpackagesAreFreeOfCycles = slices()
+            .matching(HTTP + ".(*)..")
+            .should().beFreeOfCycles();
+
+    @ArchTest
+    static final ArchRule httpFeaturesDoNotDependOnEachOther = classes()
+            .that().resideInAPackage(INBOUND_HTTP)
+            .should(notDependOnOtherHttpFeature());
+
+    @ArchTest
     static final ArchRule routeProtectionDoesNotComparePaths = noClasses()
-            .that().haveFullyQualifiedName("de.oopexpert.checkit.adapters.inbound.http.SecurityContextWrapper")
-            .or().haveFullyQualifiedName("de.oopexpert.checkit.adapters.inbound.http.OriginGuard")
+            .that().haveFullyQualifiedName(HTTP_SECURITY + ".SecurityContextWrapper")
+            .or().haveFullyQualifiedName(HTTP_SECURITY + ".OriginGuard")
             .should().callMethodWhere(new DescribedPredicate<JavaMethodCall>("compare route paths") {
                 @Override public boolean test(JavaMethodCall call) {
                     return call.getTargetOwner().isAssignableTo(String.class)
@@ -146,7 +161,7 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule onlyApiAccessRegistersHttpRoutes = noClasses().that().resideInAPackage(INBOUND_HTTP)
-            .and().haveFullyQualifiedName("de.oopexpert.checkit.adapters.inbound.http.ApiAccess")
+            .and().haveFullyQualifiedName(HTTP_ROUTING + ".ApiAccess")
             .should().callMethodWhere(new DescribedPredicate<JavaMethodCall>("register HTTP routes") {
                 @Override public boolean test(JavaMethodCall call) {
                     return call.getTargetOwner().getName().equals("io.javalin.router.JavalinDefaultRoutingApi")
@@ -196,11 +211,35 @@ class ArchitectureTest {
             public void check(JavaClass javaClass, ConditionEvents events) {
                 javaClass.getMethodCallsFromSelf().stream()
                         .filter(call -> call.getTargetOwner().getName()
-                                .equals("de.oopexpert.checkit.adapters.inbound.http.CsrfProtection"))
+                                .equals(HTTP_SECURITY + ".CsrfProtection"))
                         .filter(call -> call.getName().equals("requireValid"))
-                        .filter(call -> !javaClass.getName().equals("de.oopexpert.checkit.adapters.inbound.http.OriginGuard"))
+                        .filter(call -> !javaClass.getName().equals(HTTP_SECURITY + ".OriginGuard"))
                         .forEach(call -> events.add(SimpleConditionEvent.violated(javaClass,
                                 javaClass.getName() + " ruft CsrfProtection.requireValid auf")));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> notDependOnOtherHttpFeature() {
+        return new ArchCondition<>("not depend on other HTTP feature packages or the HTTP root") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                String originPackage = javaClass.getPackageName();
+                String originFeature = HTTP_FEATURE_PACKAGES.stream()
+                        .filter(feature -> originPackage.equals(feature) || originPackage.startsWith(feature + "."))
+                        .findFirst().orElse(null);
+                if (originFeature == null) return;
+                for (var dependency : javaClass.getDirectDependenciesFromSelf()) {
+                    JavaClass target = dependency.getTargetClass();
+                    String targetPackage = target.getPackageName();
+                    String targetFeature = HTTP_FEATURE_PACKAGES.stream()
+                            .filter(feature -> targetPackage.equals(feature) || targetPackage.startsWith(feature + "."))
+                            .findFirst().orElse(null);
+                    if (targetPackage.equals(HTTP) || (targetFeature != null && !targetFeature.equals(originFeature))) {
+                        events.add(SimpleConditionEvent.violated(javaClass,
+                                javaClass.getName() + " haengt von " + target.getName() + " ab"));
+                    }
+                }
             }
         };
     }
@@ -212,8 +251,8 @@ class ArchitectureTest {
                 javaClass.getMethodCallsFromSelf().stream()
                         .filter(call -> isSessionTokenValueAccess(call.getTargetOwner().getName(), call.getName()))
                         .filter(call -> !Set.of(
-                                "de.oopexpert.checkit.adapters.inbound.http.SessionCookies",
-                                "de.oopexpert.checkit.adapters.inbound.http.CsrfProtection",
+                                HTTP_SECURITY + ".SessionCookies",
+                                HTTP_SECURITY + ".CsrfProtection",
                                 "de.oopexpert.checkit.adapters.outbound.security.LibraryAuthentication")
                                 .contains(javaClass.getName()))
                         .forEach(call -> events.add(SimpleConditionEvent.violated(javaClass,
@@ -223,8 +262,8 @@ class ArchitectureTest {
                         .filter(reference -> isSessionTokenValueAccess(reference.getTarget().getOwner().getName(),
                                 reference.getTarget().getName()))
                         .filter(reference -> !Set.of(
-                                "de.oopexpert.checkit.adapters.inbound.http.SessionCookies",
-                                "de.oopexpert.checkit.adapters.inbound.http.CsrfProtection",
+                                HTTP_SECURITY + ".SessionCookies",
+                                HTTP_SECURITY + ".CsrfProtection",
                                 "de.oopexpert.checkit.adapters.outbound.security.LibraryAuthentication")
                                 .contains(javaClass.getName()))
                         .forEach(reference -> events.add(SimpleConditionEvent.violated(javaClass,
@@ -247,8 +286,8 @@ class ArchitectureTest {
                         .filter(method -> Set.of("bind", "issueToken", "revoke", "logout", "session", "setSession")
                                 .contains(method.getName()))
                         .filter(method -> !Set.of(
-                                "de.oopexpert.checkit.adapters.inbound.http.SessionCookies",
-                                "de.oopexpert.checkit.adapters.inbound.http.CsrfProtection",
+                                HTTP_SECURITY + ".SessionCookies",
+                                HTTP_SECURITY + ".CsrfProtection",
                                 "de.oopexpert.checkit.adapters.outbound.security.LibraryAuthentication")
                                 .contains(javaClass.getName()))
                         .filter(method -> method.getRawReturnType().isEquivalentTo(String.class)

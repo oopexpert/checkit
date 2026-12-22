@@ -1,6 +1,6 @@
 package de.oopexpert.checkit.support;
 
-import de.oopexpert.checkit.adapters.inbound.http.AuthController;
+import de.oopexpert.checkit.adapters.inbound.http.identity.AuthController;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
