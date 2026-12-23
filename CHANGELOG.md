@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 (2026-12-23)
+
+- feat: Kommentar je Bewertung, Ebene am Pruefmerkmaltyp (Abfragereihenfolge), Standardmenge aus der Pruefung nachfuehren
+- US-F1.3: Standardmenge wird aus der Pruefung nachgefuehrt (nicht versionsrelevant)
+- US-F1.2: Ebene am kategorisierten Pruefmerkmaltyp (Reihenfolge der Abfrage, versionsrelevant)
+- US-F1.1: Kommentar je Zeile (Bewertung), optional bei bewertet, Pflicht bei nicht bewertet
+
 ## 0.9.0 (2026-12-21)
 
 - feat: Online-Doku auf Englisch, Fussbereich-Link sprachabhaengig
