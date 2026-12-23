@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../api/client';
-import { createDraftStore, draftId, type LocalDraft, type LocalDraftStore, MemoryDraftStore } from './LocalDraftStore';
+import { createDraftStore, draftId, isRatingNoteKind, type LocalDraft, type LocalDraftStore, MemoryDraftStore } from './LocalDraftStore';
 import { reconcileDrafts } from './draftReconcile';
 
 export type DraftFieldState = 'idle' | 'local' | 'sending' | 'saved' | { rejected: string };
@@ -132,7 +132,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
         }
         if (error instanceof ApiError && error.status === 409 && error.code === 'ITEM_NOT_RATED') {
           const discarded = drafts.filter((entry) => entry.unit === draft.unit && entry.item === draft.item
-            && (entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratingReason'));
+            && (entry.kind === 'quantity' || entry.kind === 'rating' || isRatingNoteKind(entry.kind)));
           const removed: LocalDraft[] = [];
           for (const entry of discarded) if (await store.removeIfUnchanged(entry)) removed.push(entry);
           removed.forEach((entry) => { processed.add(entry.id); rejected.current.delete(entry.id); groupedRatings.current.delete(entry.id); });
@@ -147,7 +147,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
         }
         if (error instanceof ApiError && error.status === 409 && error.code === 'UNIT_EXCLUDED') {
           const discarded = drafts.filter((entry) => entry.unit === draft.unit
-            && (entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratings' || entry.kind === 'ratingReason' || entry.kind === 'reason'));
+            && (entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratings' || isRatingNoteKind(entry.kind) || entry.kind === 'reason'));
           const removed: LocalDraft[] = [];
           for (const entry of discarded) if (await store.removeIfUnchanged(entry)) removed.push(entry);
           removed.forEach((entry) => { processed.add(entry.id); rejected.current.delete(entry.id); groupedRatings.current.delete(entry.id); });
@@ -257,7 +257,7 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
     const excludedUnits = inputs.filter((input) => input.kind === 'unitReason' && input.value !== null).map((input) => input.unit);
     if (excludedUnits.length) {
       const superseded = storedEntries.filter((entry) => excludedUnits.includes(entry.unit)
-        && (entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratings' || entry.kind === 'reason' || entry.kind === 'ratingReason'));
+        && (entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratings' || entry.kind === 'reason' || isRatingNoteKind(entry.kind)));
       for (const entry of superseded) await store.removeIfUnchanged(entry);
     }
     const incoming = inputs.map((input) => {
@@ -323,13 +323,13 @@ export function useCheckAutosave(deps: AutosaveDependencies): CheckAutosaveState
       return response;
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code === 'ITEM_NOT_RATED') {
-        const discarded = drafts.filter((entry) => entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratingReason');
+        const discarded = drafts.filter((entry) => entry.kind === 'quantity' || entry.kind === 'rating' || isRatingNoteKind(entry.kind));
         current.current.onItemNotRated?.(discarded.length);
         return undefined;
       }
       if (error instanceof ApiError && error.status === 409 && error.code === 'UNIT_EXCLUDED') {
         const discarded = drafts.filter((entry) => entry.kind === 'quantity' || entry.kind === 'rating' || entry.kind === 'ratings'
-          || entry.kind === 'ratingReason' || entry.kind === 'reason');
+          || isRatingNoteKind(entry.kind) || entry.kind === 'reason');
         current.current.onUnitExcluded?.(discarded.length);
         return undefined;
       }

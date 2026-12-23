@@ -24,4 +24,10 @@ public final class RatingStates {
         if (entry.reason() != null) return entry.reason();
         return entry.notRated().get(qualityId);
     }
+
+    /** Own text of the row (comment or justification of "not rated"); null if none. Independent of higher levels. */
+    public static String comment(CheckEntry entry, long qualityId) {
+        String justification = entry.notRated().get(qualityId);
+        return justification != null ? justification : entry.comments().get(qualityId);
+    }
 }

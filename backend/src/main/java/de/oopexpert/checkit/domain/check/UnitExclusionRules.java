@@ -11,8 +11,9 @@ public final class UnitExclusionRules {
     public static CheckEntry setReason(CheckEntry current, String reason) {
         String normalized = normalizeReason(reason);
         if (normalized == null) {
-            return new CheckEntry(current.quantity(), current.reason(), current.ratings(), current.notRated(), null);
+            return new CheckEntry(current.quantity(), current.reason(), current.ratings(), current.notRated(),
+                    current.comments(), null);
         }
-        return new CheckEntry(null, null, java.util.Map.of(), java.util.Map.of(), normalized);
+        return new CheckEntry(null, null, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), normalized);
     }
 }

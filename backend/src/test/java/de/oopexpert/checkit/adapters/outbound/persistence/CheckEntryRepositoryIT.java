@@ -40,6 +40,8 @@ class CheckEntryRepositoryIT {
     private static TestDatabase database;
     private static com.zaxxer.hikari.HikariDataSource pool;
     private static JdbcCheckEntryRepository entries;
+    /** Zeilen im Altzustand V24 (Wert und Begruendung), von Methode Order(1) fuer die V25-Pruefung hinterlassen. */
+    private static Fixture legacyRatings;
 
     @BeforeAll
     static void startDatabase() {
@@ -108,7 +110,7 @@ class CheckEntryRepositoryIT {
             assertEquals(1, reason.executeUpdate());
         }
 
-        Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
+        Flyway.configure().dataSource(pool).locations("classpath:db/migration").target("24").load().migrate();
 
         assertEquals(List.of("null:alt"), queryItem(fixture.checkRowId()));
         assertEquals(0, count("check_rating", fixture.checkRowId()), "V21 entfernt Ratings zu begründeten Prüfmerkmalen");
@@ -117,9 +119,10 @@ class CheckEntryRepositoryIT {
                 "Menge-0-Ratings werden wie V21-Begründungen entfernt");
         assertEquals(List.of("4:null"), queryItem(positiveQuantityFixture.checkRowId()),
                 "V23 lässt ein Prüfmerkmal mit positiver Menge unverändert");
-        assertEquals(List.of("1:null", "null:Zeilengrund"), queryRatingsForUnit(
+        assertEquals(List.of("1:null", "null:Zeilengrund"), queryLegacyRatingsForUnit(
                 positiveQuantityFixture.checkRowId(), positiveQuantityFixture.unitId()),
                 "V23 erhält Wert und Zeilenbegründung bei positiver Menge");
+        legacyRatings = positiveQuantityFixture;
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
                 "UPDATE check_item SET reason=NULL,quantity=0 WHERE check_id=? AND unit_id=? AND categorized_check_element_type_id=?")) {
             statement.setLong(1, zeroQuantityFixture.checkRowId()); statement.setLong(2, zeroQuantityFixture.unitId());
@@ -133,14 +136,95 @@ class CheckEntryRepositoryIT {
             SQLException failure = assertThrows(SQLException.class, statement::executeUpdate);
             assertEquals("23514", failure.getSQLState(), "direktes SQL darf Menge und Prüfmerkmal-Begründung nicht kombinieren");
         }
+    }
 
+    /**
+     * Risiko: Migration V25 mit Bestandszeilen im echten Store und CHECK-Regel der Datenhaltung
+     * (zusaetzlich die Volluebernahme der Zeile per {@code ON CONFLICT} im echten Store). Setzt den Altzustand V24 aus
+     * {@link #v21NormalizesReasonedItemLegacyDataAndEnforcesItsCheck()} voraus.
+     */
+    @Test
+    @Order(2)
+    void v25MigratesRatingRowsToExplicitNotRatedStateAndEnforcesRule() throws Exception {
+        assertTrue(legacyRatings != null, "Altzustand V24 stammt aus Methode Order(1)");
+        Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
+
+        assertEquals(List.of("1:null:false", "null:Zeilengrund:true"),
+                queryRatingStates(legacyRatings.checkRowId(), legacyRatings.unitId()),
+                "V25: Wertzeile ist bewertet ohne Kommentar, Zeile ohne Wert ist nicht bewertet mit demselben Text");
+        CheckEntry migrated = entries.find(new CheckScope(legacyRatings.clientId(), null), legacyRatings.publicId(),
+                legacyRatings.unitId(), legacyRatings.assignmentId());
+        assertEquals(Map.of(legacyRatings.qualityId(), BigDecimal.ONE), migrated.ratings());
+        assertEquals(Map.of(legacyRatings.secondQualityId(), "Zeilengrund"), migrated.notRated());
+        assertTrue(migrated.comments().isEmpty(), "Bestand erzeugt keine Kommentare");
+
+        Fixture rules = fixture("entries-v25-rules");
+        CheckScope rulesManager = new CheckScope(rules.clientId(), null);
+        entries.putQuantity(rulesManager, rules.publicId(), rules.unitId(), rules.assignmentId(), new BigDecimal("3"));
+        assertConstraintViolation(() -> insertRawRating(rules, rules.qualityId(), BigDecimal.ONE, "Text", true),
+                "nicht bewertet mit Wert muss 23514 liefern");
+        assertConstraintViolation(() -> insertRawRating(rules, rules.qualityId(), null, null, true),
+                "nicht bewertet ohne Kommentar muss 23514 liefern");
+        assertConstraintViolation(() -> insertRawRating(rules, rules.qualityId(), null, null, false),
+                "leere Zeile muss 23514 liefern");
+        assertConstraintViolation(() -> insertRawRating(rules, rules.qualityId(), BigDecimal.ONE, "   ", false),
+                "leerer Kommentar muss 23514 liefern (umbenannte Constraint ck_check_rating_reason wirkt weiter)");
+        SQLException withoutState = assertThrows(SQLException.class,
+                () -> insertRawRating(rules, rules.qualityId(), BigDecimal.ONE, null, null));
+        assertEquals("23502", withoutState.getSQLState(), "ein Schreibmuster ohne not_rated scheitert laut (kein Standardwert)");
+        insertRawRating(rules, rules.qualityId(), BigDecimal.ONE, "Kommentar zum Wert", false);
+        insertRawRating(rules, rules.secondQualityId(), null, "nur Kommentar", false);
+        CheckEntry direct = entries.find(rulesManager, rules.publicId(), rules.unitId(), rules.assignmentId());
+        assertEquals(Map.of(rules.qualityId(), BigDecimal.ONE), direct.ratings());
+        assertEquals(Map.of(rules.qualityId(), "Kommentar zum Wert", rules.secondQualityId(), "nur Kommentar"), direct.comments());
+        assertTrue(direct.notRated().isEmpty());
+
+        Fixture path = fixture("entries-v25-path");
+        CheckScope pathManager = new CheckScope(path.clientId(), null);
+        long q = path.qualityId();
+        entries.putQuantity(pathManager, path.publicId(), path.unitId(), path.assignmentId(), new BigDecimal("3"));
+        entries.putRating(pathManager, path.publicId(), path.unitId(), path.assignmentId(), q, new BigDecimal("2"));
+        entries.putRatingNote(pathManager, path.publicId(), path.unitId(), path.assignmentId(), q, false, "  Spiegel gesprungen ");
+        assertEquals(List.of("2:Spiegel gesprungen:false"), queryRatingStates(path.checkRowId(), path.unitId()),
+                "Wert und Kommentar teilen sich eine Zeile");
+        CheckEntry both = entries.find(pathManager, path.publicId(), path.unitId(), path.assignmentId());
+        assertEquals(Map.of(q, new BigDecimal("2")), both.ratings());
+        assertEquals(Map.of(q, "Spiegel gesprungen"), both.comments());
+
+        entries.putRatingNote(pathManager, path.publicId(), path.unitId(), path.assignmentId(), q, true, "Spiegel gesprungen");
+        assertEquals(List.of("null:Spiegel gesprungen:true"), queryRatingStates(path.checkRowId(), path.unitId()),
+                "nicht bewertet entfernt den Wert, der Text bleibt als Begruendung");
+        entries.putRatingNote(pathManager, path.publicId(), path.unitId(), path.assignmentId(), q, false, "Spiegel gesprungen");
+        assertEquals(List.of("null:Spiegel gesprungen:false"), queryRatingStates(path.checkRowId(), path.unitId()),
+                "Zurueck auf bewertet behaelt den Text als Kommentar, der Wert fehlt");
+
+        entries.putRatings(pathManager, path.publicId(), path.unitId(), path.assignmentId(), Map.of(q, BigDecimal.ONE));
+        assertEquals(List.of("1:Spiegel gesprungen:false"), queryRatingStates(path.checkRowId(), path.unitId()),
+                "Sammel-PUT uebernimmt die ganze Zeile und erhaelt den Kommentar");
+        var clearValue = new java.util.LinkedHashMap<Long, BigDecimal>();
+        clearValue.put(q, null);
+        entries.putRatings(pathManager, path.publicId(), path.unitId(), path.assignmentId(), clearValue);
+        assertEquals(List.of("null:Spiegel gesprungen:false"), queryRatingStates(path.checkRowId(), path.unitId()),
+                "Wert leeren laesst den Kommentar stehen");
+
+        entries.putRatingNote(pathManager, path.publicId(), path.unitId(), path.assignmentId(), q, false, "   ");
+        assertEquals(List.of(), queryRatingStates(path.checkRowId(), path.unitId()), "ohne Wert und Kommentar entfaellt der Datensatz");
+        entries.putRatingNote(pathManager, path.publicId(), path.unitId(), path.assignmentId(), q, false, "Kommentar bleibt");
+        entries.putReason(pathManager, path.publicId(), path.unitId(), path.assignmentId(), "Pruefmerkmal ausgeschlossen");
+        assertEquals(List.of(), queryRatingStates(path.checkRowId(), path.unitId()),
+                "Begruendung am Pruefmerkmal loescht die Zeilenkommentare");
+    }
+
+    @Test
+    @Order(3)
+    void itemReasonDeletesRatingsAtomicallyAndKeepsOtherItems() throws Exception {
+        Fixture fixture = fixture("entries-item-reason");
         CheckScope manager = new CheckScope(fixture.clientId(), null);
-        entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), null);
         long otherAssignment = addOtherAssignment(fixture);
         insertItemAndRating(fixture, otherAssignment, fixture.secondQualityId());
         entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE);
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Zeilengrund");
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Zeilengrund");
         entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), "Grund");
         CheckEntry excluded = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
         assertEquals("Grund", excluded.reason());
@@ -154,7 +238,7 @@ class CheckEntryRepositoryIT {
         entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), null);
         entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE);
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Zeilengrund");
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Zeilengrund");
 
         String triggerFunction = "fail_item_reason_delete_" + fixture.checkRowId();
         String trigger = "fail_item_reason_rating_delete_" + fixture.checkRowId();
@@ -183,6 +267,7 @@ class CheckEntryRepositoryIT {
     }
 
     @Test
+    @Order(4)
     void entriesAreBoundToVersionOfCheckAndWritesAreScoped() throws Exception {
         Fixture fixture = fixture("entries-scoped");
         CheckScope manager = new CheckScope(fixture.clientId(), null);
@@ -261,19 +346,19 @@ class CheckEntryRepositoryIT {
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), BigDecimal.ONE);
         assertEquals(BigDecimal.ONE, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
                 .ratings().get(fixture.secondQualityId()), "Wert ist vor dem Setzen der Zeilenbegründung gespeichert");
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund A");
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Grund A");
         CheckEntry reasonedAfterValue = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
         assertEquals("Grund A", reasonedAfterValue.notRated().get(fixture.secondQualityId()), "Begründung ersetzt den Wert");
         assertTrue(!reasonedAfterValue.ratings().containsKey(fixture.secondQualityId()));
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), null);
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), false, null);
         CheckEntry clearedReason = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
         assertTrue(!clearedReason.notRated().containsKey(fixture.secondQualityId()), "Begründung wird zurückgenommen");
         assertTrue(!clearedReason.ratings().containsKey(fixture.secondQualityId()), "Wert kommt nach dem Zurücknehmen nicht zurück");
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), BigDecimal.ONE);
         assertEquals(BigDecimal.ONE, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
                 .ratings().get(fixture.secondQualityId()), "Wert wird nach dem Zurücknehmen neu gesetzt");
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund A");
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund B");
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Grund A");
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Grund B");
         assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
                 .notRated().get(fixture.secondQualityId()), "geänderte Begründung wird aktualisiert");
         var emptyRating = new java.util.LinkedHashMap<Long, BigDecimal>();
@@ -281,20 +366,21 @@ class CheckEntryRepositoryIT {
         entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), emptyRating);
         assertEquals("Grund B", entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
                 .notRated().get(fixture.secondQualityId()), "Begründung bleibt nach Sammel-PUT mit null");
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Grund B");
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Grund B");
         entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(),
                 java.util.Map.of(fixture.secondQualityId(), BigDecimal.ZERO));
         CheckEntry zeroValue = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
         assertEquals(BigDecimal.ZERO, zeroValue.ratings().get(fixture.secondQualityId()), "0 bei positiver Menge ist ein gültiger Messwert");
         assertTrue(!zeroValue.notRated().containsKey(fixture.secondQualityId()), "Bewertung ersetzt die vorherige Begründung");
+        assertEquals("Grund B", zeroValue.comments().get(fixture.secondQualityId()), "der Text bleibt als Kommentar erhalten");
 
-        assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), BigDecimal.ONE, "direct SQL reason"),
-                "Constraint verletzt (23514): Wert und Begründung dürfen nicht gleichzeitig gesetzt sein");
-        assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), null, null),
-                "Constraint verletzt (23514): Wert und Begründung dürfen nicht gleichzeitig leer sein");
-        assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), null, "   "),
+        assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), BigDecimal.ONE, "direct SQL reason", true),
+                "Constraint verletzt (23514): nicht bewertet darf keinen Wert haben");
+        assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), null, null, false),
+                "Constraint verletzt (23514): Wert und Kommentar dürfen nicht gleichzeitig leer sein");
+        assertConstraintViolation(() -> insertRawRating(fixture, fixture.secondQualityId(), null, "   ", true),
                 "Constraint verletzt (23514): Begründung darf nicht leer sein");
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "not applicable");
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "not applicable");
         CheckEntry reasoned = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
         assertEquals("not applicable", reasoned.notRated().get(fixture.secondQualityId()));
         assertTrue(!reasoned.ratings().containsKey(fixture.secondQualityId()));
@@ -303,7 +389,7 @@ class CheckEntryRepositoryIT {
         CheckEntry ratedAgain = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
         assertEquals(BigDecimal.ONE, ratedAgain.ratings().get(fixture.secondQualityId()));
         assertTrue(!ratedAgain.notRated().containsKey(fixture.secondQualityId()));
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), null);
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), false, null);
         assertEquals(BigDecimal.ONE, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
                 .ratings().get(fixture.secondQualityId()), "Begründung leeren löscht keinen Wert");
 
@@ -319,6 +405,7 @@ class CheckEntryRepositoryIT {
     }
 
     @Test
+    @Order(5)
     void unitExclusionDeletesOnlyItsOwnStateAtomicallyAndRejectsLowerWrites() throws Exception {
         Fixture fixture = fixture("entries-unit-exclusion");
         CheckScope manager = new CheckScope(fixture.clientId(), null);
@@ -327,15 +414,15 @@ class CheckEntryRepositoryIT {
         long reasonedAssignment = addOtherAssignment(fixture);
         entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE);
-        entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), "Zeilengrund");
+        entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Zeilengrund");
         entries.putReason(manager, fixture.publicId(), fixture.unitId(), reasonedAssignment, "Merkmal-Grund");
         List<String> originalItems = queryItemsForUnit(fixture.checkRowId(), fixture.unitId());
         List<String> originalRatings = queryRatingsForUnit(fixture.checkRowId(), fixture.unitId());
         insert("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quantity) "
                 + "SELECT id,profile_release_id,schema_release_id,?,?,3 FROM check_record WHERE id=? RETURNING check_id",
                 otherUnit, fixture.assignmentId(), fixture.checkRowId());
-        insert("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value) "
-                + "SELECT id,profile_release_id,schema_release_id,?,?,?,1 FROM check_record WHERE id=? RETURNING check_id",
+        insert("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value,not_rated) "
+                + "SELECT id,profile_release_id,schema_release_id,?,?,?,1,false FROM check_record WHERE id=? RETURNING check_id",
                 otherUnit, fixture.assignmentId(), fixture.qualityId(), fixture.checkRowId());
 
         String triggerFunction = "fail_unit_exclusion_item_delete_" + fixture.checkRowId();
@@ -403,7 +490,7 @@ class CheckEntryRepositoryIT {
         assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
                 () -> entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE));
         assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
-                () -> entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), "Grund"));
+                () -> entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), true, "Grund"));
         assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
                 () -> entries.putRatings(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(),
                         Map.of(fixture.qualityId(), BigDecimal.ONE)));
@@ -456,6 +543,7 @@ class CheckEntryRepositoryIT {
     }
 
     @Test
+    @Order(6)
     void quantityChangeAndRatingWriteAreSerialized() throws Exception {
         Fixture fixture = fixture("entries-race");
         CheckScope manager = new CheckScope(fixture.clientId(), null);
@@ -484,6 +572,7 @@ class CheckEntryRepositoryIT {
     }
 
     @Test
+    @Order(7)
     void completeWaitsForConcurrentWriteAndRejectsLaterWrites() throws Exception {
         Fixture fixture = fixture("entries-completion-race");
         CheckScope manager = new CheckScope(fixture.clientId(), null);
@@ -532,8 +621,8 @@ class CheckEntryRepositoryIT {
                 () -> entries.putUnitReason(manager, fixture.publicId(), fixture.unitId(), "nach Abschluss"));
         assertEquals(unchanged, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()));
         assertThrows(CheckCompletedException.class,
-                () -> entries.putRatingReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(),
-                        fixture.qualityId(), "nach Abschluss"));
+                () -> entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(),
+                        fixture.qualityId(), true, "nach Abschluss"));
         assertEquals(unchanged, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()));
 
         Fixture completionWins = fixture("entries-write-after-completion-race");
@@ -716,9 +805,15 @@ class CheckEntryRepositoryIT {
         }
     }
     private static List<String> queryRatingsForUnit(long checkId, long unitId) throws SQLException {
+        return queryRatingRows(checkId, unitId, "COALESCE(value::text,'null') || ':' || COALESCE(comment,'null')");
+    }
+    /** Vor V25: die Textspalte heisst noch {@code reason}. */
+    private static List<String> queryLegacyRatingsForUnit(long checkId, long unitId) throws SQLException {
+        return queryRatingRows(checkId, unitId, "COALESCE(value::text,'null') || ':' || COALESCE(reason,'null')");
+    }
+    private static List<String> queryRatingRows(long checkId, long unitId, String expression) throws SQLException {
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
-                "SELECT COALESCE(value::text,'null') || ':' || COALESCE(reason,'null') FROM check_rating WHERE check_id=? AND unit_id=? "
-                        + "ORDER BY quality_element_type_id")) {
+                "SELECT " + expression + " FROM check_rating WHERE check_id=? AND unit_id=? ORDER BY quality_element_type_id")) {
             statement.setLong(1, checkId); statement.setLong(2, unitId);
             try (var rows = statement.executeQuery()) {
                 var values = new java.util.ArrayList<String>();
@@ -731,14 +826,22 @@ class CheckEntryRepositoryIT {
         SQLException failure = assertThrows(SQLException.class, action::run, message);
         assertEquals("23514", failure.getSQLState(), message);
     }
-    private static void insertRawRating(Fixture fixture, long qualityId, BigDecimal value, String reason) throws SQLException {
+    private static void insertRawRating(Fixture fixture, long qualityId, BigDecimal value, String comment, Boolean notRated)
+            throws SQLException {
+        String columns = notRated == null ? "value,comment" : "value,comment,not_rated";
+        String parameters = notRated == null ? "?,?" : "?,?,?";
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
-                "INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value,reason) "
-                        + "SELECT id,profile_release_id,schema_release_id,?,?,?,?,? FROM check_record WHERE id=?")) {
+                "INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id," + columns + ") "
+                        + "SELECT id,profile_release_id,schema_release_id,?,?,?," + parameters + " FROM check_record WHERE id=?")) {
             statement.setLong(1, fixture.unitId()); statement.setLong(2, fixture.assignmentId()); statement.setLong(3, qualityId);
-            statement.setBigDecimal(4, value); statement.setString(5, reason); statement.setLong(6, fixture.checkRowId());
+            statement.setBigDecimal(4, value); statement.setString(5, comment);
+            if (notRated != null) statement.setBoolean(6, notRated);
+            statement.setLong(notRated == null ? 6 : 7, fixture.checkRowId());
             statement.executeUpdate();
         }
+    }
+    private static List<String> queryRatingStates(long checkId, long unitId) throws SQLException {
+        return queryRatingRows(checkId, unitId, "COALESCE(value::text,'null') || ':' || COALESCE(comment,'null') || ':' || not_rated");
     }
     private static long addOtherAssignment(Fixture fixture) throws SQLException {
         long type = insert("INSERT INTO release_check_element_type(schema_release_id,origin_id,name) "
@@ -751,7 +854,7 @@ class CheckEntryRepositoryIT {
                 var item = connection.prepareStatement("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,"
                         + "categorized_check_element_type_id,quantity) SELECT id,profile_release_id,schema_release_id,?,?,2 FROM check_record WHERE id=?");
                 var rating = connection.prepareStatement("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,"
-                        + "categorized_check_element_type_id,quality_element_type_id,value) SELECT id,profile_release_id,schema_release_id,?,?,?,1 "
+                        + "categorized_check_element_type_id,quality_element_type_id,value,not_rated) SELECT id,profile_release_id,schema_release_id,?,?,?,1,false "
                         + "FROM check_record WHERE id=?")) {
             item.setLong(1, fixture.unitId()); item.setLong(2, assignmentId); item.setLong(3, fixture.checkRowId());
             assertEquals(1, item.executeUpdate());

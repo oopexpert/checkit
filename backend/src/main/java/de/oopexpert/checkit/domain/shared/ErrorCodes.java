@@ -143,6 +143,7 @@ public final class ErrorCodes {
     public static final String TOO_MANY_DECIMALS = "TOO_MANY_DECIMALS";
     public static final String REASON_REQUIRED = "REASON_REQUIRED";
     public static final String REASON_TOO_LONG = "REASON_TOO_LONG";
+    public static final String NOT_RATED_REQUIRED = "NOT_RATED_REQUIRED";
 
     // Versionierung und Veroeffentlichung
     public static final String VERSION_CONFLICT = "VERSION_CONFLICT";

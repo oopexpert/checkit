@@ -24,7 +24,8 @@ public final class CheckItemRules {
         if (quantity == null && !current.ratings().isEmpty() || quantity != null && quantity.compareTo(highest) < 0) {
             invalid("quantity", ErrorCodes.QUANTITY_BELOW_VALUES);
         }
-        return new CheckEntry(quantity, current.reason(), current.ratings(), current.notRated(), current.unitReason());
+        return new CheckEntry(quantity, current.reason(), current.ratings(), current.notRated(), current.comments(),
+                current.unitReason());
     }
 
     public static CheckEntry setRating(CheckEntry current, long qualityId, Number raw) {
@@ -34,37 +35,61 @@ public final class CheckItemRules {
         if (value == null) {
             Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
             ratings.remove(qualityId);
-            return new CheckEntry(current.quantity(), current.reason(), ratings, current.notRated(), current.unitReason());
+            return new CheckEntry(current.quantity(), current.reason(), ratings, current.notRated(), current.comments(),
+                    current.unitReason());
         }
         if (current.quantity() == null) invalid("quantity", ErrorCodes.QUANTITY_REQUIRED);
         if (value.compareTo(current.quantity()) > 0) invalid("value", ErrorCodes.VALUE_ABOVE_QUANTITY);
         Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
         Map<Long, String> notRated = new HashMap<>(current.notRated());
+        Map<Long, String> comments = new HashMap<>(current.comments());
         ratings.put(qualityId, value);
-        notRated.remove(qualityId);
-        return new CheckEntry(current.quantity(), current.reason(), ratings, notRated, current.unitReason());
+        String keptText = notRated.remove(qualityId);
+        if (keptText != null) comments.put(qualityId, keptText);
+        return new CheckEntry(current.quantity(), current.reason(), ratings, notRated, comments, current.unitReason());
     }
 
     public static CheckEntry setReason(CheckEntry current, String reason) {
         requireUnitIncluded(current);
         String normalized = normalizeReason(reason);
-        if (normalized == null) return new CheckEntry(current.quantity(), null, current.ratings(), current.notRated(), current.unitReason());
-        return new CheckEntry(null, normalized, Map.of(), Map.of(), current.unitReason());
+        if (normalized == null) {
+            return new CheckEntry(current.quantity(), null, current.ratings(), current.notRated(), current.comments(),
+                    current.unitReason());
+        }
+        return new CheckEntry(null, normalized, Map.of(), Map.of(), Map.of(), current.unitReason());
     }
 
-    public static CheckEntry setRatingReason(CheckEntry current, long qualityId, String reason) {
-        String normalized = normalizeRatingReason(reason);
+    /**
+     * Sets the complete note state of one row: either "not rated" with a required justification or "rated" with an
+     * optional comment. The text survives a switch between both states; a value is removed only by "not rated".
+     */
+    public static CheckEntry setRatingNote(CheckEntry current, long qualityId, boolean notRated, String comment) {
+        String text = normalizeComment(comment);
+        if (notRated && text == null) invalid("comment", ErrorCodes.REASON_REQUIRED);
         requireUnitIncluded(current);
         requireItemRated(current);
         Map<Long, BigDecimal> ratings = new HashMap<>(current.ratings());
-        Map<Long, String> notRated = new HashMap<>(current.notRated());
-        if (normalized == null) {
-            notRated.remove(qualityId);
-        } else {
+        Map<Long, String> notRatedTexts = new HashMap<>(current.notRated());
+        Map<Long, String> comments = new HashMap<>(current.comments());
+        if (notRated) {
             ratings.remove(qualityId);
-            notRated.put(qualityId, normalized);
+            comments.remove(qualityId);
+            notRatedTexts.put(qualityId, text);
+        } else {
+            notRatedTexts.remove(qualityId);
+            if (text == null) comments.remove(qualityId);
+            else comments.put(qualityId, text);
         }
-        return new CheckEntry(current.quantity(), current.reason(), ratings, notRated, current.unitReason());
+        return new CheckEntry(current.quantity(), current.reason(), ratings, notRatedTexts, comments, current.unitReason());
+    }
+
+    /** Trims a row comment; blank means "no comment" (null). */
+    public static String normalizeComment(String comment) {
+        if (comment == null) return null;
+        String normalized = comment.trim();
+        if (normalized.isEmpty()) return null;
+        if (normalized.length() > 500) invalid("comment", ErrorCodes.REASON_TOO_LONG);
+        return normalized;
     }
 
     public static String normalizeReason(String reason) {

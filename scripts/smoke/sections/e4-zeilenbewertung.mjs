@@ -9,6 +9,7 @@ export async function run(ctx) {
   const rowSelector = `.check-capture__rating[data-quality="${quality}"]`
   const ratingInputSelector = `${rowSelector} .check-capture__rating-input input`
   const reasonInputSelector = `${rowSelector} .check-capture__rating-reason textarea`
+  const commentInputSelector = `${rowSelector} .check-capture__rating-comment textarea`
   const reasonErrorSelector = `${rowSelector} .check-capture__rating-reason .check-capture__error`
   const evaluatedButtonExpression = `([...document.querySelector(${JSON.stringify(rowSelector)})?.querySelectorAll('button')??[]].find(button=>button.textContent.trim()==='bewertet'))`
   const notEvaluatedButtonExpression = `([...document.querySelector(${JSON.stringify(rowSelector)})?.querySelectorAll('button')??[]].find(button=>button.textContent.trim()==='nicht bewertet'))`
@@ -48,7 +49,7 @@ export async function run(ctx) {
     await fill(reasonInputSelector, 'Baustelle, Wiederverschmutzung')
     await click('document.querySelector("#capture-quantity")', 'Begründungsfeld verlassen und speichern')
     await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()==='Gespeichert'`, 'Gespeicherter Status nach Zeilenbegruendung')
-    const write = await waitForWrite('nichtBewertet', writesBefore, '/reason')
+    const write = await waitForWrite('nichtBewertet', writesBefore, '/comment')
     const stored = await serverRating('nichtBewertet')
     await require(write.status === 200 && stored.status === 200 && stored.rating?.state === 'REASONED'
       && stored.rating.reason === 'Baustelle, Wiederverschmutzung' && stored.rating.reasonLevel === 'RATING',
@@ -98,20 +99,20 @@ export async function run(ctx) {
     await click(notEvaluatedButtonExpression, 'geruchsfrei auf nicht bewertet setzen')
     await fill(reasonInputSelector, 'Baustelle, Wiederverschmutzung')
     await click('document.querySelector("#capture-quantity")', 'Begruendung speichern')
-    const savedReason = await waitForWrite('bewertetZurueck', writesBefore, '/reason')
+    const savedReason = await waitForWrite('bewertetZurueck', writesBefore, '/comment')
     await require(savedReason.status === 200, `Zeilenbegruendung vor dem Wechsel wurde nicht gespeichert: ${JSON.stringify(savedReason)}`)
     const reasonedState = await waitServerRating('bewertetZurueck', `rating.state==='REASONED'&&rating.reason==='Baustelle, Wiederverschmutzung'&&rating.reasonLevel==='RATING'`, 'Backend hat Zeilenbegruendung vor dem Zuruecksetzen bestaetigt')
     await require(reasonedState.rating?.state === 'REASONED', `Vorbedingung fuer Zuruecksetzen nicht persistiert: ${JSON.stringify(reasonedState)}`)
     const clearWriteIndex = checkEntryWriteRequests.length
     await click(evaluatedButtonExpression, 'geruchsfrei wieder auf bewertet setzen')
-    const write = await waitForWrite('bewertetZurueck', clearWriteIndex, '/reason')
+    const write = await waitForWrite('bewertetZurueck', clearWriteIndex, '/comment')
     await require(write.status === 200, `Wechsel auf bewertet wurde nicht gespeichert: ${JSON.stringify(write)}`)
-    const stored = await waitServerRating('bewertetZurueck', `rating.state!=='REASONED'&&rating.reason===null&&rating.value===null`, 'Backend hat Zuruecksetzen der Zeilenbegruendung bestaetigt')
-    await waitExpression(`${evaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!!document.querySelector(${JSON.stringify(ratingInputSelector)})&&!document.querySelector(${JSON.stringify(ratingInputSelector)})?.disabled&&document.querySelector(${JSON.stringify(ratingInputSelector)})?.value===''&&!document.querySelector(${JSON.stringify(reasonInputSelector)})`, 'Leeres bedienbares Feld ohne Begruendung')
+    const stored = await waitServerRating('bewertetZurueck', `rating.state!=='REASONED'&&rating.reason===null&&rating.value===null&&rating.comment==='Baustelle, Wiederverschmutzung'`, 'Backend hat Zuruecksetzen bestaetigt: Text bleibt als Kommentar')
+    await waitExpression(`${evaluatedButtonExpression}?.getAttribute('aria-pressed')==='true'&&!!document.querySelector(${JSON.stringify(ratingInputSelector)})&&!document.querySelector(${JSON.stringify(ratingInputSelector)})?.disabled&&document.querySelector(${JSON.stringify(ratingInputSelector)})?.value===''&&!document.querySelector(${JSON.stringify(reasonInputSelector)})&&document.querySelector(${JSON.stringify(commentInputSelector)})?.value==='Baustelle, Wiederverschmutzung'`, 'Leeres bedienbares Feld, Text bleibt als Kommentar im aufgeklappten Bereich')
     await require(write.status === 200 && stored.status === 200 && stored.rating?.state !== 'REASONED'
-      && stored.rating?.reason === null && stored.rating?.value === null,
-    `Zuruecksetzen hat die Zeilenbegruendung nicht entfernt: ${JSON.stringify({ write: write.status, stored })}`)
-    return 'Begruendung entfernt; API-Zeile ist nicht REASONED und ohne Wert'
+      && stored.rating?.reason === null && stored.rating?.value === null && stored.rating?.comment === 'Baustelle, Wiederverschmutzung',
+    `Zuruecksetzen hat den Text nicht als Kommentar behalten (AC9): ${JSON.stringify({ write: write.status, stored })}`)
+    return 'Text bleibt als Kommentar: API-Zeile ist nicht REASONED, ohne Wert, mit Kommentar; Kommentarbereich ausgeklappt'
   })
 
   await step('US-4.30a Zeilenbedienung bei 320 px ohne Seitenscroll', async () => {

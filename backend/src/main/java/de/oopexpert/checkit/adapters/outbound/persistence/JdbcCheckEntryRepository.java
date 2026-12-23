@@ -69,9 +69,10 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
     }
 
     @Override
-    public CheckEntry putRatingReason(CheckScope scope, UUID checkId, long unitId, long assignmentId, long qualityId, String reason) {
+    public CheckEntry putRatingNote(CheckScope scope, UUID checkId, long unitId, long assignmentId, long qualityId,
+            boolean notRated, String comment) {
         return mutate(scope, checkId, unitId, assignmentId,
-                state -> CheckItemRules.setRatingReason(state, qualityId, reason), qualityId);
+                state -> CheckItemRules.setRatingNote(state, qualityId, notRated, comment), qualityId);
     }
 
     @Override
@@ -95,8 +96,10 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                     throw new CheckItemNotFoundException();
                 }
                 for (var entry : values.entrySet()) {
-                    persistRating(connection, scope, checkId, unitId, assignmentId, entry.getKey(), version,
-                            changed.ratings().get(entry.getKey()));
+                    long qualityId = entry.getKey();
+                    if (!sameLine(current, changed, qualityId)) {
+                        persistLine(connection, scope, checkId, unitId, assignmentId, qualityId, version, RatingLine.of(changed, qualityId));
+                    }
                 }
                 if (changed.isEmpty()) deleteEmptyItem(connection, scope, checkId, unitId, assignmentId);
                 return changed;
@@ -178,12 +181,8 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                         && persistItem(connection, new CheckScope(scope.clientId(), null), checkId, unitId, assignmentId, version, changed) == 0) {
                     throw new CheckItemNotFoundException();
                 }
-                if (qualityId != null && !sameRating(current.ratings().get(qualityId), changed.ratings().get(qualityId))) {
-                    persistRating(connection, scope, checkId, unitId, assignmentId, qualityId, version, changed.ratings().get(qualityId));
-                }
-                if (qualityId != null && !java.util.Objects.equals(current.notRated().get(qualityId), changed.notRated().get(qualityId))) {
-                    persistRatingReason(connection, scope, checkId, unitId, assignmentId, qualityId, version,
-                            changed.notRated().get(qualityId));
+                if (qualityId != null && !sameLine(current, changed, qualityId)) {
+                    persistLine(connection, scope, checkId, unitId, assignmentId, qualityId, version, RatingLine.of(changed, qualityId));
                 }
                 boolean itemReasonAdded = qualityId == null && current.reason() == null && changed.reason() != null;
                 if (itemReasonAdded) {
@@ -200,6 +199,24 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
 
     static boolean sameRating(BigDecimal left, BigDecimal right) {
         return left == right || left != null && right != null && left.compareTo(right) == 0;
+    }
+
+    private static boolean sameLine(CheckEntry current, CheckEntry changed, long qualityId) {
+        RatingLine before = RatingLine.of(current, qualityId);
+        RatingLine after = RatingLine.of(changed, qualityId);
+        return sameRating(before.value(), after.value()) && java.util.Objects.equals(before.text(), after.text())
+                && before.notRated() == after.notRated();
+    }
+
+    /** The three persisted facets of one row: value, own text (comment or justification) and the explicit "not rated" state. */
+    private record RatingLine(BigDecimal value, String text, boolean notRated) {
+        static RatingLine of(CheckEntry entry, long qualityId) {
+            String justification = entry.notRated().get(qualityId);
+            if (justification != null) return new RatingLine(null, justification, true);
+            return new RatingLine(entry.ratings().get(qualityId), entry.comments().get(qualityId), false);
+        }
+
+        boolean isEmpty() { return value == null && text == null && !notRated; }
     }
 
     /** First statement of every write: tenant/owner filtered check row lock. */
@@ -268,7 +285,8 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
         }
         Map<Long, BigDecimal> ratings = new HashMap<>();
         Map<Long, String> notRated = new HashMap<>();
-        try (var statement = connection.prepareStatement("SELECT r.quality_element_type_id,r.value,r.reason FROM check_rating r "
+        Map<Long, String> comments = new HashMap<>();
+        try (var statement = connection.prepareStatement("SELECT r.quality_element_type_id,r.value,r.comment,r.not_rated FROM check_rating r "
                 + "JOIN check_record cr ON cr.id=r.check_id WHERE cr.client_id=? AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) "
                 + "AND r.unit_id=? AND r.categorized_check_element_type_id=?")) {
             statement.setLong(1,scope.clientId()); statement.setObject(2, checkId); statement.setString(3,scope.owner()); statement.setString(4,scope.owner());
@@ -277,16 +295,21 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                 while (rows.next()) {
                     long qualityId = rows.getLong(1);
                     BigDecimal value = rows.getBigDecimal(2);
-                    if (value != null) ratings.put(qualityId, value);
-                    else notRated.put(qualityId, rows.getString(3));
+                    String comment = rows.getString(3);
+                    if (rows.getBoolean(4)) {
+                        notRated.put(qualityId, comment);
+                    } else {
+                        if (value != null) ratings.put(qualityId, value);
+                        if (comment != null) comments.put(qualityId, comment);
+                    }
                 }
             }
         }
-        return new CheckEntry(quantity, reason, ratings, notRated, loadUnitReason(connection, scope, checkId, unitId));
+        return new CheckEntry(quantity, reason, ratings, notRated, comments, loadUnitReason(connection, scope, checkId, unitId));
     }
 
     private static CheckEntry loadUnit(Connection connection, CheckScope scope, UUID checkId, long unitId) throws SQLException {
-        return new CheckEntry(null, null, Map.of(), Map.of(), loadUnitReason(connection, scope, checkId, unitId));
+        return new CheckEntry(null, null, Map.of(), Map.of(), Map.of(), loadUnitReason(connection, scope, checkId, unitId));
     }
 
     private static String loadUnitReason(Connection connection, CheckScope scope, UUID checkId, long unitId) throws SQLException {
@@ -382,49 +405,37 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
         }
     }
 
-    private static void persistRating(Connection connection, CheckScope scope, UUID checkId, long unitId, long assignmentId,
-            long qualityId, long[] version, BigDecimal value) throws SQLException {
-        if (value == null) {
-            try (var statement=connection.prepareStatement("DELETE FROM check_rating r USING check_record cr WHERE r.check_id=cr.id "
-                    + "AND cr.client_id=? AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND r.unit_id=? "
-                    + "AND r.categorized_check_element_type_id=? AND r.quality_element_type_id=? AND r.value IS NOT NULL")) {
-                statement.setLong(1,scope.clientId()); statement.setObject(2,checkId); statement.setString(3,scope.owner());
-                statement.setString(4,scope.owner()); statement.setLong(5,unitId); statement.setLong(6,assignmentId); statement.setLong(7,qualityId); statement.executeUpdate();
-            }
+    /**
+     * Writes the whole row (value, comment, state) taken over from the entry changed under the check lock; an empty row
+     * is the missing record. Not incremental: every writer holds the check lock and loaded the row after taking it.
+     */
+    private static void persistLine(Connection connection, CheckScope scope, UUID checkId, long unitId, long assignmentId,
+            long qualityId, long[] version, RatingLine line) throws SQLException {
+        if (line.isEmpty()) {
+            deleteLine(connection, scope, checkId, unitId, assignmentId, qualityId);
             return;
         }
-        String sql="INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value) "
-                +"SELECT cr.id,cr.profile_release_id,cr.schema_release_id,?,?,?,? FROM check_record cr WHERE cr.id=? AND cr.client_id=? AND cr.public_id=? "
-                +"AND (?::varchar IS NULL OR cr.created_by=?) ON CONFLICT(check_id,unit_id,categorized_check_element_type_id,quality_element_type_id) "
-                +"DO UPDATE SET value=EXCLUDED.value,reason=NULL";
-        try(var statement=connection.prepareStatement(sql)) {
-            statement.setLong(1,unitId); statement.setLong(2,assignmentId); statement.setLong(3,qualityId); statement.setBigDecimal(4,value);
-            statement.setLong(5,version[0]); statement.setLong(6,scope.clientId()); statement.setObject(7,checkId);
-            statement.setString(8,scope.owner()); statement.setString(9,scope.owner()); if(statement.executeUpdate()!=1) throw new CheckItemNotFoundException();
+        String sql = "INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value,comment,not_rated) "
+                + "SELECT cr.id,cr.profile_release_id,cr.schema_release_id,?,?,?,?,?,? FROM check_record cr WHERE cr.id=? AND cr.client_id=? AND cr.public_id=? "
+                + "AND (?::varchar IS NULL OR cr.created_by=?) ON CONFLICT(check_id,unit_id,categorized_check_element_type_id,quality_element_type_id) "
+                + "DO UPDATE SET value=EXCLUDED.value,comment=EXCLUDED.comment,not_rated=EXCLUDED.not_rated";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, unitId); statement.setLong(2, assignmentId); statement.setLong(3, qualityId);
+            statement.setBigDecimal(4, line.value()); statement.setString(5, line.text()); statement.setBoolean(6, line.notRated());
+            statement.setLong(7, version[0]); statement.setLong(8, scope.clientId()); statement.setObject(9, checkId);
+            statement.setString(10, scope.owner()); statement.setString(11, scope.owner());
+            if (statement.executeUpdate() != 1) throw new CheckItemNotFoundException();
         }
     }
 
-    private static void persistRatingReason(Connection connection, CheckScope scope, UUID checkId, long unitId, long assignmentId,
-            long qualityId, long[] version, String reason) throws SQLException {
-        if (reason == null) {
-            try (var statement = connection.prepareStatement("DELETE FROM check_rating r USING check_record cr WHERE r.check_id=cr.id "
-                    + "AND cr.client_id=? AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND r.unit_id=? "
-                    + "AND r.categorized_check_element_type_id=? AND r.quality_element_type_id=? AND r.value IS NULL")) {
-                statement.setLong(1, scope.clientId()); statement.setObject(2, checkId); statement.setString(3, scope.owner());
-                statement.setString(4, scope.owner()); statement.setLong(5, unitId); statement.setLong(6, assignmentId);
-                statement.setLong(7, qualityId); statement.executeUpdate();
-            }
-            return;
-        }
-        String sql = "INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value,reason) "
-                + "SELECT cr.id,cr.profile_release_id,cr.schema_release_id,?,?,?,NULL,? FROM check_record cr WHERE cr.id=? AND cr.client_id=? AND cr.public_id=? "
-                + "AND (?::varchar IS NULL OR cr.created_by=?) ON CONFLICT(check_id,unit_id,categorized_check_element_type_id,quality_element_type_id) "
-                + "DO UPDATE SET value=NULL,reason=EXCLUDED.reason";
-        try (var statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, unitId); statement.setLong(2, assignmentId); statement.setLong(3, qualityId); statement.setString(4, reason);
-            statement.setLong(5, version[0]); statement.setLong(6, scope.clientId()); statement.setObject(7, checkId);
-            statement.setString(8, scope.owner()); statement.setString(9, scope.owner());
-            if (statement.executeUpdate() != 1) throw new CheckItemNotFoundException();
+    private static void deleteLine(Connection connection, CheckScope scope, UUID checkId, long unitId, long assignmentId,
+            long qualityId) throws SQLException {
+        try (var statement = connection.prepareStatement("DELETE FROM check_rating r USING check_record cr WHERE r.check_id=cr.id "
+                + "AND cr.client_id=? AND cr.public_id=? AND (?::varchar IS NULL OR cr.created_by=?) AND r.unit_id=? "
+                + "AND r.categorized_check_element_type_id=? AND r.quality_element_type_id=?")) {
+            statement.setLong(1, scope.clientId()); statement.setObject(2, checkId); statement.setString(3, scope.owner());
+            statement.setString(4, scope.owner()); statement.setLong(5, unitId); statement.setLong(6, assignmentId);
+            statement.setLong(7, qualityId); statement.executeUpdate();
         }
     }
 

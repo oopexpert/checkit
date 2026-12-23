@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetApiClientForTests } from './client';
-import { completeCheck, createCheck, deleteCheck, fetchChecks, fetchCheckStructure, reopenCheck, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason, updateCheckUnitReason } from './checks';
+import { completeCheck, createCheck, deleteCheck, fetchChecks, fetchCheckStructure, reopenCheck, updateCheckQuantity, updateCheckRating, updateCheckRatingNote, updateCheckRatings, updateCheckReason, updateCheckUnitReason } from './checks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -79,22 +79,32 @@ describe('checks API', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ reason: 'Tür verschlossen' });
   });
 
-  it('sendet die Zeilenbegründung mit null zum Zurücknehmen an die echte Route', async () => {
+  it('sendet die Zeilennotiz mit Zustand und Text an die Kommentar-Route und liefert die Zeile mit comment (reale Form)', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ item: { ratings: [{ qualityElementType: 'Sauberkeit', value: null,
-        state: 'REASONED', reason: 'nicht zugänglich', reasonLevel: 'RATING' }] } }), { status: 200 }));
+        state: 'REASONED', reason: 'nicht zugänglich', reasonLevel: 'RATING', comment: 'nicht zugänglich' }] } }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
-    await updateCheckRatingReason('Demo', 'check-1', 'WC 2', 'Boden', 'Sauberkeit', 'nicht zugänglich');
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%202/items/Boden/ratings/Sauberkeit/reason');
-    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ reason: 'nicht zugänglich' });
+    const response = await updateCheckRatingNote('Demo', 'check-1', 'WC 2', 'Boden', 'Sauberkeit', { notRated: true, comment: 'nicht zugänglich' });
+    expect(response.item.ratings[0].comment).toBe('nicht zugänglich');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/clients/Demo/checks/check-1/units/WC%202/items/Boden/ratings/Sauberkeit/comment');
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ notRated: true, comment: 'nicht zugänglich' });
 
-    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }));
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ item: {} }), { status: 200 }));
-    await updateCheckRatingReason('Demo', 'check-1', 'WC 2', 'Boden', 'Sauberkeit', null);
-    expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({ reason: null });
+    await updateCheckRatingNote('Demo', 'check-1', 'WC 2', 'Boden', 'Sauberkeit', { notRated: false, comment: null });
+    expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({ notRated: false, comment: null });
   });
 
+  it('bildet den Feldfehler der Kommentar-Route in der echten Problemform ab (Feld comment, REASON_TOO_LONG)', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'about:blank', status: 422, code: 'VALIDATION_FAILED', requestId: '0123abcd',
+        fieldErrors: [{ field: 'comment', code: 'REASON_TOO_LONG' }] }), { status: 422 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(updateCheckRatingNote('Demo', 'check-1', 'WC 2', 'Boden', 'Sauberkeit', { notRated: false, comment: 'x' })).rejects.toMatchObject({
+      status: 422, code: 'VALIDATION_FAILED', fieldErrors: [{ field: 'comment', code: 'REASON_TOO_LONG' }],
+    } satisfies Partial<ApiError>);
+  });
   it('bildet den Prüfmerkmal-Konflikt ITEM_NOT_RATED in der echten Problemform ab', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: 'csrf' }), { status: 200 }))

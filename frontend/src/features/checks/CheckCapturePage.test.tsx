@@ -4,10 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
-import type { CheckStructure } from '../../api/checks';
+import type { CheckRatingNote, CheckStructure } from '../../api/checks';
 import { runAxe } from '../../test/axe';
 import { renderWithI18n } from '../../test/render';
 import { CheckCapture, type CheckCaptureDeps } from './CheckCapturePage';
+import { FakeCheckBackend } from '../../sandbox/fakeCheckBackend';
 import { MemoryDraftStore } from './localDraft/LocalDraftStore';
 
 Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
@@ -224,12 +225,12 @@ describe('CheckCapture', () => {
   });
 
   it('Zeilenmodus, Pflichtbegründung, Sperre und Rückwechsel fokussieren den Umschalter', async () => {
-    const saveRatingReason = vi.fn(async (_client: string, _check: string, _unit: string, _item: string,
-      _quality: string, reason: string | null) => ({ item: { ...sheet.units[0].items[0], ratings: [
-        { qualityElementType: 'bestückt', value: null, state: reason ? 'REASONED' : 'MISSING',
-          reason, reasonLevel: reason ? 'RATING' : null }, sheet.units[0].items[0].ratings[1],
+    const saveRatingNote = vi.fn(async (_client: string, _check: string, _unit: string, _item: string,
+      _quality: string, note: CheckRatingNote) => ({ item: { ...sheet.units[0].items[0], ratings: [
+        { qualityElementType: 'bestückt', value: null, state: note.notRated ? 'REASONED' : 'MISSING',
+          reason: note.notRated ? note.comment : null, reasonLevel: note.notRated ? 'RATING' : null, comment: note.comment }, sheet.units[0].items[0].ratings[1],
       ] } }));
-    const view = renderCapture({ saveRatingReason });
+    const view = renderCapture({ saveRatingNote });
     await screen.findByRole('textbox', { name: 'bestückt, erfüllt, von 3' });
     const selectReason = screen.getByRole('button', { name: 'bestückt: nicht bewertet' });
     await userEvent.click(selectReason);
@@ -241,26 +242,28 @@ describe('CheckCapture', () => {
     await userEvent.click(reason);
     await userEvent.tab();
     expect(await screen.findByText('Begründung eintragen.')).toBeInTheDocument();
-    expect(saveRatingReason).not.toHaveBeenCalled();
+    expect(saveRatingNote).not.toHaveBeenCalled();
     await userEvent.type(reason, 'Nicht zugänglich');
     fireEvent.blur(reason);
-    await waitFor(() => expect(saveRatingReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', 'Nicht zugänglich'));
+    await waitFor(() => expect(saveRatingNote).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', { notRated: true, comment: 'Nicht zugänglich' }));
     expect(screen.queryByText('Begründet nicht bewertet: Nicht zugänglich')).not.toBeInTheDocument();
     expect(within(reason.closest('.check-capture__rating') as HTMLElement).getAllByText('Begründung')).toHaveLength(1);
     expect(reason).toHaveValue('Nicht zugänglich');
     const updatedRating: CheckStructure['units'][number]['items'][number]['ratings'][number] = {
-      qualityElementType: 'bestückt', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING' };
+      qualityElementType: 'bestückt', value: null, state: 'REASONED', reason: 'Nicht zugänglich', reasonLevel: 'RATING', comment: 'Nicht zugänglich' };
     const reload = vi.fn(async (_client: string, _check: string): Promise<CheckStructure> => ({ ...structuredClone(sheet), units: [{ ...sheet.units[0], items: [{
       ...sheet.units[0].items[0], ratings: [updatedRating, sheet.units[0].items[0].ratings[1]],
     }] }, sheet.units[1]] }));
     view.unmount();
-    const nextView = renderCapture({ load: reload, saveRatingReason });
+    const nextView = renderCapture({ load: reload, saveRatingNote });
     await screen.findByRole('button', { name: 'bestückt: nicht bewertet' });
     const rated = screen.getByRole('button', { name: 'bestückt: bewertet' });
     await userEvent.click(rated);
-    await waitFor(() => expect(saveRatingReason).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', null));
+    // Der Text bleibt beim Wechsel zu bewertet als Kommentar erhalten (US-F1.1 AC9), er wird nicht mehr verworfen.
+    await waitFor(() => expect(saveRatingNote).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', { notRated: false, comment: 'Nicht zugänglich' }));
     expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toBeEnabled();
     expect(screen.getByRole('textbox', { name: 'bestückt, erfüllt, von 3' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Kommentar (optional) zu bestückt' })).toHaveValue('Nicht zugänglich');
     expect(await runAxe(nextView.container)).toEqual([]);
   });
 
@@ -396,9 +399,9 @@ describe('CheckCapture', () => {
 
   it('speichert eine Zeilenbegründung als abgelehnten Entwurf, der mit Feldfehler erhalten bleibt', async () => {
     const store = new MemoryDraftStore();
-    const saveRatingReason = vi.fn(async () => { throw new ApiError(422, 'VALIDATION_FAILED',
-      [{ field: 'reason', code: 'REASON_REQUIRED' }]); });
-    const view = renderCapture({ username: 'anna', draftStore: store, saveRatingReason });
+    const saveRatingNote = vi.fn(async () => { throw new ApiError(422, 'VALIDATION_FAILED',
+      [{ field: 'comment', code: 'REASON_REQUIRED' }]); });
+    const view = renderCapture({ username: 'anna', draftStore: store, saveRatingNote });
     const toggle = await screen.findByRole('button', { name: 'bestückt: nicht bewertet' });
     await userEvent.click(toggle);
     const field = screen.getByRole('textbox', { name: 'Begründung für bestückt' });
@@ -408,7 +411,7 @@ describe('CheckCapture', () => {
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveFocus();
     expect(await store.listByCheck('Demo', 'private-check', 'anna')).toMatchObject([
-      { kind: 'ratingReason', quality: 'bestückt', value: 'Unerreichbar' },
+      { kind: 'ratingNote', quality: 'bestückt', value: { notRated: true, comment: 'Unerreichbar' } },
     ]);
     expect(await runAxe(view.container)).toEqual([]);
   });
@@ -417,8 +420,8 @@ describe('CheckCapture', () => {
     const store = new MemoryDraftStore();
     await store.put({ id: 'local-rating-reason', client: 'Demo', check: 'private-check', username: 'anna',
       unit: 'WC 1', item: 'Mülleimer', quality: 'bestückt', kind: 'ratingReason', value: 'Nicht zugänglich', enteredAt: 4 });
-    const saveRatingReason = vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE'));
-    renderCapture({ username: 'anna', draftStore: store, saveRatingReason });
+    const saveRatingNote = vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE'));
+    renderCapture({ username: 'anna', draftStore: store, saveRatingNote });
     const reason = await screen.findByRole('textbox', { name: 'Begründung für bestückt' });
     await waitFor(() => expect(reason).toHaveValue('Nicht zugänglich'));
     expect(await screen.findByText('nur auf diesem Gerät gespeichert')).toBeInTheDocument();
@@ -426,6 +429,177 @@ describe('CheckCapture', () => {
     const draft = await store.listByCheck('Demo', 'private-check', 'anna');
     expect(draft).toHaveLength(1);
     expect(draft[0]).toMatchObject({ kind: 'ratingReason', quality: 'bestückt', value: 'Nicht zugänglich' });
+  });
+
+  describe('Kommentar je Zeile (US-F1.1)', () => {
+    function commentBackend(comment: string | null = null) {
+      const backend = new FakeCheckBackend();
+      const structure = structuredClone(sheet);
+      structure.units[1].items[0].ratings[0].comment = comment;
+      backend.replaceStructure('private-check', structure);
+      const saveRatingNote = vi.fn((...args: Parameters<FakeCheckBackend['saveRatingNote']>) => backend.saveRatingNote(...args));
+      return { backend, saveRatingNote, options: { unit: 'WC 2', load: () => backend.getStructure('Demo', 'private-check'), saveRatingNote } satisfies Partial<CheckCaptureDeps> };
+    }
+
+    it('klappt auf (Fokus ins Feld), speichert Zustand und Text beim Verlassen, Einklappen lässt den Fokus am Schalter und den Text stehen', async () => {
+      const { backend, options } = commentBackend();
+      const view = renderCapture(options);
+      const toggle = await screen.findByRole('button', { name: 'Kommentar zu sauber' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('textbox', { name: /Kommentar/u })).not.toBeInTheDocument();
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const field = screen.getByRole('textbox', { name: 'Kommentar (optional) zu sauber' });
+      await waitFor(() => expect(field).toHaveFocus());
+      await userEvent.type(field, '  Spiegel gesprungen ');
+      await userEvent.tab();
+      await waitFor(() => expect(backend.ratingNoteCalls).toHaveLength(1));
+      expect(backend.ratingNoteCalls[0]).toMatchObject({ unit: 'WC 2', item: 'Mülleimer', quality: 'sauber', notRated: false, comment: 'Spiegel gesprungen' });
+      const filled = await screen.findByRole('button', { name: 'Kommentar zu sauber, Kommentar eingetragen' });
+      expect(screen.getByRole('textbox', { name: 'sauber, erfüllt, von 2' })).toHaveValue('1');
+      expect(await runAxe(view.container)).toEqual([]);
+      await userEvent.click(filled);
+      expect(filled).toHaveAttribute('aria-expanded', 'false');
+      expect(filled).toHaveFocus();
+      expect(screen.queryByRole('textbox', { name: /Kommentar/u })).not.toBeInTheDocument();
+      await userEvent.click(filled);
+      expect(screen.getByRole('textbox', { name: 'Kommentar (optional) zu sauber' })).toHaveValue('Spiegel gesprungen');
+    });
+
+    it('zeigt einen gespeicherten Kommentar ausgeklappt und entfernt ihn beim Leeren ohne Pflichthinweis, der Wert bleibt', async () => {
+      const { backend, options } = commentBackend('Alter Kommentar');
+      renderCapture(options);
+      const toggle = await screen.findByRole('button', { name: 'Kommentar zu sauber, Kommentar eingetragen' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const field = screen.getByRole('textbox', { name: 'Kommentar (optional) zu sauber' });
+      expect(field).toHaveValue('Alter Kommentar');
+      await userEvent.clear(field);
+      await userEvent.type(field, '   ');
+      await userEvent.tab();
+      await waitFor(() => expect(backend.ratingNoteCalls).toHaveLength(1));
+      expect(backend.ratingNoteCalls[0]).toMatchObject({ quality: 'sauber', notRated: false, comment: null });
+      expect(screen.queryByText('Begründung eintragen.')).not.toBeInTheDocument();
+      expect(field).not.toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByRole('textbox', { name: 'sauber, erfüllt, von 2' })).toHaveValue('1');
+      await screen.findByRole('button', { name: 'Kommentar zu sauber' });
+    });
+
+    it('nimmt genau 500 Zeichen an und lehnt 501 am Feld ab: Fehler, Fokus im Feld, Text bleibt, nichts gesendet', async () => {
+      const { backend, options } = commentBackend();
+      renderCapture(options);
+      await userEvent.click(await screen.findByRole('button', { name: 'Kommentar zu sauber' }));
+      const field = screen.getByRole('textbox', { name: 'Kommentar (optional) zu sauber' });
+      fireEvent.change(field, { target: { value: 'a'.repeat(501) } });
+      await userEvent.tab();
+      await screen.findByText('Höchstens 500 Zeichen.', { selector: '.check-capture__error' });
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      await waitFor(() => expect(field).toHaveFocus());
+      expect(field).toHaveValue('a'.repeat(501));
+      expect(backend.ratingNoteCalls).toHaveLength(0);
+      fireEvent.change(field, { target: { value: 'a'.repeat(500) } });
+      await userEvent.tab();
+      await waitFor(() => expect(backend.ratingNoteCalls).toHaveLength(1));
+      expect(backend.ratingNoteCalls[0].comment).toBe('a'.repeat(500));
+      expect(field).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('zeigt die Ablehnung des Servers (Feld comment, REASON_TOO_LONG) am Feld und behält Text und Fokus', async () => {
+      const { backend, options } = commentBackend();
+      backend.failRatingNoteWith(422, 'REASON_TOO_LONG');
+      renderCapture(options);
+      await userEvent.click(await screen.findByRole('button', { name: 'Kommentar zu sauber' }));
+      const field = screen.getByRole('textbox', { name: 'Kommentar (optional) zu sauber' });
+      await userEvent.type(field, 'Spiegel gesprungen');
+      await userEvent.tab();
+      await screen.findByText('Höchstens 500 Zeichen.', { selector: '.check-capture__error' });
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      expect(field).toHaveValue('Spiegel gesprungen');
+      await waitFor(() => expect(field).toHaveFocus());
+    });
+
+    it('503 behält den Text, meldet "Nicht gespeichert." und der Fokus bleibt im Feld', async () => {
+      const saveRatingNote = vi.fn().mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE'));
+      renderCapture({ unit: 'WC 2', saveRatingNote });
+      await userEvent.click(await screen.findByRole('button', { name: 'Kommentar zu sauber' }));
+      const field = screen.getByRole('textbox', { name: 'Kommentar (optional) zu sauber' });
+      await userEvent.type(field, 'Spiegel gesprungen');
+      await userEvent.tab();
+      await waitFor(() => expect(saveRatingNote).toHaveBeenCalledTimes(1));
+      expect((await screen.findAllByText('Nicht gespeichert.')).length).toBeGreaterThan(0);
+      expect(field).toHaveValue('Spiegel gesprungen');
+      await waitFor(() => expect(field).toHaveFocus());
+    });
+
+    it('der Text bleibt beim Wechsel bewertet / nicht bewertet / bewertet erhalten (Wert entfällt, Kommentar bleibt)', async () => {
+      const { backend, options } = commentBackend('Spiegel gesprungen');
+      renderCapture(options);
+      await userEvent.click(await screen.findByRole('button', { name: 'sauber: nicht bewertet' }));
+      const reason = await screen.findByRole('textbox', { name: 'Begründung für sauber' });
+      expect(reason).toHaveValue('Spiegel gesprungen');
+      await waitFor(() => expect(backend.ratingNoteCalls).toHaveLength(1));
+      expect(backend.ratingNoteCalls[0]).toMatchObject({ quality: 'sauber', notRated: true, comment: 'Spiegel gesprungen' });
+      expect(screen.getByRole('textbox', { name: 'sauber, erfüllt, von 2' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'sauber: bewertet' }));
+      const comment = await screen.findByRole('textbox', { name: 'Kommentar (optional) zu sauber' });
+      expect(comment).toHaveValue('Spiegel gesprungen');
+      await waitFor(() => expect(backend.ratingNoteCalls).toHaveLength(2));
+      expect(backend.ratingNoteCalls[1]).toMatchObject({ quality: 'sauber', notRated: false, comment: 'Spiegel gesprungen' });
+      expect(screen.getByRole('textbox', { name: 'sauber, erfüllt, von 2' })).toHaveValue('');
+      expect(screen.getByRole('textbox', { name: 'sauber, erfüllt, von 2' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Kommentar zu sauber, Kommentar eingetragen' })).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('zeigt in der Lesesicht einer abgeschlossenen Prüfung den Kommentar schreibgeschützt, Zeilen ohne Kommentar ohne Kommentarbereich', async () => {
+      const structure = structuredClone(sheet);
+      structure.state = 'COMPLETED';
+      structure.units[1].items[0].ratings = [
+        { qualityElementType: 'sauber', value: 1, state: 'RATED', reason: null, reasonLevel: null, comment: 'Spiegel gesprungen' },
+        { qualityElementType: 'glänzend', value: 2, state: 'RATED', reason: null, reasonLevel: null, comment: null },
+      ];
+      const view = renderCapture({ unit: 'WC 2', load: async () => structuredClone(structure) });
+      expect(await screen.findByText('Kommentar: Spiegel gesprungen')).toBeInTheDocument();
+      expect(view.container.textContent?.match(/Kommentar/gu)).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: /Kommentar/u })).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: /Kommentar/u })).not.toBeInTheDocument();
+      expect(await runAxe(view.container)).toEqual([]);
+    });
+
+    it('sendet einen Altentwurf der Art ratingReason weiter: Text als nicht bewertet, null als bewertet ohne Kommentar', async () => {
+      const store = new MemoryDraftStore();
+      await store.put({ id: 'legacy-reason', client: 'Demo', check: 'private-check', username: 'anna',
+        unit: 'WC 1', item: 'Mülleimer', quality: 'bestückt', kind: 'ratingReason', value: 'Nicht zugänglich', enteredAt: 4 });
+      await store.put({ id: 'legacy-null', client: 'Demo', check: 'private-check', username: 'anna',
+        unit: 'WC 1', item: 'Mülleimer', quality: 'geleert', kind: 'ratingReason', value: null, enteredAt: 5 });
+      const saveRatingNote = vi.fn(async () => undefined);
+      renderCapture({ username: 'anna', draftStore: store, saveRatingNote });
+      await waitFor(() => expect(saveRatingNote).toHaveBeenCalledTimes(2));
+      expect(saveRatingNote).toHaveBeenNthCalledWith(1, 'Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', { notRated: true, comment: 'Nicht zugänglich' });
+      expect(saveRatingNote).toHaveBeenNthCalledWith(2, 'Demo', 'private-check', 'WC 1', 'Mülleimer', 'geleert', { notRated: false, comment: null });
+      await waitFor(async () => expect(await store.listByCheck('Demo', 'private-check', 'anna')).toEqual([]));
+    });
+
+    it('sendet und zeigt eine lokale Notiz (ratingNote) nach Eingabezeit gemeinsam mit dem Wert', async () => {
+      const store = new MemoryDraftStore();
+      await store.put({ id: 'note', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer', quality: 'bestückt',
+        kind: 'ratingNote', value: { notRated: false, comment: 'Spiegel gesprungen' }, enteredAt: 5 });
+      await store.put({ id: 'value', client: 'Demo', check: 'private-check', username: 'anna', unit: 'WC 1', item: 'Mülleimer', quality: 'bestückt',
+        kind: 'rating', value: 1, enteredAt: 3 });
+      const offline = new ApiError(503, 'SERVICE_UNAVAILABLE');
+      const view = renderCapture({ username: 'anna', draftStore: store, saveRating: vi.fn().mockRejectedValue(offline), saveRatingNote: vi.fn().mockRejectedValue(offline) });
+      const toggle = await screen.findByRole('button', { name: 'Kommentar zu bestückt, Kommentar eingetragen' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('textbox', { name: 'Kommentar (optional) zu bestückt' })).toHaveValue('Spiegel gesprungen');
+      expect(await screen.findByText('nur auf diesem Gerät gespeichert')).toBeInTheDocument();
+      expect(await store.listByCheck('Demo', 'private-check', 'anna')).toHaveLength(2);
+      view.unmount();
+      const saveRating = vi.fn(async () => undefined);
+      const saveRatingNote = vi.fn(async () => undefined);
+      renderCapture({ username: 'anna', draftStore: store, saveRating, saveRatingNote });
+      await waitFor(() => expect(saveRatingNote).toHaveBeenCalledTimes(1));
+      expect(saveRating).toHaveBeenCalledTimes(1);
+      expect(saveRating.mock.invocationCallOrder[0]).toBeLessThan(saveRatingNote.mock.invocationCallOrder[0]);
+      expect(saveRatingNote).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 'bestückt', { notRated: false, comment: 'Spiegel gesprungen' });
+    });
   });
 
   it('sammelt leere Bewertungen in einem PUT, speichert zuerst die Standardmenge und wechselt weiter', async () => {

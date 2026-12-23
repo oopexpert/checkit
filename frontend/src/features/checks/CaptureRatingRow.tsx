@@ -13,6 +13,8 @@ export interface CaptureRatingRowProps {
   readOnly: boolean;
   busy: boolean;
   evaluated: boolean;
+  /** Kommentarbereich einer bewerteten Zeile aufgeklappt (der Zustand "nicht bewertet" zeigt das Feld immer als Begruendung). */
+  commentOpen: boolean;
   itemNotRated?: boolean;
   unitExcluded?: boolean;
   unitReason?: string;
@@ -25,6 +27,7 @@ export interface CaptureRatingRowProps {
   onValueEscape(): void;
   onReasonChange(value: string): void;
   onReasonBlur(): void;
+  onCommentToggle(): void;
   onModeChange(evaluated: boolean): void;
   onEverythingOk(): void;
   text(key: string, params?: Record<string, string | number>): string;
@@ -34,17 +37,24 @@ export interface CaptureRatingRowProps {
 export function CaptureRatingRow(props: CaptureRatingRowProps) {
   const { rating, index, quantityText, valueText, reasonText, reasonError, valueError, local, readOnly, busy, evaluated,
     valueRef, reasonRef, onValueChange, onValueBlur, onValueEnter, onValueEscape, onReasonChange, onReasonBlur, onModeChange,
-    onEverythingOk, text } = props;
+    onCommentToggle, onEverythingOk, text } = props;
   const quality = rating.qualityElementType;
   const id = `capture-rating-${index}`;
   const errorId = `capture-rating-error-${index}`;
   const hintId = `capture-rating-hint-${index}`;
   const reasonId = `${id}-reason`;
   const reasonErrorId = `${id}-reason-error`;
+  const commentPanelId = `${id}-reason-panel`;
   const reasoned = !evaluated;
   const itemNotRated = props.itemNotRated ?? false;
   const unitExcluded = props.unitExcluded ?? false;
   const locked = reasoned || itemNotRated || unitExcluded;
+  // Kommentar nur dort, wo die Zeile bewertet und bedienbar ist; Lesesicht zeigt ihn als schreibgeschuetzten Absatz.
+  const commentFilled = reasonText.trim() !== '';
+  const canComment = !readOnly && evaluated && !itemNotRated && !unitExcluded;
+  const showCommentField = canComment && props.commentOpen;
+  const readOnlyComment = readOnly && evaluated && !itemNotRated && !unitExcluded && commentFilled
+    ? text('checks.capture.commentReadOnly', { comment: reasonText.trim() }) : '';
   const hintText = unitExcluded && !(readOnly && !props.showReadOnlyControls) ? text('checks.capture.unitReasonSaved', { reason: props.unitReason ?? '' }) : '';
   // Bewertete Zeilen zeigen im Nur-Lese-Modus nur das gesperrte Feld mit "von N erfuellt" dahinter, keinen zweiten Text.
   // Begruendet nicht bewertete Zeilen tragen "(nicht bewertet)" hinter dem Namen; die Begruendung steht nur im gesperrten Begruendungsfeld.
@@ -97,6 +107,18 @@ export function CaptureRatingRow(props: CaptureRatingRowProps) {
       </div>}
     </div>
       {hintText && <p id={hintId} className="check-capture__hint">{hintText}</p>}
+    {canComment && <button type="button" className="button button--secondary check-capture__comment-toggle" aria-expanded={showCommentField}
+      aria-controls={commentPanelId} aria-label={text(commentFilled ? 'checks.capture.commentToggleFilled' : 'checks.capture.commentToggle', { quality })}
+      onClick={onCommentToggle}>{text(commentFilled ? 'checks.capture.commentButtonFilled' : 'checks.capture.commentButton')}</button>}
+    {showCommentField && <div id={commentPanelId} className="check-capture__rating-comment">
+      <label htmlFor={reasonId}>{text('checks.capture.commentHeading')}</label>
+      <p id={`${id}-reason-hint`} className="check-capture__hint">{text('checks.capture.commentHint')}</p>
+      <p id={reasonErrorId} className="check-capture__error" aria-live="polite">{reasonError || props.error}</p>
+      <textarea ref={reasonRef} id={reasonId} aria-label={text('checks.capture.commentLabel', { quality })} maxLength={500} value={reasonText}
+        aria-invalid={Boolean(reasonError)} aria-describedby={`${id}-reason-hint${reasonError ? ` ${reasonErrorId}` : ''}`}
+        onChange={(event) => onReasonChange(event.target.value)} onBlur={onReasonBlur} />
+    </div>}
+    {readOnlyComment && <p className="check-capture__hint check-capture__comment-readonly">{readOnlyComment}</p>}
     {reasoned && !itemNotRated && !unitExcluded && <div className="check-capture__rating-reason">
       <label htmlFor={reasonId}>{text('checks.capture.ratingReasonHeading')}</label>
       <textarea ref={reasonRef} id={reasonId} aria-label={text('checks.capture.ratingReasonLabel', { quality })} maxLength={500} value={reasonText} required readOnly={readOnly}

@@ -130,9 +130,9 @@ class CheckEntryServiceTest {
                 calls.add("resolve");
                 return new CheckEntryKey(1, 2, 3);
             }
-            @Override public CheckEntry putRatingReason(CheckScope scope, UUID id, long unit, long item, long quality,
-                    String reason) {
-                calls.add("putRatingReason");
+            @Override public CheckEntry putRatingNote(CheckScope scope, UUID id, long unit, long item, long quality,
+                    boolean notRated, String reason) {
+                calls.add("putRatingNote");
                 return new CheckEntry(null, null, Map.of(), Map.of(quality, reason));
             }
             @Override public CheckEntry putReason(CheckScope scope, UUID id, long unit, long item, String reason) {
@@ -486,6 +486,188 @@ class CheckEntryServiceTest {
 
         assertEquals("CHECK_COMPLETED", failure.getMessage());
         assertEquals(List.of("permission", "check"), calls);
+    }
+
+    @Test
+    void ratingNoteChecksPermissionBeforeLoadingOrResolvingStructure() {
+        var fixture = new NoteFixture();
+        ClientContextResolver denied = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forInspector(String name) {
+                fixture.calls.add("permission");
+                throw new NotFoundException("CLIENT_NOT_FOUND");
+            }
+        };
+        var service = fixture.service(denied);
+
+        assertEquals("CLIENT_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.setRatingNote("fremd", ID.toString(), "WC 1", "Bin", "q1", false, "Kommentar")).code());
+        assertEquals(List.of("permission"), fixture.calls);
+        fixture.calls.clear();
+        assertEquals("CLIENT_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.setRatingNote("fremd", ID.toString(), "WC 1", "Bin", "q1", true, "  ")).code(),
+                "auch ein ungueltiger Text verraet nichts vor dem Recht");
+        assertEquals(List.of("permission"), fixture.calls);
+    }
+
+    @Test
+    void rejectionOrderOnCommentWrite() {
+        var fixture = new NoteFixture();
+        var service = fixture.service(member(fixture.calls));
+
+        fixture.known = false;
+        assertEquals("CHECK_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> service.setRatingNote("Klinik", ID.toString(), "WC 1", "Bin", "q1", true, " ")).code(),
+                "fehlende Pruefung vor der Syntax");
+        assertEquals(List.of("permission", "check"), fixture.calls);
+
+        fixture.known = true;
+        fixture.calls.clear();
+        var required = assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class,
+                () -> service.setRatingNote("Klinik", ID.toString(), "WC 1", "Nope", "q1", true, " "));
+        assertEquals("comment", required.fieldErrors().getFirst().field());
+        assertEquals("REASON_REQUIRED", required.fieldErrors().getFirst().code());
+        assertEquals(List.of("permission", "check"), fixture.calls, "Syntax-422 vor Struktur, Pfad und Repository");
+        var tooLong = assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class,
+                () -> service.setRatingNote("Klinik", ID.toString(), "WC 1", "Nope", "q1", false, "x".repeat(501)));
+        assertEquals("comment", tooLong.fieldErrors().getFirst().field());
+        assertEquals("REASON_TOO_LONG", tooLong.fieldErrors().getFirst().code());
+        assertEquals(List.of("permission", "check", "permission", "check"), fixture.calls);
+
+        fixture.calls.clear();
+        assertEquals("CHECK_ITEM_NOT_FOUND", assertThrows(de.oopexpert.checkit.domain.check.CheckItemNotFoundException.class,
+                () -> service.setRatingNote("Klinik", ID.toString(), "WC 1", "Nope", "q1", false, "ok")).code());
+        assertEquals(List.of("permission", "check", "structure"), fixture.calls, "Pfad nach der Syntax, vor dem Repository");
+
+        fixture.calls.clear();
+        fixture.putFailure = new de.oopexpert.checkit.domain.check.ItemNotRatedException();
+        assertThrows(de.oopexpert.checkit.domain.check.ItemNotRatedException.class,
+                () -> service.setRatingNote("Klinik", ID.toString(), "WC 1", "Bin", "q1", false, "ok"));
+        assertEquals(List.of("permission", "check", "structure", "put:q1:false:ok"), fixture.calls,
+                "Zustandskonflikte entstehen erst unter der Sperre im Repository");
+        fixture.putFailure = new de.oopexpert.checkit.domain.check.UnitExcludedException();
+        assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
+                () -> service.setRatingNote("Klinik", ID.toString(), "WC 1", "Bin", "q1", true, "Grund"));
+    }
+
+    @Test
+    void refusesCommentOnCompletedCheck() {
+        var fixture = new NoteFixture();
+        fixture.state = CheckState.COMPLETED;
+        var service = fixture.service(member(fixture.calls));
+
+        var failure = assertThrows(CheckCompletedException.class,
+                () -> service.setRatingNote("Klinik", ID.toString(), "WC 1", "Bin", "q1", false, "Kommentar"));
+
+        assertEquals("CHECK_COMPLETED", failure.getMessage());
+        assertEquals(List.of("permission", "check"), fixture.calls, "keine Struktur, kein Repository-Schreibzugriff");
+    }
+
+    @Test
+    void ratingNoteWritesNormalizedTextAndAliasMapsReasonToNotRated() {
+        var fixture = new NoteFixture();
+        var service = fixture.service(member(fixture.calls));
+
+        service.setRatingNote("Klinik", ID.toString(), "WC 1", "Bin", "q1", false, "  Spiegel gesprungen  ");
+        service.setRatingNote("Klinik", ID.toString(), "WC 1", "Bin", "q1", false, "   ");
+        service.setRatingReason("Klinik", ID.toString(), "WC 1", "Bin", "q1", "  Grund  ");
+        service.setRatingReason("Klinik", ID.toString(), "WC 1", "Bin", "q1", null);
+
+        assertEquals(List.of("put:q1:false:Spiegel gesprungen", "put:q1:false:null", "put:q1:true:Grund", "put:q1:false:null"),
+                fixture.calls.stream().filter(call -> call.startsWith("put:")).toList());
+        assertEquals("REASON_REQUIRED", assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class,
+                () -> service.setRatingReason("Klinik", ID.toString(), "WC 1", "Bin", "q1", "  "))
+                .fieldErrors().getFirst().code());
+        assertEquals("reason", assertThrows(de.oopexpert.checkit.domain.shared.ValidationException.class,
+                () -> service.setRatingReason("Klinik", ID.toString(), "WC 1", "Bin", "q1", "  "))
+                .fieldErrors().getFirst().field(), "der Alias behaelt das Feld reason");
+    }
+
+    @Test
+    void summaryCountsIgnoreCommentsForState() {
+        var fixture = new NoteFixture();
+        fixture.stored = new CheckEntry(new BigDecimal("3"), null, Map.of(100L, BigDecimal.ONE), Map.of(300L, "Begruendung"),
+                Map.of(100L, "Kommentar zum Wert", 200L, "nur Kommentar"), null);
+
+        var view = fixture.service(member(fixture.calls)).get("Klinik", ID.toString());
+
+        var ratings = view.units().getFirst().items().getFirst().ratings();
+        assertEquals(List.of("RATED", "MISSING", "REASONED", "MISSING"), ratings.stream().map(CheckEntryService.RatingView::state).toList());
+        assertEquals(java.util.Arrays.asList("Kommentar zum Wert", "nur Kommentar", "Begruendung", null),
+                ratings.stream().map(CheckEntryService.RatingView::comment).toList());
+        assertEquals(java.util.Arrays.asList(null, null, "RATING", null),
+                ratings.stream().map(CheckEntryService.RatingView::reasonLevel).toList(), "ein Kommentar ist keine Begruendung");
+        assertEquals(4, view.summary().total());
+        assertEquals(2, view.summary().rated());
+        assertEquals(2, view.summary().missing());
+        assertEquals(view.summary().total(), view.summary().rated() + view.summary().missing());
+        assertEquals(1, view.summary().recorded());
+        assertEquals(1, view.summary().notRatedRatings());
+        assertEquals(List.of("q2", "q4"), view.summary().missingRatings().stream()
+                .map(CheckEntryService.MissingRating::qualityElementType).toList(), "Kommentar ohne Wert steht in missingRatings");
+    }
+
+    @Test
+    void itemAndUnitReasonRemoveRowCommentsAndRefuseWrites() {
+        var fixture = new NoteFixture();
+        fixture.stored = new CheckEntry(null, "Merkmal-Grund", Map.of(), Map.of(), Map.of(100L, "Altlast"), null);
+        var itemLevel = fixture.service(member(fixture.calls)).get("Klinik", ID.toString());
+        for (var rating : itemLevel.units().getFirst().items().getFirst().ratings()) {
+            assertEquals("ITEM", rating.reasonLevel());
+            assertEquals(null, rating.comment(), "unter hoeherer Ebene gibt es keinen eigenen Zeilentext");
+        }
+        fixture.stored = new CheckEntry(null, null, Map.of(), Map.of(), Map.of(100L, "Altlast"), "Objekt-Grund");
+        var unitLevel = fixture.service(member(fixture.calls)).get("Klinik", ID.toString());
+        for (var rating : unitLevel.units().getFirst().items().getFirst().ratings()) {
+            assertEquals("UNIT", rating.reasonLevel());
+            assertEquals(null, rating.comment());
+        }
+
+        fixture.putFailure = new de.oopexpert.checkit.domain.check.ItemNotRatedException();
+        assertThrows(de.oopexpert.checkit.domain.check.ItemNotRatedException.class,
+                () -> fixture.service(member(fixture.calls)).setRatingNote("Klinik", ID.toString(), "WC 1", "Bin", "q1", false, "x"));
+    }
+
+    /** Dienst mit Rekorder: eine Struktur (WC 1 / Bin / q1..q4), Zeilenzustand und Fehler des Repositories einstellbar. */
+    private static final class NoteFixture {
+        final List<String> calls = new java.util.ArrayList<>();
+        CheckState state = CheckState.OPEN;
+        boolean known = true;
+        CheckEntry stored = new CheckEntry(null, null, Map.of());
+        RuntimeException putFailure;
+
+        CheckEntryService service(ClientContextResolver contexts) {
+            CheckRepositoryPort checks = new CheckRepositoryPort() {
+                @Override public Optional<Check> find(CheckScope scope, UUID id) {
+                    calls.add("check");
+                    return known ? Optional.of(new Check(ID, "Profil", 1, Instant.EPOCH, "anna", state)) : Optional.empty();
+                }
+            };
+            ReleaseRequiredRatingSourcePort source = new ReleaseRequiredRatingSourcePort() {
+                @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
+                    calls.add("structure");
+                    return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Cat")),
+                            List.of(new RequiredRatingSource.Assignment("Cat", "Bin", "pcs")),
+                            List.of(new RequiredRatingSource.QualityElement("Cat", "Bin", "q1"),
+                                    new RequiredRatingSource.QualityElement("Cat", "Bin", "q2"),
+                                    new RequiredRatingSource.QualityElement("Cat", "Bin", "q3"),
+                                    new RequiredRatingSource.QualityElement("Cat", "Bin", "q4")),
+                            List.of(new RequiredRatingSource.CheckElement("WC 1", "Bin", new BigDecimal("3"))));
+                }
+            };
+            CheckEntryRepositoryPort entries = new CheckEntryRepositoryPort() {
+                @Override public CheckEntryKey resolve(CheckScope scope, UUID id, String unit, String item, String quality) {
+                    return new CheckEntryKey(1, 2, quality == null ? 0 : Long.parseLong(quality.substring(1)) * 100);
+                }
+                @Override public CheckEntry putRatingNote(CheckScope scope, UUID id, long unit, long item, long quality,
+                        boolean notRated, String comment) {
+                    calls.add("put:q" + quality / 100 + ":" + notRated + ":" + comment);
+                    if (putFailure != null) throw putFailure;
+                    return stored;
+                }
+                @Override public CheckEntry find(CheckScope scope, UUID id, long unit, long item) { return stored; }
+            };
+            return new CheckEntryService(contexts, authentication("anna"), checks, source, entries);
+        }
     }
 
     private static CheckEntryService service(ClientContextResolver contexts, CheckRepositoryPort checks, List<String> calls) {

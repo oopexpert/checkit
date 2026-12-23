@@ -35,6 +35,8 @@ export interface CheckStructureRating {
   state: string;
   reason?: string | null;
   reasonLevel?: 'RATING' | 'ITEM' | 'UNIT' | null;
+  /** Eigener Zeilentext: Kommentar (bewertet) oder Begruendung (nicht bewertet); unter hoeherer Ebene null. */
+  comment?: string | null;
 }
 
 export interface CheckStructureItem {
@@ -104,8 +106,14 @@ export function updateCheckRating(client: string, check: string, unit: string, i
   return putJson(`${itemPath(client, check, unit, item)}/ratings/${encodeURIComponent(quality)}`, { value });
 }
 
-export function updateCheckRatingReason(client: string, check: string, unit: string, item: string, quality: string, reason: string | null): Promise<{ item: CheckItemUpdate }> {
-  return putJson(`${itemPath(client, check, unit, item)}/ratings/${encodeURIComponent(quality)}/reason`, { reason });
+/** Zeilennotiz: "nicht bewertet" mit Begruendung (Pflicht) oder Kommentar (optional) zu einer bewerteten Zeile. */
+export interface CheckRatingNote {
+  notRated: boolean;
+  comment: string | null;
+}
+
+export function updateCheckRatingNote(client: string, check: string, unit: string, item: string, quality: string, note: CheckRatingNote): Promise<{ item: CheckItemUpdate }> {
+  return putJson(`${itemPath(client, check, unit, item)}/ratings/${encodeURIComponent(quality)}/comment`, { notRated: note.notRated, comment: note.comment });
 }
 
 export function updateCheckRatings(client: string, check: string, unit: string, item: string, values: Record<string, number>): Promise<{ item: CheckItemUpdate }> {

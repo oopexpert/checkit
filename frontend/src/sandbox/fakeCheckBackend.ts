@@ -1,6 +1,6 @@
 import { ApiError } from '../api/client';
 import type { CheckableProfile } from '../api/checkableProfiles';
-import type { CheckItemUpdate, CheckRecord, CheckStructure, CheckStructureUnit } from '../api/checks';
+import type { CheckItemUpdate, CheckRatingNote, CheckRecord, CheckStructure, CheckStructureUnit } from '../api/checks';
 
 /** Fake der Route GET /api/clients/{client}/checkable-profiles (Form: `{ profiles: [{ name, releaseNumber, releasedAt }] }`). */
 export class FakeCheckBackend {
@@ -9,7 +9,7 @@ export class FakeCheckBackend {
   private failure?: number;
   private checkFailure?: { status: number; code: string };
   private entryFailure?: { status: number; code: string };
-  private ratingReasonFailure?: { status: number; fieldCode: string };
+  private ratingNoteFailure?: { status: number; fieldCode: string };
   private unitReasonFailure?: { status: number; fieldCode: string };
   private entryFailureCount = 1;
   private deleteFailure?: { status: number; code: string };
@@ -21,7 +21,7 @@ export class FakeCheckBackend {
   readonly ratingCalls: Array<{ client: string; check: string; unit: string; item: string; quality: string; value: number | null }> = [];
   readonly ratingsCalls: Array<{ client: string; check: string; unit: string; item: string; values: Record<string, number> }> = [];
   readonly reasonCalls: Array<{ client: string; check: string; unit: string; item: string; reason: string | null }> = [];
-  readonly ratingReasonCalls: Array<{ client: string; check: string; unit: string; item: string; quality: string; reason: string | null }> = [];
+  readonly ratingNoteCalls: Array<{ client: string; check: string; unit: string; item: string; quality: string; notRated: boolean; comment: string | null }> = [];
   readonly unitReasonCalls: Array<{ client: string; check: string; unit: string; reason: string | null }> = [];
   readonly completionCalls: Array<{ client: string; check: string }> = [];
   readonly reopenCalls: Array<{ client: string; check: string }> = [];
@@ -35,7 +35,7 @@ export class FakeCheckBackend {
   failEntryWith(status: number, code: string, count = 1): void {
     this.entryFailure = { status, code }; this.entryFailureCount = count;
   }
-  failRatingReasonWith(status: number, fieldCode: string): void { this.ratingReasonFailure = { status, fieldCode }; }
+  failRatingNoteWith(status: number, fieldCode: string): void { this.ratingNoteFailure = { status, fieldCode }; }
   failUnitReasonWith(status: number, fieldCode: string): void { this.unitReasonFailure = { status, fieldCode }; }
   failDeleteWith(status: number, code: string): void { this.deleteFailure = { status, code }; }
   completeBeforeNextEntryWrite(): void { this.completeBeforeNextEntry = true; }
@@ -117,7 +117,10 @@ export class FakeCheckBackend {
     this.ratingCalls.push({ client, check, unit, item, quality, value });
     return this.updateItem(check, unit, item, (target) => {
       const rating = target.ratings.find((entry) => entry.qualityElementType === quality);
-      if (rating) { rating.value = value; rating.reason = null; rating.reasonLevel = null;
+      if (rating) { rating.value = value;
+        // Ein Wert ueber einer nicht bewerteten Zeile: der Text bleibt als Kommentar (Zustand "nicht bewertet" entfaellt).
+        if (rating.reasonLevel === 'RATING') rating.comment = rating.reason ?? rating.comment ?? null;
+        rating.reason = null; rating.reasonLevel = null;
         rating.state = value === null ? (target.reason ? 'REASONED' : 'MISSING') : 'RATED'; }
     });
   }
@@ -141,29 +144,34 @@ export class FakeCheckBackend {
       if (reason !== null) {
         target.quantity = null;
         target.ratings = target.ratings.map((rating) => ({ ...rating, value: null, reason: target.reason,
-          reasonLevel: 'ITEM', state: 'REASONED' }));
+          reasonLevel: 'ITEM', comment: null, state: 'REASONED' }));
       } else {
-        target.ratings = target.ratings.map((rating) => ({ ...rating, value: null, reason: null, reasonLevel: null, state: 'MISSING' }));
+        target.ratings = target.ratings.map((rating) => ({ ...rating, value: null, reason: null, reasonLevel: null, comment: null, state: 'MISSING' }));
       }
     }, true);
   }
 
-  async saveRatingReason(client: string, check: string, unit: string, item: string, quality: string, reason: string | null): Promise<{ item: CheckItemUpdate }> {
-    this.ratingReasonCalls.push({ client, check, unit, item, quality, reason });
-    if (this.ratingReasonFailure) {
-      const { status, fieldCode } = this.ratingReasonFailure;
-      this.ratingReasonFailure = undefined;
-      throw new ApiError(status, 'VALIDATION_FAILED', [{ field: 'reason', code: fieldCode }]);
+  /** Fake der Route PUT .../ratings/{quality}/comment: Antwort `{ item }` mit `ratings[].comment` (Kommentar bzw. Begruendung der Zeile). */
+  async saveRatingNote(client: string, check: string, unit: string, item: string, quality: string, note: CheckRatingNote): Promise<{ item: CheckItemUpdate }> {
+    this.ratingNoteCalls.push({ client, check, unit, item, quality, notRated: note.notRated, comment: note.comment });
+    if (this.ratingNoteFailure) {
+      const { status, fieldCode } = this.ratingNoteFailure;
+      this.ratingNoteFailure = undefined;
+      throw new ApiError(status, 'VALIDATION_FAILED', [{ field: 'comment', code: fieldCode }]);
     }
-    if (reason !== null && !reason.trim()) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'reason', code: 'REASON_REQUIRED' }]);
-    if (reason !== null && reason.trim().length > 500) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'reason', code: 'REASON_TOO_LONG' }]);
+    const comment = note.comment?.trim() || null;
+    if (comment !== null && comment.length > 500) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'comment', code: 'REASON_TOO_LONG' }]);
+    if (note.notRated && comment === null) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'comment', code: 'REASON_REQUIRED' }]);
     return this.updateItem(check, unit, item, (target) => {
       const rating = target.ratings.find((entry) => entry.qualityElementType === quality);
       if (!rating) return;
-      rating.reason = reason?.trim() ?? null;
-      rating.reasonLevel = reason === null ? null : 'RATING';
-      rating.value = null;
-      rating.state = reason !== null ? 'REASONED' : target.reason ? 'REASONED' : 'MISSING';
+      rating.comment = comment;
+      if (note.notRated) {
+        rating.value = null; rating.reason = comment; rating.reasonLevel = 'RATING'; rating.state = 'REASONED';
+        return;
+      }
+      if (rating.reasonLevel === 'RATING') { rating.reason = null; rating.reasonLevel = null; }
+      rating.state = rating.value !== null ? 'RATED' : target.reason ? 'REASONED' : 'MISSING';
     });
   }
 
@@ -184,9 +192,9 @@ export class FakeCheckBackend {
     target.reason = reason?.trim() ?? null;
     target.items = target.items.map((item) => target.reason ? { ...item, quantity: null, reason: null,
       ratings: item.ratings.map((rating) => ({ ...rating, value: null, reason: target.reason,
-        reasonLevel: 'UNIT', state: 'REASONED' })) }
+        reasonLevel: 'UNIT', comment: null, state: 'REASONED' })) }
       : { ...item, quantity: null, reason: null, ratings: item.ratings.map((rating) => ({ ...rating, value: null,
-        reason: null, reasonLevel: null, state: 'MISSING' })) });
+        reason: null, reasonLevel: null, comment: null, state: 'MISSING' })) });
     const unitCopy = structuredClone(target);
     this.structures.set(check, summarizeStructure(structure));
     return { unit: unitCopy };

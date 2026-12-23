@@ -71,12 +71,29 @@ public class CheckEntryService {
         return item(access, unit, item);
     }
 
+    /** Deprecated alias of {@link #setRatingNote}: a reason means "not rated", no reason means "rated, no comment". */
     public ItemView setRatingReason(String clientName, String checkId, String unit, String item, String quality, String reason) {
         Access access = access(clientName, checkId, true);
+        String normalized = CheckItemRules.normalizeRatingReason(reason);
+        return putRatingNote(access, unit, item, quality, normalized != null, normalized);
+    }
+
+    /** Sets the complete note state of one row: "not rated" with required justification, or "rated" with optional comment. */
+    public ItemView setRatingNote(String clientName, String checkId, String unit, String item, String quality,
+            boolean notRated, String comment) {
+        Access access = access(clientName, checkId, true);
+        String text = CheckItemRules.normalizeComment(comment);
+        // Syntax check before any path lookup and before the repository is reached.
+        if (notRated && text == null) {
+            throw new ValidationException(List.of(new FieldError("comment", ErrorCodes.REASON_REQUIRED)));
+        }
+        return putRatingNote(access, unit, item, quality, notRated, text);
+    }
+
+    private ItemView putRatingNote(Access access, String unit, String item, String quality, boolean notRated, String text) {
         requireRequiredItem(access, unit, item, quality);
         CheckEntryKey key = resolve(access, unit, item, quality);
-        String normalized = CheckItemRules.normalizeRatingReason(reason);
-        entries.putRatingReason(access.scope(), access.id(), key.unitId(), key.assignmentId(), key.qualityId(), normalized);
+        entries.putRatingNote(access.scope(), access.id(), key.unitId(), key.assignmentId(), key.qualityId(), notRated, text);
         return item(access, unit, item);
     }
 
@@ -198,8 +215,11 @@ public class CheckEntryService {
             String state = RatingStates.state(entry, key.qualityId());
             String reason = RatingStates.reason(entry, key.qualityId());
             if (reason == null && state.equals("REASONED")) reason = itemEntry.reason();
+            String reasonLevel = RatingStates.reasonLevel(entry, key.qualityId());
+            // Under a higher level (ITEM/UNIT) the row has no text of its own to show.
+            String comment = reasonLevel == null || "RATING".equals(reasonLevel) ? RatingStates.comment(entry, key.qualityId()) : null;
             ratingViews.add(new RatingView(rating.qualityElementType(), entry.ratings().get(key.qualityId()), state,
-                    reason, RatingStates.reasonLevel(entry, key.qualityId())));
+                    reason, reasonLevel, comment));
         }
         return new ItemView(item, ratings.getFirst().unit(), ratings.getFirst().defaultQuantity(), itemEntry.quantity(),
                 itemEntry.reason(), ratingViews);
@@ -265,7 +285,8 @@ public class CheckEntryService {
     public record UnitView(String name, String category, String reason, List<ItemView> items) { public UnitView { items = List.copyOf(items); } }
     public record ItemView(String checkElementType, String unit, BigDecimal defaultQuantity, BigDecimal quantity,
             String reason, List<RatingView> ratings) { public ItemView { ratings = List.copyOf(ratings); } }
-    public record RatingView(String qualityElementType, BigDecimal value, String state, String reason, String reasonLevel) { }
+    public record RatingView(String qualityElementType, BigDecimal value, String state, String reason, String reasonLevel,
+            String comment) { }
     public record MissingRating(String unit, String checkElementType, String qualityElementType) { }
     public record Summary(int total, int rated, int recorded, int missing, int reasonedItems,
             int notRatedRatings, int excludedUnits, List<String> excludedUnitNames, List<MissingRating> missingRatings) {

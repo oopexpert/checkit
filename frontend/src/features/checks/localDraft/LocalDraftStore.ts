@@ -1,4 +1,15 @@
-export type DraftKind = 'quantity' | 'rating' | 'ratings' | 'reason' | 'ratingReason' | 'unitReason';
+/** 'ratingReason' ist die Art vor US-F1.1 (Wert = Begruendung oder null) und bleibt lesbar/sendbar; neue Eintraege sind 'ratingNote'. */
+export type DraftKind = 'quantity' | 'rating' | 'ratings' | 'reason' | 'ratingReason' | 'ratingNote' | 'unitReason';
+
+export interface RatingNoteValue {
+  notRated: boolean;
+  comment: string | null;
+}
+
+/** Beide Arten der Zeilennotiz (neu 'ratingNote', Altbestand 'ratingReason'). */
+export function isRatingNoteKind(kind: DraftKind): boolean {
+  return kind === 'ratingNote' || kind === 'ratingReason';
+}
 
 export interface LocalDraft {
   id: string;
@@ -9,7 +20,7 @@ export interface LocalDraft {
   item: string;
   quality?: string;
   kind: DraftKind;
-  value: number | null | string | Record<string, number | null>;
+  value: number | null | string | RatingNoteValue | Record<string, number | null>;
   /** "Alles ok": Der Wert folgt der Menge. Eine wartende Eintragung wird bei Mengenaenderung angepasst. */
   fill?: boolean;
   enteredAt: number;

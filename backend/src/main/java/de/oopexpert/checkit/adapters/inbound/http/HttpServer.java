@@ -333,6 +333,8 @@ public class HttpServer {
                 checkController::putRating, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/items/" + PathParams.ITEM_SEGMENT + "/ratings/" + PathParams.QUALITY_SEGMENT + "/reason",
                 checkController::putRatingReason, RouteRole.SESSION_REQUIRED);
+        apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/items/" + PathParams.ITEM_SEGMENT + "/ratings/" + PathParams.QUALITY_SEGMENT + "/comment",
+                checkController::putRatingNote, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/items/" + PathParams.ITEM_SEGMENT + "/ratings",
                 checkController::putRatings, RouteRole.SESSION_REQUIRED);
         apiAccess.put(config.routes, CheckController.PATH + "/" + PathParams.CHECK_SEGMENT + "/units/" + PathParams.UNIT_SEGMENT + "/items/" + PathParams.ITEM_SEGMENT + "/reason",

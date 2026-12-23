@@ -365,6 +365,10 @@ div:not([class]) > .form-error + .button {
 .check-summary__units li { min-width: 0; overflow-wrap: anywhere; }
 .check-summary__units h2, .check-summary__units h3 { margin-block: var(--space-2); font-size: var(--font-size-body); }
 .check-summary__units a { display: inline-block; min-height: var(--target-size); padding-block: var(--space-2); }
+.check-summary__comments { min-width: 0; }
+.check-summary__comments h2 { margin-block: var(--space-2); font-size: var(--font-size-body); }
+.check-summary__comments ul { min-width: 0; margin: 0; padding-inline-start: var(--space-4); }
+.check-summary__comments li { min-width: 0; overflow-wrap: anywhere; }
 .check-summary__fill { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target-size); margin-inline-end: var(--space-2); }
 .check-capture { --capture-field-width: 6rem; width: min(100%, 40rem); }
 .check-capture__progress { min-height: 3.5rem; margin-block-end: var(--space-3); }
@@ -415,9 +419,12 @@ div:not([class]) > .form-error + .button {
      weil `.check-capture__rating .check-capture__error { grid-column: 1 }` sonst den Spaltenteil von grid-area ueberschreibt. */
   .check-capture__rating .check-capture__rating-controls .check-capture__rating-error { grid-column: 1 / -1; width: 0; min-width: 100%; }
 }
-.check-capture__rating-reason { display: grid; gap: var(--space-2); min-width: 0; }
-.check-capture__rating-reason label { font-weight: var(--font-weight-action); }
-.check-capture__rating-reason textarea { min-width: 0; min-height: 5rem; padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-1); font: inherit; }
+.check-capture__rating-reason, .check-capture__rating-comment { display: grid; gap: var(--space-2); min-width: 0; }
+.check-capture__rating-reason label, .check-capture__rating-comment label { font-weight: var(--font-weight-action); }
+.check-capture__rating-reason textarea, .check-capture__rating-comment textarea { min-width: 0; min-height: 5rem; padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-1); font: inherit; }
+.check-capture__rating-comment { margin-block-start: var(--space-2); }
+.check-capture__comment-toggle { justify-self: start; min-height: var(--target-size); margin-block-start: var(--space-2); }
+.check-capture__comment-readonly { margin-block-start: var(--space-2); overflow-wrap: anywhere; }
 .check-capture__hint { min-height: 1.5em; margin: 0; color: var(--color-text-muted); }
 .check-capture__error { min-height: 1.5em; margin: 0; color: var(--color-status-error); }
 .check-capture__ratings { display: grid; gap: var(--space-3); }

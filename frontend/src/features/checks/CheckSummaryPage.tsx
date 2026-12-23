@@ -69,6 +69,7 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
   const capturePath = (unit: string, item: string) => `${basePath}/${encodeURIComponent(check)}/units/${encodeURIComponent(unit)}/items/${encodeURIComponent(item)}`;
   const excludedUnitNames = detail?.summary.excludedUnitNames ?? detail?.units.filter((unit) => unit.reason).map((unit) => unit.name) ?? [];
   const groupedRatings = groupMissingRatings(detail?.summary.missingRatings ?? []);
+  const comments = detail ? collectComments(detail) : [];
 
   const finish = async () => {
     if (pending) return;
@@ -114,6 +115,10 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
         </ul>}
         {detail.summary.reasonedItems > 0 && <p>{t('checks.summary.reasoned', { count: detail.summary.reasonedItems })}</p>}
         {(detail.summary.notRatedRatings ?? 0) > 0 && <p>{t('checks.summary.reasonedRatings', { count: detail.summary.notRatedRatings ?? 0 })}</p>}
+        {comments.length > 0 && <section className="check-summary__comments" aria-labelledby="check-summary-comments-heading">
+          <h2 id="check-summary-comments-heading">{t('checks.summary.commentsHeading', { count: comments.length })}</h2>
+          <ul>{comments.map((entry) => <li key={`${entry.unit}/${entry.item}/${entry.quality}`}>{t('checks.summary.commentEntry', entry)}</li>)}</ul>
+        </section>}
         {excludedUnitNames.length > 0 && <p>{t(excludedUnitNames.length === 1 ? 'checks.summary.excludedUnits_one' : 'checks.summary.excludedUnits_other', {
           count: excludedUnitNames.length, names: excludedUnitNames.join(', '),
         })} <Link to={overviewPath} aria-label={t('checks.summary.viewExcludedUnits')}>{t('checks.summary.viewCheck')}</Link></p>}
@@ -127,6 +132,15 @@ export function CheckSummary({ deps }: { deps: CheckSummaryDeps }) {
       </>}
     </div>
   </section>;
+}
+
+type CommentEntry = { unit: string; item: string; quality: string; comment: string };
+
+/** Kommentare bewerteter Zeilen in Reihenfolge der Struktur; nicht bewertete Zeilen zeigen ihren Text als Begruendung und zaehlen dort. */
+function collectComments(structure: CheckStructure): CommentEntry[] {
+  return structure.units.flatMap((unit) => unit.items.flatMap((item) => item.ratings
+    .filter((rating) => rating.state !== 'REASONED' && rating.reasonLevel !== 'RATING' && (rating.comment ?? '').trim() !== '')
+    .map((rating) => ({ unit: unit.name, item: item.checkElementType, quality: rating.qualityElementType, comment: (rating.comment ?? '').trim() }))));
 }
 
 function groupMissingRatings(ratings: MissingRating[]): Array<{ unit: string; items: Array<{ item: string; qualities: string[] }> }> {

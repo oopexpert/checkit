@@ -160,7 +160,7 @@ class CheckEntryHttpSliceTest {
         var completed = owner.put(ratingReasonPath(), "{\"reason\":\"Grund\"}");
         assertEquals(409, completed.statusCode(), completed.body());
         assertEquals("CHECK_COMPLETED", json(completed.body()).path("code").asText());
-        assertTrue(app.checkEntryRepository().calls().stream().noneMatch(call -> call.startsWith("putRatingReason:")),
+        assertTrue(app.checkEntryRepository().calls().stream().noneMatch(call -> call.startsWith("putRatingNote:")),
                 "die Sperre muss vor dem Repository-Schreiben greifen");
     }
 
@@ -321,6 +321,276 @@ class CheckEntryHttpSliceTest {
                 "abgeschlossene Prüfung darf keinen Repository-Schreibaufruf erhalten");
     }
 
+    @Test
+    void commentRouteRequiresMembershipOwnershipAndCsrf() throws Exception {
+        String body = "{\"notRated\":false,\"comment\":\"Spiegel gesprungen\"}";
+        assertEquals(403, login().putWithoutCsrf(commentPath(), body).statusCode(), "CSRF-Nachweis fehlt");
+        SliceHttpClient anonymous = new SliceHttpClient(app.httpPort());
+        anonymous.session();
+        assertEquals(401, anonymous.put(commentPath(), body).statusCode());
+        assertEquals(403, loginAs("security_admin").put(commentPath(), body).statusCode(), "Administrator darf nicht pruefen");
+        assertEquals(201, loginAs("ben").put(BASE + "/" + UUID.randomUUID(), "{\"profile\":\"Profil\"}").statusCode());
+        assertEquals(404, loginAs("ben").put(commentPath(), body).statusCode(), "fremde Pruefung (vorhanden) bleibt verborgen");
+        String invalidBody = "{\"comment\":\"x\"}";
+        assertEquals(403, loginAs("security_admin").put(commentPath(), invalidBody).statusCode(), "Recht vor Eingabepruefung");
+        assertEquals(404, loginAs("ben").put(commentPath(), invalidBody).statusCode(), "Eigentum vor Eingabepruefung");
+        assertTrue(app.checkEntryRepository().calls().stream().noneMatch(call -> call.startsWith("putRatingNote:")),
+                "abgelehnte Anfragen erreichen das Repository nicht");
+        assertEquals(200, login().put(commentPath(), body).statusCode());
+    }
+
+    @Test
+    void commentResponseHasTheContractFormAndStateStaysIndependentOfIt() throws Exception {
+        SliceHttpClient client = login();
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
+
+        var commented = client.put(commentPath(), "{\"notRated\":false,\"comment\":\"  Spiegel gesprungen  \"}");
+
+        assertEquals(200, commented.statusCode(), commented.body());
+        assertEquals(json("{\"item\":{\"checkElementType\":\"" + ITEM + "\",\"unit\":\"Stück\",\"defaultQuantity\":3,\"quantity\":3,"
+                + "\"reason\":null,\"ratings\":[{\"qualityElementType\":\"" + QUALITY + "\",\"value\":2,\"state\":\"RATED\","
+                + "\"reason\":null,\"reasonLevel\":null,\"comment\":\"Spiegel gesprungen\"}]}}"), json(commented.body()));
+        assertTrue(!commented.body().contains("databaseId") && !commented.body().contains("qualityId"));
+        JsonNode structure = json(client.get(BASE + "/" + check).body());
+        assertEquals(json(commented.body()).path("item"), structure.path("units").get(0).path("items").get(0));
+        assertEquals(1, structure.path("summary").path("rated").asInt());
+        assertEquals(1, structure.path("summary").path("recorded").asInt());
+        assertEquals(0, structure.path("summary").path("missing").asInt());
+
+        assertEquals(200, client.put(ratingPath(), "{\"value\":null}").statusCode());
+        JsonNode withoutValue = json(client.get(BASE + "/" + check).body());
+        JsonNode rating = withoutValue.path("units").get(0).path("items").get(0).path("ratings").get(0);
+        assertEquals("MISSING", rating.path("state").asText(), "Kommentar ohne Wert gilt als fehlend");
+        assertTrue(rating.path("reason").isNull());
+        assertTrue(rating.path("reasonLevel").isNull());
+        assertEquals("Spiegel gesprungen", rating.path("comment").asText(), "Wert leeren laesst den Kommentar stehen");
+        assertEquals(0, withoutValue.path("summary").path("rated").asInt());
+        assertEquals(1, withoutValue.path("summary").path("missing").asInt());
+        assertEquals(1, withoutValue.path("summary").path("missingRatings").size());
+        assertEquals(0, withoutValue.path("summary").path("notRatedRatings").asInt());
+    }
+
+    @Test
+    void commentWithoutQuantityIsAcceptedAndTextSurvivesStateSwitches() throws Exception {
+        SliceHttpClient client = login();
+
+        var comment = client.put(commentPath(), "{\"notRated\":false,\"comment\":\"ohne Menge\"}");
+        assertEquals(200, comment.statusCode(), comment.body());
+        assertTrue(json(comment.body()).path("item").path("quantity").isNull());
+
+        JsonNode notRated = json(client.put(commentPath(), "{\"notRated\":true,\"comment\":\"ohne Menge\"}").body())
+                .path("item").path("ratings").get(0);
+        assertEquals("REASONED", notRated.path("state").asText());
+        assertEquals("RATING", notRated.path("reasonLevel").asText());
+        assertEquals("ohne Menge", notRated.path("reason").asText());
+        assertEquals("ohne Menge", notRated.path("comment").asText());
+
+        JsonNode back = json(client.put(commentPath(), "{\"notRated\":false,\"comment\":\"ohne Menge\"}").body())
+                .path("item").path("ratings").get(0);
+        assertEquals("MISSING", back.path("state").asText());
+        assertTrue(back.path("reason").isNull());
+        assertEquals("ohne Menge", back.path("comment").asText());
+
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
+        JsonNode rated = json(client.put(commentPath(), "{\"notRated\":true,\"comment\":\"ohne Menge\"}").body())
+                .path("item").path("ratings").get(0);
+        assertTrue(rated.path("value").isNull(), "nicht bewertet entfernt den Wert");
+        assertEquals(200, client.put(ratingPath(), "{\"value\":1}").statusCode());
+        JsonNode valueOverNotRated = json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0)
+                .path("ratings").get(0);
+        assertEquals("RATED", valueOverNotRated.path("state").asText());
+        assertEquals("ohne Menge", valueOverNotRated.path("comment").asText(), "der Text bleibt als Kommentar erhalten");
+        assertTrue(valueOverNotRated.path("reason").isNull());
+    }
+
+    @Test
+    void commentErrorCodesUseRealFieldErrorForm() throws Exception {
+        SliceHttpClient client = login();
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(commentPath(), "{\"notRated\":false,\"comment\":\"bleibt\"}").statusCode());
+
+        for (String requiredBody : List.of("{\"notRated\":true,\"comment\":null}", "{\"notRated\":true,\"comment\":\"   \"}",
+                "{\"notRated\":true}")) {
+            assertFieldError(client.put(commentPath(), requiredBody), "comment", "REASON_REQUIRED");
+        }
+        assertFieldError(client.put(commentPath(), "{\"notRated\":false,\"comment\":\"" + "x".repeat(501) + "\"}"),
+                "comment", "REASON_TOO_LONG");
+        assertFieldError(client.put(commentPath(), "{\"notRated\":true,\"comment\":\"" + "x".repeat(501) + "\"}"),
+                "comment", "REASON_TOO_LONG");
+        for (String invalidState : List.of("{\"comment\":\"x\"}", "{\"notRated\":null,\"comment\":\"x\"}",
+                "{\"notRated\":\"true\",\"comment\":\"x\"}", "{\"notRated\":1,\"comment\":\"x\"}")) {
+            assertFieldError(client.put(commentPath(), invalidState), "notRated", "NOT_RATED_REQUIRED");
+        }
+
+        JsonNode stored = json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0)
+                .path("ratings").get(0);
+        assertEquals("bleibt", stored.path("comment").asText(), "abgelehnte Eingaben aendern den Kommentar nicht");
+        assertEquals(500, json(client.put(commentPath(), "{\"notRated\":false,\"comment\":\"" + "y".repeat(500) + "\"}").body())
+                .path("item").path("ratings").get(0).path("comment").asText().length(), "genau 500 Zeichen sind zulaessig");
+    }
+
+    @Test
+    void replayOfCommentWritesChangesNothing() throws Exception {
+        SliceHttpClient client = login();
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
+
+        var empty = client.put(commentPath(), "{\"notRated\":false,\"comment\":null}");
+        assertEquals(200, empty.statusCode(), "(false, null) ohne vorhandenen Kommentar ist kein Fehler");
+        assertTrue(json(empty.body()).path("item").path("ratings").get(0).path("comment").isNull());
+
+        for (String body : List.of("{\"notRated\":false,\"comment\":\"Kommentar\"}", "{\"notRated\":true,\"comment\":\"Grund\"}",
+                "{\"notRated\":false,\"comment\":null}")) {
+            var first = client.put(commentPath(), body);
+            JsonNode afterFirst = json(client.get(BASE + "/" + check).body());
+            var replay = client.put(commentPath(), body);
+            assertEquals(200, first.statusCode(), first.body());
+            assertEquals(200, replay.statusCode(), replay.body());
+            assertEquals(json(first.body()), json(replay.body()), body);
+            assertEquals(afterFirst, json(client.get(BASE + "/" + check).body()), "Wiederholung aendert den Bestand nicht: " + body);
+            assertEquals(1, json(replay.body()).path("item").path("ratings").size());
+        }
+    }
+
+    @Test
+    void commentOnLockedRowReturnsConflictAndHigherLevelsRemoveComments() throws Exception {
+        SliceHttpClient client = login();
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
+        assertEquals(200, client.put(commentPath(), "{\"notRated\":false,\"comment\":\"Kommentar\"}").statusCode());
+
+        assertEquals(200, client.put(path() + "/reason", "{\"reason\":\"Merkmal nicht vorhanden\"}").statusCode());
+        assertConflict(client.put(commentPath(), "{\"notRated\":false,\"comment\":\"neu\"}"), "ITEM_NOT_RATED");
+        assertConflict(client.put(commentPath(), "{\"notRated\":true,\"comment\":\"neu\"}"), "ITEM_NOT_RATED");
+        JsonNode underItem = json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0).path("ratings").get(0);
+        assertEquals("ITEM", underItem.path("reasonLevel").asText());
+        assertTrue(underItem.path("comment").isNull(), "unter dem Pruefmerkmal gibt es keinen Zeilentext");
+        assertEquals(200, client.put(path() + "/reason", "{\"reason\":null}").statusCode());
+        JsonNode afterRestore = json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0).path("ratings").get(0);
+        assertTrue(afterRestore.path("comment").isNull(), "nach der Wiederaufnahme ist die Zeile ohne Kommentar");
+        assertEquals("MISSING", afterRestore.path("state").asText());
+
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(commentPath(), "{\"notRated\":false,\"comment\":\"Kommentar\"}").statusCode());
+        assertEquals(200, client.put(unitReasonPath(), "{\"reason\":\"Objekt nicht bewertbar\"}").statusCode());
+        assertConflict(client.put(commentPath(), "{\"notRated\":false,\"comment\":\"neu\"}"), "UNIT_EXCLUDED");
+        assertEquals(200, client.put(unitReasonPath(), "{\"reason\":null}").statusCode());
+        assertTrue(json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0).path("ratings").get(0)
+                .path("comment").isNull(), "Pruefobjekt-Begruendung hat den Kommentar entfernt");
+    }
+
+    @Test
+    void syntaxErrorsPrecedeStateConflicts() throws Exception {
+        SliceHttpClient client = login();
+        assertEquals(200, client.put(path() + "/reason", "{\"reason\":\"Merkmal nicht vorhanden\"}").statusCode());
+
+        assertFieldError(client.put(commentPath(), "{\"notRated\":true,\"comment\":\"  \"}"), "comment", "REASON_REQUIRED");
+        assertFieldError(client.put(commentPath(), "{\"comment\":\"x\"}"), "notRated", "NOT_RATED_REQUIRED");
+        assertConflict(client.put(commentPath(), "{\"notRated\":true,\"comment\":\"Grund\"}"), "ITEM_NOT_RATED");
+    }
+
+    @Test
+    void completedCheckReturns409OnCommentRoute() throws Exception {
+        SliceHttpClient client = login();
+        long writesBefore = app.checkEntryRepository().calls().stream().filter(call -> call.startsWith("putRatingNote:")).count();
+        app.checkRepository().complete(new CheckScope(1, "anna"), check);
+
+        var completed = client.put(commentPath(), "{\"notRated\":false,\"comment\":\"nach Abschluss\"}");
+
+        assertConflict(completed, "CHECK_COMPLETED");
+        assertEquals(writesBefore, app.checkEntryRepository().calls().stream().filter(call -> call.startsWith("putRatingNote:")).count(),
+                "abgeschlossene Pruefung erhaelt keinen Repository-Schreibaufruf");
+    }
+
+    @Test
+    void unknownCheckReturns404OnCommentRoute() throws Exception {
+        SliceHttpClient client = login();
+        String body = "{\"notRated\":false,\"comment\":\"x\"}";
+
+        var missingCheck = client.put(BASE + "/" + UUID.randomUUID() + "/units/" + encode(UNIT) + "/items/" + encode(ITEM)
+                + "/ratings/" + encode(QUALITY) + "/comment", body);
+        assertEquals(404, missingCheck.statusCode(), missingCheck.body());
+        assertEquals("CHECK_NOT_FOUND", json(missingCheck.body()).path("code").asText());
+        for (String unknown : List.of(path() + "/ratings/unknown/comment",
+                BASE + "/" + check + "/units/unknown/items/" + encode(ITEM) + "/ratings/" + encode(QUALITY) + "/comment",
+                BASE + "/" + check + "/units/" + encode(UNIT) + "/items/unknown/ratings/" + encode(QUALITY) + "/comment")) {
+            var response = client.put(unknown, body);
+            assertEquals(404, response.statusCode(), response.body());
+            assertEquals("CHECK_ITEM_NOT_FOUND", json(response.body()).path("code").asText());
+        }
+    }
+
+    @Test
+    void legacyReasonRouteStillWorks() throws Exception {
+        SliceHttpClient client = login();
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
+
+        JsonNode notRated = json(client.put(ratingReasonPath(), "{\"reason\":\"  alt  \"}").body()).path("item").path("ratings").get(0);
+        assertEquals("REASONED", notRated.path("state").asText());
+        assertEquals("RATING", notRated.path("reasonLevel").asText());
+        assertEquals("alt", notRated.path("reason").asText());
+        assertEquals("alt", notRated.path("comment").asText());
+        assertTrue(notRated.path("value").isNull());
+
+        assertEquals(200, client.put(ratingPath(), "{\"value\":1}").statusCode());
+        assertEquals(200, client.put(commentPath(), "{\"notRated\":false,\"comment\":\"Kommentar\"}").statusCode());
+        JsonNode cleared = json(client.put(ratingReasonPath(), "{\"reason\":null}").body()).path("item").path("ratings").get(0);
+        assertEquals("RATED", cleared.path("state").asText(), "der Alias entfernt nur den Text, nie den Wert");
+        assertTrue(cleared.path("comment").isNull(), "Alias mit null: Begruendung entfaellt, der Text wird nicht erhalten");
+        assertTrue(cleared.path("reason").isNull());
+
+        assertFieldError(client.put(ratingReasonPath(), "{\"reason\":\"   \"}"), "reason", "REASON_REQUIRED");
+        assertFieldError(client.put(ratingReasonPath(), "{\"reason\":\"" + "x".repeat(501) + "\"}"), "reason", "REASON_TOO_LONG");
+    }
+
+    @Test
+    void structureListsCommentSeparatelyFromReason() throws Exception {
+        SliceHttpClient client = login();
+        app.releaseRequiredRatingSource().setSnapshot(1, check, new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit(UNIT, "Sanitär")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück")),
+                List.of(new RequiredRatingSource.QualityElement("Sanitär", ITEM, QUALITY),
+                        new RequiredRatingSource.QualityElement("Sanitär", ITEM, "gereinigt"),
+                        new RequiredRatingSource.QualityElement("Sanitär", ITEM, "trocken")),
+                List.of(new RequiredRatingSource.CheckElement(UNIT, ITEM, new BigDecimal("3")))));
+        assertEquals(200, client.put(quantityPath(), "{\"quantity\":3}").statusCode());
+        assertEquals(200, client.put(ratingPath(), "{\"value\":2}").statusCode());
+        assertEquals(200, client.put(commentPath(), "{\"notRated\":false,\"comment\":\"Kommentar\"}").statusCode());
+        assertEquals(200, client.put(path() + "/ratings/" + encode("gereinigt") + "/comment",
+                "{\"notRated\":true,\"comment\":\"Begruendung\"}").statusCode());
+
+        JsonNode ratings = json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0).path("ratings");
+        assertEquals(3, ratings.size());
+        assertEquals("Kommentar", ratings.get(0).path("comment").asText());
+        assertTrue(ratings.get(0).path("reason").isNull(), "ein Kommentar ist keine wirksame Begruendung");
+        assertEquals("Begruendung", ratings.get(1).path("comment").asText());
+        assertEquals("Begruendung", ratings.get(1).path("reason").asText());
+        assertEquals("RATING", ratings.get(1).path("reasonLevel").asText());
+        assertTrue(ratings.get(2).path("comment").isNull());
+        for (JsonNode rating : ratings) assertTrue(rating.has("comment"), "Feld comment ist immer vorhanden");
+
+        assertEquals(200, client.put(path() + "/reason", "{\"reason\":\"Merkmal nicht vorhanden\"}").statusCode());
+        for (JsonNode rating : json(client.get(BASE + "/" + check).body()).path("units").get(0).path("items").get(0).path("ratings")) {
+            assertEquals("ITEM", rating.path("reasonLevel").asText());
+            assertTrue(rating.path("comment").isNull());
+        }
+    }
+
+    private static void assertFieldError(java.net.http.HttpResponse<String> response, String field, String code) throws Exception {
+        assertEquals(422, response.statusCode(), response.body());
+        JsonNode problem = json(response.body());
+        assertEquals("about:blank", problem.path("type").asText());
+        assertEquals(422, problem.path("status").asInt());
+        assertEquals("VALIDATION_FAILED", problem.path("code").asText());
+        assertTrue(problem.path("requestId").asText().matches("[0-9a-f]{8}"), problem.toString());
+        assertEquals(1, problem.path("fieldErrors").size(), problem.toString());
+        assertEquals(field, problem.path("fieldErrors").get(0).path("field").asText());
+        assertEquals(code, problem.path("fieldErrors").get(0).path("code").asText());
+    }
+
     private static void assertItemNotRated(java.net.http.HttpResponse<String> response) throws Exception {
         assertConflict(response, "ITEM_NOT_RATED");
     }
@@ -430,6 +700,7 @@ class CheckEntryHttpSliceTest {
     private String quantityPath() { return path() + "/quantity"; }
     private String ratingPath() { return path() + "/ratings/" + encode(QUALITY); }
     private String ratingReasonPath() { return ratingPath() + "/reason"; }
+    private String commentPath() { return ratingPath() + "/comment"; }
     private String unitReasonPath() { return BASE + "/" + check + "/units/" + encode(UNIT) + "/reason"; }
     private String path() { return BASE + "/" + check + "/units/" + encode(UNIT) + "/items/" + encode(ITEM); }
     private static String encode(String segment) {

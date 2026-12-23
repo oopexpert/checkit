@@ -41,6 +41,7 @@ import { run as runM } from './sections/e4-auto-senden.mjs'
 import { run as runN } from './sections/e4-zeilenbewertung.mjs'
 import { run as runO } from './sections/e4-pruefmerkmal-nicht-bewertet.mjs'
 import { run as runP } from './sections/e4-pruefobjekt-nicht-bewertet.mjs'
+import { run as runF1Kommentar } from './sections/f1-kommentar.mjs'
 import { run as runQ } from './sections/c1-impressum.mjs'
 import { run as runI1Sprache } from './sections/i1-sprache.mjs'
 import { run as runK1Konto } from './sections/k1-konto.mjs'
@@ -111,6 +112,7 @@ try {
   await runN(ctx)
   await runO(ctx)
   await runP(ctx)
+  await runF1Kommentar(ctx)
   await runR(ctx)
   await runT(ctx)
   await runU(ctx)

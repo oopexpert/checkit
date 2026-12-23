@@ -157,7 +157,7 @@ export function registerRegistryTestCases(group: number): void {
 
   it('covers capture screen states with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-capture')!;
-    for (const id of ['unit-excluded-capture', 'unit-excluded-discarded', 'empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'item-reason-set', 'item-reason-withdrawn', 'item-reason-discarded', 'rating-not-rated', 'rating-reason-required', 'rating-everything-ok', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
+    for (const id of ['unit-excluded-capture', 'unit-excluded-discarded', 'empty', 'standard', 'row-error', 'toast-success', 'local-hint', 'partial', 'reason-set', 'reasoned', 'item-reason-set', 'item-reason-withdrawn', 'item-reason-discarded', 'rating-not-rated', 'rating-reason-required', 'comment-collapsed', 'comment-open-with-text', 'comment-on-not-rated', 'comment-too-long', 'rating-everything-ok', 'above-quantity', 'below-values', 'completed', 'completed-during-entry', 'direct-completed', 'server-error', 'save-error', 'pending', 'unsent-three', 'offline', 'session-expired', 'rejected', 'completed-three', 'no-local-storage', 'resume-local']) {
       const current = entry.scenarios.find((scenario) => scenario.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       const draftStore = new MemoryDraftStore();
@@ -245,7 +245,46 @@ export function registerRegistryTestCases(group: number): void {
            fireEvent.blur(field);
            await view.findByText('Begründung eintragen.');
            expect(field).toHaveAttribute('aria-invalid', 'true');
-           expect(checkBackend.ratingReasonCalls).toHaveLength(1);
+           expect(checkBackend.ratingNoteCalls).toHaveLength(1);
+         }
+         if (id === 'comment-collapsed') {
+           const toggle = view.getByRole('button', { name: 'Kommentar zu bestückt' });
+           expect(toggle).toHaveAttribute('aria-expanded', 'false');
+           expect(view.queryByRole('textbox', { name: 'Kommentar (optional) zu bestückt' })).not.toBeInTheDocument();
+           expect(await runAxe(view.container), 'check-capture/comment-collapsed eingeklappt').toEqual([]);
+           await userEvent.click(toggle);
+           expect(toggle).toHaveAttribute('aria-expanded', 'true');
+           await waitFor(() => expect(view.getByRole('textbox', { name: 'Kommentar (optional) zu bestückt' })).toHaveFocus());
+         }
+         if (id === 'comment-open-with-text') {
+           const toggle = view.getByRole('button', { name: 'Kommentar zu bestückt, Kommentar eingetragen' });
+           expect(toggle).toHaveAttribute('aria-expanded', 'true');
+           expect(view.getByRole('textbox', { name: 'Kommentar (optional) zu bestückt' })).toHaveValue('Spiegel gesprungen');
+           await userEvent.click(toggle);
+           expect(toggle).toHaveAttribute('aria-expanded', 'false');
+           expect(toggle).toHaveFocus();
+           expect(view.queryByRole('textbox', { name: 'Kommentar (optional) zu bestückt' })).not.toBeInTheDocument();
+           expect(await runAxe(view.container), 'check-capture/comment-open-with-text eingeklappt').toEqual([]);
+         }
+         if (id === 'comment-on-not-rated') {
+           await userEvent.click(view.getByRole('button', { name: 'bestückt: nicht bewertet' }));
+           expect(await view.findByRole('textbox', { name: 'Begründung für bestückt' })).toHaveValue('Spiegel gesprungen');
+           await waitFor(() => expect(checkBackend.ratingNoteCalls).toHaveLength(1));
+           expect(checkBackend.ratingNoteCalls[0]).toMatchObject({ quality: 'bestückt', notRated: true, comment: 'Spiegel gesprungen' });
+           await userEvent.click(view.getByRole('button', { name: 'bestückt: bewertet' }));
+           expect(await view.findByRole('textbox', { name: 'Kommentar (optional) zu bestückt' })).toHaveValue('Spiegel gesprungen');
+           await waitFor(() => expect(checkBackend.ratingNoteCalls).toHaveLength(2));
+           expect(checkBackend.ratingNoteCalls[1]).toMatchObject({ quality: 'bestückt', notRated: false, comment: 'Spiegel gesprungen' });
+         }
+         if (id === 'comment-too-long') {
+           await userEvent.click(view.getByRole('button', { name: 'Kommentar zu bestückt' }));
+           const field = await view.findByRole('textbox', { name: 'Kommentar (optional) zu bestückt' });
+           await userEvent.type(field, 'Spiegel gesprungen');
+           await userEvent.tab();
+           await view.findByText('Höchstens 500 Zeichen.', { selector: '.check-capture__error' });
+           expect(field).toHaveAttribute('aria-invalid', 'true');
+           expect(field).toHaveValue('Spiegel gesprungen');
+           await waitFor(() => expect(field).toHaveFocus());
          }
          if (id === 'rating-everything-ok') {
            const row = view.container.querySelector('[data-quality="bestückt"]')!;
@@ -345,7 +384,7 @@ export function registerRegistryTestCases(group: number): void {
 
   it('covers summary without gaps, with gaps and completed view with axe', async () => {
     const entry = registry.find(({ id }) => id === 'check-summary')!;
-    for (const id of ['no-missing', 'with-missing']) {
+    for (const id of ['no-missing', 'with-missing', 'with-comments']) {
       const current = entry.scenarios.find((scenario) => scenario.id === id)!;
       const backend = new FakeCategoryBackend(); const checkBackend = new FakeCheckBackend();
       current.setup({ backend, checkBackend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
@@ -355,6 +394,10 @@ export function registerRegistryTestCases(group: number): void {
       const router = createMemoryRouter([{ path: '*', element: entry.render(current, control) }], { initialEntries: ['/my-clients/Demo/checks/demo-check/summary'] });
       const view = render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>);
       await view.findByRole('heading', { name: 'Prüfung abschließen' });
+      if (id === 'with-comments') {
+        await view.findByRole('heading', { name: 'Kommentare (1)' });
+        expect(view.getByText('WC 2 / Mülleimer / bestückt: Spiegel gesprungen')).toBeInTheDocument();
+      } else expect(view.queryByRole('heading', { name: /^Kommentare/u })).not.toBeInTheDocument();
       expect(await runAxe(view.container), `check-summary/${id}`).toEqual([]);
       view.unmount(); router.dispose();
     }

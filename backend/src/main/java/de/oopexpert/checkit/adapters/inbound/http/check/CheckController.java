@@ -9,6 +9,8 @@ import de.oopexpert.checkit.application.CheckEntryService;
 import de.oopexpert.checkit.application.CheckLifecycleService;
 import de.oopexpert.checkit.domain.check.Check;
 import de.oopexpert.checkit.domain.client.ClientRef;
+import de.oopexpert.checkit.domain.shared.FieldError;
+import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import io.javalin.http.Context;
 import java.util.LinkedHashMap;
@@ -73,7 +75,8 @@ public class CheckController {
                         Map<String, Object> ratingView = new LinkedHashMap<>();
                         ratingView.put("qualityElementType", rating.qualityElementType()); ratingView.put("value", rating.value());
                         ratingView.put("state", rating.state()); ratingView.put("reason", rating.reason());
-                        ratingView.put("reasonLevel", rating.reasonLevel()); return ratingView;
+                        ratingView.put("reasonLevel", rating.reasonLevel()); ratingView.put("comment", rating.comment());
+                        return ratingView;
                     }).toList());
                     return itemView;
                 }).toList());
@@ -106,11 +109,23 @@ public class CheckController {
         context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
+    /** Deprecated alias of {@link #putRatingNote}; kept for stale browser windows and locally stored legacy drafts. */
     public void putRatingReason(Context context) {
         entries.authorizeWrite(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
         ReasonRequest request = json.read(context, ReasonRequest.class);
         var result = entries.setRatingReason(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK), context.pathParam(PathParams.UNIT),
                 context.pathParam(PathParams.ITEM), context.pathParam(PathParams.QUALITY), request.reason());
+        context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
+    }
+
+    public void putRatingNote(Context context) {
+        entries.authorizeWrite(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK));
+        NoteRequest request = json.read(context, NoteRequest.class);
+        if (request.notRated() == null || !request.notRated().isBoolean()) {
+            throw new ValidationException(List.of(new FieldError("notRated", ErrorCodes.NOT_RATED_REQUIRED)));
+        }
+        var result = entries.setRatingNote(context.pathParam(PathParams.CLIENT), context.pathParam(PathParams.CHECK), context.pathParam(PathParams.UNIT),
+                context.pathParam(PathParams.ITEM), context.pathParam(PathParams.QUALITY), request.notRated().booleanValue(), request.comment());
         context.status(200).contentType(JsonSupport.CONTENT_TYPE).result(json.write(Map.of("item", itemResponse(result))));
     }
 
@@ -152,7 +167,7 @@ public class CheckController {
         response.put("ratings", item.ratings().stream().map(rating -> {
             Map<String, Object> value = new LinkedHashMap<>(); value.put("qualityElementType", rating.qualityElementType());
             value.put("value", rating.value()); value.put("state", rating.state()); value.put("reason", rating.reason());
-            value.put("reasonLevel", rating.reasonLevel()); return value;
+            value.put("reasonLevel", rating.reasonLevel()); value.put("comment", rating.comment()); return value;
         }).toList());
         return response;
     }
@@ -199,6 +214,7 @@ public class CheckController {
     public record QuantityRequest(com.fasterxml.jackson.databind.JsonNode quantity) { }
     public record RatingRequest(com.fasterxml.jackson.databind.JsonNode value) { }
     public record ReasonRequest(String reason) { }
+    public record NoteRequest(com.fasterxml.jackson.databind.JsonNode notRated, String comment) { }
     public record RatingsRequest(com.fasterxml.jackson.databind.JsonNode values) { }
     public record ListResponse(List<Map<String, Object>> checks) {
         public ListResponse { checks = List.copyOf(checks); }

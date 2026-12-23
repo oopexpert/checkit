@@ -137,8 +137,8 @@ class CheckRepositoryIT {
                 profileReleaseId);
         insertId("INSERT INTO check_item(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quantity) "
                 + "VALUES(?,?,?,?,?,2) RETURNING check_id", checkId, profileReleaseId, fixture.schemaReleaseId(), unit, assignment);
-        insertId("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value) "
-                + "VALUES(?,?,?,?,?,?,1) RETURNING check_id", checkId, profileReleaseId, fixture.schemaReleaseId(), unit, assignment, quality);
+        insertId("INSERT INTO check_rating(check_id,profile_release_id,schema_release_id,unit_id,categorized_check_element_type_id,quality_element_type_id,value,not_rated) "
+                + "VALUES(?,?,?,?,?,?,1,false) RETURNING check_id", checkId, profileReleaseId, fixture.schemaReleaseId(), unit, assignment, quality);
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
                 "INSERT INTO check_unit_exclusion(check_id,profile_release_id,schema_release_id,unit_id,reason) VALUES(?,?,?,?,?)")) {
             statement.setLong(1, checkId); statement.setLong(2, profileReleaseId); statement.setLong(3, fixture.schemaReleaseId());

@@ -110,12 +110,14 @@ export async function run(ctx) {
   })
   await step('US-4.31 Desktop: Feld und Knöpfe einer Bewertung in einer Zeile, Name nah am Feld', async () => {
     await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')
-    const row = await evaluate(`(()=>{const r=document.querySelector('.check-capture__rating');const name=r.querySelector('label').getBoundingClientRect();const input=r.querySelector('.check-capture__rating-input input').getBoundingClientRect();const buttons=[...r.querySelectorAll('.check-capture__rating-mode button,.check-capture__everything-ok')].map(b=>{const x=b.getBoundingClientRect();return {top:x.top,bottom:x.bottom}});return {width:innerWidth,gap:input.top-name.bottom,below:r.getBoundingClientRect().bottom-Math.max(...buttons.map(b=>b.bottom)),input:{top:input.top,bottom:input.bottom,width:input.width},buttons}})()`)
+    const row = await evaluate(`(()=>{const r=document.querySelector('.check-capture__rating');const name=r.querySelector('label').getBoundingClientRect();const input=r.querySelector('.check-capture__rating-input input').getBoundingClientRect();const buttons=[...r.querySelectorAll('.check-capture__rating-mode button,.check-capture__everything-ok')].map(b=>{const x=b.getBoundingClientRect();return {top:x.top,bottom:x.bottom}});return {width:innerWidth,gap:input.top-name.bottom,toggleGap:r.querySelector('.check-capture__comment-toggle').getBoundingClientRect().top-Math.max(...buttons.map(b=>b.bottom)),below:r.getBoundingClientRect().bottom-r.querySelector('.check-capture__comment-toggle').getBoundingClientRect().bottom,input:{top:input.top,bottom:input.bottom,width:input.width},buttons}})()`)
     await require(row.buttons.length === 3 && row.buttons.every((button) => button.top < row.input.bottom && button.bottom > row.input.top),
       `Feld und drei Knöpfe müssen bei ${row.width} px in einer Zeile stehen: ${JSON.stringify(row)}`)
     await require(row.gap >= 0 && row.gap <= 16, `Name muss höchstens 16 px über dem Feld enden: ${row.gap}`)
-    await require(row.below >= 0 && row.below <= 40, `Unter den Knöpfen darf höchstens die reservierte Fehlerzeile (40 px) liegen: ${row.below}`)
-    return `Feld ${row.input.width.toFixed(0)} px breit, drei Knöpfe in derselben Zeile, Abstand Name-Feld ${row.gap.toFixed(1)} px (höchstens 16 px), unter den Knöpfen ${row.below.toFixed(1)} px einschließlich reservierter Fehlerzeile (höchstens 40 px)`
+    // US-F1.1: Letztes Element der Zeile ist die Schaltfläche "Kommentar"; zwischen Knöpfen und Schaltfläche liegt nur die reservierte Fehlerzeile.
+    await require(row.toggleGap >= 0 && row.toggleGap <= 40, `Zwischen den Knöpfen und der Kommentar-Schaltfläche darf höchstens die reservierte Fehlerzeile (40 px) liegen: ${row.toggleGap}`)
+    await require(row.below >= 0 && row.below <= 16, `Unter der Kommentar-Schaltfläche darf höchstens der Zeilenabstand (16 px) liegen: ${row.below}`)
+    return `Feld ${row.input.width.toFixed(0)} px breit, drei Knöpfe in derselben Zeile, Abstand Name-Feld ${row.gap.toFixed(1)} px (höchstens 16 px), zwischen Knöpfen und Kommentar-Schaltfläche ${row.toggleGap.toFixed(1)} px einschließlich reservierter Fehlerzeile (höchstens 40 px), darunter ${row.below.toFixed(1)} px (höchstens 16 px)`
   })
   await step('US-4.31 Begründungsfeld des Prüfmerkmals nur nach Aktivieren sichtbar', async () => {
     await waitCapture('layout', 'Konkrete Erfassungsfelder nach Direktnavigation')

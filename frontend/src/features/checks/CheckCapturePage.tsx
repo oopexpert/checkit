@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatingReason, updateCheckRatings, updateCheckReason, updateCheckUnitReason, type CheckItemUpdate, type CheckStructure, type CheckStructureItem, type CheckStructureRating, type CheckStructureUnit } from '../../api/checks';
+import { fetchCheckStructure, updateCheckQuantity, updateCheckRating, updateCheckRatingNote, updateCheckRatings, updateCheckReason, updateCheckUnitReason, type CheckItemUpdate, type CheckRatingNote, type CheckStructure, type CheckStructureItem, type CheckStructureRating, type CheckStructureUnit } from '../../api/checks';
 import { useOptionalAuth } from '../../auth/AuthProvider';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -22,7 +22,7 @@ import { ForbiddenPage } from '../auth/ForbiddenPage';
 import { useMemberClient, type MemberClientState } from '../clients/useMemberClient';
 import { findNextMissingItem } from './checkProgress';
 import { useCheckAutosave } from './localDraft/useCheckAutosave';
-import type { LocalDraft, LocalDraftStore } from './localDraft/LocalDraftStore';
+import { isRatingNoteKind, type LocalDraft, type LocalDraftStore, type RatingNoteValue } from './localDraft/LocalDraftStore';
 
 export interface CheckCaptureDeps {
   client: string;
@@ -36,7 +36,7 @@ export interface CheckCaptureDeps {
   saveRating?(client: string, check: string, unit: string, item: string, quality: string, value: number | null): Promise<unknown>;
   saveRatings?(client: string, check: string, unit: string, item: string, values: Record<string, number>): Promise<unknown>;
   saveReason?(client: string, check: string, unit: string, item: string, reason: string | null): Promise<unknown>;
-  saveRatingReason?(client: string, check: string, unit: string, item: string, quality: string, reason: string | null): Promise<unknown>;
+  saveRatingNote?(client: string, check: string, unit: string, item: string, quality: string, note: CheckRatingNote): Promise<unknown>;
   saveUnitReason?(client: string, check: string, unit: string, reason: string | null): Promise<unknown>;
   username?: string;
   draftStore?: LocalDraftStore;
@@ -48,7 +48,7 @@ export function CheckCapturePage() {
   const { check = '', unit = '', item = '' } = useParams();
   return <CheckCapture deps={{ client: routeClient, canonicalClient, check, unit, item, membership,
     load: fetchCheckStructure, saveQuantity: updateCheckQuantity, saveRating: updateCheckRating,
-    saveRatingReason: updateCheckRatingReason, saveUnitReason: updateCheckUnitReason }} />;
+    saveRatingNote: updateCheckRatingNote, saveUnitReason: updateCheckUnitReason }} />;
 }
 
 type FieldErrors = Record<string, string>;
@@ -160,6 +160,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const [ratingTexts, setRatingTexts] = useState<Record<string, string>>({});
   const [ratingModes, setRatingModes] = useState<Record<string, boolean>>({});
   const [ratingReasonTexts, setRatingReasonTexts] = useState<Record<string, string>>({});
+  const [commentOpen, setCommentOpen] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<FieldErrors>({});
   const [belowRejected, setBelowRejected] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('saved');
@@ -276,8 +277,9 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     setRatingTexts(Object.fromEntries(current.item.ratings.map((rating) => [rating.qualityElementType,
       current.item.reason || rating.value === null ? '' : formatQuantity(rating.value)])));
     setRatingModes({});
-    setRatingReasonTexts(Object.fromEntries(current.item.ratings.filter((rating) => rating.reasonLevel === 'RATING')
-      .map((rating) => [rating.qualityElementType, rating.reason ?? ''])));
+    setRatingReasonTexts(Object.fromEntries(current.item.ratings.filter((rating) => noteText(rating) !== '')
+      .map((rating) => [rating.qualityElementType, noteText(rating)])));
+    setCommentOpen({});
     setReasonText(current.item.reason ?? ''); setReasonSelected(undefined); setReasonError('');
     setActionError('');
     setErrors({}); setQuantityDirty(false); setSaveState('saved'); setRetrySave(undefined);
@@ -319,10 +321,10 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         restoredErrors[rating.qualityElementType] = frozen(rating.qualityElementType, () => validationMessage(state.rejected, current.item, quantityText, t, current.unit.name));
         rejectedRatings.push(rating.qualityElementType);
       }
-      const reasonField = `${current.unit.name}/${current.item.checkElementType}/ratingReason/${rating.qualityElementType}`;
-      const reasonState = autosave.fields[reasonField];
+      const reasonField = `${current.unit.name}/${current.item.checkElementType}/ratingNote/${rating.qualityElementType}`;
+      const reasonState = autosave.fields[reasonField] ?? autosave.fields[reasonField.replace('/ratingNote/', '/ratingReason/')];
       if (typeof reasonState === 'object' && 'rejected' in reasonState) {
-        restoredErrors[ratingReasonErrorKey(rating.qualityElementType)] = frozen(ratingReasonErrorKey(rating.qualityElementType), () => reasonState.rejected === 'REASON_TOO_LONG'
+        restoredErrors[ratingNoteErrorKey(rating.qualityElementType)] = frozen(ratingNoteErrorKey(rating.qualityElementType), () => reasonState.rejected === 'REASON_TOO_LONG'
           ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired'));
       }
     }
@@ -379,14 +381,14 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         // Eine zu kleine Menge zeigt keinen Text (der Widerspruch wird an den zu hohen Bewertungen erklaert), nur den roten Rand.
         const quantityBelow = code === 'QUANTITY_BELOW_VALUES';
         const field = errorField === 'reason' ? 'reason' : quantityBelow || error.fieldErrors[0]?.field === 'quantity' ? 'quantity' : errorField;
-        const isRatingReason = field.startsWith('ratingReason:');
-        const message = field === 'reason' || isRatingReason
+        const isRatingNote = field.startsWith('ratingNote:');
+        const message = field === 'reason' || isRatingNote
           ? code === 'REASON_TOO_LONG' ? t('checks.capture.reasonTooLong') : t('checks.capture.reasonRequired')
           : validationMessage(code, current?.item, quantityText, t, current?.unit.name);
         if (!quantityBelow) setErrors((previousErrors) => ({ ...previousErrors, [field]: message }));
         else setBelowRejected(true);
         window.requestAnimationFrame(() => (quantityBelow ? null : field === 'quantity' ? quantityRef.current : field === 'reason' ? reasonRef.current
-          : errorField.startsWith('ratingReason:') ? ratingReasonRefs.current[errorField.slice('ratingReason:'.length)]
+          : errorField.startsWith('ratingNote:') ? ratingReasonRefs.current[errorField.slice('ratingNote:'.length)]
             : ratingRefs.current[errorField])?.focus());
       } else {
         if (hasDraftOwner && (error as { persisted?: boolean } | null)?.persisted === true && error instanceof ApiError && (error.code === 'SESSION_EXPIRED' || error.code === 'NOT_AUTHENTICATED' || error.code === 'BACKEND_UNREACHABLE' || error.status === 503)) {
@@ -402,7 +404,7 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
         setSaveState('failed');
         setRetrySave(() => action);
         window.requestAnimationFrame(() => (errorField === 'reason' ? reasonRef.current
-          : errorField.startsWith('ratingReason:') ? ratingReasonRefs.current[errorField.slice('ratingReason:'.length)]
+          : errorField.startsWith('ratingNote:') ? ratingReasonRefs.current[errorField.slice('ratingNote:'.length)]
             : ratingRefs.current[errorField])?.focus());
       }
       return false;
@@ -484,54 +486,54 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
   const setRatingMode = async (rating: CheckStructureRating, evaluated: boolean) => {
     if (!current || readOnly || completedConflictRef.current || saveState === 'saving' || itemReasoned(current.item, reasonSelected)) return;
     const quality = rating.qualityElementType;
-    const storedReason = rating.reasonLevel === 'RATING' ? rating.reason ?? '' : '';
-    const localReason = autosave.localDrafts.find((draft) => draft.unit === current.unit.name
-      && draft.item === current.item.checkElementType && draft.kind === 'ratingReason' && draft.quality === quality);
-    const activeReason = localReason ? localReason.value as string | null : storedReason || null;
+    // Der Text bleibt beim Wechsel erhalten: Begruendung (nicht bewertet) und Kommentar (bewertet) sind dasselbe Feld.
+    const text = ratingReasonTexts[quality] ?? noteText(rating);
     setRatingModes((previous) => ({ ...previous, [quality]: evaluated }));
-    setRatingReasonTexts((previous) => previous[quality] === undefined
-      ? { ...previous, [quality]: activeReason ?? '' } : previous);
-    setErrors((previous) => ({ ...previous, [ratingReasonErrorKey(quality)]: '' }));
+    setRatingReasonTexts((previous) => ({ ...previous, [quality]: text }));
+    setErrors((previous) => ({ ...previous, [ratingNoteErrorKey(quality)]: '' }));
     if (!evaluated) {
       setRatingTexts((previous) => ({ ...previous, [quality]: '' }));
-      setRatingReasonTexts((previous) => ({ ...previous, [quality]: activeReason ?? '' }));
+      // Mit Text wird der Zustand sofort gesendet; ohne Text fehlt noch die Pflicht-Begruendung, dann bleibt es lokal.
+      if (text.trim()) await saveRatingNote(quality, true, text);
       return;
     }
-    if (rating.reasonLevel !== 'RATING' && !localReason) {
-      setRatingReasonTexts((previous) => ({ ...previous, [quality]: '' }));
-      setRatingTexts((previous) => ({ ...previous, [quality]: rating.value === null ? '' : formatQuantity(rating.value) }));
-      return;
-    }
-    setRatingReasonTexts((previous) => ({ ...previous, [quality]: '' }));
-    await saveRatingReason(quality, null);
+    setRatingTexts((previous) => ({ ...previous, [quality]: rating.value === null ? '' : formatQuantity(rating.value) }));
+    if (text.trim()) setCommentOpen((previous) => ({ ...previous, [quality]: true }));
+    await saveRatingNote(quality, false, text);
   };
 
-  const saveRatingReason = async (quality: string, reason: string | null, focusInvalid = true) => {
+  const saveRatingNote = async (quality: string, notRated: boolean, comment: string, focusInvalid = true) => {
     if (!current || readOnly || completedConflictRef.current) return false;
     const stored = current.item.ratings.find((rating) => rating.qualityElementType === quality);
-    if (reason !== null && stored?.reasonLevel === 'RATING' && stored.reason === reason.trim()
-      && !autosave.localDrafts.some((draft) => draft.kind === 'ratingReason' && draft.unit === current.unit.name
-        && draft.item === current.item.checkElementType && draft.quality === quality)) return true;
-    const errorKey = ratingReasonErrorKey(quality);
-    if (reason !== null && !reason.trim()) {
+    const text = comment.trim();
+    if (stored && (stored.reasonLevel === 'RATING') === notRated && noteText(stored).trim() === text
+      && !hasLocalRatingNote(autosave.localDrafts, current.unit.name, current.item.checkElementType, quality)) return true;
+    const errorKey = ratingNoteErrorKey(quality);
+    if (notRated && !text) {
       setErrors((previous) => ({ ...previous, [errorKey]: t('checks.capture.reasonRequired') }));
       if (focusInvalid) ratingReasonRefs.current[quality]?.focus();
       return true;
     }
-    if (reason !== null && reason.trim().length > 500) {
+    if (text.length > 500) {
       setErrors((previous) => ({ ...previous, [errorKey]: t('checks.capture.reasonTooLong') }));
       if (focusInvalid) ratingReasonRefs.current[quality]?.focus();
       return true;
     }
+    const note: RatingNoteValue = { notRated, comment: text || null };
     const saved = await save(() => saveDraft({ unit: current.unit.name, item: current.item.checkElementType,
-      quality, kind: 'ratingReason', value: reason?.trim() ?? null }), `ratingReason:${quality}`);
+      quality, kind: 'ratingNote', value: note }), errorKey);
     if (saved) {
-      setRatingReasonTexts((previous) => ({ ...previous, [quality]: reason?.trim() ?? '' }));
-      setRatingModes((previous) => ({ ...previous, [quality]: reason === null }));
-      setRatingTexts((previous) => ({ ...previous, [quality]: '' }));
+      setRatingReasonTexts((previous) => ({ ...previous, [quality]: text }));
+      setRatingModes((previous) => ({ ...previous, [quality]: !notRated }));
+      if (notRated) setRatingTexts((previous) => ({ ...previous, [quality]: '' }));
       setErrors((previous) => ({ ...previous, [errorKey]: '' }));
     }
     return saved;
+  };
+
+  const toggleComment = (quality: string, open: boolean) => {
+    setCommentOpen((previous) => ({ ...previous, [quality]: !open }));
+    if (!open) window.requestAnimationFrame(() => ratingReasonRefs.current[quality]?.focus());
   };
 
   const fillRating = async (quality: string) => {
@@ -568,13 +570,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     if (!readOnly) {
       for (const rating of current?.item.ratings ?? []) {
         if (!current || !ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)) continue;
-        const reason = ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? '';
+        const reason = ratingReasonTexts[rating.qualityElementType] ?? noteText(rating);
         if (!reason.trim()) {
-          setErrors((previous) => ({ ...previous, [ratingReasonErrorKey(rating.qualityElementType)]: t('checks.capture.reasonRequired') }));
+          setErrors((previous) => ({ ...previous, [ratingNoteErrorKey(rating.qualityElementType)]: t('checks.capture.reasonRequired') }));
           ratingReasonRefs.current[rating.qualityElementType]?.focus();
           return;
         }
-        if (!await saveRatingReason(rating.qualityElementType, reason, false)) return;
+        if (!await saveRatingNote(rating.qualityElementType, true, reason, false)) return;
       }
       if (!await commitQuantity()) return;
       for (const rating of current?.item.ratings ?? []) if (!await commitRating(rating.qualityElementType)) return;
@@ -625,14 +627,14 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
       setActionError('');
       for (const rating of current.item.ratings) {
         if (ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)
-          && !(ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? '').trim()) {
-          setErrors((previous) => ({ ...previous, [ratingReasonErrorKey(rating.qualityElementType)]: t('checks.capture.reasonRequired') }));
+          && !(ratingReasonTexts[rating.qualityElementType] ?? noteText(rating)).trim()) {
+          setErrors((previous) => ({ ...previous, [ratingNoteErrorKey(rating.qualityElementType)]: t('checks.capture.reasonRequired') }));
           ratingReasonRefs.current[rating.qualityElementType]?.focus();
           return;
         }
         if (ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)
-          && !await saveRatingReason(rating.qualityElementType,
-            ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? '', false)) return;
+          && !await saveRatingNote(rating.qualityElementType, true,
+            ratingReasonTexts[rating.qualityElementType] ?? noteText(rating), false)) return;
       }
       if (current.item.ratings.every((rating) => ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes))) {
         await navigateWithUnfinishedInputBypass(next ? itemPath({ unit: next.unit.name, item: next.item.checkElementType }) : summaryPath);
@@ -841,12 +843,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
          <div className={`check-capture__ratings${readOnly && !completedConflict ? ' check-capture__ratings--readonly' : ''}`} hidden={!readOnly && itemReasoned(current.item, reasonSelected)}><p className="check-capture__column-heading">{t('checks.capture.ratingsHeading')}</p>
             {current.item.ratings.map((rating, index) => <CaptureRatingRow key={rating.qualityElementType} rating={rating} index={index}
               quantityText={unitExcluded ? '' : quantityText} valueText={ratingTexts[rating.qualityElementType] ?? ''}
-              reasonText={ratingReasonTexts[rating.qualityElementType] ?? rating.reason ?? ''}
-              reasonError={errors[ratingReasonErrorKey(rating.qualityElementType)] ?? errors.reason ?? ''}
+              reasonText={ratingReasonTexts[rating.qualityElementType] ?? noteText(rating)}
+              reasonError={errors[ratingNoteErrorKey(rating.qualityElementType)] ?? errors.reason ?? ''}
               valueError={shownErrors[rating.qualityElementType] ?? ''}
               error={saveState === 'failed' ? t('checks.capture.status.failed') : ''}
                local={!itemReasoned(current.item, reasonSelected) && (hasLocalRating(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType)
-                 || hasLocalRatingReason(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType))}
+                 || hasLocalRatingNote(autosave.localDrafts, current.unit.name, current.item.checkElementType, rating.qualityElementType))}
                  readOnly={readOnly} showReadOnlyControls={completedConflict} busy={saveState === 'saving'} itemNotRated={itemReasoned(current.item, reasonSelected)} unitExcluded={unitExcluded} unitReason={current.unit.reason ?? ''}
                 evaluated={!ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)}
               valueRef={(element) => { ratingRefs.current[rating.qualityElementType] = element; }}
@@ -857,8 +859,13 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
               onValueEscape={() => { const latest = current.item.ratings.find((entry) => entry.qualityElementType === rating.qualityElementType);
                 setRatingTexts((values) => ({ ...values, [rating.qualityElementType]: latest?.value === null || latest?.value === undefined ? '' : formatQuantity(latest.value) }));
                 setErrors((previous) => ({ ...previous, [rating.qualityElementType]: '' })); }}
-              onReasonChange={(value) => { setRatingReasonTexts((values) => ({ ...values, [rating.qualityElementType]: value })); setErrors((prev) => ({ ...prev, [ratingReasonErrorKey(rating.qualityElementType)]: '' })); }}
-              onReasonBlur={() => { void saveRatingReason(rating.qualityElementType, ratingReasonTexts[rating.qualityElementType] ?? ''); }}
+              onReasonChange={(value) => { setRatingReasonTexts((values) => ({ ...values, [rating.qualityElementType]: value }));
+                // Wer im Kommentar schreibt, behaelt den Bereich offen, auch wenn der Text ganz geleert wird.
+                if (!ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes)) setCommentOpen((previous) => previous[rating.qualityElementType] === undefined ? { ...previous, [rating.qualityElementType]: true } : previous); setErrors((prev) => ({ ...prev, [ratingNoteErrorKey(rating.qualityElementType)]: '' })); }}
+              onReasonBlur={() => { void saveRatingNote(rating.qualityElementType, ratingIsReasoned(rating.qualityElementType, current.item.ratings, ratingModes),
+                ratingReasonTexts[rating.qualityElementType] ?? noteText(rating)); }}
+              commentOpen={commentOpen[rating.qualityElementType] ?? noteText(rating).trim() !== ''}
+              onCommentToggle={() => toggleComment(rating.qualityElementType, commentOpen[rating.qualityElementType] ?? noteText(rating).trim() !== '')}
               onModeChange={(evaluated) => { void setRatingMode(rating, evaluated); }}
               onEverythingOk={() => { void fillRating(rating.qualityElementType); }}
               text={(key, params) => String(t(key, params as never))} />)}
@@ -930,11 +937,11 @@ function findUnfinishedCaptureInput({ current, quantityText, quantityDirty, erro
     const reasonActive = ratingModes[quality] === false || ratingModes[quality] === undefined && rating.reasonLevel === 'RATING';
     if (reasonActive && rating.reasonLevel !== 'RATING' && !ratingReasonTexts[quality]?.trim()) return { item: quality, reason: 'missing' };
     const reason = ratingReasonTexts[quality]?.trim();
-    if (reasonActive && reason && !(rating.reasonLevel === 'RATING' && rating.reason === reason)
-      && !localDraftMatches(localDrafts, current.unit.name, current.item.checkElementType, 'ratingReason', quality, reason)) {
+    if (reasonActive && reason && !(rating.reasonLevel === 'RATING' && noteText(rating) === reason)
+      && !localNoteMatches(localDrafts, current.unit.name, current.item.checkElementType, quality, reason)) {
       return { item: quality, reason: 'unsaved' };
     }
-    if (errors[ratingReasonErrorKey(quality)] || errors[quality]) return { item: quality, reason: 'invalid' };
+    if (errors[ratingNoteErrorKey(quality)] || errors[quality]) return { item: quality, reason: 'invalid' };
   }
 
   const quantityInvalid = Boolean(errors.quantity) || quantityDirty && isInputIssue(parseQuantity(quantityText));
@@ -946,6 +953,12 @@ function findUnfinishedCaptureInput({ current, quantityText, quantityDirty, erro
 function localDraftMatches(drafts: LocalDraft[], unit: string, item: string, kind: LocalDraft['kind'], quality: string | undefined, value: string): boolean {
   return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.kind === kind
     && draft.quality === quality && String(draft.value ?? '').trim() === value);
+}
+
+/** Wartender Notiz-Eintrag (neu oder Altbestand) mit demselben Text im Zustand nicht bewertet. */
+function localNoteMatches(drafts: LocalDraft[], unit: string, item: string, quality: string, text: string): boolean {
+  return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.quality === quality && isRatingNoteKind(draft.kind)
+    && (draft.kind === 'ratingReason' ? String(draft.value ?? '').trim() === text : (draft.value as RatingNoteValue).notRated && (draft.value as RatingNoteValue).comment?.trim() === text));
 }
 
 function applyItemUpdate(structure: CheckStructure, unitName: string, updatedItem: CheckItemUpdate): CheckStructure {
@@ -1016,7 +1029,12 @@ async function sendDraft(deps: CheckCaptureDeps, client: string, check: string, 
   if (draft.kind === 'quantity') return (deps.saveQuantity ?? updateCheckQuantity)(client, check, draft.unit, draft.item, draft.value as number | null);
   if (draft.kind === 'unitReason') return (deps.saveUnitReason ?? updateCheckUnitReason)(client, check, draft.unit, draft.value as string | null);
   if (draft.kind === 'reason') return (deps.saveReason ?? updateCheckReason)(client, check, draft.unit, draft.item, draft.value as string | null);
-  if (draft.kind === 'ratingReason') return (deps.saveRatingReason ?? updateCheckRatingReason)(client, check, draft.unit, draft.item, draft.quality ?? '', draft.value as string | null);
+  if (draft.kind === 'ratingNote') return (deps.saveRatingNote ?? updateCheckRatingNote)(client, check, draft.unit, draft.item, draft.quality ?? '', draft.value as RatingNoteValue);
+  // Altbestand vor US-F1.1: Wert = Begruendung (nicht bewertet) oder null (Begruendung entfaellt), wie die alte Route.
+  if (draft.kind === 'ratingReason') {
+    const legacyReason = draft.value as string | null;
+    return (deps.saveRatingNote ?? updateCheckRatingNote)(client, check, draft.unit, draft.item, draft.quality ?? '', { notRated: legacyReason !== null, comment: legacyReason });
+  }
   if (draft.kind === 'ratings') return (deps.saveRatings ?? updateCheckRatings)(client, check, draft.unit, draft.item, draft.value as Record<string, number>);
   return (deps.saveRating ?? updateCheckRating)(client, check, draft.unit, draft.item, draft.quality ?? '', draft.value as number | null);
 }
@@ -1032,30 +1050,45 @@ function applyLocalDrafts(structure: CheckStructure, drafts: LocalDraft[]): Chec
       if (unitReason) {
         const reason = unitReason;
         return { ...item, quantity: null, reason: null, ratings: item.ratings.map((rating) => ({ ...rating, value: null,
-          reason, reasonLevel: 'UNIT' as const, state: 'REASONED' })) };
+          reason, reasonLevel: 'UNIT' as const, comment: null, state: 'REASONED' })) };
       }
       if (!matching.length) return item;
       const quantity = matching.find((draft) => draft.kind === 'quantity');
       const reason = matching.find((draft) => draft.kind === 'reason');
       const ratings = item.ratings.map((rating): CheckStructureRating => {
         const batch = matching.find((entry) => entry.kind === 'ratings');
-        const batchValues = batch?.value && typeof batch.value === 'object' ? batch.value : undefined;
+        const batchValues = batch?.value && typeof batch.value === 'object' ? batch.value as Record<string, number | null> : undefined;
         const batchValue = batchValues?.[rating.qualityElementType];
         if (batch && batchValue !== undefined) return { ...rating, value: batchValue, state: batchValue === null ? 'MISSING' : 'RATED' };
-        const latestDraft = matching.filter((entry) => (entry.kind === 'rating' || entry.kind === 'ratingReason')
-          && entry.quality === rating.qualityElementType)
-          .reduce<LocalDraft | undefined>((latest, entry) => !latest || entry.enteredAt > latest.enteredAt ? entry : latest, undefined);
-        if (!latestDraft) return rating;
-        if (latestDraft.kind === 'ratingReason') return latestDraft.value
-          ? { ...rating, value: null, reason: latestDraft.value as string, reasonLevel: 'RATING' as const, state: 'REASONED' }
-          : { ...rating, value: null, reason: null, reasonLevel: null, state: item.reason ? 'REASONED' : 'MISSING' };
-        return { ...rating, value: latestDraft.value as number | null,
-          reason: null, reasonLevel: null, state: latestDraft.value === null ? 'MISSING' : 'RATED' };
+        // Wert und Notiz sind unabhaengig: die wartenden Eintraege der Zeile werden in Eingabereihenfolge nacheinander angewendet.
+        return matching.filter((entry) => (entry.kind === 'rating' || isRatingNoteKind(entry.kind)) && entry.quality === rating.qualityElementType)
+          .sort((a, b) => a.enteredAt - b.enteredAt)
+          .reduce<CheckStructureRating>((line, entry) => applyLineDraft(line, entry, Boolean(item.reason)), rating);
       });
       return { ...item, ...(quantity ? { quantity: quantity.value as number | null } : {}), ...(reason ? { reason: reason.value as string | null } : {}), ratings };
     }) };
   });
   return { ...structure, units };
+}
+
+/** Wendet einen wartenden Wert- oder Notizeintrag auf eine Zeile an; der Text einer nicht bewerteten Zeile bleibt als Kommentar, wenn ein Wert folgt. */
+function applyLineDraft(rating: CheckStructureRating, draft: LocalDraft, itemReasoned: boolean): CheckStructureRating {
+  const wasNotRated = rating.reasonLevel === 'RATING';
+  const keptComment = rating.comment ?? (wasNotRated ? rating.reason ?? null : null);
+  if (draft.kind === 'rating') {
+    return { ...rating, value: draft.value as number | null, reason: null, reasonLevel: null, comment: keptComment,
+      state: draft.value === null ? 'MISSING' : 'RATED' };
+  }
+  if (draft.kind === 'ratingReason') {
+    const legacyReason = draft.value as string | null;
+    return legacyReason
+      ? { ...rating, value: null, reason: legacyReason, reasonLevel: 'RATING', comment: legacyReason, state: 'REASONED' }
+      : { ...rating, value: null, reason: null, reasonLevel: null, comment: null, state: itemReasoned ? 'REASONED' : 'MISSING' };
+  }
+  const note = draft.value as RatingNoteValue;
+  if (note.notRated) return { ...rating, value: null, reason: note.comment, reasonLevel: 'RATING', comment: note.comment, state: 'REASONED' };
+  return { ...rating, reason: wasNotRated ? null : rating.reason, reasonLevel: wasNotRated ? null : rating.reasonLevel, comment: note.comment,
+    state: wasNotRated ? itemReasoned ? 'REASONED' : 'MISSING' : rating.state };
 }
 
 function hasLocalDraft(drafts: LocalDraft[], unit: string, item: string, kind: LocalDraft['kind']): boolean {
@@ -1066,11 +1099,16 @@ function hasLocalRating(drafts: LocalDraft[], unit: string, item: string, qualit
   return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.kind === 'rating' && draft.quality === quality);
 }
 
-function hasLocalRatingReason(drafts: LocalDraft[], unit: string, item: string, quality: string): boolean {
-  return drafts.some((draft) => draft.unit === unit && draft.item === item && draft.kind === 'ratingReason' && draft.quality === quality);
+function hasLocalRatingNote(drafts: LocalDraft[], unit: string, item: string, quality: string): boolean {
+  return drafts.some((draft) => draft.unit === unit && draft.item === item && isRatingNoteKind(draft.kind) && draft.quality === quality);
 }
 
-function ratingReasonErrorKey(quality: string): string { return `ratingReason:${quality}`; }
+/** Text der Zeile: Begruendung (nicht bewertet) oder Kommentar (bewertet); aeltere Strukturen ohne `comment` fallen auf die Begruendung zurueck. */
+function noteText(rating: CheckStructureRating): string {
+  return rating.comment ?? (rating.reasonLevel === 'RATING' ? rating.reason ?? '' : '');
+}
+
+function ratingNoteErrorKey(quality: string): string { return `ratingNote:${quality}`; }
 
 function ratingIsReasoned(quality: string, ratings: CheckStructureRating[], modes: Record<string, boolean>): boolean {
   return modes[quality] === false || modes[quality] === undefined

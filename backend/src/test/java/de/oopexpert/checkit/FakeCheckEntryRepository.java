@@ -62,11 +62,12 @@ public class FakeCheckEntryRepository extends CheckEntryRepositoryPort {
         return mutate(scope, id, unit, item, state -> CheckItemRules.setRating(state, quality, value));
     }
 
-    @Override public CheckEntry putRatingReason(CheckScope scope, UUID id, long unit, long item, long quality, String reason) {
-        recordedCalls.add("putRatingReason:" + id);
+    @Override public CheckEntry putRatingNote(CheckScope scope, UUID id, long unit, long item, long quality, boolean notRated,
+            String comment) {
+        recordedCalls.add("putRatingNote:" + id);
         visible(scope, id);
         requireUnitIncluded(scope, id, unit);
-        return mutate(scope, id, unit, item, state -> CheckItemRules.setRatingReason(state, quality, reason));
+        return mutate(scope, id, unit, item, state -> CheckItemRules.setRatingNote(state, quality, notRated, comment));
     }
 
     @Override public CheckEntry putRatings(CheckScope scope, UUID id, long unit, long item, Map<Long, BigDecimal> values) {
@@ -107,14 +108,14 @@ public class FakeCheckEntryRepository extends CheckEntryRepositoryPort {
             entries.keySet().removeIf(key -> key.clientId() == scope.clientId() && key.checkId().equals(id)
                     && key.unitId() == unit);
         }
-        return new CheckEntry(null, null, Map.of(), Map.of(), normalized);
+        return new CheckEntry(null, null, Map.of(), Map.of(), Map.of(), normalized);
     }
 
     @Override public CheckEntry find(CheckScope scope, UUID id, long unit, long item) {
         recordedCalls.add("findEntry:" + id);
         CheckEntry entry = entries.getOrDefault(new EntryId(scope.clientId(), id, unit, item), new CheckEntry(null, null, Map.of()));
         String unitReason = excludedUnits.get(new UnitEntryId(scope.clientId(), id, unit));
-        return new CheckEntry(entry.quantity(), entry.reason(), entry.ratings(), entry.notRated(), unitReason);
+        return new CheckEntry(entry.quantity(), entry.reason(), entry.ratings(), entry.notRated(), entry.comments(), unitReason);
     }
 
     private CheckEntry mutate(CheckScope scope, UUID id, long unit, long item,
@@ -122,7 +123,8 @@ public class FakeCheckEntryRepository extends CheckEntryRepositoryPort {
         var key = new EntryId(scope.clientId(), id, unit, item);
         CheckEntry current = entries.getOrDefault(key, new CheckEntry(null, null, Map.of()));
         String unitReason = excludedUnits.get(new UnitEntryId(scope.clientId(), id, unit));
-        CheckEntry changed = mutation.apply(new CheckEntry(current.quantity(), current.reason(), current.ratings(), current.notRated(), unitReason));
+        CheckEntry changed = mutation.apply(new CheckEntry(current.quantity(), current.reason(), current.ratings(),
+                current.notRated(), current.comments(), unitReason));
         if (changed.isEmpty()) entries.remove(key);
         else entries.put(key, changed);
         return changed;

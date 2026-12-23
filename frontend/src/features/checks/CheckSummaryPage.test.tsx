@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -53,6 +53,39 @@ describe('CheckSummary', () => {
     expect(screen.getByText('2 Zeilen wurden begründet nicht bewertet.')).toBeInTheDocument();
   });
 
+  it('zeigt den Abschnitt Kommentare nur bei n größer 0, nur für bewertete Zeilen, als reinen Text in Strukturreihenfolge', async () => {
+    const rating = (quality: string, value: number | null, state: string, comment: string | null, reasonLevel: 'RATING' | null = null) =>
+      ({ qualityElementType: quality, value, state, reason: reasonLevel ? comment : null, reasonLevel, comment });
+    const structure: CheckStructure = { ...sample, units: [
+      { name: 'WC 1', category: 'Sanitär', items: [{ checkElementType: 'Spiegel', unit: 'Stück', defaultQuantity: 2, quantity: 2, reason: null, ratings: [
+        rating('Sauberkeit', 2, 'RATED', 'Spiegel <b>gesprungen</b>'),
+        rating('Geruch', null, 'MISSING', '  nur Kommentar, kein Wert '),
+        rating('Glanz', null, 'REASONED', 'Nicht zugänglich', 'RATING'),
+        rating('Zustand', 2, 'RATED', null),
+        rating('Rand', 2, 'RATED', '   '),
+      ] }] },
+      { name: 'Flur', category: 'Flur', items: [{ checkElementType: 'Boden', unit: 'm²', defaultQuantity: 1, quantity: 1, reason: null,
+        ratings: [rating('sauber', 1, 'RATED', 'Fleck im Eck')] }] },
+    ] };
+    const view = renderPage({ load: async () => structure });
+    const heading = await screen.findByRole('heading', { name: 'Kommentare (3)' });
+    const entries = within(heading.closest('section') as HTMLElement).getAllByRole('listitem').map((entry) => entry.textContent);
+    expect(entries).toEqual([
+      'WC 1 / Spiegel / Sauberkeit: Spiegel <b>gesprungen</b>',
+      'WC 1 / Spiegel / Geruch: nur Kommentar, kein Wert',
+      'Flur / Boden / sauber: Fleck im Eck',
+    ]);
+    expect(view.container.querySelector('.check-summary__comments b')).toBeNull();
+    expect(view.container.textContent).not.toContain('Nicht zugänglich');
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
+  it('zeigt ohne Kommentare keinen Abschnitt und keinen Zähler 0', async () => {
+    renderPage();
+    await screen.findByText('4 Bewertungen fehlen.');
+    expect(screen.queryByRole('heading', { name: /Kommentare/u })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kommentare \(/u)).not.toBeInTheDocument();
+  });
   it('zeigt komplett nicht bewertete Prüfobjekte mit Namen separat und lässt Abschlussaktion für fehlende Bewertungen unverändert', async () => {
     renderPage({ load: async () => ({ ...sample, summary: { ...sample.summary, excludedUnits: 2, excludedUnitNames: ['WC 2', 'WC 10'] } }) });
     expect(await screen.findByText('2 Prüfobjekte komplett nicht bewertet: WC 2, WC 10')).toBeInTheDocument();

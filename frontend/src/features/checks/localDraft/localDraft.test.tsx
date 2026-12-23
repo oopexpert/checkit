@@ -233,12 +233,48 @@ describe('localDraft', () => {
     expect(await store.listByCheck(context.client, context.check, context.username)).toHaveLength(0);
   });
 
+  it('CHECK_COMPLETED verwirft Kommentar-Entwürfe (ratingNote) mit Zahl', async () => {
+    const store = new MemoryDraftStore();
+    await store.put(makeDraft({ id: 'note', kind: 'ratingNote', value: { notRated: false, comment: 'Spiegel gesprungen' } }));
+    const send = vi.fn().mockRejectedValue(new ApiError(409, 'CHECK_COMPLETED'));
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send }));
+    await waitFor(() => expect(result.current.status).toBe('completed'));
+    expect(result.current.unacceptedCount).toBe(1);
+    expect(result.current.pendingCount).toBe(0);
+    expect(await store.listByCheck(context.client, context.check, context.username)).toEqual([]);
+  });
+
+  it('Sitzungsablauf erhält einen Kommentar-Entwurf (ratingNote) und sendet ihn nach Anmeldung unverändert', async () => {
+    const store = new MemoryDraftStore();
+    const note = { unit: 'WC 1', item: 'Mülleimer', quality: 'sauber', kind: 'ratingNote' as const, value: { notRated: false, comment: 'Spiegel gesprungen' } };
+    const send = vi.fn().mockRejectedValueOnce(new ApiError(401, 'SESSION_EXPIRED')).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useCheckAutosave({ ...context, store, send }));
+    await act(async () => { await expect(result.current.persistAndSend(note)).rejects.toMatchObject({ code: 'SESSION_EXPIRED' }); });
+    expect(await store.listByCheck(context.client, context.check, context.username)).toMatchObject([{ kind: 'ratingNote', value: note.value }]);
+    act(() => { window.dispatchEvent(new Event('checkit:session-changed')); });
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls[1][0]).toMatchObject({ kind: 'ratingNote', quality: 'sauber', value: { notRated: false, comment: 'Spiegel gesprungen' } });
+    expect(await store.listByCheck(context.client, context.check, context.username)).toEqual([]);
+  });
+
+  it('ITEM_NOT_RATED und UNIT_EXCLUDED beim direkten Senden ohne Zwischenspeicher zählen Kommentar-Entwürfe mit', async () => {
+    const note = { unit: 'WC 1', item: 'Mülleimer', quality: 'sauber', kind: 'ratingNote' as const, value: { notRated: false, comment: 'x' } };
+    const onItemNotRated = vi.fn();
+    const onUnitExcluded = vi.fn();
+    const send = vi.fn().mockRejectedValueOnce(new ApiError(409, 'ITEM_NOT_RATED')).mockRejectedValueOnce(new ApiError(409, 'UNIT_EXCLUDED'));
+    const { result } = renderHook(() => useCheckAutosave({ client: context.client, check: context.check, send, onItemNotRated, onUnitExcluded }));
+    await act(async () => { await result.current.persistAndSend(note); });
+    expect(onItemNotRated).toHaveBeenCalledWith(1);
+    await act(async () => { await result.current.persistAndSend(note); });
+    expect(onUnitExcluded).toHaveBeenCalledWith(1);
+  });
   it('ITEM_NOT_RATED verwirft alle Entwürfe des Prüfmerkmals, meldet die Zahl und sendet andere weiter', async () => {
     const store = new MemoryDraftStore();
     const matching = [
       makeDraft({ id: 'excluded-quantity', kind: 'quantity', quality: undefined, value: 3 }),
       makeDraft({ id: 'excluded-rating', kind: 'rating', value: 2 }),
       makeDraft({ id: 'excluded-reason', kind: 'ratingReason', value: 'nicht zugänglich' }),
+      makeDraft({ id: 'excluded-note', kind: 'ratingNote', quality: 'geleert', value: { notRated: false, comment: 'Spiegel gesprungen' } }),
     ];
     const unrelated = makeDraft({ id: 'other-item', item: 'Waschbecken' });
     await Promise.all([...matching, unrelated].map((draft) => store.put(draft)));
@@ -250,7 +286,7 @@ describe('localDraft', () => {
 
     await waitFor(() => expect(result.current.pendingCount).toBe(0));
 
-    expect(onItemNotRated).toHaveBeenCalledWith(3);
+    expect(onItemNotRated).toHaveBeenCalledWith(4);
     expect(send.mock.calls.map(([draft]) => draft.item)).toEqual(['Mülleimer', 'Waschbecken']);
     expect(await store.listByCheck(context.client, context.check, context.username)).toEqual([]);
     expect(result.current.fields['WC 1/Mülleimer/quantity/']).toBeUndefined();
@@ -264,6 +300,7 @@ describe('localDraft', () => {
       makeDraft({ id: 'excluded-rating', kind: 'rating', value: 2 }),
       makeDraft({ id: 'excluded-reason', kind: 'ratingReason', value: 'nicht zugänglich' }),
       makeDraft({ id: 'excluded-item-reason', kind: 'reason', value: 'Baustelle' }),
+      makeDraft({ id: 'excluded-note', kind: 'ratingNote', quality: 'geleert', value: { notRated: false, comment: 'Spiegel gesprungen' } }),
     ];
     const unrelated = makeDraft({ id: 'other-unit', unit: 'WC 2' });
     await Promise.all([...stale, unrelated].map((draft) => store.put(draft)));
@@ -274,7 +311,7 @@ describe('localDraft', () => {
     const { result } = renderHook(() => useCheckAutosave({ ...context, store, send, onUnitExcluded }));
 
     await waitFor(() => expect(result.current.pendingCount).toBe(0));
-    expect(onUnitExcluded).toHaveBeenCalledWith(4);
+    expect(onUnitExcluded).toHaveBeenCalledWith(5);
     expect(send.mock.calls.map(([draft]) => draft.unit)).toEqual(['WC 1', 'WC 2']);
     expect(await store.listByCheck(context.client, context.check, context.username)).toEqual([]);
   });

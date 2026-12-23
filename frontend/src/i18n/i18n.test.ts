@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import de from './locales/de.json';
+import en from './locales/en.json';
 
 const sources = import.meta.glob(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx', '!../test/**'], {
   query: '?raw',
@@ -305,5 +306,26 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.capture).not.toHaveProperty('zeroNext');
     expect(de.checks.overview).not.toHaveProperty('missingSummary_one');
     expect(de.checks.overview).not.toHaveProperty('missingSummary_other');
+  });
+
+  it('enthält die Texte zum Kommentar je Zeile in beiden Sprachen, die Eingaberegel nennt dieselbe Grenze wie der Prüfer', () => {
+    expect(de.checks.capture.commentButton).toBe('Kommentar');
+    expect(de.checks.capture.commentButtonFilled).toBe('Kommentar eingetragen');
+    expect(de.checks.capture.commentToggle).toBe('Kommentar zu {{quality}}');
+    expect(de.checks.capture.commentToggleFilled).toBe('Kommentar zu {{quality}}, Kommentar eingetragen');
+    expect(de.checks.capture.commentHeading).toBe('Kommentar (optional)');
+    expect(de.checks.capture.commentLabel).toBe('Kommentar (optional) zu {{quality}}');
+    expect(de.checks.capture.commentReadOnly).toBe('Kommentar: {{comment}}');
+    expect(de.checks.summary.commentsHeading).toBe('Kommentare ({{count}})');
+    expect(de.checks.summary.commentEntry).toBe('{{unit}} / {{item}} / {{quality}}: {{comment}}');
+    // Hinweis und Fehlertext beschreiben dieselbe Regel wie das Feld (maxLength 500) und der Prüfer (mehr als 500 nach Trim = abgelehnt).
+    expect(de.checks.capture.commentHint).toBe('Höchstens 500 Zeichen.');
+    expect(de.checks.capture.commentHint).toBe(de.checks.capture.reasonTooLong);
+    expect(en.checks.capture.commentHint).toBe('At most 500 characters.');
+    expect(en.checks.capture.commentHint).toBe(en.checks.capture.reasonTooLong);
+    expect(en.checks.capture.commentHeading).toBe('Comment (optional)');
+    expect(en.checks.summary.commentsHeading).toBe('Comments ({{count}})');
+    expect(Object.keys(en.checks.capture).filter((key) => key.startsWith('comment')).sort())
+      .toEqual(Object.keys(de.checks.capture).filter((key) => key.startsWith('comment')).sort());
   });
 });

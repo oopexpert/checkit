@@ -161,6 +161,14 @@ export const checkOverviewScenarios = [
   scenario('delete-forbidden', 'Löschen: keine Berechtigung', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failDeleteWith(403, 'FORBIDDEN'); }),
   scenario('delete-503', 'Löschen: Serverfehler', ({ checkBackend }) => { checkBackend?.replaceStructure('demo-check', overviewBase); checkBackend?.failDeleteWith(503, 'SERVICE_UNAVAILABLE'); }),
 ];
+/** Zeile "bestückt" bewertet (2 von 2), optional mit Kommentar; Zeile "geleert" fehlt noch. */
+function commentStructure(comment: string | null) {
+  return { ...overviewBase, summary: { ...overviewBase.summary, rated: 1, missing: 1, recorded: 1, missingRatings: overviewBase.summary.missingRatings.slice(1, 2) },
+    units: [{ ...overviewBase.units[0], items: [{ ...overviewBase.units[0].items[0], quantity: 2, ratings: [
+      { qualityElementType: 'bestückt', value: 2, state: 'RATED', reason: null, reasonLevel: null, comment },
+      { qualityElementType: 'geleert', value: null, state: 'MISSING', reason: null, reasonLevel: null, comment: null },
+    ] }] }, overviewBase.units[1]] };
+}
 export const checkCaptureScenarios = [
   scenario('unit-excluded-capture', 'Prüfobjekt ausgeschlossen', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
     ...overviewBase, summary: { ...overviewBase.summary, rated: 2, missing: 1, excludedUnits: 1, excludedUnitNames: ['WC 2'], missingRatings: overviewBase.summary.missingRatings.slice(2) },
@@ -210,7 +218,14 @@ export const checkCaptureScenarios = [
   })),
   scenario('rating-reason-required', 'Begründung fehlt', ({ checkBackend }) => {
     checkBackend?.replaceStructure('demo-check', overviewBase);
-    checkBackend?.failRatingReasonWith(422, 'REASON_REQUIRED');
+    checkBackend?.failRatingNoteWith(422, 'REASON_REQUIRED');
+  }),
+  scenario('comment-collapsed', 'Kommentar eingeklappt', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', commentStructure(null))),
+  scenario('comment-open-with-text', 'Kommentar mit Text, aufgeklappt', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', commentStructure('Spiegel gesprungen'))),
+  scenario('comment-on-not-rated', 'Kommentar bleibt beim Wechsel zu nicht bewertet', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', commentStructure('Spiegel gesprungen'))),
+  scenario('comment-too-long', 'Kommentar zu lang', ({ checkBackend }) => {
+    checkBackend?.replaceStructure('demo-check', commentStructure(null));
+    checkBackend?.failRatingNoteWith(422, 'REASON_TOO_LONG');
   }),
   scenario('rating-everything-ok', 'Alles ok', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
   scenario('above-quantity', 'Wert über Menge', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', overviewBase)),
@@ -245,6 +260,9 @@ export const checkSummaryScenarios = [
   })),
   scenario('no-missing', 'Ohne Lücken', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
      ...overviewBase, summary: { ...overviewBase.summary, rated: 3, recorded: 3, missing: 0, missingRatings: [] },
+  })),
+  scenario('with-comments', 'Mit Kommentaren', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
+    ...commentStructure('Spiegel gesprungen'), summary: { ...overviewBase.summary, rated: 1, missing: 0, recorded: 1, missingRatings: [] },
   })),
   scenario('with-missing', 'Mit Lücken', ({ checkBackend }) => checkBackend?.replaceStructure('demo-check', {
       ...overviewBase, summary: { ...overviewBase.summary, missing: 4, reasonedItems: 2,
@@ -797,7 +815,7 @@ export const registry: SandboxEntry[] = [
         username: s.id === 'no-local-storage' ? undefined : 'sandbox', draftStore, persistentDrafts: s.id !== 'no-local-storage',
       load: (client, check) => backend.getStructure(client, check), saveQuantity: (client, check, unit, item, quantity) => backend.saveQuantity(client, check, unit, item, quantity),
         saveRating: (client, check, unit, item, quality, value) => backend.saveRating(client, check, unit, item, quality, value),
-      saveRatingReason: (client, check, unit, item, quality, reason) => backend.saveRatingReason(client, check, unit, item, quality, reason),
+      saveRatingNote: (client, check, unit, item, quality, note) => backend.saveRatingNote(client, check, unit, item, quality, note),
         saveUnitReason: (client, check, unit, reason) => backend.saveUnitReason(client, check, unit, reason),
        saveRatings: (client, check, unit, item, values) => backend.saveRatings(client, check, unit, item, values),
        saveReason: (client, check, unit, item, reason) => backend.saveReason(client, check, unit, item, reason) };

@@ -21,7 +21,9 @@ public class CheckEntryRepositoryPort {
         throw new UnsupportedOperationException();
     }
 
-    public CheckEntry putRatingReason(CheckScope scope, UUID checkId, long unitId, long assignmentId, long qualityId, String reason) {
+    /** Sets the complete note state of one row; {@code comment} is already normalized (trimmed, null = none). */
+    public CheckEntry putRatingNote(CheckScope scope, UUID checkId, long unitId, long assignmentId, long qualityId,
+            boolean notRated, String comment) {
         throw new UnsupportedOperationException();
     }
 

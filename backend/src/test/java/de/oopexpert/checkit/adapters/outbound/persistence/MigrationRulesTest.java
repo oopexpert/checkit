@@ -52,7 +52,8 @@ class MigrationRulesTest {
                 "V15__schema_release.sql", "V16__profile_release.sql", "V17__check_element_default_quantity.sql",
                 "V18__check_record.sql", "V19__check_item_rating.sql", "V20__check_rating_reason.sql",
                 "V21__check_item_reason_exclusive.sql", "V22__check_unit_exclusion.sql",
-                "V23__positive_check_item_quantity.sql", "V24__assignment_log_role_associate.sql"), migrationFileNames());
+                "V23__positive_check_item_quantity.sql", "V24__assignment_log_role_associate.sql",
+                "V25__check_rating_comment.sql"), migrationFileNames());
         String rename = Files.readString(MIGRATIONS.resolve("V17__check_element_default_quantity.sql")).toLowerCase(Locale.ROOT);
         assertEquals(2, Pattern.compile("rename column max_value to default_quantity").matcher(rename).results().count());
         assertTrue(rename.contains("alter table check_element rename constraint ck_check_element_max_value to ck_check_element_default_quantity"));
@@ -130,6 +131,16 @@ class MigrationRulesTest {
         assertTrue(associateRole.contains("add constraint ck_assignment_log_role"));
         assertTrue(associateRole.contains("'manager', 'inspector', 'associate'"));
         assertFalse(associateRole.contains("update "));
+        String ratingComment = Files.readString(MIGRATIONS.resolve("V25__check_rating_comment.sql")).toLowerCase(Locale.ROOT);
+        assertTrue(ratingComment.contains("rename column reason to comment"));
+        assertTrue(ratingComment.contains("add column not_rated boolean not null default false"));
+        assertTrue(ratingComment.indexOf("update check_rating set not_rated = true where value is null")
+                > ratingComment.indexOf("add column not_rated"));
+        assertTrue(ratingComment.indexOf("alter column not_rated drop default")
+                > ratingComment.indexOf("update check_rating"), "Bestand wird vor dem Entfernen des Standardwerts uebernommen");
+        assertTrue(ratingComment.contains("not not_rated and (value is not null or comment is not null)"));
+        assertTrue(ratingComment.contains("not_rated and value is null and comment is not null"));
+        assertFalse(ratingComment.contains("delete "));
     }
 
     private static void assertIndexesEveryForeignKeyColumn(String sql, String name) {
