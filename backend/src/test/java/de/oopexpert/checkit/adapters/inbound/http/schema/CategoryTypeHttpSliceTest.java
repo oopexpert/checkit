@@ -311,6 +311,42 @@ class CategoryTypeHttpSliceTest {
     }
 
     @Test
+    void removalOfAssignmentWithOnlyAutomaticCheckElementsSucceeds() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        app.categoryTypeRepository().addAutoCreatedCheckElements(1, 1, List.of("WC", "Flur"));
+
+        HttpResponse<String> removed = manager.delete(base + "/Sauberkeit");
+
+        assertEquals(204, removed.statusCode());
+        assertTrue(app.categoryTypeRepository().autoCreatedCheckElements(1, 1).isEmpty(),
+                "automatisch angelegte Standardmengen verschwinden mit der Zuordnung");
+    }
+
+    @Test
+    void removalBlockedByManualCheckElementNamesOnlyManualUnitsAndKeepsAutomaticOnes() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        app.categoryTypeRepository().addAutoCreatedCheckElements(1, 1, List.of("WC", "Flur"));
+        app.categoryTypeRepository().blockAssignment(1, 1, List.of("Dusche"));
+
+        JsonNode conflict = json(manager.delete(base + "/Sauberkeit").body());
+
+        assertEquals(409, conflict.path("status").asInt());
+        assertEquals("CATEGORY_TYPE_IN_USE", conflict.path("code").asText());
+        assertEquals(1, conflict.path("total").asInt());
+        assertEquals(1, conflict.path("references").size());
+        assertEquals("UNIT_UNDER_TEST", conflict.path("references").get(0).path("kind").asText());
+        assertEquals("Dusche", conflict.path("references").get(0).path("name").asText(), "nur das von Hand gepflegte Pruefobjekt");
+        assertEquals(List.of("WC", "Flur"), app.categoryTypeRepository().autoCreatedCheckElements(1, 1),
+                "bei einem Konflikt geht keine automatische Standardmenge verloren");
+
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        SliceHttpClient inspector = login("inspector");
+        assertProblem(inspector.delete(base + "/Sauberkeit"), 403, "FORBIDDEN");
+        assertEquals(List.of("WC", "Flur"), app.categoryTypeRepository().autoCreatedCheckElements(1, 1));
+    }
+    @Test
     void blockedRemovalByProfileReturnsProfileReferenceWithoutTotals() {
         SliceHttpClient manager = login("manager");
         assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());

@@ -58,6 +58,8 @@ export const SERIAL_ORDER = [
 'US-F1.1 ',
   'US-F1.2 Pruefung ',
   'US-F1.2 Pflege ',
+  'US-F1.3 Pruefung ',
+  'US-F1.3 Pflege ',
   'US-3.10 Mandantengrenze',
   'US-3.6 ',
   'US-3.11 ',
@@ -156,6 +158,8 @@ export const STEP_COUNTS = {
 'US-F1.1 ': 6,
   'US-F1.2 Pruefung ': 3,
   'US-F1.2 Pflege ': 6,
+  'US-F1.3 Pruefung ': 7,
+  'US-F1.3 Pflege ': 5,
   'US-3.10 Mandantengrenze': 2,
   'US-3.6 ': 3,
   'US-3.11 ': 5,
@@ -236,9 +240,11 @@ export const CHAINS = {
   },
   LAYOUT: {
     ordered: false,
-    prefixes: ['US-4.31 ', 'US-4.35 '],
-    reason: 'Beide Praefixe sind verschraenkt (US-4.35 liegt mitten in US-4.31) und nutzen die Pruefung layout; toast/WC 10 baut Schritt auf Schritt auf.',
-    evidence: ['e4-erfassung-layout.mjs:143,196-197,223-249,272-273,300-301', 'dataset/erfassung.mjs (CAPTURE_IDS.layout)'],
+    prefixes: ['US-4.14 ', 'US-4.16 ', 'US-4.31 ', 'US-4.35 '],
+    reason: 'Beide Praefixe sind verschraenkt (US-4.35 liegt mitten in US-4.31) und nutzen die Pruefung layout; toast/WC 10 baut Schritt auf Schritt auf. '
+      + 'US-F1.3: US-4.14 und US-4.16 tragen im UI Mengen fuer WC 10 Erfassung ein (wird zur Standardmenge); US-4.35 braucht WC 10 ohne Standardmenge und entfernt die Zeile selbst, '
+      + 'darf dabei aber nicht gleichzeitig mit einem anderen Worker schreiben.',
+    evidence: ['e4-erfassung-layout.mjs:143,196-197,223-249,272-273,300-301', 'dataset/erfassung.mjs (CAPTURE_IDS.layout)', 'e4-pruefung.mjs:282,367 (Mengen fuer WC 10)'],
   },
   ZEILE: {
     ordered: false,
@@ -275,6 +281,12 @@ export const CHAINS = {
     prefixes: ['I1 ben US-I1.1 ', 'K1 ben US-K1.1 '],
     reason: 'K1 nennt den Endzustand des I1-Abschnitts als Startzustand (localStorage checkit.language, ben angemeldet auf /account).',
     evidence: ['k1-konto.mjs:3-8', 'i1-sprache.mjs:166'],
+  },
+  'F1.3': {
+    ordered: true,
+    prefixes: ['US-F1.3 Pruefung ', 'US-F1.3 Pflege '],
+    reason: 'Pflege liest und veraendert die Standardmengen, die ben in Pruefung durch seine Mengeneingaben nachgefuehrt hat (Mandanten Standardmenge Basis/Entfernen/Zuordnung).',
+    evidence: ['f1-standardmenge.mjs (Kopfkommentar, Schritte Pruefung 1/6 und Pflege 1/3/4)', 'dataset/f1.mjs (F1_STANDARDMENGE)'],
   },
 }
 

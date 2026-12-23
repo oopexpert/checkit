@@ -55,6 +55,24 @@ describe('CheckElementsSection', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
+  it('nennt im Hilfetext der Standardmenge die Nachführung aus der Prüfung, das Setzen von Hand, das Entfernen und die Abgrenzung zur Version, vor dem Feld und beim Ändern', async () => {
+    const user = userEvent.setup();
+    renderSection(makeDeps({ detail: { client: { name: 'Acme' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [first] } }));
+    const field = await screen.findByLabelText('Standardmenge (optional)');
+    const expectations = ['Eine in einer Prüfung eingetragene Menge wird sofort als neue Standardmenge übernommen', 'hier lässt sie sich von Hand setzen',
+      'Entfernen des Prüfmerkmals leert sie, die nächste Prüfung führt sie wieder nach', 'Die Standardmenge gehört nicht zur Version und löst keine neue Freigabe aus'];
+    const hint = document.getElementById('check-element-default-quantity-hint')!;
+    for (const text of expectations) expect(hint).toHaveTextContent(text);
+    expect(hint.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(field).toHaveAccessibleDescription(hint.textContent!);
+    await user.click(screen.getByRole('button', { name: 'Standardmenge von ‚Sauberkeit‘ ändern' }));
+    const editField = await screen.findByLabelText('Standardmenge (optional)', { selector: '#check-element-edit-default-quantity' });
+    const editHint = document.getElementById('check-element-edit-default-quantity-hint')!;
+    for (const text of expectations) expect(editHint).toHaveTextContent(text);
+    expect(editHint.compareDocumentPosition(editField) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(editField).toHaveAccessibleDescription(editHint.textContent!);
+  });
+
   it('anlegen, Neu-Marker, Fokus und genau eine Anfrage', async () => {
     const user = userEvent.setup(); const deps = makeDeps(); renderSection(deps);
     const combo = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });

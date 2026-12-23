@@ -269,6 +269,37 @@ class CheckElementHttpSliceTest {
         assertTrue(manager.get(base).body().contains("\"defaultQuantity\":8"));
     }
 
+    @Test
+    void managerCanRemoveAutoCreatedCheckElement() {
+        SliceHttpClient manager = login("manager");
+        var created = followedUp(4);
+        assertTrue(app.checkElementRepository().isAutoCreated(created.id()));
+        assertTrue(manager.get(base).body().contains("\"defaultQuantity\":4"), "der Manager sieht die nachgefuehrte Zeile");
+
+        HttpResponse<String> removed = manager.delete(base + "/Sauberkeit");
+
+        assertEquals(204, removed.statusCode());
+        assertFalse(manager.get(base).body().contains("Sauberkeit"), "Standardmenge geleert");
+    }
+
+    @Test
+    void managerChangeOfAutoCreatedRowMarksItManual() {
+        SliceHttpClient manager = login("manager");
+        var created = followedUp(4);
+
+        assertEquals(200, manager.put(base + "/Sauberkeit", "{\"defaultQuantity\":4,\"version\":0}").statusCode());
+        assertTrue(app.checkElementRepository().isAutoCreated(created.id()), "Speichern ohne Aenderung markiert nicht um");
+
+        HttpResponse<String> changed = manager.put(base + "/Sauberkeit", "{\"defaultQuantity\":6,\"version\":0}");
+        assertEquals(200, changed.statusCode(), changed.body());
+        assertTrue(changed.body().contains("\"version\":1"), changed.body());
+        assertFalse(app.checkElementRepository().isAutoCreated(created.id()), "Pflege durch den Manager macht die Zeile manuell");
+    }
+
+    private de.oopexpert.checkit.domain.schema.CheckElement followedUp(int quantity) {
+        CategoryTypeAssignment assignment = app.categoryTypeRepository().findByTypeNameKey(1, 1, "sauberkeit").orElseThrow();
+        return app.checkElementRepository().followUp(1, 1, assignment, java.math.BigDecimal.valueOf(quantity), "inspector");
+    }
     private static HttpResponse<String> request(SliceHttpClient client, String method, String path, String body) {
         return switch (method) {
             case "GET" -> client.get(path);

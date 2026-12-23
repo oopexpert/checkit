@@ -59,8 +59,10 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
     }
 
     @Override
-    public CheckEntry putQuantity(CheckScope scope, UUID checkId, long unitId, long assignmentId, BigDecimal quantity) {
-        return mutate(scope, checkId, unitId, assignmentId, state -> CheckItemRules.setQuantity(state, quantity), null);
+    public CheckEntry putQuantity(CheckScope scope, UUID checkId, long unitId, long assignmentId, BigDecimal quantity, String actor) {
+        return mutate(scope, checkId, unitId, assignmentId, state -> CheckItemRules.setQuantity(state, quantity), null,
+                (connection, changed, version) -> followUpDefaultQuantity(connection, scope, unitId, assignmentId,
+                        changed.quantity(), actor, version));
     }
 
     @Override
@@ -166,8 +168,17 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
         } catch (SQLException failure) { throw new IllegalStateException("Check entry read failed", failure); }
     }
 
+    /** Step that runs in the transaction of a write, after the item row was persisted. */
+    @FunctionalInterface
+    private interface AfterPersist { void run(Connection connection, CheckEntry changed, long[] version) throws SQLException; }
+
     private CheckEntry mutate(CheckScope scope, UUID checkId, long unitId, long assignmentId,
             java.util.function.UnaryOperator<CheckEntry> mutation, Long qualityId) {
+        return mutate(scope, checkId, unitId, assignmentId, mutation, qualityId, null);
+    }
+
+    private CheckEntry mutate(CheckScope scope, UUID checkId, long unitId, long assignmentId,
+            java.util.function.UnaryOperator<CheckEntry> mutation, Long qualityId, AfterPersist afterPersist) {
         try {
             return Transactions.run(source, connection -> {
                 lockCheck(connection, scope, checkId);
@@ -181,6 +192,7 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
                         && persistItem(connection, new CheckScope(scope.clientId(), null), checkId, unitId, assignmentId, version, changed) == 0) {
                     throw new CheckItemNotFoundException();
                 }
+                if (afterPersist != null) afterPersist.run(connection, changed, version);
                 if (qualityId != null && !sameLine(current, changed, qualityId)) {
                     persistLine(connection, scope, checkId, unitId, assignmentId, qualityId, version, RatingLine.of(changed, qualityId));
                 }
@@ -194,6 +206,43 @@ public class JdbcCheckEntryRepository extends CheckEntryRepositoryPort {
         } catch (SQLException failure) {
             if ("23503".equals(failure.getSQLState())) throw new CheckItemNotFoundException();
             throw new IllegalStateException("Check entry write failed", failure);
+        }
+    }
+
+    /**
+     * Implicit default quantity: an accepted, non-empty quantity becomes the default quantity of the check element in the
+     * draft (created if missing, then marked automatic; otherwise only the default quantity changes, no version or stamp).
+     * Creates no unit or assignment: unit and assignment are addressed through the origin of the frozen
+     * rows and must still exist in the draft of the same tenant, otherwise nothing is written (no error). The key share
+     * locks keep a concurrent delete of unit or assignment from failing this transaction on the foreign key.
+     */
+    private static void followUpDefaultQuantity(Connection connection, CheckScope scope, long unitId,
+            long assignmentId, BigDecimal quantity, String actor, long[] version) throws SQLException {
+        if (quantity == null) return;
+        String sql = "INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,"
+                + "default_quantity,created_by,updated_by,auto_created) "
+                + "SELECT u.id,a.id,u.category_id,?::numeric,?::varchar,?::varchar,true "
+                + "FROM check_record cr "
+                + "JOIN release_unit_under_test ru ON ru.id=? AND ru.schema_release_id=cr.schema_release_id "
+                + "JOIN release_categorized_check_element_type ra ON ra.id=? AND ra.schema_release_id=cr.schema_release_id "
+                + "AND ra.category_id=ru.category_id "
+                + "JOIN unit_under_test u ON u.id=ru.origin_id "
+                + "JOIN categorized_check_element_type a ON a.id=ra.origin_id AND a.category_id=u.category_id "
+                + "JOIN check_schema s ON s.id=u.check_schema_id AND s.client_id=cr.client_id AND a.check_schema_id=s.id "
+                + "WHERE cr.id=? AND cr.client_id=? "
+                + "FOR KEY SHARE OF u, a "
+                + "ON CONFLICT (unit_under_test_id, categorized_check_element_type_id) "
+                + "DO UPDATE SET default_quantity=EXCLUDED.default_quantity "
+                + "WHERE check_element.default_quantity IS DISTINCT FROM EXCLUDED.default_quantity";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setBigDecimal(1, quantity);
+            statement.setString(2, actor);
+            statement.setString(3, actor);
+            statement.setLong(4, unitId);
+            statement.setLong(5, assignmentId);
+            statement.setLong(6, version[0]);
+            statement.setLong(7, scope.clientId());
+            statement.executeUpdate();
         }
     }
 

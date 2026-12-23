@@ -53,7 +53,8 @@ class MigrationRulesTest {
                 "V18__check_record.sql", "V19__check_item_rating.sql", "V20__check_rating_reason.sql",
                 "V21__check_item_reason_exclusive.sql", "V22__check_unit_exclusion.sql",
                 "V23__positive_check_item_quantity.sql", "V24__assignment_log_role_associate.sql",
-                "V25__check_rating_comment.sql", "V26__assignment_level.sql"), migrationFileNames());
+                "V25__check_rating_comment.sql", "V26__assignment_level.sql", "V27__check_element_auto_created.sql"),
+                migrationFileNames());
         String rename = Files.readString(MIGRATIONS.resolve("V17__check_element_default_quantity.sql")).toLowerCase(Locale.ROOT);
         assertEquals(2, Pattern.compile("rename column max_value to default_quantity").matcher(rename).results().count());
         assertTrue(rename.contains("alter table check_element rename constraint ck_check_element_max_value to ck_check_element_default_quantity"));
@@ -150,6 +151,12 @@ class MigrationRulesTest {
         assertFalse(assignmentLevel.contains("drop default"), "Standardwert 5 bleibt dauerhaft");
         assertFalse(assignmentLevel.contains("update "));
         assertFalse(assignmentLevel.contains("delete "));
+        String autoCreated = Files.readString(MIGRATIONS.resolve("V27__check_element_auto_created.sql")).toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ");
+        assertTrue(autoCreated.contains("alter table check_element add column auto_created boolean not null default false;"));
+        assertFalse(autoCreated.contains("drop default"), "Bestand und manuell angelegte Zeilen bleiben false");
+        assertFalse(autoCreated.contains("update "));
+        assertFalse(autoCreated.contains("delete "));
     }
 
     private static void assertIndexesEveryForeignKeyColumn(String sql, String name) {

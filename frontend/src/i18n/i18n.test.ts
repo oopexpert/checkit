@@ -127,7 +127,7 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.unitsUnderTest.detailHeading).toBe('Prüfobjekt ‚{{unit}}‘');
     expect(de.unitsUnderTest.detailBackToList).toBe('Zurück zu den Prüfobjekten');
     expect(de.unitsUnderTest.checkElements.empty).toBe('Dieses Prüfobjekt hat noch kein Prüfmerkmal.');
-    expect(de.unitsUnderTest.checkElements.defaultQuantityHint).toBe('Zahl größer als 0, zum Beispiel die Anzahl der Fenster im Raum oder die Fläche. Dezimalstellen mit Komma, höchstens 6. Leer lassen, wenn keine Standardmenge vorgeschlagen werden soll.');
+    expect(de.unitsUnderTest.checkElements.defaultQuantityHint).toBe('Zahl größer als 0, zum Beispiel die Anzahl der Fenster im Raum oder die Fläche. Dezimalstellen mit Komma, höchstens 6. Leer lassen, wenn zunächst keine Standardmenge vorgeschlagen werden soll. Eine in einer Prüfung eingetragene Menge wird sofort als neue Standardmenge übernommen; hier lässt sie sich von Hand setzen. Entfernen des Prüfmerkmals leert sie, die nächste Prüfung führt sie wieder nach. Die Standardmenge gehört nicht zur Version und löst keine neue Freigabe aus.');
     expect(de.unitsUnderTest.checkElements.errors.defaultQuantityFormat).toBe('Geben Sie die Standardmenge als Zahl mit Komma an, zum Beispiel 12,5.');
     expect(de.unitsUnderTest.checkElements.errors.defaultQuantityRange).toBe('Die Standardmenge muss eine Zahl größer als 0 und höchstens 1.000.000 sein, mit höchstens 6 Nachkommastellen.');
     expect(de.unitsUnderTest.checkElements.removeDescription).toBe('Das Prüfmerkmal und seine Standardmenge werden endgültig entfernt. Der Prüfmerkmaltyp bleibt der Kategorie zugeordnet.');
@@ -290,6 +290,15 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.checks.deleted).toBe('Prüfung vom {{date}} gelöscht');
   });
 
+  it('beschreibt die Nachführung der Standardmenge im Hilfetext der Pflegeseite (Regel: jede Prüfmenge, von Hand setzbar, Entfernen leert, nicht versionsrelevant)', () => {
+    for (const fragment of ['wird sofort als neue Standardmenge übernommen', 'von Hand setzen', 'Entfernen des Prüfmerkmals leert sie, die nächste Prüfung führt sie wieder nach', 'gehört nicht zur Version']) {
+      expect(de.unitsUnderTest.checkElements.defaultQuantityHint).toContain(fragment);
+    }
+    expect(en.unitsUnderTest.checkElements.defaultQuantityHint).toContain('adopted as the new default quantity at once');
+    expect(en.unitsUnderTest.checkElements.defaultQuantityHint).toContain('not part of the version');
+    expect(de.unitsUnderTest.checkElements.defaultQuantityHint).toContain('Dezimalstellen mit Komma');
+  });
+
   it('enthält Einzahl und Mehrzahl für Prüfungsabschluss', () => {
     expect(de.checks.summary.noMissing).toBe('Es fehlen keine Bewertungen.');
     expect(de.checks.summary.missing_one).toBe('{{count}} Bewertung fehlt.');
@@ -303,6 +312,9 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
   });
 
   it('enthält die Texte zur Erfassung und die exakten Feldfehlercodes', () => {
+    expect(de.checks.capture.quantityHint).toBe('Die Menge wird für die nächste Prüfung vorgeschlagen.');
+    expect(en.checks.capture.quantityHint).toBe('The quantity is suggested for the next check.');
+    expect(de.checks.capture.quantityHint).not.toMatch(/Standardmenge/u);
     expect(de.checks.capture.overview).toBe('Übersicht');
     expect(de.checks.capture).not.toHaveProperty('quantityPlaceholder');
     expect(de.checks.capture).not.toHaveProperty('noDefault');

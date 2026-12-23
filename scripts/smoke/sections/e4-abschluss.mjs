@@ -704,7 +704,9 @@ export async function run(ctx) {
       await waitExpression(`document.querySelector('.check-capture__storage-warning')?.textContent.includes('Dieses Gerät kann Eingaben nicht lokal sichern. Bei Netzausfall gehen ungesendete Eingaben verloren.')`, 'Persistenter Hinweis zu fehlendem lokalem Speicher')
       try {
         await setNetworkOffline(true)
-        await fill('#capture-quantity', '2'); await click(`document.querySelector('#capture-rating-0')`, 'Offline-Eingabe ohne lokalen Speicher')
+        // US-F1.3: Die Vorbelegung ist die zuletzt eingetragene Menge des Mandanten (frueher 4.20-Schritte tragen 2 und 3 ein). Eine Eingabe gleich der
+        // Vorbelegung loest keine Aenderung aus; 7 kommt in diesem Mandanten sonst nirgends vor und ist damit unabhaengig von der Reihenfolge.
+        await fill('#capture-quantity', '7'); await click(`document.querySelector('#capture-rating-0')`, 'Offline-Eingabe ohne lokalen Speicher')
         await waitExpression(`document.querySelector('.check-capture__status')?.textContent.trim()!=='Gespeichert'`, 'Offline-Eingabe darf nicht fälschlich als gespeichert gelten')
         await require(await evaluate(`document.querySelector('.check-capture__storage-warning')?.textContent.includes('Bei Netzausfall gehen ungesendete Eingaben verloren.')&&document.querySelector('.check-capture__status')?.textContent.trim()!=='Gespeichert'`), 'Hinweis fehlt oder ungespeicherte Eingabe wird als Gespeichert angezeigt')
       } finally { await setNetworkOffline(false) }

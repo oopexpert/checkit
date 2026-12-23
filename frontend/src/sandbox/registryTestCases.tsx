@@ -175,6 +175,13 @@ export function registerRegistryTestCases(group: number): void {
           expect(view.getByRole('button', { name: 'Weiter' })).toBeEnabled();
         }
         if (id === 'unit-excluded-discarded') await view.findByText('WC 2 wurde inzwischen aus der Wertung genommen. 1 Eingabe wurde nicht übernommen.');
+        if (id === 'standard') {
+          const hint = view.getByText('Die Menge wird für die nächste Prüfung vorgeschlagen.');
+          const quantity = view.getByRole('textbox', { name: 'Menge (Stück)' });
+          expect(quantity.getAttribute('aria-describedby')).toContain(hint.id);
+          expect(hint.compareDocumentPosition(quantity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+        if (id === 'completed') expect(view.queryByText('Die Menge wird für die nächste Prüfung vorgeschlagen.')).not.toBeInTheDocument();
         if (id === 'completed-during-entry') {
          const quantity = view.getByRole('textbox', { name: 'Menge (Stück)' });
          await userEvent.clear(quantity); await userEvent.type(quantity, '4'); await userEvent.tab();

@@ -13,7 +13,12 @@ import java.util.Map;
 public class CheckEntryRepositoryPort {
     public CheckEntryRepositoryPort() { }
 
-    public CheckEntry putQuantity(CheckScope scope, UUID checkId, long unitId, long assignmentId, BigDecimal quantity) {
+    /**
+     * Stores the quantity of one item. A non-empty accepted quantity also becomes the default quantity of the check
+     * element in the draft within the same transaction ({@code actor} is the user name recorded as creator of a row
+     * created that way); a cleared quantity changes nothing there.
+     */
+    public CheckEntry putQuantity(CheckScope scope, UUID checkId, long unitId, long assignmentId, BigDecimal quantity, String actor) {
         throw new UnsupportedOperationException();
     }
 

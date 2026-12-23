@@ -751,6 +751,71 @@ class CheckEntryHttpSliceTest {
         assertEquals(404, loginAs("ben").put(quantityPath(), "{\"quantity\":3}").statusCode());
     }
 
+    @Test
+    void quantityRouteStillRequiresMembershipOwnershipAndCsrf() {
+        SliceHttpClient inspector = login();
+        assertEquals(403, inspector.putWithoutCsrf(quantityPath(), "{\"quantity\":4}").statusCode());
+        assertEquals(403, loginAs("security_admin").put(quantityPath(), "{\"quantity\":4}").statusCode());
+        assertEquals(201, loginAs("ben").put(BASE + "/" + UUID.randomUUID(), "{\"profile\":\"Profil\"}").statusCode());
+        assertEquals(404, loginAs("ben").put(quantityPath(), "{\"quantity\":4}").statusCode(), "fremde Pruefung");
+        app.fakeClientAccess().setClientRoles(Map.of(2L, ClientRole.INSPECTOR));
+        assertEquals(404, inspector.put(quantityPath(), "{\"quantity\":4}").statusCode(), "Mitgliedschaft entzogen");
+
+        assertTrue(app.checkEntryRepository().calls().stream().noneMatch(call -> call.startsWith("followUp:")),
+                app.checkEntryRepository().calls().toString());
+        assertTrue(app.releaseRequiredRatingSource().draftRow(1, UNIT, ITEM).isEmpty(), "nichts nachgefuehrt");
+    }
+
+    @Test
+    void olderReleaseCheckGetsCurrentDefaultAndWritesToDraft() throws Exception {
+        SliceHttpClient client = login();
+        UUID newer = UUID.randomUUID();
+        assertEquals(201, client.put(BASE + "/" + newer, "{\"profile\":\"Profil\"}").statusCode());
+        app.releaseRequiredRatingSource().setSnapshot(1, newer, app.releaseRequiredRatingSource().load(1, check, "anna"));
+        app.releaseRequiredRatingSource().setDraftDefault(1, UNIT, ITEM, new BigDecimal("8"));
+
+        assertEquals("8", firstItem(client, check).path("defaultQuantity").asText(), "eingefrorener Stand 3, Entwurf 8: Entwurf gilt");
+
+        var written = client.put(quantityPath(), "{\"quantity\":5}");
+        assertEquals(200, written.statusCode(), written.body());
+        assertEquals("5", json(written.body()).path("item").path("defaultQuantity").asText());
+        assertEquals("5", app.releaseRequiredRatingSource().draftRow(1, UNIT, ITEM).orElseThrow().quantity().toPlainString());
+        assertEquals("5", firstItem(client, newer).path("defaultQuantity").asText(), "die andere Pruefung sieht die Standardmenge sofort");
+        assertEquals("5", firstItem(client, check).path("quantity").asText(), "die gespeicherte Menge der Pruefung bleibt");
+    }
+
+    @Test
+    void replayOfQuantityChangesNothing() throws Exception {
+        SliceHttpClient client = login();
+        app.releaseRequiredRatingSource().setDraftDefault(1, UNIT, ITEM, new BigDecimal("3"));
+
+        var first = client.put(quantityPath(), "{\"quantity\":4}");
+        var second = client.put(quantityPath(), "{\"quantity\":4}");
+
+        assertEquals(200, first.statusCode());
+        assertEquals(200, second.statusCode());
+        assertEquals(json(first.body()), json(second.body()));
+        assertEquals("4", app.releaseRequiredRatingSource().draftRow(1, UNIT, ITEM).orElseThrow().quantity().toPlainString());
+        assertEquals("manager", app.releaseRequiredRatingSource().draftRow(1, UNIT, ITEM).orElseThrow().createdBy(),
+                "Wiederholen aendert Ersteller und Markierung nicht");
+    }
+
+    @Test
+    void quantityOfCheckWithDeletedElementSucceeds() throws Exception {
+        SliceHttpClient client = login();
+        app.releaseRequiredRatingSource().markDraftParentGone(1, UNIT, ITEM);
+
+        var response = client.put(quantityPath(), "{\"quantity\":4}");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("4", json(response.body()).path("item").path("quantity").asText());
+        assertEquals("3", json(response.body()).path("item").path("defaultQuantity").asText(), "Rueckfall auf den eingefrorenen Wert");
+        assertTrue(app.releaseRequiredRatingSource().draftRow(1, UNIT, ITEM).isEmpty(), "nirgends entsteht ein Pruefmerkmal");
+    }
+
+    private static JsonNode firstItem(SliceHttpClient client, UUID checkId) throws Exception {
+        return json(client.get(BASE + "/" + checkId).body()).path("units").get(0).path("items").get(0);
+    }
     private String quantityPath() { return path() + "/quantity"; }
     private String ratingPath() { return path() + "/ratings/" + encode(QUALITY); }
     private String ratingReasonPath() { return ratingPath() + "/reason"; }

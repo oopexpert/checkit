@@ -160,7 +160,7 @@ class CheckEntryRepositoryIT {
 
         Fixture rules = fixture("entries-v25-rules");
         CheckScope rulesManager = new CheckScope(rules.clientId(), null);
-        entries.putQuantity(rulesManager, rules.publicId(), rules.unitId(), rules.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(rulesManager, rules.publicId(), rules.unitId(), rules.assignmentId(), new BigDecimal("3"), "it-actor");
         assertConstraintViolation(() -> insertRawRating(rules, rules.qualityId(), BigDecimal.ONE, "Text", true),
                 "nicht bewertet mit Wert muss 23514 liefern");
         assertConstraintViolation(() -> insertRawRating(rules, rules.qualityId(), null, null, true),
@@ -182,7 +182,7 @@ class CheckEntryRepositoryIT {
         Fixture path = fixture("entries-v25-path");
         CheckScope pathManager = new CheckScope(path.clientId(), null);
         long q = path.qualityId();
-        entries.putQuantity(pathManager, path.publicId(), path.unitId(), path.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(pathManager, path.publicId(), path.unitId(), path.assignmentId(), new BigDecimal("3"), "it-actor");
         entries.putRating(pathManager, path.publicId(), path.unitId(), path.assignmentId(), q, new BigDecimal("2"));
         entries.putRatingNote(pathManager, path.publicId(), path.unitId(), path.assignmentId(), q, false, "  Spiegel gesprungen ");
         assertEquals(List.of("2:Spiegel gesprungen:false"), queryRatingStates(path.checkRowId(), path.unitId()),
@@ -222,7 +222,7 @@ class CheckEntryRepositoryIT {
         CheckScope manager = new CheckScope(fixture.clientId(), null);
         long otherAssignment = addOtherAssignment(fixture);
         insertItemAndRating(fixture, otherAssignment, fixture.secondQualityId());
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"), "it-actor");
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE);
         entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Zeilengrund");
         entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), "Grund");
@@ -236,7 +236,7 @@ class CheckEntryRepositoryIT {
         assertEquals(Map.of(fixture.secondQualityId(), BigDecimal.ONE), untouched.ratings());
 
         entries.putReason(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), null);
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"), "it-actor");
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE);
         entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Zeilengrund");
 
@@ -271,7 +271,7 @@ class CheckEntryRepositoryIT {
     void entriesAreBoundToVersionOfCheckAndWritesAreScoped() throws Exception {
         Fixture fixture = fixture("entries-scoped");
         CheckScope manager = new CheckScope(fixture.clientId(), null);
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"), "it-actor");
         var invalidBulk = new java.util.LinkedHashMap<Long, BigDecimal>();
         invalidBulk.put(fixture.qualityId(), new BigDecimal("2"));
         invalidBulk.put(fixture.secondQualityId(), new BigDecimal("4"));
@@ -303,13 +303,13 @@ class CheckEntryRepositoryIT {
         }
 
         NotFoundException foreignTenant = assertThrows(NotFoundException.class, () -> entries.putQuantity(new CheckScope(fixture.otherClientId(), null),
-                fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.TEN));
+                fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.TEN, "it-actor"));
         assertEquals("CHECK_NOT_FOUND", foreignTenant.code());
         NotFoundException foreignOwner = assertThrows(NotFoundException.class, () -> entries.putQuantity(new CheckScope(fixture.clientId(), "other-inspector"),
-                fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.TEN));
+                fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.TEN, "it-actor"));
         assertEquals("CHECK_NOT_FOUND", foreignOwner.code());
         assertThrows(CheckItemNotFoundException.class, () -> entries.putQuantity(manager, fixture.publicId(), fixture.otherUnitId(),
-                fixture.assignmentId(), BigDecimal.TEN));
+                fixture.assignmentId(), BigDecimal.TEN, "it-actor"));
         assertThrows(CheckItemNotFoundException.class, () -> entries.putRating(manager, fixture.publicId(), fixture.unitId(),
                 fixture.assignmentId(), fixture.otherQualityId(), BigDecimal.ONE));
         assertEquals(new BigDecimal("3"), entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).quantity());
@@ -325,8 +325,8 @@ class CheckEntryRepositoryIT {
         assertEquals(new BigDecimal("3"), entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).quantity(),
                 "direkter SQL-Portpfad laesst bei falschem Owner die Zeile unveraendert");
 
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("5"));
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), null);
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("5"), "it-actor");
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), null, "it-actor");
         assertTrue(entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).isEmpty(),
                 "leere Menge entfernt den fachlich leeren Zustand");
         assertEquals(0, count("check_item", fixture.checkRowId()));
@@ -335,14 +335,14 @@ class CheckEntryRepositoryIT {
         assertTrue(entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId()).isEmpty(),
                 "leere Begruendung entfernt das letzte befuellte Feld");
         assertEquals(0, count("check_item", fixture.checkRowId()));
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"), "it-actor");
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ZERO);
         assertThrows(ValidationException.class,
-                () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ZERO));
+                () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ZERO, "it-actor"));
         assertEquals(BigDecimal.ZERO, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
                 .ratings().get(fixture.qualityId()), "abgelehnte Menge 0 ändert die vorhandene Bewertung nicht");
 
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"), "it-actor");
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), BigDecimal.ONE);
         assertEquals(BigDecimal.ONE, entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId())
                 .ratings().get(fixture.secondQualityId()), "Wert ist vor dem Setzen der Zeilenbegründung gespeichert");
@@ -384,7 +384,7 @@ class CheckEntryRepositoryIT {
         CheckEntry reasoned = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
         assertEquals("not applicable", reasoned.notRated().get(fixture.secondQualityId()));
         assertTrue(!reasoned.ratings().containsKey(fixture.secondQualityId()));
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"), "it-actor");
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), BigDecimal.ONE);
         CheckEntry ratedAgain = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
         assertEquals(BigDecimal.ONE, ratedAgain.ratings().get(fixture.secondQualityId()));
@@ -412,7 +412,7 @@ class CheckEntryRepositoryIT {
         long otherUnit = insert("INSERT INTO release_unit_under_test(schema_release_id,origin_id,category_id,name) "
                 + "SELECT schema_release_id,99,category_id,'Other unit' FROM release_unit_under_test WHERE id=? RETURNING id", fixture.unitId());
         long reasonedAssignment = addOtherAssignment(fixture);
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"), "it-actor");
         entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE);
         entries.putRatingNote(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.secondQualityId(), true, "Zeilengrund");
         entries.putReason(manager, fixture.publicId(), fixture.unitId(), reasonedAssignment, "Merkmal-Grund");
@@ -486,7 +486,7 @@ class CheckEntryRepositoryIT {
         assertUnitExclusionConstraint(fixture, otherUnit, " ", "23514");
         assertUnitExclusionConstraint(fixture, 999_999L, "unbekanntes Prüfobjekt", "23503");
         assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
-                () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ONE));
+                () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ONE, "it-actor"));
         assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
                 () -> entries.putRating(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), fixture.qualityId(), BigDecimal.ONE));
         assertThrows(de.oopexpert.checkit.domain.check.UnitExcludedException.class,
@@ -528,7 +528,7 @@ class CheckEntryRepositoryIT {
                 statement.executeQuery().close();
             }
             var write = executor.submit(() -> entries.putQuantity(concurrentManager, concurrent.publicId(), concurrent.unitId(),
-                    concurrent.assignmentId(), BigDecimal.ONE));
+                    concurrent.assignmentId(), BigDecimal.ONE, "it-actor"));
             boolean waitedForExclusion = awaitCheckLockWait("SELECT id,profile_release_id,schema_release_id,state FROM check_record%");
             lock.commit();
             assertTrue(waitedForExclusion, "Schreiber muss nachweislich vor Lesen des Ausschlusses an der Sperre warten");
@@ -547,7 +547,7 @@ class CheckEntryRepositoryIT {
     void quantityChangeAndRatingWriteAreSerialized() throws Exception {
         Fixture fixture = fixture("entries-race");
         CheckScope manager = new CheckScope(fixture.clientId(), null);
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"));
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), new BigDecimal("3"), "it-actor");
         CountDownLatch started = new CountDownLatch(2);
         try (var lock = pool.getConnection(); var executor = Executors.newFixedThreadPool(2)) {
             lock.setAutoCommit(false);
@@ -555,7 +555,7 @@ class CheckEntryRepositoryIT {
                 statement.setLong(1, fixture.clientId()); statement.setObject(2, fixture.publicId()); statement.executeQuery().close();
             }
             var quantity = executor.submit(() -> write(started, () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(),
-                    fixture.assignmentId(), new BigDecimal("2"))));
+                    fixture.assignmentId(), new BigDecimal("2"), "it-actor")));
             var rating = executor.submit(() -> write(started, () -> entries.putRating(manager, fixture.publicId(), fixture.unitId(),
                     fixture.assignmentId(), fixture.qualityId(), new BigDecimal("3"))));
             assertTrue(started.await(3, TimeUnit.SECONDS));
@@ -576,7 +576,7 @@ class CheckEntryRepositoryIT {
     void completeWaitsForConcurrentWriteAndRejectsLaterWrites() throws Exception {
         Fixture fixture = fixture("entries-completion-race");
         CheckScope manager = new CheckScope(fixture.clientId(), null);
-        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ONE);
+        entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.ONE, "it-actor");
         CountDownLatch completeStarted = new CountDownLatch(1);
         try (var lock = pool.getConnection(); var executor = Executors.newFixedThreadPool(2)) {
             lock.setAutoCommit(false);
@@ -603,7 +603,7 @@ class CheckEntryRepositoryIT {
                 "vor dem Abschluss festgehaltener Schreibvorgang bleibt erhalten");
 
         CheckCompletedException failure = assertThrows(CheckCompletedException.class,
-                () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.TEN));
+                () -> entries.putQuantity(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId(), BigDecimal.TEN, "it-actor"));
         assertEquals("CHECK_COMPLETED", failure.getMessage());
         CheckEntry unchanged = entries.find(manager, fixture.publicId(), fixture.unitId(), fixture.assignmentId());
         assertEquals(new BigDecimal("2"), unchanged.quantity());
@@ -637,7 +637,7 @@ class CheckEntryRepositoryIT {
             }
             var write = executor.submit(() -> {
                 writeStarted.countDown();
-                entries.putQuantity(owner, completionWins.publicId(), completionWins.unitId(), completionWins.assignmentId(), BigDecimal.ONE);
+                entries.putQuantity(owner, completionWins.publicId(), completionWins.unitId(), completionWins.assignmentId(), BigDecimal.ONE, "it-actor");
             });
             assertTrue(writeStarted.await(3, TimeUnit.SECONDS));
             boolean lockObserved = awaitCheckLockWait("SELECT id,profile_release_id,schema_release_id,state FROM check_record%");
@@ -668,6 +668,266 @@ class CheckEntryRepositoryIT {
                 "fremde Pruefung bleibt offen");
     }
 
+    /**
+     * Risiko: Upsert der Standardmenge im echten Store: Anlage mit NOT-NULL-Stempeln und {@code auto_created=true}, Update
+     * ohne Versionssprung und ohne Stempelaenderung (sonst scheitert die Pflege mit {@code UPDATE ... WHERE version}), kein
+     * Umschalten einer von Hand gepflegten Zeile, Herkunft ueber {@code origin_id} und Mandantenfilter in der Anweisung
+     * (ein Fake-Repository mit Fake-Rechten kennt weder Herkunft noch Mandantengrenze der Datenhaltung), Lesen der
+     * Vorbelegung aus dem Entwurf mit Rueckfall nur bei fehlender Zeile.
+     */
+    @Test
+    @Order(8)
+    void followUpCreatesMissingRowAndUpdatesWithoutVersionOrStampChange() throws Exception {
+        DraftFixture draft = draftFixture("entries-followup");
+        Fixture f = draft.fixture();
+        CheckScope manager = new CheckScope(f.clientId(), null);
+        assertEquals("absent", prefill(f));
+        assertTrue(elementRow(draft).isEmpty());
+
+        entries.putQuantity(manager, f.publicId(), f.unitId(), f.assignmentId(), new BigDecimal("4"), "pruefer-a");
+        ElementRow created = elementRow(draft).orElseThrow();
+        assertEquals(new BigDecimal("4"), created.quantity());
+        assertEquals("pruefer-a", created.createdBy());
+        assertEquals("pruefer-a", created.updatedBy());
+        assertTrue(created.autoCreated(), "vom Pruefer angelegt: automatisch");
+        assertEquals(0, created.version());
+        assertEquals("4", prefill(f), "die Vorbelegung liest die Zeile aus dem Entwurf (die Kopie hat keine)");
+
+        entries.putQuantity(manager, f.publicId(), f.unitId(), f.assignmentId(), new BigDecimal("6"), "pruefer-b");
+        ElementRow updated = elementRow(draft).orElseThrow();
+        assertEquals(new BigDecimal("6"), updated.quantity());
+        assertEquals("pruefer-a", updated.createdBy(), "Ersteller bleibt");
+        assertEquals("pruefer-a", updated.updatedBy(), "Aenderungsstempel bleibt");
+        assertEquals(0, updated.version(), "kein Versionssprung");
+        assertEquals(created.updatedAt(), updated.updatedAt());
+        assertTrue(updated.autoCreated());
+        entries.putQuantity(manager, f.publicId(), f.unitId(), f.assignmentId(), new BigDecimal("6"), "pruefer-b");
+        assertEquals(updated.xmin(), elementRow(draft).orElseThrow().xmin(), "gleicher Wert: kein Schreibvorgang");
+
+        execute("UPDATE check_element SET auto_created=false WHERE id=?", updated.id());
+        entries.putQuantity(manager, f.publicId(), f.unitId(), f.assignmentId(), new BigDecimal("7"), "pruefer-b");
+        ElementRow manual = elementRow(draft).orElseThrow();
+        assertEquals(new BigDecimal("7"), manual.quantity());
+        assertTrue(!manual.autoCreated(), "eine von Hand gepflegte Zeile bleibt manuell");
+        entries.putQuantity(manager, f.publicId(), f.unitId(), f.assignmentId(), null, "pruefer-b");
+        assertEquals(new BigDecimal("7"), elementRow(draft).orElseThrow().quantity(), "geleerte Menge aendert nichts");
+
+        execute("INSERT INTO release_check_element(schema_release_id,origin_id,unit_under_test_id,categorized_check_element_type_id,"
+                + "default_quantity) SELECT schema_release_id,?,id,?,3 FROM release_unit_under_test WHERE id=?",
+                manual.id(), f.assignmentId(), f.unitId());
+        assertEquals("7", prefill(f), "Entwurf vor Schnappschuss (3)");
+        execute("UPDATE check_element SET default_quantity=NULL WHERE id=?", manual.id());
+        assertEquals("null", prefill(f), "NULL im Entwurf ist kein Rueckfall auf den Schnappschuss");
+        execute("DELETE FROM check_element WHERE id=?", manual.id());
+        assertEquals("3", prefill(f), "Entwurfszeile geloescht: eingefrorener Wert");
+        entries.putQuantity(manager, f.publicId(), f.unitId(), f.assignmentId(), new BigDecimal("2"), "pruefer-c");
+        ElementRow recreated = elementRow(draft).orElseThrow();
+        assertEquals("pruefer-c", recreated.createdBy());
+        assertTrue(recreated.autoCreated(), "geloeschtes Pruefmerkmal wird bei der naechsten Eingabe wieder angelegt");
+
+        // Kopie-Zeile, deren origin_id auf Pruefobjekt und Zuordnung eines FREMDEN Mandanten zeigt: nichts wird geschrieben.
+        long foreignSchema = schema(f.otherClientId());
+        long foreignCategory = insert("INSERT INTO category(check_schema_id,name,name_key,created_by,updated_by) "
+                + "VALUES(?,'Fremd','fremd','it','it') RETURNING id", foreignSchema);
+        long foreignType = insert("INSERT INTO check_element_type(check_schema_id,name,name_key,unit,created_by,updated_by) "
+                + "VALUES(?,'Fremdtyp','fremdtyp','m','it','it') RETURNING id", foreignSchema);
+        long foreignAssignment = insert("INSERT INTO categorized_check_element_type(check_schema_id,category_id,check_element_type_id,"
+                + "importance,created_by,updated_by) VALUES(?,?,?,1,'it','it') RETURNING id", foreignSchema, foreignCategory, foreignType);
+        long foreignUnit = insert("INSERT INTO unit_under_test(check_schema_id,category_id,name,name_key,created_by,updated_by) "
+                + "VALUES(?,?,'Fremdobjekt','fremdobjekt','it','it') RETURNING id", foreignSchema, foreignCategory);
+        long copiedUnit = insert("INSERT INTO release_unit_under_test(schema_release_id,origin_id,category_id,name) "
+                + "SELECT schema_release_id,?,category_id,'Kopie mit fremder Herkunft' FROM release_unit_under_test WHERE id=? RETURNING id",
+                foreignUnit, f.unitId());
+        long copiedType = insert("INSERT INTO release_check_element_type(schema_release_id,origin_id,name) "
+                + "SELECT schema_release_id,97,'Kopietyp' FROM release_unit_under_test WHERE id=? RETURNING id", f.unitId());
+        long copiedAssignment = insert("INSERT INTO release_categorized_check_element_type(schema_release_id,origin_id,category_id,"
+                + "check_element_type_id,importance) SELECT schema_release_id,?,category_id,?,1 FROM release_unit_under_test WHERE id=? RETURNING id",
+                foreignAssignment, copiedType, f.unitId());
+        entries.putQuantity(manager, f.publicId(), copiedUnit, copiedAssignment, new BigDecimal("5"), "pruefer-a");
+        assertEquals(new BigDecimal("5"), entries.find(manager, f.publicId(), copiedUnit, copiedAssignment).quantity(),
+                "die Menge der Pruefung wird gespeichert");
+        assertEquals(0, scalar("SELECT count(*) FROM check_element WHERE unit_under_test_id=?", foreignUnit),
+                "Kopie-Zeile mit origin_id eines Pruefobjekts eines anderen Mandanten legt keine check_element-Zeile an");
+        // Lesen der Vorbelegung: der Entwurfswert des fremden Mandanten darf ueber die fremde origin_id nie vorbelegt werden.
+        execute("INSERT INTO check_element(unit_under_test_id,categorized_check_element_type_id,category_id,default_quantity,created_by,updated_by) "
+                + "VALUES(?,?,?,42,'it','it')", foreignUnit, foreignAssignment, foreignCategory);
+        assertEquals("absent", prefillOf(f, "Kopie mit fremder Herkunft", "Kopietyp"),
+                "Vorbelegung liest keine Entwurfszeile eines anderen Mandanten (Mandantenfilter beim Lesen)");
+
+        // Pruefobjekt im Entwurf geloescht bzw. gleichnamig neu angelegt (andere Herkunft): kein Fehler, nirgends ein Pruefmerkmal.
+        execute("DELETE FROM check_element WHERE unit_under_test_id=?", draft.unitId());
+        execute("DELETE FROM unit_under_test WHERE id=?", draft.unitId());
+        entries.putQuantity(manager, f.publicId(), f.unitId(), f.assignmentId(), new BigDecimal("8"), "pruefer-a");
+        assertEquals(new BigDecimal("8"), entries.find(manager, f.publicId(), f.unitId(), f.assignmentId()).quantity());
+        long recreatedUnit = insert("INSERT INTO unit_under_test(check_schema_id,category_id,name,name_key,created_by,updated_by) "
+                + "VALUES(?,?,'Unit','unit','it','it') RETURNING id", draft.schemaId(), draft.categoryId());
+        entries.putQuantity(manager, f.publicId(), f.unitId(), f.assignmentId(), new BigDecimal("9"), "pruefer-a");
+        assertEquals(0, scalar("SELECT count(*) FROM check_element WHERE unit_under_test_id IN (?,?)", draft.unitId(), recreatedUnit),
+                "gleichnamig neu angelegtes Pruefobjekt wird nicht beschrieben");
+    }
+
+    /**
+     * Risiko: Rennen der Nachfuehrung gegen die Anlage derselben Zeile durch den Manager ({@code 23505}) und gegen das Loeschen
+     * des Pruefobjekts ({@code 23503} auf dem Fremdschluessel); beides gibt es nur in der echten Datenhaltung mit Sperren.
+     */
+    @Test
+    @Order(9)
+    void concurrentFollowUpAndManagerCreateNeverRaiseUniqueViolation() throws Exception {
+        DraftFixture draft = draftFixture("entries-followup-race");
+        Fixture first = draft.fixture();
+        long profile = scalar("SELECT id FROM check_profile WHERE check_schema_id=?", draft.schemaId());
+        UUID secondCheck = UUID.randomUUID();
+        new JdbcCheckRepository(source()).putWithStatus(new CheckScope(first.clientId(), "inspector"), secondCheck, profile, "inspector");
+        CheckScope manager = new CheckScope(first.clientId(), null);
+
+        try (var managerConnection = pool.getConnection(); var executor = Executors.newFixedThreadPool(2)) {
+            managerConnection.setAutoCommit(false);
+            try (var insert = managerConnection.prepareStatement("INSERT INTO check_element(unit_under_test_id,"
+                    + "categorized_check_element_type_id,category_id,default_quantity,created_by,updated_by) VALUES(?,?,?,NULL,'manager','manager')")) {
+                insert.setLong(1, draft.unitId()); insert.setLong(2, draft.assignmentId()); insert.setLong(3, draft.categoryId());
+                assertEquals(1, insert.executeUpdate());
+            }
+            var one = executor.submit(() -> entries.putQuantity(manager, first.publicId(), first.unitId(), first.assignmentId(),
+                    new BigDecimal("7"), "pruefer-a"));
+            var two = executor.submit(() -> entries.putQuantity(manager, secondCheck, first.unitId(), first.assignmentId(),
+                    new BigDecimal("8"), "pruefer-b"));
+            boolean bothWait = awaitLockWaiters("INSERT INTO check_element(%", 2);
+            managerConnection.commit();
+            assertTrue(bothWait, "beide Nachfuehrungen warten auf die noch nicht festgeschriebene Zeile des Managers");
+            one.get(8, TimeUnit.SECONDS);
+            two.get(8, TimeUnit.SECONDS);
+        }
+        assertEquals(1, scalar("SELECT count(*) FROM check_element WHERE unit_under_test_id=?", draft.unitId()),
+                "eine Zeile, weder 23505 noch ein zweiter Eintrag");
+        ElementRow row = elementRow(draft).orElseThrow();
+        assertTrue(row.quantity().compareTo(new BigDecimal("7")) == 0 || row.quantity().compareTo(new BigDecimal("8")) == 0,
+                "Wert der zuletzt festgeschriebenen Nachfuehrung: " + row.quantity());
+        assertEquals("manager", row.createdBy(), "Zeile des Managers bleibt seine");
+        assertTrue(!row.autoCreated());
+        assertEquals(0, row.version());
+
+        DraftFixture deleting = draftFixture("entries-followup-delete");
+        Fixture f = deleting.fixture();
+        CheckScope deletingManager = new CheckScope(f.clientId(), null);
+        try (var managerConnection = pool.getConnection(); var executor = Executors.newSingleThreadExecutor()) {
+            managerConnection.setAutoCommit(false);
+            try (var delete = managerConnection.prepareStatement("DELETE FROM unit_under_test WHERE id=?")) {
+                delete.setLong(1, deleting.unitId());
+                assertEquals(1, delete.executeUpdate());
+            }
+            var write = executor.submit(() -> entries.putQuantity(deletingManager, f.publicId(), f.unitId(), f.assignmentId(),
+                    new BigDecimal("4"), "pruefer-a"));
+            boolean waited = awaitLockWaiters("INSERT INTO check_element(%", 1);
+            managerConnection.commit();
+            assertTrue(waited, "die Nachfuehrung wartet auf das Loeschen des Pruefobjekts");
+            org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> write.get(8, TimeUnit.SECONDS),
+                    "Mengen-Anfrage endet ohne Fehler, wenn das Pruefobjekt in offener Transaktion geloescht wird");
+        }
+        assertEquals(new BigDecimal("4"), entries.find(deletingManager, f.publicId(), f.unitId(), f.assignmentId()).quantity(),
+                "Mengen-Anfrage endet ohne Fehler, die Menge der Pruefung ist gespeichert");
+        assertEquals(0, scalar("SELECT count(*) FROM check_element WHERE unit_under_test_id=?", deleting.unitId()));
+    }
+
+    /**
+     * Risiko: Menge und Nachfuehrung muessen in EINER Transaktion liegen (Rollback beider Schreibvorgaenge bei Fehler der
+     * Nachfuehrung); das belegt nur ein Fehler-Trigger im echten Store.
+     */
+    @Test
+    @Order(10)
+    void followUpAndQuantityAreOneTransaction() throws Exception {
+        DraftFixture draft = draftFixture("entries-followup-atomic");
+        Fixture f = draft.fixture();
+        CheckScope manager = new CheckScope(f.clientId(), null);
+        execute("CREATE OR REPLACE FUNCTION it_fail_follow_up() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+                + "IF NEW.created_by = 'it-failing-actor' THEN RAISE EXCEPTION 'intentional follow-up failure'; END IF; RETURN NEW; END $$");
+        execute("CREATE TRIGGER it_fail_follow_up BEFORE INSERT ON check_element FOR EACH ROW EXECUTE FUNCTION it_fail_follow_up()");
+        try {
+            assertThrows(IllegalStateException.class, () -> entries.putQuantity(manager, f.publicId(), f.unitId(), f.assignmentId(),
+                    new BigDecimal("4"), "it-failing-actor"));
+        } finally {
+            execute("DROP TRIGGER IF EXISTS it_fail_follow_up ON check_element");
+            execute("DROP FUNCTION IF EXISTS it_fail_follow_up()");
+        }
+
+        assertTrue(entries.find(manager, f.publicId(), f.unitId(), f.assignmentId()).isEmpty(),
+                "Menge nicht gespeichert nach Fehler der Nachfuehrung");
+        assertEquals(0, count("check_item", f.checkRowId()));
+        assertTrue(elementRow(draft).isEmpty());
+    }
+    private record DraftFixture(Fixture fixture, long schemaId, long categoryId, long assignmentId, long unitId) { }
+
+    /** Fixture plus Entwurf: Kategorie, Typ, Zuordnung und Pruefobjekt im Entwurf; die Kopie-Zeilen zeigen per origin_id darauf. */
+    private static DraftFixture draftFixture(String suffix) throws SQLException {
+        Fixture f = fixture(suffix);
+        long schema = schema(f.clientId());
+        long category = insert("INSERT INTO category(check_schema_id,name,name_key,created_by,updated_by) "
+                + "VALUES(?,'Category','category','it','it') RETURNING id", schema);
+        long type = insert("INSERT INTO check_element_type(check_schema_id,name,name_key,unit,created_by,updated_by) "
+                + "VALUES(?,'Type','type','m','it','it') RETURNING id", schema);
+        long assignment = insert("INSERT INTO categorized_check_element_type(check_schema_id,category_id,check_element_type_id,importance,"
+                + "created_by,updated_by) VALUES(?,?,?,1,'it','it') RETURNING id", schema, category, type);
+        long unit = insert("INSERT INTO unit_under_test(check_schema_id,category_id,name,name_key,created_by,updated_by) "
+                + "VALUES(?,?,'Unit','unit','it','it') RETURNING id", schema, category);
+        execute("UPDATE release_unit_under_test SET origin_id=? WHERE id=?", unit, f.unitId());
+        execute("UPDATE release_categorized_check_element_type SET origin_id=? WHERE id=?", assignment, f.assignmentId());
+        return new DraftFixture(f, schema, category, assignment, unit);
+    }
+
+    private record ElementRow(long id, BigDecimal quantity, String createdBy, String updatedBy, long version, boolean autoCreated,
+            String updatedAt, String xmin) { }
+
+    private static java.util.Optional<ElementRow> elementRow(DraftFixture draft) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement("SELECT id,default_quantity,created_by,"
+                + "updated_by,version,auto_created,updated_at::text,xmin::text FROM check_element "
+                + "WHERE unit_under_test_id=? AND categorized_check_element_type_id=?")) {
+            statement.setLong(1, draft.unitId()); statement.setLong(2, draft.assignmentId());
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) return java.util.Optional.empty();
+                return java.util.Optional.of(new ElementRow(rows.getLong(1), rows.getBigDecimal(2), rows.getString(3), rows.getString(4),
+                        rows.getLong(5), rows.getBoolean(6), rows.getString(7), rows.getString(8)));
+            }
+        }
+    }
+
+    /** Standardmenge, die eine Pruefung vorbelegt: "absent" (kein Eintrag), "null" (leer) oder der Wert. */
+    private static String prefill(Fixture f) { return prefillOf(f, "Unit", "Type"); }
+
+    private static String prefillOf(Fixture f, String unit, String type) {
+        var source = new JdbcReleaseRequiredRatingSource(source()).load(f.clientId(), f.publicId(), null);
+        for (var element : source.checkElements()) {
+            if (element.unitUnderTest().equals(unit) && element.checkElementType().equals(type)) {
+                return element.defaultQuantity() == null ? "null" : element.defaultQuantity().toPlainString();
+            }
+        }
+        return "absent";
+    }
+
+    private static void execute(String sql, Object... values) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            for (int index = 0; index < values.length; index++) statement.setObject(index + 1, values[index]);
+            statement.execute();
+        }
+    }
+
+    private static long scalar(String sql, Object... values) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            for (int index = 0; index < values.length; index++) statement.setObject(index + 1, values[index]);
+            try (var rows = statement.executeQuery()) { rows.next(); return rows.getLong(1); }
+        }
+    }
+
+    private static boolean awaitLockWaiters(String queryPattern, int expected) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE ?")) {
+                statement.setString(1, queryPattern);
+                try (var rows = statement.executeQuery()) { rows.next(); if (rows.getInt(1) >= expected) return true; }
+            }
+            Thread.sleep(20);
+        }
+        return false;
+    }
     private static Object write(CountDownLatch started, Runnable write) {
         started.countDown();
         try { write.run(); return "written"; }

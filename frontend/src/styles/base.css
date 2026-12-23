@@ -399,6 +399,14 @@ div:not([class]) > .form-error + .button {
 .check-capture__quantity-field input { grid-column: 2; }
 .check-capture__quantity-field .check-capture__error { grid-column: 1 / -1; text-align: end; }
 .check-capture__quantity-field .check-capture__unit { grid-column: 3; grid-row: 1; align-self: center; }
+/* Hinweis zur Nachfuehrung der Standardmenge: steht auf breiten Seiten links NEBEN dem Feld in derselben Zeile (das Feld bleibt auf Hoehe der
+   Ueberschrift), auf schmalen Seiten in einer eigenen Zeile UEBER dem Feld; der Hinweis ist immer da, nichts springt beim Speichern. */
+.check-capture__quantity-field .check-capture__quantity-hint { grid-column: 1; grid-row: 1; align-self: start; text-align: end; min-height: 0; overflow-wrap: anywhere; }
+.check-capture__quantity-field--hint input { grid-row: 1; }
+@media (max-width: 64rem) {
+  .check-capture__quantity-field .check-capture__quantity-hint { grid-column: 1 / -1; }
+  .check-capture__quantity-field--hint input, .check-capture__quantity-field--hint .check-capture__unit { grid-row: 2; }
+}
 .check-capture__unit { white-space: nowrap; }
 .check-capture__rating-input { grid-column: 1 / -1; }
 .check-capture__rating-input { display: grid; grid-template-columns: var(--capture-field-width) auto; align-items: center; gap: var(--space-3); }

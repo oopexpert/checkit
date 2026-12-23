@@ -56,7 +56,8 @@ public class CheckEntryService {
                 .ratings().stream().filter(rating -> rating.unitUnderTest().equals(unit) && rating.checkElementType().equals(item))
                 .findFirst().orElseThrow().qualityElementType();
         CheckEntryKey key = resolve(access, unit, item, qualityName);
-        entries.putQuantity(access.scope(), access.id(), key.unitId(), key.assignmentId(), decimal(quantity, "quantity"));
+        entries.putQuantity(access.scope(), access.id(), key.unitId(), key.assignmentId(), decimal(quantity, "quantity"),
+                authentication.currentUser().username());
         return item(access, unit, item);
     }
 

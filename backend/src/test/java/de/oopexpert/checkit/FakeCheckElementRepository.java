@@ -8,15 +8,20 @@ import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.shared.VersionConflictException;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.ArrayList;
+import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Injectable(profiles = "test")
 public class FakeCheckElementRepository extends CheckElementRepositoryPort {
     private final Map<Long, Map<Long, List<CheckElement>>> values = new HashMap<>();
     private final List<String> calls = new ArrayList<>();
+    /** Ids of rows created by the implicit follow-up of an inspector; every manager maintenance makes a row manual. */
+    private final Set<Long> autoCreated = new HashSet<>();
     private long nextId = 1;
     private RuntimeException nextFailure;
     private String actor;
@@ -24,6 +29,7 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
     public void reset() {
         values.clear();
         calls.clear();
+        autoCreated.clear();
         nextId = 1;
         nextFailure = null;
         actor = null;
@@ -32,6 +38,29 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
     public void failNext(RuntimeException failure) { nextFailure = failure; }
     public String lastActor() { return actor; }
     public List<String> calls() { return List.copyOf(calls); }
+    public boolean isAutoCreated(long checkElementId) { return autoCreated.contains(checkElementId); }
+
+    /**
+     * Mirrors the upsert of the persistence adapter for the manager side: a missing row is created with the actor as
+     * creator and marked automatic; an existing row only gets the new default quantity (no version change, marker kept).
+     */
+    public CheckElement followUp(long clientId, long unitId, CategoryTypeAssignment assignment, BigDecimal quantity, String actor) {
+        calls.add("followUp");
+        List<CheckElement> scoped = scoped(clientId, unitId);
+        int index = scoped.stream().map(value -> value.typeName().key()).toList().indexOf(assignment.typeName().key());
+        if (index >= 0) {
+            CheckElement existing = scoped.get(index);
+            CheckElement updated = new CheckElement(existing.id(), existing.typeName(), existing.unit(),
+                    DefaultQuantity.rehydrate(quantity), existing.version());
+            scoped.set(index, updated);
+            return updated;
+        }
+        this.actor = actor;
+        CheckElement created = new CheckElement(nextId++, assignment.typeName(), assignment.unit(), DefaultQuantity.rehydrate(quantity), 0);
+        scoped.add(created);
+        autoCreated.add(created.id());
+        return created;
+    }
 
     public void changeBetweenRequests(long clientId, long unitId, String typeName) {
         List<CheckElement> scoped = values.getOrDefault(clientId, Map.of()).getOrDefault(unitId, List.of());
@@ -80,6 +109,7 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
         if (existing.version() != expectedVersion) throw new VersionConflictException();
         CheckElement updated = new CheckElement(existing.id(), existing.typeName(), existing.unit(), defaultQuantity, existing.version() + 1);
         scoped.set(index, updated);
+        autoCreated.remove(existing.id());
         return updated;
     }
 
@@ -89,6 +119,7 @@ public class FakeCheckElementRepository extends CheckElementRepositoryPort {
         List<CheckElement> scoped = findById(clientId, checkElementId);
         if (scoped == null) throw new NotFoundException("CHECK_ELEMENT_NOT_FOUND");
         scoped.removeIf(value -> value.id() == checkElementId);
+        autoCreated.remove(checkElementId);
     }
 
     public void deleteForUnit(long clientId, long unitId) {

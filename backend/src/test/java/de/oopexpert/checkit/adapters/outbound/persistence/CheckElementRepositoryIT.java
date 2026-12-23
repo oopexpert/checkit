@@ -91,8 +91,11 @@ class CheckElementRepositoryIT {
             assertEquals(new FieldError("defaultQuantity", "DEFAULT_QUANTITY_OUT_OF_RANGE", Map.of("min", 0, "max", 1_000_000, "maxDecimals", 6)),
                     failure.fieldErrors().getFirst());
         }
+        assertEquals(false, rowAutoCreated(created.id()), "von Hand angelegt: nicht automatisch");
+        executeSql("UPDATE check_element SET auto_created=true WHERE id=" + created.id());
         var fractional = repository.changeDefaultQuantity(fixture.client(), created, DefaultQuantity.rehydrate(new java.math.BigDecimal("12.125")),
                 "fractional", created.version());
+        assertEquals(false, rowAutoCreated(created.id()), "jede Pflege durch den Manager macht die automatische Zeile zur manuell gepflegten");
         assertEquals(new java.math.BigDecimal("12.125"), fractional.defaultQuantity().value());
         assertEquals(new java.math.BigDecimal("12.125"), rowDecimal(fractional.id()));
         assertEquals(new java.math.BigDecimal("12.125"), repository.findByTypeNameKey(fixture.client(), fixture.unit().id(),
@@ -383,6 +386,13 @@ class CheckElementRepositoryIT {
         try (var connection = pool.getConnection(); var statement = connection.prepareStatement("SELECT default_quantity FROM check_element WHERE id=?")) {
             statement.setLong(1, elementId);
             try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getBigDecimal(1); }
+        }
+    }
+
+    private static boolean rowAutoCreated(long elementId) throws SQLException {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement("SELECT auto_created FROM check_element WHERE id=?")) {
+            statement.setLong(1, elementId);
+            try (var row = statement.executeQuery()) { assertTrue(row.next()); return row.getBoolean(1); }
         }
     }
 

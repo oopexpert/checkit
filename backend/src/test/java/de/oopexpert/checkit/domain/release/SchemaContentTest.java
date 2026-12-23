@@ -13,7 +13,7 @@ import de.oopexpert.checkit.domain.schema.UnitUnderTest;
 class SchemaContentTest {
 
     @Test
-    void everyDraftFieldChangesTheDigest() {
+    void everyDraftFieldExceptCheckElementsChangesTheDigest() {
         SchemaContent base = content(
                 List.of(new SchemaContent.Category(1, "A")),
                 List.of(new SchemaContent.CheckElementType(2, "B", "cm")),
@@ -47,14 +47,11 @@ class SchemaContentTest {
                 List.of(new SchemaContent.UnitUnderTest(4, 11, "C")), base.checkElements()));
         assertChanged(base, content(base.categories(), base.checkElementTypes(), base.categorizedCheckElementTypes(),
                 List.of(new SchemaContent.UnitUnderTest(4, 1, "changed")), base.checkElements()));
-        assertChanged(base, content(base.categories(), base.checkElementTypes(), base.categorizedCheckElementTypes(), base.unitsUnderTest(),
-                List.of(new SchemaContent.CheckElement(15, 4, 3, new BigDecimal("2.5")))));
-        assertChanged(base, content(base.categories(), base.checkElementTypes(), base.categorizedCheckElementTypes(), base.unitsUnderTest(),
-                List.of(new SchemaContent.CheckElement(5, 14, 3, new BigDecimal("2.5")))));
-        assertChanged(base, content(base.categories(), base.checkElementTypes(), base.categorizedCheckElementTypes(), base.unitsUnderTest(),
-                List.of(new SchemaContent.CheckElement(5, 4, 13, new BigDecimal("2.5")))));
-        assertChanged(base, content(base.categories(), base.checkElementTypes(), base.categorizedCheckElementTypes(), base.unitsUnderTest(),
-                List.of(new SchemaContent.CheckElement(5, 4, 3, new BigDecimal("3")))));
+        // Justified exception (F1.3, schema format v3): the check_elements section only carries the default quantity,
+        // which inspectors follow up implicitly, so it is deliberately NOT part of the digest (ContentDigestTest
+        // proves that for add, remove and change; here every other draft field must still change it).
+        assertChangedEqual(base, content(base.categories(), base.checkElementTypes(), base.categorizedCheckElementTypes(), base.unitsUnderTest(),
+                List.of(new SchemaContent.CheckElement(15, 14, 13, new BigDecimal("3")))));
     }
 
     @Test

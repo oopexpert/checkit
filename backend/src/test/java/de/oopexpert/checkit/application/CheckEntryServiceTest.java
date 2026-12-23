@@ -1,7 +1,9 @@
 package de.oopexpert.checkit.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.oopexpert.checkit.AuthenticationPort;
 import de.oopexpert.checkit.CheckEntryRepositoryPort;
@@ -699,6 +701,263 @@ class CheckEntryServiceTest {
                 () -> fixture.service(member(fixture.calls)).setRatingNote("Klinik", ID.toString(), "WC 1", "Bin", "q1", false, "x"));
     }
 
+    @Test
+    void quantityFollowUpChecksPermissionAndOwnershipBeforeLookup() {
+        var fixture = new FollowUpFixture();
+        ClientContextResolver denied = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forInspector(String name) {
+                fixture.calls.add("permission");
+                throw new de.oopexpert.checkit.domain.identity.AccessDeniedException();
+            }
+        };
+        assertThrows(de.oopexpert.checkit.domain.identity.AccessDeniedException.class,
+                () -> fixture.service(denied).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 4));
+        assertEquals(List.of("permission"), fixture.calls);
+        fixture.assertNothingTouched();
+
+        fixture.calls.clear();
+        fixture.known = false;
+        assertEquals("CHECK_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> fixture.service(member(fixture.calls)).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 4)).code());
+        assertEquals(List.of("permission", "check"), fixture.calls, "fremde Pruefung: kein Zugriff auf Struktur oder Repository");
+        fixture.assertNothingTouched();
+    }
+
+    @Test
+    void revokedMembershipBlocksFollowUp() {
+        var fixture = new FollowUpFixture();
+        fixture.source.setDraftDefault(1, "WC 1", "Bin", new BigDecimal("3"));
+        ClientContextResolver revoked = new ClientContextResolver(null, null, null) {
+            @Override public ClientRef forInspector(String name) { throw new NotFoundException("CLIENT_NOT_FOUND"); }
+        };
+
+        assertEquals("CLIENT_NOT_FOUND", assertThrows(NotFoundException.class,
+                () -> fixture.service(revoked).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 9)).code());
+
+        assertEquals(new BigDecimal("3"), fixture.draftQuantity().orElseThrow(), "Entwurf unveraendert");
+        assertTrue(fixture.entries.calls().isEmpty());
+    }
+
+    @Test
+    void firstQuantityBecomesDefault() {
+        var fixture = new FollowUpFixture();
+        fixture.source.setDraftDefault(1, "WC 1", "Bin", null);
+
+        var item = fixture.service(member(fixture.calls)).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 4);
+
+        assertEquals(new BigDecimal("4"), fixture.draftQuantity().orElseThrow());
+        assertEquals(new BigDecimal("4"), item.defaultQuantity(), "die naechste Anzeige nutzt die nachgefuehrte Standardmenge");
+        assertTrue(fixture.entries.calls().contains("followUp:WC 1:Bin:4:anna"), fixture.entries.calls().toString());
+        assertEquals("manager", fixture.source.draftRow(1, "WC 1", "Bin").orElseThrow().createdBy(),
+                "vorhandene Zeile: Ersteller und Markierung bleiben");
+        assertFalse(fixture.source.draftRow(1, "WC 1", "Bin").orElseThrow().autoCreated());
+    }
+
+    @Test
+    void differentQuantityOverwritesDefault() {
+        var fixture = new FollowUpFixture();
+        fixture.source.setDraftDefault(1, "WC 1", "Bin", new BigDecimal("3"));
+        var service = fixture.service(member(fixture.calls));
+
+        service.setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 5);
+        assertEquals(new BigDecimal("5"), fixture.draftQuantity().orElseThrow());
+
+        service.setQuantity("Klinik", ID.toString(), "WC 1", "Bin", new BigDecimal("2.5"));
+        assertEquals(new BigDecimal("2.5"), fixture.draftQuantity().orElseThrow(), "auch ein kleinerer Wert ueberschreibt");
+    }
+
+    @Test
+    void clearedQuantityKeepsDefault() {
+        var fixture = new FollowUpFixture();
+        var service = fixture.service(member(fixture.calls));
+        service.setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 4);
+
+        var cleared = service.setQuantity("Klinik", ID.toString(), "WC 1", "Bin", null);
+
+        assertEquals(null, cleared.quantity());
+        assertEquals(new BigDecimal("4"), fixture.draftQuantity().orElseThrow(), "geleerte Menge aendert die Standardmenge nicht");
+        assertEquals(1, fixture.entries.calls().stream().filter(call -> call.startsWith("followUp:")).count());
+    }
+
+    @Test
+    void noFollowUpWhenQuantityRejected() {
+        record Case(String name, java.util.function.Consumer<FollowUpFixture> prepare, Number quantity, Class<? extends Throwable> error) { }
+        List<Case> cases = List.of(
+                new Case("zero", fixture -> { }, 0, de.oopexpert.checkit.domain.shared.ValidationException.class),
+                new Case("above maximum", fixture -> { }, 1_000_001, de.oopexpert.checkit.domain.shared.ValidationException.class),
+                new Case("not a number", fixture -> { }, Double.NaN, de.oopexpert.checkit.domain.shared.ValidationException.class),
+                new Case("below rated values", fixture -> {
+                    var service = fixture.service(member(fixture.calls));
+                    service.setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 6);
+                    service.setRating("Klinik", ID.toString(), "WC 1", "Bin", "q1", 5);
+                    fixture.source.removeDraftRow(1, "WC 1", "Bin"); // forget the follow-up of the preparation
+                }, 3, de.oopexpert.checkit.domain.shared.ValidationException.class),
+                new Case("item reasoned", fixture -> fixture.service(member(fixture.calls))
+                        .setReason("Klinik", ID.toString(), "WC 1", "Bin", "Grund"), 2,
+                        de.oopexpert.checkit.domain.check.ItemNotRatedException.class),
+                new Case("unit excluded", fixture -> fixture.service(member(fixture.calls))
+                        .setUnitReason("Klinik", ID.toString(), "WC 1", "Grund"), 2,
+                        de.oopexpert.checkit.domain.check.UnitExcludedException.class),
+                new Case("completed", fixture -> fixture.state = CheckState.COMPLETED, 2, CheckCompletedException.class),
+                new Case("foreign check", fixture -> fixture.known = false, 2, NotFoundException.class));
+
+        for (Case scenario : cases) {
+            var fixture = new FollowUpFixture();
+            scenario.prepare().accept(fixture);
+            long followUpsBefore = fixture.entries.calls().stream().filter(call -> call.startsWith("followUp:")).count();
+
+            assertThrows(scenario.error(), () -> fixture.service(member(fixture.calls))
+                    .setQuantity("Klinik", ID.toString(), "WC 1", "Bin", scenario.quantity()), scenario.name());
+
+            assertEquals(followUpsBefore, fixture.entries.calls().stream().filter(call -> call.startsWith("followUp:")).count(),
+                    scenario.name() + ": keine Nachfuehrung");
+            assertTrue(fixture.draftQuantity().isEmpty(), scenario.name() + ": kein Pruefmerkmal angelegt");
+            assertEquals(new BigDecimal("3"), fixture.snapshotDefault(), scenario.name() + ": Vorbelegung unveraendert");
+        }
+    }
+
+    @Test
+    void prefillReadsDraftDefaultForFrozenRelease() {
+        var fixture = new FollowUpFixture();
+        assertEquals(new BigDecimal("3"), fixture.snapshotDefault(), "Schnappschuss der Freigabe");
+
+        fixture.source.setDraftDefault(1, "WC 1", "Bin", new BigDecimal("7"));
+
+        assertEquals(new BigDecimal("7"), fixture.snapshotDefault(), "die Vorbelegung kommt aus dem aktuellen Entwurf");
+    }
+
+    @Test
+    void clearedDraftDefaultIsNoFallbackToFrozenValue() {
+        var fixture = new FollowUpFixture();
+        fixture.source.setDraftDefault(1, "WC 1", "Bin", null);
+
+        assertEquals(null, fixture.snapshotDefault(), "NULL im Entwurf ist keine Rueckkehr zum eingefrorenen Wert");
+    }
+
+    @Test
+    void deletedDraftElementIsNoErrorAndFallsBackToFrozenValue() {
+        var fixture = new FollowUpFixture();
+        fixture.source.setDraftDefault(1, "WC 1", "Bin", new BigDecimal("7"));
+        fixture.source.removeDraftRow(1, "WC 1", "Bin");
+        assertEquals(new BigDecimal("3"), fixture.snapshotDefault(), "Zeile geloescht: eingefrorener Wert");
+
+        var item = fixture.service(member(fixture.calls)).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 2);
+
+        assertEquals(new BigDecimal("2"), item.quantity());
+        assertEquals(new BigDecimal("2"), fixture.draftQuantity().orElseThrow(), "die naechste Eingabe legt das Pruefmerkmal wieder an");
+    }
+
+    @Test
+    void itemWithoutCheckElementGetsRowCreatedWithActorAsCreator() {
+        var fixture = new FollowUpFixture();
+        fixture.source.setSnapshot(1, ID, new RequiredRatingSource(fixture.structure().units(), fixture.structure().assignments(),
+                fixture.structure().qualityElements(), List.of()));
+        assertEquals(null, fixture.snapshotDefault());
+
+        fixture.service(member(fixture.calls)).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 4);
+
+        var row = fixture.source.draftRow(1, "WC 1", "Bin").orElseThrow();
+        assertEquals(new BigDecimal("4"), row.quantity());
+        assertEquals("anna", row.createdBy());
+        assertTrue(row.autoCreated());
+        assertEquals(new BigDecimal("4"), fixture.snapshotDefault());
+    }
+
+    @Test
+    void deletedUnitOrAssignmentCreatesNothingAndIsNoError() {
+        var fixture = new FollowUpFixture();
+        fixture.source.markDraftParentGone(1, "WC 1", "Bin");
+
+        var item = fixture.service(member(fixture.calls)).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 4);
+
+        assertEquals(new BigDecimal("4"), item.quantity(), "die Menge der Pruefung wird gespeichert");
+        assertTrue(fixture.draftQuantity().isEmpty(), "nirgends entsteht ein Pruefmerkmal");
+        assertTrue(fixture.entries.calls().stream().noneMatch(call -> call.startsWith("followUp:")));
+        assertEquals(new BigDecimal("3"), item.defaultQuantity(), "Vorbelegung faellt auf den eingefrorenen Wert zurueck");
+    }
+
+    @Test
+    void recreatedUnitWithSameNameIsNotWritten() {
+        // At the fake a re-created unit/assignment (same name, other origin) is the same state as a deleted one:
+        // the draft row addressed through the frozen origin is gone. The origin match itself is proven by the IT of B2.
+        var fixture = new FollowUpFixture();
+        fixture.source.setDraftDefault(1, "WC 1", "Bin", new BigDecimal("6"));
+        fixture.source.markDraftParentGone(1, "WC 1", "Bin");
+
+        fixture.service(member(fixture.calls)).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 9);
+
+        assertEquals(new BigDecimal("6"), fixture.draftQuantity().orElseThrow(), "die gleichnamige neue Zeile wird nicht beschrieben");
+    }
+
+    @Test
+    void inspectorWithoutSchemaRightFollowsUpDefault() {
+        var fixture = new FollowUpFixture();
+
+        fixture.service(member(fixture.calls)).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 4);
+
+        assertEquals(1, fixture.calls.stream().filter("permission"::equals).count(),
+                "einzige Rechtepruefung ist die Pruefer-Pruefung (forInspector), kein Schemarecht");
+        assertEquals(new BigDecimal("4"), fixture.draftQuantity().orElseThrow());
+        assertEquals("anna", fixture.source.draftRow(1, "WC 1", "Bin").orElseThrow().createdBy());
+    }
+
+    @Test
+    void followUpFailureFailsWholeRequest() {
+        var fixture = new FollowUpFixture();
+        fixture.source.failNextFollowUp(new IllegalStateException("persistence down"));
+
+        assertThrows(IllegalStateException.class,
+                () -> fixture.service(member(fixture.calls)).setQuantity("Klinik", ID.toString(), "WC 1", "Bin", 4));
+
+        CheckEntryKey key = fixture.entries.resolve(new CheckScope(1, "anna"), ID, "WC 1", "Bin", "q1");
+        assertEquals(null, fixture.entries.find(new CheckScope(1, "anna"), ID, key.unitId(), key.assignmentId()).quantity(),
+                "die Menge wurde nicht gespeichert (eine Transaktion)");
+        assertTrue(fixture.draftQuantity().isEmpty());
+    }
+
+    /** Dienst mit den echten Fakes: Struktur (WC 1 / Bin / q1) mit eingefrorener Standardmenge 3, Entwurf einstellbar. */
+    private static final class FollowUpFixture {
+        final List<String> calls = new java.util.ArrayList<>();
+        final de.oopexpert.checkit.FakeReleaseRequiredRatingSource source = new de.oopexpert.checkit.FakeReleaseRequiredRatingSource();
+        CheckState state = CheckState.OPEN;
+        boolean known = true;
+        final de.oopexpert.checkit.FakeCheckRepository checks = new de.oopexpert.checkit.FakeCheckRepository(null, null, null) {
+            @Override public Optional<Check> find(CheckScope scope, UUID id) {
+                calls.add("check");
+                return known ? Optional.of(new Check(ID, "Profil", 1, Instant.EPOCH, "anna", state)) : Optional.empty();
+            }
+        };
+        final de.oopexpert.checkit.FakeCheckEntryRepository entries = new de.oopexpert.checkit.FakeCheckEntryRepository(checks, source);
+
+        FollowUpFixture() { source.setSnapshot(1, ID, structure()); }
+
+        RequiredRatingSource structure() {
+            return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Cat")),
+                    List.of(new RequiredRatingSource.Assignment("Cat", "Bin", "pcs", 5)),
+                    List.of(new RequiredRatingSource.QualityElement("Cat", "Bin", "q1")),
+                    List.of(new RequiredRatingSource.CheckElement("WC 1", "Bin", new BigDecimal("3"))));
+        }
+
+        CheckEntryService service(ClientContextResolver contexts) {
+            return new CheckEntryService(contexts, authentication("anna"), checks, source, entries);
+        }
+
+        Optional<BigDecimal> draftQuantity() {
+            return source.draftRow(1, "WC 1", "Bin").map(de.oopexpert.checkit.FakeReleaseRequiredRatingSource.DraftRow::quantity);
+        }
+
+        /** The default quantity the next display of the check would pre-fill. */
+        BigDecimal snapshotDefault() {
+            return de.oopexpert.checkit.domain.check.RequiredRatings.compute(source.load(1, ID, "anna"))
+                    .ratings().getFirst().defaultQuantity();
+        }
+
+        void assertNothingTouched() {
+            assertTrue(entries.calls().isEmpty(), entries.calls().toString());
+            assertTrue(source.calls().isEmpty(), source.calls().toString());
+            assertTrue(draftQuantity().isEmpty());
+        }
+    }
     /** Dienst mit Rekorder: eine Struktur (WC 1 / Bin / q1..q4), Zeilenzustand und Fehler des Repositories einstellbar. */
     private static final class NoteFixture {
         final List<String> calls = new java.util.ArrayList<>();
@@ -753,7 +1012,7 @@ class CheckEntryServiceTest {
             @Override public CheckEntryKey resolve(CheckScope scope, UUID id, String unit, String item, String quality) {
                 calls.add("resolve"); return new CheckEntryKey(1, 2, 3);
             }
-            @Override public CheckEntry putQuantity(CheckScope scope, UUID id, long unit, long item, java.math.BigDecimal quantity) {
+            @Override public CheckEntry putQuantity(CheckScope scope, UUID id, long unit, long item, java.math.BigDecimal quantity, String actor) {
                 calls.add("put"); return new CheckEntry(quantity, null, Map.of());
             }
         };

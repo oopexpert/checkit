@@ -35,7 +35,7 @@ class FakeCheckEntryRepositoryTest {
 
     @Test
     void storesCommentsNextToValuesAndKeepsTheTextOverStateSwitches() {
-        entries.putQuantity(SCOPE, CHECK, UNIT, ITEM, new BigDecimal("3"));
+        entries.putQuantity(SCOPE, CHECK, UNIT, ITEM, new BigDecimal("3"), "anna");
         entries.putRating(SCOPE, CHECK, UNIT, ITEM, QUALITY, new BigDecimal("2"));
 
         CheckEntry commented = entries.putRatingNote(SCOPE, CHECK, UNIT, ITEM, QUALITY, false, "  Spiegel gesprungen  ");

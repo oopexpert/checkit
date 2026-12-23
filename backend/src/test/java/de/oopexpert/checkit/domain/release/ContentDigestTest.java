@@ -19,16 +19,12 @@ class ContentDigestTest {
         SchemaContent content = schema("A|B", null, new BigDecimal("2.50"));
         String digest = ContentDigest.of(content);
 
-        // Changed deliberately in F1.2: the schema format is now v2 (level added); was ea1d4f00... with v1.
-        assertEquals("fbc145bd59ceacd67805e40a7b4616a2aebc10ed071e405b01826808b3174c96", digest);
+        // Changed deliberately: v2 (F1.2) added the level, v3 (F1.3) dropped the check_elements section.
+        // Was ea1d4f00... with v1 and fbc145bd... with v2; recomputed independently from the canonical text
+        // "v3\ncategories\nV1:1;V3:A|B;\ncheck_element_types\nV1:2;V4:Type;N;\ncategorized_check_element_types\nunits_under_test\n".
+        assertEquals("c6e93433e2a012eade5b150de11b8428fabcac573bb7f1a9f73d46d47743ae0b", digest);
         assertEquals(digest, ContentDigest.of(content));
         assertTrue(digest.matches("[0-9a-f]{64}"), digest);
-    }
-
-    @Test
-    void decimalScaleDoesNotAffectDigest() {
-        assertEquals(ContentDigest.of(schema("A", null, new BigDecimal("2.50"))),
-                ContentDigest.of(schema("A", null, new BigDecimal("2.5"))));
     }
 
     @Test
@@ -57,7 +53,8 @@ class ContentDigestTest {
     void schemaDigestWithAssignmentIsFixedAndKeepsLevelAfterImportance() {
         SchemaContent content = assignmentSchema(7, 3);
 
-        assertEquals("d02df1f07f495142babd9a78e6fa8cb8ab51214b496e6ab1784b4f5188705c5e", ContentDigest.of(content));
+        // v3 text recomputed independently; with the empty check_elements section of v2 it was d02df1f0...
+        assertEquals("142a1b7cc69c0c1fc0cd45b047ac459327936de5e39fe806de75dce354a8068a", ContentDigest.of(content));
     }
 
     @Test
@@ -87,8 +84,40 @@ class ContentDigestTest {
 
     @Test
     void schemaAndProfileFormatVersionsAreSeparate() {
-        assertEquals("v2", ContentDigest.SCHEMA_FORMAT);
+        assertEquals("v3", ContentDigest.SCHEMA_FORMAT);
         assertEquals("v1", ContentDigest.PROFILE_FORMAT);
+    }
+
+    @Test
+    void checkElementsAreNotPartOfDigest() {
+        SchemaContent base = assignmentSchema(7, 3);
+        String digest = ContentDigest.of(base);
+        var element = new SchemaContent.CheckElement(9, 8, 6, new BigDecimal("4"));
+
+        assertEquals(digest, ContentDigest.of(withCheckElements(base, List.of(element))),
+                "Hinzufuegen eines Pruefmerkmals aendert den Digest nicht");
+        assertEquals(digest, ContentDigest.of(withCheckElements(withCheckElements(base, List.of(element)), List.of())),
+                "Entfernen eines Pruefmerkmals aendert den Digest nicht");
+        assertEquals(ContentDigest.of(withCheckElements(base, List.of(element))),
+                ContentDigest.of(withCheckElements(base, List.of(new SchemaContent.CheckElement(9, 8, 6, new BigDecimal("5"))))),
+                "Aendern der Standardmenge aendert den Digest nicht");
+        assertEquals(ContentDigest.of(withCheckElements(base, List.of(element))),
+                ContentDigest.of(withCheckElements(base, List.of(new SchemaContent.CheckElement(9, 8, 6, null)))),
+                "Leeren der Standardmenge aendert den Digest nicht");
+    }
+
+    @Test
+    void schemaFormatVersionIsPartOfHash() {
+        SchemaContent content = assignmentSchema(7, 3);
+
+        assertEquals(ContentDigest.of(content), ContentDigest.schemaDigest(content, ContentDigest.SCHEMA_FORMAT));
+        assertNotEquals(ContentDigest.of(content), ContentDigest.schemaDigest(content, "v2"),
+                "gleicher Inhalt, anderes Format: anderer Hash (alte und neue Digests nie verwechselbar)");
+    }
+
+    private static SchemaContent withCheckElements(SchemaContent base, List<SchemaContent.CheckElement> elements) {
+        return new SchemaContent(base.categories(), base.checkElementTypes(), base.categorizedCheckElementTypes(),
+                base.unitsUnderTest(), elements);
     }
 
     private static SchemaContent assignmentSchema(int importance, int level) {

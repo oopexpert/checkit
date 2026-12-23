@@ -1,7 +1,7 @@
 import { captureType, completeQuality, odorFreeQuality, visuallyCleanQuality, wc10Unit, wc2Unit } from '../dataset.mjs'
 
 export async function run(ctx) {
-  const { step, baseUrl, navigateDirect, waitExpression, evaluate, send, restoreWindowViewport,
+  const { step, baseUrl, navigateDirect, waitExpression, evaluate, send, restoreWindowViewport, apiSession,
     fill, click, clickText, require, until, CAPTURE_IDS, checkEntryWriteRequests } = ctx
   const capturePath = (key) => `/my-clients/Erfassung/checks/${encodeURIComponent(CAPTURE_IDS[key])}/units/${encodeURIComponent(wc2Unit)}/items/${captureType}`
   const waitCapture = async (key, label) => {
@@ -223,6 +223,9 @@ export async function run(ctx) {
   })
 
   await step('US-4.35 Meldungswechsel verschiebt keine Erfassungsfelder', async () => {
+    // US-F1.3: Jede in einer Pruefung eingetragene Menge wird zur Standardmenge (US-4.14, 4.16 und 4.31 tragen sie fuer WC 10 ein). Dieser Schritt
+    // braucht WC 10 ohne Standardmenge ("Menge eintragen"): die Zeile wird per Managerkonto entfernt (leert die Standardmenge, Fachregel F1-4).
+    await (await apiSession('anna')).delete(`/api/clients/Erfassung/units-under-test/${encodeURIComponent(wc10Unit)}/check-elements/${encodeURIComponent(captureType)}`, [204, 404])
     const positions = `(()=>{const entries=[];const add=(selector,e)=>{if(e){const r=e.getBoundingClientRect();entries.push({selector,top:r.top,height:r.height,text:e.textContent.trim()})}};add('#capture-quantity',document.querySelector('#capture-quantity'));add('.check-capture__quantity-local-hint',document.querySelector('.check-capture__quantity-local-hint'));for(const row of document.querySelectorAll('.check-capture__rating')){const quality=row.getAttribute('data-quality');add('.heading:'+quality,row.querySelector('.check-capture__rating-heading'));add('.hint:'+quality,row.querySelector('.check-capture__local-hint'));add('.input:'+quality,row.querySelector('.check-capture__rating-input input'));add('.ok:'+quality,row.querySelector('.check-capture__everything-ok'))};add('.check-capture__primary',document.querySelector('.check-capture__primary'));return entries})()`
     const assertStable = async (before, current, label) => {
       const beforeBySelector = new Map(before.map((entry)=>[entry.selector,entry.top]))
@@ -257,7 +260,7 @@ export async function run(ctx) {
       await waitExpression(`document.querySelector('#capture-quantity-error')?.textContent.trim()==='Menge eintragen'`, 'Fehlermeldung Menge eintragen erscheint')
       const duringError = await evaluate(positions)
       await assertStable(beforeError, duringError, 'Fehler Menge eintragen')
-      await require(await evaluate(`document.querySelector('#capture-quantity').getAttribute('aria-describedby')==='capture-quantity-error'`), 'Mengenfehler ist nicht mit dem Mengenfeld verknüpft')
+      await require(await evaluate(`document.querySelector('#capture-quantity').getAttribute('aria-describedby')==='capture-quantity-hint capture-quantity-error'`), 'Mengenfehler ist nicht mit dem Mengenfeld verknüpft')
 
       await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 2800, deviceScaleFactor: 1, mobile: false })
       await waitExpression(`innerWidth===320&&innerHeight===2800`, '320-px-Ansicht für Fehlerreserve')

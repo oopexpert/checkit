@@ -25,9 +25,12 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
     private final Map<String, List<String>> blockers = new HashMap<>();
     private final Map<String, List<String>> profileBlockers = new HashMap<>();
     private final Map<String, List<String>> profileNames = new HashMap<>();
+    /** Units whose check element only exists through an inspector entry: they go with the assignment, never block it. */
+    private final Map<String, List<String>> autoCreatedUnits = new HashMap<>();
     private boolean releaseAfterNextDelete;
 
     public void reset() {
+        autoCreatedUnits.clear();
         assignments.clear();
         calls.clear();
         nextId = 1;
@@ -54,6 +57,15 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
     }
 
     public void releaseBlockersAfterNextDelete() { releaseAfterNextDelete = true; }
+
+    public void addAutoCreatedCheckElements(long clientId, long assignmentId, List<String> unitNames) {
+        autoCreatedUnits.put(blockKey(clientId, assignmentId), List.copyOf(unitNames));
+    }
+
+    /** Units whose automatically created check element still exists (a blocked removal rolls the deletion back). */
+    public List<String> autoCreatedCheckElements(long clientId, long assignmentId) {
+        return autoCreatedUnits.getOrDefault(blockKey(clientId, assignmentId), List.of());
+    }
 
     public void removeForCategory(long clientId, long categoryId) {
         Map<Long, List<CategoryTypeAssignment>> scoped = assignments.get(clientId);
@@ -135,6 +147,7 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
             }
             throw new ReferenceRestrictedException();
         }
+        autoCreatedUnits.remove(key);
         scoped.removeIf(item -> item.id() == assignmentId);
     }
 

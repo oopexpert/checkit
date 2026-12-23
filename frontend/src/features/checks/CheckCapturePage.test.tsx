@@ -79,6 +79,21 @@ describe('CheckCapture', () => {
     expect(await runAxe(view.container)).toEqual([]);
   });
 
+  it('nennt vor dem Mengenfeld, dass die Menge für die nächste Prüfung vorgeschlagen wird, verknüpft den Hinweis und meldet die Nachführung nicht zusätzlich', async () => {
+    const view = renderCapture();
+    const quantity = await screen.findByLabelText('Menge (Stück)');
+    const hint = screen.getByText('Die Menge wird für die nächste Prüfung vorgeschlagen.');
+    expect(hint).toHaveAttribute('id', 'capture-quantity-hint');
+    expect(hint.compareDocumentPosition(quantity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hint.parentElement).toBe(quantity.parentElement);
+    expect(quantity).toHaveAttribute('aria-describedby', 'capture-quantity-hint');
+    await userEvent.clear(quantity); await userEvent.type(quantity, '4'); await userEvent.tab();
+    await waitFor(() => expect(view.deps.saveQuantity).toHaveBeenCalledWith('Demo', 'private-check', 'WC 1', 'Mülleimer', 4));
+    expect(screen.getAllByText(/vorgeschlagen/u)).toHaveLength(1);
+    expect(screen.queryByText(/Standardmenge|nachgeführt/u)).not.toBeInTheDocument();
+    expect(await runAxe(view.container)).toEqual([]);
+  });
+
   it('behält Feldfehler und Speicherhinweise als reservierte, zugängliche DOM-Bereiche', async () => {
     const view = renderCapture({ load: vi.fn(async () => {
       const data = structuredClone(sheet);
@@ -95,7 +110,7 @@ describe('CheckCapture', () => {
     expect(quantityError).toHaveClass('check-capture__error');
     expect(quantityError?.parentElement).toHaveClass('check-capture__quantity-field');
     expect(quantityError).toBeEmptyDOMElement();
-    expect(quantity).not.toHaveAttribute('aria-describedby');
+    expect(quantity).toHaveAttribute('aria-describedby', 'capture-quantity-hint');
     expect(view.container.querySelector('.check-capture__action-error')).toBeInTheDocument();
     const before = Array.from(view.container.querySelectorAll('#capture-quantity,#capture-rating-0,#capture-rating-1,.check-capture__everything-ok,.check-capture__primary'))
       .map((element) => element.getBoundingClientRect().top);
@@ -104,7 +119,7 @@ describe('CheckCapture', () => {
     const after = Array.from(view.container.querySelectorAll('#capture-quantity,#capture-rating-0,#capture-rating-1,.check-capture__everything-ok,.check-capture__primary'))
       .map((element) => element.getBoundingClientRect().top);
     expect(after).toEqual(before);
-    expect(quantity).toHaveAttribute('aria-describedby', 'capture-quantity-error');
+    expect(quantity).toHaveAttribute('aria-describedby', 'capture-quantity-hint capture-quantity-error');
     expect(view.container.querySelector('#capture-quantity-error')).toBe(quantityError);
     expect(view.container.querySelector('.check-capture__status')).toBe(status);
     expect(view.container.querySelector('.check-capture__save-error')).toBe(saveError);
@@ -1327,6 +1342,8 @@ describe('CheckCapture', () => {
     expect(screen.queryByText('Diese Prüfung ist abgeschlossen und kann nur gelesen werden.')).not.toBeInTheDocument();
     expect(view.container.querySelector('.check-capture__progress')).not.toBeInTheDocument();
     expect(await screen.findByLabelText('Menge (Stück)')).toHaveAttribute('readonly');
+    expect(screen.queryByText('Die Menge wird für die nächste Prüfung vorgeschlagen.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Menge (Stück)')).not.toHaveAttribute('aria-describedby');
     expect(router.state.location.pathname).toBe('/my-clients/Demo/checks/private-check/units/WC%201/items/M%C3%BClleimer');
     expect(load).toHaveBeenCalledTimes(1);
     view.unmount(); router.dispose();

@@ -113,14 +113,59 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
 
     @Override
     public void delete(long clientId, long assignmentId) {
+        try {
+            Transactions.run(dataSource, connection -> {
+                lockAssignment(connection, clientId, assignmentId);
+                deleteAutoCreatedCheckElements(connection, clientId, assignmentId);
+                deleteAssignment(connection, clientId, assignmentId);
+                return null;
+            });
+        } catch (SQLException failure) {
+            throw removalFailure(failure);
+        }
+    }
+
+    /**
+     * First statement of the removal: lock order is always parent row first, then check element row (like the follow-up of
+     * an inspector, which holds a key share on the assignment before it touches the check element). Without it a
+     * concurrent follow-up and this removal wait for each other (deadlock).
+     */
+    private static void lockAssignment(java.sql.Connection connection, long clientId, long assignmentId) throws SQLException {
+        String sql = "SELECT a.id FROM categorized_check_element_type a JOIN check_schema s ON s.id=a.check_schema_id "
+                + "WHERE s.client_id=? AND a.id=? FOR UPDATE OF a";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, assignmentId);
+            try (var row = statement.executeQuery()) {
+                if (!row.next()) throw new NotFoundException(ErrorCodes.CATEGORY_TYPE_NOT_FOUND);
+            }
+        }
+    }
+
+    /**
+     * Check elements that only exist because an inspector entered a quantity carry no manual maintenance and go away
+     * with the assignment. They are deleted in the transaction of the assignment, so a blocked removal (quality element,
+     * manually maintained check element) rolls this statement back and loses no default quantity.
+     */
+    private static void deleteAutoCreatedCheckElements(java.sql.Connection connection, long clientId, long assignmentId)
+            throws SQLException {
+        String sql = "DELETE FROM check_element e USING unit_under_test u, check_schema s "
+                + "WHERE e.unit_under_test_id=u.id AND u.check_schema_id=s.id AND s.client_id=? "
+                + "AND e.categorized_check_element_type_id=? AND e.auto_created";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, clientId);
+            statement.setLong(2, assignmentId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void deleteAssignment(java.sql.Connection connection, long clientId, long assignmentId) throws SQLException {
         String sql = "DELETE FROM categorized_check_element_type a USING check_schema s "
                 + "WHERE a.check_schema_id=s.id AND s.client_id=? AND a.id=?";
-        try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
+        try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId);
             statement.setLong(2, assignmentId);
             if (statement.executeUpdate() == 0) throw new NotFoundException(ErrorCodes.CATEGORY_TYPE_NOT_FOUND);
-        } catch (SQLException failure) {
-            throw removalFailure(failure);
         }
     }
 
@@ -128,7 +173,7 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
     public List<String> findUnitNamesUsing(long clientId, long assignmentId) {
         String sql = "SELECT u.name FROM check_element e JOIN unit_under_test u ON u.id=e.unit_under_test_id "
                 + "JOIN check_schema s ON s.id=u.check_schema_id "
-                + "WHERE s.client_id=? AND e.categorized_check_element_type_id=?";
+                + "WHERE s.client_id=? AND e.categorized_check_element_type_id=? AND NOT e.auto_created";
         try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, clientId);
             statement.setLong(2, assignmentId);

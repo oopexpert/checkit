@@ -1,6 +1,7 @@
 package de.oopexpert.checkit.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -134,6 +135,38 @@ class CheckElementServiceTest {
                 operations);
     }
 
+    @Test
+    void managerChangeSetsAutoCreatedFalse() {
+        var fake = new de.oopexpert.checkit.FakeCheckElementRepository();
+        var fakeService = new CheckElementService(fake, units, categoryTypes, manager());
+        var created = fake.followUp(1, 3, categoryTypes.values.getFirst(), new BigDecimal("4"), "anna");
+        assertTrue(fake.isAutoCreated(created.id()), "vom Pruefer nachgefuehrt: automatisch angelegt");
+
+        var changed = fakeService.changeDefaultQuantity(CLIENT, "WC", "Sauberkeit", 6, created.version());
+
+        assertEquals(new BigDecimal("6"), changed.defaultQuantity());
+        assertEquals(created.version() + 1, changed.version());
+        assertFalse(fake.isAutoCreated(created.id()), "jede Pflege durch den Manager macht die Zeile zur manuell gepflegten");
+    }
+
+    @Test
+    void unchangedValueSaveKeepsAutoCreated() {
+        var fake = new de.oopexpert.checkit.FakeCheckElementRepository();
+        var fakeService = new CheckElementService(fake, units, categoryTypes, manager());
+        var created = fake.followUp(1, 3, categoryTypes.values.getFirst(), new BigDecimal("4"), "anna");
+
+        var unchanged = fakeService.changeDefaultQuantity(CLIENT, "WC", "Sauberkeit", new BigDecimal("4.0"), created.version());
+
+        assertEquals(created.version(), unchanged.version());
+        assertTrue(fake.isAutoCreated(created.id()), "Speichern ohne Aenderung ist ein No-Op und markiert nicht um");
+        assertFalse(fake.calls().contains("changeDefaultQuantity"), fake.calls().toString());
+    }
+
+    private static AuthenticationPort manager() {
+        return new AuthenticationPort() {
+            @Override public AuthenticatedUser currentUser() { return new AuthenticatedUser("manager", false, false, false); }
+        };
+    }
     private static CategoryTypeAssignment assignment(long id, String name, String unit, long categoryId) {
         return new CategoryTypeAssignment(id, CheckElementTypeName.from(name), unit, Importance.rehydrate(1), Level.rehydrate(5), 0);
     }

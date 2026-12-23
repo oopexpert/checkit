@@ -87,7 +87,7 @@ public class JdbcCheckElementRepository extends CheckElementRepositoryPort {
 
     @Override
     public CheckElement changeDefaultQuantity(long clientId, CheckElement current, DefaultQuantity defaultQuantity, String actor, long expectedVersion) {
-        String sql = "UPDATE check_element e SET default_quantity=?,updated_by=?,updated_at=now(),version=e.version+1 "
+        String sql = "UPDATE check_element e SET default_quantity=?,updated_by=?,updated_at=now(),version=e.version+1,auto_created=false "
                 + "FROM unit_under_test u,check_schema s WHERE u.id=e.unit_under_test_id AND s.id=u.check_schema_id "
                 + "AND s.client_id=? AND e.id=? AND e.version=? RETURNING e.unit_under_test_id";
         try (var connection = dataSource.dataSource().getConnection()) {

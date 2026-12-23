@@ -772,11 +772,12 @@ export function CheckCapture({ deps }: { deps: CheckCaptureDeps }) {
     </div>
     <div className="check-capture__heading-row">
         <PageHeading focusOnMount focusKey={`${check}:${routeUnit}:${routeItem}:${completedConflict}`}>{current ? t('checks.capture.title', { unit: current.unit.name, item: current.item.checkElementType }) : t('checks.capture.heading')}</PageHeading>
-      {detail && current && <div className="check-capture__quantity-field">
+      {detail && current && <div className={readOnly ? 'check-capture__quantity-field' : 'check-capture__quantity-field check-capture__quantity-field--hint'}>
+        {!readOnly && <p id="capture-quantity-hint" className="check-capture__hint check-capture__quantity-hint">{t('checks.capture.quantityHint')}</p>}
         <label htmlFor="capture-quantity" className="visually-hidden">{t('checks.capture.quantityLabel', { unit: current.item.unit ? `(${current.item.unit})` : '' })}</label>
         <input ref={quantityRef} id="capture-quantity" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" value={readOnly ? completedConflict ? quantityText : current.item.quantity === null ? '' : formatQuantity(current.item.quantity) : unitExcluded || itemReasoned(current.item, reasonSelected) ? '' : quantityText} readOnly={readOnly} disabled={!readOnly && (unitExcluded || itemReasoned(current.item, reasonSelected))}
                 aria-invalid={Boolean(errors.quantity) || quantityConflict}
-                aria-describedby={errors.quantity ? 'capture-quantity-error' : conflictQualities.length ? `capture-rating-error-${current.item.ratings.findIndex((rating) => rating.qualityElementType === conflictQualities[0])}` : undefined}
+                aria-describedby={[readOnly ? '' : 'capture-quantity-hint', errors.quantity ? 'capture-quantity-error' : conflictQualities.length ? `capture-rating-error-${current.item.ratings.findIndex((rating) => rating.qualityElementType === conflictQualities[0])}` : ''].filter(Boolean).join(' ') || undefined}
                 onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => {
                   const value = event.target.value;
                   setQuantityText(value); setQuantityDirty(true); setBelowRejected(false);

@@ -82,16 +82,28 @@ public class JdbcReleaseRequiredRatingSource extends ReleaseRequiredRatingSource
         }
     }
 
+    /**
+     * Default quantities come from the current draft, not from the frozen copy: inspectors follow them up implicitly.
+     * The frozen value is only the fallback when the draft check element does not exist (any more). A NULL in the
+     * draft is a deliberately cleared quantity and no reason to fall back. The draft row is matched through the
+     * origin of the frozen unit and assignment, so a deleted or re-created unit or assignment never matches.
+     */
     private static List<RequiredRatingSource.CheckElement> checkElements(Connection connection, long clientId, UUID checkId, String owner)
             throws SQLException {
-        String sql = TARGET + "SELECT u.name AS unit_under_test,t.name AS check_element_type,e.default_quantity FROM target x "
-                + "JOIN release_check_element e ON e.schema_release_id=x.schema_release_id "
-                + "JOIN release_unit_under_test u ON u.id=e.unit_under_test_id AND u.schema_release_id=x.schema_release_id "
-                + "JOIN release_categorized_check_element_type a ON a.id=e.categorized_check_element_type_id "
-                + "AND a.schema_release_id=x.schema_release_id "
-                + "JOIN release_check_element_type t ON t.id=a.check_element_type_id AND t.schema_release_id=x.schema_release_id";
+        String sql = TARGET + "SELECT u.name AS unit_under_test,t.name AS check_element_type,"
+                + "CASE WHEN d.id IS NULL THEN e.default_quantity ELSE d.default_quantity END AS default_quantity FROM target x "
+                + "JOIN release_unit_under_test u ON u.schema_release_id=x.schema_release_id "
+                + "JOIN release_categorized_check_element_type a ON a.schema_release_id=x.schema_release_id AND a.category_id=u.category_id "
+                + "JOIN release_check_element_type t ON t.id=a.check_element_type_id AND t.schema_release_id=x.schema_release_id "
+                + "LEFT JOIN release_check_element e ON e.schema_release_id=x.schema_release_id "
+                + "AND e.unit_under_test_id=u.id AND e.categorized_check_element_type_id=a.id "
+                + "LEFT JOIN (check_element d JOIN unit_under_test du ON du.id=d.unit_under_test_id "
+                + "JOIN check_schema ds ON ds.id=du.check_schema_id AND ds.client_id=?) "
+                + "ON d.unit_under_test_id=u.origin_id AND d.categorized_check_element_type_id=a.origin_id "
+                + "WHERE e.id IS NOT NULL OR d.id IS NOT NULL";
         try (var statement = connection.prepareStatement(sql)) {
             bind(statement, clientId, checkId, owner);
+            statement.setLong(5, clientId);
             try (var rows = statement.executeQuery()) {
                 List<RequiredRatingSource.CheckElement> result = new ArrayList<>();
                 while (rows.next()) result.add(new RequiredRatingSource.CheckElement(rows.getString("unit_under_test"),

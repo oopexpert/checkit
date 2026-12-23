@@ -195,6 +195,96 @@ class CategoryTypeRepositoryIT {
         assertEquals("CATEGORY_TYPE_NOT_FOUND", secondDelete.code());
     }
 
+    /**
+     * Risiko: Entfernen einer Zuordnung loescht in EINER Transaktion zuerst nur die automatisch angelegten Pruefmerkmale
+     * ({@code auto_created}) und dann die Zuordnung; ein Konflikt ({@code 23001} durch von Hand gepflegte Zeile oder
+     * Qualitaetsmerkmal) muss das Mitloeschen zurueckrollen. Kein Fake belegt das, die Fakes skripten die Blocker nur.
+     */
+    @Test
+    void removingAssignmentDeletesOnlyAutoCreatedCheckElementsAndRollsBackOnConflict() throws Exception {
+        long client = client("auto-remove");
+        long foreignClient = client("auto-remove-foreign");
+        var category = category(client, "Auto Category");
+        var units = new JdbcUnitUnderTestRepository(source());
+        var elements = new JdbcCheckElementRepository(source());
+        var unitOne = units.create(client, category.id(), de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Unit One"), "auto_actor");
+        var unitTwo = units.create(client, category.id(), de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Unit Two"), "auto_actor");
+        var onlyAuto = repository.create(client, category.id(), type(client, "Only Auto"), Importance.rehydrate(1), Level.rehydrate(5), "auto_actor");
+        var mixed = repository.create(client, category.id(), type(client, "Mixed"), Importance.rehydrate(1), Level.rehydrate(5), "auto_actor");
+        var withQuality = repository.create(client, category.id(), type(client, "With Quality"), Importance.rehydrate(1), Level.rehydrate(5), "auto_actor");
+        var quantity = de.oopexpert.checkit.domain.schema.DefaultQuantity.rehydrate(3);
+        markAutoCreated(elements.create(client, unitOne.id(), onlyAuto, quantity, "auto_actor").id());
+        markAutoCreated(elements.create(client, unitTwo.id(), onlyAuto, quantity, "auto_actor").id());
+        elements.create(client, unitOne.id(), mixed, quantity, "auto_actor");
+        markAutoCreated(elements.create(client, unitTwo.id(), mixed, quantity, "auto_actor").id());
+        markAutoCreated(elements.create(client, unitOne.id(), withQuality, quantity, "auto_actor").id());
+        var profile = new JdbcCheckProfileRepository(source()).create(client,
+                de.oopexpert.checkit.domain.profile.CheckProfileName.from("Auto Profile"), "auto_actor");
+        new JdbcQualityElementTypeRepository(source()).create(client, profile.id(),
+                de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Clean"), "auto_actor");
+        new JdbcQualityElementRepository(source()).create(client, profile.id(),
+                de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Clean"), "Auto Category", "With Quality", "auto_actor");
+
+        // (b) von Hand gepflegte Zeile blockiert; die automatische Zeile bleibt (Rollback), Namen nur der manuellen Zeile
+        assertThrows(ReferenceRestrictedException.class, () -> repository.delete(client, mixed.id()));
+        assertEquals(2, countCheckElements(mixed.id()), "beide Zeilen noch vorhanden");
+        assertEquals(List.of("Unit One"), repository.findUnitNamesUsing(client, mixed.id()), "nur Pruefobjekte mit manueller Zeile");
+        // (c) nur ein Qualitaetsmerkmal blockiert: die automatische Zeile bleibt
+        assertThrows(ReferenceRestrictedException.class, () -> repository.delete(client, withQuality.id()));
+        assertEquals(1, countCheckElements(withQuality.id()));
+        assertTrue(repository.findUnitNamesUsing(client, withQuality.id()).isEmpty());
+        assertEquals(List.of("Auto Profile"), repository.findProfileNamesUsing(client, withQuality.id()));
+        // fremder Mandant: nichts geloescht
+        assertThrows(NotFoundException.class, () -> repository.delete(foreignClient, onlyAuto.id()));
+        assertEquals(2, countCheckElements(onlyAuto.id()), "Mandantenfilter: fremder Mandant loescht keine Pruefmerkmale");
+        // Sperrreihenfolge: haelt eine Nachfuehrung das KEY SHARE auf der Zuordnung, darf sie danach die automatische Zeile
+        // aendern, obwohl die Loeschung wartet (sonst Deadlock 40P01: Loeschung haelt die Zeile und wartet auf die Zuordnung).
+        try (var executor = Executors.newSingleThreadExecutor(); var follower = pool.getConnection()) {
+            follower.setAutoCommit(false);
+            try (var share = follower.prepareStatement("SELECT id FROM categorized_check_element_type WHERE id=? FOR KEY SHARE")) {
+                share.setLong(1, onlyAuto.id());
+                share.executeQuery().close();
+            }
+            var removal = executor.submit(() -> repository.delete(client, onlyAuto.id()));
+            assertTrue(awaitLockWaiters("%categorized_check_element_type a%"), "die Loeschung wartet auf das KEY SHARE der Nachfuehrung");
+            try (var statement = follower.createStatement()) {
+                statement.execute("SET LOCAL statement_timeout = '3s'");
+                org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> statement.executeUpdate(
+                        "UPDATE check_element SET default_quantity=9 WHERE categorized_check_element_type_id=" + onlyAuto.id()
+                                + " AND auto_created"),
+                        "Nachfuehrung darf die automatische Zeile aendern, ohne auf die wartende Loeschung zu laufen (Deadlock-Freiheit)");
+            }
+            follower.commit();
+            org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> removal.get(8, java.util.concurrent.TimeUnit.SECONDS),
+                    "die Loeschung gelingt nach dem Ende der Nachfuehrung");
+        }
+        // (a) nur automatische Zeilen: die Zuordnung ist entfernt, die Zeilen sind verschwunden
+        assertEquals(0, countCheckElements(onlyAuto.id()));
+        assertTrue(repository.findByTypeNameKey(client, category.id(), CheckElementTypeName.lookupKey("Only Auto")).isEmpty());
+        assertEquals(2, countCheckElements(mixed.id()), "andere Zuordnungen bleiben unberuehrt");
+    }
+    private static boolean awaitLockWaiters(String queryPattern) throws Exception {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE ?")) {
+                statement.setString(1, queryPattern);
+                try (var rows = statement.executeQuery()) { rows.next(); if (rows.getInt(1) > 0) return true; }
+            }
+            Thread.sleep(20);
+        }
+        return false;
+    }
+
+    private static void markAutoCreated(long checkElementId) throws SQLException { executeDelete("UPDATE check_element SET auto_created=true WHERE id=?", checkElementId); }
+
+    private static int countCheckElements(long assignmentId) throws SQLException {
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement("SELECT count(*) FROM check_element WHERE categorized_check_element_type_id=?")) {
+            statement.setLong(1, assignmentId);
+            try (var rows = statement.executeQuery()) { rows.next(); return rows.getInt(1); }
+        }
+    }
     private static DataSourcePort source() {
         return new DataSourcePort() {
             @Override public javax.sql.DataSource dataSource() { return pool; }
