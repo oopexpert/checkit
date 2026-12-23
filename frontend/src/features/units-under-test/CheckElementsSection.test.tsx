@@ -12,7 +12,7 @@ const second = { checkElementType: 'Sicherheit', unit: 'm²', defaultQuantity: n
 function makeDeps(overrides: Partial<CheckElementsSectionDeps> = {}): CheckElementsSectionDeps {
   const detail = { client: { name: 'Ähre & Co' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [] as typeof first[] };
   return { client: 'Ähre & Co', canonicalClient: 'Ähre & Co', membership: 'manager', unit: 'WC', detail,
-    load: vi.fn(async () => detail), loadTypes: vi.fn(async () => [{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 8, version: 0 }]),
+    load: vi.fn(async () => detail), loadTypes: vi.fn(async () => [{ name: 'Sauberkeit', unit: 'Stück', importance: 5, level: 5, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 8, level: 5, version: 0 }]),
     create: vi.fn(async (_client: string, _unit: string, type: string, defaultQuantity: number | null) => ({ checkElementType: type, unit: type === 'Sauberkeit' ? 'Stück' : 'm²', defaultQuantity, version: 0 })),
     updateDefaultQuantity: vi.fn(async (_client: string, _unit: string, type: string, defaultQuantity: number | null, version: number) => ({ checkElementType: type, unit: 'Stück', defaultQuantity, version: version + 1 })),
      remove: vi.fn(async () => undefined), deleteUnit: vi.fn(async () => undefined), onChanged: vi.fn(), onReload: vi.fn(), onRename: vi.fn(), onBack: vi.fn(),
@@ -49,7 +49,7 @@ describe('CheckElementsSection', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     unmount();
     renderSection(makeDeps({ detail: { client: { name: 'Acme' }, unitUnderTest: { name: 'WC', category: { name: 'Sanitär' } }, checkElements: [first, second] },
-      loadTypes: vi.fn(async () => [{ name: 'Sauberkeit', unit: 'Stück', importance: 1, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 1, version: 0 }]) }));
+      loadTypes: vi.fn(async () => [{ name: 'Sauberkeit', unit: 'Stück', importance: 1, level: 5, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 1, level: 5, version: 0 }]) }));
     expect(await screen.findByText('Alle Prüfmerkmaltypen dieser Kategorie werden bereits verwendet.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Prüfmerkmaltypen zuordnen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('CheckElementsSection', () => {
   it('fokussiert bei letztem Typ den markierten Eintrag und blendet das Formular aus', async () => {
     const user = userEvent.setup();
     const deps = makeDeps({
-      loadTypes: vi.fn(async () => [{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }]),
+      loadTypes: vi.fn(async () => [{ name: 'Sauberkeit', unit: 'Stück', importance: 5, level: 5, version: 0 }]),
     });
     renderSection(deps);
     const combo = await screen.findByRole('combobox', { name: 'Prüfmerkmaltyp' });

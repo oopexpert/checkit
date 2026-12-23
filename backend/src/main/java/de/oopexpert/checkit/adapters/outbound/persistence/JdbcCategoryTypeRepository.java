@@ -9,6 +9,7 @@ import de.oopexpert.checkit.domain.schema.CheckElementType;
 import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.shared.FieldError;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.shared.ValidationException;
 import de.oopexpert.checkit.domain.shared.VersionConflictException;
@@ -22,7 +23,7 @@ import org.postgresql.util.PSQLException;
 
 @Injectable(profiles = "prod")
 public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
-    private static final String ASSIGNMENT_SELECT = "SELECT a.id, t.name, t.name_key, t.unit, a.importance, a.version "
+    private static final String ASSIGNMENT_SELECT = "SELECT a.id, t.name, t.name_key, t.unit, a.importance, a.level, a.version "
             + "FROM categorized_check_element_type a JOIN check_schema s ON s.id=a.check_schema_id "
             + "JOIN category c ON c.id=a.category_id AND c.check_schema_id=a.check_schema_id "
             + "JOIN check_element_type t ON t.id=a.check_element_type_id AND t.check_schema_id=a.check_schema_id ";
@@ -62,16 +63,18 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
     }
 
     @Override
-    public CategoryTypeAssignment create(long clientId, long categoryId, CheckElementType type, Importance importance, String actor) {
-        String insert = "INSERT INTO categorized_check_element_type(check_schema_id,category_id,check_element_type_id,importance,created_by,updated_by) "
-                + "SELECT s.id,?,?,?,?,? FROM check_schema s WHERE s.client_id=? RETURNING id";
+    public CategoryTypeAssignment create(long clientId, long categoryId, CheckElementType type, Importance importance,
+            Level level, String actor) {
+        String insert = "INSERT INTO categorized_check_element_type(check_schema_id,category_id,check_element_type_id,importance,level,created_by,updated_by) "
+                + "SELECT s.id,?,?,?,?,?,? FROM check_schema s WHERE s.client_id=? RETURNING id";
         try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(insert)) {
             statement.setLong(1, categoryId);
             statement.setLong(2, type.id());
             statement.setInt(3, importance.value());
-            statement.setString(4, actor);
+            statement.setInt(4, level.value());
             statement.setString(5, actor);
-            statement.setLong(6, clientId);
+            statement.setString(6, actor);
+            statement.setLong(7, clientId);
             long id;
             try (var row = statement.executeQuery()) {
                 if (!row.next()) throw new NotFoundException(ErrorCodes.CLIENT_NOT_FOUND);
@@ -84,16 +87,17 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
     }
 
     @Override
-    public CategoryTypeAssignment changeImportance(long clientId, CategoryTypeAssignment current, Importance importance,
+    public CategoryTypeAssignment change(long clientId, CategoryTypeAssignment current, Importance importance, Level level,
             String actor, long expectedVersion) {
-        String update = "UPDATE categorized_check_element_type a SET importance=?, updated_by=?, updated_at=now(), version=a.version+1 "
+        String update = "UPDATE categorized_check_element_type a SET importance=?, level=?, updated_by=?, updated_at=now(), version=a.version+1 "
                 + "FROM check_schema s WHERE a.check_schema_id=s.id AND s.client_id=? AND a.id=? AND a.version=? RETURNING a.id";
         try (var connection = dataSource.dataSource().getConnection(); var statement = connection.prepareStatement(update)) {
             statement.setInt(1, importance.value());
-            statement.setString(2, actor);
-            statement.setLong(3, clientId);
-            statement.setLong(4, current.id());
-            statement.setLong(5, expectedVersion);
+            statement.setInt(2, level.value());
+            statement.setString(3, actor);
+            statement.setLong(4, clientId);
+            statement.setLong(5, current.id());
+            statement.setLong(6, expectedVersion);
             long id;
             try (var row = statement.executeQuery()) {
                 if (!row.next()) id = -1;
@@ -186,15 +190,24 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
     private static CategoryTypeAssignment map(java.sql.ResultSet row) throws SQLException {
         return new CategoryTypeAssignment(row.getLong("id"),
                 CheckElementTypeName.rehydrate(row.getString("name"), row.getString("name_key")), row.getString("unit"),
-                Importance.rehydrate(row.getInt("importance")), row.getLong("version"));
+                Importance.rehydrate(row.getInt("importance")), Level.rehydrate(row.getInt("level")), row.getLong("version"));
     }
 
     private static RuntimeException mapConstraintFailure(SQLException failure) {
-        if ("23505".equals(failure.getSQLState())) return new CategoryTypeAlreadyExistsException();
-        if ("23514".equals(failure.getSQLState())) return importanceOutOfRange();
-        if ("23503".equals(failure.getSQLState())) {
-            String constraint = failure instanceof PSQLException postgres && postgres.getServerErrorMessage() != null
-                    ? postgres.getServerErrorMessage().getConstraint() : null;
+        String constraint = failure instanceof PSQLException postgres && postgres.getServerErrorMessage() != null
+                ? postgres.getServerErrorMessage().getConstraint() : null;
+        return mapConstraintFailure(failure.getSQLState(), constraint, failure);
+    }
+
+    /** Maps a rejected value by constraint name: a rejected level must never be reported as importance. */
+    static RuntimeException mapConstraintFailure(String sqlState, String constraint, SQLException failure) {
+        if ("23505".equals(sqlState)) return new CategoryTypeAlreadyExistsException();
+        if ("23514".equals(sqlState)) {
+            if ("ck_cct_level".equals(constraint)) return levelOutOfRange();
+            if ("ck_cct_importance".equals(constraint)) return importanceOutOfRange();
+            return persistenceFailure(failure);
+        }
+        if ("23503".equals(sqlState)) {
             if ("fk_cct_type_schema".equals(constraint)) return unknownType();
             if ("fk_cct_category_schema".equals(constraint)) return new NotFoundException(ErrorCodes.CATEGORY_NOT_FOUND);
         }
@@ -204,6 +217,11 @@ public class JdbcCategoryTypeRepository extends CategoryTypeRepositoryPort {
     private static ValidationException importanceOutOfRange() {
         return new ValidationException(List.of(new FieldError("importance", ErrorCodes.IMPORTANCE_OUT_OF_RANGE, Map.of("min", Importance.MIN,
                 "max", Importance.MAX))));
+    }
+
+    private static ValidationException levelOutOfRange() {
+        return new ValidationException(List.of(new FieldError("level", ErrorCodes.LEVEL_OUT_OF_RANGE, Map.of("min", Level.MIN,
+                "max", Level.MAX))));
     }
 
     private static ValidationException unknownType() {

@@ -12,6 +12,7 @@ import de.oopexpert.checkit.domain.schema.CategoryName;
 import de.oopexpert.checkit.domain.schema.CheckElementTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.schema.DefaultQuantity;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
@@ -186,7 +187,7 @@ class CategoryRepositoryIT {
         long foreignClient = createClient("cet-delete-foreign");
         var category = repository.create(categoryClient, CategoryName.from("Sanitär"), "cet_actor");
         var assignedType = typeRepository.create(categoryClient, CheckElementTypeName.from("Assigned"), null, "cet_actor");
-        var assignment = assignments.create(categoryClient, category.id(), assignedType, Importance.rehydrate(5), "cet_actor");
+        var assignment = assignments.create(categoryClient, category.id(), assignedType, Importance.rehydrate(5), Level.rehydrate(5), "cet_actor");
         assertThrows(ReferenceRestrictedException.class, () -> typeRepository.delete(categoryClient, assignedType.id()));
         assertEquals(List.of("Sanitär"), typeRepository.findCategoryNamesUsing(categoryClient, assignedType.id()));
 
@@ -264,7 +265,7 @@ class CategoryRepositoryIT {
         long foreignClient = createClient("category-delete-foreign");
         var category = repository.create(client, CategoryName.from("Sanitär"), "category_delete_actor");
         var type = new JdbcCheckElementTypeRepository(source()).create(client, CheckElementTypeName.from("Sauberkeit"), "Stück", "category_delete_actor");
-        var assignment = assignments.create(client, category.id(), type, Importance.rehydrate(5), "category_delete_actor");
+        var assignment = assignments.create(client, category.id(), type, Importance.rehydrate(5), Level.rehydrate(5), "category_delete_actor");
         var withoutElement = units.create(client, category.id(), UnitUnderTestName.from("Waschbecken"), "category_delete_actor");
 
         var profiles = new JdbcCheckProfileRepository(source());

@@ -14,6 +14,7 @@ import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.domain.shared.FieldError;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.shared.ValidationException;
@@ -63,12 +64,12 @@ class CategoryTypeRepositoryIT {
         long client = client("constraints");
         var category = category(client, "Constraint Category");
         var type = type(client, "Constraint Type");
-        repository.create(client, category.id(), type, Importance.rehydrate(5), "constraint_actor");
+        repository.create(client, category.id(), type, Importance.rehydrate(5), Level.rehydrate(5), "constraint_actor");
 
         assertThrows(CategoryTypeAlreadyExistsException.class,
-                () -> repository.create(client, category.id(), type, Importance.rehydrate(6), "duplicate_actor"));
+                () -> repository.create(client, category.id(), type, Importance.rehydrate(6), Level.rehydrate(5), "duplicate_actor"));
         ValidationException invalidImportance = assertThrows(ValidationException.class,
-                () -> repository.create(client, category.id(), type(client, "Out Of Range"), Importance.rehydrate(11), "range_actor"));
+                () -> repository.create(client, category.id(), type(client, "Out Of Range"), Importance.rehydrate(11), Level.rehydrate(5), "range_actor"));
         assertEquals("VALIDATION_FAILED", invalidImportance.code());
         assertEquals(new FieldError("importance", "IMPORTANCE_OUT_OF_RANGE", java.util.Map.of("min", 1, "max", 10)),
                 invalidImportance.fieldErrors().getFirst());
@@ -85,13 +86,13 @@ class CategoryTypeRepositoryIT {
         var secondType = type(second, "Second Type");
 
         NotFoundException foreignCategory = assertThrows(NotFoundException.class,
-                () -> repository.create(first, secondCategory.id(), firstType, Importance.rehydrate(2), "foreign_actor"));
+                () -> repository.create(first, secondCategory.id(), firstType, Importance.rehydrate(2), Level.rehydrate(5), "foreign_actor"));
         assertEquals("CATEGORY_NOT_FOUND", foreignCategory.code());
         ValidationException foreignType = assertThrows(ValidationException.class,
-                () -> repository.create(first, firstCategory.id(), secondType, Importance.rehydrate(2), "foreign_actor"));
+                () -> repository.create(first, firstCategory.id(), secondType, Importance.rehydrate(2), Level.rehydrate(5), "foreign_actor"));
         assertEquals("CHECK_ELEMENT_TYPE_UNKNOWN", foreignType.fieldErrors().getFirst().code());
 
-        repository.create(first, firstCategory.id(), firstType, Importance.rehydrate(2), "delete_actor");
+        repository.create(first, firstCategory.id(), firstType, Importance.rehydrate(2), Level.rehydrate(5), "delete_actor");
         var assignment = repository.findByTypeNameKey(first, firstCategory.id(), firstType.name().key()).orElseThrow();
         var unit = new JdbcUnitUnderTestRepository(source()).create(first, firstCategory.id(),
                 de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("Referenced Unit"), "delete_actor");
@@ -121,7 +122,9 @@ class CategoryTypeRepositoryIT {
         var type = type(client, "Race Type");
         var foreignCategory = category(foreignClient, "Foreign Category");
         var foreignType = type(foreignClient, "Foreign Type");
-        var assignment = repository.create(client, category.id(), type, Importance.rehydrate(3), "create_actor");
+        var assignment = repository.create(client, category.id(), type, Importance.rehydrate(3), Level.rehydrate(7), "create_actor");
+        assertEquals(3, assignment.importance().value(), "Anlegen schreibt die Gewichtung in ihre Spalte");
+        assertEquals(7, assignment.level().value(), "Anlegen schreibt die Ebene in ihre Spalte");
 
         NotFoundException foreignDelete = assertThrows(NotFoundException.class, () -> repository.delete(foreignClient, assignment.id()));
         assertEquals("CATEGORY_TYPE_NOT_FOUND", foreignDelete.code());
@@ -143,6 +146,9 @@ class CategoryTypeRepositoryIT {
         assertTrue(repository.findAllByCategory(foreignClient, category.id()).isEmpty());
         assertTrue(repository.findByTypeNameKey(foreignClient, category.id(), type.name().key()).isEmpty());
         var current = repository.findByTypeNameKey(client, category.id(), type.name().key()).orElseThrow();
+        // Das Rennen schreibt Gewichtung und Ebene gemeinsam (Ebene = Gewichtung + 1): beide kommen aus demselben Gewinner.
+        assertEquals(current.importance().value() + 1, current.level().value(), "Aendern schreibt die geaenderte Ebene");
+        assertTrue(current.level().value() != 7, "die Ebene des Anlegens wurde ueberschrieben");
         int importanceBefore;
         String updatedByBefore;
         long versionBefore;
@@ -157,7 +163,7 @@ class CategoryTypeRepositoryIT {
             }
         }
         NotFoundException foreignUpdate = assertThrows(NotFoundException.class,
-                () -> repository.changeImportance(foreignClient, current, Importance.rehydrate(8), "foreign_actor", current.version()));
+                () -> repository.change(foreignClient, current, Importance.rehydrate(8), Level.rehydrate(5), "foreign_actor", current.version()));
         assertEquals("CATEGORY_TYPE_NOT_FOUND", foreignUpdate.code());
         assertTrue(repository.findAllByCategory(foreignClient, foreignCategory.id()).isEmpty());
         assertTrue(repository.findByTypeNameKey(foreignClient, foreignCategory.id(), foreignType.name().key()).isEmpty());
@@ -243,7 +249,7 @@ class CategoryTypeRepositoryIT {
             String actor, CountDownLatch start, AtomicInteger updated, AtomicInteger conflicts) {
         try {
             start.await();
-            repository.changeImportance(clientId, assignment, Importance.rehydrate(value), actor, assignment.version());
+            repository.change(clientId, assignment, Importance.rehydrate(value), Level.rehydrate(value + 1), actor, assignment.version());
             updated.incrementAndGet();
         } catch (VersionConflictException conflict) {
             conflicts.incrementAndGet();

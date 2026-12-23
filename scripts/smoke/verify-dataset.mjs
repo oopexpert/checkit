@@ -2,7 +2,7 @@
 // Prueft die Datenbasis (dataset.mjs) gegen ein laufendes Backend: Anmeldung der Konten und Erwartungen je Pruefung.
 // Aufruf: node scripts/smoke/verify-dataset.mjs [--api http://127.0.0.1:38090]
 import { ApiClient } from './lib/api.mjs'
-import { accounts, clients, E2_DEMO, E2_LOESCHEN, E2_MANAGER, E2_PRUEFER, E2_SCHEMA, E2_ZULETZT, FREIGABE, PROFILE_ANLEGEN, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_REISE, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, Z1_PRUEFER, initialKeys, passiveKeys, userKeys } from './dataset.mjs'
+import { accounts, clients, E2_DEMO, E2_LOESCHEN, E2_MANAGER, E2_PRUEFER, E2_SCHEMA, E2_ZULETZT, F1_EBENE, F1_STANDARDMENGE, FREIGABE, DEFAULT_LEVEL, levelTypes, levelOrder, PROFILE_ANLEGEN, PROFILE_DEZIMAL, PROFILE_DETAIL, PROFILE_LOESCHEN, PROFILE_MATRIX, PROFILE_REISE, PROFILE_SPERRE, PROFILE_TYP_LOESCHEN, PROFILE_TYP_UMBENENNEN, PROFILE_VORSCHAU, Z1_PRUEFER, initialKeys, passiveKeys, userKeys } from './dataset.mjs'
 
 const args = process.argv.slice(2)
 const apiIndex = args.indexOf('--api')
@@ -488,6 +488,47 @@ for (const key of ['freigabeErst', 'freigabeAendern', 'freigabeLoeschen', 'freig
     check(linkTypes.join(',') === PROFILE_DETAIL.existingType, `Mandant ${PROFILE_DETAIL.name}, ${PROFILE_DETAIL.profileLink}: Qualitaetsmerkmaltypen ${linkTypes.join(', ')} (erwartet ${PROFILE_DETAIL.existingType})`)
     const createTypes = await typeNames(base, PROFILE_DETAIL.profileCreate)
     check(createTypes.length === 0, `Mandant ${PROFILE_DETAIL.name}, ${PROFILE_DETAIL.profileCreate}: ${createTypes.length} Qualitaetsmerkmaltypen (erwartet 0)`)
+  }
+}
+// US-F1.2 / US-F1.3 (dataset/f1.mjs): Ebenen der Zuordnungen, Pruefobjekte mit ihren Pruefmerkmalen (Standardmenge ohne Zeile / ohne Menge /
+// mit Menge), freigegebene Profile und noch nicht begonnene Pruefungen (keine Eintraege, Reihenfolge der Items nach Ebene).
+{
+  const anna = clientsByUser.anna
+  const ben = clientsByUser.ben
+  const enc = encodeURIComponent
+  if (anna && ben) {
+    const assignmentsOf = async (clientName, categoryName) => ((await anna.get(`/api/clients/${enc(clientName)}/categories/${enc(categoryName)}/check-element-types`)).checkElementTypes ?? [])
+      .map((entry) => `${entry.name}:${entry.importance}:${entry.level}`).sort()
+    const rowsOf = async (clientName, unitName) => ((await anna.get(`/api/clients/${enc(clientName)}/units-under-test/${enc(unitName)}/check-elements`)).checkElements ?? [])
+      .map((entry) => `${entry.checkElementType}:${entry.defaultQuantity === null ? 'ohne' : Number(entry.defaultQuantity)}`).sort()
+    const same = (actual, expected, text) => check(actual.join('|') === expected.join('|'), `${text}: ${actual.join(', ') || 'keine'} (erwartet ${expected.join(', ') || 'keine'})`)
+    const notBegun = async (clientName, checkId, expectedMissing) => {
+      const view = await ben.get(`/api/clients/${enc(clientName)}/checks/${checkId}`)
+      check(view.state === 'OPEN' && view.summary.recorded === 0 && view.summary.missing === expectedMissing,
+        `Mandant ${clientName}: Pruefung noch nicht begonnen (state ${view.state}, recorded ${view.summary.recorded}, missing ${view.summary.missing}; erwartet OPEN/0/${expectedMissing})`)
+      return view
+    }
+    const order = F1_EBENE.order
+    same(await assignmentsOf(order.name, order.category), levelTypes.map((type) => `${type.name}:${type.importance}:${type.level}`).sort(), `Mandant ${order.name}: Zuordnungen Gewichtung:Ebene`)
+    same(await rowsOf(order.name, order.unit), levelTypes.map((type, index) => `${type.name}:${index === 0 ? 'ohne' : index}`).sort(), `Mandant ${order.name}, ${order.unit}: Pruefmerkmale/Standardmengen`)
+    const orderView = await notBegun(order.name, order.checkId, levelTypes.length)
+    same((orderView.units.find((unit) => unit.name === order.unit)?.items ?? []).map((item) => item.checkElementType), levelOrder, `Mandant ${order.name}: Reihenfolge der Items in der Pruefung (Ebene, dann Name)`)
+
+    const care = F1_EBENE.care
+    same(await assignmentsOf(care.name, care.createCategory), [], `Mandant ${care.name}, ${care.createCategory}: Zuordnungen`)
+    same(await assignmentsOf(care.name, care.changeCategory), [
+      `${care.changeType}:${care.changeImportance}:${care.changeLevel}`, `${care.errorType}:${care.errorImportance}:${care.errorLevel}`, `${care.layoutType}:${care.layoutImportance}:${care.layoutLevel}`,
+    ].sort(), `Mandant ${care.name}, ${care.changeCategory}: Zuordnungen Gewichtung:Ebene`)
+
+    const basis = F1_STANDARDMENGE.basis
+    same(await assignmentsOf(basis.name, basis.category), [basis.typeWithoutRow, basis.typeWithoutQuantity, basis.typeWithQuantity].map((name) => `${name}:5:${DEFAULT_LEVEL}`).sort(), `Mandant ${basis.name}: Zuordnungen Gewichtung:Ebene`)
+    same(await rowsOf(basis.name, basis.unit), [`${basis.typeWithoutQuantity}:ohne`, `${basis.typeWithQuantity}:${basis.presetQuantity}`].sort(), `Mandant ${basis.name}, ${basis.unit}: Pruefmerkmale (ohne Zeile fuer ${basis.typeWithoutRow})`)
+    await notBegun(basis.name, basis.checkId, 3)
+    for (const spec of [F1_STANDARDMENGE.remove, F1_STANDARDMENGE.assignment]) {
+      same(await assignmentsOf(spec.name, spec.category), [`${spec.type}:5:${DEFAULT_LEVEL}`], `Mandant ${spec.name}: Zuordnung`)
+      same(await rowsOf(spec.name, spec.unit), [], `Mandant ${spec.name}, ${spec.unit}: Pruefmerkmale (keine Zeile)`)
+      await notBegun(spec.name, spec.checkId, 1)
+    }
   }
 }
 console.log(`Ergebnis: ${failures === 0 ? 'Datenbasis in Ordnung' : `${failures} Abweichung(en)`}, ${Date.now() - started} ms`)

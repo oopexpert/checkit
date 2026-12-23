@@ -1,4 +1,4 @@
-import { PROFILE_SPERRE } from '../dataset.mjs'
+import { DEFAULT_LEVEL, PROFILE_SPERRE } from '../dataset.mjs'
 
 // US-3.6 Löschblockaden durch Prüfprofile (Datenabschnitt, Phase 3; Aufruf: --only "US-3.6 " --login anna).
 // Ersetzt den Altlauf-Schritt "US-3.6 Löschblockaden durch Prüfprofile" (e3-rest-nachlauf.mjs). Nutzt nur die Datenbasis
@@ -39,7 +39,7 @@ export async function run(ctx) {
     await waitExpression(dialogOpenOnCancel, 'Zuordnungsdialog mit sicherem Anfangsfokus auf Abbrechen')
     const dialog = await dialogParts()
     await require(dialog.title === `Zuordnung ‚${checkType}‘ aus Kategorie ‚${category}‘ entfernen?`, `Zuordnungsdialog hat falschen Titel: ${dialog.title}`)
-    await require(dialog.description === `Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung (${importance}) geht verloren. Das lässt sich nicht rückgängig machen.`, `Zuordnungsdialog hat falschen Standardtext: ${dialog.description}`)
+    await require(dialog.description === `Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung (${importance}) und die Ebene (${DEFAULT_LEVEL}) gehen verloren. Das lässt sich nicht rückgängig machen.`, `Zuordnungsdialog hat falschen Standardtext: ${dialog.description}`)
     await require(!dialog.conflict, 'Zuordnungsdialog zeigt vor der Bestätigung bereits eine Blockademeldung')
     await clickText('dialog[open] button', 'Abbrechen', 'US-3.6 Zuordnungsdialog ohne Bestätigung schließen')
     await waitExpression(`!document.querySelector('dialog[open]')&&!!document.querySelector(${JSON.stringify(assignmentButton)})`, 'Zuordnungsdialog ohne Bestätigung geschlossen, Zuordnung vorhanden')

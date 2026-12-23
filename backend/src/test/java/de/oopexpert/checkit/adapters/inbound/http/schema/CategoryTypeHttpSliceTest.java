@@ -119,8 +119,8 @@ class CategoryTypeHttpSliceTest {
         assertProblem(manager.postWithCsrf(base, create, "wrong"), 403, "CSRF_INVALID");
         assertEquals(201, manager.post(base, create).statusCode());
         String item = base + "/Sauberkeit";
-        assertProblem(manager.putWithoutCsrf(item, "{\"importance\":6,\"version\":0}"), 403, "CSRF_INVALID");
-        assertProblem(manager.putWithCsrf(item, "{\"importance\":6,\"version\":0}", "wrong"), 403, "CSRF_INVALID");
+        assertProblem(manager.putWithoutCsrf(item, "{\"importance\":6,\"level\":5,\"version\":0}"), 403, "CSRF_INVALID");
+        assertProblem(manager.putWithCsrf(item, "{\"importance\":6,\"level\":5,\"version\":0}", "wrong"), 403, "CSRF_INVALID");
         assertProblem(manager.deleteWithoutCsrf(item), 403, "CSRF_INVALID");
         assertProblem(manager.deleteWithCsrf(item, "wrong"), 403, "CSRF_INVALID");
         assertEquals(5, number(manager.get(base).body(), "checkElementTypes", 0, "importance"));
@@ -160,7 +160,7 @@ class CategoryTypeHttpSliceTest {
         assertTrue(list.contains("\"category\":{\"name\":\"Sanitär\"}") && list.contains("\"checkElementTypes\""));
         assertFalse(list.contains("\"id\""));
         assertProblem(manager.get(base.replace("Sanit%C3%A4r", "Missing")), 404, "CATEGORY_NOT_FOUND");
-        assertProblem(manager.put(base + "/Missing", "{\"importance\":6,\"version\":0}"), 404, "CATEGORY_TYPE_NOT_FOUND");
+        assertProblem(manager.put(base + "/Missing", "{\"importance\":6,\"level\":5,\"version\":0}"), 404, "CATEGORY_TYPE_NOT_FOUND");
     }
 
     @Test
@@ -184,14 +184,101 @@ class CategoryTypeHttpSliceTest {
         SliceHttpClient manager = login("manager");
         assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
         String item = base + "/Sauberkeit";
-        HttpResponse<String> updated = manager.put(item, "{\"importance\":6,\"version\":0}");
+        HttpResponse<String> updated = manager.put(item, "{\"importance\":6,\"level\":5,\"version\":0}");
         assertEquals(200, updated.statusCode(), updated.body());
         assertTrue(updated.body().contains("\"importance\":6") && updated.body().contains("\"version\":1"));
-        HttpResponse<String> noOp = manager.put(item, "{\"importance\":6,\"version\":0}");
+        HttpResponse<String> noOp = manager.put(item, "{\"importance\":6,\"level\":5,\"version\":0}");
         assertEquals(200, noOp.statusCode(), noOp.body());
         assertTrue(noOp.body().contains("\"version\":1"));
         app.categoryTypeRepository().changeBetweenRequests(1, 1, "Sauberkeit");
-        assertProblem(manager.put(item, "{\"importance\":7,\"version\":1}"), 409, "VERSION_CONFLICT");
+        assertProblem(manager.put(item, "{\"importance\":7,\"level\":5,\"version\":1}"), 409, "VERSION_CONFLICT");
+    }
+
+    @Test
+    void levelValidationUsesRealFieldErrorForm() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        String item = base + "/Sauberkeit";
+        assertFieldProblem(manager.put(item, "{\"importance\":6,\"version\":0}"), 422, "level", "LEVEL_REQUIRED");
+        assertFieldProblem(manager.put(item, "{\"importance\":6,\"level\":null,\"version\":0}"), 422, "level", "LEVEL_REQUIRED");
+        assertFieldProblem(manager.put(item, "{\"level\":2,\"version\":0}"), 422, "importance", "IMPORTANCE_REQUIRED");
+        JsonNode missingBoth = json(manager.put(item, "{\"version\":0}").body());
+        assertEquals(422, missingBoth.path("status").asInt());
+        assertEquals("VALIDATION_FAILED", missingBoth.path("code").asText());
+        assertField(missingBoth, 0, "importance", "IMPORTANCE_REQUIRED", null, null);
+        assertField(missingBoth, 1, "level", "LEVEL_REQUIRED", null, null);
+        for (String value : List.of("0", "11", "-1", "2.5", "1e1", "\"5\"", "true", "999999999999999999999999999999999")) {
+            JsonNode problem = json(manager.put(item, "{\"importance\":6,\"level\":" + value + ",\"version\":0}").body());
+            assertEquals(422, problem.path("status").asInt(), problem.toString());
+            assertField(problem, 0, "level", "LEVEL_OUT_OF_RANGE", 1, 10);
+        }
+        JsonNode created = json(manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5,\"level\":11}").body());
+        assertField(created, 0, "level", "LEVEL_OUT_OF_RANGE", 1, 10);
+        assertEquals(5, number(manager.get(base).body(), "checkElementTypes", 0, "importance"));
+        assertEquals(5, number(manager.get(base).body(), "checkElementTypes", 0, "level"), "abgelehnte Eingaben aendern nichts");
+    }
+
+    @Test
+    void createWithoutLevelGivesFiveAndWithLevelKeepsIt() {
+        SliceHttpClient manager = login("manager");
+        HttpResponse<String> withoutLevel = manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":7}");
+        assertEquals(201, withoutLevel.statusCode(), withoutLevel.body());
+        assertEquals(5, json(withoutLevel.body()).path("level").asInt());
+        assertEquals(7, json(withoutLevel.body()).path("importance").asInt());
+        assertEquals(5, number(manager.get(base).body(), "checkElementTypes", 0, "level"));
+
+        app.categoryTypeRepository().reset();
+        HttpResponse<String> withLevel = manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":7,\"level\":3}");
+        assertEquals(201, withLevel.statusCode(), withLevel.body());
+        assertEquals(3, json(withLevel.body()).path("level").asInt());
+        assertEquals(3, number(manager.get(base).body(), "checkElementTypes", 0, "level"));
+    }
+
+    @Test
+    void levelChangeConflictOnStaleVersion() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":7}").statusCode());
+        String item = base + "/Sauberkeit";
+        HttpResponse<String> changed = manager.put(item, "{\"importance\":7,\"level\":2,\"version\":0}");
+        assertEquals(200, changed.statusCode(), changed.body());
+        JsonNode body = json(changed.body());
+        assertEquals(List.of("importance", "level", "name", "unit", "version"), fields(body).stream().sorted().toList());
+        assertEquals(7, body.path("importance").asInt());
+        assertEquals(2, body.path("level").asInt());
+        assertEquals(1, body.path("version").asInt());
+        HttpResponse<String> noOp = manager.put(item, "{\"importance\":7,\"level\":2,\"version\":0}");
+        assertEquals(200, noOp.statusCode(), noOp.body());
+        assertEquals(1, json(noOp.body()).path("version").asInt(), "keine Aenderung: kein Versionssprung");
+        app.categoryTypeRepository().changeBetweenRequests(1, 1, "Sauberkeit");
+        assertProblem(manager.put(item, "{\"importance\":7,\"level\":3,\"version\":1}"), 409, "VERSION_CONFLICT");
+        assertEquals(2, number(manager.get(base).body(), "checkElementTypes", 0, "level"), "der Konflikt aendert nichts");
+    }
+
+    @Test
+    void levelOfRemovedAssignmentReturns404() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        String item = base + "/Sauberkeit";
+        assertEquals(204, manager.delete(item).statusCode());
+        assertProblem(manager.put(item, "{\"importance\":5,\"level\":2,\"version\":0}"), 404, "CATEGORY_TYPE_NOT_FOUND");
+        assertProblem(manager.put(base.replace("Sanit%C3%A4r", "Missing") + "/Sauberkeit",
+                "{\"importance\":5,\"level\":2,\"version\":0}"), 404, "CATEGORY_NOT_FOUND");
+    }
+
+    @Test
+    void levelRoutesRequireManagerAndCsrf() {
+        SliceHttpClient manager = login("manager");
+        assertEquals(201, manager.post(base, "{\"checkElementType\":\"Sauberkeit\",\"importance\":5}").statusCode());
+        String item = base + "/Sauberkeit";
+        String change = "{\"importance\":5,\"level\":2,\"version\":0}";
+        assertProblem(manager.putWithoutCsrf(item, change), 403, "CSRF_INVALID");
+        assertProblem(manager.putWithCsrf(item, change, "wrong"), 403, "CSRF_INVALID");
+        assertProblem(login("security_admin").put(item, change), 403, "FORBIDDEN");
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.INSPECTOR));
+        assertProblem(login("inspector").put(item, change), 403, "FORBIDDEN");
+        app.fakeClientAccess().setClientRoles(Map.of(1L, ClientRole.MANAGER));
+        assertEquals(5, number(manager.get(base).body(), "checkElementTypes", 0, "level"), "abgelehnte Aufrufe aendern nichts");
+        assertEquals(200, manager.put(item, change).statusCode(), "Gegenprobe: der Manager darf");
     }
 
     @Test

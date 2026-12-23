@@ -107,7 +107,7 @@ class CheckHttpSliceTest {
 
         app.releaseRequiredRatingSource().setSnapshot(1, id, new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit("WC", "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", "Boden", "Stück")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Boden", "Stück", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Boden", "sauber"),
                         new RequiredRatingSource.QualityElement("Sanitär", "Boden", "gepflegt")),
                 List.of(new RequiredRatingSource.CheckElement("WC", "Boden", java.math.BigDecimal.TEN))));
@@ -224,7 +224,7 @@ class CheckHttpSliceTest {
         assertEquals(201, login("anna").put(BASE + "/" + id, request("Müller & Küche")).statusCode());
         app.releaseRequiredRatingSource().setSnapshot(1, id, new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit("WC 2", "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer / Eimer", "Stück")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer / Eimer", "Stück", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer / Eimer", "geleert"),
                         new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer / Eimer", "bestückt"),
                         new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer / Eimer", "entleert")),
@@ -336,7 +336,7 @@ class CheckHttpSliceTest {
         assertProblem(login("anna").delete(benPath), 404, "CHECK_NOT_FOUND");
         app.releaseRequiredRatingSource().setSnapshot(1, openId, new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit("WC", "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", "Boden", "Stück")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Boden", "Stück", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Boden", "sauber")),
                 List.of(new RequiredRatingSource.CheckElement("WC", "Boden", java.math.BigDecimal.TEN))));
         SliceHttpClient owner = login("anna");

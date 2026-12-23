@@ -18,6 +18,19 @@ export {
   visuallyCleanQuality,
   odorFreeQuality,
   completeQuality,
+  // US-F1.2/F1.3 Ebene und Standardmenge
+  DEFAULT_LEVEL,
+  levelTypes,
+  levelFloorType,
+  levelMirrorType,
+  levelBasinType,
+  levelCeilingType,
+  levelOrder,
+  alphabeticalOrder,
+  weightOrder,
+  levelUnit,
+  levelProfile,
+  levelQuality,
 } from './dataset/schema.mjs'
 export { CHECK_IDS, abschlussChecks } from './dataset/abschluss.mjs'
 export { INSPECTION_IDS } from './dataset/pruefung.mjs'
@@ -37,6 +50,7 @@ export { E2_PRUEFER } from './dataset/e2pruefer.mjs'
 export { E2_DEMO } from './dataset/e2demo.mjs'
 export { Z1_ZUGEHOERIGE } from './dataset/z1zugehoerige.mjs'
 export { Z1_PRUEFER } from './dataset/z1pruefer.mjs'
+export { F1_EBENE, F1_STANDARDMENGE } from './dataset/f1.mjs'
 
 import { clients as basisClients } from './dataset/basis.mjs'
 import { clients as abschlussClients } from './dataset/abschluss.mjs'
@@ -57,6 +71,7 @@ import { clients as e2PrueferClients } from './dataset/e2pruefer.mjs'
 import { clients as e2DemoClients } from './dataset/e2demo.mjs'
 import { clients as z1AssociateClients } from './dataset/z1zugehoerige.mjs'
 import { clients as z1InspectorManagerClients } from './dataset/z1pruefer.mjs'
+import { clients as f1Clients } from './dataset/f1.mjs'
 
 export const clients = [
   ...basisClients,
@@ -78,6 +93,7 @@ export const clients = [
   ...e2DemoClients,
   ...z1AssociateClients,
   ...z1InspectorManagerClients,
+  ...f1Clients,
 ]
 
 /** Mandantennamen nach Schluessel (fuer den Rauchtest). */

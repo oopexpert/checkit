@@ -22,7 +22,7 @@ public record SchemaContent(
 
     public record CheckElementType(long id, String name, String unit) { }
 
-    public record CategorizedCheckElementType(long id, long categoryId, long checkElementTypeId, int importance) { }
+    public record CategorizedCheckElementType(long id, long categoryId, long checkElementTypeId, int importance, int level) { }
 
     public record UnitUnderTest(long id, long categoryId, String name) { }
 

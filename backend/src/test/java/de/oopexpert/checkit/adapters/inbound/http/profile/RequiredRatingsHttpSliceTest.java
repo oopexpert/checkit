@@ -52,7 +52,7 @@ class RequiredRatingsHttpSliceTest {
     void requiresManagerHidesForeignClientAndReadsOnly() {
         app.requiredRatingSource().setSnapshot(new RequiredRatingSource(List.of(
                 new RequiredRatingSource.Unit("WC 1", "Sanitär"), new RequiredRatingSource.Unit("Ähre", "Leer")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "m²")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "m²", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Sichtbar sauber")),
                  List.of(new RequiredRatingSource.CheckElement("WC 1", "Sauberkeit", new BigDecimal("12.500")))));
         var anonymous = new SliceHttpClient(app.httpPort());

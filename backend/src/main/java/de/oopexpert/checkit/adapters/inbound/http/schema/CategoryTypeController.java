@@ -38,7 +38,7 @@ public class CategoryTypeController {
         var client = contexts.forManager(context.pathParam(PathParams.CLIENT));
         CreateRequest request = json.read(context, CreateRequest.class);
         var created = categoryTypes.assign(client, context.pathParam(PathParams.CATEGORY), request.checkElementType(),
-                JsonSupport.numberOrNaN(request.importance()));
+                JsonSupport.numberOrNaN(request.importance()), JsonSupport.numberOrNaN(request.level()));
         String encodedClient = encode(context.pathParam(PathParams.CLIENT));
         String encodedCategory = encode(context.pathParam(PathParams.CATEGORY));
         String encodedType = encode(created.name());
@@ -47,11 +47,11 @@ public class CategoryTypeController {
                 .contentType(JsonSupport.CONTENT_TYPE).result(json.write(created));
     }
 
-    public void changeImportance(Context context) {
+    public void change(Context context) {
         var client = contexts.forManager(context.pathParam(PathParams.CLIENT));
-        ChangeImportanceRequest request = json.read(context, ChangeImportanceRequest.class);
-        var changed = categoryTypes.changeImportance(client, context.pathParam(PathParams.CATEGORY), context.pathParam(PathParams.TYPE),
-                JsonSupport.numberOrNaN(request.importance()), request.version());
+        ChangeRequest request = json.read(context, ChangeRequest.class);
+        var changed = categoryTypes.change(client, context.pathParam(PathParams.CATEGORY), context.pathParam(PathParams.TYPE),
+                JsonSupport.numberOrNaN(request.importance()), JsonSupport.numberOrNaN(request.level()), request.version());
         context.contentType(JsonSupport.CONTENT_TYPE).result(json.write(changed));
     }
 
@@ -65,6 +65,6 @@ public class CategoryTypeController {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    public record CreateRequest(String checkElementType, JsonNode importance) { }
-    public record ChangeImportanceRequest(JsonNode importance, long version) { }
+    public record CreateRequest(String checkElementType, JsonNode importance, JsonNode level) { }
+    public record ChangeRequest(JsonNode importance, JsonNode level, long version) { }
 }

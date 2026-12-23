@@ -187,7 +187,7 @@ class ClientRepositoryIT {
         var type = types.create(client.id(), CheckElementTypeName.from("Type"), "unit", "actor");
         var unit = units.create(client.id(), category.id(), UnitUnderTestName.from("Unit"), "actor");
         var assignment = assignments.create(client.id(), category.id(), type,
-                de.oopexpert.checkit.domain.schema.Importance.rehydrate(3), "actor");
+                de.oopexpert.checkit.domain.schema.Importance.rehydrate(3), de.oopexpert.checkit.domain.schema.Level.rehydrate(5), "actor");
         checkElements.create(client.id(), unit.id(), assignment, de.oopexpert.checkit.domain.schema.DefaultQuantity.rehydrate(5), "actor");
         var profile = profiles.create(client.id(), de.oopexpert.checkit.domain.profile.CheckProfileName.from("Inspection Profile"), "actor");
         qualityTypes.create(client.id(), profile.id(), de.oopexpert.checkit.domain.profile.QualityElementTypeName.from("Quality"), "actor");
@@ -211,7 +211,7 @@ class ClientRepositoryIT {
         var otherType = types.create(other.id(), CheckElementTypeName.from("Other Type"), "unit", "actor");
         var otherUnit = units.create(other.id(), otherCategory.id(), UnitUnderTestName.from("Other Unit"), "actor");
         var otherAssignment = assignments.create(other.id(), otherCategory.id(), otherType,
-                de.oopexpert.checkit.domain.schema.Importance.rehydrate(3), "actor");
+                de.oopexpert.checkit.domain.schema.Importance.rehydrate(3), de.oopexpert.checkit.domain.schema.Level.rehydrate(5), "actor");
         checkElements.create(other.id(), otherUnit.id(), otherAssignment,
                 de.oopexpert.checkit.domain.schema.DefaultQuantity.rehydrate(5), "actor");
         var otherProfile = profiles.create(other.id(), de.oopexpert.checkit.domain.profile.CheckProfileName.from("Other Profile"), "actor");

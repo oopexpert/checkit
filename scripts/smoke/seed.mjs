@@ -168,7 +168,7 @@ async function seedCategoriesStructure(client, manager, api, structure) {
     await manager.post(`${api}/categories`, { name: category.name })
     line(`Mandant ${client.name}: Kategorie ${category.name}`)
     for (const type of category.types ?? []) {
-      await manager.post(`${api}/categories/${enc(category.name)}/check-element-types`, { checkElementType: type.name, importance: type.importance })
+      await manager.post(`${api}/categories/${enc(category.name)}/check-element-types`, { checkElementType: type.name, importance: type.importance, ...(type.level === undefined ? {} : { level: type.level }) })
       line(`Mandant ${client.name}: Pruefmerkmaltyp ${type.name} der Kategorie ${category.name} zugeordnet`)
     }
     for (const unit of category.unitsUnderTest ?? []) {

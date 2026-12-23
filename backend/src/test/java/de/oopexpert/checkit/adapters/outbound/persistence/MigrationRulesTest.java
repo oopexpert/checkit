@@ -53,7 +53,7 @@ class MigrationRulesTest {
                 "V18__check_record.sql", "V19__check_item_rating.sql", "V20__check_rating_reason.sql",
                 "V21__check_item_reason_exclusive.sql", "V22__check_unit_exclusion.sql",
                 "V23__positive_check_item_quantity.sql", "V24__assignment_log_role_associate.sql",
-                "V25__check_rating_comment.sql"), migrationFileNames());
+                "V25__check_rating_comment.sql", "V26__assignment_level.sql"), migrationFileNames());
         String rename = Files.readString(MIGRATIONS.resolve("V17__check_element_default_quantity.sql")).toLowerCase(Locale.ROOT);
         assertEquals(2, Pattern.compile("rename column max_value to default_quantity").matcher(rename).results().count());
         assertTrue(rename.contains("alter table check_element rename constraint ck_check_element_max_value to ck_check_element_default_quantity"));
@@ -141,6 +141,15 @@ class MigrationRulesTest {
         assertTrue(ratingComment.contains("not not_rated and (value is not null or comment is not null)"));
         assertTrue(ratingComment.contains("not_rated and value is null and comment is not null"));
         assertFalse(ratingComment.contains("delete "));
+        String assignmentLevel = Files.readString(MIGRATIONS.resolve("V26__assignment_level.sql")).toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ");
+        assertTrue(assignmentLevel.contains("alter table categorized_check_element_type add column level smallint not null default 5,"));
+        assertTrue(assignmentLevel.contains("add constraint ck_cct_level check (level between 1 and 10);"));
+        assertTrue(assignmentLevel.contains("alter table release_categorized_check_element_type add column level smallint not null default 5,"));
+        assertTrue(assignmentLevel.contains("add constraint ck_release_cct_level check (level between 1 and 10);"));
+        assertFalse(assignmentLevel.contains("drop default"), "Standardwert 5 bleibt dauerhaft");
+        assertFalse(assignmentLevel.contains("update "));
+        assertFalse(assignmentLevel.contains("delete "));
     }
 
     private static void assertIndexesEveryForeignKeyColumn(String sql, String name) {

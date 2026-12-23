@@ -9,6 +9,7 @@ import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.domain.schema.CategoryTypeAssignment;
 import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.schema.DefaultQuantity;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
@@ -228,7 +229,7 @@ class UnitUnderTestHttpSliceTest {
         var manager = login("manager");
         var unit = application.unitUnderTestRepository().create(1, 1,
                 de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("WC"), "manager");
-        var assignment = new CategoryTypeAssignment(1, CheckElementTypeName.from("Sauberkeit"), "Stück", Importance.rehydrate(5), 0);
+        var assignment = new CategoryTypeAssignment(1, CheckElementTypeName.from("Sauberkeit"), "Stück", Importance.rehydrate(5), Level.rehydrate(5), 0);
         application.checkElementRepository().create(1, unit.id(), assignment, DefaultQuantity.rehydrate(3), "manager");
         application.unitUnderTestRepository().resetCalls();
         String item = base + "/WC";

@@ -16,6 +16,7 @@ import de.oopexpert.checkit.domain.client.ClientRef;
 import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.check.RatingStates;
+import de.oopexpert.checkit.domain.check.ItemOrder;
 import de.oopexpert.checkit.domain.check.NaturalNameOrder;
 import de.oopexpert.checkit.domain.shared.FieldError;
 import de.oopexpert.checkit.domain.shared.ValidationException;
@@ -184,8 +185,11 @@ public class CheckEntryService {
         Map<String, List<RequiredRatings.RequiredRating>> byItem = new LinkedHashMap<>();
         required.ratings().stream().filter(rating -> rating.unitUnderTest().equals(unit))
                 .forEach(rating -> byItem.computeIfAbsent(rating.checkElementType(), ignored -> new ArrayList<>()).add(rating));
-        List<ItemView> itemViews = byItem.keySet().stream().sorted(NaturalNameOrder.comparator())
-                .map(item -> item(access, required, unit, item)).toList();
+        // Order of the items within a unit: level of the frozen version first, then natural name (see ItemOrder).
+        List<ItemView> itemViews = byItem.entrySet().stream()
+                .sorted((left, right) -> ItemOrder.compare(left.getValue().getFirst().level(), left.getKey(),
+                        right.getValue().getFirst().level(), right.getKey()))
+                .map(entry -> item(access, required, unit, entry.getKey())).toList();
         return unit(access, required, unit, itemViews);
     }
 

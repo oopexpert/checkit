@@ -27,7 +27,7 @@ export async function run25_26(ctx) {
     await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Zuordnung entfernen öffnen')
     await waitExpression(`document.querySelector('dialog[open] h2')?.textContent.trim() === ${JSON.stringify(`Zuordnung ‚${type}‘ aus Kategorie ‚${category}‘ entfernen?`)}`, 'Bestätigungsdialog für Zuordnung')
     await waitExpression(`document.activeElement?.textContent.trim() === 'Abbrechen'`, 'Sicherer Dialogfokus')
-    await require(await evaluate(`document.querySelector('dialog[open] p')?.textContent.trim() === ${JSON.stringify('Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung (5) geht verloren. Das lässt sich nicht rückgängig machen.')}`), 'Dialog benennt Folge und Gewichtungsverlust nicht')
+    await require(await evaluate(`document.querySelector('dialog[open] p')?.textContent.trim() === ${JSON.stringify('Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung (5) und die Ebene (5) gehen verloren. Das lässt sich nicht rückgängig machen.')}`), 'Dialog benennt Folge, Gewichtungs- und Ebenenverlust nicht')
     await pressEscape()
     await waitExpression(`!document.querySelector('dialog[open]') && !!document.querySelector(${JSON.stringify(trigger)})`, 'Escape erhält die Zuordnung')
     await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Zuordnungsdialog erneut öffnen')

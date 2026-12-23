@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError } from '../../api/client';
-import type { CategoryTypeAssignment } from '../../api/categoryTypes';
+import type { CategoryTypeAssignment, CategoryTypeValues } from '../../api/categoryTypes';
 import type { CheckElementTypeSummary } from '../../api/checkElementTypes';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -25,14 +25,17 @@ export interface CategoryTypesSectionDeps {
   typePath?: string;
   load(client: string, category: string): Promise<{ client: { name: string }; category: { name: string }; checkElementTypes: CategoryTypeAssignment[] }>;
   loadTypes(client: string): Promise<{ client: { name: string }; checkElementTypes: CheckElementTypeSummary[] }>;
-  assign(client: string, category: string, type: string, importance: number): Promise<CategoryTypeAssignment>;
-  updateImportance(client: string, category: string, type: string, importance: number, version: number): Promise<CategoryTypeAssignment>;
+  assign(client: string, category: string, type: string, importance: number, level: number): Promise<CategoryTypeAssignment>;
+  update(client: string, category: string, type: string, values: CategoryTypeValues, version: number): Promise<CategoryTypeAssignment>;
   remove(client: string, category: string, type: string): Promise<void>;
   onChanged(assignments: CategoryTypeAssignment[]): void;
   onReload(): void;
 }
 
-interface FieldErrors { checkElementType?: string; importance?: string }
+interface FieldErrors { checkElementType?: string; importance?: string; level?: string }
+
+const DEFAULT_LEVEL = '5';
+const LEVEL_PARAMS = { min: 1, max: 10 };
 
 export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps }) {
   const { t, i18n } = useTranslation();
@@ -43,11 +46,14 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
   const allTypes = deps.types ?? [];
   const [selectedType, setSelectedType] = useState('');
   const [importance, setImportance] = useState('');
+  const [level, setLevel] = useState(DEFAULT_LEVEL);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [editing, setEditing] = useState<string>();
   const [editImportance, setEditImportance] = useState('');
+  const [editLevel, setEditLevel] = useState('');
   const [editError, setEditError] = useState('');
+  const [editLevelError, setEditLevelError] = useState('');
   const [editUnavailable, setEditUnavailable] = useState(false);
   const [editPending, setEditPending] = useState(false);
   const [newlyAssigned, setNewlyAssigned] = useState<string>();
@@ -60,8 +66,10 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
   const [refreshedTypes, setRefreshedTypes] = useState<CheckElementTypeSummary[] | undefined>();
   const typeInput = useRef<HTMLInputElement>(null);
   const importanceInput = useRef<HTMLInputElement>(null);
+  const levelInput = useRef<HTMLInputElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
   const editInput = useRef<HTMLInputElement>(null);
+  const editLevelInput = useRef<HTMLInputElement>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
   const removeConfirm = useRef<HTMLButtonElement>(null);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
@@ -70,7 +78,7 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
   const { pending: removePending, submit: submitRemove } = useSubmit(removeConfirm);
   const removeActive = useRef(false);
   const restoreRemoveConfirmFocus = useRef(false);
-  const focusFirstError = useFocusFirstError([typeInput, importanceInput], submitButton);
+  const focusFirstError = useFocusFirstError([typeInput, importanceInput, levelInput], submitButton);
   const assignedNames = new Set(assignments.map(({ name }) => name));
   const updateAssignments = (next: CategoryTypeAssignment[]) => {
     const sorted = [...next].sort((a, b) => compareType(a, b, language));
@@ -91,7 +99,7 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
       setOptionsState('ready');
       setResetKey((key) => key + 1);
       setRefreshedTypes([...typeList.checkElementTypes]);
-      setEditing(undefined); setEditError(''); setEditUnavailable(false);
+      setEditing(undefined); setEditError(''); setEditLevelError(''); setEditUnavailable(false);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404 && error.code === 'CATEGORY_NOT_FOUND') { deps.onReload(); return; }
       setOptionsState('error');
@@ -107,13 +115,21 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
     if (!Number.isInteger(number) || number < 1 || number > 10) return fieldErrorMessage('IMPORTANCE_OUT_OF_RANGE', { min: 1, max: 10 }, t, 'categories.types.errors.generic', categoryTypeFieldErrorOverrides);
     return undefined;
   };
+  const validateLevel = (value: string): string | undefined => {
+    if (!value.trim()) return fieldErrorMessage('LEVEL_REQUIRED', undefined, t, 'categories.types.errors.generic', categoryTypeFieldErrorOverrides);
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < LEVEL_PARAMS.min || number > LEVEL_PARAMS.max) return fieldErrorMessage('LEVEL_OUT_OF_RANGE', LEVEL_PARAMS, t, 'categories.types.errors.generic', categoryTypeFieldErrorOverrides);
+    return undefined;
+  };
   const validateForm = (withFocus: boolean) => {
     const next: FieldErrors = {};
     if (!selectedType) next.checkElementType = fieldErrorMessage('CHECK_ELEMENT_TYPE_REQUIRED', undefined, t, 'categories.types.errors.generic', categoryTypeFieldErrorOverrides);
     next.importance = validateImportance(importance);
     if (!next.importance) delete next.importance;
+    next.level = validateLevel(level);
+    if (!next.level) delete next.level;
     setErrors(next);
-    if (withFocus) focusFirstError([Boolean(next.checkElementType), Boolean(next.importance)]);
+    if (withFocus) focusFirstError([Boolean(next.checkElementType), Boolean(next.importance), Boolean(next.level)]);
     return Object.keys(next).length > 0;
   };
   const submitAssignment = async (event: FormEvent<HTMLFormElement>) => {
@@ -122,10 +138,10 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
     if (validateForm(true)) return;
     await submit(async () => {
       try {
-        const created = await deps.assign(deps.canonicalClient || deps.client, deps.category, selectedType, Number(importance));
+        const created = await deps.assign(deps.canonicalClient || deps.client, deps.category, selectedType, Number(importance), Number(level));
         updateAssignments([...assignments, created]);
         setNewlyAssigned(created.name);
-        setSelectedType(''); setImportance(''); setErrors({}); setFormError(''); setResetKey((key) => key + 1);
+        setSelectedType(''); setImportance(''); setLevel(DEFAULT_LEVEL); setErrors({}); setFormError(''); setResetKey((key) => key + 1);
         requestAnimationFrame(() => typeInput.current?.focus());
       } catch (error) {
         if (error instanceof ApiError && error.fieldErrors.length) {
@@ -133,13 +149,14 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
             checkElementType: { fallbackKey: 'categories.types.errors.generic', overrides: categoryTypeFieldErrorOverrides,
               params: { type: selectedType, category: deps.categoryName ?? deps.category } },
             importance: { fallbackKey: 'categories.types.errors.generic', overrides: categoryTypeFieldErrorOverrides },
+            level: { fallbackKey: 'categories.types.errors.generic', overrides: categoryTypeFieldErrorOverrides },
           }, t);
-          setErrors({ checkElementType: mapped.errors.checkElementType, importance: mapped.errors.importance });
+          setErrors({ checkElementType: mapped.errors.checkElementType, importance: mapped.errors.importance, level: mapped.errors.level });
           if (error.fieldErrors.some((field) => field.field === 'checkElementType' && ['CHECK_ELEMENT_TYPE_UNKNOWN', 'CHECK_ELEMENT_TYPE_ALREADY_ASSIGNED'].includes(field.code))) {
             setSelectedType(''); setResetKey((key) => key + 1);
           }
-          if (mapped.hasUnknownField || !mapped.errors.checkElementType && !mapped.errors.importance) setFormError(error.code);
-          focusFirstError([Boolean(mapped.errors.checkElementType), Boolean(mapped.errors.importance)]);
+          if (mapped.hasUnknownField || !mapped.errors.checkElementType && !mapped.errors.importance && !mapped.errors.level) setFormError(error.code);
+          focusFirstError([Boolean(mapped.errors.checkElementType), Boolean(mapped.errors.importance), Boolean(mapped.errors.level)]);
           if (error.status === 409 || error.status === 422) await reloadData();
           return;
         }
@@ -151,29 +168,43 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
   };
 
   const beginEdit = (assignment: CategoryTypeAssignment, trigger: HTMLButtonElement) => {
-    setNewlyAssigned(undefined); setFocusRestoreName(undefined); setEditing(assignment.name); setEditImportance(String(assignment.importance)); setEditError('');
+    setNewlyAssigned(undefined); setFocusRestoreName(undefined); setEditing(assignment.name);
+    setEditImportance(String(assignment.importance)); setEditLevel(String(assignment.level)); setEditError(''); setEditLevelError('');
     editTrigger.current = trigger;
     requestAnimationFrame(() => editInput.current?.focus());
   };
-  const cancelEdit = () => { const name = editing; setEditing(undefined); setEditError(''); if (name) setFocusRestoreName(name); };
+  const cancelEdit = () => { const name = editing; setEditing(undefined); setEditError(''); setEditLevelError(''); if (name) setFocusRestoreName(name); };
+  const focusFirstEditError = (importanceFailed: boolean, levelFailed: boolean) => {
+    if (importanceFailed || !levelFailed) editInput.current?.focus(); else editLevelInput.current?.focus();
+  };
   const saveEdit = async (assignment: CategoryTypeAssignment) => {
     if (editPending) return;
-    const error = validateImportance(editImportance);
-    if (error) { setEditError(error); editInput.current?.focus(); return; }
-    if (Number(editImportance) === assignment.importance) { cancelEdit(); return; }
+    const importanceError = validateImportance(editImportance);
+    const levelError = validateLevel(editLevel);
+    if (importanceError || levelError) {
+      setEditError(importanceError ?? ''); setEditLevelError(levelError ?? '');
+      focusFirstEditError(Boolean(importanceError), Boolean(levelError));
+      return;
+    }
+    if (Number(editImportance) === assignment.importance && Number(editLevel) === assignment.level) { cancelEdit(); return; }
     setEditPending(true);
     try {
-      const updated = await deps.updateImportance(deps.canonicalClient || deps.client, deps.category, assignment.name, Number(editImportance), assignment.version);
+      const updated = await deps.update(deps.canonicalClient || deps.client, deps.category, assignment.name,
+        { importance: Number(editImportance), level: Number(editLevel) }, assignment.version);
       updateAssignments(assignments.map((item) => item.name === updated.name ? updated : item));
-      setEditing(undefined); setEditError(''); setFocusRestoreName(updated.name);
+      setEditing(undefined); setEditError(''); setEditLevelError(''); setFocusRestoreName(updated.name);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code === 'VERSION_CONFLICT') { setEditError(t('categories.types.versionConflict')); setEditUnavailable(true); return; }
       if (error instanceof ApiError && error.status === 404 && error.code === 'CATEGORY_TYPE_NOT_FOUND') { setEditError(t('categories.types.assignmentNotFound')); setEditUnavailable(true); return; }
       if (error instanceof ApiError && error.status === 404 && ['CATEGORY_NOT_FOUND', 'CLIENT_NOT_FOUND'].includes(error.code)) { deps.onReload(); return; }
       if (error instanceof ApiError && error.fieldErrors.length) {
-        const field = error.fieldErrors.find(({ field: name }) => name === 'importance');
-        setEditError(field ? fieldErrorMessage(field.code, field.params, t, 'categories.types.errors.generic', categoryTypeFieldErrorOverrides) : t('categories.types.errors.generic'));
-        editInput.current?.focus(); return;
+        const importanceField = error.fieldErrors.find(({ field: name }) => name === 'importance');
+        const levelField = error.fieldErrors.find(({ field: name }) => name === 'level');
+        const message = (field: { code: string; params?: Record<string, string | number> }) => fieldErrorMessage(field.code, field.params, t, 'categories.types.errors.generic', categoryTypeFieldErrorOverrides);
+        setEditError(importanceField ? message(importanceField) : levelField ? '' : t('categories.types.errors.generic'));
+        setEditLevelError(levelField ? message(levelField) : '');
+        focusFirstEditError(Boolean(importanceField) || !levelField, Boolean(levelField));
+        return;
       }
       setEditError(t('errors.action.GENERIC'));
       editInput.current?.focus();
@@ -263,19 +294,30 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
           onChange={(event) => { setNewlyAssigned(undefined); setImportance(event.target.value); setErrors((current) => ({ ...current, importance: undefined })); }}
           aria-invalid={Boolean(errors.importance)} aria-describedby={errors.importance ? 'category-type-importance-hint category-type-importance-error' : 'category-type-importance-hint'} />
       </FormField>
+      <FormField id="category-type-level" label={t('categories.types.level')} hint={t('categories.types.levelHint')} hintId="category-type-level-hint" error={errors.level} errorId="category-type-level-error">
+        <input ref={levelInput} id="category-type-level" name="level" type="number" inputMode="numeric" min="1" max="10" step="1" value={level}
+          onChange={(event) => { setNewlyAssigned(undefined); setLevel(event.target.value); setErrors((current) => ({ ...current, level: undefined })); }}
+          aria-invalid={Boolean(errors.level)} aria-describedby={errors.level ? 'category-type-level-hint category-type-level-error' : 'category-type-level-hint'} />
+      </FormField>
       {formError && <ErrorNotice code={formError} />}
       <div className="user-form__actions"><button ref={submitButton} className="button" type="submit" disabled={pending}>{pending ? t('categories.types.assignPending') : t('categories.types.assign')}</button></div>
     </form>
     {assignments.length === 0 && <p role="status" aria-live="polite">{t('categories.types.empty')}{availableTypes.length === 0 && <> {t('categories.types.noTypes')} <Link to={deps.typePath ?? '#'}>{t('categories.types.typesLink')}</Link></>}</p>}
     {assignments.length > 0 && <ul className="assignment-list entity-list category-types__list">{assignments.map((assignment) => <li key={assignment.name} className={newlyAssigned === assignment.name ? 'category-types__new' : undefined}>
       <span className="entity-row__main"><span className="entity-row__name">{displayType(assignment.name, assignment.unit)}{newlyAssigned === assignment.name && <span className="users-new" role="status"> {t('categories.types.newlyAssigned')}</span>}</span>
-        {editing !== assignment.name && <span className="entity-row__sub category-types__importance">{t('categories.types.importanceValue', { value: assignment.importance })}</span>}</span>
+        {editing !== assignment.name && <span className="entity-row__sub category-types__importance"><span>{t('categories.types.importanceValue', { value: assignment.importance })}</span><span aria-hidden="true"> / </span><span>{t('categories.types.levelValue', { value: assignment.level })}</span></span>}</span>
       {editing === assignment.name ? <div className="category-types__edit entity-edit">
         {editUnavailable && <div className="category-types__conflict" role="alert"><p>{editError}</p><button className="button button--secondary" type="button" onClick={() => void reloadData()}>{t('categories.reload')}</button></div>}
         <FormField id={`importance-${safeId(assignment.name)}`} label={t('categories.types.importance')} hint={t('categories.types.importanceHint')} hintId={`importance-${safeId(assignment.name)}-hint`} error={editError && !editUnavailable ? editError : undefined} errorId={`importance-${safeId(assignment.name)}-error`}>
           <input ref={editInput} id={`importance-${safeId(assignment.name)}`} type="number" inputMode="numeric" min="1" max="10" step="1" value={editImportance}
             aria-invalid={Boolean(editError && !editUnavailable)} aria-describedby={editError && !editUnavailable ? `importance-${safeId(assignment.name)}-hint importance-${safeId(assignment.name)}-error` : `importance-${safeId(assignment.name)}-hint`}
             onChange={(event) => { setEditImportance(event.target.value); setEditError(''); setEditUnavailable(false); }}
+            onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } }} />
+        </FormField>
+        <FormField id={`level-${safeId(assignment.name)}`} label={t('categories.types.level')} hint={t('categories.types.levelHint')} hintId={`level-${safeId(assignment.name)}-hint`} error={editLevelError || undefined} errorId={`level-${safeId(assignment.name)}-error`}>
+          <input ref={editLevelInput} id={`level-${safeId(assignment.name)}`} type="number" inputMode="numeric" min="1" max="10" step="1" value={editLevel}
+            aria-invalid={Boolean(editLevelError)} aria-describedby={editLevelError ? `level-${safeId(assignment.name)}-hint level-${safeId(assignment.name)}-error` : `level-${safeId(assignment.name)}-hint`}
+            onChange={(event) => { setEditLevel(event.target.value); setEditLevelError(''); setEditUnavailable(false); }}
             onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } }} />
         </FormField>
         <div className="user-form__actions"><button className="button" type="button" disabled={editPending} onClick={() => void saveEdit(assignment)}>{editPending ? t('categories.types.savePending') : t('categories.types.save')}</button>
@@ -288,7 +330,7 @@ export function CategoryTypesSection({ deps }: { deps: CategoryTypesSectionDeps 
        </div>}
     </li>)}</ul>}
     <ConfirmDialog open={Boolean(removeTarget)} title={removeTarget ? t('categories.types.remove.title', { type: removeTarget.name, category: deps.categoryName ?? deps.category }) : ''}
-      description={removeTarget ? t('categories.types.remove.description', { importance: removeTarget.importance }) : ''}
+      description={removeTarget ? t('categories.types.remove.description', { importance: removeTarget.importance, level: removeTarget.level }) : ''}
       cancelLabel={t('categories.cancel')} confirmLabel={t('categories.types.remove.confirm')} pending={removePending}
       pendingLabel={t('categories.types.remove.pending')} onCancel={closeRemoveDialog}
       onConfirm={() => void confirmRemove()} returnFocusRef={returnFocus} confirmButtonRef={removeConfirm}

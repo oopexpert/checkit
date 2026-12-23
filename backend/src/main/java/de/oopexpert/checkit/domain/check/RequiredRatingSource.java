@@ -14,7 +14,8 @@ public record RequiredRatingSource(List<Unit> units, List<Assignment> assignment
     }
 
     public record Unit(String name, String category) { }
-    public record Assignment(String category, String checkElementType, String unit) { }
+    /** {@code level} is the order in which the item is asked within a unit (1 first), see {@link ItemOrder}. */
+    public record Assignment(String category, String checkElementType, String unit, int level) { }
     public record QualityElement(String category, String checkElementType, String qualityElementType) { }
     public record CheckElement(String unitUnderTest, String checkElementType, BigDecimal defaultQuantity) { }
 }

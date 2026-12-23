@@ -107,6 +107,8 @@ public final class ErrorCodes {
     // Wichtigkeit und Standardmenge
     public static final String IMPORTANCE_REQUIRED = "IMPORTANCE_REQUIRED";
     public static final String IMPORTANCE_OUT_OF_RANGE = "IMPORTANCE_OUT_OF_RANGE";
+    public static final String LEVEL_REQUIRED = "LEVEL_REQUIRED";
+    public static final String LEVEL_OUT_OF_RANGE = "LEVEL_OUT_OF_RANGE";
     public static final String DEFAULT_QUANTITY_REQUIRED = "DEFAULT_QUANTITY_REQUIRED";
     public static final String DEFAULT_QUANTITY_OUT_OF_RANGE = "DEFAULT_QUANTITY_OUT_OF_RANGE";
 

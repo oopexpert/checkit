@@ -14,13 +14,16 @@ import de.oopexpert.checkit.domain.schema.CheckElementType;
 import de.oopexpert.checkit.domain.schema.UnitUnderTest;
 
 public final class ContentDigest {
-    private static final String FORMAT_VERSION = "v1";
+    /** Format of the schema part: v2 added the level of the assignment. Changing it never touches PROFILE_FORMAT. */
+    static final String SCHEMA_FORMAT = "v2";
+    /** Format of the profile part: stays v1 forever, stored profile digests are compared as they are. */
+    static final String PROFILE_FORMAT = "v1";
 
     private ContentDigest() { }
 
     public static String of(SchemaContent content) {
         CanonicalContent canonical = new CanonicalContent();
-        canonical.start();
+        canonical.start(SCHEMA_FORMAT);
         canonical.section("categories", content.categories(), SchemaContent.Category::id,
                 row -> { canonical.value(row.id()); canonical.value(row.name()); });
         canonical.section("check_element_types", content.checkElementTypes(), SchemaContent.CheckElementType::id,
@@ -29,6 +32,7 @@ public final class ContentDigest {
                 SchemaContent.CategorizedCheckElementType::id, row -> {
                     canonical.value(row.id()); canonical.value(row.categoryId());
                     canonical.value(row.checkElementTypeId()); canonical.value(row.importance());
+                    canonical.value(row.level());
                 });
         canonical.section("units_under_test", content.unitsUnderTest(), SchemaContent.UnitUnderTest::id,
                 row -> { canonical.value(row.id()); canonical.value(row.categoryId()); canonical.value(row.name()); });
@@ -42,7 +46,7 @@ public final class ContentDigest {
 
     public static String of(ProfileContent content) {
         CanonicalContent canonical = new CanonicalContent();
-        canonical.start();
+        canonical.start(PROFILE_FORMAT);
         canonical.section("quality_element_types", content.qualityElementTypes(), ProfileContent.QualityElementType::id,
                 row -> { canonical.value(row.id()); canonical.value(row.name()); });
         canonical.section("quality_elements", content.qualityElements(), ProfileContent.QualityElement::id,
@@ -65,7 +69,7 @@ public final class ContentDigest {
     private static final class CanonicalContent {
         private final StringBuilder text = new StringBuilder();
 
-        private void start() { text.append(FORMAT_VERSION).append('\n'); }
+        private void start(String format) { text.append(format).append('\n'); }
 
         private <T> void section(String name, List<T> rows, java.util.function.ToLongFunction<T> id,
                                  Consumer<T> appendRow) {

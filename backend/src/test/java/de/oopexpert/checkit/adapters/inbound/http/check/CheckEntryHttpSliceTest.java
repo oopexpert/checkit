@@ -55,9 +55,63 @@ class CheckEntryHttpSliceTest {
         assertEquals(201, login().put(BASE + "/" + check, "{\"profile\":\"Profil\"}").statusCode());
         app.releaseRequiredRatingSource().setSnapshot(1, check, new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit(UNIT, "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", ITEM, QUALITY)),
                 List.of(new RequiredRatingSource.CheckElement(UNIT, ITEM, new BigDecimal("3")))));
+    }
+
+    @Test
+    void structureListsItemsByLevel() throws Exception {
+        SliceHttpClient client = login();
+        app.releaseRequiredRatingSource().setSnapshot(1, check, levelSnapshot(9, 3, 1, 3));
+
+        var response = client.get(BASE + "/" + check);
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode structure = json(response.body());
+        assertEquals(List.of("Fussboden", "Spiegel", "Waschbecken", "Decke"), itemNames(structure));
+        assertEquals(List.of("Fussboden", "Spiegel", "Waschbecken", "Decke"),
+                names(structure.path("summary").path("missingRatings"), "checkElementType"),
+                "fehlende Bewertungen folgen der Serverreihenfolge");
+        assertTrue(!response.body().contains("\"level\":"), "die Ebene ist nicht Teil der Check-Schnittstelle");
+        assertTrue(!response.body().contains("\"importance\":"), "die Gewichtung ist nicht Teil der Check-Schnittstelle");
+    }
+
+    @Test
+    void twoChecksOnDifferentReleasesKeepTheirOwnOrder() throws Exception {
+        SliceHttpClient client = login();
+        UUID newer = UUID.randomUUID();
+        assertEquals(201, client.put(BASE + "/" + newer, "{\"profile\":\"Profil\"}").statusCode());
+        // The snapshot of a check is the frozen state of its release: older release (Decke first), newer release (Decke last).
+        app.releaseRequiredRatingSource().setSnapshot(1, check, levelSnapshot(1, 3, 5, 3));
+        app.releaseRequiredRatingSource().setSnapshot(1, newer, levelSnapshot(9, 3, 1, 3));
+
+        assertEquals(List.of("Decke", "Spiegel", "Waschbecken", "Fussboden"), itemNames(json(client.get(BASE + "/" + check).body())));
+        assertEquals(List.of("Fussboden", "Spiegel", "Waschbecken", "Decke"), itemNames(json(client.get(BASE + "/" + newer).body())));
+        assertEquals(List.of("Decke", "Spiegel", "Waschbecken", "Fussboden"), itemNames(json(client.get(BASE + "/" + check).body())),
+                "die zuerst begonnene Pruefung bleibt unveraendert");
+    }
+
+    /** Levels for Decke, Waschbecken, Fussboden, Spiegel (in this order of assignment). */
+    private static RequiredRatingSource levelSnapshot(int decke, int waschbecken, int fussboden, int spiegel) {
+        String[] items = {"Decke", "Waschbecken", "Fussboden", "Spiegel"};
+        int[] levels = {decke, waschbecken, fussboden, spiegel};
+        List<RequiredRatingSource.Assignment> assignments = new java.util.ArrayList<>();
+        List<RequiredRatingSource.QualityElement> qualities = new java.util.ArrayList<>();
+        for (int index = 0; index < items.length; index++) {
+            assignments.add(new RequiredRatingSource.Assignment("Cat", items[index], "pcs", levels[index]));
+            qualities.add(new RequiredRatingSource.QualityElement("Cat", items[index], "clean"));
+        }
+        return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 2", "Cat")), assignments, qualities, List.of());
+    }
+
+    private static List<String> itemNames(JsonNode structure) {
+        return names(structure.path("units").get(0).path("items"), "checkElementType");
+    }
+
+    private static List<String> names(JsonNode array, String field) {
+        List<String> result = new java.util.ArrayList<>();
+        array.forEach(node -> result.add(node.path(field).asText()));
+        return result;
     }
 
     @Test
@@ -169,7 +223,7 @@ class CheckEntryHttpSliceTest {
         SliceHttpClient client = login();
         app.releaseRequiredRatingSource().setSnapshot(1, check, new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit(UNIT, "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", ITEM, QUALITY),
                         new RequiredRatingSource.QualityElement("Sanitär", ITEM, "gereinigt")),
                 List.of(new RequiredRatingSource.CheckElement(UNIT, ITEM, new BigDecimal("3")))));
@@ -551,7 +605,7 @@ class CheckEntryHttpSliceTest {
         SliceHttpClient client = login();
         app.releaseRequiredRatingSource().setSnapshot(1, check, new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit(UNIT, "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", ITEM, QUALITY),
                         new RequiredRatingSource.QualityElement("Sanitär", ITEM, "gereinigt"),
                         new RequiredRatingSource.QualityElement("Sanitär", ITEM, "trocken")),
@@ -612,7 +666,7 @@ class CheckEntryHttpSliceTest {
         app.releaseRequiredRatingSource().setSnapshot(1, check, new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit("WC 10", "Sanitär"), new RequiredRatingSource.Unit("WC 2", "Sanitär"),
                         new RequiredRatingSource.Unit("Flur", "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", ITEM, QUALITY)),
                 List.of()));
 
@@ -642,7 +696,7 @@ class CheckEntryHttpSliceTest {
         SliceHttpClient client = login();
         app.releaseRequiredRatingSource().setSnapshot(1, check, new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit(UNIT, "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", ITEM, "Stück", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", ITEM, QUALITY),
                         new RequiredRatingSource.QualityElement("Sanitär", ITEM, "gereinigt")),
                 List.of(new RequiredRatingSource.CheckElement(UNIT, ITEM, new BigDecimal("3")))));

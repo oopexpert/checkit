@@ -54,3 +54,26 @@ export const captureStructure = {
 }
 
 export const clients = []
+
+// US-F1.2 Ebene und US-F1.3 Standardmenge (Namen des Pruefschemas, benutzt von dataset/f1.mjs und sections/f1-*.mjs).
+// Ebene = Reihenfolge der Abfrage in der Pruefung (1 bis 10, Startwert 5), NICHT die Gewichtung (importance).
+// Die Gewichtungen sind bewusst gegenlaeufig: Reihenfolge nach Ebene (Fussboden, Spiegel, Waschbecken, Decke) ist weder die
+// alphabetische (Decke, Fussboden, Spiegel, Waschbecken) noch die nach absteigender Gewichtung (Spiegel, Decke, Waschbecken, Fussboden).
+export const DEFAULT_LEVEL = 5
+export const levelTypes = [
+  { name: 'Fu\u00dfboden', unit: 'm\u00b2', importance: 2, level: 1 },
+  { name: 'Spiegel', unit: 'St\u00fcck', importance: 10, level: 3 },
+  { name: 'Waschbecken', unit: 'St\u00fcck', importance: 4, level: 3 },
+  { name: 'Decke', unit: 'm\u00b2', importance: 6, level: 9 },
+]
+export const levelFloorType = levelTypes[0].name
+export const levelMirrorType = levelTypes[1].name
+export const levelBasinType = levelTypes[2].name
+export const levelCeilingType = levelTypes[3].name
+// erwartete Reihenfolge in der Pruefung: Ebene aufsteigend, bei gleicher Ebene nach Name
+export const levelOrder = [...levelTypes].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, 'de')).map((type) => type.name)
+export const alphabeticalOrder = [...levelTypes].map((type) => type.name).sort((a, b) => a.localeCompare(b, 'de'))
+export const weightOrder = [...levelTypes].sort((a, b) => b.importance - a.importance).map((type) => type.name)
+export const levelUnit = 'WC'
+export const levelProfile = 'Ebene'
+export const levelQuality = 'sauber'

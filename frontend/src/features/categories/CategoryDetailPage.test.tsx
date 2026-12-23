@@ -11,7 +11,7 @@ import { expectBackLinkBeforeHeading } from '../../test/expectBackLinkBeforeHead
 import { runAxe } from '../../test/axe';
 import { createTestRouter } from '../../router';
 
-const assignmentList = { client: { name: 'Ähre & Co' }, category: { name: 'Sanitär' }, checkElementTypes: [{ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 }] };
+const assignmentList = { client: { name: 'Ähre & Co' }, category: { name: 'Sanitär' }, checkElementTypes: [{ name: 'Sauberkeit', unit: 'Stück', importance: 5, level: 5, version: 0 }] };
 
 function renderDetail(initialPath = '/my-clients/%C3%84hre%20%26%20Co/categories/Sanit%C3%A4r') {
   const router = createTestRouter([initialPath]);
@@ -115,6 +115,31 @@ describe('CategoryDetailPage', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Prüfmerkmaltypen (0)' })).toBeInTheDocument());
     expect(fetch.mock.calls.some(([input, init]) => String(input).endsWith('/categories/Sanit%C3%A4r/check-element-types/Sauberkeit')
       && init?.method === 'DELETE' && init.body === undefined)).toBe(true);
+  });
+
+  it('verdrahtet Ändern mit PUT auf die Zuordnungsroute mit Gewichtung, Ebene und Version und zeigt die Antwort', async () => {
+    const user = userEvent.setup();
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/auth/session') return new Response(JSON.stringify({ authenticated: true, sessionExpired: false, csrfToken: 'csrf', user: { username: 'manager', passwordChangeRequired: false, permissions: { manageUsers: false, manageClients: false, myClients: true } } }), { status: 200 });
+      if (url === '/api/my/clients/Acme') return new Response(JSON.stringify({ name: 'Acme', role: 'MANAGER' }), { status: 200 });
+      if (url.endsWith('/check-element-types/Sauberkeit') && init?.method === 'PUT') {
+        return new Response(JSON.stringify({ name: 'Sauberkeit', unit: 'Stück', importance: 5, level: 2, version: 1 }), { status: 200 });
+      }
+      if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) return new Response(JSON.stringify({ ...assignmentList, client: { name: 'Acme' } }), { status: 200 });
+      if (url.endsWith('/check-element-types') && !url.includes('/categories/')) return new Response(JSON.stringify({ client: { name: 'Acme' }, checkElementTypes: [] }), { status: 200 });
+      return new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderDetail('/my-clients/Acme/categories/Sanit%C3%A4r');
+    expect(await screen.findByText('Ebene 5')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Gewichtung und Ebene von ‚Sauberkeit‘ ändern' }));
+    const level = within(screen.getByRole('listitem')).getByRole('spinbutton', { name: 'Ebene' });
+    await user.clear(level); await user.type(level, '2');
+    await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+    expect(await screen.findByText('Ebene 2')).toBeInTheDocument();
+    const put = fetch.mock.calls.find(([input, init]) => String(input).endsWith('/categories/Sanit%C3%A4r/check-element-types/Sauberkeit') && init?.method === 'PUT');
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ importance: 5, level: 2, version: 0 });
   });
 
   it('Löschdialog nennt Kategorie und Zuordnungen', async () => {

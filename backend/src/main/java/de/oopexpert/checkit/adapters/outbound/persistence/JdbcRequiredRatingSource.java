@@ -42,7 +42,7 @@ public class JdbcRequiredRatingSource extends RequiredRatingSourcePort {
     }
 
     private static List<RequiredRatingSource.Assignment> assignments(Connection connection, long clientId) throws SQLException {
-        String sql = "SELECT c.name AS category, t.name AS check_element_type, t.unit FROM categorized_check_element_type a "
+        String sql = "SELECT c.name AS category, t.name AS check_element_type, t.unit, a.level FROM categorized_check_element_type a "
                 + "JOIN check_schema s ON s.id=a.check_schema_id "
                 + "JOIN category c ON c.id=a.category_id AND c.check_schema_id=s.id "
                 + "JOIN check_element_type t ON t.id=a.check_element_type_id AND t.check_schema_id=s.id WHERE s.client_id=?";
@@ -51,7 +51,7 @@ public class JdbcRequiredRatingSource extends RequiredRatingSourcePort {
             try (var rows = statement.executeQuery()) {
                 List<RequiredRatingSource.Assignment> result = new ArrayList<>();
                 while (rows.next()) result.add(new RequiredRatingSource.Assignment(rows.getString("category"),
-                        rows.getString("check_element_type"), rows.getString("unit")));
+                        rows.getString("check_element_type"), rows.getString("unit"), rows.getInt("level")));
                 return List.copyOf(result);
             }
         }

@@ -13,6 +13,7 @@ import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.client.ClientRef;
 import de.oopexpert.checkit.domain.shared.FieldError;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.shared.Validation;
 import de.oopexpert.checkit.domain.shared.ValidationException;
@@ -45,11 +46,14 @@ public class CategoryTypeService {
         return new CategoryTypesView(category.name().value(), items);
     }
 
-    public CategoryTypeView assign(ClientRef client, String categoryPath, String rawType, Number rawImportance) {
+    /** A missing level (null) is optional when assigning and means the standard level. */
+    public CategoryTypeView assign(ClientRef client, String categoryPath, String rawType, Number rawImportance,
+            Number rawLevel) {
         Validation validation = new Validation();
         String typeName = rawType == null ? null : rawType.strip();
         if (typeName == null || typeName.isEmpty()) validation.add("checkElementType", ErrorCodes.CHECK_ELEMENT_TYPE_REQUIRED);
         Importance importance = Importance.from(rawImportance, validation);
+        Level level = rawLevel == null ? Level.standard() : Level.from(rawLevel, validation);
         validation.throwIfInvalid();
 
         Category category = findCategory(client, categoryPath);
@@ -59,23 +63,25 @@ public class CategoryTypeService {
         categoryTypes.findByTypeNameKey(client.id(), category.id(), type.name().key()).ifPresent(existing -> {
             throw new CategoryTypeAlreadyExistsException();
         });
-        return view(categoryTypes.create(client.id(), category.id(), type, importance,
+        return view(categoryTypes.create(client.id(), category.id(), type, importance, level,
                 authentication.currentUser().username()));
     }
 
-    public CategoryTypeView changeImportance(ClientRef client, String categoryPath, String typePath,
-            Number rawImportance, long version) {
+    /** Replaces the whole editable state (importance and level); both are required. */
+    public CategoryTypeView change(ClientRef client, String categoryPath, String typePath,
+            Number rawImportance, Number rawLevel, long version) {
         Validation validation = new Validation();
         Importance importance = Importance.from(rawImportance, validation);
+        Level level = Level.from(rawLevel, validation);
         validation.throwIfInvalid();
 
         Category category = findCategory(client, categoryPath);
         CategoryTypeAssignment current = categoryTypes.findByTypeNameKey(client.id(), category.id(),
                 CheckElementTypeName.lookupKey(typePath))
                 .orElseThrow(() -> new NotFoundException(ErrorCodes.CATEGORY_TYPE_NOT_FOUND));
-        if (current.importance().equals(importance)) return view(current);
+        if (current.importance().equals(importance) && current.level().equals(level)) return view(current);
         if (current.version() != version) throw new VersionConflictException();
-        return view(categoryTypes.changeImportance(client.id(), current, importance,
+        return view(categoryTypes.change(client.id(), current, importance, level,
                 authentication.currentUser().username(), version));
     }
 
@@ -100,9 +106,9 @@ public class CategoryTypeService {
 
     private static CategoryTypeView view(CategoryTypeAssignment assignment) {
         return new CategoryTypeView(assignment.typeName().value(), assignment.unit(), assignment.importance().value(),
-                assignment.version());
+                assignment.level().value(), assignment.version());
     }
 
-    public record CategoryTypeView(String name, String unit, int importance, long version) { }
+    public record CategoryTypeView(String name, String unit, int importance, int level, long version) { }
     public record CategoryTypesView(String categoryName, List<CategoryTypeView> items) { }
 }

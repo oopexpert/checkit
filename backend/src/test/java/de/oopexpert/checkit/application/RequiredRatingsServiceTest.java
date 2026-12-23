@@ -43,9 +43,9 @@ class RequiredRatingsServiceTest {
     void sortsByUnitThenTypeThenQualityElementType() {
         snapshot = new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("zulu", "A"),
                 new RequiredRatingSource.Unit("Ähre", "B")),
-                List.of(new RequiredRatingSource.Assignment("A", "Zulu", null),
-                        new RequiredRatingSource.Assignment("A", "Ähre", "m²"),
-                        new RequiredRatingSource.Assignment("B", "Sauberkeit", null)),
+                List.of(new RequiredRatingSource.Assignment("A", "Zulu", null, 5),
+                        new RequiredRatingSource.Assignment("A", "Ähre", "m²", 5),
+                        new RequiredRatingSource.Assignment("B", "Sauberkeit", null, 5)),
                 List.of(new RequiredRatingSource.QualityElement("A", "Zulu", "Zweit"),
                         new RequiredRatingSource.QualityElement("A", "Zulu", "Erst"),
                         new RequiredRatingSource.QualityElement("A", "Ähre", "Erst"),
@@ -82,7 +82,7 @@ class RequiredRatingsServiceTest {
 
     private static RequiredRatingSource oneRating(String unitName, String category) {
         return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit(unitName, category)),
-                List.of(new RequiredRatingSource.Assignment(category, "Sauberkeit", null)),
+                List.of(new RequiredRatingSource.Assignment(category, "Sauberkeit", null, 5)),
                 List.of(new RequiredRatingSource.QualityElement(category, "Sauberkeit", "Sauber")), List.of());
     }
 }

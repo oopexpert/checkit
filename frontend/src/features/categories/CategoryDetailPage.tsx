@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { deleteCategory } from '../../api/categories';
-import { assignCategoryType, deleteCategoryType, fetchCategoryTypes, updateCategoryTypeImportance, type CategoryTypesList } from '../../api/categoryTypes';
+import { assignCategoryType, deleteCategoryType, fetchCategoryTypes, updateCategoryType, type CategoryTypesList } from '../../api/categoryTypes';
 import { fetchCheckElementTypes, type CheckElementTypeSummary } from '../../api/checkElementTypes';
 import { ClientNotFound } from '../../components/ClientNotFound';
 import { BackLink } from '../../components/BackLink';
@@ -38,7 +38,7 @@ export function CategoryDetailPage() {
   const navigate = useNavigate();
   const base = `/my-clients/${encodeURIComponent(canonicalClient)}/categories`;
   return <CategoryDetail deps={{ client: routeClient, canonicalClient, membership, category,
-    load: fetchCategoryTypes, loadTypes: fetchCheckElementTypes, assign: assignCategoryType, updateImportance: updateCategoryTypeImportance, remove: deleteCategoryType,
+    load: fetchCategoryTypes, loadTypes: fetchCheckElementTypes, assign: assignCategoryType, update: updateCategoryType, remove: deleteCategoryType,
     deleteCategory, onRename: () => navigate(`${base}/${encodeURIComponent(category)}/rename`), onBack: () => navigate(base),
     onDeleted: () => navigate(base, { replace: true }), onGone: () => window.location.reload() }} />;
 }

@@ -17,6 +17,7 @@ import de.oopexpert.checkit.domain.client.ClientRef;
 import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.domain.shared.FieldConflictException;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.schema.DefaultQuantity;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.schema.UnitUnderTest;
@@ -134,7 +135,7 @@ class CheckElementServiceTest {
     }
 
     private static CategoryTypeAssignment assignment(long id, String name, String unit, long categoryId) {
-        return new CategoryTypeAssignment(id, CheckElementTypeName.from(name), unit, Importance.rehydrate(1), 0);
+        return new CategoryTypeAssignment(id, CheckElementTypeName.from(name), unit, Importance.rehydrate(1), Level.rehydrate(5), 0);
     }
 
     private static CheckElement element(long id, String name, String unit, Number defaultQuantity, long version) {

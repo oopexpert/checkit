@@ -47,7 +47,7 @@ public class JdbcReleaseRequiredRatingSource extends ReleaseRequiredRatingSource
 
     private static List<RequiredRatingSource.Assignment> assignments(Connection connection, long clientId, UUID checkId, String owner)
             throws SQLException {
-        String sql = TARGET + "SELECT c.name AS category,t.name AS check_element_type,t.unit FROM target x "
+        String sql = TARGET + "SELECT c.name AS category,t.name AS check_element_type,t.unit,a.level FROM target x "
                 + "JOIN release_categorized_check_element_type a ON a.schema_release_id=x.schema_release_id "
                 + "JOIN release_category c ON c.id=a.category_id AND c.schema_release_id=x.schema_release_id "
                 + "JOIN release_check_element_type t ON t.id=a.check_element_type_id AND t.schema_release_id=x.schema_release_id";
@@ -56,7 +56,7 @@ public class JdbcReleaseRequiredRatingSource extends ReleaseRequiredRatingSource
             try (var rows = statement.executeQuery()) {
                 List<RequiredRatingSource.Assignment> result = new ArrayList<>();
                 while (rows.next()) result.add(new RequiredRatingSource.Assignment(rows.getString("category"),
-                        rows.getString("check_element_type"), rows.getString("unit")));
+                        rows.getString("check_element_type"), rows.getString("unit"), rows.getInt("level")));
                 return List.copyOf(result);
             }
         }

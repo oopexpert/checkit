@@ -4,6 +4,7 @@ import de.oopexpert.checkit.domain.schema.CategoryTypeAlreadyExistsException;
 import de.oopexpert.checkit.domain.schema.CategoryTypeAssignment;
 import de.oopexpert.checkit.domain.schema.CheckElementType;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
 import de.oopexpert.checkit.domain.shared.VersionConflictException;
@@ -65,7 +66,7 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
             CategoryTypeAssignment current = scoped.get(index);
             if (current.typeName().key().equals(de.oopexpert.checkit.domain.schema.CheckElementTypeName.lookupKey(typeName))) {
                 scoped.set(index, new CategoryTypeAssignment(current.id(), current.typeName(), current.unit(), current.importance(),
-                        current.version() + 1));
+                        current.level(), current.version() + 1));
                 return;
             }
         }
@@ -87,7 +88,8 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
     }
 
     @Override
-    public CategoryTypeAssignment create(long clientId, long categoryId, CheckElementType type, Importance importance, String actor) {
+    public CategoryTypeAssignment create(long clientId, long categoryId, CheckElementType type, Importance importance,
+            Level level, String actor) {
         calls.add("create");
         this.actor = actor;
         failIfRequested();
@@ -95,15 +97,15 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
         if (scoped.stream().anyMatch(item -> item.typeName().key().equals(type.name().key()))) {
             throw new CategoryTypeAlreadyExistsException();
         }
-        CategoryTypeAssignment created = new CategoryTypeAssignment(nextId++, type.name(), type.unit(), importance, 0);
+        CategoryTypeAssignment created = new CategoryTypeAssignment(nextId++, type.name(), type.unit(), importance, level, 0);
         scoped.add(created);
         return created;
     }
 
     @Override
-    public CategoryTypeAssignment changeImportance(long clientId, CategoryTypeAssignment current, Importance importance,
+    public CategoryTypeAssignment change(long clientId, CategoryTypeAssignment current, Importance importance, Level level,
             String actor, long expectedVersion) {
-        calls.add("changeImportance");
+        calls.add("change");
         this.actor = actor;
         failIfRequested();
         List<CategoryTypeAssignment> scoped = findById(clientId, current.id());
@@ -112,7 +114,7 @@ public class FakeCategoryTypeRepository extends CategoryTypeRepositoryPort {
         CategoryTypeAssignment existing = scoped.get(index);
         if (existing.version() != expectedVersion) throw new VersionConflictException();
         CategoryTypeAssignment updated = new CategoryTypeAssignment(existing.id(), existing.typeName(), existing.unit(), importance,
-                existing.version() + 1);
+                level, existing.version() + 1);
         scoped.set(index, updated);
         return updated;
     }

@@ -148,7 +148,7 @@ class CheckEntryServiceTest {
             @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
                 calls.add("source");
                 return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Sanitär")),
-                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer", "Stück")),
+                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer", "Stück", 5)),
                         List.of(new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer", "bestückt")),
                         List.of(new RequiredRatingSource.CheckElement("WC 1", "Mülleimer", BigDecimal.ONE)));
             }
@@ -197,10 +197,10 @@ class CheckEntryServiceTest {
         var sourceCalls = new java.util.ArrayList<String>();
         var snapshot = new RequiredRatingSource(
                 List.of(new RequiredRatingSource.Unit("WC 10", "Sanitär"), new RequiredRatingSource.Unit("WC 2", "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", "wc 10", "Stück"),
-                        new RequiredRatingSource.Assignment("Sanitär", "Ähre", "Stück"),
-                        new RequiredRatingSource.Assignment("Sanitär", "bODen 2", "Stück"),
-                        new RequiredRatingSource.Assignment("Sanitär", "Boden 10", "Stück")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "wc 10", "Stück", 5),
+                        new RequiredRatingSource.Assignment("Sanitär", "Ähre", "Stück", 5),
+                        new RequiredRatingSource.Assignment("Sanitär", "bODen 2", "Stück", 5),
+                        new RequiredRatingSource.Assignment("Sanitär", "Boden 10", "Stück", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "wc 10", "Geruch 10"),
                         new RequiredRatingSource.QualityElement("Sanitär", "wc 10", "Ähre"),
                         new RequiredRatingSource.QualityElement("Sanitär", "wc 10", "Geruch 2"),
@@ -247,6 +247,78 @@ class CheckEntryServiceTest {
     }
 
     @Test
+    void itemsOrderedByLevelThenNaturalName() {
+        var view = viewOf(new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit("WC 2", "Sanitaer")),
+                List.of(new RequiredRatingSource.Assignment("Sanitaer", "Decke", "Stueck", 9),
+                        new RequiredRatingSource.Assignment("Sanitaer", "Waschbecken", "Stueck", 3),
+                        new RequiredRatingSource.Assignment("Sanitaer", "Fussboden", "Stueck", 1),
+                        new RequiredRatingSource.Assignment("Sanitaer", "Spiegel", "Stueck", 3),
+                        new RequiredRatingSource.Assignment("Sanitaer", "Fenster 10", "Stueck", 3),
+                        new RequiredRatingSource.Assignment("Sanitaer", "Fenster 2", "Stueck", 3)),
+                List.of(quality("Decke"), quality("Waschbecken"), quality("Fussboden"), quality("Spiegel"),
+                        quality("Fenster 10"), quality("Fenster 2")),
+                List.of()));
+
+        assertEquals(List.of("Fussboden", "Fenster 2", "Fenster 10", "Spiegel", "Waschbecken", "Decke"),
+                view.units().getFirst().items().stream().map(CheckEntryService.ItemView::checkElementType).toList());
+        assertEquals(List.of("Fussboden", "Fenster 2", "Fenster 10", "Spiegel", "Waschbecken", "Decke"),
+                view.summary().missingRatings().stream().map(CheckEntryService.MissingRating::checkElementType).toList(),
+                "Zusammenfassung folgt der Serverreihenfolge");
+    }
+
+    @Test
+    void unitOrderUnchangedWhileLevelOnlyOrdersItemsInsideAUnit() {
+        var view = viewOf(new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit("WC 10", "Sanitaer"), new RequiredRatingSource.Unit("WC 2", "Sanitaer"),
+                        new RequiredRatingSource.Unit("Flur", "Flur")),
+                List.of(new RequiredRatingSource.Assignment("Sanitaer", "Boden", "Stueck", 9),
+                        new RequiredRatingSource.Assignment("Flur", "Wand", "Stueck", 1)),
+                List.of(quality("Boden"), new RequiredRatingSource.QualityElement("Flur", "Wand", "sauber")),
+                List.of()));
+
+        assertEquals(List.of("Flur", "WC 2", "WC 10"), view.units().stream().map(CheckEntryService.UnitView::name).toList());
+    }
+
+    @Test
+    void sameLevelFallsBackToNaturalNameAsBefore() {
+        var view = viewOf(new RequiredRatingSource(
+                List.of(new RequiredRatingSource.Unit("WC", "Sanitaer")),
+                List.of(new RequiredRatingSource.Assignment("Sanitaer", "wc 10", "Stueck", 5),
+                        new RequiredRatingSource.Assignment("Sanitaer", "Boden 2", "Stueck", 5),
+                        new RequiredRatingSource.Assignment("Sanitaer", "Boden 10", "Stueck", 5)),
+                List.of(quality("wc 10"), quality("Boden 2"), quality("Boden 10")), List.of()));
+
+        assertEquals(List.of("Boden 2", "Boden 10", "wc 10"),
+                view.units().getFirst().items().stream().map(CheckEntryService.ItemView::checkElementType).toList());
+    }
+
+    private static RequiredRatingSource.QualityElement quality(String item) {
+        return new RequiredRatingSource.QualityElement("Sanitaer", item, "sauber");
+    }
+
+    private static CheckEntryService.View viewOf(RequiredRatingSource snapshot) {
+        CheckRepositoryPort checks = new CheckRepositoryPort() {
+            @Override public Optional<Check> find(CheckScope scope, UUID id) {
+                return Optional.of(new Check(ID, "Profil", 1, Instant.EPOCH, "anna", CheckState.OPEN));
+            }
+        };
+        ReleaseRequiredRatingSourcePort source = new ReleaseRequiredRatingSourcePort() {
+            @Override public RequiredRatingSource load(long clientId, UUID id, String owner) { return snapshot; }
+        };
+        CheckEntryRepositoryPort entries = new CheckEntryRepositoryPort() {
+            @Override public CheckEntryKey resolve(CheckScope scope, UUID id, String unit, String item, String quality) {
+                return new CheckEntryKey(1, 2, 3);
+            }
+            @Override public CheckEntry find(CheckScope scope, UUID id, long unit, long item) {
+                return new CheckEntry(null, null, Map.of());
+            }
+        };
+        return new CheckEntryService(member(new java.util.ArrayList<>()), authentication("anna"), checks, source, entries)
+                .get("Klinik", ID.toString());
+    }
+
+    @Test
     void summaryCountsReasonedRatingsAsDoneButNotRecordedOrMissing() {
         ClientContextResolver contexts = member(new java.util.ArrayList<>());
         CheckRepositoryPort checks = new CheckRepositoryPort() {
@@ -257,7 +329,7 @@ class CheckEntryServiceTest {
         ReleaseRequiredRatingSourcePort source = new ReleaseRequiredRatingSourcePort() {
             @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
                 return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Sanitär")),
-                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer", "Stück")),
+                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer", "Stück", 5)),
                         List.of(new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer", "bestückt")),
                         List.of(new RequiredRatingSource.CheckElement("WC 1", "Mülleimer", new BigDecimal("3"))));
             }
@@ -297,9 +369,9 @@ class CheckEntryServiceTest {
             @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
                 return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Sanitär"),
                                 new RequiredRatingSource.Unit("WC 2", "Nebenraum")),
-                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Boden", "Stück"),
-                                new RequiredRatingSource.Assignment("Sanitär", "Wand", "Stück"),
-                                new RequiredRatingSource.Assignment("Nebenraum", "Toilette", "Stück")),
+                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Boden", "Stück", 5),
+                                new RequiredRatingSource.Assignment("Sanitär", "Wand", "Stück", 5),
+                                new RequiredRatingSource.Assignment("Nebenraum", "Toilette", "Stück", 5)),
                         List.of(new RequiredRatingSource.QualityElement("Sanitär", "Boden", "sauber"),
                                 new RequiredRatingSource.QualityElement("Sanitär", "Boden", "gepflegt"),
                                 new RequiredRatingSource.QualityElement("Sanitär", "Boden", "trocken"),
@@ -373,7 +445,7 @@ class CheckEntryServiceTest {
             @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
                 return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 2", "Sanitär"),
                                 new RequiredRatingSource.Unit("WC 10", "Sanitär")),
-                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "Stück")),
+                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "Stück", 5)),
                         List.of(new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Geruch")),
                         List.of(new RequiredRatingSource.CheckElement("WC 2", "Sauberkeit", BigDecimal.ONE),
                                 new RequiredRatingSource.CheckElement("WC 10", "Sauberkeit", BigDecimal.ONE)));
@@ -422,7 +494,7 @@ class CheckEntryServiceTest {
             @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
                 calls.add("structure");
                 return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Sanitär")),
-                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer", "Stück")),
+                        List.of(new RequiredRatingSource.Assignment("Sanitär", "Mülleimer", "Stück", 5)),
                         List.of(new RequiredRatingSource.QualityElement("Sanitär", "Mülleimer", "bestückt")),
                         List.of(new RequiredRatingSource.CheckElement("WC 1", "Mülleimer", BigDecimal.ONE)));
             }
@@ -646,7 +718,7 @@ class CheckEntryServiceTest {
                 @Override public RequiredRatingSource load(long clientId, UUID id, String owner) {
                     calls.add("structure");
                     return new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Cat")),
-                            List.of(new RequiredRatingSource.Assignment("Cat", "Bin", "pcs")),
+                            List.of(new RequiredRatingSource.Assignment("Cat", "Bin", "pcs", 5)),
                             List.of(new RequiredRatingSource.QualityElement("Cat", "Bin", "q1"),
                                     new RequiredRatingSource.QualityElement("Cat", "Bin", "q2"),
                                     new RequiredRatingSource.QualityElement("Cat", "Bin", "q3"),

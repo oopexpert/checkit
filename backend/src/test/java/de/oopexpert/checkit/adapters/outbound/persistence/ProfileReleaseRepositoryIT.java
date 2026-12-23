@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.oopexpert.checkit.DataSourcePort;
 import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.domain.release.ChangeToken;
+import de.oopexpert.checkit.domain.check.RequiredRatingSource;
+import de.oopexpert.checkit.domain.check.RequiredRatings;
 import de.oopexpert.checkit.domain.release.ContentDigest;
 import de.oopexpert.checkit.domain.release.DraftChangedException;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
@@ -154,6 +156,14 @@ class ProfileReleaseRepositoryIT {
                     "fremder Mandant liest nichts: Prüfobjekte");
             assertTrue(JdbcProfileReleaseRepository.readCheckElements(connection, otherClient, fixture.schemaId()).isEmpty(),
                     "fremder Mandant liest nichts: Prüfmerkmale");
+            assertEquals(new SchemaContent(List.of(), List.of(), List.of(), List.of(), List.of()),
+                    JdbcProfileReleaseRepository.readFrozenSchemaContent(connection, otherClient, schemaRelease),
+                    "fremder Mandant liest nichts: eingefrorener Stand (alle fuenf SELECTs)");
+            assertEquals(ContentDigest.of(JdbcProfileReleaseRepository.readSchemaContent(connection, fixture.clientId(), fixture.schemaId())),
+                    ContentDigest.of(JdbcProfileReleaseRepository.readFrozenSchemaContent(connection, fixture.clientId(), schemaRelease)),
+                    "Gegenstueck: Kopie und unveraenderter Entwurf des eigenen Mandanten ergeben denselben Digest");
+            assertEquals(ContentDigest.of(fixture.schemaContent()),
+                    ContentDigest.of(JdbcProfileReleaseRepository.readFrozenSchemaContent(connection, fixture.clientId(), schemaRelease)));
             assertEquals(new ProfileContent(List.of(), List.of()),
                     JdbcProfileReleaseRepository.readProfileContent(connection, otherClient, fixture.profileId()),
                     "fremder Mandant liest nichts: ProfileContent");
@@ -291,6 +301,152 @@ class ProfileReleaseRepositoryIT {
         assertEquals(3, number("SELECT count(*) FROM profile_release WHERE origin_profile_id=?", fixture.profileId()));
     }
 
+    /**
+     * Risiko (Altzustand im echten Store): "Aenderungen erkennen" darf den bei der Freigabe gespeicherten Schema-Wert einer
+     * Freigabe aus der Zeit vor V26 nicht mehr lesen, sonst meldet jedes Bestandsprofil nach dem Update "geaendert" und
+     * laesst sich nicht mehr unveraendert halten; die Ebene muss in die Kopie und in den Inhaltsvergleich eingehen.
+     */
+    @Test
+    void releaseCopiesLevelAndLegacyStoredDigestDoesNotCauseChange() throws Exception {
+        Fixture fixture = fixture("release-level-legacy");
+        update("UPDATE categorized_check_element_type SET level=4 WHERE id=?", fixture.assignmentId());
+        repository.freeze(fixture.clientId(), fixture.profileId(), "level_actor");
+        long firstSchemaRelease = schemaReleaseId(fixture.schemaId());
+        assertEquals(4, number("SELECT level FROM release_categorized_check_element_type WHERE schema_release_id=?", firstSchemaRelease),
+                "AC13: die Kopie traegt die Ebene des Entwurfs zum Zeitpunkt der Freigabe");
+
+        // Altzustand: ein gespeicherter Wert, der zu keinem heutigen Format passt. Der Mechanismus ignoriert ihn.
+        update("UPDATE schema_release SET content_digest=repeat('a',64) WHERE check_schema_id=?", fixture.schemaId());
+        var legacy = repository.status(fixture.clientId(), fixture.profileId());
+        assertFalse(legacy.schemaChanged(), "AC12: Altzustand allein ist keine Schema-Aenderung");
+        assertFalse(legacy.profileChanged());
+        assertEquals(null, legacy.changeToken());
+        assertThrows(NothingToReleaseException.class,
+                () -> repository.freeze(fixture.clientId(), fixture.profileId(), "level_actor", levelToken(fixture, 4)),
+                "AC12: nichts freizugeben");
+        assertEquals(1, countByProfile("profile_release", "origin_profile_id", fixture.profileId()));
+
+        update("UPDATE categorized_check_element_type SET level=6 WHERE id=?", fixture.assignmentId());
+        var changed = repository.status(fixture.clientId(), fixture.profileId());
+        assertTrue(changed.schemaChanged(), "AC10: geaenderte Ebene ist eine Schema-Aenderung");
+        assertFalse(changed.profileChanged());
+        var second = repository.freeze(fixture.clientId(), fixture.profileId(), "level_actor", changed.changeToken());
+        assertEquals(2, second.releaseNumber(), "AC17: Freigabe nach dem Update gelingt ohne Konflikt");
+        assertEquals(2, count("schema_release", "check_schema_id", fixture.schemaId()), "neue Schema-Version statt Wiederverwendung");
+        long secondSchemaRelease = number("SELECT max(id) FROM schema_release WHERE check_schema_id=?", fixture.schemaId());
+        assertEquals(6, number("SELECT level FROM release_categorized_check_element_type WHERE schema_release_id=?", secondSchemaRelease));
+        assertEquals(4, number("SELECT level FROM release_categorized_check_element_type WHERE schema_release_id=?", firstSchemaRelease),
+                "die alte Kopie bleibt unveraendert");
+        assertFalse(repository.status(fixture.clientId(), fixture.profileId()).schemaChanged());
+
+        update("UPDATE categorized_check_element_type SET level=3 WHERE id=?", fixture.assignmentId());
+        assertTrue(repository.status(fixture.clientId(), fixture.profileId()).schemaChanged());
+        update("UPDATE categorized_check_element_type SET level=6 WHERE id=?", fixture.assignmentId());
+        assertFalse(repository.status(fixture.clientId(), fixture.profileId()).schemaChanged(),
+                "AC10: auf den freigegebenen Wert zurueckgesetzt = keine Aenderung");
+        assertThrows(NothingToReleaseException.class,
+                () -> repository.freeze(fixture.clientId(), fixture.profileId(), "level_actor", levelToken(fixture, 6)));
+    }
+
+    /**
+     * Risiko: Bereichsregel und Standardwert der Ebene stehen nur in der Datenhaltung (Migration V26), in Entwurf und
+     * eingefrorener Kopie; ein Fake kennt weder Standardwert noch Constraint-Namen.
+     */
+    @Test
+    void levelColumnDefaultsToFiveAndRejectsOutOfRangeInDraftAndCopy() throws Exception {
+        Fixture fixture = fixture("release-level-column");
+        assertEquals(5, number("SELECT level FROM categorized_check_element_type WHERE id=?", fixture.assignmentId()),
+                "Entwurf: Zeile ohne Angabe erhaelt Ebene 5");
+        long secondType = insertId("INSERT INTO check_element_type(check_schema_id,name,name_key,unit,created_by,updated_by) "
+                + "VALUES(?,'Type Two','type-two','m','it','it') RETURNING id", fixture.schemaId());
+        assertEquals(5, insertId("INSERT INTO categorized_check_element_type(check_schema_id,category_id,check_element_type_id,importance,created_by,updated_by) "
+                + "VALUES(?,?,?,3,'it','it') RETURNING level", fixture.schemaId(), fixture.categoryId(), secondType));
+        assertEquals("23514:ck_cct_level", rejection("UPDATE categorized_check_element_type SET level=0 WHERE id=?", fixture.assignmentId()));
+        assertEquals("23514:ck_cct_level", rejection("UPDATE categorized_check_element_type SET level=11 WHERE id=?", fixture.assignmentId()));
+        assertEquals("accepted", rejection("UPDATE categorized_check_element_type SET level=10 WHERE id=?", fixture.assignmentId()));
+        assertEquals("accepted", rejection("UPDATE categorized_check_element_type SET level=1 WHERE id=?", fixture.assignmentId()));
+
+        long release = insertId("INSERT INTO schema_release(check_schema_id,content_digest,created_by) VALUES(?,repeat('b',64),'it') RETURNING id",
+                fixture.schemaId());
+        long releaseCategory = insertId("INSERT INTO release_category(schema_release_id,origin_id,name) VALUES(?,901,'C') RETURNING id", release);
+        long releaseType = insertId("INSERT INTO release_check_element_type(schema_release_id,origin_id,name,unit) VALUES(?,902,'T','m') RETURNING id", release);
+        assertEquals(5, insertId("INSERT INTO release_categorized_check_element_type(schema_release_id,origin_id,category_id,check_element_type_id,importance) "
+                + "VALUES(?,?,?,?,4) RETURNING level", release, 903, releaseCategory, releaseType), "Kopie: Zeile ohne Angabe erhaelt Ebene 5");
+        for (int rejected : new int[] {0, 11}) {
+            assertEquals("23514:ck_release_cct_level", rejection("INSERT INTO release_categorized_check_element_type"
+                    + "(schema_release_id,origin_id,category_id,check_element_type_id,importance,level) VALUES(?,?,?,?,4," + rejected + ")",
+                    release, 904 + rejected, releaseCategory, releaseType), "Kopie weist Ebene " + rejected + " zurueck");
+        }
+    }
+
+    /**
+     * Risiko: Die Pruefung muss die Ebene aus dem EINGEFRORENEN Stand ihrer Version lesen (SQL ueber
+     * release_categorized_check_element_type), nie aus dem Entwurf; ein Fake liest nur, was man ihm vorgibt.
+     */
+    @Test
+    void checkSourceReadsFrozenLevelNotDraftLevel() throws Exception {
+        Fixture fixture = fixture("release-level-check-source");
+        update("UPDATE categorized_check_element_type SET level=2 WHERE id=?", fixture.assignmentId());
+        repository.freeze(fixture.clientId(), fixture.profileId(), "level_actor");
+        UUID firstCheck = insertCheck(fixture);
+        var releaseSource = new JdbcReleaseRequiredRatingSource(source());
+
+        assertEquals(List.of(2), levels(releaseSource, fixture, firstCheck), "Version 1: Ebene der Freigabe");
+        update("UPDATE categorized_check_element_type SET level=8 WHERE id=?", fixture.assignmentId());
+        assertEquals(List.of(2), levels(releaseSource, fixture, firstCheck), "Aenderung im Entwurf wirkt nicht auf die Pruefung");
+        assertEquals(List.of(8), new JdbcRequiredRatingSource(source()).load(fixture.clientId(), fixture.profileId())
+                .assignments().stream().map(RequiredRatingSource.Assignment::level).toList(), "Gegenstueck: die Vorschau liest den Entwurf");
+
+        repository.freeze(fixture.clientId(), fixture.profileId(), "level_actor");
+        UUID secondCheck = insertCheck(fixture);
+        assertEquals(List.of(8), levels(releaseSource, fixture, secondCheck), "Version 2: neue Ebene");
+        assertEquals(List.of(2), levels(releaseSource, fixture, firstCheck), "AC11: Pruefung auf Version 1 behaelt ihre Ebene");
+    }
+
+    private static List<Integer> levels(JdbcReleaseRequiredRatingSource releaseSource, Fixture fixture, UUID check) {
+        RequiredRatingSource loaded = releaseSource.load(fixture.clientId(), check, null);
+        List<Integer> ratingLevels = RequiredRatings.compute(loaded).ratings().stream()
+                .map(RequiredRatings.RequiredRating::level).distinct().toList();
+        assertTrue(loaded.assignments().stream().allMatch(assignment -> ratingLevels.contains(assignment.level())));
+        return ratingLevels;
+    }
+
+    private static UUID insertCheck(Fixture fixture) throws SQLException {
+        UUID id = UUID.randomUUID();
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO check_record(client_id,public_id,profile_release_id,schema_release_id,created_by) "
+                        + "SELECT ?,?,p.id,p.schema_release_id,'inspector' FROM profile_release p "
+                        + "WHERE p.origin_profile_id=? ORDER BY p.release_number DESC LIMIT 1")) {
+            statement.setLong(1, fixture.clientId());
+            statement.setObject(2, id);
+            statement.setLong(3, fixture.profileId());
+            assertEquals(1, statement.executeUpdate());
+        }
+        return id;
+    }
+
+    private static String levelToken(Fixture fixture, int level) {
+        SchemaContent schema = fixture.schemaContent();
+        var assignment = schema.categorizedCheckElementTypes().getFirst();
+        SchemaContent withLevel = new SchemaContent(schema.categories(), schema.checkElementTypes(),
+                List.of(new SchemaContent.CategorizedCheckElementType(assignment.id(), assignment.categoryId(),
+                        assignment.checkElementTypeId(), assignment.importance(), level)),
+                schema.unitsUnderTest(), schema.checkElements());
+        return ChangeToken.of(ContentDigest.of(withLevel), ContentDigest.of(fixture.profileContent()), "Profile Before");
+    }
+
+    private static String rejection(String sql, long... parameters) {
+        try (var connection = pool.getConnection(); var statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < parameters.length; i++) statement.setLong(i + 1, parameters[i]);
+            statement.executeUpdate();
+            return "accepted";
+        } catch (SQLException failure) {
+            String constraint = failure instanceof org.postgresql.util.PSQLException postgres && postgres.getServerErrorMessage() != null
+                    ? postgres.getServerErrorMessage().getConstraint() : "?";
+            return failure.getSQLState() + ":" + constraint;
+        }
+    }
+
     private static Fixture fixture(String prefix) throws SQLException {
         long client = createClient(prefix + "-" + UUID.randomUUID());
         long schema = schemaId(client);
@@ -306,7 +462,7 @@ class ProfileReleaseRepositoryIT {
         long qualityElement = insertId("INSERT INTO quality_element(check_schema_id,check_profile_id,quality_element_type_id,categorized_check_element_type_id,created_by) VALUES(?,?,?,?, 'it') RETURNING id", schema, profile, qualityType, assignment);
         SchemaContent schemaContent = new SchemaContent(List.of(new SchemaContent.Category(category, "Category Before")),
                 List.of(new SchemaContent.CheckElementType(type, "Type Before", "m²")),
-                List.of(new SchemaContent.CategorizedCheckElementType(assignment, category, type, 7)),
+                List.of(new SchemaContent.CategorizedCheckElementType(assignment, category, type, 7, 5)),
                 List.of(new SchemaContent.UnitUnderTest(unit, category, "Object Before"), new SchemaContent.UnitUnderTest(secondUnit, category, "Object Two")),
                 List.of(new SchemaContent.CheckElement(decimalElement, unit, assignment, new BigDecimal("2.50")),
                         new SchemaContent.CheckElement(nullElement, secondUnit, assignment, null)));

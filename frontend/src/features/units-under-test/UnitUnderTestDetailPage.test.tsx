@@ -154,7 +154,7 @@ describe('UnitUnderTestDetailPage', () => {
       if (url.endsWith('/units-under-test/WC/check-elements')) return reply({ ...list, client: { name: 'Acme' }, checkElements: [element] });
       if (url.endsWith('/categories/Sanit%C3%A4r/check-element-types')) {
         await typesGate;
-        return reply({ client: { name: 'Acme' }, category: { name: 'Sanitär' }, checkElementTypes: [{ name: 'Sauberkeit', unit: 'Stück', importance: 1, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 1, version: 0 }] });
+        return reply({ client: { name: 'Acme' }, category: { name: 'Sanitär' }, checkElementTypes: [{ name: 'Sauberkeit', unit: 'Stück', importance: 1, level: 5, version: 0 }, { name: 'Sicherheit', unit: 'm²', importance: 1, level: 5, version: 0 }] });
       }
       return reply({}, 404);
     });

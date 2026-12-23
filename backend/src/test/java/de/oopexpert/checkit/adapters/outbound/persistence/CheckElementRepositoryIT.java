@@ -44,6 +44,7 @@ class CheckElementRepositoryIT {
     private static CheckElementRepositoryPort repository;
     private static JdbcUnitUnderTestRepository units;
     private static Fixture legacyValueFixture;
+    private static boolean beforeLevelMigration = true;
     private static long legacyValueId;
 
     @BeforeAll
@@ -59,6 +60,7 @@ class CheckElementRepositoryIT {
         legacyValueFixture = fixture("legacy-decimal-migration");
         legacyValueId = insertLegacyElement(legacyValueFixture);
         Flyway.configure().dataSource(pool).locations("classpath:db/migration").load().migrate();
+        beforeLevelMigration = false;
         repository = new JdbcCheckElementRepository(source());
         units = new JdbcUnitUnderTestRepository(source());
     }
@@ -266,6 +268,26 @@ class CheckElementRepositoryIT {
         return fixtureWithClient(client, prefix);
     }
 
+    /** Legacy layout (migration 13): the assignment table has no level column yet, so the row is written by hand. */
+    private static de.oopexpert.checkit.domain.schema.CategoryTypeAssignment legacyAssignment(long client, long categoryId,
+            de.oopexpert.checkit.domain.schema.CheckElementType type) {
+        String insert = "INSERT INTO categorized_check_element_type(check_schema_id,category_id,check_element_type_id,importance,created_by,updated_by) "
+                + "SELECT s.id,?,?,5,'test_actor','test_actor' FROM check_schema s WHERE s.client_id=? RETURNING id";
+        try (var connection = DriverManager.getConnection(database.jdbcUrl(), database.user(), database.password());
+                var statement = connection.prepareStatement(insert)) {
+            statement.setLong(1, categoryId);
+            statement.setLong(2, type.id());
+            statement.setLong(3, client);
+            try (var rows = statement.executeQuery()) {
+                rows.next();
+                return new de.oopexpert.checkit.domain.schema.CategoryTypeAssignment(rows.getLong(1), type.name(), type.unit(),
+                        de.oopexpert.checkit.domain.schema.Importance.rehydrate(5), de.oopexpert.checkit.domain.schema.Level.rehydrate(5), 0);
+            }
+        } catch (SQLException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
     private static Fixture fixtureWithClient(long client, String prefix) {
         var categories = new JdbcCategoryRepository(source());
         var types = new JdbcCheckElementTypeRepository(source());
@@ -273,7 +295,8 @@ class CheckElementRepositoryIT {
         var units = new JdbcUnitUnderTestRepository(source());
         var category = categories.create(client, CategoryName.from("Category " + prefix), "test_actor");
         var type = types.create(client, CheckElementTypeName.from("Type " + prefix), "unit", "test_actor");
-        var assignment = assignments.create(client, category.id(), type, de.oopexpert.checkit.domain.schema.Importance.rehydrate(5), "test_actor");
+        var assignment = beforeLevelMigration ? legacyAssignment(client, category.id(), type)
+                : assignments.create(client, category.id(), type, de.oopexpert.checkit.domain.schema.Importance.rehydrate(5), de.oopexpert.checkit.domain.schema.Level.rehydrate(5), "test_actor");
         var unit = units.create(client, category.id(), UnitUnderTestName.from("Unit " + prefix), "test_actor");
         return new Fixture(client, unit, type, assignment);
     }

@@ -17,7 +17,7 @@ class SchemaContentTest {
         SchemaContent base = content(
                 List.of(new SchemaContent.Category(1, "A")),
                 List.of(new SchemaContent.CheckElementType(2, "B", "cm")),
-                List.of(new SchemaContent.CategorizedCheckElementType(3, 1, 2, 4)),
+                List.of(new SchemaContent.CategorizedCheckElementType(3, 1, 2, 4, 5)),
                 List.of(new SchemaContent.UnitUnderTest(4, 1, "C")),
                 List.of(new SchemaContent.CheckElement(5, 4, 3, new BigDecimal("2.5"))));
 
@@ -32,13 +32,15 @@ class SchemaContentTest {
         assertChanged(base, content(base.categories(), List.of(new SchemaContent.CheckElementType(2, "B", "mm")),
                 base.categorizedCheckElementTypes(), base.unitsUnderTest(), base.checkElements()));
         assertChanged(base, content(base.categories(), base.checkElementTypes(),
-                List.of(new SchemaContent.CategorizedCheckElementType(13, 1, 2, 4)), base.unitsUnderTest(), base.checkElements()));
+                List.of(new SchemaContent.CategorizedCheckElementType(13, 1, 2, 4, 5)), base.unitsUnderTest(), base.checkElements()));
         assertChanged(base, content(base.categories(), base.checkElementTypes(),
-                List.of(new SchemaContent.CategorizedCheckElementType(3, 11, 2, 4)), base.unitsUnderTest(), base.checkElements()));
+                List.of(new SchemaContent.CategorizedCheckElementType(3, 11, 2, 4, 5)), base.unitsUnderTest(), base.checkElements()));
         assertChanged(base, content(base.categories(), base.checkElementTypes(),
-                List.of(new SchemaContent.CategorizedCheckElementType(3, 1, 12, 4)), base.unitsUnderTest(), base.checkElements()));
+                List.of(new SchemaContent.CategorizedCheckElementType(3, 1, 12, 4, 5)), base.unitsUnderTest(), base.checkElements()));
         assertChanged(base, content(base.categories(), base.checkElementTypes(),
-                List.of(new SchemaContent.CategorizedCheckElementType(3, 1, 2, 5)), base.unitsUnderTest(), base.checkElements()));
+                List.of(new SchemaContent.CategorizedCheckElementType(3, 1, 2, 5, 5)), base.unitsUnderTest(), base.checkElements()));
+        assertChanged(base, content(base.categories(), base.checkElementTypes(),
+                List.of(new SchemaContent.CategorizedCheckElementType(3, 1, 2, 4, 6)), base.unitsUnderTest(), base.checkElements()));
         assertChanged(base, content(base.categories(), base.checkElementTypes(), base.categorizedCheckElementTypes(),
                 List.of(new SchemaContent.UnitUnderTest(14, 1, "C")), base.checkElements()));
         assertChanged(base, content(base.categories(), base.checkElementTypes(), base.categorizedCheckElementTypes(),

@@ -76,7 +76,7 @@ class CheckLifecycleServiceTest {
             ratings.add(new RequiredRatingSource.QualityElement("Category", "Item", "Quality " + number));
         }
         RequiredRatingSource snapshot = new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("Unit", "Category")),
-                List.of(new RequiredRatingSource.Assignment("Category", "Item", "Unit")), ratings,
+                List.of(new RequiredRatingSource.Assignment("Category", "Item", "Unit", 5)), ratings,
                 List.of(new RequiredRatingSource.CheckElement("Unit", "Item", java.math.BigDecimal.ONE)));
         CheckRepositoryPort openChecks = new CheckRepositoryPort() {
             @Override public Check complete(CheckScope scope, UUID id) {

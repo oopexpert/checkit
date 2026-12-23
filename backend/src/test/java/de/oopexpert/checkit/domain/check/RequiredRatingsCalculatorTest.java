@@ -30,8 +30,8 @@ class RequiredRatingsCalculatorTest {
         // Legacy identifiers (2, 3, 6) and (1, 6, 6) have the same product; both distinct rows remain.
         var source = new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC 1", "Sanitär"),
                 new RequiredRatingSource.Unit("WC 2", "Flur")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", "Geruch", null),
-                        new RequiredRatingSource.Assignment("Flur", "Sauberkeit", null)),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Geruch", null, 5),
+                        new RequiredRatingSource.Assignment("Flur", "Sauberkeit", null, 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Geruch", "Sauber"),
                         new RequiredRatingSource.QualityElement("Flur", "Sauberkeit", "Geruch")), List.of());
         var result = RequiredRatings.compute(source);
@@ -39,7 +39,7 @@ class RequiredRatingsCalculatorTest {
         assertEquals(List.of("WC 1", "WC 2"), result.ratings().stream()
                 .map(RequiredRatings.RequiredRating::unitUnderTest).toList());
         assertEquals(List.of(), result.uncovered());
-        assertEquals(List.of("unitUnderTest", "category", "checkElementType", "unit", "qualityElementType", "defaultQuantity"),
+        assertEquals(List.of("unitUnderTest", "category", "checkElementType", "unit", "level", "qualityElementType", "defaultQuantity"),
                 java.util.Arrays.stream(result.ratings().getFirst().getClass().getRecordComponents())
                         .map(java.lang.reflect.RecordComponent::getName).toList());
     }
@@ -47,7 +47,7 @@ class RequiredRatingsCalculatorTest {
     @Test
     void yieldsTwoRowsForTwoQualityElementsOfOneAssignment() {
         var source = new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC", "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "m²")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "m²", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Sauber"),
                         new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Geruch")), List.of());
         assertEquals(2, RequiredRatings.compute(source).ratings().size());
@@ -57,7 +57,7 @@ class RequiredRatingsCalculatorTest {
     void listsUncoveredUnitsAlphabeticallyAndNeverAlsoCovered() {
         var source = new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("zulu", "Sanitär"),
                 new RequiredRatingSource.Unit("Ähre", "Leer"), new RequiredRatingSource.Unit("Alpha", "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", null)),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", null, 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Sauber")), List.of());
         var result = RequiredRatings.compute(source);
         assertEquals(List.of("Alpha", "zulu"), result.ratings().stream()
@@ -68,7 +68,7 @@ class RequiredRatingsCalculatorTest {
     @Test
     void addsUnitAndDefaultQuantityOnlyWhenPresent() {
         var source = new RequiredRatingSource(List.of(new RequiredRatingSource.Unit("WC", "Sanitär")),
-                List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "m²")),
+                List.of(new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", "m²", 5)),
                 List.of(new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "Sauber")),
                 List.of(new RequiredRatingSource.CheckElement("WC", "Sauberkeit", new BigDecimal("8.125"))));
         assertEquals(new BigDecimal("8.125"), RequiredRatings.compute(source).ratings().getFirst().defaultQuantity());
@@ -82,9 +82,9 @@ class RequiredRatingsCalculatorTest {
                 new RequiredRatingSource.Unit("WC 1", "Sanitär"), new RequiredRatingSource.Unit("WC 2", "Sanitär"),
                 new RequiredRatingSource.Unit("Flur EG", "Flur")));
         List<RequiredRatingSource.Assignment> assignments = new java.util.ArrayList<>(List.of(
-                new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", null),
-                new RequiredRatingSource.Assignment("Sanitär", "Geruch", null),
-                new RequiredRatingSource.Assignment("Flur", "Sauberkeit", null)));
+                new RequiredRatingSource.Assignment("Sanitär", "Sauberkeit", null, 5),
+                new RequiredRatingSource.Assignment("Sanitär", "Geruch", null, 5),
+                new RequiredRatingSource.Assignment("Flur", "Sauberkeit", null, 5)));
         List<RequiredRatingSource.QualityElement> qualities = new java.util.ArrayList<>(List.of(
                 new RequiredRatingSource.QualityElement("Sanitär", "Sauberkeit", "sichtbar sauber"),
                 new RequiredRatingSource.QualityElement("Sanitär", "Geruch", "geruchsfrei"),
@@ -97,7 +97,7 @@ class RequiredRatingsCalculatorTest {
     }
     private static RequiredRatingSource withAssignment(RequiredRatingSource source, String category, String type, String unit) {
         var assignments = new java.util.ArrayList<>(source.assignments());
-        assignments.add(new RequiredRatingSource.Assignment(category, type, unit));
+        assignments.add(new RequiredRatingSource.Assignment(category, type, unit, 5));
         return new RequiredRatingSource(source.units(), assignments, source.qualityElements(), source.checkElements());
     }
     private static RequiredRatingSource withQualityElement(RequiredRatingSource source, String category, String type, String quality) {

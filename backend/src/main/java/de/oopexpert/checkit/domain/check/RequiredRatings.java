@@ -41,7 +41,7 @@ public record RequiredRatings(List<RequiredRating> ratings, List<UncoveredUnit> 
                 for (var qualityElement : qualityByAssignment.getOrDefault(
                         new AssignmentKey(assignment.category(), assignment.checkElementType()), List.of())) {
                     ratings.add(new RequiredRating(unit.name(), unit.category(), assignment.checkElementType(), assignment.unit(),
-                            qualityElement.qualityElementType(), defaultQuantities.get(new CheckKey(unit.name(), assignment.checkElementType()))));
+                            assignment.level(), qualityElement.qualityElementType(), defaultQuantities.get(new CheckKey(unit.name(), assignment.checkElementType()))));
                 }
             }
             if (ratings.size() == before) uncovered.add(new UncoveredUnit(unit.name(), unit.category()));
@@ -63,7 +63,7 @@ public record RequiredRatings(List<RequiredRating> ratings, List<UncoveredUnit> 
     }
 
     public record RequiredRating(String unitUnderTest, String category, String checkElementType, String unit,
-            String qualityElementType, BigDecimal defaultQuantity) { }
+            int level, String qualityElementType, BigDecimal defaultQuantity) { }
     public record UncoveredUnit(String name, String category) { }
     private record AssignmentKey(String category, String checkElementType) { }
     private record CheckKey(String unitUnderTest, String checkElementType) { }

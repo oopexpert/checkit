@@ -19,7 +19,8 @@ class ContentDigestTest {
         SchemaContent content = schema("A|B", null, new BigDecimal("2.50"));
         String digest = ContentDigest.of(content);
 
-        assertEquals("ea1d4f005cba3e3af6428a9d750e4b0abc1804a5f99dc30240f09b61b7e0bd38", digest);
+        // Changed deliberately in F1.2: the schema format is now v2 (level added); was ea1d4f00... with v1.
+        assertEquals("fbc145bd59ceacd67805e40a7b4616a2aebc10ed071e405b01826808b3174c96", digest);
         assertEquals(digest, ContentDigest.of(content));
         assertTrue(digest.matches("[0-9a-f]{64}"), digest);
     }
@@ -50,6 +51,51 @@ class ContentDigestTest {
 
         assertNotEquals(ContentDigest.of(firstProfile), ContentDigest.of(changedProfile));
         assertEquals(firstSchemaDigest, ContentDigest.of(schema));
+    }
+
+    @Test
+    void schemaDigestWithAssignmentIsFixedAndKeepsLevelAfterImportance() {
+        SchemaContent content = assignmentSchema(7, 3);
+
+        assertEquals("d02df1f07f495142babd9a78e6fa8cb8ab51214b496e6ab1784b4f5188705c5e", ContentDigest.of(content));
+    }
+
+    @Test
+    void levelChangesSchemaDigest() {
+        assertNotEquals(ContentDigest.of(assignmentSchema(7, 3)), ContentDigest.of(assignmentSchema(7, 4)),
+                "Digest aendert sich bei anderer Ebene");
+        assertNotEquals(ContentDigest.of(assignmentSchema(7, 3)), ContentDigest.of(assignmentSchema(8, 3)));
+    }
+
+    @Test
+    void revertedLevelYieldsSameDigest() {
+        String original = ContentDigest.of(assignmentSchema(7, 3));
+
+        assertNotEquals(original, ContentDigest.of(assignmentSchema(7, 9)));
+        assertEquals(original, ContentDigest.of(assignmentSchema(7, 3)));
+    }
+
+    @Test
+    void profileDigestOfFixedContentIsByteIdenticalToHead() {
+        ProfileContent content = new ProfileContent(
+                List.of(new ProfileContent.QualityElementType(1, "Reinigung"), new ProfileContent.QualityElementType(2, "Sicht")),
+                List.of(new ProfileContent.QualityElement(10, 1, 5), new ProfileContent.QualityElement(11, 2, 6)));
+
+        // Value computed from the v1 canonical text before F1.2: stored profile digests must stay comparable forever.
+        assertEquals("4fbc7a98a6edbb2e4fcf0a6a4e794c4dd297830f43dc40f249470c90ed334d55", ContentDigest.of(content));
+    }
+
+    @Test
+    void schemaAndProfileFormatVersionsAreSeparate() {
+        assertEquals("v2", ContentDigest.SCHEMA_FORMAT);
+        assertEquals("v1", ContentDigest.PROFILE_FORMAT);
+    }
+
+    private static SchemaContent assignmentSchema(int importance, int level) {
+        return new SchemaContent(List.of(new SchemaContent.Category(1, "Sanitaer")),
+                List.of(new SchemaContent.CheckElementType(2, "Sauberkeit", "m2")),
+                List.of(new SchemaContent.CategorizedCheckElementType(6, 1, 2, importance, level)),
+                List.of(new SchemaContent.UnitUnderTest(8, 1, "WC")), List.of());
     }
 
     private static SchemaContent schema(String categoryName, String unit, BigDecimal defaultQuantity) {

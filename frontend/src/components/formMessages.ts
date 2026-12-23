@@ -22,6 +22,8 @@ export const categoryTypeFieldErrorOverrides: Record<string, string> = {
   CHECK_ELEMENT_TYPE_ALREADY_ASSIGNED: 'categories.types.errors.typeAssigned',
   IMPORTANCE_REQUIRED: 'categories.types.errors.importanceRequired',
   IMPORTANCE_OUT_OF_RANGE: 'categories.types.errors.importanceRange',
+  LEVEL_REQUIRED: 'categories.types.errors.levelRequired',
+  LEVEL_OUT_OF_RANGE: 'categories.types.errors.levelRange',
 };
 export const checkElementTypeFieldErrorOverrides: Record<string, string> = {
   NAME_TAKEN: 'checkElementTypes.errors.nameTaken',

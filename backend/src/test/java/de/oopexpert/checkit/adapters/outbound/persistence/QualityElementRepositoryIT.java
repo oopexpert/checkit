@@ -16,6 +16,7 @@ import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.profile.CheckProfileName;
 import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.profile.QualityElementAlreadyExistsException;
 import de.oopexpert.checkit.domain.profile.QualityElementNotFoundException;
@@ -252,7 +253,7 @@ class QualityElementRepositoryIT {
         var category = new JdbcCategoryRepository(source()).create(context.clientId(), CategoryName.from(categoryName), "quality_it");
         var type = new JdbcCheckElementTypeRepository(source()).create(context.clientId(), CheckElementTypeName.from(typeName), "m²", "quality_it");
         var assignment = new JdbcCategoryTypeRepository(source()).create(context.clientId(), category.id(), type,
-                Importance.rehydrate(3), "quality_it");
+                Importance.rehydrate(3), Level.rehydrate(5), "quality_it");
         return new Assignment(assignment.id(), category.id());
     }
 

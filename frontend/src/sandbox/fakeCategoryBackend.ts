@@ -124,16 +124,16 @@ export class FakeCategoryBackend {
     if (!this.categories.some((item) => item.name === category) && this.categories.length > 0) throw new ApiError(404, 'CATEGORY_NOT_FOUND');
     return { client: { name: client }, category: { name: category }, checkElementTypes: [...this.categoryTypes].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' })) };
   }
-  async assignCategoryType(_client: string, _category: string, name: string, importance: number): Promise<CategoryTypeAssignment> {
+  async assignCategoryType(_client: string, _category: string, name: string, importance: number, level = 5): Promise<CategoryTypeAssignment> {
     await this.wait();
     if (this.categoryTypeFailure) {
       const { status, code, field, fieldCode } = this.categoryTypeFailure;
-      throw new ApiError(status, code, [{ field, code: fieldCode, ...(fieldCode === 'IMPORTANCE_OUT_OF_RANGE' ? { params: { min: 1, max: 10 } } : {}) }]);
+      throw new ApiError(status, code, [{ field, code: fieldCode, ...(/_OUT_OF_RANGE$/.test(fieldCode) ? { params: { min: 1, max: 10 } } : {}) }]);
     }
     const failure = this.failures.assignCategoryType;
     if (failure === 409) {
       const type = this.checkElementTypes.find((item) => item.name === name);
-      if (type && !this.categoryTypes.some((item) => item.name === name)) this.categoryTypes.push({ ...type, importance, version: 0 });
+      if (type && !this.categoryTypes.some((item) => item.name === name)) this.categoryTypes.push({ ...type, importance, level, version: 0 });
       throw new ApiError(409, 'CATEGORY_TYPE_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_ALREADY_ASSIGNED' }]);
     }
     if (failure === 422) {
@@ -143,21 +143,24 @@ export class FakeCategoryBackend {
     if (failure === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
     if (!this.checkElementTypes.some((item) => item.name === name)) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_UNKNOWN' }]);
     if (this.categoryTypes.some((item) => item.name === name)) throw new ApiError(409, 'CATEGORY_TYPE_ALREADY_EXISTS', [{ field: 'checkElementType', code: 'CHECK_ELEMENT_TYPE_ALREADY_ASSIGNED' }]);
-    if (!Number.isInteger(importance) || importance < 1 || importance > 10) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'importance', code: 'IMPORTANCE_OUT_OF_RANGE', params: { min: 1, max: 10 } }]);
+    const rangeErrors = [...importanceErrors(importance), ...levelErrors(level)];
+    if (rangeErrors.length) throw new ApiError(422, 'VALIDATION_FAILED', rangeErrors);
     const type = this.checkElementTypes.find((item) => item.name === name)!;
-    const created = { name, unit: type.unit, importance, version: 0 };
+    const created = { name, unit: type.unit, importance, level, version: 0 };
     this.categoryTypes = [...this.categoryTypes, created];
     return { ...created };
   }
-  async updateCategoryTypeImportance(_client: string, _category: string, name: string, importance: number, version: number): Promise<CategoryTypeAssignment> {
+  async updateCategoryType(_client: string, _category: string, name: string, values: { importance: number; level: number }, version: number): Promise<CategoryTypeAssignment> {
     await this.wait();
     if (this.failures.updateCategoryType === 503) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
     const index = this.categoryTypes.findIndex((item) => item.name === name);
     if (index < 0 || this.failures.updateCategoryType === 404) throw new ApiError(404, 'CATEGORY_TYPE_NOT_FOUND');
     const current = this.categoryTypes[index];
+    const rangeErrors = [...importanceErrors(values.importance), ...levelErrors(values.level)];
+    if (rangeErrors.length) throw new ApiError(422, 'VALIDATION_FAILED', rangeErrors);
+    if (current.importance === values.importance && current.level === values.level) return { ...current };
     if (this.failures.updateCategoryType === 409 || current.version !== version) throw new ApiError(409, 'VERSION_CONFLICT');
-    if (!Number.isInteger(importance) || importance < 1 || importance > 10) throw new ApiError(422, 'VALIDATION_FAILED', [{ field: 'importance', code: 'IMPORTANCE_OUT_OF_RANGE', params: { min: 1, max: 10 } }]);
-    const updated = { ...current, importance, version: current.version + 1 };
+    const updated = { ...current, importance: values.importance, level: values.level, version: current.version + 1 };
     this.categoryTypes[index] = updated;
     return { ...updated };
   }
@@ -358,6 +361,18 @@ export class FakeCategoryBackend {
   }
 
   private wait(): Promise<void> { return new Promise((resolve) => setTimeout(resolve, this.delayMs)); }
+}
+
+function importanceErrors(value: number | undefined): { field: string; code: string; params?: Record<string, number> }[] {
+  if (value === undefined || value === null) return [{ field: 'importance', code: 'IMPORTANCE_REQUIRED' }];
+  if (!Number.isInteger(value) || value < 1 || value > 10) return [{ field: 'importance', code: 'IMPORTANCE_OUT_OF_RANGE', params: { min: 1, max: 10 } }];
+  return [];
+}
+
+function levelErrors(value: number | undefined): { field: string; code: string; params?: Record<string, number> }[] {
+  if (value === undefined || value === null) return [{ field: 'level', code: 'LEVEL_REQUIRED' }];
+  if (!Number.isInteger(value) || value < 1 || value > 10) return [{ field: 'level', code: 'LEVEL_OUT_OF_RANGE', params: { min: 1, max: 10 } }];
+  return [];
 }
 
 function decimalPlaces(value: number): number {

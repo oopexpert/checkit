@@ -12,6 +12,7 @@ import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
@@ -46,11 +47,11 @@ class CheckElementHttpSliceTest {
         app.checkElementTypeRepository().create(1, CheckElementTypeName.from("Ähre &"), "m²", "manager");
         app.categoryTypeRepository().reset();
         app.categoryTypeRepository().create(1, 1, new CheckElementType(1, CheckElementTypeName.from("Sauberkeit"), "Stück", 0),
-                Importance.rehydrate(1), "manager");
+                Importance.rehydrate(1), Level.rehydrate(5), "manager");
         app.categoryTypeRepository().create(1, 1, new CheckElementType(2, CheckElementTypeName.from("Zebra"), "Stück", 0),
-                Importance.rehydrate(1), "manager");
+                Importance.rehydrate(1), Level.rehydrate(5), "manager");
         app.categoryTypeRepository().create(1, 1, new CheckElementType(3, CheckElementTypeName.from("Ähre &"), "m²", 0),
-                Importance.rehydrate(1), "manager");
+                Importance.rehydrate(1), Level.rehydrate(5), "manager");
         app.unitUnderTestRepository().reset();
         app.unitUnderTestRepository().setCategoryName(1, "Sanitär");
         app.unitUnderTestRepository().create(1, 1, UnitUnderTestName.from("WC"), "manager");
@@ -248,7 +249,7 @@ class CheckElementHttpSliceTest {
         app.checkElementTypeRepository().create(1, CheckElementTypeName.from("Andere Kategorie"), "m²", "manager");
         app.categoryTypeRepository().create(1, 2,
                 new CheckElementType(3, CheckElementTypeName.from("Andere Kategorie"), "m²", 0),
-                Importance.rehydrate(1), "manager");
+                Importance.rehydrate(1), Level.rehydrate(5), "manager");
         assertFieldProblem(manager.post(base, "{\"checkElementType\":\"Andere Kategorie\"}"),
                 "checkElementType", "CHECK_ELEMENT_TYPE_UNKNOWN", null, null);
         String missingUnit = "/api/clients/K%C3%BCche%20%26%2B%25%3B%20GmbH/units-under-test/Missing/check-elements";

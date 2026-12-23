@@ -738,3 +738,33 @@ Mit `run-isolated.ps1 ... -Workers N -Trace` (nicht Standard: kostet in der Date
 ## US-F1.1: Kommentar je Zeile
 
 Abschnitt `sections/f1-kommentar.mjs`, Praefix `US-F1.1 ` (`DATA_SECTIONS`: `ben`, Gruppe `checks-ben`), nach `US-4.30c ` und vor `US-3.10 Mandantengrenze`. Daten: eigene leere Pruefung `kommentar` im Mandanten `Erfassung` (`CAPTURE_IDS.kommentar`, Datenbasis 32 Pruefungen fuer ben). Sechs Schritte bauen aufeinander auf (Aufklappen und Speichern, Wiedersehen/Einklappen/Enter, Fehlerpfad 501 Zeichen mit entferntem `maxlength`, Wechsel bewertet/nicht bewertet/bewertet, Zusammenfassung `Kommentare (2)`, 320 px). Der Abschnitt legt keine Daten an, veraendert aber die Pruefung: vor einem erneuten Lauf frische Datenbasis (`scripts\smoke\tools\kette.ps1`). Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-F1.1 " --login ben`. Folgezustand: `ben` angemeldet auf der Erfassungsseite von WC 2; WC 2 geruchsfrei und vollstaendig tragen den Kommentar, WC 10 geruchsfrei ist begruendet nicht bewertet. Die Schreibroute der Zeilennotiz ist `.../ratings/<Qualitaet>/comment` (die alte `/reason` bleibt Alias, das Frontend ruft sie nicht mehr).
+
+## US-F1.2 Ebene und Datenbasis fuer US-F1.3 (Standardmenge)
+
+Daten: `dataset/f1.mjs` (Konstanten `F1_EBENE`, `F1_STANDARDMENGE`), Schema-Namen und Reihenfolgen in `dataset/schema.mjs` (`levelTypes`, `levelOrder`, `alphabeticalOrder`, `weightOrder`, `DEFAULT_LEVEL`). Alle Mandanten: Managerin `anna`; Pruefer `ben` nur dort, wo eine noch nicht begonnene Pruefung vorbereitet ist. `seed.mjs` sendet `level` nur fuer Zuordnungen, die `level` in `dataset/f1.mjs` nennen; alle uebrigen Zuordnungen bleiben ohne `level` (= Ebene 5). `verify-dataset.mjs` prueft Ebenen, Pruefmerkmale/Standardmengen, freigegebene Profile und die Reihenfolge der Items der vorbereiteten Pruefungen (Block am Ende).
+
+| Mandant | Konstante | Inhalt | benutzt von |
+|---|---|---|---|
+| `Ebene Reihenfolge` | `F1_EBENE.order` | Kategorie Sanitär, Pruefobjekt `WC` mit vier Zuordnungen Fußboden (Ebene 1, Gewichtung 2), Spiegel (3, 10), Waschbecken (3, 4), Decke (9, 6) und vier Pruefmerkmalen (nur Fußboden ohne Standardmenge); Profil `Ebene` (je Typ die Zelle `sauber`) freigegeben; Pruefung `reihenfolge` fuer ben (4 offen, keine Eintraege). Die Gewichtungen laufen gegen die Ebenen: Ebenenreihenfolge Fußboden, Spiegel, Waschbecken, Decke; alphabetisch Decke, Fußboden, Spiegel, Waschbecken; nach Gewichtung absteigend Spiegel, Decke, Waschbecken, Fußboden | `US-F1.2 Pruefung ` (nur lesend) |
+| `Ebene Pflege` | `F1_EBENE.care` | Kategorie `Ebene Anlegen` (keine Zuordnung) mit den noch nicht zugeordneten Typen `Anlegen Typ` und `Anlegen Fehler Typ`; Kategorie `Ebene Aendern` mit `Aendern Typ` (Gewichtung 7, Ebene 5), `Fehler Typ` (4, 6), `Layout Typ` (3, 8); kein Profil, kein Pruefer | `US-F1.2 Pflege ` |
+| `Standardmenge Basis` | `F1_STANDARDMENGE.basis` | (F1.3) Pruefobjekt `WC Menge` mit drei Items: `Menge Ohne Zeile` (Zuordnung OHNE `check_element`-Zeile), `Menge Ohne Menge` (Zeile ohne Standardmenge), `Menge Mit Menge` (Zeile mit Standardmenge 4); Profil `Standardmenge` freigegeben; Pruefung `erste` fuer ben (3 offen). Die zweite Pruefung desselben Items entsteht spaeter per Oberflaeche. | spaeter `US-F1.3` |
+| `Standardmenge Entfernen` | `F1_STANDARDMENGE.remove` | (F1.3) Fall "Manager entfernt die vom Pruefer angelegte Zeile": Pruefobjekt `WC Entfernen`, Zuordnung `Entfernen Typ` OHNE Zeile; Profil freigegeben; Pruefung `entfernen` fuer ben (1 offen) | spaeter `US-F1.3` |
+| `Standardmenge Zuordnung` | `F1_STANDARDMENGE.assignment` | (F1.3) Fall "Zuordnung mit nur automatisch angelegter Zeile entfernen" (erst die Profilzelle in der Matrix entfernen, dann die Zuordnung): Pruefobjekt `WC Zuordnung`, Zuordnung `Zuordnung Typ` OHNE Zeile; Profil freigegeben; Pruefung `zuordnung` fuer ben (1 offen) | spaeter `US-F1.3` |
+
+Abschnitt `sections/f1-ebene.mjs`, zwei Praefixe in `DATA_SECTIONS` (`US-F1.2 Pruefung ` ben/`checks-ben`, `US-F1.2 Pflege ` anna/`rollen-anna`), Position direkt nach `US-F1.1 ` und vor `US-3.10 Mandantengrenze`:
+
+| Schritt | Aussage | Verbraucht |
+|---|---|---|
+| `US-F1.2 Pruefung Uebersicht zeigt die Pruefmerkmale nach Ebene` | Uebersicht und Server-API: Fußboden, Spiegel, Waschbecken, Decke (Ebene aufsteigend, bei gleicher Ebene nach Name) | nichts |
+| `US-F1.2 Pruefung Weiter durch die Erfassung folgt der Ebene` | echte Klicks auf "Als Nächstes" in Ebenenreihenfolge, Zurueck-Link zeigt jeweils den Vorgaenger, am Ende "Zur Zusammenfassung"; keine Schreibanfrage | nichts |
+| `US-F1.2 Pruefung Gewichtung bestimmt die Reihenfolge nicht, Fortsetzen beginnt bei der niedrigsten Ebene` | gegenlaeufige Gewichtungen: Server-Reihenfolge weder alphabetisch noch nach Gewichtung; "Fortsetzen" fuehrt zu Fußboden | nichts |
+| `US-F1.2 Pflege Anlegen: Ebene mit 5 vorbelegt, ...` | eigenes Zahlenfeld "Ebene" (5) nach der Gewichtung, Hilfetext VOR dem Feld und mit Abgrenzung zur Gewichtung, Zuordnung ohne Aenderung der Vorbelegung: Liste "Gewichtung 6 / Ebene 5", Formular danach wieder 5, Server Ebene 5 | `Anlegen Typ` (zugeordnet) |
+| `US-F1.2 Pflege Aendern: Ebene 5 auf 2, ...` | Bearbeiten mit beiden Feldern, Ebene 2 speichern, Gewichtung bleibt 7, Liste "Ebene 2", Fokus am Ausloeser, Server Ebene 2 / Version 1 | `Aendern Typ` (Ebene 2) |
+| `US-F1.2 Pflege Fehlerpfad Anlegen: Ebene 11 und leer ...` | Meldung am Feld, Fokus im Ebenenfeld, Eingaben bleiben, kein Request, Server ohne Zuordnung | nichts |
+| `US-F1.2 Pflege Fehlerpfad Aendern: Ebene 11 im Bearbeiten, ...` | Meldung am Feld, Fokus im Feld, Server unveraendert (Ebene 6, Version 0) | nichts |
+| `US-F1.2 Pflege Entfernen-Dialog nennt Gewichtung und Ebene` | "Die Gewichtung (3) und die Ebene (8) gehen verloren.", Escape ohne Wirkung | nichts |
+| `US-F1.2 Pflege Formular und Bearbeiten bei 320 px ohne Seitenscroll` | Gewichtung, Label, Hilfetext und Ebenenfeld untereinander im Viewport, Bearbeiten ebenso | nichts |
+
+Aufruf: `node scripts/smoke/smoke.mjs --base-url http://127.0.0.1:5173 --only "US-F1.2 Pruefung " --login ben` (wiederholbar) und `--only "US-F1.2 Pflege " --login anna` (Schritte 4 und 5 verbrauchen `Anlegen Typ` und `Aendern Typ`: vor einem Wiederholungslauf frische Basis einspielen). Folgezustand `Pruefung`: ben auf der Erfassung des letzten Items (Decke) von `Ebene Reihenfolge`; `Pflege`: anna auf `Ebene Aendern` von `Ebene Pflege`.
+
+Angepasste Altschritte (Text der Oberflaeche): `e2-detail.mjs` ("Gewichtung und Ebene von ‚X‘ ändern", "Gewichtung und Ebene speichern"), `e2-schema-loeschen.mjs` und `e3-profilsperre.mjs` (Dialogtext "Die Gewichtung (5) und die Ebene (5) gehen verloren.").

@@ -10,6 +10,7 @@ import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.profile.CheckProfileName;
 import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.schema.DefaultQuantity;
 import de.oopexpert.checkit.domain.check.RequiredRatingSource;
 import de.oopexpert.checkit.domain.profile.QualityElementTypeName;
@@ -64,13 +65,13 @@ class RequiredRatingSourceIT {
         var cleanType = types.create(clientId, CheckElementTypeName.from("Sauberkeit"), "m²", "required_it");
         var smellType = types.create(clientId, CheckElementTypeName.from("Geruch"), null, "required_it");
         var assignments = new JdbcCategoryTypeRepository(source);
-        var cleanAssignment = assignments.create(clientId, sanitation.id(), cleanType, Importance.rehydrate(5), "required_it");
-        assignments.create(clientId, sanitation.id(), smellType, Importance.rehydrate(3), "required_it");
-        assignments.create(clientId, noQualityCategory.id(), cleanType, Importance.rehydrate(1), "required_it");
+        var cleanAssignment = assignments.create(clientId, sanitation.id(), cleanType, Importance.rehydrate(5), Level.rehydrate(5), "required_it");
+        assignments.create(clientId, sanitation.id(), smellType, Importance.rehydrate(3), Level.rehydrate(5), "required_it");
+        assignments.create(clientId, noQualityCategory.id(), cleanType, Importance.rehydrate(1), Level.rehydrate(5), "required_it");
         var foreignCategory = categories.create(foreignClientId, CategoryName.from("Fremd"), "required_it");
         var foreignType = types.create(foreignClientId, CheckElementTypeName.from("Fremdtyp"), null, "required_it");
         var foreignAssignment = assignments.create(foreignClientId, foreignCategory.id(), foreignType,
-                Importance.rehydrate(2), "required_it");
+                Importance.rehydrate(2), Level.rehydrate(5), "required_it");
 
         var units = new JdbcUnitUnderTestRepository(source);
         units.create(clientId, sanitation.id(), UnitUnderTestName.from("WC ohne Prüfmerkmal"), "required_it");
@@ -132,7 +133,7 @@ class RequiredRatingSourceIT {
         var category = categories.create(clientId, CategoryName.from("Sanitär"), "release_it");
         var type = new JdbcCheckElementTypeRepository(source).create(clientId, CheckElementTypeName.from("Mülleimer"), "Stück", "release_it");
         var assignment = new JdbcCategoryTypeRepository(source).create(clientId, category.id(), type,
-                Importance.rehydrate(1), "release_it");
+                Importance.rehydrate(1), Level.rehydrate(5), "release_it");
         var unit = new JdbcUnitUnderTestRepository(source).create(clientId, category.id(), UnitUnderTestName.from("WC 2"), "release_it");
         new JdbcQualityElementTypeRepository(source).create(clientId, profile.id(), QualityElementTypeName.from("geleert"), "release_it");
         new JdbcQualityElementRepository(source).create(clientId, profile.id(), QualityElementTypeName.from("geleert"),

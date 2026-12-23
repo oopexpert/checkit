@@ -3,6 +3,7 @@ package de.oopexpert.checkit;
 import de.oopexpert.checkit.domain.schema.CategoryTypeAssignment;
 import de.oopexpert.checkit.domain.schema.CheckElementType;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.oopdi.annotation.Injectable;
 import java.util.List;
 import java.util.Optional;
@@ -15,10 +16,11 @@ public class CategoryTypeRepositoryPort {
     public Optional<CategoryTypeAssignment> findByTypeNameKey(long clientId, long categoryId, String typeNameKey) {
         throw new UnsupportedOperationException();
     }
-    public CategoryTypeAssignment create(long clientId, long categoryId, CheckElementType type, Importance importance, String actor) {
+    public CategoryTypeAssignment create(long clientId, long categoryId, CheckElementType type, Importance importance,
+            Level level, String actor) {
         throw new UnsupportedOperationException();
     }
-    public CategoryTypeAssignment changeImportance(long clientId, CategoryTypeAssignment current, Importance importance,
+    public CategoryTypeAssignment change(long clientId, CategoryTypeAssignment current, Importance importance, Level level,
             String actor, long expectedVersion) {
         throw new UnsupportedOperationException();
     }

@@ -102,6 +102,27 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
     expect(de.categories.types.assignmentNotFound).toBe('Diese Zuordnung existiert nicht mehr.');
   });
 
+  it('trennt Ebene (Reihenfolge der Abfrage) und Gewichtung (Bedeutung in der Auswertung) in Texten und Sprachen', () => {
+    expect(JSON.stringify(de)).not.toMatch(/priorit/iu);
+    expect(JSON.stringify(en)).not.toMatch(/priorit/iu);
+    expect(de.categories.types.level).toBe('Ebene');
+    expect(de.categories.types.levelHint).toBe('Ganze Zahl von 1 bis 10. Legt fest, in welcher Reihenfolge die Prüfmerkmale in der Prüfung abgefragt werden (niedrige Ebene zuerst, bei gleicher Ebene nach Name). Hat keinen Einfluss auf die Gewichtung.');
+    expect(de.categories.types.importanceHint).not.toMatch(/Reihenfolge|Ebene/u);
+    expect(en.categories.types.level).toBe('Level');
+    expect(en.categories.types.levelHint).toMatch(/order/u);
+    expect(en.categories.types.levelHint).toMatch(/no effect on the importance/u);
+    expect(en.categories.types.importanceHint).not.toMatch(/order|level/iu);
+    expect(de.categories.types.importanceValue).toBe('Gewichtung {{value}}');
+    expect(de.categories.types.levelValue).toBe('Ebene {{value}}');
+    expect(en.categories.types.levelValue).toBe('Level {{value}}');
+    expect(de.categories.types.errors.levelRequired).toBe('Geben Sie eine Ebene an.');
+    expect(de.categories.types.errors.levelRange).toBe('Die Ebene muss eine ganze Zahl von {{min}} bis {{max}} sein.');
+    expect(en.categories.types.errors.levelRequired).toBe('Enter a level.');
+    expect(en.categories.types.errors.levelRange).toBe('The level must be an integer from {{min}} to {{max}}.');
+    expect(de.categories.types.changeAccessible).toBe('Gewichtung und Ebene von ‚{{name}}‘ ändern');
+    expect(en.categories.types.remove.description).toContain('level ({{level}})');
+  });
+
   it('enthaelt die verbindlichen Texte der Prüfmerkmale', () => {
     expect(de.unitsUnderTest.detailHeading).toBe('Prüfobjekt ‚{{unit}}‘');
     expect(de.unitsUnderTest.detailBackToList).toBe('Zurück zu den Prüfobjekten');
@@ -115,7 +136,7 @@ describe('i18n: keine hartkodierten Benutzertexte', () => {
   it('enthaelt die verbindlichen Texte zum Entfernen einer Prüfmerkmaltyp-Zuordnung', () => {
     expect(de.categories.types.remove.action).toBe('Zuordnung entfernen');
     expect(de.categories.types.remove.title).toBe('Zuordnung ‚{{type}}‘ aus Kategorie ‚{{category}}‘ entfernen?');
-    expect(de.categories.types.remove.description).toBe('Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung ({{importance}}) geht verloren. Das lässt sich nicht rückgängig machen.');
+    expect(de.categories.types.remove.description).toBe('Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung ({{importance}}) und die Ebene ({{level}}) gehen verloren. Das lässt sich nicht rückgängig machen.');
     expect(de.categories.types.remove.inUse.intro).toBe('Die Zuordnung kann nicht entfernt werden, weil Prüfmerkmale sie noch verwenden. Betroffene Prüfobjekte ({{count}}):');
     expect(de.references.more).toBe('… und {{count}} weitere');
   });

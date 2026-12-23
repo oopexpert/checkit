@@ -14,6 +14,7 @@ import de.oopexpert.checkit.QualityElementRepositoryPort;
 import de.oopexpert.checkit.domain.schema.CategoryName;
 import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.profile.CheckProfileAlreadyExistsException;
 import de.oopexpert.checkit.domain.profile.CheckProfileName;
 import de.oopexpert.checkit.domain.client.ClientName;
@@ -400,7 +401,7 @@ class CheckProfileRepositoryIT {
         var category = new JdbcCategoryRepository(source()).create(client, CategoryName.from("Sanitär"), "profile_actor");
         var checkType = new JdbcCheckElementTypeRepository(source()).create(client, CheckElementTypeName.from("Sauberkeit"), "m²", "profile_actor");
         var assignment = new JdbcCategoryTypeRepository(source()).create(client, category.id(), checkType,
-                Importance.rehydrate(3), "profile_actor");
+                Importance.rehydrate(3), Level.rehydrate(5), "profile_actor");
         var unit = new JdbcUnitUnderTestRepository(source()).create(client, category.id(),
                 de.oopexpert.checkit.domain.schema.UnitUnderTestName.from("WC"), "profile_actor");
         new JdbcCheckElementRepository(source()).create(client, unit.id(), assignment,

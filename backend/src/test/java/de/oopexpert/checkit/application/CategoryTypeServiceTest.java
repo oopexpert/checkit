@@ -19,6 +19,7 @@ import de.oopexpert.checkit.domain.client.ClientRef;
 import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.domain.shared.FieldConflictException;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.shared.NotFoundException;
 import de.oopexpert.checkit.domain.reference.ReferenceConflictException;
 import de.oopexpert.checkit.domain.reference.ReferenceRestrictedException;
@@ -52,7 +53,7 @@ class CategoryTypeServiceTest {
 
     @Test
     void reportsBothRequiredFieldsBeforeAnyLookup() {
-        ValidationException error = assertThrows(ValidationException.class, () -> service.assign(CLIENT, "Sanitär", " ", null));
+        ValidationException error = assertThrows(ValidationException.class, () -> service.assign(CLIENT, "Sanitär", " ", null, null));
         assertEquals(List.of("checkElementType:CHECK_ELEMENT_TYPE_REQUIRED", "importance:IMPORTANCE_REQUIRED"),
                 error.fieldErrors().stream().map(field -> field.field() + ":" + field.code()).toList());
         assertEquals(List.of(), operations);
@@ -61,12 +62,12 @@ class CategoryTypeServiceTest {
     @Test
     void checksCategoryThenTenantTypeAndDuplicateBeforeCreating() {
         assertEquals("CATEGORY_NOT_FOUND", assertThrows(NotFoundException.class,
-                () -> service.assign(CLIENT, "Missing", "Sauberkeit", 5)).code());
+                () -> service.assign(CLIENT, "Missing", "Sauberkeit", 5, null)).code());
         assertEquals(List.of("category:1:missing"), operations);
 
         operations.clear();
         ValidationException unknown = assertThrows(ValidationException.class,
-                () -> service.assign(CLIENT, "Sanitär", "Fremd", 5));
+                () -> service.assign(CLIENT, "Sanitär", "Fremd", 5, null));
         assertEquals("CHECK_ELEMENT_TYPE_UNKNOWN", unknown.fieldErrors().getFirst().code());
         assertEquals("checkElementType", unknown.fieldErrors().getFirst().field());
         assertEquals(List.of("category:1:sanitär", "type:1:fremd"), operations);
@@ -75,7 +76,7 @@ class CategoryTypeServiceTest {
         types.values.add(type(1, "Sauberkeit", "Stück"));
         assignments.values.add(assignment(1, "Sauberkeit", "Stück", 5, 0));
         FieldConflictException duplicate = assertThrows(FieldConflictException.class,
-                () -> service.assign(CLIENT, "Sanitär", "Sauberkeit", 8));
+                () -> service.assign(CLIENT, "Sanitär", "Sauberkeit", 8, null));
         assertEquals("CATEGORY_TYPE_ALREADY_EXISTS", duplicate.code());
         assertEquals("CHECK_ELEMENT_TYPE_ALREADY_ASSIGNED", duplicate.fieldErrors().getFirst().code());
         assertEquals(5, assignments.values.getFirst().importance().value());
@@ -86,7 +87,7 @@ class CategoryTypeServiceTest {
     void createsWithActorAndListsInGermanOrder() {
         types.values.add(type(1, "Zebra", "Stück"));
         types.values.add(type(2, "Ähre", "m²"));
-        CategoryTypeService.CategoryTypeView created = service.assign(CLIENT, "Sanitär", "Zebra", 5);
+        CategoryTypeService.CategoryTypeView created = service.assign(CLIENT, "Sanitär", "Zebra", 5, null);
         assertEquals("manager", assignments.actor);
         assertEquals("Zebra", created.name());
         assertEquals(5, created.importance());
@@ -98,7 +99,7 @@ class CategoryTypeServiceTest {
     @Test
     void noOpIgnoresVersionAndDoesNotWriteOrCheckVersion() {
         assignments.values.add(assignment(1, "Sauberkeit", "Stück", 5, 7));
-        CategoryTypeService.CategoryTypeView unchanged = service.changeImportance(CLIENT, "Sanitär", "Sauberkeit", 5, 0);
+        CategoryTypeService.CategoryTypeView unchanged = service.change(CLIENT, "Sanitär", "Sauberkeit", 5, 5, 0);
         assertEquals(7, unchanged.version());
         assertEquals(List.of("category:1:sanitär", "assignment:1:10:sauberkeit"), operations);
     }
@@ -107,9 +108,9 @@ class CategoryTypeServiceTest {
     void rejectsStaleVersionAndChangesCurrentAssignmentWithActor() {
         assignments.values.add(assignment(1, "Sauberkeit", "Stück", 5, 7));
         assertThrows(VersionConflictException.class,
-                () -> service.changeImportance(CLIENT, "Sanitär", "Sauberkeit", 6, 6));
+                () -> service.change(CLIENT, "Sanitär", "Sauberkeit", 6, 5, 6));
         assertEquals(5, assignments.values.getFirst().importance().value());
-        CategoryTypeService.CategoryTypeView changed = service.changeImportance(CLIENT, "Sanitär", "Sauberkeit", 6, 7);
+        CategoryTypeService.CategoryTypeView changed = service.change(CLIENT, "Sanitär", "Sauberkeit", 6, 5, 7);
         assertEquals(6, changed.importance());
         assertEquals(8, changed.version());
         assertEquals("manager", assignments.actor);
@@ -118,11 +119,90 @@ class CategoryTypeServiceTest {
     @Test
     void reportsMissingAssignmentAndValidatesImportanceBeforeSearch() {
         assertEquals("IMPORTANCE_OUT_OF_RANGE", assertThrows(ValidationException.class,
-                () -> service.changeImportance(CLIENT, "Missing", "Missing", 2.5, 0)).fieldErrors().getFirst().code());
+                () -> service.change(CLIENT, "Missing", "Missing", 2.5, 5, 0)).fieldErrors().getFirst().code());
         assertEquals(List.of(), operations);
         assertEquals("CATEGORY_TYPE_NOT_FOUND", assertThrows(NotFoundException.class,
-                () -> service.changeImportance(CLIENT, "Sanitär", "Missing", 5, 0)).code());
+                () -> service.change(CLIENT, "Sanitär", "Missing", 5, 5, 0)).code());
         assertTrue(operations.contains("assignment:1:10:missing"));
+    }
+
+    @Test
+    void createWithoutLevelGivesFive() {
+        types.values.add(type(1, "Sauberkeit", "Stück"));
+        CategoryTypeService.CategoryTypeView created = service.assign(CLIENT, "Sanitär", "Sauberkeit", 7, null);
+        assertEquals(5, created.level());
+        assertEquals(7, created.importance());
+        assertEquals(5, assignments.values.getFirst().level().value());
+    }
+
+    @Test
+    void createWithLevelKeepsItAndValidatesItBeforeAnyLookup() {
+        types.values.add(type(1, "Sauberkeit", "Stück"));
+        assertEquals(2, service.assign(CLIENT, "Sanitär", "Sauberkeit", 5, 2).level());
+        operations.clear();
+        ValidationException invalid = assertThrows(ValidationException.class,
+                () -> service.assign(CLIENT, "Sanitär", "Sauberkeit", 5, 11));
+        assertEquals("level:LEVEL_OUT_OF_RANGE", invalid.fieldErrors().getFirst().field() + ":" + invalid.fieldErrors().getFirst().code());
+        assertEquals(List.of(), operations);
+    }
+
+    @Test
+    void changeRequiresLevelAndImportanceAndValidatesBeforeAnyLookup() {
+        ValidationException missingLevel = assertThrows(ValidationException.class,
+                () -> service.change(CLIENT, "Sanitär", "Sauberkeit", 5, null, 0));
+        assertEquals(List.of("level:LEVEL_REQUIRED"), fieldCodes(missingLevel));
+        ValidationException missingImportance = assertThrows(ValidationException.class,
+                () -> service.change(CLIENT, "Sanitär", "Sauberkeit", null, 5, 0));
+        assertEquals(List.of("importance:IMPORTANCE_REQUIRED"), fieldCodes(missingImportance));
+        ValidationException missingBoth = assertThrows(ValidationException.class,
+                () -> service.change(CLIENT, "Sanitär", "Sauberkeit", null, null, 0));
+        assertEquals(List.of("importance:IMPORTANCE_REQUIRED", "level:LEVEL_REQUIRED"), fieldCodes(missingBoth));
+        assertEquals(List.of(), operations);
+    }
+
+    @Test
+    void changeRejectsLevelOutsideOneToTenWithRangeParameters() {
+        for (Number invalid : new Number[] {0, 11, -1, 2.5, Double.NaN}) {
+            ValidationException error = assertThrows(ValidationException.class,
+                    () -> service.change(CLIENT, "Sanitär", "Sauberkeit", 5, invalid, 0), String.valueOf(invalid));
+            assertEquals(List.of("level:LEVEL_OUT_OF_RANGE"), fieldCodes(error));
+            assertEquals(java.util.Map.of("min", 1, "max", 10), error.fieldErrors().getFirst().params());
+        }
+        assertEquals(List.of(), operations);
+    }
+
+    @Test
+    void changesLevelKeepsImportanceAndSkipsNoOp() {
+        assignments.values.add(assignment(1, "Sauberkeit", "Stück", 7, 5, 3));
+        CategoryTypeService.CategoryTypeView changed = service.change(CLIENT, "Sanitär", "Sauberkeit", 7, 2, 3);
+        assertEquals(7, changed.importance());
+        assertEquals(2, changed.level());
+        assertEquals(4, changed.version());
+        assertEquals("manager", assignments.actor);
+        assertEquals(1, operations.stream().filter(operation -> operation.startsWith("change:")).count());
+
+        CategoryTypeService.CategoryTypeView noOp = service.change(CLIENT, "Sanitär", "Sauberkeit", 7, 2, 0);
+        assertEquals(4, noOp.version());
+        assertEquals(1, operations.stream().filter(operation -> operation.startsWith("change:")).count());
+    }
+
+    @Test
+    void levelOnlyChangeWithStaleVersionIsConflictNotSilentNoOp() {
+        assignments.values.add(assignment(1, "Sauberkeit", "Stück", 7, 5, 3));
+        assertThrows(VersionConflictException.class, () -> service.change(CLIENT, "Sanitär", "Sauberkeit", 7, 2, 2));
+        assertEquals(5, assignments.values.getFirst().level().value());
+    }
+
+    @Test
+    void importanceOnlyChangeKeepsLevel() {
+        assignments.values.add(assignment(1, "Sauberkeit", "Stück", 7, 2, 3));
+        CategoryTypeService.CategoryTypeView changed = service.change(CLIENT, "Sanitär", "Sauberkeit", 9, 2, 3);
+        assertEquals(9, changed.importance());
+        assertEquals(2, changed.level());
+    }
+
+    private static List<String> fieldCodes(ValidationException error) {
+        return error.fieldErrors().stream().map(field -> field.field() + ":" + field.code()).toList();
     }
 
     @Test
@@ -194,7 +274,12 @@ class CategoryTypeServiceTest {
     }
 
     private static CategoryTypeAssignment assignment(long id, String name, String unit, int importance, long version) {
-        return new CategoryTypeAssignment(id, CheckElementTypeName.from(name), unit, Importance.rehydrate(importance), version);
+        return assignment(id, name, unit, importance, 5, version);
+    }
+
+    private static CategoryTypeAssignment assignment(long id, String name, String unit, int importance, int level, long version) {
+        return new CategoryTypeAssignment(id, CheckElementTypeName.from(name), unit, Importance.rehydrate(importance),
+                Level.rehydrate(level), version);
     }
 
     private final class TestCategoryRepository extends CategoryRepositoryPort {
@@ -228,19 +313,20 @@ class CategoryTypeServiceTest {
             return values.stream().filter(value -> value.typeName().key().equals(key)).findFirst();
         }
         @Override public CategoryTypeAssignment create(long clientId, long categoryId, CheckElementType type,
-                Importance importance, String creator) {
+                Importance importance, Level level, String creator) {
             operations.add("create:" + clientId + ":" + categoryId);
             actor = creator;
-            CategoryTypeAssignment created = new CategoryTypeAssignment(values.size() + 1L, type.name(), type.unit(), importance, 0);
+            CategoryTypeAssignment created = new CategoryTypeAssignment(values.size() + 1L, type.name(), type.unit(), importance,
+                    level, 0);
             values.add(created);
             return created;
         }
-        @Override public CategoryTypeAssignment changeImportance(long clientId, CategoryTypeAssignment current,
-                Importance importance, String editor, long expectedVersion) {
+        @Override public CategoryTypeAssignment change(long clientId, CategoryTypeAssignment current,
+                Importance importance, Level level, String editor, long expectedVersion) {
             operations.add("change:" + expectedVersion);
             actor = editor;
             CategoryTypeAssignment changed = new CategoryTypeAssignment(current.id(), current.typeName(), current.unit(),
-                    importance, current.version() + 1);
+                    importance, level, current.version() + 1);
             values.replaceAll(value -> value.id() == current.id() ? changed : value);
             return changed;
         }

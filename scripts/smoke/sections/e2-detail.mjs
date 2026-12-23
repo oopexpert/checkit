@@ -77,29 +77,29 @@ export async function run(ctx) {
 
   await step('E2 anna US-2.23 Gewichtung B von 5 auf 7 ändern -> Fokus zum Auslöser', async () => {
     await openCategory(ctx, E2_SCHEMA.weightCategory)
-    const trigger = `button[aria-label=${JSON.stringify(`Gewichtung von ‚${B}‘ ändern`)}]`
+    const trigger = `button[aria-label=${JSON.stringify(`Gewichtung und Ebene von ‚${B}‘ ändern`)}]`
     await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)}) && document.querySelector('.category-types__list li')?.textContent.includes('Gewichtung 5')`, 'Positivkontrolle Gewichtung 5')
     await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Gewichtung ändern')
     await waitExpression(`!!document.querySelector('.category-types__edit input[type=number]') && document.activeElement === document.querySelector('.category-types__edit input[type=number]')`, 'Fokus im Gewichtungsfeld')
     await fill('.category-types__edit input[type=number]', '7')
-    await clickText('.category-types__edit button', 'Gewichtung speichern')
+    await clickText('.category-types__edit button', 'Gewichtung und Ebene speichern')
     await waitExpression(`document.activeElement === document.querySelector(${JSON.stringify(trigger)}) && document.querySelector('.category-types__list li')?.textContent.includes('Gewichtung 7')`, 'Gewichtung 7 und Fokus zum Auslöser')
     return 'Gewichtung 5 -> 7 gespeichert; Fokus beim Auslöser'
   })
 
   await step('E2 anna US-2.23 Gewichtung 11 und leer -> Feldfehler mit Eingabe und Fokus', async () => {
     await openCategory(ctx, E2_SCHEMA.weightCategory)
-    const trigger = `button[aria-label=${JSON.stringify(`Gewichtung von ‚${B}‘ ändern`)}]`
+    const trigger = `button[aria-label=${JSON.stringify(`Gewichtung und Ebene von ‚${B}‘ ändern`)}]`
     const input = '.category-types__edit input[type=number]'
     await waitExpression(`!!document.querySelector(${JSON.stringify(trigger)}) && document.querySelector('.category-types__list li')?.textContent.includes('Gewichtung 7')`, 'Positivkontrolle: gespeicherte Gewichtung 7')
     await click(`document.querySelector(${JSON.stringify(trigger)})`, 'Gewichtung für Fehlerprüfung ändern')
     await waitExpression(`!!document.querySelector(${JSON.stringify(input)})`, 'Gewichtungsfeld für Fehlerprüfung')
     await fill(input, '11')
-    await clickText('.category-types__edit button', 'Gewichtung speichern')
+    await clickText('.category-types__edit button', 'Gewichtung und Ebene speichern')
     await waitExpression(`document.querySelector('.category-types__edit .field-error')?.textContent.trim() === 'Die Gewichtung muss eine ganze Zahl von 1 bis 10 sein.'`, 'Bereichsfehler bei Gewichtung 11')
     await require(await evaluate(`document.activeElement === document.querySelector(${JSON.stringify(input)}) && document.querySelector(${JSON.stringify(input)}).value === '11'`), 'Fokus oder Eingabe 11 verloren')
     await fill(input, '')
-    await clickText('.category-types__edit button', 'Gewichtung speichern')
+    await clickText('.category-types__edit button', 'Gewichtung und Ebene speichern')
     await waitExpression(`document.querySelector('.category-types__edit .field-error')?.textContent.trim() === 'Geben Sie eine Gewichtung an.'`, 'Pflichtfehler bei leerer Gewichtung')
     await require(await evaluate(`document.activeElement === document.querySelector(${JSON.stringify(input)}) && document.querySelector(${JSON.stringify(input)}).value === ''`), 'Fokus oder leere Eingabe verloren')
     await clickText('.category-types__edit button', 'Abbrechen')

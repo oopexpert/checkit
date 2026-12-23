@@ -11,8 +11,8 @@ import { runAxe } from '../../test/axe';
 import { CategoryTypesSection, type CategoryTypesSectionDeps } from './CategoryTypesSection';
 
 const assignments: CategoryTypeAssignment[] = [
-  { name: 'Zebra', unit: 'Stück', importance: 5, version: 0 },
-  { name: 'Ähre', unit: 'm²', importance: 8, version: 1 },
+  { name: 'Zebra', unit: 'Stück', importance: 5, level: 5, version: 0 },
+  { name: 'Ähre', unit: 'm²', importance: 8, level: 2, version: 1 },
 ];
 const types: CheckElementTypeSummary[] = [
   { name: 'Büro', unit: 'Stück', version: 0 }, { name: 'Zebra', unit: 'Stück', version: 0 }, { name: 'Ähre', unit: 'm²', version: 0 },
@@ -28,8 +28,8 @@ function makeDeps(items: CategoryTypeAssignment[] = [], available = types) {
     client: 'Acme', canonicalClient: 'Acme', category: 'Sanitär', categoryName: 'Sanitär', assignments: current, types: available,
     load: async (client, category) => backend.listCategoryTypes(client, category),
     loadTypes: async () => ({ client: { name: 'Acme' }, checkElementTypes: available }),
-    assign: (client, category, name, importance) => backend.assignCategoryType(client, category, name, importance),
-    updateImportance: (client, category, name, importance, version) => backend.updateCategoryTypeImportance(client, category, name, importance, version),
+    assign: (client, category, name, importance, level) => backend.assignCategoryType(client, category, name, importance, level),
+    update: (client, category, name, values, version) => backend.updateCategoryType(client, category, name, values, version),
     remove: (client, category, name) => backend.deleteCategoryType(client, category, name),
     onChanged, onReload: vi.fn(), typePath: '/my-clients/Acme/check-element-types',
   };
@@ -74,6 +74,7 @@ describe('CategoryTypesSection', () => {
     expect(await screen.findByRole('heading', { name: 'Prüfmerkmaltypen (1)' })).toBeInTheDocument();
     expect(type).toHaveValue('');
     expect(screen.getByRole('spinbutton', { name: 'Gewichtung' })).toHaveValue(null);
+    expect(screen.getByRole('spinbutton', { name: 'Ebene' })).toHaveValue(5);
     expect(onChanged).toHaveBeenCalledOnce();
   });
 
@@ -114,7 +115,7 @@ describe('CategoryTypesSection', () => {
     const button = screen.getByRole('button', { name: 'Prüfmerkmaltyp zuordnen' });
     fireEvent.click(button); fireEvent.click(button);
     expect(assign).toHaveBeenCalledTimes(1);
-    await resolve({ name: 'Sauberkeit', unit: 'Stück', importance: 5, version: 0 });
+    await resolve({ name: 'Sauberkeit', unit: 'Stück', importance: 5, level: 5, version: 0 });
     await waitFor(() => expect(type).toHaveFocus());
   });
 
@@ -149,20 +150,20 @@ describe('CategoryTypesSection', () => {
     const user = userEvent.setup();
     const { deps } = makeDeps([assignments[0]]);
     renderSection(deps);
-    const trigger = screen.getByRole('button', { name: 'Gewichtung von ‚Zebra‘ ändern' });
+    const trigger = screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' });
     await user.click(trigger);
     const row = within(screen.getByRole('listitem'));
     const input = row.getByRole('spinbutton', { name: 'Gewichtung' });
     await waitFor(() => expect(input).toHaveFocus());
     await user.clear(input); await user.type(input, '7');
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Gewichtung von ‚Zebra‘ ändern' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' })).toHaveFocus());
     expect(screen.getByText('Gewichtung 5')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Gewichtung von ‚Zebra‘ ändern' }));
+    await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' }));
     const updatedRow = within(screen.getByRole('listitem'));
     const edit = updatedRow.getByRole('spinbutton', { name: 'Gewichtung' }); await user.clear(edit); await user.type(edit, '7');
-    await user.click(screen.getByRole('button', { name: 'Gewichtung speichern' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Gewichtung von ‚Zebra‘ ändern' })).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' })).toHaveFocus());
     expect(screen.getByText('Gewichtung 7')).toBeInTheDocument();
   });
 
@@ -171,10 +172,10 @@ describe('CategoryTypesSection', () => {
     const { deps, backend } = makeDeps([assignments[0]]);
     backend.setFailures({ updateCategoryType: 409 });
     renderSection(deps);
-    await user.click(screen.getByRole('button', { name: 'Gewichtung von ‚Zebra‘ ändern' }));
+    await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' }));
     const input = document.getElementById('importance-Zebra') as HTMLInputElement;
     await user.clear(input); await user.type(input, '6');
-    await user.click(screen.getByRole('button', { name: 'Gewichtung speichern' }));
+    await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Zwischenzeitlich geändert, bitte neu laden.');
     expect(input).toHaveValue(6);
     await user.click(screen.getByRole('button', { name: 'Neu laden' }));
@@ -186,10 +187,10 @@ describe('CategoryTypesSection', () => {
     const { deps, backend } = makeDeps([assignments[0]]);
     backend.setFailures({ updateCategoryType: 404 });
     renderSection(deps);
-    await user.click(screen.getByRole('button', { name: 'Gewichtung von ‚Zebra‘ ändern' }));
+    await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' }));
     const input = document.getElementById('importance-Zebra') as HTMLInputElement;
     await user.clear(input); await user.type(input, '6');
-    await user.click(screen.getByRole('button', { name: 'Gewichtung speichern' }));
+    await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Diese Zuordnung existiert nicht mehr.');
     expect(input).toHaveValue(6);
     expect(screen.getByRole('button', { name: 'Neu laden' })).toBeInTheDocument();
@@ -216,7 +217,7 @@ describe('CategoryTypesSection', () => {
     expect(await screen.findByRole('button', { name: 'Zuordnung von ‚Ähre‘ entfernen' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' })).toBeInTheDocument();
     const row = screen.getAllByRole('listitem').find((item) => item.textContent?.includes('Zebra'))!;
-    expect(within(row).getByRole('button', { name: 'Gewichtung von ‚Zebra‘ ändern' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' })).toHaveClass('button--danger');
   });
 
@@ -232,7 +233,7 @@ describe('CategoryTypesSection', () => {
     renderSection(deps);
     await user.click(await screen.findByRole('button', { name: 'Zuordnung von ‚Zebra‘ entfernen' }));
     const dialog = screen.getByRole('dialog', { name: 'Zuordnung ‚Zebra‘ aus Kategorie ‚Sanitär‘ entfernen?' });
-    expect(within(dialog).getByText('Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung (5) geht verloren. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Der Prüfmerkmaltyp bleibt erhalten, gehört dann aber nicht mehr zu dieser Kategorie. Die Gewichtung (5) und die Ebene (5) gehen verloren. Das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus());
     fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
     expect(deps.remove).not.toHaveBeenCalled();
@@ -417,5 +418,225 @@ describe('CategoryTypesSection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut.');
     await waitFor(() => expect(screen.getByRole('button', { name: /^Zuordnung entfernen$/ })).toHaveFocus());
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  describe('Ebene', () => {
+    const sauberkeit = [{ name: 'Sauberkeit', unit: 'Stück', version: 0 }];
+    const levelRangeError = () => new ApiError(422, 'VALIDATION_FAILED', [{ field: 'level', code: 'LEVEL_OUT_OF_RANGE', params: { min: 1, max: 10 } }], 'req-1');
+    async function pickType(user: ReturnType<typeof userEvent.setup>) {
+      await user.type(screen.getByRole('combobox', { name: 'Prüfmerkmaltyp' }), 'S');
+      await user.keyboard('{ArrowDown}{Enter}');
+    }
+
+    it('ist ein eigenes Feld mit Vorbelegung 5 und Hilfetext vor dem Feld, der die Gewichtung abgrenzt', async () => {
+      renderSection(makeDeps([], sauberkeit).deps);
+      const level = screen.getByRole('spinbutton', { name: 'Ebene' });
+      const importance = screen.getByRole('spinbutton', { name: 'Gewichtung' });
+      expect(level).not.toBe(importance);
+      expect(level).toHaveValue(5);
+      expect(level).toHaveAttribute('type', 'number');
+      const hint = document.getElementById('category-type-level-hint')!;
+      expect(hint).toHaveTextContent('Ganze Zahl von 1 bis 10. Legt fest, in welcher Reihenfolge die Prüfmerkmale in der Prüfung abgefragt werden (niedrige Ebene zuerst, bei gleicher Ebene nach Name). Hat keinen Einfluss auf die Gewichtung.');
+      expect(hint.compareDocumentPosition(level) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(level).toHaveAccessibleDescription(hint.textContent!);
+      const importanceHint = document.getElementById('category-type-importance-hint')!;
+      expect(importanceHint.textContent).not.toMatch(/Reihenfolge|Ebene|Priorität/);
+      expect(hint.textContent).not.toMatch(/Priorität/);
+    });
+
+    it('sendet ohne Änderung der Vorbelegung Ebene 5 und sonst den eingegebenen Wert', async () => {
+      const user = userEvent.setup();
+      const { deps } = makeDeps([], sauberkeit);
+      const assign = vi.fn(deps.assign);
+      deps.assign = assign;
+      const first = renderSection(deps);
+      await pickType(user);
+      await user.type(screen.getByRole('spinbutton', { name: 'Gewichtung' }), '4');
+      await user.click(screen.getByRole('button', { name: 'Prüfmerkmaltyp zuordnen' }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('Acme', 'Sanitär', 'Sauberkeit', 4, 5));
+      await waitFor(() => expect(screen.getByRole('spinbutton', { name: 'Ebene' })).toHaveValue(5));
+
+      const second = makeDeps([], sauberkeit);
+      const secondAssign = vi.fn(second.deps.assign);
+      second.deps.assign = secondAssign;
+      first.unmount();
+      renderSection(second.deps);
+      await pickType(user);
+      await user.type(screen.getByRole('spinbutton', { name: 'Gewichtung' }), '7');
+      const level = screen.getByRole('spinbutton', { name: 'Ebene' });
+      await user.clear(level); await user.type(level, '2');
+      await user.click(screen.getByRole('button', { name: 'Prüfmerkmaltyp zuordnen' }));
+      await waitFor(() => expect(secondAssign).toHaveBeenCalledWith('Acme', 'Sanitär', 'Sauberkeit', 7, 2));
+      expect(await screen.findByText('Ebene 2')).toBeInTheDocument();
+      expect(screen.getByText('Gewichtung 7')).toBeInTheDocument();
+    });
+
+    it('zeigt Ebenenfehler am Feld, fokussiert es, behält Eingaben und sendet nichts', async () => {
+      const user = userEvent.setup();
+      const { deps } = makeDeps([], sauberkeit);
+      const assign = vi.fn(deps.assign);
+      deps.assign = assign;
+      renderSection(deps);
+      await pickType(user);
+      await user.type(screen.getByRole('spinbutton', { name: 'Gewichtung' }), '4');
+      const level = screen.getByRole('spinbutton', { name: 'Ebene' });
+      await user.clear(level); await user.type(level, '11');
+      await user.click(screen.getByRole('button', { name: 'Prüfmerkmaltyp zuordnen' }));
+      const error = await screen.findByText('Die Ebene muss eine ganze Zahl von 1 bis 10 sein.');
+      expect(error).toHaveAttribute('id', 'category-type-level-error');
+      expect(level.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await waitFor(() => expect(level).toHaveFocus());
+      expect(level).toHaveAttribute('aria-invalid', 'true');
+      expect(level).toHaveAttribute('aria-describedby', 'category-type-level-hint category-type-level-error');
+      expect(level).toHaveValue(11);
+      expect(screen.getByRole('spinbutton', { name: 'Gewichtung' })).toHaveValue(4);
+      expect(screen.queryByText('Geben Sie eine Gewichtung an.')).not.toBeInTheDocument();
+
+      await user.clear(level);
+      await user.click(screen.getByRole('button', { name: 'Prüfmerkmaltyp zuordnen' }));
+      expect(await screen.findByText('Geben Sie eine Ebene an.')).toBeInTheDocument();
+      await waitFor(() => expect(level).toHaveFocus());
+
+      await user.type(level, '2.5');
+      await user.click(screen.getByRole('button', { name: 'Prüfmerkmaltyp zuordnen' }));
+      expect(await screen.findByText('Die Ebene muss eine ganze Zahl von 1 bis 10 sein.')).toBeInTheDocument();
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it('fokussiert bei mehreren Fehlern das erste Feld in Formularreihenfolge', async () => {
+      const user = userEvent.setup();
+      const { deps } = makeDeps([], sauberkeit);
+      renderSection(deps);
+      await pickType(user);
+      const level = screen.getByRole('spinbutton', { name: 'Ebene' });
+      await user.clear(level); await user.type(level, '0');
+      await user.click(screen.getByRole('button', { name: 'Prüfmerkmaltyp zuordnen' }));
+      expect(await screen.findByText('Geben Sie eine Gewichtung an.')).toBeInTheDocument();
+      expect(screen.getByText('Die Ebene muss eine ganze Zahl von 1 bis 10 sein.')).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('spinbutton', { name: 'Gewichtung' })).toHaveFocus());
+    });
+
+    it('übernimmt LEVEL_OUT_OF_RANGE vom Server am Feld mit Parametern und fokussiert es', async () => {
+      const user = userEvent.setup();
+      const { deps } = makeDeps([], sauberkeit);
+      deps.assign = vi.fn().mockRejectedValue(levelRangeError());
+      renderSection(deps);
+      await pickType(user);
+      await user.type(screen.getByRole('spinbutton', { name: 'Gewichtung' }), '4');
+      await user.click(screen.getByRole('button', { name: 'Prüfmerkmaltyp zuordnen' }));
+      expect(await screen.findByText('Die Ebene muss eine ganze Zahl von 1 bis 10 sein.')).toHaveAttribute('id', 'category-type-level-error');
+      await waitFor(() => expect(screen.getByRole('spinbutton', { name: 'Ebene' })).toHaveFocus());
+      expect(screen.getByRole('spinbutton', { name: 'Gewichtung' })).toHaveValue(4);
+      expect(screen.queryByText('Die Eingabe ist ungültig. Prüfen Sie die Angaben und versuchen Sie es erneut.')).not.toBeInTheDocument();
+    });
+
+    it('bietet beim Ändern beide Felder mit Werten und Hilfetext, sendet beide und zeigt Gewichtung und Ebene mit Bezugswort', async () => {
+      const user = userEvent.setup();
+      const { deps } = makeDeps([assignments[0]]);
+      const update = vi.fn(deps.update);
+      deps.update = update;
+      renderSection(deps);
+      expect(screen.getByText('Gewichtung 5')).toBeInTheDocument();
+      expect(screen.getByText('Ebene 5')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' }));
+      const row = within(screen.getByRole('listitem'));
+      expect(row.getByRole('spinbutton', { name: 'Gewichtung' })).toHaveValue(5);
+      const level = row.getByRole('spinbutton', { name: 'Ebene' });
+      expect(level).toHaveValue(5);
+      expect(level).toHaveAccessibleDescription(expect.stringContaining('Hat keinen Einfluss auf die Gewichtung.'));
+      await user.clear(level); await user.type(level, '2');
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+      expect(update).toHaveBeenCalledWith('Acme', 'Sanitär', 'Zebra', { importance: 5, level: 2 }, 0);
+      expect(await screen.findByText('Ebene 2')).toBeInTheDocument();
+      expect(screen.getByText('Gewichtung 5')).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' })).toHaveFocus());
+    });
+
+    it('sendet bei unveränderten Werten keine Anfrage und schließt das Bearbeiten', async () => {
+      const user = userEvent.setup();
+      const { deps } = makeDeps([assignments[0]]);
+      const update = vi.fn(deps.update);
+      deps.update = update;
+      renderSection(deps);
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' }));
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' })).toHaveFocus());
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('zeigt beim Ändern Ebenenfehler am Feld, fokussiert es und sendet nichts', async () => {
+      const user = userEvent.setup();
+      const { deps } = makeDeps([assignments[0]]);
+      const update = vi.fn(deps.update);
+      deps.update = update;
+      renderSection(deps);
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' }));
+      const row = within(screen.getByRole('listitem'));
+      const level = row.getByRole('spinbutton', { name: 'Ebene' });
+      await user.clear(level); await user.type(level, '0');
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+      expect(await row.findByText('Die Ebene muss eine ganze Zahl von 1 bis 10 sein.')).toHaveAttribute('id', 'level-Zebra-error');
+      await waitFor(() => expect(level).toHaveFocus());
+      expect(level).toHaveAttribute('aria-invalid', 'true');
+      expect(level).toHaveValue(0);
+      expect(update).not.toHaveBeenCalled();
+
+      const importance = row.getByRole('spinbutton', { name: 'Gewichtung' });
+      await user.clear(importance); await user.clear(level);
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+      expect(await row.findByText('Geben Sie eine Gewichtung an.')).toBeInTheDocument();
+      expect(row.getByText('Geben Sie eine Ebene an.')).toBeInTheDocument();
+      await waitFor(() => expect(importance).toHaveFocus());
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('übernimmt beim Ändern LEVEL_OUT_OF_RANGE vom Server am Ebenenfeld und behält die Eingaben', async () => {
+      const user = userEvent.setup();
+      const { deps } = makeDeps([assignments[0]]);
+      deps.update = vi.fn().mockRejectedValue(levelRangeError());
+      renderSection(deps);
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' }));
+      const row = within(screen.getByRole('listitem'));
+      const level = row.getByRole('spinbutton', { name: 'Ebene' });
+      await user.clear(level); await user.type(level, '3');
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+      expect(await row.findByText('Die Ebene muss eine ganze Zahl von 1 bis 10 sein.')).toHaveAttribute('id', 'level-Zebra-error');
+      await waitFor(() => expect(level).toHaveFocus());
+      expect(level).toHaveValue(3);
+      expect(row.getByRole('spinbutton', { name: 'Gewichtung' })).toHaveValue(5);
+    });
+
+    it('behält beim Ändern bei 503 die Eingaben und fokussiert das erste Feld; Versionskonflikt gilt auch für die Ebene', async () => {
+      const user = userEvent.setup();
+      const { deps, backend } = makeDeps([assignments[0]]);
+      deps.update = vi.fn().mockRejectedValueOnce(new ApiError(503, 'SERVICE_UNAVAILABLE'));
+      renderSection(deps);
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene von ‚Zebra‘ ändern' }));
+      const level = within(screen.getByRole('listitem')).getByRole('spinbutton', { name: 'Ebene' });
+      await user.clear(level); await user.type(level, '3');
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+      expect(await screen.findByText('Die Aktion ist fehlgeschlagen. Versuchen Sie es später erneut.')).toBeInTheDocument();
+      expect(level).toHaveValue(3);
+      await waitFor(() => expect(within(screen.getByRole('listitem')).getByRole('spinbutton', { name: 'Gewichtung' })).toHaveFocus());
+
+      backend.setFailures({ updateCategoryType: 409 });
+      deps.update = (client, category, name, values, version) => backend.updateCategoryType(client, category, name, values, version);
+      await user.click(screen.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Zwischenzeitlich geändert, bitte neu laden.');
+      expect(level).toHaveValue(3);
+    });
+
+    it('Liste und Entfernen-Dialog nennen Ebene und Gewichtung mit Bezugswort', async () => {
+      const user = userEvent.setup();
+      Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+      Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+      renderSection(makeDeps(assignments).deps);
+      const row = screen.getAllByRole('listitem').find((item) => item.textContent?.includes('Ähre'))!;
+      expect(within(row).getByText('Gewichtung 8')).toBeInTheDocument();
+      expect(within(row).getByText('Ebene 2')).toBeInTheDocument();
+      await user.click(within(row).getByRole('button', { name: 'Zuordnung von ‚Ähre‘ entfernen' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('Die Gewichtung (8) und die Ebene (2) gehen verloren.');
+    });
   });
 });

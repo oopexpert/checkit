@@ -2,7 +2,7 @@
 
 > Kundenfeedback 2 (2026-12-23). Entscheidungen F1-0, F1-3, F1-6, F1-7 und Annahme A1 in [entscheidungen.md](entscheidungen.md) sind vom Auftraggeber getroffen und werden hier nicht neu aufgeworfen. **Ebene und Gewichtung sind zwei verschiedene Dinge** (F1-0): Die Ebene legt die Reihenfolge der Abfrage in der Prüfung fest, die Gewichtung die Bedeutung in der Auswertung. Beide werden nie vermischt und die Ebene heißt nie „Priorität“. Erste Story, die ein neues Feld an der Zuordnung einführt und die eingefrorene Version berührt; deshalb ausführlich. Technisches Design: [design-f1.2-f1.3.md](design-f1.2-f1.3.md) (Architekt, 2026-12-23); wo Design und frühere Fassung dieser Story kollidieren, gilt das Design (siehe „Anpassung nach Design“ am Ende).
 
-- **Status:** Ready
+- **Status:** Done
 - **Etappe:** F1 Kundenfeedback Kommentar und Ebene
 - **Priorität:** Must – Kundenwunsch; die Abfragereihenfolge im Raum (Boden vor Waschbecken vor Decke) soll sich aus dem Schema ergeben, nicht aus dem Alphabet.
 - **Abhängigkeiten:** US-2.23 (Zuordnung und Gewichtung), US-2.24 (Prüfmerkmale), US-4.1/4.2 (Freigabe, Änderungen erkennen), US-4.11 (Struktur der Prüfung), US-4.16 (Nächste offene Bewertung, Fortsetzen). **Nach US-F1.1** (gleiche Dateien; Migration **V26** folgt auf V25 aus US-F1.1, `MigrationRulesTest`-Liste).
@@ -59,22 +59,22 @@ Als Manager möchte ich je Prüfmerkmaltyp einer Kategorie festlegen, auf welche
 
 | Kriterium | Ebene | Test (Name) | Ergebnis |
 |---|---|---|---|
-| S-AUTH, S-CSRF | T1, T2 | `CategoryTypeServiceTest.changeLevelChecksPermissionBeforeLookup` (Rekorder); `CategoryTypeHttpSliceTest.levelRoutesRequireManagerAndCsrf` (Routenzeile) | ✖ offen |
-| S-SITZUNGSABLAUF, S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `CategoryTypeHttpSliceTest.levelOfRemovedAssignmentReturns404`; `CategoryTypesSection.test › Zuordnung inzwischen entfernt zeigt Rückweg` | ✖ offen |
-| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `CategoryTypesSection.test › Ebene speichern sendet höchstens eine Anfrage, 503 behält Eingaben, Fokus auf erstem Fehlerfeld`; Rauchtest „US-F1.2 Fehlerpfad: Ebene 11“ | ✖ offen |
-| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test` (kein „Priorität“ für Ebene/Gewichtung, „Gewichtung“ nicht als Reihenfolge); axe in `registry-categories.test.tsx › Ebene in allen Zuständen`; Rauchtest „US-F1.2 320 px“ | ✖ offen |
-| AC1, AC2 | T1 (Frontend), T4 | `CategoryTypesSection.test › Ebene ist eigenes Feld mit Vorbelegung 5 und Hilfetext vor dem Feld`; Rauchtest „US-F1.2 Zuordnung mit Ebene anlegen“ | ✖ offen |
-| AC3 | T1, T2, T1 (Frontend) | `LevelTest.acceptsOneToTenOnly` (inkl. NaN, Dezimal, Text, null); `CategoryTypeServiceTest.changeRequiresLevelAndImportance`, `.createWithoutLevelGivesFive`; `CategoryTypeHttpSliceTest.levelValidationUsesRealFieldErrorForm`; `CategoryTypesSection.test › Ebene-Fehler inline` | ✖ offen |
-| AC4, AC5 | T1, T2, T1 (Frontend) | `CategoryTypeServiceTest.changesLevelKeepsImportanceAndSkipsNoOp`; `CategoryTypeHttpSliceTest.levelChangeConflictOnStaleVersion`; `CategoryTypesSection.test › Liste und Entfernen-Dialog nennen Ebene und Gewichtung` | ✖ offen |
-| AC6 | T1, T3 | `MigrationRulesTest` (Dateiliste V26, Regel: beide Tabellen, Standardwert 5, Bereichsregel mit Constraint-Namen); `ProfileReleaseRepositoryIT.levelColumnDefaultsToFiveAndRejectsOutOfRangeInDraftAndCopy` | ✖ offen |
-| AC7, AC8, AC9 | T1, T2, T4 | `ItemOrderTest`; `CheckEntryServiceTest.itemsOrderedByLevelThenNaturalName`, `.unitOrderUnchanged`, `.importanceDoesNotAffectOrder`; `CheckEntryHttpSliceTest.structureListsItemsByLevel`; Rauchtest „US-F1.2 Reihenfolge in der Prüfung“ | ✖ offen |
-| AC10 | T1, T3 | `ContentDigestTest.levelChangesSchemaDigest`, `.revertedLevelYieldsSameDigest`; `ProfileReleaseRepositoryIT.releaseCopiesLevelAndLegacyStoredDigestDoesNotCauseChange` (Änderung erkannt, neue Version, Zurücksetzen = keine Änderung) | ✖ offen |
-| AC11, AC13 | T2, T3 | `CheckEntryHttpSliceTest.twoChecksOnDifferentReleasesKeepTheirOwnOrder`; `ProfileReleaseRepositoryIT.checkSourceReadsFrozenLevelNotDraftLevel` | ✖ offen |
-| AC12 | T3 | `ProfileReleaseRepositoryIT.releaseCopiesLevelAndLegacyStoredDigestDoesNotCauseChange` (Altzustand: gespeicherte Schema-Prüfsumme auf einen fremden Wert gesetzt, `schemaChanged=false`, Freigabe wirft „nichts freizugeben“) | ✖ offen |
+| S-AUTH, S-CSRF | T1, T2 | `CategoryTypeServiceTest.changeLevelChecksPermissionBeforeLookup` (Rekorder); `CategoryTypeHttpSliceTest.levelRoutesRequireManagerAndCsrf` (Routenzeile) | ✔ gepürft |
+| S-SITZUNGSABLAUF, S-NICHT-MEHR-VORHANDEN | T2, T1 (Frontend) | `CategoryTypeHttpSliceTest.levelOfRemovedAssignmentReturns404`; `CategoryTypesSection.test › Zuordnung inzwischen entfernt zeigt Rückweg` | ✔ gepürft |
+| S-DOPPELKLICK, S-FEHLER-SERVER, S-FOKUS-FEHLER | T1 (Frontend), T4 | `CategoryTypesSection.test › Ebene speichern sendet höchstens eine Anfrage, 503 behält Eingaben, Fokus auf erstem Fehlerfeld`; Rauchtest „US-F1.2 Fehlerpfad: Ebene 11“ | ✔ gepürft |
+| S-I18N, S-A11Y | T1 (Frontend), T4 | `i18n.test` (kein „Priorität“ für Ebene/Gewichtung, „Gewichtung“ nicht als Reihenfolge); axe in `registry-categories.test.tsx › Ebene in allen Zuständen`; Rauchtest „US-F1.2 320 px“ | ✔ gepürft |
+| AC1, AC2 | T1 (Frontend), T4 | `CategoryTypesSection.test › Ebene ist eigenes Feld mit Vorbelegung 5 und Hilfetext vor dem Feld`; Rauchtest „US-F1.2 Zuordnung mit Ebene anlegen“ | ✔ gepürft |
+| AC3 | T1, T2, T1 (Frontend) | `LevelTest.acceptsOneToTenOnly` (inkl. NaN, Dezimal, Text, null); `CategoryTypeServiceTest.changeRequiresLevelAndImportance`, `.createWithoutLevelGivesFive`; `CategoryTypeHttpSliceTest.levelValidationUsesRealFieldErrorForm`; `CategoryTypesSection.test › Ebene-Fehler inline` | ✔ gepürft |
+| AC4, AC5 | T1, T2, T1 (Frontend) | `CategoryTypeServiceTest.changesLevelKeepsImportanceAndSkipsNoOp`; `CategoryTypeHttpSliceTest.levelChangeConflictOnStaleVersion`; `CategoryTypesSection.test › Liste und Entfernen-Dialog nennen Ebene und Gewichtung` | ✔ gepürft |
+| AC6 | T1, T3 | `MigrationRulesTest` (Dateiliste V26, Regel: beide Tabellen, Standardwert 5, Bereichsregel mit Constraint-Namen); `ProfileReleaseRepositoryIT.levelColumnDefaultsToFiveAndRejectsOutOfRangeInDraftAndCopy` | ✔ gepürft |
+| AC7, AC8, AC9 | T1, T2, T4 | `ItemOrderTest`; `CheckEntryServiceTest.itemsOrderedByLevelThenNaturalName`, `.unitOrderUnchanged`, `.importanceDoesNotAffectOrder`; `CheckEntryHttpSliceTest.structureListsItemsByLevel`; Rauchtest „US-F1.2 Reihenfolge in der Prüfung“ | ✔ gepürft |
+| AC10 | T1, T3 | `ContentDigestTest.levelChangesSchemaDigest`, `.revertedLevelYieldsSameDigest`; `ProfileReleaseRepositoryIT.releaseCopiesLevelAndLegacyStoredDigestDoesNotCauseChange` (Änderung erkannt, neue Version, Zurücksetzen = keine Änderung) | ✔ gepürft |
+| AC11, AC13 | T2, T3 | `CheckEntryHttpSliceTest.twoChecksOnDifferentReleasesKeepTheirOwnOrder`; `ProfileReleaseRepositoryIT.checkSourceReadsFrozenLevelNotDraftLevel` | ✔ gepürft |
+| AC12 | T3 | `ProfileReleaseRepositoryIT.releaseCopiesLevelAndLegacyStoredDigestDoesNotCauseChange` (Altzustand: gespeicherte Schema-Prüfsumme auf einen fremden Wert gesetzt, `schemaChanged=false`, Freigabe wirft „nichts freizugeben“) | ✔ gepürft |
 | AC14 | – | n. p.: Funktionen noch nicht gebaut; Aufgabe für den Schnitt von E6 | n. p. |
-| AC15 | T1 | `JdbcCategoryTypeRepositoryTest.levelConstraintViolationIsMappedToLevelNotImportance` (statische Abbildungsfunktion nach Constraint-Namen `ck_cct_importance`/`ck_cct_level`) | ✖ offen |
-| AC16 | T1 | `ContentDigestTest.profileDigestOfFixedContentIsByteIdenticalToHead` (fester Hex-Wert aus HEAD), `.schemaAndProfileFormatVersionsAreSeparate` | ✖ offen |
-| AC17 | T3 | `ProfileReleaseRepositoryIT.releaseCopiesLevelAndLegacyStoredDigestDoesNotCauseChange` (Teil: Freigabe nach Änderung erzeugt Version 2 mit neuer Schema-Version ohne Konflikt) | ✖ offen |
+| AC15 | T1 | `JdbcCategoryTypeRepositoryTest.levelConstraintViolationIsMappedToLevelNotImportance` (statische Abbildungsfunktion nach Constraint-Namen `ck_cct_importance`/`ck_cct_level`) | ✔ gepürft |
+| AC16 | T1 | `ContentDigestTest.profileDigestOfFixedContentIsByteIdenticalToHead` (fester Hex-Wert aus HEAD), `.schemaAndProfileFormatVersionsAreSeparate` | ✔ gepürft |
+| AC17 | T3 | `ProfileReleaseRepositoryIT.releaseCopiesLevelAndLegacyStoredDigestDoesNotCauseChange` (Teil: Freigabe nach Änderung erzeugt Version 2 mit neuer Schema-Version ohne Konflikt) | ✔ gepürft |
 
 ## Annahmen und offene Fragen
 
@@ -104,19 +104,27 @@ Quelle: [design-f1.2-f1.3.md](design-f1.2-f1.3.md), Abschnitte 0, 1, 2, 4 und 6 
 |---|---|---|
 | Ready | 2026-12-23 01:20 | Aus Entscheidungen F1-0, F1-3, F1-6, F1-7, A1 |
 | Ready | 2026-12-23 09:35 | Nach Design (Architekt): V26, Neuberechnung aus der Kopie, AC15 bis AC17 |
-| In Progress (**Beginn**) | | |
-| Done (**Commit**) | | Zeit laut `git log`; Messung unten ausgefüllt |
+| In Progress (**Beginn**) | 2026-12-23 10:58 | Auftrag F1.2-B1 |
+| Done (**Commit**) | 2026-12-23 | Zeit laut `git log`; Messung unten ausgefüllt |
 
-## Messung
+## Abnahme (Orchestrator, 2026-12-23)
+
+Belege (Ausgabedateien unter `%TEMP%\opencode\`): Backend-Unit-Suite einschließlich Server-Tests `f12-gate-mvn.txt` (`Tests run: 628, Failures: 0, Errors: 0, Skipped: 1`, `BUILD SUCCESS`; Tag `startup` nicht gefahren: kein `bootstrap/`, keine DI/`pom.xml` im Diff, `HttpServer` nur mit Methodenreferenz); ITs `f12b1-it.txt` 37 Tests, davon 1 Fehler in `CheckElementRepositoryIT` (Fixture auf Migrationsstand 13 schrieb die Spalte `level`; vom Orchestrator behoben: Zuordnung im Altzustand per SQL ohne `level`, Flag `beforeLevelMigration`), danach `f12b1-it2.txt` 5/5 und nach der Review-Nachbesserung `f12b2-fix-it.txt` `Tests run: 10, Failures: 0` (`CategoryTypeRepositoryIT` 3, `ProfileReleaseRepositoryIT` 7); Frontend `f12-verify-f.txt` `VERIFY: GRUEN` (`Tests 1109 passed`); Rauchtest `US-F1.2 Pruefung` 3/3 (`f12s-4.txt`), `US-F1.2 Pflege` 6/6 (`f12s-5.txt`) und 23 Regressionsteilläufe (`f12s-6.*`) grün, `check-prefixes` 0, `check-parallel-plan` 0, TS-Check 0.
+Gegenproben (Orchestrator, Wrapper, Originale per Hash wiederhergestellt): G-b Ebene im Digest (`ContentDigestTest`: `Digest aendert sich bei anderer Ebene`), G-a Vergleich nicht aus der Kopie (`AC12: Altzustand allein ist keine Schema-Aenderung ==> expected: <false> but was: <true>`), G-e Kopie schreibt Ebene (`AC13: die Kopie traegt die Ebene ... expected: <4> but was: <5>`), Sortierung nach Ebene (`ItemOrderTest`/`CheckEntryServiceTest`), Ebene aus der eingefrorenen Kopie (`Aenderung im Entwurf wirkt nicht auf die Pruefung ==> expected: <[2]> but was: <[8]>`), Review-Nachbesserung M1 (`Aendern schreibt die geaenderte Ebene ==> expected: <6> but was: <4>`) und M2 (`fremder Mandant liest nichts: eingefrorener Stand (alle fuenf SELECTs)`); Frontend: Ebene im PUT (`expected { importance: 7, level: 5, version: 3 } to deeply equal ...`), lokale Validierung der Ebene; Rauchtest-Gegenprobe `counterproof-old-state.ps1 --only "US-F1.2 Pflege "` 0/6, `GEGENPROBE: BESTANDEN`.
+Review (unabhängig, eine Runde, `review-f1.2-backend.md`): 0 kritisch, 0 hoch, 2 mittel (beide „Schutz ohne Test“, behoben und gegengeprobt: M1 geänderte Ebene wird gespeichert, M2 Mandantenfilter der fünf neuen SELECTs), N4 (Teilstring-Test auf `level` wegen `reasonLevel` fragil) und N6 (Zeilenende) behoben; N1 (bei Altstand mit nur Profiländerung eine inhaltsgleiche zusätzliche Schema-Version, bewusst), N2 (statisches Flag im IT), N3 (60-Zeilen-Methode `readFrozenSchemaContent`), N5 (Vorschau bleibt alphabetisch: kein Test) → Story-Backlog.
+Abweichungen: Beschriftung der Pflegeschaltflächen „Gewichtung und Ebene ändern/speichern“ (beide Felder werden gemeinsam gespeichert); Listenzeile „Gewichtung 7 / Ebene 2“ als zwei Spans; die Rauchtest-Datenbasis enthält zusätzlich die Daten für US-F1.3 (ein Seed statt zwei).
+Sporadisch: einmal `header parser received no bytes` im Slice-Test `levelRoutesRequireManagerAndCsrf` (Wiederholung ohne Änderung grün; bekanntes Muster, Z1-Lehre 4; zweites Auftreten dieser Stelle: bei Wiederkehr stabilisieren).
+
+## Messung (F1.2)
 
 | Messgröße | Wert |
 |---|---|
-| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | |
-| Zeilen der Story-Datei | |
-| Eigene AC | |
-| Standardkriterien (Kennungen unter „Gilt“) | |
-| Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | |
-| Im Browser gefundene Mängel (Zahl, je ein Stichwort) | |
-| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl, je ein Stichwort; „0“ ausdrücklich nennen) | |
-| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf; aus Zeitstempeln der Ausgabedateien, nie geschätzt) | |
-| Laufzahlen: Rauchtest-Teilläufe (Zahl aus den Logdateien, nicht aus dem Bericht), Volllauf (Welle statt Story) | |
+| Zeit bis Commit (Commit − Beginn, ohne Unterbrechungen; Unterbrechung in Anmerkung) | ca. 85 Minuten (Beginn 10:58, Commit laut `git log`) |
+| Zeilen der Story-Datei | ca. 140 |
+| Eigene AC | 17 |
+| Standardkriterien (Kennungen unter „Gilt“) | 8 |
+| Agentenübergaben (Aufträge und Rückgaben zwischen Rollen) | 6 (B1, B2, Review, Nachbesserung, F, S) |
+| Im Browser gefundene Mängel (Zahl, je ein Stichwort) | 0 |
+| In der Sandbox/Komponententests gefundene Mängel vor dem Browser (Zahl, je ein Stichwort; „0“ ausdrücklich nennen) | 1 (IT-Fixture auf Migrationsstand 13 schrieb `level`; in der IT gefunden) |
+| Zeit je Phase (Backend, Frontend, Rauchtest-Abschnitt, Volllauf; aus Zeitstempeln der Ausgabedateien, nie geschätzt) | B1 10:58 bis 11:08, B2 11:15 bis 11:19, Frontend 11:22 bis 11:30, Rauchtest 11:41 bis 12:17 (Seed 497 s), Volllauf: folgt am Wellenende |
+| Laufzahlen: Rauchtest-Teilläufe (Zahl aus den Logdateien, nicht aus dem Bericht), Volllauf (Welle statt Story) | 27 Teilläufe (Entwickler), 1 Gegenprobe-Lauf; Volllauf einmal je Welle am Ende |

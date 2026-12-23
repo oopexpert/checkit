@@ -41,6 +41,7 @@ export function registerRegistryTestCases(group: number): void {
     'maps the exact defaultQuantity range field error from the fake backend to the focused form field': 4,
     'covers the category assignment removal dialogs and reference conflict notices with axe': 3,
     'covers category deletion scenarios and reference conflict notices with axe': 3,
+    'covers level field scenarios in the category detail sandbox with axe': 3,
     'covers delete action dialog, not-found, conflict, server error and pending scenarios with axe': 4,
     'covers mandant deletion count, empty, singular, error and pending scenarios with axe': 4,
     'covers check-element-type deletion sandbox scenarios and category reference notices with axe': 3,
@@ -797,6 +798,50 @@ export function registerRegistryTestCases(group: number): void {
       view.unmount(); router.dispose();
     }
   }, 20000);
+
+  it('covers level field scenarios in the category detail sandbox with axe', async () => {
+    const entry = registry.find(({ id }) => id === 'category-detail');
+    expect(entry).toBeDefined();
+    const user = userEvent.setup();
+    const open = (id: string) => {
+      const scenario = entry!.scenarios.find((item) => item.id === id);
+      expect(scenario, id).toBeDefined();
+      const backend = new FakeCategoryBackend();
+      const control = { backend, client: 'Demo', log: () => undefined, go: () => undefined, initialMarker: undefined,
+        clearMarker: () => undefined, useLeaveGuard: () => ({ state: 'unblocked' as const }), openDiscard: () => undefined, cancelDiscard: () => undefined };
+      scenario!.setup(control);
+      const router = createMemoryRouter([{ path: '*', element: entry!.render(scenario!, control) }], { initialEntries: ['/category'] });
+      return { router, view: render(<I18nextProvider i18n={createI18n({}, { language: 'de' })}><RouterProvider router={router} /></I18nextProvider>) };
+    };
+
+    const list = open('two-assignments');
+    expect(await list.view.findByText('Ebene 2')).toBeInTheDocument();
+    expect(list.view.getByText('Gewichtung 8')).toBeInTheDocument();
+    expect(await runAxe(list.view.container), 'category-detail/two-assignments').toEqual([]);
+    await user.click(list.view.getByRole('button', { name: 'Gewichtung und Ebene von ‚Sicherheit‘ ändern' }));
+    const row = within(list.view.getAllByRole('listitem').find((item) => item.textContent?.includes('Sicherheit'))!);
+    const editLevel = row.getByRole('spinbutton', { name: 'Ebene' });
+    expect(editLevel).toHaveValue(2);
+    await user.clear(editLevel); await user.type(editLevel, '12');
+    await user.click(list.view.getByRole('button', { name: 'Gewichtung und Ebene speichern' }));
+    expect(await row.findByText('Die Ebene muss eine ganze Zahl von 1 bis 10 sein.')).toBeInTheDocument();
+    expect(await runAxe(list.view.container), 'category-detail/edit-level-error').toEqual([]);
+    list.view.unmount(); list.router.dispose();
+
+    for (const id of ['level-required', 'level-range']) {
+      const { view, router } = open(id);
+      await user.type(await view.findByRole('combobox', { name: 'Prüfmerkmaltyp' }), 'S');
+      await user.keyboard('{ArrowDown}{Enter}');
+      await user.type(view.getByRole('spinbutton', { name: 'Gewichtung' }), '4');
+      const level = view.getByRole('spinbutton', { name: 'Ebene' });
+      if (id === 'level-required') await user.clear(level);
+      await user.click(view.getByRole('button', { name: 'Prüfmerkmaltyp zuordnen' }));
+      expect(await view.findByText(id === 'level-required' ? 'Geben Sie eine Ebene an.' : 'Die Ebene muss eine ganze Zahl von 1 bis 10 sein.')).toBeInTheDocument();
+      await waitFor(() => expect(level).toHaveFocus());
+      expect(await runAxe(view.container), `category-detail/${id}`).toEqual([]);
+      view.unmount(); router.dispose();
+    }
+  }, 30000);
 
   it('covers delete action dialog, not-found, conflict, server error and pending scenarios with axe', async () => {
     const entry = registry.find(({ id }) => id === 'delete-entity-action');

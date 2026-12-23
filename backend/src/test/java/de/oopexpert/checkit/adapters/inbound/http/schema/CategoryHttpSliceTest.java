@@ -8,6 +8,7 @@ import de.oopexpert.checkit.domain.client.ClientName;
 import de.oopexpert.checkit.domain.client.ClientRole;
 import de.oopexpert.checkit.domain.schema.CheckElementTypeName;
 import de.oopexpert.checkit.domain.schema.Importance;
+import de.oopexpert.checkit.domain.schema.Level;
 import de.oopexpert.checkit.domain.schema.UnitUnderTestName;
 import de.oopexpert.checkit.support.SliceHttpClient;
 import de.oopexpert.checkit.support.TestApplication;
@@ -142,7 +143,7 @@ class CategoryHttpSliceTest {
     @Test void deletesCategoryAndLeavesTypesAndMakesNameAvailable() {
         var type = application.checkElementTypeRepository().create(1, CheckElementTypeName.from("Sauberkeit"), "Stück", "manager");
         var category = application.categoryRepository().create(1, "Sanitär", "manager");
-        application.categoryTypeRepository().create(1, category.id(), type, Importance.rehydrate(5), "manager");
+        application.categoryTypeRepository().create(1, category.id(), type, Importance.rehydrate(5), Level.rehydrate(5), "manager");
         var manager = login("manager");
         String path = base + "/Sanit%C3%A4r";
         var removed = manager.delete(path);
@@ -158,7 +159,7 @@ class CategoryHttpSliceTest {
     @Test void blockedDeleteReturnsReferenceConflictAndDoesNotRemoveAssignments() {
         var type = application.checkElementTypeRepository().create(1, CheckElementTypeName.from("Sauberkeit"), "Stück", "manager");
         var category = application.categoryRepository().create(1, "Sanitär", "manager");
-        application.categoryTypeRepository().create(1, category.id(), type, Importance.rehydrate(5), "manager");
+        application.categoryTypeRepository().create(1, category.id(), type, Importance.rehydrate(5), Level.rehydrate(5), "manager");
         List<String> names = List.of("Zulu", "Ähre", "Aal", "Apfel", "Beta", "Gamma", "Delta", "Epsilon", "Theta", "Omega", "Müller", "Öl");
         application.unitUnderTestRepository().setCategoryName(category.id(), "Sanitär");
         names.forEach(name -> application.unitUnderTestRepository().create(1, category.id(), UnitUnderTestName.from(name), "manager"));
@@ -174,7 +175,7 @@ class CategoryHttpSliceTest {
     @Test void blockedCategoryDeleteByProfileReturnsProfileReference() throws Exception {
         var type = application.checkElementTypeRepository().create(1, CheckElementTypeName.from("Sauberkeit"), "Stück", "manager");
         var category = application.categoryRepository().create(1, "Sanitär", "manager");
-        application.categoryTypeRepository().create(1, category.id(), type, Importance.rehydrate(5), "manager");
+        application.categoryTypeRepository().create(1, category.id(), type, Importance.rehydrate(5), Level.rehydrate(5), "manager");
         application.unitUnderTestRepository().setCategoryName(category.id(), "Sanitär");
         application.unitUnderTestRepository().create(1, category.id(), UnitUnderTestName.from("Waschbecken"), "manager");
         var profile = application.checkProfileRepository().create(1, "Standard", "manager");
